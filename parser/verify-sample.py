@@ -14,6 +14,7 @@ assert actual <= limit_mib * 1024 * 1024, f"Built-in replay export exceeds Andro
 with open(sys.argv[1], encoding="utf-8") as source:
     replay = json.load(source)
 assert replay["schema"] == 1 and replay["id"] == "9165034472"
+assert replay["mapBuild"] in {"dota_v7053", "dota_v7054"}, "missing supported DEM header build"
 assert replay["winner"] == 3 and replay["scores"] == [43, 55]
 assert abs(replay["duration"] - 2734.267) < 0.05
 assert replay["heroNames"] == ["invoker", "windrunner", "juggernaut", "techies",

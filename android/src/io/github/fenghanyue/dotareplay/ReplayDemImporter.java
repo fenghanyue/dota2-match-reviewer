@@ -2,7 +2,6 @@ package io.github.fenghanyue.dotareplay;
 
 import com.github.luben.zstd.ZstdInputStreamNoFinalizer;
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
-import skadistats.clarity.Clarity;
 import skadistats.clarity.ClarityException;
 import skadistats.clarity.source.Source;
 
@@ -46,8 +45,7 @@ public final class ReplayDemImporter {
             }
             final File demo=raw;
             try(ReadSource source=new ReadSource(demo,null)){
-                String game=Clarity.headerForSource(source).getGameDirectory();
-                if(!game.matches("(?:.*/)?dota_v705[34]/dota/?"))throw new Failure("unsupported","Replay is outside the tested map builds");
+                if(!ReplayExport.hasSupportedMap(ReplayExport.readMapBuild(source)))throw new Failure("unsupported","Replay is outside the tested map builds");
             }catch(Failure e){throw e;}
              catch(IOException|ClarityException e){throw new Failure("corrupt","Invalid or incomplete replay header",e);}
             call(progress,"parse",0,demo.length());

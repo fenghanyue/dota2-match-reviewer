@@ -40,6 +40,7 @@ public class ReplayExport {
  int startTick=-1,endTick=-1,previousTick,frameCount,pausedTicks,pauseStart=-1;
  double tickMs=1000d/30, startTime=Double.NaN,endTime=Double.NaN, estimatedClock;
  boolean active;
+ static final Pattern MAP_BUILD=Pattern.compile("(?:.*/)?(dota_v[0-9]{1,8})/dota/?");
  static final Pattern SAFE_NAME=Pattern.compile("[a-zA-Z0-9_]+");
  static final Map<String,String> EFFECT_ICONS=Map.of("modifier_legion_commander_intimidate_slow","legion_commander_overwhelming_odds","modifier_windrunner_windrun","windrunner_windrun","modifier_windrunner_shackle_shot","windrunner_shackleshot","modifier_axe_berserkers_call","axe_berserkers_call","modifier_item_black_king_bar_immune","black_king_bar");
  static final Set<String> BUFF=Set.of("modifier_windrunner_windrun","modifier_windrunner_tailwind_counter","modifier_item_black_king_bar_immune","modifier_fountain_aura_buff","modifier_tower_aura_bonus","modifier_rune_haste","modifier_rune_regen");
@@ -233,7 +234,7 @@ public class ReplayExport {
   if(obj instanceof Map<?,?>){out.write('{');boolean comma=false;for(var ent:((Map<?,?>)obj).entrySet()){if(comma)out.write(',');comma=true;json(ent.getKey().toString(),out);out.write(':');json(ent.getValue(),out);}out.write('}');return;}
   throw new IllegalArgumentException(obj.getClass().getName());
  }
- void finish(File name,File frames,long outputLimit)throws IOException{
+ void finish(File name,File frames,long outputLimit,String mapBuild)throws IOException{
   if(frameCount<2||startTick<0||endTick<0||!Double.isFinite(endTime)||!Double.isFinite(startTime)||events.isEmpty()||Arrays.stream(heroNames).anyMatch(Objects::isNull))throw new IOException("Missing complete match clock, events or heroes");
   List<Object> output=new ArrayList<>();
   double duration=endTime-startTime;
@@ -245,6 +246,7 @@ public class ReplayExport {
   }
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("summary",summary);
+  if(mapBuild!=null)res.put("mapBuild",mapBuild);
   res.put("towers",towerSpec);res.put("fountains",fountainSpec);res.put("pauses",pauses);res.put("itemKeys",itemKeys);res.put("skillKeys",skillKeys);try(OutputStream raw=new FileOutputStream(name);
       OutputStream bounded=new BoundedOutputStream(raw,outputLimit);
       Writer w=new BufferedWriter(new OutputStreamWriter(bounded,StandardCharsets.UTF_8),64*1024);
@@ -276,6 +278,8 @@ public class ReplayExport {
  }
  interface SourceFactory {Source open()throws IOException;}
  static void export(SourceFactory source,File output,long outputLimit,Progress progress)throws IOException {
+  final String mapBuild;
+  try(Source header=source.open()){mapBuild=readMapBuild(header);}
   final var info=readInfo(source).getGameInfo().getDota();
   if(!info.hasMatchId()||info.getMatchId()==0)throw new IOException("Replay has no Dota match ID");
   File frameFile=File.createTempFile("dota-frames-", ".tmp", output.getAbsoluteFile().getParentFile());
@@ -287,9 +291,20 @@ public class ReplayExport {
     new SimpleRunner(replay).runWith(parser);
    }
    progress.update("write",0,frameFile.length());
-   parser.finish(output,frameFile,outputLimit);
+   parser.finish(output,frameFile,outputLimit,mapBuild);
    progress.update("write",frameFile.length(),frameFile.length());
   }finally{frameFile.delete();}
+ }
+ static String readMapBuild(Source source)throws IOException{
+  return mapBuildFromDirectory(Clarity.headerForSource(source).getGameDirectory());
+ }
+ static String mapBuildFromDirectory(String directory){
+  if(directory==null)return null;
+  var match=MAP_BUILD.matcher(directory.replace((char)92,'/'));
+  return match.matches()?match.group(1):null;
+ }
+ static boolean hasSupportedMap(String build){
+  return "dota_v7053".equals(build)||"dota_v7054".equals(build);
  }
  private static skadistats.clarity.wire.shared.demo.proto.Demo.CDemoFileInfo readInfo(SourceFactory source)throws IOException{
   try(Source s=source.open()){return Clarity.infoForSource(s);}

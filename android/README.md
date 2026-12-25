@@ -17,6 +17,10 @@ This produces an aligned unsigned APK unless `REPLAY_KEYSTORE` and `REPLAY_STORE
 
 The application intercepts `https://dota-replay.local/` request paths and opens packaged files directly, without making a real network connection. The prepared example is `/data/replay.json`. The app can use the Android document picker to import the project's **already parsed JSON** (up to 48 MiB) and serve its validated copy at `/import/replay.json`; the import opens `/index.html?source=import`. On Android 14 or newer, **打开本地录像** opens original Dota 2 Source 2 replay files using the system picker, with compression recognized from file bytes (raw DEM, bzip2, Zstandard). Local parsing requires no app network access. This release supports the tested Source 2 replay map builds `dota_v7053` and `dota_v7054`; on Android 8–13, use raw download/export plus JSON import. The previous imported replay stays available if parsing fails or is canceled. Only a validated result replaces it. `DotaAndroid.exportOriginalReplay()` saves the unchanged bundled DEM through Android's document picker.
 
+The 7.42 map is selected from the DEM header build, not the match ID or filename.
+Already imported JSON from an older version remains readable with a schematic if it
+does not record a map build. Reimport the original DEM to restore its map.
+
 For release checks, install the signed APK on Android 8.0 or newer, open it without a network, and enter the built-in summary, scoreboard, graphs, and replay. Switch teams while scrubbing and confirm that hidden enemy heroes keep only their last-seen public state. Use the raw export button and compare the exported file hash against the original. Verify INTERNET is the only Android permission and that the signing certificate has the advertised fingerprint via the SDK `apksigner`.
 
 

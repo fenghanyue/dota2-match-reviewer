@@ -51,6 +51,16 @@ async function resolve(catalog){
  assert.equal(actual.neutralIcons([null,null],true),'');
  assert.doesNotMatch(actual.neutralIcons([null,'enhancement_alert'],true),/空栏位/);
  assert.match(actual.img('item','recipe_bloodslinger'),/图纸（血腥投带）.*item-recipe\.webp/s);
+ for(const mapBuild of ['dota_v7053','dota_v7054']){
+  const map=art.replayMap({mapBuild},false);
+  assert.equal(map.image,'assets/map.jpg');
+  assert.deepEqual(Array.from(map.project(16648,16854)),[50,50]);
+ }
+ assert.equal(art.replayMap({id:'9165234123',patch:'7.42c'},false),null);
+ assert.equal(art.replayMap({mapBuild:'dota_v70540',patch:'7.42'},false),null);
+ assert.equal(art.replayMap({mapBuild:'dota_v9999'},true),null);
+ assert.equal(art.replayMap({},false),null);
+ assert.equal(art.replayMap({},true).label,'7.42 底图');
  const old=await resolve(null);
  assert.equal(old.name('npc_dota_hero_zeus'),'宙斯');
  assert.equal(old.asset('item','item_blink'),'assets/item-blink.png');

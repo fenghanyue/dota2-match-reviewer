@@ -4,7 +4,7 @@ let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=
 let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[];
 const teamside=t=>t===2?'rad':'dire';
 const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
-const pos=(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100];
+let pos=Replay.schematicPosition;
 const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
 // The explicitly identified innate Bladeform reports its count without an add
 // event. Its timed linger is a distinct modifier and is not a count sample.
@@ -319,12 +319,22 @@ function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶'}
  try{
  data=await Replay.get();frames=data.frames;events=data.events??[];
  if(data.heroNames.includes('windrunner'))who=data.heroNames.indexOf('windrunner');
- // Imported data can be from a different patch: do not overlay on a 7.42 map without a confirmed match.
- const hasMap=source!=='import'||String(data.patch??'').startsWith('7.42');
- if(!hasMap){$('.map').classList.add('unmapped');$('.map-bg').hidden=true;$('#mapNote').textContent='版本未确认 · 坐标示意'}
+ const selectedMap=Replay.replayMap(data,source!=='import');
+ const img=$('.map-bg');
+ const label=(map)=>setText('#matchLabel','比赛 '+data.id+' · '+(map?.label??'坐标示意'));
+ const schematic=(reason)=>{img.hidden=true;$('.map').classList.add('unmapped');setText('#mapNote',reason+' · 坐标示意');label(null)};
+ if(selectedMap){
+  pos=selectedMap.project;
+  img.alt='Dota 2 '+selectedMap.label;
+  img.onerror=()=>schematic('底图文件不可用');
+  img.onload=()=>{img.hidden=false;label(selectedMap)};
+  label(selectedMap);img.src=selectedMap.image;
+ }else {
+  schematic(data.mapBuild?'地图版本未适配':'版本未确认');
+ }
  packState();
  $('#seek').min=frames[0][1];$('#seek').max=data.duration;
- setText('#lastTime',fmt(data.duration));setText('#matchLabel','比赛 '+data.id+' · '+(hasMap?'7.42 底图':'坐标示意'));
+ setText('#lastTime',fmt(data.duration));
  $('#back').onclick=()=>location.href='index.html'+(source==='import'?'?source=import':'');
  $$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
  ['status','events'].forEach(k=>$('#'+k).onclick=()=>{pane=k;render()});

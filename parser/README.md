@@ -48,3 +48,12 @@ keep its event injection and little-endian bit handling while avoiding desktop
 reflection/VarHandle ABI issues and cap packet allocations. The small raw Snappy compatibility class only
 implements the four operations Clarity needs. Zstandard uses the official JNI
 binaries in the published AAR. Library notices ship under `META-INF/licenses/`.
+
+New exports include an optional `mapBuild` value, read from the replay
+file header's `gameDirectory` (`dota_v…/dota`). The viewer binds
+`dota_v7053` and `dota_v7054` to the 7.42 map and its coordinate
+projection. It does not derive this from the match ID, filename, or
+declared patch string. Older imported JSON without the field and
+unrecognized map builds still show a coordinate schematic. To recover the
+map for an older cached import, reimport the original DEM or re-export it
+with the newer desktop parser.

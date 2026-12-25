@@ -93,8 +93,18 @@ const Replay=(()=>{
     !meta('spell',k)?.innatePassive;
   });
  }
+ // This projection matches the padded 2400x2259 7.42 artwork. Keep the
+ // established schematic coordinates if the replay build has no known map.
+ const dota742=Object.freeze({image:'assets/map.jpg',label:'7.42 底图',
+  project:(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100]});
+ function replayMap(replay,bundled){
+  const build=replay?.mapBuild;
+  if(build==='dota_v7053'||build==='dota_v7054'||(bundled&&build==null))return dota742;
+  return null;
+ }
+ const schematicPosition=dota742.project;
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
  const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&source=import':'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,neutralIcons,cooldownSlots,frameIndex,visible,url,effect,source:pathSource};
+ return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource};
 })();
