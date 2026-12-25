@@ -26,7 +26,13 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   function node(selector) {
     if (!nodes.has(selector)) nodes.set(selector, {
       hidden:true,innerHTML:'',scrollTop:0,style:{setProperty(){}},
-      querySelector:node,focus(){},scrollIntoView(){},
+      querySelector:child=>node(selector+' '+child),focus(){},scrollIntoView(){},
+      setAttribute(k,v){this[k]=String(v)},children:[],
+      insertBefore(child,before){
+        const old=this.children.indexOf(child);
+        if(old>=0)this.children.splice(old,1);
+        this.children.splice(before?this.children.indexOf(before):this.children.length,0,child);
+      },
       getBoundingClientRect:()=>({left:0,width:340}),setPointerCapture(){}
     });
     return nodes.get(selector);
@@ -104,28 +110,54 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   back.click('event:0');
   assert.equal(back.query().get('t'),'241');
   back.click('tab:2');
+  for (const mode of [0,1,2,3]){
+    back.click('mode:'+mode);
+    assert.doesNotMatch(back.html(),/附近事件|对比英雄|只看|data-a="event:|pick:compare/);
+    const paths=back.html().match(/class="trendLine"/g);
+    assert.equal(paths.length,mode<2?1:10);
+  }
   back.click('mode:2');
-  back.click('chartHero:3');
   assert.match(back.html(),/aria-valuemax="245"/);
-  back.node('#chartDetail').onpointerdown({target:{closest:()=>true},pointerId:1,clientX:180});
-  assert.match(back.node('#chartDetail').innerHTML,/02:00/);
-  back.click('compareHero:8');
-  assert.match(back.html(),/>1,360<\/b>/,'Tiny at 120s');
-  assert.match(back.html(),/>1,960<\/b><small>\+600<\/small>/,'Sniper at same clock');
-  back.click('primaryHero:8');
-  assert.match(back.html(),/>1,360<\/b><small>-600<\/small>/);
-  back.click('primaryHero:3');
-  back.click('onlyHero');
-  assert.equal((back.html().match(/data-a="event:/g)||[]).length,1);
-  back.click('onlyHero');
+  const scrub=(view,x)=>view.node('#chartDetail').onpointerdown({target:{closest:()=>true},preventDefault(){},pointerId:1,clientX:x});
+  scrub(back,180);
+  assert.equal(back.node('#chartClock').textContent,'02:00');
+  assert.equal(back.node('#rank3 b').textContent,'1,360');
+  assert.equal(back.node('#rank8 b').textContent,'1,960');
+  assert.equal(back.node('#rank8 small').textContent,'-120');
+  assert.equal(back.node('#rank8 .place').textContent,2);
+  assert.equal(back.node('#chartRanks').children[0],back.node('#rank9'));
+  back.click('track:3');
+  assert.match(back.html(),/data-a="track:3" aria-pressed="true"/);
+  assert.equal((back.html().match(/class="trendLine"/g)||[]).length,10);
   back.click('goto');
   assert.equal(back.query().get('h'),'3');
   assert.equal(back.query().get('t'),'120');
-  back.click('window');
-  assert.match(back.html(),/01:00 – 03:00/);
-  assert.equal((back.html().match(/data-a="event:/g)||[]).length,2);
-  back.click('unwindow');
+  back.click('resetEvents');
   assert.match(back.html(),/共 4 条/);
+
+  const race=fixture();
+  race.frames[1][2][3][10]=5000;
+  race.frames[1][2][2][6]=9;
+  race.frames[1][2][4][6]=9;
+  race.frames[1][2][8][6]=null;
+  race.frames[1][2][0]=null;
+  const ranks=await setup(race,query);
+  ranks.click('personal:0');
+  const color=html=>html.match(/id="rank3" style="--line:([^"]+)"/)[1];
+  const tiny=color(ranks.html());
+  scrub(ranks,180);
+  assert.equal(ranks.node('#rank3 .place').textContent,1);
+  assert.equal(ranks.node('#rank0 b').textContent,'—','missing hero never inherits an earlier value');
+  assert.equal(ranks.node('#rank0 .place').textContent,10);
+  ranks.click('mode:3');
+  assert.equal(color(ranks.html()),tiny);
+  assert.deepEqual(Array.from(ranks.html().matchAll(/id="rank(\d)"/g),m=>+m[1]),[4,2,9,7,6,5,3,1,0,8]);
+  scrub(ranks,340);
+  assert.equal(ranks.node('#rank9 .place').textContent,1,'same level sorted by XP');
+  assert.equal(ranks.node('#rank4 .place').textContent,6);
+  ranks.click('mode:2');
+  assert.equal(color(ranks.html()),tiny);
+  assert.ok(ranks.html().indexOf('id="rank9"')<ranks.html().indexOf('id="rank3"'));
   const extra = {matchId:d.id,curves:[[[0,0],[240,-6000]]],players:[{hero:'axe',team:2,gpm:700}]};
   const built = await setup(d,'',{extra});
   assert.match(built.html(),/夜魇领先 6,125/);

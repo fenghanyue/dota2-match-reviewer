@@ -76,9 +76,12 @@
 .curvePanel{margin-top:12px;padding:12px 11px 10px}
 .curvePanel h3{font-size:15px}
 .chartnote{font-size:12px;color:var(--dim);margin:5px 0}
-.chart-ctrl{padding:11px 0 0;border-top:1px solid var(--border);gap:4px}
+.chart-ctrl{gap:8px}
+.chart-ctrl h3{flex:1}
+.teamLead,.rankHead{margin-top:9px;padding-top:8px;border-top:1px solid var(--border)}
+.rankHead{font-size:11px;color:var(--dim);display:grid;grid-template-columns:1fr 64px 58px;text-align:right;padding-right:5px}
+.rankHead span:first-child{text-align:left;padding-left:6px}
 .chart-ctrl time{font-size:15px;color:var(--gold);font-weight:600}
-.chart-ctrl strong{font-size:14px}
 .chart-ctrl .btn{padding:0 10px;font-size:13px;min-height:36px}
 .chart-ctrl .btn .ic{width:14px;height:14px}
 
@@ -119,7 +122,7 @@
 .empty .btn{margin:14px auto auto}
 .reportHead,.evtHead,.boardline .group,.person small,.evt .vsicon,.chart-ctrl .btn,.gear small{flex:none}
 .reportHead .top .group,.evtHead .sectionhead>button,.curvePanel .group,.chart-ctrl>div{min-width:0}
-.reportHead .top .num,.evt .fill,.chart-ctrl strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reportHead .top .num,.evt .fill{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reportHead .top h2,.evtHead .sectionhead>.sub,.curvePanel h3{white-space:nowrap}
 .replay-art{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .gear>.replay-art{flex-shrink:1}
@@ -129,7 +132,6 @@
 .itemlist .neutral-gear .replay-art{width:30px;border-radius:50%}
 .boardline .stats{margin-top:8px}
 .stats strong{color:var(--ink)}
-.chart-ctrl strong{display:block}
 #trend{cursor:ew-resize;user-select:none}
 #trend:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
 .evtHead .sectionhead{gap:6px}
@@ -164,7 +166,7 @@
   .evt,.evt .person,.person,.boardline .stats{font-size:11px}
   .evt>time{width:36px;font-size:12px}
   .evt .face{width:22px;height:20px}
-  .kda,.boardline .person,.chart-ctrl strong{font-size:12px}
+  .kda,.boardline .person{font-size:12px}
   .gear{gap:2px}
   .gear .replay-art{width:22px;height:17px}
   .gear .neutral-inline .replay-art{width:16px;height:16px}
@@ -195,17 +197,15 @@
 .evtHead .chipbar{gap:4px}
 .evtHead .chip{padding:0 2px;min-width:0;font-size:12px;min-height:35px}
 .evtHead .sectionhead>.group{overflow:hidden;text-overflow:ellipsis}
-.chartSeries{margin:3px 0 8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px}
-.chartSeries button{font-size:13px;min-height:36px;width:100%;gap:6px;min-width:0}
-.chartSeries i{background:var(--line);width:12px;height:3px;border-radius:3px;flex:none}
+.chartSeries{margin:4px 0 0}
+.chartSeries button{font-size:13px;min-height:34px;width:100%;gap:6px;min-width:0;padding:0 5px;border-radius:5px}
+.chartSeries button[aria-pressed=true]{background:#ffffff0c;box-shadow:inset 2px 0 var(--line)}
+.chartSeries .place{width:16px;text-align:center;color:var(--dim);font-size:12px}
+.chartSeries i{background:var(--line);width:11px;height:3px;border-radius:3px;flex:none}
 .chartSeries b{color:var(--line);margin-left:auto}
-.chartSeries small{width:52px;text-align:right;font-variant-numeric:tabular-nums}
-.chartSeries .ic{height:16px;width:16px}
+.chartSeries small{width:52px;text-align:right;font-variant-numeric:tabular-nums;flex:none}
 .chartSeries .face{height:21px;width:30px}
 .chartSeries .person{min-width:0}
-.curvePanel .gold.group{font-size:13px;min-height:34px}
-#chartDetail>.chip{margin-bottom:5px}
-#chartDetail .chart-ctrl strong.muted{font-size:12px}
 @media(max-width:405px){
  .eventLine .evt{gap:4px}
  .eventLine .evt .person{gap:3px;font-size:12px}

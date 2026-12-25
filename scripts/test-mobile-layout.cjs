@@ -77,6 +77,26 @@ async function checkLayout() {
     const body = find('.reportBody');
     check(body.scrollWidth<=body.clientWidth+1,selector+' causes horizontal overflow');
     if (i===3) controls('.chipbar button');
+    if (i===2) for(const mode of [0,1,2,3]){
+      find('[data-a="mode:'+mode+'"]').click();
+      visible('#trend');
+      visible('[data-a="goto"]');
+      check(!find('#chartDetail .evt, [data-a="pick:compare"], [data-a="onlyHero"]'), 'Unexpected chart filters');
+      if(mode<2)continue;
+      const list=find('#chartRanks'),svg=find('#trend');
+      check(list.children.length===10&&svg.querySelectorAll('.trendLine').length===10,'Incomplete rankings');
+      const colors=new Map(Array.from(list.children,b=>[b.id,b.style.getPropertyValue('--line')]));
+      const lastTime=Number(svg.getAttribute('aria-valuenow'));
+      svg.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+      check(Number(svg.getAttribute('aria-valuenow'))<lastTime,'Chart cursor failed to move');
+      let previous=Infinity;
+      for(const row of list.children){
+        const v=Number(row.querySelector('b').textContent.replace(/,/g,''));
+        check(v<=previous&&colors.get(row.id)===row.style.getPropertyValue('--line'),'Unstable chart order or color');
+        previous=v;
+      }
+      check(body.scrollWidth<=body.clientWidth+1,'Rankings wider than screen');
+    }
   }
 
   find('[data-a="tab:1"]').click();
@@ -102,6 +122,9 @@ async function checkLayout() {
   const map = visible('.map');
   check(map.width>200 && map.height>200, 'Map collapsed');
   check(find('#play').getAttribute('aria-label')==='播放','Event did not start paused');
+  check(!find('#card [data-a="details"]'),'Duplicate hero sheet');
+  check(find('#dots .marker img[src^="assets/minimap/"]'),'Missing minimap icons');
+  check(!find('#roster img[src^="assets/minimap/"]'),'Roster portraits changed');
   visible('#jump');
   visible('#rangeToggle');
   visible('#play');

@@ -19,10 +19,24 @@ BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/'
 MAX_INPUT_BYTES = 4_000_000
 LOCK_PATH = SCRIPTS / 'icon-lock-7.42.json'
 CATALOG_PATH = SCRIPTS / 'catalog-7.42.json'
+MINIMAP_PATH = SCRIPTS / 'vendor' / 'dota7.42-minimap-icons.zip'
+MINIMAP_SHA256 = 'aea1a256301cb1d3be06ec6c0947730d831f544c40e1811dd38e64fecfaea50a'
 PNG = b'\x89PNG\r\n\x1a\n'
 
 def checksum(data):
     return hashlib.sha256(data).hexdigest()
+
+def minimap_icons(catalog):
+    # This snapshot contains the original transparent PNGs, keyed by the
+    # canonical names already validated in check_catalog. No WebP conversion.
+    raw = MINIMAP_PATH.read_bytes()
+    if checksum(raw) != MINIMAP_SHA256:
+        raise ValueError('Minimap icon snapshot checksum mismatch')
+    names = sorted(key + '.png' for key in catalog['heroes'])
+    with ZipFile(BytesIO(raw)) as bundle:
+        if sorted(bundle.namelist()) != names:
+            raise ValueError('Minimap icons must match the hero catalog exactly')
+        return {'minimap/' + name: bundle.read(name) for name in names}
 
 def atomic_write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +192,7 @@ def main():
     catalog = json.loads(catalog_raw)
     icons = json.loads(LOCK_PATH.read_text())
     check_catalog(catalog, icons)
+    minimap = minimap_icons(catalog)
 
     seed = ZipFile(args.seed_apk) if args.seed_apk else None
     counts = {}
@@ -193,11 +208,14 @@ def main():
         legacy = json.loads((SCRIPTS / 'assets-7.42.json').read_text())
         with ThreadPoolExecutor(max_workers=max(1, min(args.workers, 16))) as pool:
             list(pool.map(get_legacy, sorted(legacy.items())))
+        for name, raw in minimap.items():
+            atomic_write(ASSETS / name, raw)
         atomic_write(ASSETS / 'catalog.json', catalog_raw)
     finally:
         if seed:
             seed.close()
     print(f'{len(icons)} verified offline icons ready: {counts}; {len(legacy)} baseline artwork files ready')
+    print(f'{len(minimap)} minimap hero icons ready')
 
 if __name__ == '__main__':
     main()

@@ -269,6 +269,14 @@ const Replay=(()=>{
   const path=meta(m,k)?.icon;
   return typeof path==='string'&&/^assets\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:png|webp|jpe?g|svg)$/.test(path)?path:null;
  }
+ // Only map markers use the small transparent icons. Keep the regular
+ // portrait as an offline fallback for legacy bundles and missing images.
+ function minimapIcon(hero){
+  const id=key(hero), portrait=asset('hero',hero);
+  if(!portrait||!meta('hero',id))return img('hero',hero);
+  return '<img class="mapIcon" alt="" src="assets/minimap/'+id+'.png" data-portrait="'+esc(portrait)+'" '+
+    'onerror="this.onerror=null;this.className=&quot;mapPortrait&quot;;this.src=this.dataset.portrait">';
+ }
  function emptyArt(m,cls='',unknown=false){
   const alt=unknown?'状态未知':m==='item'?'空装备栏':'空技能栏';
   return '<span class="replay-art '+(unknown?'unknown-art':'empty-art')+(cls?' '+esc(cls):'')+'" role="img" aria-label="'+alt+'" title="'+alt+'">'+(unknown?'<span class="art-caption" aria-hidden="true">?</span>':'')+'</span>';
@@ -400,5 +408,5 @@ const Replay=(()=>{
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
  const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&'+importedQuery(matchId):'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource,matchId,loadCatalog,validMatchId,reportUrl,libraryReplayUrl,backUrl:pathSource==='import'?'index.html?'+importedQuery(matchId):'index.html'};
+ return {get,key,safe,name,item,spell,fmt,esc,asset,img,minimapIcon,emptyArt,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource,matchId,loadCatalog,validMatchId,reportUrl,libraryReplayUrl,backUrl:pathSource==='import'?'index.html?'+importedQuery(matchId):'index.html'};
 })();

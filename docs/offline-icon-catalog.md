@@ -2,6 +2,12 @@
 
 目录来自 Valve 官方 Dota 2 网站的三份简体中文数据列表：[英雄](https://www.dota2.com/datafeed/herolist?language=schinese)、[物品](https://www.dota2.com/datafeed/itemlist?language=schinese)、[技能](https://www.dota2.com/datafeed/abilitylist?language=schinese)。这些接口返回当前公开数据，不接受历史补丁参数；仓库把验证时的 7.42 名称、编号、已确认别名和原始元数据摘要固定在 `scripts/catalog-7.42.json`，不会在打包时读取接口的最新版本。Steam CDN 文件同样用 SHA-256 锁定，资源变了需要明确更新锁并重新验收。只有能从 Valve CDN 取得并验证的图标才写入锁表，天赋、内部技能、缺少原图的实际槽位使用本地的名称回退。部分配方使用 Valve 通用图纸图标。英雄 `npc_dota_hero_bex`（150）官方简体名为「贝格至友」，英文名为 Bex & Bogg。
 
+## 复盘地图英雄头像
+
+地图标记使用 [Steam CDN 的小地图头像](https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/axe.png)。文件名沿用英雄目录中的内部名，例如 `axe.png`。7.42 目录的 128 名英雄都有对应的透明 PNG，其中 `muerta.png` 为 32×31，其余为 32×32。底部选人栏和赛后战报继续使用横版英雄图。
+
+`scripts/vendor/dota7.42-minimap-icons.zip` 按内部名排序保存原图，每个文件位于压缩包根目录。构建时 `scripts/fetch-assets.py` 校验快照 SHA-256 和英雄清单，将原图写入 `web/assets/minimap/`。构建与播放都无需联网获取这些头像。`scripts/verify-assets.py` 对资源目录或 APK 逐项核对文件名和原始字节。更新快照时同时更新脚本中的摘要。
+
 ## 道具覆盖
 
 用与原目录 SHA-256 一致的 Valve 物品列表逐项核对：566 个编号，556 项收录。原目录已有 529 个有名称的条目，这次给另外 27 个可关联成品的无名合成条目补了中文名称和官方通用图纸。10 个无名内部或未启用条目单独列出；另外 4 个非当前中立掉落池的命名条目保留中文，本次核对的官方图标地址没有图片。四档 48 件可选中立装备和接口登记的 27 种附魔全部有离线图标。明细在 `scripts/items-coverage-7.42.json`；打包时逐项检查，录像里的装备和附魔分别从各自槽位读取。

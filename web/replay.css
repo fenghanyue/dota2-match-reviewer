@@ -26,6 +26,8 @@
 .marker{position:absolute;width:var(--size);height:var(--size);border-radius:50%;border:2px solid var(--team);box-shadow:0 0 0 1.5px #0b151b,0 3px 5px #000c;transform:translate(-50%,-50%);background:#151c27;z-index:2}
 .marker:active{transform:translate(-50%,-50%)}
 .marker .replay-art{border-radius:50%}
+.marker>img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.marker>.mapPortrait{border-radius:50%;object-fit:cover}
 .marker.chosen{outline:2px solid #ffda89;outline-offset:2px;box-shadow:0 0 13px 5px #ffb85260;z-index:3}
 .marker.chosen::before{content:"";position:absolute;top:-13px;left:50%;transform:translateX(-50%);border-style:solid;border-color:#fbd088 transparent transparent;border-width:6px 6px 0}
 .tower{position:absolute;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 1px #121b23,0 1px 3px #000a;background:var(--tower);border-radius:1px}
@@ -47,8 +49,6 @@
 .statusIcon.bad{border-color:var(--dire);background:#432c36}
 .statusIcon em,.statusTimer,.slot em,.slot .tp-count{position:absolute;bottom:0;right:0;background:#030711db;color:#fff;padding:1px 2px;font:600 10.5px Arial;border-radius:3px 0 0 0}
 .statusIcon em,.slot .tp-count{left:0;right:auto;bottom:auto;top:0;border-radius:0 0 3px 0;font-size:10px}
-.herohead .miniBtn{font-size:12px;gap:2px;color:#bdc9d8;height:29px;flex:none;white-space:nowrap}
-.miniBtn .ic{width:16px;height:16px}
 .meters{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .meter{height:18px;border-radius:3px;overflow:hidden;background:#0e151f;position:relative;text-align:center;font:600 12px/18px Arial;text-shadow:0 1px 2px #0008}
 .meter b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#478e69,#32664d)}
@@ -64,8 +64,12 @@
 .slot{position:relative;display:grid;place-items:center;overflow:hidden;flex:none;width:35px;height:27px;outline:1px solid #ffffff28;outline-offset:-1px;border-radius:4px;background:#25313d;font-size:11px}
 .slot.spell{width:31px;height:31px}
 .slot:has(em) img{filter:brightness(.62)}
-#card .backpack-gear,#card .tp-gear .lbl,#card .neutral-gear .lbl,#card .neutral-gear .slot+.slot{display:none}
-#card .tp-gear,#card .neutral-gear{margin:0}
+#card .gear{overscroll-behavior-x:contain;scrollbar-width:auto}
+#card .gear::-webkit-scrollbar{display:block;height:2px}
+#card .gear::-webkit-scrollbar-thumb{background:#65758b;border-radius:2px}
+#card .tp-gear .lbl,#card .neutral-gear .lbl{display:none}
+#card .tp-gear,#card .neutral-gear,#card .backpack-gear{flex:none;margin:0}
+#card .backpack-gear{display:flex;align-items:center;gap:5px;padding-left:7px;border-left:1px solid #536074}
 #card .gear>.slots{margin-right:auto}
 #card .neutral-gear .slot{width:27px;border-radius:50%}
 #card .tp-gear .slot{width:27px}
@@ -97,18 +101,9 @@
 #events{color:var(--dim);flex-flow:column;gap:0;font-size:11px}
 #events .ic{height:19px}
 
-/* Sheets reuse the very same gated inventory and status markup. */
+/* Playback controls and individual status, skill and item sheets. */
 .speedpicker{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .speedpicker .btn{padding:0}
-.expandedHero .miniBtn{display:none}
-.expandedHero .herohead,.expandedHero .effects,.expandedHero .slotrow,.expandedHero .slots{flex-wrap:wrap;overflow:visible}
-.expandedHero .effects,.expandedHero .gear>.slots{flex:0 0 100%}
-.expandedHero .slot,.expandedHero .statusIcon{height:38px;width:40px}
-.expandedHero .gear{gap:7px 12px}
-.expandedHero .gear>small{display:none}
-.expandedHero .gear>.slots::before{content:"主物品栏";display:block;width:100%;color:var(--dim);font-size:12px}
-.expandedHero .lbl{margin-bottom:4px}
-.expandedHero .slots{max-width:100%}
 .sheetplayer{display:flex;align-items:center;gap:12px;margin:5px 0 16px;overflow-wrap:anywhere}
 .sheetplayer .face{width:78px;height:50px;border-radius:6px}
 .sheetplayer small{display:block;margin-top:5px}

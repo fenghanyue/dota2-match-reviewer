@@ -288,7 +288,7 @@ function details(row){
  const dead=respawnLabel(who,row);
  const effects=shown&&!missing?statusIcons(who):'';
  let body='<div class="herohead"><div class="group identity"><strong>'+esc(name(k))+'</strong>'+(shown?'<span class="lvl num">Lv.'+integer(shown[6])+'</span>':'')+'</div>'+
-   effects+'<button class="group miniBtn" data-a="details">详情'+icon('next')+'</button></div>';
+   effects+'</div>';
  if(missing||!shown)body+='<p class="lastKnown">'+(!missing?'暂无该英雄的状态记录':hist)+(dead?' · '+dead:'')+'</p>';
  else body+=meters(shown[2],shown[3],shown[4],shown[5],dead);
  if(!shown)return body;
@@ -301,11 +301,11 @@ function details(row){
  const equip=(slots,offset)=>Array.isArray(slots)?slots.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
  body+='<div class="slotrow skills">'+(missing?'<small>此视角下看不到实时技能和状态</small>':'<small>技能</small>'+(icons(cooldownSlots(shown[9]),'spell',own)||'<small>暂无</small>'))+'</div>';
  body+='<div class="slotrow gear"><small>装备</small>'+icons(equip(shown[8]?.slice(0,6),0),'item',own)+
-     (own?teleportSlot(shown[20],cooldowns.get(15)):'')+neutralIcons(shown[19],true,[cooldowns.get(16),cooldowns.get(17)])+'</div>';
+     (own?teleportSlot(shown[20],cooldowns.get(15)):'')+neutralIcons(shown[19],true,[cooldowns.get(16),cooldowns.get(17)]);
  // A visible enemy unit does not establish visibility of its backpack.
  const backpack=own&&Array.isArray(shown[8])?equip(shown[8].slice(6,9),6).filter(Boolean):[];
  if(backpack.length)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(backpack,'item')+'</div>';
- return body;
+ return body+'</div>';
 }
 function score(){
  const q=data.scoreEvents;if(Array.isArray(q)&&q.length){const row=q[frameIndex(q,seekTime)];if(row&&row[1]<=seekTime)return row.slice(2,4)}
@@ -366,7 +366,7 @@ function renderMap(){
  const lines=points.filter(p=>Math.hypot(p.u-p.x,p.v-p.y)>size/2).map(p=>
   '<g style="color:'+color(p.i)+'"><path d="M'+p.x+' '+p.y+'L'+p.u+' '+p.v+'" stroke="currentColor" stroke-width="1.4"/><circle cx="'+p.x+'" cy="'+p.y+'" r="2.3" fill="currentColor"/></g>'
  ).join('');
- const pins=points.map(p=>'<button class="marker '+(p.i===who?'chosen':'')+'" data-pick="'+p.i+'" aria-label="选择'+esc(name(data.heroNames[p.i]))+'" style="--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u+'px;top:'+p.v+'px">'+img('hero',data.heroNames[p.i])+'</button>');
+ const pins=points.map(p=>'<button class="marker '+(p.i===who?'chosen':'')+'" data-pick="'+p.i+'" aria-label="选择'+esc(name(data.heroNames[p.i]))+'" style="--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u+'px;top:'+p.v+'px">'+Replay.minimapIcon(data.heroNames[p.i])+'</button>');
  setMarkup('#dots',fixed+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>'+pins.join(''));
 }
 function setZoom(z){
@@ -411,16 +411,15 @@ function setMarkup(selector,html){
  el.innerHTML=html;el.renderedMarkup=html;
 }
 function renderCard(row){
- const offset=$('#card .effects')?.scrollLeft,gear=$('#card .gear')?.scrollLeft,spells=$('#card .skills')?.scrollLeft;
+ // Restore the scroll position while stepping through this hero's replay.
+ // When following another hero, always start at their main inventory.
+ const card=$('#card'),same=card.hero===who&&card.view===view;
+ const offset=same&&$('#card .effects')?.scrollLeft,gear=same&&$('#card .gear')?.scrollLeft,spells=same&&$('#card .skills')?.scrollLeft;
  setMarkup('#card',details(row));
+ card.hero=who;card.view=view;
  if(offset&&$('#card .effects'))$('#card .effects').scrollLeft=offset;
  if(gear&&$('#card .gear'))$('#card .gear').scrollLeft=gear;
  if(spells&&$('#card .skills'))$('#card .skills').scrollLeft=spells;
-}
-function showHero(){
- stop();
- const title=esc(name(data.heroNames[who]))+' · '+fmt(seekTime);
- review.show(title,'<div class="expandedHero">'+details(frames[idx][2]?.[who])+'</div>');
 }
 function showInfo(button){
  stop();
@@ -661,6 +660,7 @@ function options(){
 function help(){
  review.show('复盘操作','<p class="footnote">时间轴短线标出所选英雄参与的击杀与阵亡，颜色对应阵亡方。点 ±15 秒放大当前片段，此时显示双方全部阵亡。逐帧按录像导出的状态步进。</p>'+
   '<p class="footnote">地图头像挤在一起时，引线指向实际位置。放大后可拖动地图，点头像重新跟随英雄。</p>'+
+  '<p class="footnote">左右滑动装备栏可查看中立装备、附魔和背包。点装备或技能图标可查看详情。</p>'+
   '<p class="footnote">阵营视角按单位可见记录显示敌方英雄，敌人消失后只保留上次露头的已知装备与等级。切到全图可查看敌人技能和装备冷却。点击状态图标可查看来源和已记录的剩余时间。</p>');
 }
 function reportLink(eventsTab){
@@ -698,7 +698,6 @@ function handleClick(event){
  if(!a||a==='close')return;
  const [action,param]=a.split(':'),n=Number(param);
  if(action==='saveClip'){toggleClip($('#clipName').value.trim());return}
- if(action==='details'){showHero();return}
  if(action==='help'){help();return}
  review.closeSheet();
  switch(action){

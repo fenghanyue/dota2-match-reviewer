@@ -20,7 +20,7 @@ const kda = p => `<span class="kda">${num(p.k)}<i>/</i>${num(p.d)}<i>/</i>${num(
 const empty = text => `<p class="empty">${text}</p>`;
 const series = new Map();
 let profiles, breakdown, data, meta, players, scores, winner, duration, clips, resume, stateKey, mine=-1;
-const state = {tab:0, board:0, metric:0, sort:false, mode:0, chosen:0, compare:[], onlyHero:false, opponent:-1, point:0, focus:-1, filter:'all', windowAt:null};
+const state = {tab:0, board:0, metric:0, sort:false, mode:0, chosen:-1, opponent:-1, point:0, focus:-1, filter:'all'};
 
 function scoreBar() {
   const win = winner === 2 || winner === 3 ? winner - 2 : -1;
@@ -37,24 +37,19 @@ function person(i, level = false, color = false) {
     ${level ? '<small>Lv.'+num(players[i].level)+'</small>' : ''}</span>`;
 }
 
-function pickSheet(kind) {
-  const active=kind==='chart'?state.chosen:state.focus;
+function pickSheet() {
   const heroes=players.map((p,i)=>{
-    const on=kind==='compare'?selectedHeroes().includes(i):active===i;
-    return `<button data-a="${kind}Hero:${i}" aria-pressed="${on}" class="${on?'on':''}" ${kind==='compare'&&state.chosen===i?'disabled':''}>
+    const on=state.focus===i;
+    return `<button data-a="eventHero:${i}" aria-pressed="${on}" class="${on?'on':''}">
       ${face(i)}<span class="${side(p.side)}">${heroName(i)}</span></button>`;
   });
-  const extra=kind==='compare'?btn('完成','finishCompare','check','primary wide'):kind==='event'?btn('全部英雄','eventHero:-1','','wide'):'';
-  show(kind==='compare'?'选择对比英雄':'选择英雄',`<div class="heroPicker">${heroes.join('')}</div>`+extra);
+  show('选择英雄',`<div class="heroPicker">${heroes.join('')}</div>`+btn('全部英雄','eventHero:-1','','wide'));
 }
 
 const palette=['#f4c479','#7cc7ff','#7be2b0','#f58999','#c29aff','#e7f593','#6de3ed','#ff9762','#b4befe','#fc98e3'];
-const selectedHeroes=()=>[state.chosen,...state.compare];
 const colorAt=j=>palette[j%palette.length];
-const scope=()=>state.mode>=2&&state.onlyHero?state.chosen:-1;
-function curve(mode,slot=state.chosen) {
-  const id=mode<2?mode:mode+'/'+slot;
-  if(series.has(id))return series.get(id);
+function curve(mode) {
+  if(series.has(mode))return series.get(mode);
   const field=[10,11,10,6][mode];
   const points=[];
   // Use the replay clock for all four charts. During a pause retain the last
@@ -68,16 +63,21 @@ function curve(mode,slot=state.chosen) {
         if(!valid(a)){v=null;break}
         v+=players[j].side===0?a:-a;
       }
-    }else v=rows?.[slot]?.[field];
-    if(!valid(v))continue;
+      if(!valid(v))continue;
+    }else{
+      // Store one shared clock and references to the original player rows.
+      // A missing hero never shifts the cursor or borrows an earlier value.
+      if(!players.some((_,i)=>valid(rows?.[i]?.[field])))continue;
+      v=rows;
+    }
     if(t===points.at(-1)?.[0])points.at(-1)[1]=v;
     else points.push([t,v]);
   }
   if(points.length<2&&mode<2){
     const fallback=asArray(meta.curves?.[mode]).filter(p=>valid(p?.[0])&&valid(p?.[1])&&p[0]>=0&&p[0]<=duration);
-    if(fallback.length>=2){series.set(id,fallback);return fallback}
+    if(fallback.length>=2){series.set(mode,fallback);return fallback}
   }
-  series.set(id,points);
+  series.set(mode,points);
   return points;
 }
 function nearest(points,t) {
@@ -89,27 +89,34 @@ function nearest(points,t) {
   }
   return a>0&&(a===points.length||t-points[a-1][0]<=points[a][0]-t)?points[a-1]:points[a];
 }
-function at(points,t){
-  if(!points.length||t<points[0][0]||t>points.at(-1)[0])return null;
-  // Curves store [time,value], unlike replay frames [tick,time,rows].
-  let lo=0,hi=points.length;
-  while(lo<hi){
-    const mid=(lo+hi)>>1;
-    if(points[mid][0]<=t)lo=mid+1;
-    else hi=mid;
+function plot(mode,mini=false){
+  const points=curve(mode),team=mode<2,h=mini?80:177,top=mini?4:10,bottom=h-21,left=mini?4:34,right=333;
+  const slots=team?[0]:players.map((_,id)=>id);
+  const value=(sample,id)=>team?sample[1]:sample[1]?.[id]?.[mode===2?10:6];
+  const end=points.at(-1)?.[0]||1;
+  let limit=1;
+  for(const point of points)for(const id of slots){
+    const v=value(point,id);
+    if(valid(v))limit=Math.max(limit,Math.abs(v));
   }
-  return points[lo-1]?.[1];
-}
-function graph(mode,mini=false){
-  const points=curve(mode);
-  if(points.length<2)return empty('暂无'+modes[mode]+'数据');
-  const team=mode<2,h=mini?80:177,top=mini?4:10,bottom=h-21,left=mini?4:34,right=333;
-  const lines=team?[points]:selectedHeroes().map(i=>curve(mode,i));
-  const end=points.at(-1)[0]||1;
-  const limit=lines.reduce((v,line)=>line.reduce((x,p)=>Math.max(x,Math.abs(p[1])),v),1);
   const max=mode===3?Math.max(30,limit):Math.ceil(limit/5000)*5000;
   const x=t=>left+(right-left)*t/end;
   const y=v=>top+(bottom-top)*(1-v/max)/(team?2:1);
+  return {mode,mini,points,team,h,bottom,left,right,slots,value,end,max,x,y};
+}
+
+function cursor({x,y,bottom,slots,value},sample){
+  const cx=x(sample[0]);
+  return `<path d="M${cx} 6V${bottom}" stroke="#f4ca8b" stroke-dasharray="4 3"/>`+
+    slots.map(id=>{
+      const v=value(sample,id);
+      return valid(v)?`<circle cx="${cx}" cy="${y(v)}" r="3.8" fill="${colorAt(id)}" stroke="#151e28" stroke-width="1.4"/>`:'';
+    }).join('');
+}
+
+function graph(model,sample){
+  const {mode,mini,points,team,h,left,right,slots,value,end,max,x,y}=model;
+  if(points.length<2)return empty('暂无'+modes[mode]+'数据');
   const zero=y(0),axes=team?[max,max/2,0,-max/2,-max]:[max,max/2,0];
   const label=a=>a===0||mode===3?a:(a<0?'−':team?'+':'')+Math.abs(a/1000)+'k';
   const tickCount=mini?3:5;
@@ -117,22 +124,25 @@ function graph(mode,mini=false){
   const ticks=[0];
   for(let t=step;t<end-step*.75;t+=step)ticks.push(t);
   ticks.push(end);
-  const [t]=nearest(points,state.point);
+  const t=sample?.[0];
   const attrs=mini?'aria-hidden="true"':`id="trend" role="slider" tabindex="0" aria-label="选择比赛时间" aria-valuemin="${points[0][0]}" aria-valuemax="${end}" aria-valuenow="${t}" aria-valuetext="${fmt(t)}"`;
-  const paths=lines.map((line,j)=>{
-    if(line.length<2)return '';
-    const step=Math.ceil(line.length/320);
+  const paths=slots.map(j=>{
+    const step=Math.ceil(points.length/320);
     const coords=[];
-    for(let k=0;k<line.length;k++){
-      const [s,v]=line[k];
-      if(s>end)break;
-      if(k&&k<line.length-1&&(mode===3?line[k-1][1]===v:k%step))continue;
-      const a=x(s).toFixed(2),b=y(v).toFixed(2);
-      coords.push(k===0?`M${a} ${b}`:mode===3?`H${a}V${b}`:`L${a} ${b}`);
+    let previous=null;
+    for(let k=0;k<points.length;k++){
+      const v=value(points[k],j);
+      if(!valid(v)){previous=null;continue}
+      const last=k===points.length-1||!valid(value(points[k+1],j));
+      if(previous!==null&&!last&&(mode===3?previous===v:k%step))continue;
+      const a=x(points[k][0]).toFixed(2),b=y(v).toFixed(2);
+      coords.push(previous===null?`M${a} ${b}`:mode===3?`H${a}V${b}`:`L${a} ${b}`);
+      previous=v;
     }
+    if(!coords.length)return '';
     const path=coords.join('');
     const fill=team?`<path d="${path}L${right} ${zero}L${x(points[0][0])} ${zero}Z" fill="url(#strokeC)" fill-opacity=".24"/>`:'';
-    return fill+`<path class="trendLine" d="${path}" fill="none" stroke="${team?'url(#strokeC)':colorAt(j)}" stroke-width="${j?1.8:2.2}" stroke-linejoin="round"/>`;
+    return fill+`<path class="trendLine" d="${path}" fill="none" stroke="${team?'url(#strokeC)':colorAt(j)}" stroke-width="${team||j===state.chosen?2.3:1.7}" stroke-linejoin="round"/>`;
   });
   return `<svg class="graph" ${attrs} viewBox="0 0 340 ${h}">
     <defs><linearGradient id="strokeC" x1="0" y1="0" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">
@@ -140,14 +150,12 @@ function graph(mode,mini=false){
     </linearGradient></defs>
     ${axes.map(a=>`<path d="M${left} ${y(a)}H${right}" stroke="${a?'#ffffff16':'#657486'}" stroke-dasharray="${a?'3 4':'none'}"/>
       ${mini?'':`<text x="0" y="${y(a)+4}">${label(a)}</text>`}`).join('')}
-    ${paths.reverse().join('')}
+    ${!team&&state.chosen>=0?paths.filter((_,i)=>i!==state.chosen).join('')+paths[state.chosen]:paths.join('')}
     ${ticks.map(s=>`<text x="${x(s)}" y="${h-4}" text-anchor="${s===0?'start':s===end?'end':'middle'}">${s%60===0?s/60+'′':fmt(s)}</text>`).join('')}
-    ${mini?'':`<g id="cursor"><path d="M${x(t)} 6V${bottom}" stroke="#f4ca8b" stroke-dasharray="4 3"/>
-    ${lines.map((line,j)=>{const v=at(line,t);return valid(v)?`<circle cx="${x(t)}" cy="${y(v)}" r="4" fill="${colorAt(j)}" stroke="#151e28" stroke-width="1.6"/>`:''}).join('')}</g>`}
+    ${mini?'':`<g id="cursor">${cursor(model,sample)}</g>`}
   </svg>`;
 }
 const lead=v=>v===0?'双方持平':sides[+(v<0)]+'领先 '+num(Math.abs(v));
-const rangeLabel=t=>fmt(Math.max(0,t-60))+' – '+fmt(Math.min(duration,t+60));
 
 function overview(){
   const points=curve(0),last=points.at(-1)?.[1];
@@ -165,55 +173,75 @@ function overview(){
   }).join('');
   return `${mineCard}<div class="sectionhead"><h3>团队净资产差</h3><button data-a="economy" class="group sub ${last?side(+(last<0)):'muted'}">
     ${points.length>=2?lead(last):'查看图表'} ${I('next')}</button></div>
-    <button class="miniGraph" data-a="economy" aria-label="查看经济图表">${graph(0,true)}</button>
+    <button class="miniGraph" data-a="economy" aria-label="查看经济图表">${graph(plot(0,true))}</button>
     ${profiles.tables()}${summary?`<div class="sectionhead"><h3>团队对比</h3></div><div class="panel teamStats">${summary}</div>`:''}
     <div class="sectionhead"><h3>收藏时刻</h3><button data-a="resetEvents" class="group muted sub">关键事件${I('next')}</button></div>
     ${links||'<p class="muted">播放时点收藏，可在这里快速回看。</p>'}`;
 }
 
-function chartDetails(){
-  const {mode,chosen}=state,personal=mode>=2;
-  const points=curve(mode);
-  const legend=!personal?'<span class="sub"><span class="rad">天辉</span> − <span class="dire">夜魇</span></span>':
-    `<button class="group gold" data-a="pick:compare">${I('plus')}对比英雄</button>`;
-  const panel=`<div class="panel curvePanel"><div class="between"><h3>${modes[mode]}</h3>${legend}</div>`;
-  const choose=personal?`<button class="group" data-a="pick:chart">${person(chosen)}${I('down')}</button>`:'';
-  if(points.length<2)return panel+choose+graph(mode)+'</div>';
-  const [t,v]=nearest(points,state.point);
-  state.point=t;
-  const rows=personal?`<div class="chartSeries">${selectedHeroes().map((id,j)=>{
-    const value=at(curve(mode,id),t),diff=value-v;
-    const delta=j&&valid(value)?`<small>${diff>0?'+':''}${num(diff)}</small>`:'';
-    return `<button class="group" style="--line:${colorAt(j)}" data-a="${j?'primaryHero:'+id:'pick:chart'}">
-      <i></i>${person(id)}${!j?I('down'):''}<b class="num">${num(value)}</b>${delta}</button>`;
-  }).join('')}</div>`:'';
-  const label=personal?(state.compare.length?'差值相对首位英雄':'点英雄更换'):lead(v);
-  currentEvents=Review.filterEvents(data,{filter:'all',focus:scope(),windowAt:t});
-  return `${panel}<p class="chartnote">左右滑动查看对应时刻</p>${graph(mode)}${rows}
-    <div class="between chart-ctrl"><div><time>${fmt(t)}</time><br>
-    <strong class="${personal||!v?'muted':side(+(v<0))}">${label}</strong></div>
-    ${btn('看这波','goto','play','primary')}</div></div>
-    <div class="sectionhead"><h3>附近事件<span class="count">${currentEvents.length}</span></h3>
-      <button class="group muted sub" data-a="window">${rangeLabel(t)} ${I('next')}</button></div>
-    ${personal?`<button class="chip ${state.onlyHero?'on':''}" aria-pressed="${state.onlyHero}" data-a="onlyHero">${state.onlyHero?I('check'):I('filter')}只看${heroName(chosen)}</button>`:''}
-    ${currentEvents.map((e,i)=>eventRow(e,i)).join('')||empty('前后一分钟没有符合条件的事件')}`;
+// Slot colors and the playback target stay with the hero as ranks change.
+function ranking({mode,value},sample){
+  const rows=players.map((_,id)=>({id,v:value(sample,id),xp:sample[1]?.[id]?.[11]}));
+  const desc=(a,b)=>(valid(b)?b:-1)-(valid(a)?a:-1);
+  rows.sort((a,b)=>desc(a.v,b.v)||(mode===3&&valid(a.v)?desc(a.xp,b.xp):0)||a.id-b.id);
+  const best=rows[0].v;
+  return rows.map(({id,v},i)=>({id,rank:i+1,score:num(v),gap:i&&valid(v)?num(v-best):'—'}));
 }
 
-function bindChart() {
-  const container = $('#chartDetail'), points = curve(state.mode);
+function chartDetails(model){
+  const {mode,points,team}=model;
+  if(points.length<2)return empty('暂无'+modes[mode]+'数据');
+  const sample=nearest(points,state.point);
+  const [t,v]=sample;
+  state.point=t;
+  const heading=`<div class="between chart-ctrl"><h3>${modes[mode]}</h3><time id="chartClock">${fmt(t)}</time>
+    ${btn('看这波','goto','play','primary')}</div>`;
+  const below=team?`<div class="between teamLead"><small><span class="rad">天辉</span> − <span class="dire">夜魇</span></small>
+    <strong id="teamLead" class="${v?side(+(v<0)):'muted'}">${lead(v)}</strong></div>`:
+    `<div class="rankHead"><span>排名 · 英雄</span><span>${mode===2?'净资产':'等级'}</span><span>距第一</span></div>
+    <div id="chartRanks" class="chartSeries">${ranking(model,sample).map(({id,rank,score,gap})=>
+      `<button class="group" id="rank${id}" style="--line:${colorAt(id)}" data-a="track:${id}" aria-pressed="${state.chosen===id}">
+        <span class="place num">${rank}</span><i></i>${person(id)}<b class="num">${score}</b><small>${gap}</small></button>`).join('')}</div>`;
+  return `<div class="panel curvePanel">${heading}<p class="chartnote">${team?'左右滑动查看对应时刻':'左右滑动查看排名，点英雄高亮曲线'}</p>
+    ${graph(model,sample)}${below}</div>`;
+}
+
+function bindChart(model) {
+  const {points,team,left,right,end}=model;
   if (points.length < 2) return;
+  const container=$('#chartDetail'),trend=$('#trend'),list=$('#chartRanks');
+  const nodes=team?[]:players.map((_,id)=>$('#rank'+id));
+  // Keep the graph and portraits mounted throughout a drag. Only the cursor,
+  // readouts and order change, even on long replays with thousands of frames.
   const set = sample => {
     if (!sample || state.point === sample[0]) return;
-    state.point = sample[0];
-    container.innerHTML = chartDetails();
+    const [t,v]=sample;
+    state.point=t;
+    trend.setAttribute('aria-valuenow',t);
+    trend.setAttribute('aria-valuetext',fmt(t));
+    $('#cursor').innerHTML=cursor(model,sample);
+    $('#chartClock').textContent=fmt(t);
+    if(team){
+      $('#teamLead').textContent=lead(v);
+      $('#teamLead').className=v?side(+(v<0)):'muted';
+      return;
+    }
+    for(const {id,rank,score,gap} of ranking(model,sample)){
+      const row=nodes[id],before=list.children[rank-1];
+      if(row!==before)list.insertBefore(row,before);
+      row.querySelector('.place').textContent=rank;
+      row.querySelector('b').textContent=score;
+      row.querySelector('small').textContent=gap;
+    }
   };
   const move = e => {
-    const box = $('#trend').getBoundingClientRect();
-    const t = ((e.clientX-box.left)/box.width*340-34)/299*points.at(-1)[0];
+    const box = trend.getBoundingClientRect();
+    const t = ((e.clientX-box.left)/box.width*340-left)/(right-left)*end;
     set(nearest(points,t));
   };
   container.onpointerdown = e => {
     if (!e.target.closest('#trend')) return;
+    e.preventDefault();
     container.setPointerCapture(e.pointerId);
     move(e);
   };
@@ -225,7 +253,6 @@ function bindChart() {
     e.preventDefault();
     const i = points.findIndex(p => p[0] === state.point);
     set(points[i+(e.key === 'ArrowRight' ? 1 : -1)]);
-    $('#trend').focus({preventScroll:true});
   };
 }
 
@@ -280,10 +307,9 @@ function eventRow(e, i) {
 }
 
 function eventHeader() {
-  const {filter,focus,windowAt,opponent} = state;
-  currentEvents = Review.filterEvents(data, {filter,focus,windowAt,opponent});
-  const summary = opponent >= 0 ? `<button data-a="unpair" class="group sub gold">对 ${heroName(opponent)} ${I('close')}</button>` : windowAt !== null
-    ? `<button data-a="unwindow" class="group sub gold" aria-label="取消时间筛选 ${rangeLabel(windowAt)}">${rangeLabel(windowAt)} ${I('close')}</button>`
+  const {filter,focus,opponent} = state;
+  currentEvents = Review.filterEvents(data, {filter,focus,opponent});
+  const summary = opponent >= 0 ? `<button data-a="unpair" class="group sub gold">对 ${heroName(opponent)} ${I('close')}</button>`
     : `<span class="sub muted">共 ${currentEvents.length} 条 · 点事件回看</span>`;
   return `<div class="evtHead"><div class="sectionhead">
     <button class="group" data-a="pick:event">${focus < 0 ? I('filter')+'全部英雄' : person(focus)} ${I('down')}</button>${summary}</div>
@@ -293,7 +319,7 @@ function eventHeader() {
 
 function eventContents() {
   if (!currentEvents.length) {
-    return state.focus < 0 && state.filter === 'all' && state.windowAt === null
+    return state.focus < 0 && state.filter === 'all'
       ? empty('本场暂无可回看的事件')
       : `<div class="empty">没有符合筛选条件的事件${btn('查看全部','resetEvents')}</div>`;
   }
@@ -311,11 +337,12 @@ function eventContents() {
 function render(tab = state.tab, scroll = 0) {
   state.tab = tab;
   const head = tab === 3 ? eventHeader() : '';
+  const model=tab===2?plot(state.mode):null;
   let body;
   if (tab === 0) body = overview();
   if (tab === 1) body = profiles.board(state);
   if (tab === 2) body = seg(['团队经济','团队经验','个人经济','个人等级'],state.mode,'mode') +
-    '<div id="chartDetail">'+chartDetails()+'</div>';
+    '<div id="chartDetail">'+chartDetails(model)+'</div>';
   if (tab === 3) body = eventContents();
   if (tab === 4) body = '<div id="breakdown">'+breakdown.render()+'</div>';
   const actions = resume
@@ -326,7 +353,7 @@ function render(tab = state.tab, scroll = 0) {
       ${scoreBar()}</header>
     <nav class="tabs" aria-label="战报">${[0,1,2,4,3].map(i => `<button data-a="tab:${i}" aria-current="${tab===i?'page':'false'}" class="${tab===i?'on':''}">${tabs[i]}</button>`).join('')}</nav>
     ${head}<div class="reportBody scroll">${body}</div><footer class="btm">${actions}</footer>`;
-  if (tab === 2) bindChart();
+  if (tab === 2) bindChart(model);
   $('.reportBody').scrollTop = scroll;
 }
 
@@ -353,19 +380,18 @@ function play(options,profile=null) {
 
 function enterEvent(e) {
   if (!e) return;
-  const chart = state.tab === 2;
-  const {filter,focus,windowAt,opponent} = chart ? {filter:'all',focus:scope(),windowAt:state.point,opponent:-1} : state;
-  const h = chart && state.mode >= 2 ? state.chosen : focus >= 0 ? focus : filter === 'kill' ? e.credit : e.target >= 0 ? e.target : e.actor;
+  const {filter,focus,opponent}=state;
+  const h = focus >= 0 ? focus : filter === 'kill' ? e.credit : e.target >= 0 ? e.target : e.actor;
   selectedEvent = e.eventId;
   play({
     t:Math.max(0, e[1]-(e[2] === 'death' ? 10 : 0)),
     h:h >= 0 ? h : undefined,
-    tick:e[0], eventId:e.eventId, filter,focus,windowAt,opponent
+    tick:e[0], eventId:e.eventId, filter,focus,opponent
   });
 }
 
-function events(filter='all',focus=-1,windowAt=null,opponent=-1) {
-  Object.assign(state,{filter,focus,windowAt,opponent});
+function events(filter='all',focus=-1,opponent=-1) {
+  Object.assign(state,{filter,focus,opponent});
   render(3);
 }
 
@@ -388,7 +414,7 @@ document.addEventListener('click', event => {
     case 'manage': return options();
     case 'statsInfo': return show('战报数据说明',
       `<p class="footnote">${meta.players ? '内置录像由对应比赛的结算数据补充。' : '数据来自本场录像。'}缺少的统计显示为 —。导入录像的治疗值来自录像结算字段，可能漏计治疗守卫等来源。GPM 和 XPM 分别指每分钟金币和经验。录像估算按累计值除以精确比赛分钟数向下取整。</p>
-      <p class="footnote">团队曲线显示天辉减夜魇的差值。附近事件覆盖所选时刻前后各一分钟。</p>
+      <p class="footnote">团队曲线显示天辉减夜魇的差值。个人曲线按所选时刻的数值降序排列，同级时按累计经验排序。</p>
       <p class="footnote">事件按录像日志整理。部分召唤物或其他单位的击杀无法确认归属，英雄筛选结果可能与赛后计分板不同。</p>`);
     case 'export': return globalThis.DotaAndroid.exportOriginalReplay();
     case 'sample': location.href = 'index.html'; return;
@@ -403,32 +429,22 @@ document.addEventListener('click', event => {
     case 'profile': return profiles.openPlayer(n,Number(slot));
     case 'historyMode': return profiles.openPlayer(n,1,Number(slot));
     case 'at': return play({h:n,t:Number(slot)},profile);
-    case 'duel': return events('all',n,null,Number(slot));
+    case 'duel': return events('all',n,Number(slot));
     case 'unpair': return events('all',state.focus);
     case 'damage': breakdown.select(n); return render(4);
     case 'bd': return breakdown.action(action,p,slot,button);
     case 'recap': return breakdown.death(currentEvents[n]);
-    case 'personal': Object.assign(state,{chosen:n, mode:2, compare:[], onlyHero:true}); return render(2);
-    case 'pick': return pickSheet(p);
-    case 'chartHero':
-      state.compare=state.compare.filter(i=>i!==n);
-      state.chosen=n; return render(2);
-    case 'primaryHero':
-      state.compare=state.compare.map(i=>i===n?state.chosen:i);
-      state.chosen=n; return render(2);
-    case 'compareHero':
-      if(n!==state.chosen)state.compare=state.compare.includes(n)?state.compare.filter(i=>i!==n):state.compare.concat(n);
-      render(2); return pickSheet('compare');
-    case 'finishCompare': return;
-    case 'onlyHero': state.onlyHero=!state.onlyHero; return render(2,$('.reportBody').scrollTop);
+    case 'personal': Object.assign(state,{chosen:n,mode:2}); return render(2);
+    case 'pick': return pickSheet();
+    case 'track':
+      state.chosen=state.chosen===n?-1:n;
+      return render(2,$('.reportBody').scrollTop);
     case 'death': case 'kill': return events(action,n);
-    case 'filter': return events(p,state.focus,state.windowAt,['all','kill','death'].includes(p)?state.opponent:-1);
-    case 'eventHero': return events(state.filter,n,state.windowAt);
-    case 'window': return events('all',scope(),state.point);
-    case 'unwindow': return events(state.filter,state.focus);
+    case 'filter': return events(p,state.focus,['all','kill','death'].includes(p)?state.opponent:-1);
+    case 'eventHero': return events(state.filter,n);
     case 'resetEvents': return events();
     case 'event': return enterEvent(currentEvents[n]);
-    case 'goto': return play({t:state.point,h:state.mode >= 2 ? state.chosen : undefined});
+    case 'goto': return play({t:state.point,h:state.mode >= 2 && state.chosen >= 0 ? state.chosen : undefined});
     case 'start': return play({t:0});
     case 'resume': return play(resume);
     case 'clip': return play(clips[n]);
@@ -463,15 +479,12 @@ function restoreReport() {
   if (validIndex(saved.board,ReportPlayers.metrics.length)) state.board = saved.board;
   if(validIndex(saved.metric,ReportPlayers.metrics[state.board].length))state.metric=saved.metric;
   state.sort=saved.sort===true;
-  state.onlyHero=saved.onlyHero===true;
   breakdown.restore(saved.detail);
   if (validIndex(saved.mode,modes.length)) state.mode = saved.mode;
-  if (validIndex(saved.chosen,players.length)) state.chosen = saved.chosen;
+  if (saved.chosen===-1||validIndex(saved.chosen,players.length)) state.chosen = saved.chosen;
   if (validIndex(saved.focus,players.length)) state.focus = saved.focus;
-  state.compare=[...new Set(asArray(saved.compare).filter(i=>validIndex(i,players.length)&&i!==state.chosen))];
   if(state.focus>=0&&validIndex(saved.opponent,players.length))state.opponent=saved.opponent;
   if (valid(saved.point)) state.point = saved.point;
-  if (valid(saved.windowAt)) state.windowAt = saved.windowAt;
   if (filters.some(([key]) => key === saved.filter)) state.filter = saved.filter;
   const requested=params.get('eventId');
   selectedEvent=requested??saved.selectedEvent;
@@ -507,8 +520,8 @@ async function init() {
   mine = Review.me(data);
   profiles=ReportPlayers.create({data,players,scores,mine,person,heroName,face,kda,money,num,side,sides});
   breakdown=Breakdown.create({data,players,mine,face,heroName,num,play});
-  state.chosen = Math.max(0,mine);
-  state.point = resume?.t ?? Review.filterEvents(data)[0]?.[1] ?? 0;
+  state.chosen = mine;
+  state.point = resume?.t ?? duration;
   selectedEvent = resume?.eventId ?? null;
   restoreReport();
   window.addEventListener('pageshow', e => {

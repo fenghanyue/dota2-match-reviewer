@@ -39,7 +39,14 @@ async function resolve(catalog){
  assert.match(art.img('item',null),/empty-art.*空装备栏/);
  assert.match(art.emptyArt('item','',true),/unknown-art.*状态未知/);
  assert.match(art.img('hero','bex'),/src="assets\/hero-bex.png".*onerror/);
- const actual=await resolve(JSON.parse(fs.readFileSync(path.join(__dirname,'catalog-7.42.json'),'utf8')));
+ assert.match(art.minimapIcon('bex_and_bogg'),/src="assets\/minimap\/bex\.png".*data-portrait="assets\/hero-bex\.png"/);
+ assert.doesNotMatch(art.minimapIcon('unknown_hero'),/minimap\//);
+ const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,'catalog-7.42.json'),'utf8'));
+ const actual=await resolve(catalog);
+ for(const id of Object.keys(catalog.heroes)){
+  assert.ok(actual.minimapIcon('npc_dota_hero_'+id).includes('src="assets/minimap/'+id+'.png"'),id);
+  assert.ok(!actual.img('hero',id).includes('assets/minimap/'),id+' roster keeps its portrait');
+ }
  for(const [gear,affix] of [['pogo_stick','enhancement_alert'],['gunpowder_gauntlets','enhancement_alert']]){
   const html=actual.neutralIcons([gear,affix],true);
   assert.match(html,new RegExp('item-'+gear+'\\.webp'));

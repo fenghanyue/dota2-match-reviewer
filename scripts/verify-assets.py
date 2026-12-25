@@ -11,7 +11,7 @@ import runpy
 P = Path(__file__).resolve().parent
 ROOT = P.parent
 ASSETS = ROOT / 'web' / 'assets'
-CHECK = runpy.run_path(str(P / 'fetch-assets.py'))['check_catalog']
+FETCH = runpy.run_path(str(P / 'fetch-assets.py'))
 
 def check_item_coverage(catalog):
     lock = json.loads((P / 'items-coverage-7.42.json').read_text())
@@ -51,7 +51,8 @@ def main():
     catalog = json.loads(source)
     icons = json.loads((P / 'icon-lock-7.42.json').read_text())
     legacy = json.loads((P / 'assets-7.42.json').read_text())
-    CHECK(catalog, icons)
+    FETCH['check_catalog'](catalog, icons)
+    minimap = FETCH['minimap_icons'](catalog)
     check_item_coverage(catalog)
     z = ZipFile(opts.apk) if opts.apk else None
     def read(name):
@@ -64,6 +65,15 @@ def main():
     try:
         if source != read('catalog.json'):
             raise ValueError('Packed icon catalog differs from the pinned metadata snapshot')
+        prefix = 'assets/assets/minimap/'
+        packed = ([p.removeprefix('assets/assets/') for p in z.namelist() if p.startswith(prefix) and not p.endswith('/')]
+                  if z else [p.relative_to(ASSETS).as_posix() for p in (ASSETS / 'minimap').rglob('*') if p.is_file()])
+        if sorted(packed) != sorted(minimap):
+            raise ValueError('Missing, duplicate or unexpected minimap icon')
+        for name, expected in minimap.items():
+            if read(name) != expected:
+                raise ValueError(f'{name}: mismatched minimap PNG')
+        print(f'{len(minimap)} minimap hero PNGs verified')
         for filename, (_, _, expected) in icons.items():
             body = read(filename)
             if body[:4]!=b'RIFF' or body[8:12]!=b'WEBP' or sha256(body).hexdigest()!=expected:
