@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const {asset,neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
+const {asset,cooldownSlots,neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
 let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[];
 const teamside=t=>t===2?'rad':'dire';
@@ -198,7 +198,8 @@ function meters(h,m,a,b){
  return '<div class="meters">'+bar('生命',h,m,'#436d4e')+bar('魔法',a,b,'#386386')+'</div>'
 }
 function icons(values,group){
- if(!Array.isArray(values)||(group!=='item'&&values.length===0))
+ if(group==='spell'&&Array.isArray(values)&&values.length===0)return '';
+ if(!Array.isArray(values))
   return '<div class="slots"><span class="slot unknown-slot">'+emptyArt(group,'',true)+'</span><span class="lbl">状态未知</span></div>';
  const shown=group==='item'?values.filter(v=>Array.isArray(v)?v[0]:v):values;
  if(!shown.length)return '<div class="slots"><span class="lbl">无装备</span></div>';
@@ -276,7 +277,7 @@ function details(row){
  }
  const equip=(slots,offset)=>Array.isArray(slots)?slots.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
  body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons(equip(shown[8]?.slice(0,6),0),'item')+'</div>'+
- (!missing?'<div><div class="lbl">技能冷却</div>'+icons(shown[9]?.filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
+ (!missing?'<div><div class="lbl">技能冷却</div>'+icons(cooldownSlots(shown[9]),'spell')+'</div>':'')+'</div>';
  // A visible enemy unit does not establish visibility of its backpack.
  const backpack=own&&Array.isArray(shown[8])?equip(shown[8].slice(6,9),6).filter(Boolean):[];
  if(backpack.length)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(backpack,'item')+'</div>';

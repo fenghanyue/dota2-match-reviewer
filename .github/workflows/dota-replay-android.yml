@@ -49,6 +49,7 @@ jobs:
           node --check web/report.js
           node --check web/replay.js
           node scripts/test-art.cjs
+          node scripts/test-skills.cjs
 
       - name: Prepare Android toolchain, verified replay and artwork
         run: |

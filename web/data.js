@@ -79,8 +79,22 @@ const Replay=(()=>{
    ?'<div class="neutral-gear"><div class="lbl">中立装备与附魔</div><div class="slots">'+contents+'</div></div>'
    :'<span class="neutral-inline" aria-label="中立装备与附魔">'+contents+'</span>';
  }
+ // Keep the live slot order. These named entries are engine placeholders, even
+ // though Valve assigns them artwork; the real invoked/stolen/devoured spell
+ // uses its own key as soon as it occupies the slot.
+ const abilityPlaceholders=new Set(['invoker_empty1','invoker_empty2','rubick_empty1','rubick_empty2',
+  'doom_bringer_empty1','doom_bringer_empty2','ringmaster_empty_souvenir']);
+ function cooldownSlots(rows){
+  if(!Array.isArray(rows))return rows;
+  return rows.filter(row=>{
+   const k=canonical('spell',Array.isArray(row)?row[0]:row);
+   return k && !abilityPlaceholders.has(k) && !k.startsWith('special_bonus') &&
+    !k.startsWith('generic_hidden') && !k.startsWith('ability_') && k!=='attribute_bonus' &&
+    !meta('spell',k)?.innatePassive;
+  });
+ }
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
  const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&source=import':'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,neutralIcons,frameIndex,visible,url,effect,source:pathSource};
+ return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,neutralIcons,cooldownSlots,frameIndex,visible,url,effect,source:pathSource};
 })();
