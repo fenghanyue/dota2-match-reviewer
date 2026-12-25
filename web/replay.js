@@ -6,10 +6,11 @@ const teamside=t=>t===2?'rad':'dire';
 const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
 let pos=Replay.schematicPosition;
 const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
-// The explicitly identified innate Bladeform reports its count without an add
-// event. Its timed linger is a distinct modifier and is not a count sample.
+// Verified self-counters may have no usable add event or finite lifetime.
+// Bladeform has a separate timed linger; Tidehunter's fish persists through death.
 const stackOnly=new Map([
  ['modifier_juggernaut_bladeform',['剑心犹在','juggernaut_bladeform','juggernaut']],
+ ['modifier_tidehunter_leviathans_catch_counter',['利维坦的渔获','tidehunter_leviathans_catch','tidehunter']],
 ]);
 const scopedStackEffects=new Map([
  ['modifier_juggernaut_bladeform_linger',['剑心犹在（残留）','juggernaut_bladeform',true]],
@@ -88,6 +89,9 @@ function packState(){
    }
    if(instance){instance.end=refreshedAuras.has(instance.kind)?e[1]:Math.min(instance.end,e[1]);active.delete(matched)}
   }else if(e[2]==='modifier_add'){
+   // The counter's count, provenance and positive presence come from its
+   // stack event; an unclassified duration-less add by itself reveals nothing.
+   if(e[5]==='modifier_tidehunter_leviathans_catch_counter')continue;
    if(prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
    if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
     const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
