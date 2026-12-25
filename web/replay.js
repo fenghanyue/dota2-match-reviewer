@@ -1,11 +1,20 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const {neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
+const {asset,neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
 let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[];
 const teamside=t=>t===2?'rad':'dire';
 const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
 const pos=(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100];
 const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
+// The explicitly identified innate Bladeform reports its count without an add
+// event. Its timed linger is a distinct modifier and is not a count sample.
+const stackOnly=new Map([
+ ['modifier_juggernaut_bladeform',['剑心犹在','juggernaut_bladeform','juggernaut']],
+]);
+const scopedStackEffects=new Map([
+ ['modifier_juggernaut_bladeform_linger',['剑心犹在（残留）','juggernaut_bladeform',true]],
+ ['modifier_faceless_void_time_dilation_slow',['时间膨胀','faceless_void_time_dilation',false]],
+]);
 function packState(){
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
  for(const side of ['rad','dire']){
@@ -22,24 +31,44 @@ function packState(){
  statuses=Array.from({length:data.heroNames.length},()=>[]);
  let active=new Map();
  for(const e of events){
-  if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2]))continue;
-  const j=slots.get(key(e[4])); if(j===undefined||!e[5])continue;
+  const j=slots.get(key(e[4])); if(j===undefined)continue;
+  if(e[2]==='death'&&key(e[4])==='juggernaut'){
+   for(const mod of ['modifier_juggernaut_bladeform','modifier_juggernaut_bladeform_linger']){
+    const id=j+':juggernaut:'+mod, alive=active.get(id);
+    if(alive){alive.end=Math.min(alive.end,e[1]);active.delete(id)}
+   }
+  }
+  if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
   if(e[2]==='modifier_remove'){
    if(prior){prior.end=e[1];prior.realEnd=true;active.delete(k)}
   }else if(e[2]==='modifier_add'){
    if(prior){prior.end=e[1];active.delete(k)}
-   const info=effect[e[5]], sk=e[9]||info?.[1]||null;
+   if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
+    const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
+    if(normal){normal.end=e[1];active.delete(id)}
+   }
+   const info=scopedStackEffects.get(e[5])||(Object.hasOwn(effect,e[5])?effect[e[5]]:null), sk=e[9]||info?.[1]||null;
    // Allow listed effects or effects linked to a known ability/item and classified by the parser.
    if(!info&&!(sk&&typeof e[8]==='boolean'))continue;
    let b={from:e[1],end:valid(e[7])&&e[7]>0?e[1]+e[7]:Infinity,
-     realEnd:false,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:null,
+     realEnd:false,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?.[0]??spell(e[5]),mask:e[10],stolen:e[11],stacks:[]};
    active.set(k,b);statuses[j].push(b);
-  }else if(prior&&valid(e[6]))prior.stacks.push([e[1],e[6]]);
+  }else if(Number.isInteger(e[6])&&e[6]>=0){
+   const standalone=stackOnly.get(e[5]);
+   if(prior){
+    if(prior.stackOnly&&e[6]===0){prior.end=e[1];active.delete(k)}
+    else if(e[1]<prior.end)prior.stacks.push([e[1],e[6],e[10]]);
+   }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){
+    const b={from:e[1],end:Infinity,realEnd:false,actor:e[3],kind:e[5],skill:standalone[1],
+     benefit:true,tag:standalone[0],mask:e[10],stacks:[[e[1],e[6],e[10]]],stackOnly:true};
+    active.set(k,b);statuses[j].push(b);
+   }
+  }
  }
  // Unknown lifetime plus absent removal is unsafe for a current-status indicator.
- for(const z of statuses)for(const v of z)if(!valid(v.end))v.end=v.from;
+ for(const z of statuses)for(const v of z)if(!valid(v.end)&&!v.stackOnly)v.end=v.from;
  feed=events.filter(e=>e[1]>=0 && (e[2]==='death'||e[2]==='tower_death'||e[2]==='tower'||e[2]==='ability'||e[2]==='item') &&
   (slots.has(key(e[3]))||slots.has(key(e[4]))||e[2].startsWith('tower')));
 }
@@ -136,15 +165,28 @@ function teleportSlot(value,cd){
  const desc=item(k)+(Number.isInteger(charges)&&charges>=0?' · '+charges+' 张':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
  return '<div class="tp-gear"><div class="lbl">TP</div><div class="slots"><button class="slot" type="button" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',k)+(Number.isInteger(charges)&&charges>=0?'<span class="tp-count">'+charges+'</span>':'')+(valid(cd)&&cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button></div></div>';
 }
+function lastStackAt(stacks,time){
+ let l=0,r=stacks.length;
+ while(l<r){const m=(l+r)>>1;if(stacks[m][0]<=time)l=m+1;else r=m}
+ return stacks[l-1];
+}
 function statusIcons(j){
  const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
  const k=view==='rad'?1:2;
- let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(view==='all'||teamside(teamOf(j))===view||(o.mask&(k<<2))&&(o.mask&k))).sort((x,y)=>stablePriority(x)-stablePriority(y));
+ const allowed=m=>(m&(k<<2))!==0&&(m&k)!==0;
+ const entitled=view==='all'||teamside(teamOf(j))===view;
+ let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask)))
+  .map(o=>({o,st:lastStackAt(o.stacks,seekTime)}))
+  // For an enemy the replay must also prove this count was observable.
+  .filter(({o,st})=>entitled||!o.stackOnly||allowed(st?.[2]))
+  .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
  if(!a.length)return '';
- return '<div class="effects" aria-label="当前增益和减益">'+a.slice(0,8).map(o=>{
-  let st=o.stacks.filter(z=>z[0]<=seekTime).at(-1)?.[1],desc=[o.actor?name(o.actor):null,o.skill?(o.skill.startsWith('item_')?item(o.skill):spell(o.skill)):null,o.tag].filter(Boolean).join(' · ');
-  let [type,s]=safeIcon(o.skill);
-  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc+(o.realEnd?' · 剩余 '+Math.max(0,o.end-seekTime).toFixed(1)+' 秒':''))+'">'+(o.skill?img(type,s):'<span aria-hidden="true">◇</span>')+(st>1?'<em>'+integer(st)+'</em>':'')+'</button>';
+ return '<div class="effects" aria-label="当前增益和减益">'+a.slice(0,8).map(({o,st})=>{
+  const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
+  let [type,s]=safeIcon(o.skill), skill=o.skill?(type==='item'?item(s):spell(s)):null;
+  const desc=[o.actor?name(o.actor):null,skill,o.tag===skill?null:o.tag,
+    count>0?integer(count)+' 层':null].filter(Boolean).join(' · ');
+  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc+(o.realEnd?' · 剩余 '+Math.max(0,o.end-seekTime).toFixed(1)+' 秒':''))+'">'+(o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+'</button>';
  }).join('')+'</div>';
 }
 function clockAtTick(tick){
