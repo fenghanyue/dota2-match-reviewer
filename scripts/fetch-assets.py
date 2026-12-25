@@ -43,6 +43,24 @@ def get_url(url):
                 raise
             time.sleep(attempt + 1)
 
+def pinned_png(source, expected):
+    primary = BASE + source
+    alternate = primary.replace('cdn.cloudflare.steamstatic.com', 'cdn.akamai.steamstatic.com', 1)
+    # A CDN edge can serve stale bytes for the unversioned path. Try an
+    # explicitly version-keyed request and the other official Valve edge,
+    # without accepting a different source digest.
+    candidates = (primary, primary + '?sha=' + expected,
+                  alternate + '?sha=' + expected, alternate)
+    for url in candidates:
+        try:
+            raw = get_url(url)
+        except (OSError, ValueError):
+            continue
+        if checksum(raw) == expected:
+            return raw
+    raise ValueError(f'{source}: no official CDN edge returned the pinned Valve image.')
+
+
 def valid_seed(path, expected, limit=MAX_INPUT_BYTES):
     if path.is_file() and 0 < path.stat().st_size <= limit:
         data = path.read_bytes()
@@ -96,9 +114,7 @@ def rebuild(output, row, cache, bundle):
         raw = valid_seed(cache_path, source_sha)
     status = 'cached'
     if raw is None:
-        raw = get_url(BASE + source)
-        if checksum(raw) != source_sha:
-            raise ValueError(f'{source}: Valve source changed; refresh the versioned icon lock deliberately.')
+        raw = pinned_png(source, source_sha)
         atomic_write(cache_path, raw)
         status = 'downloaded'
     converted = optimize(raw, category)
