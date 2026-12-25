@@ -50,6 +50,10 @@ const scopedStackEffects=new Map([
 // These auras report a small refresh/linger value on application. If the
 // exact application has a recorded removal, that pair supplies its full interval.
 const refreshedAuras=new Set(['modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
+function towerAuraSourceTeam(actor){
+ const faction=/^npc_dota_(goodguys|badguys)_tower[1-4](?:_(?:top|mid|bot))?$/.exec(actor)?.[1];
+ return faction==='goodguys'?2:faction==='badguys'?3:null;
+}
 function packState(){
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
  respawns=data.heroNames.map(()=>[]);
@@ -86,6 +90,16 @@ function packState(){
     const candidates=[...active].filter(([,m])=>m.target===j&&m.kind===e[5]&&
      m.end>e[1]&&(!m.actor||!e[3]));
     if(candidates.length===1)[matched,instance]=candidates[0];
+   }
+   // Tower protection does not stack. The combat log may name a different
+   // nearby friendly tower on removal; trust a single provable candidate only.
+   if(!instance&&e[5]==='modifier_tower_aura_bonus'){
+    const team=towerAuraSourceTeam(e[3]);
+    if(team!==null&&data.teams?.[j]===team){
+     const candidates=[...active].filter(([,m])=>m.target===j&&m.kind===e[5]&&
+      m.from<e[1]&&towerAuraSourceTeam(m.actor)===team);
+     if(candidates.length===1)[matched,instance]=candidates[0];
+    }
    }
    if(instance){instance.end=refreshedAuras.has(instance.kind)?e[1]:Math.min(instance.end,e[1]);active.delete(matched)}
   }else if(e[2]==='modifier_add'){

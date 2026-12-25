@@ -49,3 +49,23 @@ const tower=check({heroNames:['dragon_knight'],teams:[2],events:[
 assert.match(tower('dragon_knight',2),/天辉防御塔 · 防御塔光环.*tower-aura-glyph/);
 assert.doesNotMatch(tower('dragon_knight',2),/⬆/);
 assert.equal(tower('dragon_knight',4),'');
+
+const aura='modifier_tower_aura_bonus';
+const t1='npc_dota_goodguys_tower1_top',t3='npc_dota_goodguys_tower3_top',t4='npc_dota_goodguys_tower4';
+const wrong='npc_dota_badguys_tower4';
+const flow=(events)=>check({heroNames:['dragon_knight'],teams:[2],events});
+const begin=ev(2,'add',t3,aura,0,.5,15), end=ev(5,'remove',t4,aura,0,.5,15);
+const wrongEnd=ev(5,'remove',wrong,aura,0,.5,15);
+assert.match(flow([begin,end])('dragon_knight',4),/tower-aura-glyph/);
+assert.equal(flow([begin,end])('dragon_knight',5),'');
+assert.equal(flow([begin,wrongEnd])('dragon_knight',4),''); // nominal .5s only
+assert.equal(flow([begin,ev(3,'add',t1,aura,0,.5,15),end])('dragon_knight',4),''); // ambiguous
+const realTower=process.argv[3]&&JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+if(realTower){
+ const draw=check(realTower), count=t=>(draw('beastmaster',t).match(/tower-aura-glyph/g)||[]).length;
+ assert.equal(count(317),1);
+ assert.equal(count(318.4),0);
+ assert.equal(count(469.6),1);
+ assert.equal(count(470.1),0);
+ console.log('Imported replay 9165234123: Beastmaster tower aura counts at 317 / 318.4 / 469.6 / 470.1 = 1 / 0 / 1 / 0.');
+}
