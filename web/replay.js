@@ -19,6 +19,7 @@ const scopedStackEffects=new Map([
  ['modifier_stunned',['眩晕',null,false]],
  ['modifier_silence',['沉默',null,false]],
  ['modifier_bashed',['击晕',null,false]],
+ ['modifier_rooted',['定身',null,false]],
  ['modifier_tower_aura_bonus',['防御塔光环',null,true]],
  ['modifier_fountain_aura_buff',['泉水光环',null,true]],
  ['modifier_item_black_king_bar_immune',['减益免疫','item_black_king_bar',true]],
@@ -285,10 +286,11 @@ function statusIcons(j){
  return '<div class="effects" aria-label="当前增益和减益">'+a.map(({o,st})=>{
   const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
   let [type,s]=safeIcon(o.skill), skill=o.skill?(type==='item'?item(s):spell(s)):null;
-  const actor=o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
+  const actor=o.actor==='npc_dota_beastmaster_hawk'?'兽王的猛禽':o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
    ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
   const remaining=statusRemaining(o,seekTime,mask=>entitled||allowed(mask));
-  const desc=[actor,skill,o.tag===skill?null:o.tag,
+  const unknownControlSource=!skill&&['modifier_stunned','modifier_bashed','modifier_rooted'].includes(o.kind);
+  const desc=[actor,skill,o.tag===skill?null:o.tag,unknownControlSource?'技能来源未记录':null,
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
   const instance=JSON.stringify([j,o.from,o.actor,o.kind]);
   return '<button data-status="'+esc(instance)+'" aria-pressed="'+(selectedStatus===instance)+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';

@@ -44,7 +44,7 @@ public class ReplayExport {
  static final Pattern SAFE_NAME=Pattern.compile("[a-zA-Z0-9_]+");
  static final Map<String,String> EFFECT_ICONS=Map.of("modifier_legion_commander_intimidate_slow","legion_commander_overwhelming_odds","modifier_windrunner_windrun","windrunner_windrun","modifier_windrunner_shackle_shot","windrunner_shackleshot","modifier_axe_berserkers_call","axe_berserkers_call","modifier_item_black_king_bar_immune","black_king_bar");
  static final Set<String> BUFF=Set.of("modifier_windrunner_windrun","modifier_windrunner_tailwind_counter","modifier_item_black_king_bar_immune","modifier_fountain_aura_buff","modifier_tower_aura_bonus","modifier_rune_haste","modifier_rune_regen");
- static final Set<String> DEBUFF=Set.of("modifier_legion_commander_intimidate_slow","modifier_stunned","modifier_windrunner_shackle_shot","modifier_axe_berserkers_call","modifier_silence","modifier_bashed");
+ static final Set<String> DEBUFF=Set.of("modifier_legion_commander_intimidate_slow","modifier_stunned","modifier_windrunner_shackle_shot","modifier_axe_berserkers_call","modifier_silence","modifier_bashed","modifier_rooted");
  static final int[] COOLDOWN_ITEM_SLOTS={0,1,2,3,4,5,6,7,8,15,16,17};
  static final String[] SHORT=new String[256];
  static {for(int i=0;i<SHORT.length;i++)SHORT[i]=Util.arrayIdxToString(i);}
@@ -233,6 +233,18 @@ public class ReplayExport {
   if(frameCount++>0)framesOut.write(',');
   json(a(t,Math.round(estimatedClock*1000)/1000d,rows,ts),framesOut);
  }
+ // In Source 2 this field is an index into CombatLogNames, not a numeric
+ // catalog ability ID. It identifies the ability on this exact application.
+ private String modifierAbility(CombatLogEntry entry){
+  if(!entry.hasModifierAbility())return null;
+  var names=tables.forName("CombatLogNames");
+  int id=entry.getModifierAbility();
+  if(names==null||id<0||!names.hasIndex(id))return null;
+  String value=safe(names.getNameByIndex(id));
+  if(value==null||!value.contains("_")||value.startsWith("modifier_")||value.startsWith("npc_"))return null;
+  return value;
+ }
+ @UsesStringTable("CombatLogNames")
  @OnCombatLogEntry public void combat(Context ctx,CombatLogEntry e)throws IOException{
   if(!e.hasTimestamp()||!e.hasType())return;
   String type=e.getType().name().replace("DOTA_COMBATLOG_","").toLowerCase(Locale.ROOT);
@@ -245,9 +257,9 @@ public class ReplayExport {
   Object val=type.equals("modifier_stack_event")&&e.hasStackCount()?Integer.valueOf(e.getStackCount()):e.hasValue()?Integer.valueOf(e.getValue()):null;
   Object dur=e.hasModifierDuration()&&mod?e.getModifierDuration():null;
   Object buff=effect==null?null:BUFF.contains(effect)?Boolean.TRUE:DEBUFF.contains(effect)?Boolean.FALSE:null;
-  Object knownSkill=effect==null?null:EFFECT_ICONS.get(effect);
+  String knownSkill=mod?modifierAbility(e):null;
+  if(knownSkill==null&&mod&&effect!=null)knownSkill=EFFECT_ICONS.get(effect);
   if(type.equals("purchase")&&e.hasValue())effect=safe(e.getValueName());
-  if(!mod)knownSkill=null;
   int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)+(e.hasVisibleDire()?8+(e.isVisibleDire()?2:0):0);
   if(events.size()>=250000)throw new SizeLimit();
   events.add(a(ctx.getTick(),e.getTimestamp(),type,attacking,target,effect,val,dur,buff,knownSkill,vis,e.hasInflictorIsStolenAbility()?e.isInflictorIsStolenAbility():null));
