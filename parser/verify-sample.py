@@ -19,6 +19,13 @@ assert replay["winner"] == 3 and replay["scores"] == [43, 55]
 assert abs(replay["duration"] - 2734.267) < 0.05
 assert replay["heroNames"] == ["invoker", "windrunner", "juggernaut", "techies",
     "dragon_knight", "faceless_void", "legion_commander", "sniper", "shadow_demon", "zuus"]
+ids = replay["steamIds"]
+assert len(ids) == len(set(ids)) == len(replay["heroNames"])
+assert all(isinstance(value, str) and re.fullmatch("[0-9]{17}", value)
+           and 0 < int(value) - 76561197960265728 < 0xffffffff for value in ids)
+assert replay["teamTags"] == [None, None] and replay["leagueId"] is None
+assert replay["kda"] == [row[1:4] for row in replay["summary"]]
+print("OK player identities, team metadata and KDA")
 frames = replay["frames"]
 events = replay["events"]
 assert len(frames) >= 8000 and len(events) >= 24000 and len(replay["towers"]) == 22

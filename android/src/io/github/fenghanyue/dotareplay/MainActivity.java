@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        final int bg = Color.rgb(16,22,27);
+        final int bg = Color.rgb(14,19,27);
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
         web = new WebView(this);
@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
         downloads = new ReplayDownload(this,io,state,
             supportsRawImport() ? (raw,id) -> importer.start(null,raw,id) : null);
         setContentView(web);
-        if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/index.html");
+        if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/library.html");
     }
 
     private static boolean owns(Uri uri) {
@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
             if (!owns(uri) || !"GET".equals(r.getMethod())) return missing();
             String p = uri.getPath();
             if (p == null) return missing();
-            if ("/".equals(p)) p = "/index.html";
+            if ("/".equals(p)) p = "/library.html";
             if (!p.matches("/[a-zA-Z0-9_./-]+") || p.contains("..") || p.contains("//")) return missing();
             try {
                 if ("/import/replay.json".equals(p)) {
@@ -256,7 +256,15 @@ public final class MainActivity extends Activity {
         if (web != null) web.saveState(out);
     }
     @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+        if (web == null) { super.onBackPressed(); return; }
+        final String current = web.getUrl();
+        web.evaluateJavascript("typeof window.reviewBack === 'function' && window.reviewBack()", handled -> {
+            if ("true".equals(handled) || web == null || isFinishing() || isDestroyed()) return;
+            if (current == null || !current.equals(web.getUrl())) return;
+            String path = Uri.parse(current).getPath();
+            if ("/library.html".equals(path) || "/".equals(path)) finish();
+            else web.loadUrl(ORIGIN + "/library.html");
+        });
     }
     @Override protected void onDestroy() {
         if (downloads != null) downloads.destroy();

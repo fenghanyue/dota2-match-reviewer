@@ -1,103 +1,237 @@
-(()=> {
- const $=id=>document.getElementById(id);
- const D=globalThis.DotaAndroid, R=Replay;
- const date=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'});
- let matches=[], totalBytes=0, error='', deleting=null;
- const bytes=n=>{
-  if(!Number.isFinite(n)||n<0)return '大小未知';
-  if(n<1024)return n+' B';
-  const unit=n>=1073741824?[1073741824,'GB']:n>=1048576?[1048576,'MB']:[1024,'KB'];
-  return (n/unit[0]).toFixed(1)+' '+unit[1];
- };
- const formatDate=n=>Number.isFinite(n)&&n>0&&n<=8640000000000000?date.format(n):'时间未知';
- function node(tag,text,cls){
-  const n=document.createElement(tag);
-  if(text!==null)n.textContent=text;
-  if(cls)n.className=cls;
-  return n;
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id),D=globalThis.DotaAndroid,R=Replay;
+ const {esc,fmt}=R,{I,ico,btn,row,show,closeSheet,toast,logo,teamIcon}=Review;
+ const sampleId='sample',sides=['天辉','夜魇'],sorts=['最近导入','最近复盘','比赛时长'],filters=['全部录像','我的比赛','赛事录像'];
+ const aliases={juggernaut:'剑圣 jugg',invoker:'卡尔',sniper:'火枪',crystal_maiden:'冰女',faceless_void:'虚空 fv',
+  nevermore:'影魔 sf',phantom_assassin:'幻刺 pa',shadow_fiend:'影魔',furion:'先知',pudge:'屠夫',drow_ranger:'小黑',
+  skeleton_king:'骷髅王',earthshaker:'牛头 撼地牛',magnataur:'猛犸',shadow_shaman:'小歪',abaddon:'巴顿',life_stealer:'小狗'};
+ let matches=[],bookmarks=[],total=0,query='',tab=0,sort=0,filter=0,initialScroll=0,sample,error='';
+ function remember(){
+  try{sessionStorage.setItem('review.library',JSON.stringify({query,tab,sort,filter,y:$('lib').scrollTop}))}catch{}
  }
- function link(text,href,cls){
-  const a=node('a',text,'button'+(cls?' '+cls:''));a.href=href;return a;
+ function restore(){
+  try{
+   const s=JSON.parse(sessionStorage.getItem('review.library'));
+   if(!s)return;
+   query=String(s.query||'');tab=s.tab===1?1:0;sort=sorts[s.sort]?s.sort:0;
+   filter=filters[s.filter]?s.filter:0;initialScroll=Number(s.y)||0;
+  }catch{}
  }
- function button(text,run,cls){
-  const b=node('button',text,cls);b.onclick=run;return b;
+ const bytes=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>0?(n/1048576).toFixed(1)+' MB':'0 MB';
+ const date=n=>Number.isFinite(n)&&n>0?new Date(n).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
+ const hero=(m,i)=>esc(R.name(m.heroNames[i]));
+ const side=(m,i)=>(m.teams?.[i]??(i<5?2:3))-2;
+ const team=(m,j)=>esc(m.teamTags?.[j]||sides[j]);
+ const tone=i=>i?'dire':'rad';
+ const result=m=>[2,3].includes(m.winner)?sides[m.winner-2]+'胜利':'胜方未知';
+ const win=m=>[2,3].includes(m.winner)?(side(m,m.mine)===m.winner-2?
+  '<b class="rad verdict">胜利</b>':'<b class="dire verdict">失利</b>'):'';
+ const score=m=>`<span class="score"><b class="rad">${esc(m.scores?.[0]??'—')}</b><i>:</i><b class="dire">${esc(m.scores?.[1]??'—')}</b></span>`;
+ const face=(m,i,cls='face')=>R.img('hero',m.heroNames[i],cls);
+ function describe(m,builtin){
+  const card={...m,builtin,key:builtin?sampleId:m.id};
+  card.mine=Review.me(card);
+  card.tagged=!!card.teamTags?.some(Boolean);
+  card.league=Number.isInteger(card.leagueId)&&card.leagueId>0;
+  card.category=card.mine>=0?'我的比赛':builtin?'内置示例':card.league?(card.tagged?'职业比赛':'赛事录像'):'观战录像';
+  card.search=[card.id,card.category,card.leagueId,...(card.teamTags||[]),...card.heroNames.flatMap(h=>{
+   const k=R.key(h);return [k,k.replaceAll('_',''),R.name(h),aliases[k]];
+  })].join(' ').toLowerCase();
+  card.last=Review.progress(card);
+  return card;
  }
  function refresh(){
-  try {
-   if(typeof D?.replayLibrary!=='function')throw Error('需要在支持录像管理的安卓版中打开。');
-   const result=JSON.parse(D.replayLibrary());
-   if(!Array.isArray(result?.matches)||!Number.isFinite(result.totalBytes))throw Error('无法读取录像库，请重新打开。');
-   matches=result.matches.filter(m=>R.validMatchId(m?.id)).sort((a,b)=>(b.importedAt??0)-(a.importedAt??0)||b.id.localeCompare(a.id));
-   totalBytes=result.totalBytes;
-  } catch(e){error=e.message||'录像库读取失败，请重新打开。'}
+  error='';total=0;matches=[];
+  try{
+   if(D?.replayLibrary){
+    const lib=JSON.parse(D.replayLibrary());
+    total=lib.totalBytes;
+    matches=lib.matches.filter(m=>R.validMatchId(m.id)&&Array.isArray(m.heroNames)).map(m=>describe(m,false));
+   }
+  }catch{error='读取录像库失败，请重新打开应用。'}
+  if(sample)matches.push(describe(sample,true));
+  bookmarks=matches.flatMap(m=>Review.clips(m).map(c=>({m,c}))).sort((a,b)=>b.c.updatedAt-a.c.updatedAt);
+  $('banner').innerHTML=banner();
   render();
  }
- function reparse(id,mode){
-  try{
-   if(D.startLibraryReparse(id,mode)===false)throw Error();
-  }catch{error='无法开始重新解析，请确认这场录像仍在录像库中。';render()}
+ function banner(){
+  const prev=matches.filter(m=>m.last).sort((a,b)=>b.last.updatedAt-a.last.updatedAt)[0];
+  const m=prev||matches[0];
+  if(!m)return '';
+  const i=m.mine,p=m.last;
+  let body;
+  if(i>=0){
+   const kda=m.kda?.[i];
+   body=`<div class="group personal">${face(m,i,'portrait')}<div class="fill">
+    <div class="group"><h2>${hero(m,i)}</h2>${win(m)}</div>
+    ${kda?'<strong class="num">'+kda.map(esc).join(' / ')+'</strong> <small>K / D / A</small>':'<small>比赛 #'+m.id+'</small>'}
+   </div></div>`;
+  }else{
+   const label=j=>`<div class="opponent"><b>${team(m,j)}</b><span class="group ${tone(j)}">${teamIcon(j)}${(m.tagged?sides[j]:'')+(m.winner===j+2?'胜利':'')}</span></div>`;
+   body=`<div class="duel">${label(0)}${score(m)}${label(1)}</div>`;
+  }
+  const title=p?'上次复盘':m.builtin?'初次体验':'最近导入';
+  const frac=p&&m.duration>0?Math.min(1,p.t/m.duration):0;
+  return `<section class="resume ${i<0?'teamBanner':''}">
+   <div class="between"><span class="group badge">${I(p?'history':'screen')}${title}<b>${m.category}</b></span>
+    <button class="matchId num" data-a="report:${m.key}">#${m.id} ${I('next')}</button></div>
+   <button class="heroBody" data-a="report:${m.key}" aria-label="查看比赛 ${m.id} 的战报">${body}</button>
+   <div class="between foot">${btn(p?'继续复盘':m.builtin?'体验示例':'开始复盘','resume:'+m.key,'play','primary')}
+    <span class="num">${p?'<strong>'+fmt(p.t)+'</strong> / ':''}${fmt(m.duration)}</span></div>
+   <div class="bar"><span style="width:${100*frac}%"></span></div>
+  </section>`;
  }
- function card(m){
-  const article=node('article',null,'panel');
-  article.append(node('h2','比赛 '+m.id));
-  const score=node('div',null,'score');
-  const winner=m.winner===2?'天辉胜利':m.winner===3?'夜魇胜利':'胜方未知';
-  score.append(node('strong','天辉 '+(m.scores?.[0]??'—')+' : '+(m.scores?.[1]??'—')+' 夜魇'),node('span',winner,m.winner===2?'rad':m.winner===3?'dire':'muted'));
-  article.append(score);
-  const rosters=node('div',null,'rosters');
-  const names=Array.isArray(m.heroNames)?m.heroNames:[];
-  const teams=Array.isArray(m.teams)?m.teams:[];
-  for(const [side,css,label] of [[2,'rad','天辉阵容'],[3,'dire','夜魇阵容']]){
-   const roster=node('div',null,'roster '+css);
-   roster.setAttribute('aria-label',label);
-   const sideNames=names.filter((_,i)=>(teams[i]??(i<5?2:3))===side);
-   roster.innerHTML=sideNames.map(n=>R.img('hero',n)).join('');
-   rosters.append(roster);
-  }
-  article.append(rosters);
-  const meta=node('p',null,'meta');
-  meta.append(node('span','时长 '+(Number.isFinite(m.duration)?R.fmt(m.duration):'未知')),node('span','导入 '+formatDate(m.importedAt)),node('span',bytes(m.bytes)));
-  article.append(meta);
-  const actions=node('div',null,'actions');
-  const report=R.reportUrl(m.id);
-  const player=t=>R.libraryReplayUrl(m.id,t);
-  const resume=Number.isFinite(m.resume)&&m.resume>0?m.resume:0;
-  actions.append(link('赛后战报',report));
-  if(resume)actions.append(link('继续复盘 '+R.fmt(resume),player(resume),'primary'),link('从头复盘',player(0)));
-  else actions.append(link('从头复盘',player(0),'primary'));
-  if(typeof D.startLibraryReparse==='function'&&D.canImportOriginalReplay?.()){
-   actions.append(button('用本地文件重解析',()=>reparse(m.id,'local')));
-   if(typeof D.downloadReplay==='function')actions.append(button('重新下载并解析',()=>reparse(m.id,'download')));
-  }
-  if(typeof D.deleteLibraryReplay==='function')actions.append(button('删除',()=>{
-   deleting=m.id;
-   $('deletePrompt').textContent='删除比赛 '+m.id+' 在 App 内的录像记录和复盘进度。手机上你原有的录像文件不会删除。';
-   $('confirmDelete').showModal();
-  },'danger'));
-  article.append(actions);return article;
+ function roster(m,j){
+  return `<span class="roster side${j}">${m.heroNames.map((h,i)=>side(m,i)===j?face(m,i,'pick'+(i===m.mine?' mine':'')):'').join('')}</span>`;
+ }
+ function record(m){
+  const id=m.key,i=m.mine,p=m.last;
+  const label=j=>`<span class="teamTag group ${m.winner===j+2?tone(j):''}">${teamIcon(j)}<b>${team(m,j)}</b></span>`;
+  const duel=i<0&&m.tagged;
+  const left=duel?label(0):i>=0?`<span class="group side${side(m,i)}">${teamIcon(side(m,i))}<b>${hero(m,i)}</b>${win(m)}</span>`:
+    `<b class="group ${m.winner===2?'rad':m.winner===3?'dire':'muted'}">${m.winner?teamIcon(m.winner-2):''}${result(m)}</b>`;
+  const right=duel?label(1):`<span class="group clock">${I('clock')}${fmt(m.duration)}</span>`;
+  const meta=m.builtin?'内置示例':duel?(m.league?'赛事 · ':'')+fmt(m.duration):date(m.importedAt);
+  return `<article class="panel record">
+   <button class="mainlink" data-a="report:${id}" aria-label="查看比赛 ${m.id} 的战报">
+    <span class="line">${left}${score(m)}${right}</span>
+    <span class="rosters">${roster(m,0)}<small>VS</small>${roster(m,1)}</span>
+   </button>${ico('more','menu:'+id,'比赛操作')}
+   <div class="between bottom">
+    <button class="group muted" data-a="report:${id}"><span class="num">#${m.id}</span><small>${meta}</small></button>
+    ${p?btn('继续 '+fmt(p.t),'resume:'+id,'play','continue'):'<button class="group reportlink" data-a="report:'+id+'">赛后战报'+I('next')+'</button>'}
+   </div></article>`;
+ }
+ function clip({m,c},i){
+  return `<article class="panel group clip">
+   <button class="group fill" data-a="clip:${i}">${face(m,c.h,'thumb')}
+    <span class="fill"><b>${esc(c.title)}</b><small>${hero(m,c.h)} · #${m.id}</small></span>
+    <span class="group gold num">${I('play')}${fmt(c.t)}</span></button>
+   ${ico('more','clipmenu:'+i,'片段操作')}</article>`;
  }
  function render(){
-  const q=$('search').value.trim(), found=/^\d*$/.test(q)?matches.filter(m=>m.id.includes(q)):[];
-  const detail=error||(!matches.length?'录像库为空。下载或导入一场录像即可开始。':q&&!found.length?'没有符合该比赛 ID 的录像。':(q?'找到 '+found.length+' 场 · ':'')+'共 '+matches.length+' 场 · 占用 '+bytes(totalBytes));
-  $('state').textContent=detail;
-  $('records').replaceChildren(...found.map(card));
+  const q=query.trim().toLowerCase().replace(/^#/,'');
+  const allowed=m=>filter===1?m.mine>=0:filter===2?m.league:true;
+  const rows=matches.filter(m=>allowed(m)&&m.search.includes(q)).sort((a,b)=>
+   (sort===1?(b.last?.updatedAt||0)-(a.last?.updatedAt||0):sort===2?b.duration-a.duration:0)||
+   (b.importedAt||0)-(a.importedAt||0));
+  const saved=bookmarks.map((item,i)=>({...item,i})).filter(({m,c})=>allowed(m)&&(m.search.includes(q)||c.title.toLowerCase().includes(q)));
+  $('clear').hidden=!query;
+  $('tabs').innerHTML=[['全部录像',rows.length],['收藏片段',saved.length]].map(([label,count],i)=>
+   `<button data-a="tab:${i}" aria-pressed="${tab===i}">${label}<small>${count}</small></button>`).join('')+
+   `<button class="group sort" data-a="sort">${I(filter?'filter':'swap')}${filter?filters[filter]:tab?'最近收藏':sorts[sort]}</button>`;
+  let html=tab?saved.map(o=>clip(o,o.i)).join(''):rows.map(record).join('');
+  if(!html){
+   const body=q||filter?'没有找到匹配的'+(tab?'片段':'录像')+btn('清除筛选','reset','','wide'):
+    tab?'复盘时点收藏图标，保存当前时刻和观看视角。':'添加一场录像，开始复盘。';
+   html='<p class="empty">'+body+'</p>';
+  }
+  $('records').innerHTML=(error?'<p class="empty dire">'+error+'</p>':'')+html;
+  $('storage').textContent='本地录像 '+matches.filter(m=>!m.builtin).length+' 场 · 占用 '+bytes(total);
  }
- const on=(id,fn)=>{$(id).hidden=false;$(id).onclick=fn};
- if(typeof D?.downloadReplay==='function')on('download',()=>D.downloadReplay());
- if(D?.canImportOriginalReplay?.())on('importOriginal',()=>D.importOriginalReplay());
- if(D?.canImportReplay?.())on('import',()=>D.importReplay());
- if(typeof D?.exportOriginalReplay==='function')on('export',()=>D.exportOriginalReplay());
- $('actions').hidden=[...$('actions').children].every(b=>b.hidden);
- $('search').addEventListener('input',render);
- $('cancelDelete').onclick=()=>$('confirmDelete').close();
- $('confirmDelete').addEventListener('close',()=>{deleting=null});
- $('executeDelete').onclick=()=>{
-  const id=deleting;
-  $('confirmDelete').close();
-  try{if(!id||D.deleteLibraryReplay(id)!==true)throw Error()}
-  catch{error='删除失败，录像记录仍保留。';render();return}
-  error='';refresh();
- };
- window.addEventListener('pageshow',e=>{if(e.persisted){error='';refresh()}});
- R.loadCatalog().then(refresh);
+ function settings(){
+  show('设置',`<label for="steam">我的 Steam ID</label>
+   <p class="footnote">输入 17 位 Steam ID 或 Dota 2 好友 ID，多个账号用逗号分隔。账号只保存在本机，用来标出你玩的英雄。</p>
+   <input class="field" autocomplete="off" autocapitalize="off" spellcheck="false" id="steam" maxlength="256" placeholder="Steam ID 或好友 ID" value="${esc(Review.accounts().join(', '))}">
+   <p class="footnote" id="hint">旧录像缺少账号信息时，点比赛右上角的「…」手动指定英雄或重新解析。清空并保存可移除账号。</p>
+   ${btn('保存','save','check','primary wide')}`+
+   (D?.exportOriginalReplay?row('folder','导出内置原始录像','保存到手机目录','export'):''));
+ }
+ function add(){
+  let items='';
+  if(D?.downloadReplay)items+=row('download','下载比赛录像','输入比赛 ID 或官方录像链接','download');
+  if(D?.canImportOriginalReplay?.())items+=row('folder','导入原始录像','支持 DEM 及压缩文件','local');
+  if(D?.canImportReplay?.())items+=row('doc','导入复盘数据','选择已解析的 JSON 文件','json');
+  show('添加录像',items||'<p class="footnote">请在安卓版中导入比赛。</p>');
+ }
+ function menu(m){
+  const k=m.key;
+  let html=`<p class="footnote">${m.category} · ${result(m)} · ${fmt(m.duration)}${m.builtin?'':' · '+bytes(m.bytes)}</p>`;
+  html+=row('report','赛后战报','总览、计分板、图表与事件','report:'+k);
+  if(m.last)html+=row('history','继续复盘',fmt(m.last.t)+' · '+hero(m,m.last.h),'resume:'+k);
+  html+=row('start','从头复盘','00:00','start:'+k);
+  if(!m.builtin){
+   html+=row('target','我玩的英雄',m.mine>=0?hero(m,m.mine):'手动标记这场比赛','identify:'+k);
+   if(D?.canImportOriginalReplay?.()&&D.startLibraryReparse){
+    html+=row('folder','用本地文件重新解析','保留进度和收藏','reparse:'+k+':local');
+    if(D.downloadReplay)html+=row('download','重新下载并解析','','reparse:'+k+':download');
+   }
+   if(D?.deleteLibraryReplay)html+=row('trash','删除录像','','delete:'+k,'dire');
+  }
+  show('比赛 #'+m.id,html);
+ }
+ function identify(m){
+  const choices=[0,1].map(j=>`<p class="${tone(j)}">${team(m,j)}</p><div class="picks">${m.heroNames.map((h,i)=>side(m,i)===j?
+   `<button data-a="mark:${m.key}:${i}" aria-pressed="${m.mine===i}">${face(m,i)}<span>${hero(m,i)}</span></button>`:'').join('')}</div>`).join('');
+  show('我玩的英雄',choices+btn('清除手动标记，按账号识别','mark:'+m.key+':-1','','wide'));
+ }
+ function options(){
+  const choices=(title,labels,n,cmd)=>`<h3>${title}</h3>${Review.seg(labels,n,cmd)}`;
+  show('筛选和排序',choices('比赛类型',filters,filter,'filter')+(tab?'':choices('排序方式',sorts,sort,'order')));
+ }
+ function play(m,p){remember();Review.play(m,{...p,from:'library'})}
+ function action(a){
+  const [cmd,k,arg]=a.split(':'),m=matches.find(d=>d.key===k);
+  switch(cmd){
+   case 'settings':return settings();
+   case 'save':
+    try{Review.setAccounts($('steam').value.split(/[,，\s、]+/))}
+    catch(e){$('hint').textContent=e.message;$('hint').classList.add('dire');return}
+    closeSheet();refresh();toast('已保存');return;
+   case 'add':return add();
+   case 'local':case 'json':case 'download':case 'export':
+    closeSheet();remember();
+    return D[{local:'importOriginalReplay',json:'importReplay',download:'downloadReplay',export:'exportOriginalReplay'}[cmd]]();
+   case 'sort':return options();
+   case 'filter':filter=Number(k);break;
+   case 'order':sort=Number(k);break;
+   case 'tab':tab=Number(k);break;
+   case 'reset':filter=0; // continue with clearing the search
+   case 'clear':query='';$('search').value='';break;
+   case 'menu':return menu(m);
+   case 'identify':return identify(m);
+   case 'mark':Review.mark(m,Number(arg));closeSheet();refresh();return;
+   case 'report':remember();location.href=R.reportUrl(m.builtin?null:m.id);return;
+   case 'start':return play(m,{t:0});
+   case 'resume':return play(m,m.last||{t:0});
+   case 'clip':return play(bookmarks[k].m,bookmarks[k].c);
+   case 'clipmenu':return show('收藏片段',row('play','回看 '+fmt(bookmarks[k].c.t),esc(bookmarks[k].c.title),'clip:'+k)+
+    row('report','赛后战报','比赛 #'+bookmarks[k].m.id,'report:'+bookmarks[k].m.key)+row('trash','取消收藏','','remove:'+k,'dire'));
+   case 'remove':Review.toggleClip(bookmarks[k].m,bookmarks[k].c);closeSheet();refresh();toast('已取消收藏');return;
+   case 'reparse':
+    closeSheet();remember();if(!D.startLibraryReparse(k,arg))toast('无法重新解析，请刷新录像库');return;
+   case 'delete':return show('删除比赛 #'+m.id,'<p class="footnote">同时删除这场比赛的复盘进度和收藏片段。手机里的原始录像会保留。</p>'+
+    '<div class="grid2">'+btn('取消','close')+btn('确认删除','confirm:'+k,'trash','dire')+'</div>');
+   case 'confirm':
+    if(!D.deleteLibraryReplay(k)){toast('删除失败，录像仍保留');return}
+    Review.forget(m);closeSheet();refresh();toast('已删除');return;
+   default:return;
+  }
+  closeSheet();render();$('lib').scrollTop=Math.min($('lib').scrollTop,$('controls').offsetTop);
+ }
+ async function init(){
+  restore();
+  $('page').innerHTML=`<div id="lib" class="scroll library"><header class="titleRow">
+   <h1 class="group">${logo}录像库</h1><div class="group">${btn('设置','settings','settings','settings')}${btn('添加录像','add','plus','primary add')}</div></header>
+   <div id="banner"></div><div id="controls"><div class="find">${I('search')}
+   <input id="search" placeholder="搜索比赛 ID、英雄或战队" aria-label="搜索比赛 ID、英雄或战队" type="text" enterkeyhint="search">
+   ${ico('close','clear','清空搜索').replace('<button','<button id="clear" hidden')}</div><div id="tabs"></div></div>
+   <div id="records"><p class="empty" role="status">正在读取录像…</p></div><p id="storage"></p></div>`;
+  $('search').value=query;
+  $('search').addEventListener('input',e=>{query=e.target.value;render()});
+  $('search').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+  document.addEventListener('click',e=>{
+   const a=e.target.closest('[data-a]')?.dataset.a;
+   if(a)try{action(a)}catch(err){toast(err.message||'操作失败，请重试')}
+  });
+  Review.onBack(()=>{if(query||filter){action('reset');return true}if(tab){action('tab:0');return true}return false});
+  window.addEventListener('pagehide',remember);
+  window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
+  await Promise.all([R.loadCatalog(),fetch('data/sample-card.json').then(r=>r.ok?r.json():null).then(d=>{
+   if(R.validMatchId(d?.id)&&Array.isArray(d.heroNames))sample=d;
+  }).catch(()=>{})]);
+  refresh();$('lib').scrollTop=initialScroll;
+ }
+ init().catch(()=>{$('records').textContent='录像库读取失败，请重新打开。'});
 })();

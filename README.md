@@ -2,7 +2,15 @@
 
 竖屏安卓离线工具。看完赛后战报，点一条击杀回到前 10 秒，再切天辉、夜魇或全图复盘。选人推荐已经停止维护，本仓库默认分支改为录像复盘器；旧项目内容可从 Git 历史查看。
 
-## 0.1.0
+## 录像库与复盘
+
+打开应用先进入录像库。点「添加录像」下载或导入比赛，点卡片看战报，点「继续」恢复该局的时间、选中英雄和阵营视角。按英雄名、常用别名、比赛 ID 或战队标签查找，右侧排序入口还可筛选我的比赛和赛事录像。
+
+在「设置」里输入 Steam ID 或 Dota 2 好友 ID，多个账号用逗号分隔。本机只在唯一匹配时标出自己的英雄。点卡片「… → 我玩的英雄」可为旧录像手动指定，清除标记后恢复按账号识别。重新解析原始文件可补齐缺失的账号、战队标签和赛事编号。切换复盘视角不会改动身份。
+
+战报有总览、计分板、图表和事件四页。点图表选时间，查看前后各一分钟的事件。筛选英雄的阵亡或击杀后点进复盘，前后切换保留筛选条件。播放页可放大 30 秒时间段、查看附近事件。点收藏图标为当前时刻命名，回到「收藏片段」即可跳回相同时间与视角。删除库内录像同时清除这局的收藏与进度。
+
+## 基础功能
 
 - 内置示例局 9165034472，附带原始压缩录像，可通过系统文件选择器导出。录像、战报和贴图全部在安装包内。
 - 战报含总览、计分板和经济／经验图表。图表点时间可跳到复盘，计分板可点英雄展开统计。
@@ -15,8 +23,8 @@
 
 1. 准备自己的原始录像文件，运行 [parser/export-replay.sh](parser/README.md) 生成 `data/replay.json`。首版打包脚本预置示例文件名；复制压缩包时保留原始字节。示例局的额外结算字段可用 `samples/9165034472-summary.json`，只适用于该局。
 2. 先安装 `Pillow==11.3.0`，再运行 `python3 scripts/fetch-assets.py` 准备离线图标与 7.42 地图。生成的游戏图片不纳入源码；运行时不访问图片 CDN。详见[离线图标目录](docs/offline-icon-catalog.md)。其他版本未知时显示坐标示意图。
-3. 按 [安卓构建说明](android/README.md) 设置 Android SDK Platform 35、Build Tools 35 和独立签名，再执行 `android/build-apk.sh web data 原始录像路径 dist/Dota2-Replay-v0.1.0.apk`。
-4. `python3 parser/verify-sample.py data/replay.json` 检查内置样例，`node --check web/data.js && node --check web/report.js && node --check web/replay.js` 检查脚本。
+3. 按 [安卓构建说明](android/README.md) 设置 Android SDK Platform 35、Build Tools 35 和独立签名，再执行 `android/build-apk.sh web data 原始录像路径 dist/Dota2-Replay.apk`。
+4. `python3 parser/verify-sample.py data/replay.json` 检查内置样例，`node scripts/test-review.cjs data/replay.json` 核对事件与计分板。运行 `node scripts/test-library-ui.cjs`、`node scripts/test-report.cjs`、`node scripts/test-replay-controls.cjs data/replay.json` 检查各页交互。准备图标和 Chrome 后可用 `node scripts/test-mobile-layout.cjs data/replay.json` 检查竖屏布局。
 
 原始录像、派生全量数据和签名密钥都不放进 Git。签名密钥需要沿用，才能覆盖更新。
 

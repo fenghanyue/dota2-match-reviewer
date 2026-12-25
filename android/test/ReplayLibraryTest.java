@@ -68,6 +68,65 @@ public final class ReplayLibraryTest {
     private static int score(ReplayLibrary lib,String id)throws Exception{
         return card(lib,id).getJSONArray("scores").getInt(1);
     }
+    private static File playerFixture(File pending,String fields)throws IOException{
+        String value="{\"schema\":1,\"id\":\""+A+"\",\"duration\":125.5,\"heroNames\":[\"axe\",\"bex\"],"+
+            "\"teams\":[2,3],\"scores\":[7,8],\"frames\":[[1,0,[[2,3]]]],\"events\":[],"+
+            "\"summary\":[[20,7,8,5,14000],[12,null,7,3]]"+fields+"}";
+        Files.writeString(pending.toPath(),value);
+        return pending;
+    }
+    private static void playerMetadata()throws Exception{
+        File dir=Files.createTempDirectory("library-players").toFile(),pending=new File(dir,"pending");
+        String first=Long.toString(76561197960265728L+1),second=Long.toString(76561197960265728L+2);
+        String partial=",\"steamIds\":[\""+first+"\",null]";
+        String complete=",\"steamIds\":[\""+first+"\",\""+second+"\"]";
+        String tournament=",\"teamTags\":[\"Team.A\",\"天辉-2\"],\"leagueId\":42,\"kda\":[[7,8,5],null]";
+        try{
+            ReplayLibrary lib=new ReplayLibrary(dir,prefs());
+            publish(lib,playerFixture(pending,""),true,null);
+            lib.savePosition(A,31);
+            JSONObject old=card(lib,A);
+            check(old.getJSONArray("steamIds").length()==2&&old.getJSONArray("steamIds").isNull(0),"legacy accounts unknown");
+            check(old.getJSONArray("teamTags").isNull(1)&&old.isNull("leagueId"),"legacy tournament unknown");
+            check(old.getJSONArray("kda").toString().equals("[[7,8,5],null]"),"derive complete KDA only");
+            JSONObject cached=new JSONObject((String)preferences.get("meta:"+A));
+            cached.remove("indexVersion");
+            for(String key:List.of("kda","steamIds","teamTags","leagueId"))cached.getJSONObject("card").remove(key);
+            preferences.put("meta:"+A,cached.toString());
+            lib=new ReplayLibrary(dir,prefs());
+            check(card(lib,A).getJSONArray("kda").toString().equals("[[7,8,5],null]"),"reindexed pre-upgrade card");
+            check(card(lib,A).getLong("importedAt")==old.getLong("importedAt"),"keep import timestamp");
+            publish(lib,playerFixture(pending,partial),false,null);
+            check(card(lib,A).getJSONArray("steamIds").isNull(0),"migration keeps native protection");
+            publish(lib,playerFixture(pending,partial),true,null);
+            check(first.equals(card(lib,A).getJSONArray("steamIds").get(0)),"lossless string account");
+            publish(lib,playerFixture(pending,complete+tournament),true,null);
+            lib=new ReplayLibrary(dir,prefs());
+            JSONObject current=card(lib,A);
+            check(second.equals(current.getJSONArray("steamIds").get(1)),"second account added on reparse");
+            check(current.getDouble("resume")==31&&current.getInt("leagueId")==42,"preserve position and league");
+            check("天辉-2".equals(current.getJSONArray("teamTags").getString(1)),"team tag survives restart");
+            publish(lib,playerFixture(pending,partial+tournament),true,A);
+            check(second.equals(card(lib,A).getJSONArray("steamIds").get(1)),"cannot lose a known account");
+            publish(lib,playerFixture(pending,complete),true,A);
+            check(card(lib,A).getInt("leagueId")==42,"cannot lose tournament metadata");
+            for(String invalid:List.of(
+                ",\"steamIds\":["+first+",null]",
+                ",\"steamIds\":[\""+first+"\",\""+first+"\"]",
+                ",\"steamIds\":[\""+first+"\"]",
+                ",\"steamIds\":[\"0\",null]",
+                ",\"teamTags\":[\"<script>\",null]",
+                ",\"teamTags\":[\"A\",\"B\",\"C\"]",
+                ",\"leagueId\":-1",
+                ",\"kda\":[[0,0,0],null]")){
+                try{publish(lib,playerFixture(pending,invalid),true,A);throw new AssertionError("accepted invalid player metadata");}
+                catch(IOException expected){}
+            }
+            check(lib.delete(A),"cleanup player fixture");
+        }finally{
+            pending.delete();new File(dir,"replay-library").delete();dir.delete();preferences.clear();
+        }
+    }
     private static void realFixtures(String[] paths)throws Exception{
         File dir=Files.createTempDirectory("library14-real").toFile();
         try{
@@ -83,7 +142,10 @@ public final class ReplayLibraryTest {
                 if(first==null)first=e.id;
                 ReplayLibrary.sync(pending);check(library.publish(pending,e,null).equals(e.id),"real import id");
                 check(card(library,e.id).getLong("bytes")==replay.length(),"real replay bytes");
-                System.out.println("imported actual "+e.id+" "+e.card.getJSONArray("scores")+" "+e.capabilities);
+                JSONObject row=card(library,e.id);
+                int players=row.getJSONArray("heroNames").length();
+                check(row.getJSONArray("steamIds").length()==players&&row.getJSONArray("kda").length()==players,"player slots");
+                System.out.println("imported actual "+e.id+" "+e.card.getJSONArray("scores"));
             }
             library.savePosition(first,64.5);
             ReplayLibrary restarted=new ReplayLibrary(dir,prefs());
@@ -100,6 +162,7 @@ public final class ReplayLibraryTest {
     }
     public static void main(String[] args)throws Exception{
         if(args.length>0)realFixtures(args);
+        playerMetadata();
         File dir=Files.createTempDirectory("library14").toFile(), stage=new File(dir,"incoming");
         File original=new File(dir,"input.dem");
         Files.write(original.toPath(),new byte[]{10,20,30});

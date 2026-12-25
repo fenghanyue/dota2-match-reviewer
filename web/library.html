@@ -1,27 +1,24 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>录像管理 · Dota 2 录像复盘</title>
-<link rel="stylesheet" href="art.css">
-<link rel="stylesheet" href="library.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10151d">
+  <title>录像库 · Dota 2 录像复盘</title>
+  <link rel="stylesheet" href="art.css">
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="library.css">
 </head>
-<body><main>
-<header><a href="index.html" class="button back" aria-label="返回首页">‹</a><h1>录像管理</h1></header>
-<div id="actions" class="actions" hidden>
-<button id="download" hidden>下载比赛录像</button>
-<button id="importOriginal" hidden>打开本地录像</button>
-<button id="import" hidden>导入复盘 JSON</button>
-</div>
-<label for="search">按比赛 ID 查找</label>
-<input id="search" type="search" inputmode="numeric" maxlength="19" placeholder="输入完整或部分比赛 ID" autocomplete="off">
-<p id="state" class="muted" role="status">正在读取手机上的录像…</p>
-<section id="records" aria-label="手机上的录像"></section>
-<section class="sample panel"><h2>内置示例</h2><p class="muted">安装后即可离线查看，不会列入已导入录像。</p><div class="actions"><a href="index.html" class="button">打开内置录像</a><button id="export" hidden>导出示例原始录像</button></div></section>
-<dialog id="confirmDelete" aria-labelledby="deleteTitle">
-<h2 id="deleteTitle">从录像库删除？</h2>
-<p id="deletePrompt"></p>
-<div class="actions"><button id="cancelDelete" autofocus>取消</button><button id="executeDelete" class="danger">删除</button></div>
-</dialog>
-</main><script src="data.js"></script><script src="library.js"></script></body></html>
+<body>
+  <main id="phone" aria-label="录像库">
+    <div id="page"><p class="empty" role="status">正在载入录像库…</p></div>
+    <div id="mask" hidden>
+      <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></section>
+    </div>
+    <div id="tip" role="status"></div>
+  </main>
+  <script src="data.js"></script>
+  <script src="common.js"></script>
+  <script src="library.js"></script>
+</body>
+</html>

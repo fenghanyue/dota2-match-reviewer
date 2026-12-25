@@ -15,6 +15,7 @@ import skadistats.clarity.processor.runner.*;
 import skadistats.clarity.processor.stringtables.*;
 import skadistats.clarity.source.Source;
 import skadistats.clarity.source.MappedFileSource;
+import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
 @UsesEntities @UsesStringTable("EntityNames")
 public class ReplayExport {
@@ -275,7 +276,48 @@ public class ReplayExport {
   if(obj instanceof Map<?,?>){out.write('{');boolean comma=false;for(var ent:((Map<?,?>)obj).entrySet()){if(comma)out.write(',');comma=true;json(ent.getKey().toString(),out);out.write(':');json(ent.getValue(),out);}out.write('}');return;}
   throw new IllegalArgumentException(obj.getClass().getName());
  }
- void finish(File name,File frames,long outputLimit,String mapBuild)throws IOException{
+ // The file trailer and player-resource entities have independent ordering.
+ // Require a unique match on both sides, and never export names or bot IDs.
+ private String[] accountIds(CDotaGameInfo info){
+  String[] result=new String[heroNames.length];
+  int[] matches=new int[result.length];
+  Set<Long> seen=new HashSet<>(), duplicate=new HashSet<>();
+  for(var player:info.getPlayerInfoList()){
+   long account=player.getSteamid();
+   if(!seen.add(account))duplicate.add(account);
+   int side=player.getGameTeam();
+   String hero=keyCombat(player.getHeroName());
+   if(hero==null||(side!=2&&side!=3))continue;
+   int slot=-1;
+   for(int i=0;i<heroNames.length;i++){
+    if(side!=integer(teams[i],0)||!hero.equals(heroNames[i]))continue;
+    if(slot>=0){slot=-1;break;}
+    slot=i;
+   }
+   if(slot<0)continue;
+   matches[slot]++;
+   // Public, individual desktop SteamID64, excluding zero and anonymous account IDs.
+   long id32=account-76561197960265728L;
+   if(!player.getIsFakeClient()&&id32>0&&id32<0xffffffffL)result[slot]=Long.toString(account);
+  }
+  for(int i=0;i<result.length;i++)
+   if(matches[i]!=1||result[i]!=null&&duplicate.contains(Long.parseLong(result[i])))result[i]=null;
+  return result;
+ }
+ private static String teamTag(String tag){
+  String s=tag.trim();
+  return s.matches("[\\p{L}\\p{M}\\p{N} ._+()!#@/·:\\-]{1,32}")?s:null;
+ }
+ private Object[] kda(){
+  Object[] out=new Object[summary.length];
+  for(int i=0;i<out.length;i++){
+   if(!(summary[i] instanceof Object[] stats))continue;
+   if(integer(stats[1],-1)>=0&&integer(stats[2],-1)>=0&&integer(stats[3],-1)>=0)
+    out[i]=a(stats[1],stats[2],stats[3]);
+  }
+  return out;
+ }
+ void finish(File name,File frames,long outputLimit,String mapBuild,CDotaGameInfo info)throws IOException{
   if(frameCount<2||startTick<0||endTick<0||!Double.isFinite(endTime)||!Double.isFinite(startTime)||events.isEmpty()||Arrays.stream(heroNames).anyMatch(Objects::isNull))throw new IOException("Missing complete match clock, events or heroes");
   List<Object> output=new ArrayList<>();
   double duration=endTime-startTime;
@@ -287,6 +329,9 @@ public class ReplayExport {
   }
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("respawnEvents",respawnEvents);res.put("summary",summary);
+  res.put("steamIds",accountIds(info));res.put("kda",kda());
+  res.put("teamTags",a(teamTag(info.getRadiantTeamTag()),teamTag(info.getDireTeamTag())));
+  res.put("leagueId",info.getLeagueid()>0?info.getLeagueid():null);
   if(mapBuild!=null)res.put("mapBuild",mapBuild);
   res.put("towers",towerSpec);res.put("fountains",fountainSpec);res.put("pauses",pauses);res.put("itemKeys",itemKeys);res.put("skillKeys",skillKeys);try(OutputStream raw=new FileOutputStream(name);
       OutputStream bounded=new BoundedOutputStream(raw,outputLimit);
@@ -332,7 +377,7 @@ public class ReplayExport {
     new SimpleRunner(replay).runWith(parser);
    }
    progress.update("write",0,frameFile.length());
-   parser.finish(output,frameFile,outputLimit,mapBuild);
+   parser.finish(output,frameFile,outputLimit,mapBuild,info);
    progress.update("write",frameFile.length(),frameFile.length());
   }finally{frameFile.delete();}
  }
