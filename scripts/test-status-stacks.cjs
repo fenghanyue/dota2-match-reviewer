@@ -20,13 +20,33 @@ const a=load({heroNames:[j],teams:[2],events:[
 assert.match(a(j,1),/<em>1<\/em>/);assert.match(a(j,2),/<em>4<\/em>/);
 assert.equal(a(j,2,'dire'),'');assert.equal((a(j,3).match(/class="statusIcon/g)||[]).length,1);
 assert.match(a(j,3),/剑心犹在（残留）/);assert.equal(a(j,5),'');assert.equal(a(j,7),'');
+const remain=load({heroNames:[j],teams:[2],events:[
+ e(1,'modifier_add','faceless_void',j,'modifier_faceless_void_time_dilation_slow',1,6),
+ e(2,'modifier_stack_event','faceless_void',j,'modifier_faceless_void_time_dilation_slow',2,6),
+ e(3,'modifier_remove','faceless_void',j,'modifier_faceless_void_time_dilation_slow',2,6),
+ e(4,'modifier_add','beastmaster',j,'modifier_stunned',1,3),
+ e(5,'modifier_remove','beastmaster',j,'modifier_stunned',1,3),
+ e(6,'modifier_add','beastmaster',j,'modifier_stunned',1,-1),
+ e(7,'modifier_remove','beastmaster',j,'modifier_stunned',1,-1)
+]});
+assert.match(remain(j,2.4),/剩余 4\.6 秒/); // future dispel at 3 is not the initial duration
+assert.equal(remain(j,3),''); // recorded removal ends the icon at 3
+assert.match(remain(j,4.5),/剩余 2\.5 秒/);
+assert.doesNotMatch(remain(j,6.5),/剩余/); // missing initial duration is not inferred
+assert.equal(remain(j,2.4,'dire'),''); // visible stack/time data uses existing fog gate
 if(fixture){
  const f=load(fixture);
+ if(fixture.id==='9165034472'){
  assert.match(f(j,2288.167),/<em>4<\/em>/);assert.match(f(j,2288.833),/<em>5<\/em>/);
  assert.match(f(j,2288.167),/<em>4<\/em>/);assert.doesNotMatch(f(j,2288.167,'dire'),/剑心犹在/);
  assert.match(f(j,47),/剑心犹在（残留）.*<em>12<\/em>/);assert.doesNotMatch(f(j,49),/剑心犹在/);
  assert.match(f('dragon_knight',247),/statusIcon bad.*时间膨胀.*<em>3<\/em>/);
  assert.doesNotMatch(f('dragon_knight',253),/时间膨胀/);
+ }
+ if(fixture.id==='9165234123'){
+  assert.match(f('beastmaster',466),/时间膨胀 · 3 层 · 剩余 1\.4 秒/);
+  assert.doesNotMatch(f('beastmaster',467.5),/时间膨胀/);
+ }
 }
 const tide='tidehunter',catchKey='modifier_tidehunter_leviathans_catch_counter';
 const fish=load({heroNames:[tide],teams:[2],events:[

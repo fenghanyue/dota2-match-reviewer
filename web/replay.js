@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const {asset,cooldownSlots,neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
-let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[],respawns=[];
+let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[],respawns=[],selectedStatus=null;
 const teamside=t=>t===2?'rad':'dire';
 const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
 let pos=Replay.schematicPosition;
@@ -256,6 +256,17 @@ function lastStackAt(stacks,time){
 }
 // Local glyph: no standalone Valve artwork is present for the tower aura.
 const towerAuraGlyph='<svg class="tower-aura-glyph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#b6dcb8" d="M5 4h3v3h2V4h4v3h2V4h3v6l-2 2v6h2v2H5v-2h2v-6l-2-2z"/><path fill="#27483c" d="M10 13h4v5h-4z"/><path d="M3 22h18" stroke="#8fc39a" stroke-width="1.5" stroke-linecap="round"/></svg>';
+// Read only timers known at the displayed moment. Actual removal bounds whether
+// the icon is active, but must never predict a later dispel/death into this label.
+function statusRemaining(o,t,canRead){
+ if(o.stackOnly||refreshedAuras.has(o.kind))return null;
+ let deadline=o.expectedEnd;
+ if(o.refreshWithStack)for(const [at,,mask,until] of o.stacks){
+  if(at>t)break;
+  if(canRead(mask)&&Number.isFinite(until))deadline=Number.isFinite(deadline)?Math.max(deadline,until):until;
+ }
+ return Number.isFinite(deadline)&&deadline>t?Math.max(.1,deadline-t).toFixed(1):null;
+}
 function statusIcons(j){
  const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
  const k=view==='rad'?1:2;
@@ -276,9 +287,11 @@ function statusIcons(j){
   let [type,s]=safeIcon(o.skill), skill=o.skill?(type==='item'?item(s):spell(s)):null;
   const actor=o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
    ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
+  const remaining=statusRemaining(o,seekTime,mask=>entitled||allowed(mask));
   const desc=[actor,skill,o.tag===skill?null:o.tag,
-    count>0?integer(count)+' 层':null].filter(Boolean).join(' · ');
-  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+'</button>';
+    count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
+  const instance=JSON.stringify([j,o.from,o.actor,o.kind]);
+  return '<button data-status="'+esc(instance)+'" aria-pressed="'+(selectedStatus===instance)+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
  }).join('')+'</div>';
 }
 function clockAtTick(tick){
@@ -333,6 +346,15 @@ function score(){
  const q=data.scoreEvents;if(Array.isArray(q)&&q.length){const row=q[frameIndex(q,seekTime)];if(row&&row[1]<=seekTime)return row.slice(2,4)}
  return [null,null];
 }
+function showStatusHint(button,hint){
+ hint.textContent=button.dataset.label+(button.querySelector('.missing-art')?' · 图标未收录':'');
+}
+function restoreStatusHint(){
+ if(selectedStatus===null)return;
+ const hint=$('#hint'), button=$$('[data-status]').find(b=>b.dataset.status===selectedStatus);
+ if(hint&&button)showStatusHint(button,hint);
+ else selectedStatus=null;
+}
 function render(){
  let frame=frames[idx],row=frame?.[2]??[];
  setText('#clock',fmt(seekTime));setText('#now',fmt(seekTime)+' / '+fmt(data.duration));
@@ -348,7 +370,13 @@ function render(){
  $$('[data-pick]').forEach(b=>b.onclick=()=>{who=+b.dataset.pick;pane='status';render()});
  ['status','events'].forEach(k=>$('#'+k).classList.toggle('active',pane===k));
  $('#card').innerHTML=pane==='events'?eventsList():details(row[who]);
- $$('[data-label]').forEach(b=>b.onclick=()=>{let el=$('#hint');if(el)el.textContent=b.dataset.label+(b.querySelector('.missing-art')?' · 图标未收录':'')});
+ restoreStatusHint();
+ $$('[data-label]').forEach(b=>b.onclick=()=>{
+  const hint=$('#hint');if(!hint)return;
+  selectedStatus=b.dataset.status??null;
+  $$('[data-status]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
+  showStatusHint(b,hint);
+ });
  $$('[data-event]').forEach(b=>b.onclick=()=>{stop();seek(+b.dataset.event)});
 }
 function seek(at){let min=frames[0][1], max=data.duration??frames.at(-1)[1];seekTime=Math.min(max,Math.max(min,at));idx=frameIndex(frames,seekTime);$('#seek').value=seekTime;render()}
