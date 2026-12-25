@@ -47,6 +47,7 @@ async function resolve(catalog){
   assert.equal((html.match(/<button /g)||[]).length,2);
   assert.match(html,/data-label="附魔：警觉"/);
  }
+ assert.equal(actual.name('npc_dota_roshan'),'肉山');
  assert.equal(actual.neutralIcons(undefined,true),'');
  assert.equal(actual.neutralIcons([null,null],true),'');
  assert.doesNotMatch(actual.neutralIcons([null,'enhancement_alert'],true),/空栏位/);
@@ -61,6 +62,35 @@ async function resolve(catalog){
  assert.equal(art.replayMap({mapBuild:'dota_v9999'},true),null);
  assert.equal(art.replayMap({},false),null);
  assert.equal(art.replayMap({},true).label,'7.42 底图');
+ const runeIcons={
+  arcane:'arcane',doubledamage:'doubledamage',haste:'haste',invis:'invis',regen:'regen',
+ };
+ for(const [mod,key] of Object.entries(runeIcons)){
+  assert.match(actual.statusArtwork('modifier_rune_'+mod,null,true),new RegExp('spell-rune_'+key+'\\.webp'));
+ }
+ const glyphs={
+  'rune_shield':'runeShield','stunned':'stun','bashed':'bash','rooted':'root','teleporting':'teleport',
+  'invisible':'cloak','knockback':'knockback','eul_cyclone':'cyclone','break':'break','ghost_state':'ethereal',
+  'juggernaut_bladeform':'blade','juggernaut_bladeform_linger':'bladeLinger','fountain_aura_buff':'fountain',
+  'windrunner_tailwind_counter':'tailwind','eimermole_miners_slam_slow':'miners','frogmen_arm_of_the_deep_stun':'frog',
+  'ice_shaman_incendiary_bomb':'iceBomb','giant_wolf_intimidate':'intimidate','odobenus_blight_debuff':'blight',
+  'ogre_seal_flop_slow':'sealFlop','radigull_eggstremism_slow':'egg','roshan_revengeroar':'roshanRoar',
+  'roshan_revengeroar_disarm':'roshanDisarm',
+ };
+ const silhouettes=new Set();
+ for(const [mod,glyph] of Object.entries(glyphs)){
+  const html=actual.statusArtwork('modifier_'+mod,null,true);
+  assert.ok(html.includes('data-symbol="'+glyph+'"'),mod);
+  const silhouette=html.match(/<path d="([^"]+)"/)?.[1];
+  assert.ok(silhouette&&!silhouettes.has(silhouette),mod);
+  silhouettes.add(silhouette);
+ }
+ for(const [mod,skill] of [['bashed','roshan_bash'],['stunned','earthshaker_fissure']]){
+  const official=actual.statusArtwork('modifier_'+mod,skill,false);
+  assert.ok(official.includes('spell-'+skill+'.webp'),skill);
+  assert.doesNotMatch(official,/data-symbol/);
+ }
+ assert.match(actual.img('spell','chaos_knight_armageddon'),/skill-rush-art.*天劫前进.*skill-rush-symbol/);
  const old=await resolve(null);
  assert.equal(old.name('npc_dota_hero_zeus'),'宙斯');
  assert.equal(old.asset('item','item_blink'),'assets/item-blink.png');

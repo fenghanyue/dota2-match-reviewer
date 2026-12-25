@@ -29,10 +29,179 @@ const Replay=(()=>{
  }
  const key=x=>canonical('hero',x);
  const meta=(m,k)=>owns(catalog?.[kinds[m]],k)?catalog[kinds[m]][k]:null;
- const hNames={windrunner:'风行者',zuus:'宙斯',dragon_knight:'龙骑士',techies:'炸弹人',enchantress:'魅惑魔女',spectre:'幽鬼',sniper:'狙击手',slardar:'斯拉达',crystal_maiden:'水晶室女',nyx_assassin:'司夜刺客',legion_commander:'军团指挥官',invoker:'祈求者',juggernaut:'剑圣',rubick:'拉比克',nevermore:'影魔',magnataur:'马格纳斯',abaddon:'亚巴顿',drow_ranger:'卓尔游侠',ringmaster:'百戏大王',shadow_demon:'暗影恶魔',lich:'巫妖',lion:'莱恩',skywrath_mage:'天怒法师',sven:'斯温',axe:'斧王',tiny:'小小',viper:'冥界亚龙',tusk:'巨牙海民',earthshaker:'撼地者',storm_spirit:'风暴之灵',queenofpain:'痛苦女王',pudge:'帕吉',shadow_shaman:'暗影萨满',ember_spirit:'灰烬之灵',faceless_void:'虚空假面',phantom_assassin:'幻影刺客'};
+ const hNames={npc_dota_roshan:'肉山',windrunner:'风行者',zuus:'宙斯',dragon_knight:'龙骑士',techies:'炸弹人',enchantress:'魅惑魔女',spectre:'幽鬼',sniper:'狙击手',slardar:'斯拉达',crystal_maiden:'水晶室女',nyx_assassin:'司夜刺客',legion_commander:'军团指挥官',invoker:'祈求者',juggernaut:'剑圣',rubick:'拉比克',nevermore:'影魔',magnataur:'马格纳斯',abaddon:'亚巴顿',drow_ranger:'卓尔游侠',ringmaster:'百戏大王',shadow_demon:'暗影恶魔',lich:'巫妖',lion:'莱恩',skywrath_mage:'天怒法师',sven:'斯温',axe:'斧王',tiny:'小小',viper:'冥界亚龙',tusk:'巨牙海民',earthshaker:'撼地者',storm_spirit:'风暴之灵',queenofpain:'痛苦女王',pudge:'帕吉',shadow_shaman:'暗影萨满',ember_spirit:'灰烬之灵',faceless_void:'虚空假面',phantom_assassin:'幻影刺客'};
  const itemNames={wraith_band:'怨灵系带',magic_wand:'魔棒',boots:'速度之靴',tango:'树之祭祀',blink:'闪烁匕首',black_king_bar:'黑皇杖',power_treads:'动力鞋',bottle:'魔瓶',circlet:'头环',branches:'铁树枝干',slippers:'敏捷便鞋',quelling_blade:'补刀斧',ward_observer:'侦察守卫'};
  const spellNames={windrunner_shackleshot:'束缚击',windrunner_powershot:'强力击',windrunner_windrun:'风行',windrunner_focusfire:'集中火力',legion_commander_overwhelming_odds:'压倒性优势',legion_commander_press_the_attack:'强攻',legion_commander_duel:'决斗',zuus_lightning_bolt:'雷击',zuus_arc_lightning:'弧形闪电'};
  const effect={modifier_legion_commander_intimidate_slow:['减速','legion_commander_overwhelming_odds'],modifier_windrunner_windrun:['风行','windrunner_windrun'],modifier_stunned:['眩晕',null],modifier_silence:['沉默',null],modifier_item_black_king_bar_immune:['减益免疫','item_black_king_bar'],modifier_item_dustofappearance:['显影','item_dust'],modifier_windrunner_shackle_shot:['束缚','windrunner_shackleshot'],modifier_legion_commander_duel:['决斗','legion_commander_duel']};
+ // Exact replay modifier IDs observed in the three verified 7.42 samples.
+ // Pair gameplay effects with their actual official ability/item artwork.
+ // Never synthesize a source from a generic modifier prefix, which also
+ // avoids stealing another ability's icon when a source is unknown.
+ for(const [beneficial,rows] of [
+  [true,[
+   ['legion_commander_moment_of_courage_lifesteal','legion_commander_moment_of_courage'],
+   ['legion_commander_outfight_them_buff','legion_commander_outfight_them'],
+   ['spellslinger_restore','item_spellslinger'],
+   ['earthshaker_enchant_totem','earthshaker_enchant_totem'],
+   ['item_vladmir_aura','item_vladmir','祭品光环'],
+   ['item_mekansm_aura','item_mekansm','梅肯斯姆光环'],
+   ['bottle_regeneration','item_bottle','魔瓶恢复'],
+   ['bounty_hunter_wind_walk','bounty_hunter_wind_walk'],
+   ['dark_seer_surge','dark_seer_surge'],
+   ['dark_seer_surge_trail','dark_seer_surge','奔腾路径'],
+   ['dark_seer_ion_shell','dark_seer_ion_shell'],
+   ['kobold_taskmaster_speed_aura_bonus','kobold_taskmaster_speed_aura'],
+   ['techies_reactive_tazer','techies_reactive_tazer'],
+   ['juggernaut_healing_ward_heal','juggernaut_healing_ward'],
+   ['juggernaut_blade_fury','juggernaut_blade_fury'],
+   ['juggernaut_omnislash','juggernaut_omni_slash'],
+   ['void_spirit_resonant_pulse_physical_buff','void_spirit_resonant_pulse','共鸣脉冲护盾'],
+   ['clarity_potion','item_clarity'],
+   ['pudge_flesh_heap_block','pudge_flesh_heap'],
+   ['ogre_magi_bloodlust','ogre_magi_bloodlust'],
+   ['dragon_knight_dragon_form','dragon_knight_elder_dragon_form'],
+   ['item_mask_of_madness_berserk','item_mask_of_madness'],
+   ['beastmaster_inner_beast','beastmaster_inner_beast'],
+   ['sniper_take_aim_bonus','sniper_take_aim'],
+   ['black_king_bar_immune','item_black_king_bar','减益免疫'],
+   ['windrunner_focusfire','windrunner_focusfire'],
+   ['item_blade_mail_reflect','item_blade_mail'],
+   ['item_swift_blink_buff','item_swift_blink'],
+   ['lich_frost_shield','lich_frost_shield'],
+   ['item_glimmer_cape_fade','item_glimmer_cape'],
+   ['item_invisibility_edge_windwalk','item_invis_sword'],
+   ['item_polliwog_charm_buff','item_polliwog_charm'],
+   ['invoker_ghost_walk_self','invoker_ghost_walk'],
+   ['invoker_alacrity','invoker_alacrity'],
+   ['item_mjollnir_static','item_mjollnir'],
+   ['item_satanic_unholy','item_satanic'],
+   ['alpha_wolf_command_aura_bonus','alpha_wolf_command_aura'],
+   ['aegis_regen','item_aegis','不朽之守护恢复'],
+   ['beastmaster_primal_roar_speed','beastmaster_primal_roar','原始咆哮加速'],
+   ['bex_engorge','bex_engorge'],
+   ['bex_howling_mass','bex_howling_mass'],
+   ['disperser_movespeed_buff','item_disperser'],
+   ['faceless_void_time_dilation_selfbuff','faceless_void_time_dilation'],
+   ['flask_healing','item_flask'],
+   ['foragers_health_buff','item_foragers_kit'],
+   ['item_consecrated_wraps_auto_barrier','item_consecrated_wraps'],
+   ['item_consecrated_wraps_speed_buff','item_consecrated_wraps'],
+   ['item_lotus_orb_active','item_lotus_orb'],
+   ['item_shadow_amulet_fade','item_shadow_amulet'],
+   ['metamorphic_mandible_active','item_metamorphic_mandible'],
+   ['night_stalker_darkness','night_stalker_darkness'],
+   ['ogre_magi_frost_armor','ogre_magi_frost_armor'],
+   ['satyr_hellcaller_unholy_aura_bonus','satyr_hellcaller_unholy_aura'],
+   ['storm_spirit_overload','storm_spirit_overload'],
+  ]],
+  [false,[
+   ['storm_spirit_overload_debuff','storm_spirit_overload'],
+   ['lich_frost_shield_slow','lich_frost_shield','冰霜魔盾减速'],
+   ['dragonknight_breathefire_reduction','dragon_knight_breathe_fire'],
+   ['dragon_knight_corrosive_breath_dot','dragon_knight_wyrms_wrath','腐蚀吐息'],
+   ['dragon_knight_frost_breath_slow','dragon_knight_wyrms_wrath','冰霜吐息'],
+   ['dragon_knight_fireball_burn','dragon_knight_fireball'],
+   ['item_shivas_guard_aura','item_shivas_guard','希瓦光环'],
+   ['item_shivas_guard_blast','item_shivas_guard','极寒冲击'],
+   ['blight_stone_buff','item_blight_stone','枯萎之石减甲'],
+   ['faceless_void_timelock_freeze','faceless_void_time_lock','时间锁定'],
+   ['sniper_assassinate','sniper_assassinate'],
+   ['techies_reactive_tazer_disarmed','techies_reactive_tazer','活性电击缴械'],
+   ['techies_sticky_bomb_slow','techies_sticky_bomb'],
+   ['techies_sticky_bomb_slow_secondary','techies_sticky_bomb'],
+   ['pudge_rot','pudge_rot'],
+   ['pudge_dismember','pudge_dismember'],
+   ['ogre_magi_ignite','ogre_magi_ignite'],
+   ['doom_bringer_lvl_pain_debuff','doom_bringer_lvl_pain'],
+   ['doom_bringer_infernal_blade_burn','doom_bringer_infernal_blade'],
+   ['bex_shriek','bex_shriek'],
+   ['bex_cosmic_horrors_rooted','bex_cosmic_horrors','寰宇魔物缠绕'],
+   ['bex_eldritch_grasp','bex_eldritch_grasp'],
+   ['silencer_global_silence','silencer_global_silence'],
+   ['silencer_curse_of_the_silent','silencer_curse_of_the_silent'],
+   ['silencer_last_word','silencer_last_word'],
+   ['silencer_last_word_disarm','silencer_last_word','遗言缴械'],
+   ['tidehunter_anchor_smash','tidehunter_anchor_smash'],
+   ['tidehunter_gush','tidehunter_gush'],
+   ['tidehunter_ravage','tidehunter_ravage'],
+   ['beastmaster_axe_stack_counter','beastmaster_wild_axes'],
+   ['beastmaster_boar_poison_effect','beastmaster_boar_poison'],
+   ['odobenus_blight_debuff','odobenus_blight'],
+   ['shadow_demon_menace_crushed','shadow_demon_menace'],
+   ['shadow_demon_disruption','shadow_demon_disruption'],
+   ['lich_frostnova_slow','lich_frost_nova'],
+   ['lich_chainfrost_slow','lich_chain_frost'],
+   ['lich_sinister_gaze','lich_sinister_gaze'],
+   ['lich_ice_spire_debuff','lich_ice_spire'],
+   ['jakiro_liquid_fire_burn','jakiro_liquid_fire'],
+   ['jakiro_dual_breath_slow','jakiro_dual_breath'],
+   ['jakiro_dual_breath_burn','jakiro_dual_breath'],
+   ['jakiro_ice_path_stun','jakiro_ice_path'],
+   ['jakiro_macropyre_burn','jakiro_macropyre'],
+   ['windrunner_powershot_slow','windrunner_powershot'],
+   ['night_stalker_crippling_fear','night_stalker_crippling_fear'],
+   ['night_stalker_void','night_stalker_void'],
+   ['item_bloodslinger_debuff','item_bloodslinger'],
+   ['item_hydras_breath_poison','item_hydras_breath'],
+   ['item_blood_grenade_debuff','item_blood_grenade'],
+   ['item_diffusal_blade_slow','item_diffusal_blade'],
+   ['item_witch_blade_slow','item_witch_blade'],
+   ['item_stormcrafter_slow','item_stormcrafter'],
+   ['item_essence_distiller_damage','item_essence_distiller'],
+   ['orchid_malevolence_debuff','item_orchid'],
+   ['desolator_buff','item_desolator','暗灭减甲'],
+   ['ceremonial_robe_aura','item_ceremonial_robe'],
+   ['bounty_hunter_track','bounty_hunter_track'],
+   ['bounty_hunter_wind_walk_slow','bounty_hunter_wind_walk'],
+   ['ghost_frost_attack_slow','ghost_frost_attack'],
+   ['void_spirit_aether_remnant_pull','void_spirit_aether_remnant'],
+   ['void_spirit_astral_step_debuff','void_spirit_astral_step'],
+   ['invoker_chaos_meteor_burn','invoker_chaos_meteor'],
+   ['invoker_cold_snap','invoker_cold_snap'],
+   ['invoker_tornado','invoker_tornado'],
+   ['invoker_ghost_walk_enemy','invoker_ghost_walk'],
+   ['invoker_deafening_blast_disarm','invoker_deafening_blast'],
+   ['invoker_deafening_blast_knockback','invoker_deafening_blast'],
+   ['earthshaker_fissure_stun','earthshaker_fissure'],
+   ['storm_spirit_electric_vortex_pull','storm_spirit_electric_vortex'],
+   ['dark_seer_vacuum','dark_seer_vacuum'],
+   ['dark_seer_wall_slow','dark_seer_wall_of_replica'],
+   ['zuus_static_field_slow','zuus_static_field'],
+   ['satyr_trickster_purge','satyr_trickster_purge'],
+   ['giant_wolf_intimidate','giant_wolf_intimidate'],
+   ['forged_spirit_melting_strike_debuff','forged_spirit_melting_strike'],
+   ['spawnlord_master_freeze_root','spawnlord_master_freeze'],
+   ['gnoll_assassin_envenomed_weapon_poison','gnoll_assassin_envenomed_weapon'],
+   ['radigull_eggstremism_slow','radigull_eggstremism'],
+   ['roshan_slam','roshan_slam'],
+   ['roshan_revengeroar','roshan_revengeroar'],
+   ['roshan_revengeroar_disarm','roshan_revengeroar','复仇咆哮缴械'],
+   ['beastmaster_primal_roar_slow','beastmaster_primal_roar','原始咆哮减速'],
+   ['bex_eldritch_grasp_latch','bex_eldritch_grasp'],
+   ['bex_eldritch_grasp_pull','bex_eldritch_grasp'],
+   ['bex_engorge_victim','bex_engorge','囫囵吞食禁锢'],
+   ['bex_madness_debuff','bex_madness'],
+   ['black_dragon_fireball_burn','black_dragon_fireball'],
+   ['devastator_debuff','item_devastator'],
+   ['doom_bringer_doom_aura_enemy','doom_bringer_doom'],
+   ['echo_sabre_debuff','item_echo_sabre'],
+   ['eimermole_miners_slam_slow','eimermole_miners_slam'],
+   ['frogmen_arm_of_the_deep_stun','frogmen_arm_of_the_deep','深水武器眩晕'],
+   ['ice_shaman_incendiary_bomb','ice_shaman_incendiary_bomb'],
+   ['invoker_emp_pull','invoker_emp'],
+   ['lich_chainfrost_frostbound','lich_chain_frost'],
+   ['ogre_seal_flop_slow','ogre_seal_flop'],
+   ['orb_of_frost_debuff','item_orb_of_frost'],
+   ['polar_furbolg_ursa_warrior_thunder_clap','polar_furbolg_ursa_warrior_thunder_clap'],
+   ['tornado_tempest_debuff','tornado_tempest'],
+  ]],
+ ])for(const [modifier,source,display] of rows)effect['modifier_'+modifier]=[display??null,source,beneficial];
+ // These effect names do not identify a particular skill or item.
+ for(const [modifier,label,beneficial] of [
+  ['teleporting','传送引导',true],['rooted','缠绕',false],['invisible','隐身',true],['knockback','击退',false],
+  ['break','破坏',false],['eul_cyclone','旋风',null],['ghost_state','虚无',null],
+  ['rune_arcane','奥术神符',true],['rune_invis','隐身神符',true],['rune_shield','护盾神符',true],['rune_doubledamage','强力神符',true],
+ ])effect['modifier_'+modifier]=[label,null,beneficial];
  const defaultNames={hero:hNames,item:itemNames,spell:spellNames};
  function label(m,x){
   const k=canonical(m,x);
@@ -58,10 +227,86 @@ const Replay=(()=>{
  function img(m,x,cls='',alt=''){
   if(!token(m,x))return emptyArt(m,cls,m==='hero');
   const n=alt||label(m,x), path=asset(m,x);
+  const iconlessRush=!path&&m==='spell'&&canonical(m,x)==='chaos_knight_armageddon';
+  const rush=iconlessRush?'<svg class="skill-rush-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19h12l-2-5 2-5-4-6-3 4-5 2-3 4 3 3 5-1 1 2m2-7h.1M2 7h7M1 17h5"/></svg>':'';
   const short=Array.from(n).slice(0,/^[\x00-\x7f]+$/.test(n)?9:5).join('');
   const caption='<span class="art-caption" aria-hidden="true">'+esc(short)+'</span>';
-  return '<span class="replay-art'+(path?'':' missing-art')+(cls?' '+esc(cls):'')+'" role="img" aria-label="'+esc(n)+'" title="'+esc(n)+'">'
-    +(path?'<img src="'+esc(path)+'" alt="" onerror="this.parentElement.classList.add(&quot;missing-art&quot;)">':'')+caption+'</span>';
+  return '<span class="replay-art'+(path?'':' missing-art')+(iconlessRush?' skill-rush-art':'')+(cls?' '+esc(cls):'')+'" role="img" aria-label="'+esc(n)+'" title="'+esc(n)+'">'
+    +(path?'<img src="'+esc(path)+'" alt="" onerror="this.parentElement.classList.add(&quot;missing-art&quot;)">':'')+rush+caption+'</span>';
+ }
+ // Named, local pictograms for effects without a verified Valve texture.
+ // The effect's real name/source remains in the button label in replay.js.
+ // Rune silhouettes use a diamond frame, and each known rune gets its own
+ // interior symbol; don't assign an unidentified rune one of those symbols.
+ const runeFrame='M12 1.5 22.5 12 12 22.5 1.5 12z';
+ const statusPaths=Object.freeze({
+  stun:'M7 7l2 3 3 .1-2.5 2 1 3-3.5-1.7L4 15l.9-3L2 10.1l3-.1zm11 2 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM6 19c4 1.5 8 1.5 12-1',
+  bash:'M3 19l6-6m3-8 3-3 6 6-3 3zM9 13l4-4 2 2-4 4zM18 17l1 2m1-4 2 1m-6 2v3',
+  silence:'M4 4l16 16M5 10h4l4-4v4m0 4v4l-4-4H5z',
+  root:'M12 3v16m-7-8 7 4 7-4m-9 5-3 5m10-5 3 5',
+  teleport:'M4 3h10M4 21h10M6 3v2c0 3 2 4 3 7-1 3-3 4-3 7v2m6-18v2c0 3-2 4-3 7 1 3 3 4 3 7v2m5-14 4 5-4 5m-2-5h6',
+  cloak:'M3 12s3-5 9-5 9 5 9 5-3 5-9 5-9-5-9-5m2-7 14 14',
+  knockback:'M4 12h14m-6-5 6 5-6 5M4 7v10',
+  cyclone:'M7 5c11-5 16 4 9 7-5 2-10-2-6-4 3-1 7 0 7 4 0 6-9 5-8 9',
+  break:'M13 2 5 13h7l-1 9 8-12h-7zM4 6l2 2m12 9 2 2',
+  ethereal:'M5 19V11a7 7 0 0 1 14 0v8l-3-2-4 2-4-2zM9 11h.1m5.9 0h.1',
+  blade:'M5 19 17 7m-3-2 6-1-1 6m-9 2-3-3m1 7 3 3M4 20l3-3',
+  bladeLinger:'M5 19 17 7m-3-2 6-1-1 6m-9 2-3-3m1 7 3 3M4 20l3-3m5 4h2m2 0h2m2 0h2',
+  fountain:'M5 19h14M7 17h10l2-4H5zm5-5V5m0 0C8 3 6 6 7 9m5-4c4-2 6 1 5 4M4 10l1-2m15 2-1-2',
+  fortress:'M4 21h16M6 21V8l2-2V3h2v3h4V3h2v3l2 2v13m-8-3v-4h4v4',
+  tailwind:'M3 9h14c4 0 3-5 0-5-2 0-2 2-2 2M3 13h17m-17 4h11c4 0 3 4 1 4-1 0-2-1-2-2',
+  miners:'M4 3c7-1 12 4 12 9-5-5-9-7-12-6zm9 6-8 12m10-4 3 3 3-3',
+  frog:'M9 22 14 11m0 0-2-4 2-4 3 2 3-2v4l-3 4zM9 9l1 1m-4 5 1 2m13-6 2 1',
+  iceBomb:'M9 10a6 6 0 1 0 4 11 6 6 0 0 0-4-11zm3 1 3-4m1-4v7m-3-5 6 3m0-3-6 3',
+  intimidate:'M3 17l3-9 3 2 3-6 3 6 3-2 3 9-5 3-4-3-4 3zM10 14h4',
+  blight:'M12 3s-7 7-7 12a7 7 0 0 0 14 0c0-5-7-12-7-12zM9 14l6 6m0-6-6 6',
+  sealFlop:'M3 17c4-1 4-4 8-4s5 5 10 5M4 21h16M7 9l-1-3m6 3V4m5 6 2-3',
+  egg:'M12 3c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11zM9 10l4 3-3 2 4 2',
+  roshanRoar:'M3 10h4l5-4v12l-5-4H3zm12-2c3 2 3 6 0 8m3-11c5 4 5 10 0 14',
+  roshanDisarm:'M5 19 17 7m-3-2 6-1-1 6m-9 2-3-3M4 4l16 16',
+  runeArcane:runeFrame+'M12 6v12m-6-6h12m-8-2 4 4m0-4-4 4',
+  runeDamage:runeFrame+'M8 16l8-8m-3 0h3v3m-8-3 8 8m-5 0h5v-3m-8-2V8h3',
+  runeHaste:runeFrame+'M13 5 8 13h4l-1 6 6-9h-4z',
+  runeInvis:runeFrame+'M7 12s3-3 5-3 5 3 5 3-3 3-5 3-5-3-5-3zm1-4 8 8',
+  runeRegen:runeFrame+'M12 7v10m-5-5h10m-8 7 3 1 3-1',
+  runeShield:runeFrame+'M12 7l4 2v4c0 2-2 4-4 5-2-1-4-3-4-5V9z',
+  runeUnknown:runeFrame+'M9 9c0-3 6-3 6 0 0 2-3 2-3 4m0 3h.1',
+  positive:'M12 5v14M5 12h14M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
+  negative:'M5 12h14M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
+  unknown:'M12 3l8 9-8 9-8-9zM12 8v5m0 3h.1',
+ });
+ const statusSymbols=Object.freeze({
+  modifier_stunned:'stun',modifier_bashed:'bash',modifier_silence:'silence',
+  modifier_rooted:'root',modifier_teleporting:'teleport',modifier_invisible:'cloak',
+  modifier_knockback:'knockback',modifier_eul_cyclone:'cyclone',modifier_break:'break',
+  modifier_ghost_state:'ethereal',modifier_juggernaut_bladeform:'blade',
+  modifier_juggernaut_bladeform_linger:'bladeLinger',modifier_fountain_aura_buff:'fountain',
+  modifier_tower_aura_bonus:'fortress',modifier_windrunner_tailwind_counter:'tailwind',
+  modifier_eimermole_miners_slam_slow:'miners',modifier_frogmen_arm_of_the_deep_stun:'frog',
+  modifier_ice_shaman_incendiary_bomb:'iceBomb',modifier_giant_wolf_intimidate:'intimidate',
+  modifier_odobenus_blight_debuff:'blight',modifier_ogre_seal_flop_slow:'sealFlop',
+  modifier_radigull_eggstremism_slow:'egg',modifier_roshan_revengeroar:'roshanRoar',
+  modifier_roshan_revengeroar_disarm:'roshanDisarm',
+  modifier_rune_arcane:'runeArcane',modifier_rune_doubledamage:'runeDamage',
+  modifier_rune_haste:'runeHaste',modifier_rune_invis:'runeInvis',
+  modifier_rune_regen:'runeRegen',modifier_rune_shield:'runeShield',
+ });
+ const runeArtwork=Object.freeze({
+  modifier_rune_arcane:'rune_arcane',modifier_rune_doubledamage:'rune_doubledamage',
+  modifier_rune_haste:'rune_haste',modifier_rune_invis:'rune_invis',modifier_rune_regen:'rune_regen',
+ });
+ function statusTexture(kind,source){
+  const m=source?.startsWith('item_')?'item':'spell';
+  if(source&&asset(m,source))return [m,source];
+  const rune=owns(runeArtwork,kind)?runeArtwork[kind]:null;
+  return rune&&asset('spell',rune)?['spell',rune]:null;
+ }
+ function statusArtwork(kind,source,benefit){
+  const tex=statusTexture(kind,source);
+  if(tex)return img(...tex);
+  const shape=(owns(statusSymbols,kind)?statusSymbols[kind]:null)??(
+   kind?.startsWith('modifier_rune_')?'runeUnknown':benefit===true?'positive':benefit===false?'negative':'unknown');
+  return '<svg class="status-symbol" data-symbol="'+shape+'" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+statusPaths[shape]+'"/></svg>';
  }
  // Old schema-1 exports have no neutral fields. Omit the row instead of implying the slots were empty.
  function neutralIcons(values, interactive=false, cooldowns=[]){
@@ -106,5 +351,5 @@ const Replay=(()=>{
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
  const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&source=import':'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource};
+ return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource};
 })();

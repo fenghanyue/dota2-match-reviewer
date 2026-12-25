@@ -120,7 +120,7 @@ function packState(){
    const expectedEnd=valid(e[7])&&e[7]>0?e[1]+e[7]:null;
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
-     tag:info?.[0]??spell(e[5]),mask:e[10],stolen:e[11],stacks:[]};
+     tag:info?info[0]:spell(e[5]),mask:e[10],stolen:e[11],stacks:[]};
    active.set(k,b);statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
    const standalone=stackOnly.get(e[5]);
@@ -293,7 +293,7 @@ function statusIcons(j){
   const desc=[actor,skill,o.tag===skill?null:o.tag,unknownControlSource?'技能来源未记录':null,
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
   const instance=JSON.stringify([j,o.from,o.actor,o.kind]);
-  return '<button data-status="'+esc(instance)+'" aria-pressed="'+(selectedStatus===instance)+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
+  return '<button data-status="'+esc(instance)+'" aria-pressed="'+(selectedStatus===instance)+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(o.kind,o.skill,o.benefit)??(o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
  }).join('')+'</div>';
 }
 function clockAtTick(tick){

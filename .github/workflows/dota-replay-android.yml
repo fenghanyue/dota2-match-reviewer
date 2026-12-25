@@ -66,7 +66,7 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$RUNNER_TEMP/dota-baseline.apk"
           git show "$BASELINE_COMMIT:scripts/assets-7.42.json" > "$RUNNER_TEMP/dota-baseline-assets.json"
           python3 android/ci/seed_sample.py "$RUNNER_TEMP/dota-baseline.apk" "$RUNNER_TEMP/dota-baseline-assets.json" "$RUNNER_TEMP/dota-sample"
-          echo 'f5ce3f0b6cbd0b9aab47e748305c4e6b9190e8d67c408485d5a88ebb231d2047  scripts/vendor/dota7.42-verified-icons-seed.zip' | sha256sum --check -
+          echo 'a665a26529b2c60fba5b8bc68f309c4847259df75782ab215aace33727504fe8  scripts/vendor/dota7.42-verified-icons-seed.zip' | sha256sum --check -
           python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
           python3 scripts/verify-assets.py
           bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json

@@ -25,3 +25,16 @@
 .tp-gear { margin-top: 7px; }
 .tp-count { background:#101518e8; color:#edf1f6; font:700 9px ui-monospace,monospace; left:0; bottom:0; padding:0 2px; position:absolute; }
 .effects { flex-wrap: wrap; }
+
+.statusIcon .status-symbol { width: 18px; height: 18px; vertical-align: middle; }
+/* Give related runes a shared diamond outline but distinct glyphs and hues. */
+.statusIcon [data-symbol="runeArcane"] { color:#d7a6ff; }
+.statusIcon [data-symbol="runeDamage"] { color:#99c9ff; }
+.statusIcon [data-symbol="runeHaste"] { color:#ff938c; }
+.statusIcon [data-symbol="runeInvis"] { color:#ed8de8; }
+.statusIcon [data-symbol="runeRegen"] { color:#a5dfa9; }
+.statusIcon [data-symbol="runeShield"] { color:#efd387; }
+/* This original app silhouette is used only when CK's source art is unavailable. */
+.slot .skill-rush-art { color:#ffc89c; background:#512e29; }
+.slot .skill-rush-art .skill-rush-symbol { width:17px; height:17px; position:absolute; top:1px; left:50%; transform:translateX(-50%); }
+.slot .skill-rush-art .art-caption { position:absolute; bottom:1px; height:auto; font-size:6px; letter-spacing:-.4px; padding:0; white-space:nowrap; }
