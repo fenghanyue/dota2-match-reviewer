@@ -74,6 +74,14 @@ function icons(values,group){
  return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
  }).join('')+'</div>';
 }
+function teleportSlot(value){
+ // Unknown (including old imports) is distinct from a recorded empty TP slot.
+ if(!Array.isArray(value))return '';
+ const [k,charges]=value;
+ if(k!=='tpscroll')return value.length?'':'<div class="tp-gear"><div class="lbl">TP · 未携带</div></div>';
+ const desc=item(k)+(Number.isInteger(charges)&&charges>=0?' · '+charges+' 张':'');
+ return '<div class="tp-gear"><div class="lbl">TP</div><div class="slots"><button class="slot" type="button" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',k)+(Number.isInteger(charges)&&charges>=0?'<span class="tp-count">'+charges+'</span>':'')+'</button></div></div>';
+}
 function statusIcons(j){
  const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
  const k=view==='rad'?1:2;
@@ -111,7 +119,7 @@ function details(row){
  // A visible enemy unit does not establish visibility of its backpack.
  const backpack=own&&Array.isArray(shown[8])?shown[8].slice(6,9).filter(Boolean):[];
  if(backpack.length)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(backpack,'item')+'</div>';
- return body+neutralIcons(shown[19],true)+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
+ return body+(own?teleportSlot(shown[20]):'')+neutralIcons(shown[19],true)+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
 }
 function eventsList(){
  const v=view==='rad'?1:2;

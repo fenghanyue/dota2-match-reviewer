@@ -21,3 +21,6 @@
 .neutral-inline { display:inline-flex; gap:2px; padding-inline-start:4px; margin-inline-start:2px; border-inline-start:1px solid #51606a; }
 
 .backpack-gear { margin-top: 7px; }
+
+.tp-gear { margin-top: 7px; }
+.tp-count { background:#101518e8; color:#edf1f6; font:700 9px ui-monospace,monospace; left:0; bottom:0; padding:0 2px; position:absolute; }

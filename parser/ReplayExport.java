@@ -106,6 +106,18 @@ public class ReplayExport {
   // Source 2 inventory: neutral artifact and its enchantment are separate item entities.
   return a(itemAt(hero,16),itemAt(hero,17));
  }
+ Object[] teleport(Entity hero){
+  // Source 2 stores the dedicated TP scroll in slot 15, separate from main/backpack.
+  String slot="m_hItems."+SHORT[15];
+  Number handle=n(hero,slot);
+  if(handle==null)return null;
+  if(handle.intValue()==16777215)return a();
+  Entity item=reference(hero,slot);
+  if(!"tpscroll".equals(entityKey(item,"item")))return null;
+  itemKeys.add("tpscroll");
+  Number charges=n(item,"m_iCurrentCharges");
+  return a("tpscroll",charges!=null&&charges.intValue()>=0?charges:null);
+ }
  List<Object> abilities(Entity e){
   List<Object> result=new ArrayList<>();
   for(int j=0;j<24;j++){
@@ -165,7 +177,7 @@ public class ReplayExport {
    Number net=n(data,teamPre+"m_iNetWorth"),xp=n(data,teamPre+"m_iTotalEarnedXP"), lh=n(data,teamPre+"m_iLastHitCount"),dn=n(data,teamPre+"m_iDenyCount");
    if(xp==null)xp=n(e,"m_iCurrentXP");
    Number k=n(resource,pre+"m_iKills"),d=n(resource,pre+"m_iDeaths"),as=n(resource,pre+"m_iAssists"),lvl=n(e,"m_iCurrentLevel");
-   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral));
+   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral,teleport(e)));
    Number gold=n(data,teamPre+"m_iTotalEarnedGold");
    summary[i]=a(lvl,k,d,as,net,lh,dn,gold,xp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory,neutral);
   }
