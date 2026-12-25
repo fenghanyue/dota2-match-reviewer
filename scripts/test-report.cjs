@@ -63,6 +63,8 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
 (async () => {
   const d = fixture(), query = '?source=import&matchId='+d.id;
   const sessionStorage = storage();
+  const tagged = await setup({...d,teamTags:['Alpha','Beta & co.']},query);
+  assert.match(tagged.html(),/Beta &amp; co[.]/);
   const r = await setup(d,query,{sessionStorage,clip:{title:'<img src=x>',h:2,t:41,v:'rad'},resume:{t:37,h:1,v:'dire'}});
   assert.ok(!r.calls.includes('/data/summary.json'));
   assert.match(r.html(),/夜魇领先 6,125/);

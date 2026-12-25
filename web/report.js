@@ -14,12 +14,12 @@ const num = v => valid(v) ? Math.round(v).toLocaleString('zh-CN') : '—';
 const money = v => valid(v) && v >= 1000 ? (v / 1000).toFixed(1) + 'k' : num(v);
 const asArray = a => Array.isArray(a) ? a : [];
 const side = n => n === 0 ? 'rad' : 'dire';
-const face = i => img('hero', players[i]?.hero, 'face');
+const face = i => img('hero', players[i]?.hero, i===mine?'face mine':'face');
 const heroName = i => esc(name(players[i]?.hero));
 const kda = p => `<span class="kda">${num(p.k)}<i>/</i>${num(p.d)}<i>/</i>${num(p.a)}</span>`;
 const empty = text => `<p class="empty">${text}</p>`;
 const series = new Map();
-let data, meta, players, scores, winner, duration, clips, resume, stateKey;
+let data, meta, players, scores, winner, duration, clips, resume, stateKey, mine=-1;
 const state = {tab:0, board:0, mode:0, chosen:0, point:0, focus:-1, filter:'all', windowAt:null};
 
 function buildPlayers() {
@@ -54,7 +54,7 @@ function buildPlayers() {
 
 function scoreBar() {
   const win = winner === 2 || winner === 3 ? winner - 2 : -1;
-  const team = n => `<span>${teamIcon(n)}${sides[n]}</span>`;
+  const team = n => `<span>${teamIcon(n)}<b>${esc(data.teamTags?.[n] || sides[n])}</b></span>`;
   return `<div class="scoreBanner between">
     <div class="teamname rad">${team(0)}<b class="score">${num(scores[0])}</b></div>
     <div class="result"><b class="${win < 0 ? 'muted' : side(win)}">${win < 0 ? '胜负未知' : sides[win]+'胜利'}</b><time>${fmt(duration)}</time></div>
@@ -104,7 +104,7 @@ function playerSheet(i) {
     ['正补 / 反补', num(p.lh)+' / '+num(p.dn)], ['每分钟金币 / 经验', num(p.gpm)+' / '+num(p.xpm)],
     ['英雄伤害', num(p.damage)], ['建筑伤害', num(p.towerDamage)], ['英雄治疗', num(p.healing)], ['参战率', rate]
   ];
-  show(heroName(i)+' · '+sides[p.side], `<div class="sheetplayer">${face(i)}
+  show(heroName(i)+(mine===i?'（我）':'')+' · '+esc(data.teamTags?.[p.side] || sides[p.side]), `<div class="sheetplayer">${face(i)}
     <div>${kda(p)}<small>等级 ${num(p.level)}　净资产 ${num(p.net)}</small></div></div>
     <div class="grid2">${stats.map(([k,v]) => kv(k,v)).join('')}</div>
     <div class="itemlist">${equipment(i,true)}</div>
@@ -499,7 +499,8 @@ async function init() {
   if (map) page.style.setProperty('--map', 'url('+map.image+')');
   refreshProgress();
   stateKey = 'report:'+source+':'+data.id;
-  state.chosen = Math.max(0,Review.me(data));
+  mine = Review.me(data);
+  state.chosen = Math.max(0,mine);
   state.point = resume?.t ?? Review.events(data)[0]?.[1] ?? 0;
   selectedEvent = resume?.eventId ?? null;
   restoreReport();

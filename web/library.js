@@ -208,7 +208,11 @@
     Review.forget(m);closeSheet();refresh();toast('已删除');return;
    default:return;
   }
-  closeSheet();render();$('lib').scrollTop=Math.min($('lib').scrollTop,$('controls').offsetTop);
+  closeSheet();render();topOfList();
+ }
+ function topOfList(){
+  const banner=$('banner');
+  $('lib').scrollTop=Math.min($('lib').scrollTop,banner.offsetTop+banner.offsetHeight);
  }
  async function init(){
   restore();
@@ -219,7 +223,7 @@
    ${ico('close','clear','清空搜索').replace('<button','<button id="clear" hidden')}</div><div id="tabs"></div></div>
    <div id="records"><p class="empty" role="status">正在读取录像…</p></div><p id="storage"></p></div>`;
   $('search').value=query;
-  $('search').addEventListener('input',e=>{query=e.target.value;render()});
+  $('search').addEventListener('input',e=>{query=e.target.value;render();topOfList()});
   $('search').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
   document.addEventListener('click',e=>{
    const a=e.target.closest('[data-a]')?.dataset.a;
