@@ -236,6 +236,8 @@ function lastStackAt(stacks,time){
  while(l<r){const m=(l+r)>>1;if(stacks[m][0]<=time)l=m+1;else r=m}
  return stacks[l-1];
 }
+// Local glyph: no standalone Valve artwork is present for the tower aura.
+const towerAuraGlyph='<svg class="tower-aura-glyph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#b6dcb8" d="M5 4h3v3h2V4h4v3h2V4h3v6l-2 2v6h2v2H5v-2h2v-6l-2-2z"/><path fill="#27483c" d="M10 13h4v5h-4z"/><path d="M3 22h18" stroke="#8fc39a" stroke-width="1.5" stroke-linecap="round"/></svg>';
 function statusIcons(j){
  const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
  const k=view==='rad'?1:2;
@@ -258,7 +260,7 @@ function statusIcons(j){
    ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
   const desc=[actor,skill,o.tag===skill?null:o.tag,
     count>0?integer(count)+' 层':null].filter(Boolean).join(' · ');
-  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+'</button>';
+  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+'</button>';
  }).join('')+'</div>';
 }
 function clockAtTick(tick){

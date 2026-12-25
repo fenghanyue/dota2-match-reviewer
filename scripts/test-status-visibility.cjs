@@ -41,3 +41,11 @@ if(doom){
  assert.match(d('doom_bringer',918),/相位移动/);
  console.log('Imported replay 9165234123: Doom 15:12 smoke + Basilius + headdress, break at 912.433, then Scorched Earth and Phase Boots.');
 }
+
+const tower=check({heroNames:['dragon_knight'],teams:[2],events:[
+ ev(1,'add','npc_dota_goodguys_tower1_mid','modifier_tower_aura_bonus',0,.5,15),
+ ev(4,'remove','npc_dota_goodguys_tower1_mid','modifier_tower_aura_bonus',0,.5,15),
+]});
+assert.match(tower('dragon_knight',2),/天辉防御塔 · 防御塔光环.*tower-aura-glyph/);
+assert.doesNotMatch(tower('dragon_knight',2),/⬆/);
+assert.equal(tower('dragon_knight',4),'');
