@@ -1,54 +1,11 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>天梯选人 · DOTA 2</title>
-  <link href="style.css" rel="stylesheet">
-  <script defer src="heroes.js"></script>
-  <script defer src="model.js"></script>
-  <script defer src="recommend.js"></script>
-  <script defer src="app.js"></script>
-</head>
-<body>
-  <main>
-    <header>
-      <div class="brand">
-        <svg width="42" height="42" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-          <path d="M22 2 42 22 22 42 2 22Z" stroke="currentColor" stroke-width="2"/>
-          <path d="M12 27 19 11 21 21 32 16 25 33 23 23Z" fill="currentColor"/>
-        </svg>
-        <div><small>DOTA 2 &nbsp; / &nbsp; RANKED</small><h1>天梯选人</h1></div>
-      </div>
-      <div class="actions"><button id="reset">清空</button></div>
-    </header>
-    <div id="source"></div>
-    <div class="layout">
-      <section class="input panel">
-        <h2>我的位置</h2>
-        <div id="positions" aria-label="我的位置" role="group"></div>
-        <div id="allies" class="group"></div>
-        <div id="enemies" class="group"></div>
-        <div id="bans" class="group"></div>
-        <p class="hint">双方位置都可以留空。想换英雄，点名字即可。</p>
-      </section>
-      <section class="output panel" aria-labelledby="title">
-        <div class="row"><h2 id="title">推荐英雄</h2><small id="status" aria-live="polite"></small></div>
-        <div id="results"></div>
-        <details class="method">
-          <summary>这些数值怎么算？</summary>
-          <p>按 7.42 及 7.42a 同位置的历史战绩排序。场次越少，胜率越向该英雄整体水平和 50% 靠拢。再参考与你方的搭配、对敌方的战绩，按样本量调整。位置未知时，只合并该队尚未被指定的位置记录。</p>
-          <p>显示的是未校准的胜率估计，供选人排序用。场次为该位置全部样本；点英雄可查看每组搭配、对位的数据。不同组合可能来自同一场，不能相加。</p>
-          <p id="coverage"></p>
-        </details>
-      </section>
-    </div>
-    <footer>数据来源：OpenDota 天梯全英雄选择 · Valve 官方职责 · 本地计算</footer>
-  </main>
-  <dialog id="picker" aria-labelledby="pickerTitle">
-    <div class="row"><h2 id="pickerTitle"></h2><button id="close" aria-label="关闭">✕</button></div>
-    <input id="query" aria-label="搜索英雄" type="search" placeholder="输入英雄名、别名或英文缩写，如小强、CK" autocomplete="off" autofocus>
-    <div id="catalog"></div>
-  </dialog>
-</body>
-</html>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dota 2 录像复盘</title>
+<style>
+:root{color-scheme:dark;--bg:#10161b;--card:#1a222a;--line:#34414a;--muted:#a9b5bc;--txt:#f0f3f4;--green:#a3dda7;--red:#f0a199;--gold:#f1ce83}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.4 "PingFang SC",sans-serif}main{max-width:500px;margin:auto;padding:0 12px 12px}button,input{font:inherit}button{color:inherit;background:#222d35;border:1px solid var(--line);border-radius:6px;cursor:pointer}button:focus-visible{outline:2px solid var(--gold)}h1,h2,p{margin:0}.num,time,strong{font-family:ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}.sys,.bar,.score,.meta,.title,.summary,.flex,.teamtitle{display:flex;justify-content:space-between;align-items:center}.sys{height:25px;padding:4px 4px 0;font:11px ui-monospace;color:var(--muted)}.bar{padding:9px 0}.bar h1{font-size:18px}.tag{font-size:10px;background:#232c33;color:#c1cbd0;border:1px solid #405059;padding:3px 6px;border-radius:5px}.match{border:1px solid #52645d;background:linear-gradient(105deg,#223831,#191f24 52%,#3c2a2a);padding:9px 11px;border-radius:9px}.score{gap:13px}.score div{display:flex;align-items:center;gap:7px}.score strong{font-size:31px;line-height:1.15}.score .colon{font-size:18px;color:#adb8bb}.meta{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff20;font-size:11px;color:#bcc7ca}.tabs,.modes{display:flex;gap:6px;margin:9px 0}.tabs button,.modes button{flex:1;height:34px;background:transparent;color:#b4c0c6}.tabs .active,.modes .active{background:#2b383f;color:white;border-color:#71828a;font-weight:650}.title{margin:10px 0 5px}.title h2{font-size:15px}.title small{color:var(--muted);font-size:10px}.cards{display:grid;gap:7px}.team,.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}.teamtitle{height:26px;padding:0 8px;background:#232e34;font-size:11px}.pair img,.face{object-fit:cover;border-radius:4px;display:block;border:1px solid #ffffff30}.line{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 32px 64px 58px;align-items:center;text-align:left;gap:4px;background:none;border:0;border-top:1px solid #ffffff13;border-radius:0;min-height:30px;padding:3px 8px;font-size:11px}.line>*:not(:first-child){text-align:right}.pair{display:flex;align-items:center;gap:5px;min-width:0;font-weight:650}.pair img{width:30px;height:23px}.panel{padding:8px 9px}.chart{width:100%;display:block;overflow:visible;touch-action:pan-y}.chart text{font-family:ui-monospace,Menlo,monospace}.ev{width:100%;display:flex;align-items:center;text-align:left;gap:8px;padding:6px 8px;margin:4px 0;background:#1b242b}.ev small{color:var(--muted)}.ev img{width:27px;height:23px;object-fit:cover;border-radius:4px}.ev .go{margin-left:auto;color:var(--gold)}.footer{color:var(--muted);font-size:10px;margin-top:7px}.boardHead{font-size:10px;color:#c0cbd0}.boardRow{width:100%;background:none;border:0;border-top:1px solid #ffffff14;border-radius:0;text-align:left;padding:4px 7px}.boardRow .upper{display:grid;grid-template-columns:minmax(0,1fr) 58px 46px;gap:5px;align-items:center;font-size:11px}.boardRow .upper>span{text-align:right}.boardRow .lower{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;margin-top:2px}.items{display:flex;gap:3px}.items img{display:block;width:24px;height:17px;object-fit:cover;border-radius:3px;background:#27343a;border:1px solid #63747b}.boardRow .info{font:10px ui-monospace,Menlo,monospace;color:#b8c7cb}.openrow{background:#293736}.details{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:5px 8px;background:#141c21}.detail span{display:block;color:var(--muted);font-size:9px}.detail b{font-size:11px}.modes{gap:4px;flex-wrap:wrap}.modes button{min-width:72px;font-size:11px}.graph .panel{padding:11px 9px}.callout{background:#232d35;border:1px solid #53616a;border-radius:7px;padding:8px 9px;margin:7px 0 4px;font-size:12px}.callout button{padding:5px 6px;color:var(--gold)}.callout small{display:block;color:var(--muted);margin-bottom:2px}.choose{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:7px 0}.choose button{min-width:0;padding:0;height:32px;overflow:hidden}.choose img{width:100%;height:100%;object-fit:cover;display:block}.choose .active{outline:2px solid var(--gold)}.strip{font-size:11px}.strip .ev{min-height:39px}.teamsub{margin-top:3px;color:#acbac0;font-size:10px}.face{width:26px;height:20px}
+.actions{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}.actions button{padding:5px 7px;font-size:11px}.actions .start{background:#dfbf7d;color:#17202a;border-color:#f1ce83;font-weight:700}[hidden]{display:none!important}main{padding-top:4px}body{font:13px/1.4 "Noto Sans CJK SC","PingFang SC",sans-serif}
+</style><main>
+<header class="bar"><h1>赛后战报</h1><span class="tag" id="sample">读取录像中</span></header>
+<section class="match"><div class="score"><div class="green"><b>天辉</b><strong id="rs">—</strong></div><span class="colon">:</span><div class="red"><strong id="ds">—</strong><b>夜魇</b></div></div><div class="meta"><span>录像时长 · <time id="duration">—</time></span><b id="result">读取中</b></div></section>
+<div class="actions"><button id="openReplay" class="start">进入复盘</button><button id="import" hidden>导入复盘数据</button><button id="export" hidden>导出原始录像</button><button id="sampleLink" hidden>打开内置录像</button><button id="importedLink" hidden>打开上次导入</button></div>
+<nav class="tabs"><button data-tab="0">总览</button><button data-tab="1">计分板</button><button data-tab="2">图表</button></nav>
+<div id="body" aria-live="polite">正在载入录像</div><p class="footer">录像内容保存在手机上。阵营视角在复盘页切换。</p>
+</main><script src="data.js"></script><script src="report.js"></script>

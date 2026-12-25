@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dota 2 · 竖屏复盘</title>
+<style>
+:root{color-scheme:dark;--bg:#10161b;--panel:#1a222a;--line:#34414a;--text:#eef2f4;--muted:#a6b2b9;--green:#a3dda7;--red:#f0a199;--accent:#f1ce83}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 "PingFang SC","Noto Sans CJK SC",sans-serif}
+button,input{font:inherit}button{appearance:none;color:inherit;background:#222c34;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num,time{font:600 13px ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.shell{width:min(100%,460px);overflow-x:clip;margin:auto;min-height:100dvh;display:flex;flex-direction:column}
+.sys,.header,.view,.head,.meter,.row,.toolbar,.scale,.note{display:flex;align-items:center;justify-content:space-between}
+.sys{padding:8px 18px 1px;color:#c5d1d8;height:25px;font:11px ui-monospace,monospace}.header{padding:8px 12px;gap:9px;border-bottom:1px solid #28343b}
+.header .back{width:35px;height:35px;font-size:23px;line-height:29px}.heading{flex:1}.heading b{display:block;font-size:16px;font-weight:750}.heading small{color:var(--muted);font-size:10px}.score{display:flex;gap:6px;align-items:center}.score b{font:700 18px ui-monospace,monospace}.score .num{background:#202830;padding:5px 6px;border-radius:5px;margin-left:3px;color:var(--accent);font-size:15px}
+.green{color:var(--green)}.red{color:var(--red)}.dim{color:var(--muted)}
+.main{padding:8px 11px 4px;flex:1;min-width:0}.view{border:1px solid var(--line);border-radius:8px;background:#171f25;padding:3px;gap:3px;margin-bottom:7px}
+.view button{flex:1;height:30px;border-color:transparent;background:none;color:#b7c2c7}.view button.active{background:#2c383f;border-color:#5b7472;color:#fff;font-weight:650}.view button[data-view=夜魇].active{background:#413330;border-color:#855c56}
+.map{width:100%;aspect-ratio:2400/2259;position:relative;overflow:hidden;border:1px solid #61716a;border-radius:8px;background:#263227}.map-bg{width:100%;height:100%;position:absolute;inset:0;object-fit:fill;filter:brightness(.84) saturate(.9)}.shade{position:absolute;inset:0;background:linear-gradient(0deg,#02090866,transparent 15%,transparent 88%,#02090871);pointer-events:none}
+.badge{font-size:10px;padding:4px 6px;border-radius:5px;background:#111b20ed;border:1px solid #54646a;color:#e3e9ea}.mapver{position:absolute;left:7px;top:7px}.maplegend{position:absolute;left:7px;bottom:7px}
+.marker{position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);border:2px solid var(--team);border-radius:50%;padding:0;box-shadow:0 1px 6px #000b;overflow:hidden;background:#131b1c}.marker.sel{outline:2px solid var(--accent);outline-offset:2px;z-index:2}.marker img{width:100%;height:100%;object-fit:cover}
+.roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 4px repeat(5,minmax(0,1fr));gap:3px;margin:8px 0}
+.roster button{left:auto!important;top:auto!important;padding:0;border:1px solid var(--team);border-radius:5px;height:37px;min-width:0;overflow:hidden;position:relative}
+.roster img{width:100%;height:100%;object-fit:cover;display:block}.roster .sel{outline:2px solid var(--accent);outline-offset:1px;z-index:2}.roster .unseen img{filter:saturate(.28) brightness(.48)}.roster .unseen::after{position:absolute;content:'？';font-size:10px;right:2px;bottom:0;color:#e4eaeb;text-shadow:0 1px 4px #000}
+.switch{display:flex;gap:7px;margin:5px 0 7px}.switch button{flex:1;height:32px;background:transparent;color:#b8c2c7}.switch button.active{background:#28343c;color:#f8fbfb;border-color:#72828a}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 9px;min-height:140px}
+.head{gap:7px;margin-bottom:6px}.head .face{width:47px;height:30px;object-fit:cover;border-radius:4px}.who{flex:1}.who b{font-size:14px}.who span{font-size:11px;color:var(--muted);margin-left:4px}.head .badge{font-size:10px}.last{color:var(--accent);border-color:#705e3b}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px}.meter{position:relative;isolation:isolate;overflow:hidden;border-radius:4px;padding:2px 5px;background:#28343c;font-size:10px;gap:2px}.meter:before{content:'';position:absolute;z-index:-1;inset:0 auto 0 0;width:var(--fill);background:var(--bar)}.meter .num{font-size:10px}
+.rows{display:grid;grid-template-columns:1fr 1fr;gap:9px}.rows>div{min-width:0}.lbl{font-size:10px;color:#afb9bd;margin-bottom:3px}.slots{display:flex;gap:3px}.slot{position:relative;width:36px;height:32px;border:1px solid #58636a;padding:0;border-radius:4px;background:#252e35;overflow:hidden}.spell{width:32px}.slot img{width:100%;height:100%;object-fit:cover;display:block}.slot em{position:absolute;right:0;bottom:0;background:#101518e8;color:#ffe0a1;padding:0 1px;font:700 9px ui-monospace,monospace}
+.hint{margin-top:7px;color:#bac5c9;font-size:10px}.note{padding:3px 1px 0;font-size:10px;color:#9ba8ad}
+.ev{display:grid;grid-template-columns:45px 1fr auto;gap:6px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #34414a;border-radius:0;background:none;padding:7px 0;font-size:11px}.ev time{font-size:11px;color:var(--accent)}
+.foot{position:sticky;bottom:0;background:#151d23fa;border-top:1px solid #43515b;padding:8px 12px 7px}.scale{font:10px ui-monospace,monospace;color:#b0bdc3}.scale .now{color:var(--accent);font-weight:700}.foot input{width:100%;height:16px;margin:2px 0 4px;accent-color:var(--accent)}.toolbar{gap:6px}.toolbar button{padding:5px 7px;min-height:31px}.toolbar .play{background:#e4c27d;color:#17201f;border-color:#f0d290;min-width:43px;font-weight:800}.toolbar .near{margin-left:auto;color:#f1ce83}.home{height:3px;width:85px;background:#9ca9af;border-radius:5px;margin:7px auto 0}
+@media(max-width:360px){.roster button{height:28px}.spell{width:24px}.slot{height:25px}.card{padding:6px}}
+.effects{display:flex;align-items:center;gap:5px;min-height:25px;margin-top:6px}.effects .lbl{margin:0 4px 0 0}.fx{display:inline-flex;align-items:center;gap:4px;padding:2px 4px;font-size:10px;background:#233837;border-color:#547d72;color:#b7e6ba}.fx img{width:17px;height:17px;border-radius:2px}.fx.bad{background:#412c2d;border-color:#855a58;color:#f0aaa0}.fx .num{font-size:9px}[hidden]{display:none!important}.statusIcon{height:27px;width:30px;border:2px solid #7a8b92;position:relative;padding:0;overflow:hidden}.statusIcon img{display:block;width:100%;height:100%;object-fit:cover}.statusIcon.good{border-color:#7fb388}.statusIcon.bad{border-color:#dc846f}.statusIcon em{font-size:9px;position:absolute;bottom:0;right:0;background:#10161b;padding:0 2px}.slot.empty{width:13px;height:20px;opacity:.55}.slots{flex-wrap:wrap}.tower{position:absolute;width:7px;height:7px;border:1px solid #172122;background:var(--tower);transform:translate(-50%,-50%) rotate(45deg);opacity:.9}.mapNote{position:absolute;right:7px;top:7px}.mapNote:empty{display:none}.unmapped{background:repeating-linear-gradient(0deg,#1d3031 0 20px,#21393b 20px 21px)}.evIcon{display:block;width:24px;height:24px;object-fit:cover}.card{max-height:230px;overflow:auto}.foot{padding-bottom:9px}</style>
+<div class="shell">
+
+<header class="header"><button class="back" id="back" aria-label="返回战报">‹</button><div class="heading"><b>录像复盘</b><small id="matchLabel">正在读取录像</small></div><div class="score"><b class="green" id="rs">7</b><span class="dim">:</span><b class="red" id="ds">5</b><time class="num" id="clock">06:34</time></div></header>
+<div class="main">
+<nav class="view" aria-label="视角"><button data-view="rad">天辉视角</button><button data-view="dire">夜魇视角</button><button data-view="all">全图</button></nav>
+<div class="map"><img class="map-bg" src="assets/map.jpg" alt="Dota 2 7.42 地图"><div class="shade"></div><span class="badge mapver" id="vTag">全图视角</span><span class="badge mapNote" id="mapNote"></span><span class="badge maplegend"><span class="green">● 天辉</span>　<span class="red">● 夜魇</span></span><div id="dots"></div></div>
+<div class="roster" id="roster" aria-label="十名英雄"></div>
+<nav class="switch"><button id="status">英雄状态</button><button id="events">关键事件</button></nav>
+<section id="card" class="card"></section>
+<div class="note"><span>左右帧按录像已导出的状态步进</span><span>离线复盘</span></div>
+</div>
+<footer class="foot"><div class="scale"><span>00:00</span><span class="now" id="now">06:34 / 45:34</span><span id="lastTime">—</span></div><input id="seek" type="range" min="0" max="2734" step=".2" value="394" aria-label="比赛时间轴"><div class="toolbar"><button class="play" id="play" aria-label="播放">▶</button><button id="prev" aria-label="前一帧">‹ 帧</button><button id="next" aria-label="后一帧">帧 ›</button><button id="speed">1×</button><button class="near" id="near">击杀前 10 秒</button></div></footer>
+</div>
+<script src="data.js"></script><script src="replay.js"></script>

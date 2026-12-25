@@ -1,27 +1,27 @@
-# DOTA2 选人推荐器
+# Dota 2 录像复盘器
 
-下载并解压仓库，用浏览器打开 [web/index.html](web/index.html) 即可离线选人。选择自己打几号位，再点「＋ 队友」或「＋ 对手」，用中文、别名或英文缩写搜索。双方每个英雄的位置都能独立指定或留空，可另加禁用名单。每次修改都会重新推荐最多 5 个英雄，点开结果可查样本场次和胜负。
+竖屏安卓离线工具。看完赛后战报，点一条击杀回到前 10 秒，再切天辉、夜魇或全图复盘。选人推荐已经停止维护，本仓库默认分支改为录像复盘器；旧项目内容可从 Git 历史查看。
 
-推荐和评估共用 7.42 与 7.42a 的合并样本，按开赛时间排除 7.41。页面显示统计快照的时间和场次，估算胜率仅用于排序；这次回测中，加入阵容信息的预测收益很小且方向不一致。[评分方法与复现步骤](docs/draft.md) · [留出集评估](docs/draft-evaluation.json)
+## 0.1.0
 
-## 数据采集与历史记录
+- 内置示例局 9165034472，附带原始压缩录像，可通过系统文件选择器导出。录像、战报和贴图全部在安装包内。
+- 战报含总览、计分板和经济／经验图表。图表点时间可跳到复盘，计分板可点英雄展开统计。
+- 复盘支持时间轴、已导出状态逐帧、倍速、塔状态和阵营视角。视野之外显示最后可见时的装备、等级和时间。
+- 增益／减益用图标展示；点开看状态与实际施加者。能确认技能才显示来源技能；能确认结束才给精确倒计时。
+- 这是 2D 数据复盘。阵营模式按录像的单位可见性过滤，不计算地图迷雾覆盖或单个玩家的镜头。
+- Android 7.0+。手机能导入由桌面解析器导出的复盘 JSON；直接在手机解析新的 DEM、按比赛 ID 下载、版本地图自动匹配留待后续。
 
-- [OpenDota 数据进展与初版方案](docs/opendota-progress.md)
-- [采集脚本使用说明](docs/opendota-collection.md)
-- [真实样例与字段说明](samples/opendota/README.md)
-- [个人 OneDrive：云端备份与恢复](docs/onedrive-backup.md)
+## 构建
 
-采集脚本要求 Python 3.10 及以上，无第三方包依赖。完整测试另需 Node.js 18+。在仓库根目录运行：
+1. 准备自己的原始录像文件，运行 [parser/export-replay.sh](parser/README.md) 生成 `data/replay.json`。首版打包脚本预置示例文件名；复制压缩包时保留原始字节。示例局的额外结算字段可用 `samples/9165034472-summary.json`，只适用于该局。
+2. 运行 `python3 scripts/fetch-assets.py` 准备离线资源。脚本下载游戏图标与 7.42 地图；`web/assets/` 中的生成素材不纳入源码。其他版本未知时显示坐标示意图。
+3. 按 [安卓构建说明](android/README.md) 设置 Android SDK Platform 35、Build Tools 35 和独立签名，再执行 `android/build-apk.sh web data 原始录像路径 dist/Dota2-Replay-v0.1.0.apk`。
+4. `python3 parser/verify-sample.py data/replay.json` 检查内置样例，`node --check web/data.js && node --check web/report.js && node --check web/replay.js` 检查脚本。
 
-```bash
-python scripts/collect_opendota.py --source ranked --output data/opendota/ranked-demo --detail-limit 100 --max-list-pages 1 --request-limit 180 --daily-budget 180 --rpm 50
-python -m unittest discover -s tests -v
-```
+原始录像、派生全量数据和签名密钥都不放进 Git。签名密钥需要沿用，才能覆盖更新。
 
-`--source ranked` 通过 Explorer 直接取得全英雄选择天梯 ID，再读取 Valve 元数据中的官方职责，无需先解析录像。`--detail-limit 100` 表示处理 100 个比赛 ID，成功和失败都计入，合格样本需要另行检查版本、职责、英雄、胜负、时长和离开状态。
+## 数据与资源
 
-完整运行数据保存在云工作区的 `data/`，默认由 Git 忽略；原 830 场的训练集、报告和完整原始归档另存 GitHub，后续新批次完整数据保存在 OneDrive，GitHub 保留进度、校验报告和代码。目录存在于云环境不等于已经保存到你的电脑或远端。历史计数与当前可恢复数据请以进展文档中最新日期的记录为准。
+录像实体、战斗日志由 [Clarity](https://github.com/skadistats/clarity) 读取，样例结算字段与 [OpenDota](https://www.opendota.com/) 核对。地图来自 [gem-dota 的 7.42 地图资料](https://github.com/whanyu1212/gem-dota/tree/main/assets/maps)，坐标使用其公开的 7.42 底图标定。Dota 2 地图、英雄和物品图标归 Valve 或相应权利方所有。本项目与 Valve 无关；代码与游戏素材并非同一授权。
 
-截至北京时间 2026-11-23 10:32，OneDrive 的 39 个完成批次已全量回读校验，合格去重总数为 **12404 场**；5000 场基线检查点已达到，历史与新增合计 **50000 场**的目标还差 **37596 场**。后续新增仅接受 **7.42（OpenDota 编号 61）**。采集时标签为 7.41 的 9406 场、7.42 的 2998 场；按固定版本表和开赛时间推算为 8951 场、3453 场，历史原始记录保留。第一版模型会话从[数据恢复、字段和切分交接入口](docs/opendota-progress.md#第一版模型会话接手入口)及[批次哈希快照](samples/opendota/continuation-20261123.json)接手，现有定时任务继续采集和保存数据。采集规则和精度估算见[持续采集说明](docs/opendota-collection.md#6-继续采集到-5-万场)。
-
-OneDrive 的 `upload`、`verify`、`restore` 已完成当前任务真实存取验收和 50 项离线测试。[开发任务实测](samples/opendota/ranked-official-20261112-1000/onedrive-storage-e2e-20261113.json)。2026-11-13 用户重新发布环境后，在独立新任务实测工具自动恢复、授权恢复、原备份校验恢复、新批次上传校验和新批次恢复，五项全部通过。[新任务验收记录](samples/opendota/ranked-official-20261112-1000/onedrive-published-acceptance-20261113.json)。当前约定的临时方案已交付：显式使用 Graph beta 读取，单文件上传上限 200 MiB；原 401 根因仍未确定。操作见 [OneDrive 说明](docs/onedrive-backup.md)。
+[产品设计](docs/REPLAY_PRD.md) · [GitHub Releases](https://github.com/fenghanyue/DOTA2_hero_selector/releases)

@@ -1,0 +1,159 @@
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const {key,name,item,spell,effect,img,fmt,esc,visible,frameIndex,source}=Replay;
+let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
+let slots=new Map(),last={},statuses=[],feed=[],seekTime=0;
+const teamside=t=>t===2?'rad':'dire';
+const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
+const pos=(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100];
+const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
+function packState(){
+ for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
+ for(const side of ['rad','dire']){
+  last[side]=data.heroNames.map(()=>new Int32Array(frames.length).fill(-1));
+  for(let j=0;j<data.heroNames.length;j++){
+   let seen=-1;
+   for(let f=0;f<frames.length;f++){
+    if(visible(frames[f][2]?.[j],side)===true)seen=f;
+    last[side][j][f]=seen;
+   }
+  }
+ }
+ statuses=Array.from({length:data.heroNames.length},()=>[]);
+ let active=new Map();
+ for(const e of events){
+  if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2]))continue;
+  const j=slots.get(key(e[4])); if(j===undefined||!e[5])continue;
+  const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
+  if(e[2]==='modifier_remove'){
+   if(prior){prior.end=e[1];prior.realEnd=true;active.delete(k)}
+  }else if(e[2]==='modifier_add'){
+   if(prior){prior.end=e[1];active.delete(k)}
+   const info=effect[e[5]], sk=e[9]||info?.[1]||null;
+   // Allow listed effects or effects linked to a known ability/item and classified by the parser.
+   if(!info&&!(sk&&typeof e[8]==='boolean'))continue;
+   let b={from:e[1],end:valid(e[7])&&e[7]>0?e[1]+e[7]:Infinity,
+     realEnd:false,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:null,
+     tag:info?.[0]??spell(e[5]),mask:e[10],stolen:e[11],stacks:[]};
+   active.set(k,b);statuses[j].push(b);
+  }else if(prior&&valid(e[6]))prior.stacks.push([e[1],e[6]]);
+ }
+ // Unknown lifetime plus absent removal is unsafe for a current-status indicator.
+ for(const z of statuses)for(const v of z)if(!valid(v.end))v.end=v.from;
+ feed=events.filter(e=>e[1]>=0 && (e[2]==='death'||e[2]==='tower_death'||e[2]==='tower'||e[2]==='ability'||e[2]==='item') &&
+  (slots.has(key(e[3]))||slots.has(key(e[4]))||e[2].startsWith('tower')));
+}
+function setText(sel,v){$(sel).textContent=v}
+const teamOf=j=>data.teams?.[j]??(j<5?2:3);
+const color=j=>teamOf(j)===2?'#a3dda7':'#f0a199';
+const canDraw=(j,row)=>view==='all'||teamside(teamOf(j))===view||visible(row,view)===true;
+const safeIcon=(s)=>s?.startsWith('item_')?['item',s]:['spell',s];
+function marker(j,row){
+ if(!row||!valid(row[0])||!valid(row[1])||row[2]===0||!canDraw(j,row))return '';
+ const [x,y]=pos(row[0],row[1]); if(x<0||x>100||y<0||y>100)return '';
+ return '<button class="marker '+(j===who?'sel':'')+'" data-pick="'+j+'" aria-label="'+esc(name(data.heroNames[j]))+'" style="--team:'+color(j)+';left:'+x+'%;top:'+y+'%">'+img('hero',data.heroNames[j])+'</button>';
+}
+function tower(row){
+ let [id,x,y,t,hp,max,mask]=row;if(!(hp>0))return '';
+ if(view!=='all'&&teamside(t)!==view){let b=view==='rad'?1:2;if(!(mask&b))return ''}
+ let [px,py]=pos(x,y); if(px<0||px>100||py<0||py>100)return '';
+ return '<span class="tower" title="'+(t===2?'天辉塔':'夜魇塔')+'" style="left:'+px+'%;top:'+py+'%;--tower:'+(t===2?'#a3dda7':'#f0a199')+'"></span>'
+}
+function meters(h,m,a,b){
+ const bar=(n,v,d,col)=>'<div class="meter" style="--fill:'+(d>0?Math.min(100,Math.max(0,(v??0)/d*100)):0)+'%;--bar:'+col+'">'+n+' <span class="num">'+integer(v)+' / '+integer(d)+'</span></div>';
+ return '<div class="meters">'+bar('生命',h,m,'#436d4e')+bar('魔法',a,b,'#386386')+'</div>'
+}
+function icons(values,group){
+ return '<div class="slots">'+(values??[]).map(v=>{
+ let [k,l,cd]=Array.isArray(v)?v:[v,null,null]; if(!k)return '<span class="slot empty"></span>';
+ let label=group==='item'?item(k):spell(k);
+ return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(label+(valid(l)?' · '+l+' 级':'')+(cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':''))+'" aria-label="'+esc(label)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
+ }).join('')+'</div>';
+}
+function statusIcons(j){
+ const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
+ const k=view==='rad'?1:2;
+ let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(view==='all'||teamside(teamOf(j))===view||(o.mask&(k<<2))&&(o.mask&k))).sort((x,y)=>stablePriority(x)-stablePriority(y));
+ if(!a.length)return '';
+ return '<div class="effects" aria-label="当前增益和减益">'+a.slice(0,8).map(o=>{
+  let st=o.stacks.filter(z=>z[0]<=seekTime).at(-1)?.[1],desc=[o.actor?name(o.actor):null,o.skill?spell(o.skill):null,o.tag].filter(Boolean).join(' · ');
+  let [type,s]=safeIcon(o.skill);
+  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc+(o.realEnd?' · 剩余 '+Math.max(0,o.end-seekTime).toFixed(1)+' 秒':''))+'">'+(o.skill?img(type,s):'<span aria-hidden="true">◇</span>')+(st>1?'<em>'+integer(st)+'</em>':'')+'</button>';
+ }).join('')+'</div>';
+}
+function clockAtTick(tick){
+ let l=0,r=frames.length;
+ while(l<r){const m=(l+r)>>1;if(frames[m][0]<=tick)l=m+1;else r=m}
+ const a=frames[Math.max(0,l-1)],b=frames[l];
+ if(!a)return NaN;
+ return b&&b[0]>a[0]?a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(tick-a[0])/(b[0]-a[0]))):a[1];
+}
+function details(row){
+ const h=data.heroNames[who], own=view==='all'||teamside(teamOf(who))===view;
+ const vis=visible(row,view);
+ const k=key(h), missing=!own&&vis!==true;
+ let prior=missing?last[view]?.[who]?.[idx]??-1:idx;
+ let shown=missing?(frames[prior]?.[2]?.[who]??null):row;
+ let precise=missing?row?.[18]?.[view==='rad'?0:1]:null;
+ if(precise&&Number.isFinite(precise[0])){
+  shown=(shown??[]).slice();shown[6]=precise[1];shown[8]=precise[2];
+ }
+ const hist=shown&&missing?'上次露头 '+fmt(precise?clockAtTick(precise[0]):frames[prior]?.[1]):missing?'尚无可见记录':'可见';
+ let body='<div class="head">'+img('hero',k,'face')+'<div class="who"><b>'+esc(name(k))+'</b>'+(shown?'<span>Lv.'+integer(shown[6])+'</span>':'')+'</div><span class="badge '+(missing?'last':'')+'">'+hist+'</span></div>';
+ if(!shown)return body+'<p class="hint">这个视角下没有该英雄的可见状态。</p>';
+ if(!missing)body+=meters(shown[2],shown[3],shown[4],shown[5]);
+ body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons((shown[8]??[]).slice(0,6),'item')+'</div>'+
+ (!missing?'<div><div class="lbl">技能冷却</div>'+icons((shown[9]??[]).filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
+ return body+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
+}
+function eventsList(){
+ const v=view==='rad'?1:2;
+ const matches=feed.filter(e=>Math.abs(e[1]-seekTime)<=12 && (view==='all'||e[2]==='death'||e[2].startsWith('tower')||((e[10]&(v<<2))&&(e[10]&v))));
+ const n=matches.length?matches.slice(0,10):feed.filter(e=>Math.abs(e[1]-seekTime)<=60&&(e[2]==='death'||e[2].startsWith('tower'))).slice(0,8);
+ return '<div class="lbl">附近事件 · 点一条定位</div>'+(n.length?n.map(e=>{
+  const source=esc(name(e[3])),target=esc(name(e[4]));
+  const a=e[2]==='death'?source+' 击杀 '+target:e[2].startsWith('tower')?'防御塔被摧毁':source+' · '+esc(e[2]==='item'?item(e[5]):spell(e[5]));
+  const [t,s]=safeIcon(e[5]);
+  return '<button class="ev" data-event="'+e[1]+'"><time>'+fmt(e[1]+(e[2]==='death'?.15:0))+'</time><span>'+a+'</span>'+((s&&e[2]!=='death')?img(t,s,'evIcon'):'<span class="dim">›</span>')+'</button>';
+ }).join(''):'<p class="hint">这一段没有可显示的事件。</p>');
+}
+function score(){
+ const q=data.scoreEvents;if(Array.isArray(q)&&q.length){const row=q[frameIndex(q,seekTime)];if(row&&row[1]<=seekTime)return row.slice(2,4)}
+ return [null,null];
+}
+function render(){
+ let frame=frames[idx],row=frame?.[2]??[];
+ setText('#clock',fmt(seekTime));setText('#now',fmt(seekTime)+' / '+fmt(data.duration));
+ let ss=score();setText('#rs',ss[0]??'—');setText('#ds',ss[1]??'—');
+ setText('#vTag',sideName[view]+'视角');
+ $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+ $('#dots').innerHTML=(frame[3]??[]).map(tower).join('')+row.map((r,j)=>marker(j,r)).join('');
+ $('#roster').innerHTML=data.heroNames.map((h,j)=>(j===5?'<span></span>':'')+'<button class="'+(j===who?'sel ':'')+(canDraw(j,row[j])?'':'unseen')+'" data-pick="'+j+'" aria-label="'+esc(name(h))+'" style="--team:'+color(j)+'">'+img('hero',h)+'</button>').join('');
+ $$('[data-pick]').forEach(b=>b.onclick=()=>{who=+b.dataset.pick;pane='status';render()});
+ ['status','events'].forEach(k=>$('#'+k).classList.toggle('active',pane===k));
+ $('#card').innerHTML=pane==='events'?eventsList():details(row[who]);
+ $$('[data-label]').forEach(b=>b.onclick=()=>{let el=$('#hint');if(el)el.textContent=b.dataset.label});
+ $$('[data-event]').forEach(b=>b.onclick=()=>{stop();seek(+b.dataset.event)});
+}
+function seek(at){let min=frames[0][1], max=data.duration??frames.at(-1)[1];seekTime=Math.min(max,Math.max(min,at));idx=frameIndex(frames,seekTime);$('#seek').value=seekTime;render()}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶'}
+(async()=>{
+ try{
+ data=await Replay.get();frames=data.frames;events=data.events??[];
+ if(data.heroNames.includes('windrunner'))who=data.heroNames.indexOf('windrunner');
+ // Imported data can be from a different patch: do not overlay on a 7.42 map without a confirmed match.
+ const hasMap=source!=='import'||String(data.patch??'').startsWith('7.42');
+ if(!hasMap){$('.map').classList.add('unmapped');$('.map-bg').hidden=true;$('#mapNote').textContent='版本未确认 · 坐标示意'}
+ packState();
+ $('#seek').min=frames[0][1];$('#seek').max=data.duration;
+ setText('#lastTime',fmt(data.duration));setText('#matchLabel','比赛 '+data.id+' · '+(hasMap?'7.42 底图':'坐标示意'));
+ $('#back').onclick=()=>location.href='index.html'+(source==='import'?'?source=import':'');
+ $$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+ ['status','events'].forEach(k=>$('#'+k).onclick=()=>{pane=k;render()});
+ $('#seek').oninput=e=>{stop();seek(+e.target.value)};
+ $('#play').onclick=()=>{if(timer){stop();return}$('#play').textContent='Ⅱ';timer=setInterval(()=>{if(seekTime>=data.duration){stop();return}seek(seekTime+.4*speed)},400)};
+ $('#prev').onclick=()=>{stop();seek(frames[Math.max(0,idx-1)][1])};$('#next').onclick=()=>{stop();seek(frames[Math.min(frames.length-1,idx+1)][1])};
+ $('#speed').onclick=()=>{const a=[1,2,.25,.5];speed=a[(a.indexOf(speed)+1)%a.length];$('#speed').textContent=speed+'×'};
+ $('#near').onclick=()=>{if(!feed.length)return;let kills=feed.filter(e=>e[2]==='death');if(!kills.length)return;const kill=kills.reduce((a,b)=>Math.abs(a[1]-seekTime)<=Math.abs(b[1]-seekTime)?a:b);stop();seek(kill[1]-10)};
+ const raw=new URLSearchParams(location.search).get('t');seek(raw!==null&&valid(+raw)?+raw:Math.max(0,(feed.find(e=>e[2]==='death')?.[1]??10)-10));
+ }catch(e){$('#card').textContent=e.message}
+})();
