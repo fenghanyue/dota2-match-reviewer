@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private WebView web;
     private ReplayDownload downloads;
+    private ReplayImport importer;
     private boolean chooserOpen;
 
     @Override public void onCreate(Bundle state) {
@@ -59,7 +60,9 @@ public final class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         web.setWebViewClient(new OfflineClient());
         web.addJavascriptInterface(new AppBridge(), "DotaAndroid");
-        downloads = new ReplayDownload(this,io,state);
+        importer = new ReplayImport(this,io);
+        downloads = new ReplayDownload(this,io,state,
+            supportsRawImport() ? raw -> importer.start(null,raw) : null);
         setContentView(web);
         if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/index.html");
     }
@@ -124,13 +127,21 @@ public final class MainActivity extends Activity {
         return new WebResourceResponse(mime,encoding,200,"OK",headers,in);
     }
 
+    private static boolean supportsRawImport() { return android.os.Build.VERSION.SDK_INT >= 34; }
+
     public final class AppBridge {
+        @JavascriptInterface public boolean canImportOriginalReplay() { return supportsRawImport(); }
         @JavascriptInterface public void downloadReplay() {
-            runOnUiThread(() -> { if (!chooserOpen && !isFinishing() && !isDestroyed()) downloads.open(); });
+            runOnUiThread(() -> { if (!chooserOpen && !importer.busy() && !isFinishing() && !isDestroyed()) downloads.open(); });
         }
         @JavascriptInterface public boolean canImportReplay() { return true; } // Parsed JSON; not raw DEM.
         @JavascriptInterface public boolean hasImportedReplay() {
             return new File(getFilesDir(), "imported-replay.json").isFile();
+        }
+        @JavascriptInterface public void importOriginalReplay() {
+            runOnUiThread(() -> {
+                if (supportsRawImport()) pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), ReplayImport.PICK_DEMO);
+            });
         }
         @JavascriptInterface public void importReplay() {
             runOnUiThread(() -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json"), IMPORT_REPLAY));
@@ -142,7 +153,7 @@ public final class MainActivity extends Activity {
     }
 
     private void pick(Intent intent, int request) {
-        if (chooserOpen || isFinishing() || isDestroyed()) return;
+        if (chooserOpen || importer.busy() || isFinishing() || isDestroyed()) return;
         chooserOpen = true;
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         try { startActivityForResult(intent, request); }
@@ -162,9 +173,10 @@ public final class MainActivity extends Activity {
             tell("正在检查离线复盘 JSON…");
             io.execute(() -> importJson(uri));
         } else if (request == EXPORT_ORIGINAL) io.execute(() -> exportRaw(uri));
+        else if (request == ReplayImport.PICK_DEMO) importer.start(uri,null);
     }
 
-    private void tell(String text) {
+    void tell(String text) {
         runOnUiThread(() -> {
             if (!isDestroyed()) Toast.makeText(this, text, Toast.LENGTH_LONG).show();
         });
@@ -200,10 +212,14 @@ public final class MainActivity extends Activity {
             validate(pending);
             // An atomic replacement means a failed new import never ruins the currently loaded match.
             if (!pending.renameTo(target)) throw new IOException("rename failed");
-            runOnUiThread(() -> { if (!isDestroyed() && web != null) web.loadUrl(ORIGIN + "/index.html?source=import"); });
+            runOnUiThread(this::openImportedReplay);
         } catch (IOException | RuntimeException e) {
             tell("无法导入：请使用本项目导出的复盘 JSON（不超过 48 MB）");
         } finally { pending.delete(); }
+    }
+
+    void openImportedReplay() {
+        if (!isDestroyed() && web != null) web.loadUrl(ORIGIN + "/index.html?source=import");
     }
 
     private static boolean safeToken(String value) {
@@ -246,7 +262,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private static void validate(File file) throws IOException {
+    static void validate(File file) throws IOException {
         Set<String> required = new HashSet<>();
         try (JsonReader j = new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8)))) {
             j.setLenient(false);
@@ -314,6 +330,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if (downloads != null) downloads.destroy();
+        if (importer != null) importer.destroy();
         io.shutdown();
         if (web != null) { web.removeJavascriptInterface("DotaAndroid"); web.destroy(); web=null; }
         super.onDestroy();

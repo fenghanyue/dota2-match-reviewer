@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Standalone Android SDK build. Requires platform 35, build-tools 35, JDK 17+, unzip and zip.
+# Standalone Android SDK build. Requires platform 35, build-tools 35, JDK 21+, unzip and zip.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 if [ "$#" != 4 ]; then
@@ -15,10 +15,11 @@ fi
 for p in "$web/index.html" "$web/replay.html" "$data/replay.json" "$sample"; do
   [ -s "$p" ] || { echo "missing input: $p" >&2; exit 2; }
 done
-sdkjava=javac
-[ -z "${JAVA_HOME:-}" ] || sdkjava="$JAVA_HOME/bin/javac"
+sdkjava="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
+java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/dota-apk.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
+min_api=26
 mkdir -p "$stage/assets/data" "$stage/assets/raw" "$stage/classes" "$stage/dex"
 cp -R "$web/." "$stage/assets/"
 cp "$data/replay.json" "$stage/assets/data/replay.json"
@@ -26,12 +27,21 @@ cp "$data/replay.json" "$stage/assets/data/replay.json"
 cp "$sample" "$stage/assets/raw/9165034472_787299860.dem.bz2"
 "$bt/aapt2" compile --dir "$here/res" -o "$stage/res.zip"
 "$bt/aapt2" link -o "$stage/shell.apk" -I "$platform" --manifest "$here/AndroidManifest.xml" \
-  --min-sdk-version 24 --target-sdk-version 34 -A "$stage/assets" -0 bz2 "$stage/res.zip"
+  --min-sdk-version "$min_api" --target-sdk-version 34 -A "$stage/assets" -0 bz2 "$stage/res.zip"
 app_src="$here/src/io/github/fenghanyue/dotareplay"
-"$sdkjava" -encoding UTF-8 --release 8 -classpath "$platform" -d "$stage/classes" "$app_src"/*.java
+parser="$here/../parser"
+bash "$parser/prepare-parser.sh" "${CLARITY_DEPS_DIR:-$stage/deps}" "$stage"
+deps=("$stage/parser-deps"/*.jar)
+classpath=$(IFS=:; printf '%s' "${deps[*]}")
+sources=("$app_src"/*.java "$parser/ReplayExport.java")
+while IFS= read -r -d '' src; do sources+=("$src"); done < <(find "$parser/android-shims" -type f -name '*.java' -print0)
+"$sdkjava" -proc:none -encoding UTF-8 --release 17 -classpath "$platform:$classpath" -d "$stage/classes" "${sources[@]}"
 (cd "$stage/classes" && zip -q -r "$stage/classes.jar" .)
-"$bt/d8" "$stage/classes.jar" --lib "$platform" --min-api 24 --output "$stage/dex"
+"$java" -cp "$stage/parser-d8.jar" com.android.tools.r8.D8 "$stage/classes.jar" "${deps[@]}" \
+  --lib "$platform" --min-api "$min_api" --output "$stage/dex"
 (cd "$stage/dex" && zip -q -0 "$stage/shell.apk" ./*.dex)
+(cd "$stage/parser-resources" && zip -q -r "$stage/shell.apk" META-INF)
+(cd "$stage/parser-jni" && zip -q -0 -r "$stage/shell.apk" lib)
 "$bt/zipalign" -P 16 -f 4 "$stage/shell.apk" "$stage/aligned.apk"
 mkdir -p "$(dirname "$output")"
 if [ -n "${REPLAY_KEYSTORE:-}" ]; then

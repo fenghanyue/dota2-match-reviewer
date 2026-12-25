@@ -18,3 +18,33 @@ A file's magic determines compression. The bundled sample has a `.bz2` suffix bu
 - `events`: `[demoTick,elapsedSeconds,type,actualSource,target,rawKey,value,duration,isBuff,sourceSkillIfKnown,visionMask,stolenFlag]`. The modifier list contains apply, remove, and stack events; known effects have conservative explicit classifications/skill keys. General effects can have no source skill or duration. Do not treat recorded application duration as an exact expiration through refresh, dispel or simultaneous instances. Negative pregame times are possible for modifiers only. Entity events record the actual combat source independently of the icon; e.g. a stolen spell's source is still Rubick.
 - `itemKeys` and `skillKeys` collect the entity names found in the sample; some names may not have published artwork. Do not substitute another skill's icon for an unknown effect.
 
+
+### Android 14+ offline replay parser
+
+The Android importer accepts a Source 2 `.dem`, a Zstandard-compressed DEM, or a
+true BZip2-compressed DEM. It picks the decoder from the first bytes, not the
+filename. The sample downloaded from Valve has a `.dem.bz2` name but is
+Zstandard. Decompression, parsing, and export run entirely on the device.
+
+The first mobile implementation accepts the tested 7.42 map replay directories
+`dota_v7053/dota` and `dota_v7054/dota`. This guard is about coordinate and map
+compatibility; it is not a guess based on the protocol field misnamed
+`patch_version`. A newer/unknown map or an incomplete replay is reported rather
+than displayed on the wrong map. The importer limits source and expanded replay
+files to 512 MiB each and normalized JSON to 48 MiB. Very long/large matches may
+reach that limit even when their compressed inputs are small.
+
+The exporter shares the desktop schema and field logic. To limit Android heap
+use, it writes frame rows incrementally to a private temporary file, then
+appends those rows to the final bounded JSON stream. It only keeps match-level
+statistics and the event list in memory. The Android reader uses buffered file
+access, reports progress from bytes traversed, and supports cancellation. The
+caller publishes the normalized file only after completion and validation.
+
+Build with JDK 21. `prepare-parser.sh` fetches and checks SHA-256 digests for the
+pinned D8 compiler, Clarity 5.1.0, Clarity Protobuf, FastUtil, SLF4J, Apache
+Commons Compress/IO, and the Zstandard Android AAR. The Clarity shims
+keep its event injection and little-endian bit handling while avoiding desktop
+reflection/VarHandle ABI issues and cap packet allocations. The small raw Snappy compatibility class only
+implements the four operations Clarity needs. Zstandard uses the official JNI
+binaries in the published AAR. Library notices ship under `META-INF/licenses/`.

@@ -36,5 +36,5 @@ case "$magic" in
   *) echo "Unrecognized replay magic: $magic" >&2; exit 2 ;;
 esac
 "$javac_bin" -proc:none -cp "$deps/*" -d "$work/classes" "$here/ReplayExport.java"
-"$java_bin" -Xmx1g -Djava.io.tmpdir="$work" -cp "$work/classes:$deps/*" ReplayExport "$demo" "$output"
+"$java_bin" -Xmx1g -Djava.io.tmpdir="$work" -cp "$work/classes:$deps/*" io.github.fenghanyue.dotareplay.ReplayExport "$demo" "$output"
 

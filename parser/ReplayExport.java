@@ -1,6 +1,7 @@
+package io.github.fenghanyue.dotareplay;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Pattern;
 import skadistats.clarity.Clarity;
@@ -12,6 +13,7 @@ import skadistats.clarity.processor.gameevents.OnCombatLogEntry;
 import skadistats.clarity.processor.reader.OnTickEnd;
 import skadistats.clarity.processor.runner.*;
 import skadistats.clarity.processor.stringtables.*;
+import skadistats.clarity.source.Source;
 import skadistats.clarity.source.MappedFileSource;
 
 @UsesEntities @UsesStringTable("EntityNames")
@@ -29,7 +31,10 @@ public class ReplayExport {
  final List<Object> pauses=new ArrayList<>(), scoreEvents=new ArrayList<>();
  int previousRadScore=-1,previousDireScore=-1;
  final Set<String> itemKeys=new TreeSet<>(), skillKeys=new TreeSet<>();
- final List<Object> recordedFrames=new ArrayList<>();
+ final Writer framesOut;
+ final Progress progress;
+ final long parseBytes;
+ interface Progress {void update(String stage,long completed,long total)throws IOException;}
  final String id;
  final int winner,gameMode;
  int startTick=-1,endTick=-1,previousTick,frameCount,pausedTicks,pauseStart=-1;
@@ -41,7 +46,7 @@ public class ReplayExport {
  static final Set<String> DEBUFF=Set.of("modifier_legion_commander_intimidate_slow","modifier_stunned","modifier_windrunner_shackle_shot","modifier_axe_berserkers_call","modifier_silence","modifier_bashed");
  static final String[] SHORT=new String[256];
  static {for(int i=0;i<SHORT.length;i++)SHORT[i]=Util.arrayIdxToString(i);}
- ReplayExport(String id,int winner,int gameMode){this.id=id;this.winner=winner;this.gameMode=gameMode;Arrays.fill(previousMask,-1);Arrays.fill(seenR,-1);Arrays.fill(seenD,-1);}
+ ReplayExport(String id,int winner,int gameMode,Writer framesOut,Progress progress,long parseBytes){this.id=id;this.winner=winner;this.gameMode=gameMode;this.framesOut=framesOut;this.progress=progress;this.parseBytes=parseBytes;Arrays.fill(previousMask,-1);Arrays.fill(seenR,-1);Arrays.fill(seenD,-1);}
  static String name(Entity e){return e.getDtClass().getDtName();}
  static Object p(Entity e,String key){return e!=null&&e.hasProperty(key)?e.getProperty(key):null;}
  static Number n(Entity e,String key){Object x=p(e,key);return x instanceof Number?(Number)x:null;}
@@ -102,8 +107,10 @@ public class ReplayExport {
   }
   return result;
  }
- @OnTickEnd public void tick(Context ctx,boolean synthetic){
-  int t=ctx.getTick(); if(t<0||resource==null||rules==null)return;
+ @OnTickEnd public void tick(Context ctx,boolean synthetic)throws IOException{
+  int t=ctx.getTick();
+  if(t>500000)throw new SizeLimit();
+  if((t&1023)==0)progress.update("parse",0,parseBytes); if(t<0||resource==null||rules==null)return;
   Number gt0=n(rules,"m_pGameRules.m_flGameStartTime"),gt1=n(rules,"m_pGameRules.m_flGameEndTime");
   if(gt0==null||gt0.doubleValue()<=0)return;
   if(ctx.getMillisPerTick()>20&&ctx.getMillisPerTick()<60)tickMs=ctx.getMillisPerTick();
@@ -158,9 +165,10 @@ public class ReplayExport {
   for(Entity e:towers){Number hp=n(e,"m_iHealth");if(hp==null)continue;
    ts.add(a(e.getIndex(),coord(e,"X"),coord(e,"Y"),n(e,"m_iTeamNum"),hp,n(e,"m_iMaxHealth"),visibility(e)));
   }
-  recordedFrames.add(a(t,Math.round(estimatedClock*1000)/1000d,rows,ts));frameCount++;
+  if(frameCount++>0)framesOut.write(',');
+  json(a(t,Math.round(estimatedClock*1000)/1000d,rows,ts),framesOut);
  }
- @OnCombatLogEntry public void combat(Context ctx,CombatLogEntry e){
+ @OnCombatLogEntry public void combat(Context ctx,CombatLogEntry e)throws IOException{
   if(!e.hasTimestamp()||!e.hasType())return;
   String type=e.getType().name().replace("DOTA_COMBATLOG_","").toLowerCase(Locale.ROOT);
   String attacking=keyCombat(e.hasAttackerName()?e.getAttackerName():null),target=keyCombat(e.hasTargetName()?e.getTargetName():null), effect=safe(e.hasInflictorName()?e.getInflictorName():null);
@@ -176,6 +184,7 @@ public class ReplayExport {
   if(type.equals("purchase")&&e.hasValue())effect=safe(e.getValueName());
   if(!mod)knownSkill=null;
   int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)+(e.hasVisibleDire()?8+(e.isVisibleDire()?2:0):0);
+  if(events.size()>=250000)throw new SizeLimit();
   events.add(a(ctx.getTick(),e.getTimestamp(),type,attacking,target,effect,val,dur,buff,knownSkill,vis,e.hasInflictorIsStolenAbility()?e.isInflictorIsStolenAbility():null));
  }
  static String keyCombat(String n){n=safe(n);return n!=null&&n.startsWith("npc_dota_hero_")?n.substring(14):n;}
@@ -189,7 +198,7 @@ public class ReplayExport {
   if(obj instanceof Map<?,?>){out.write('{');boolean comma=false;for(var ent:((Map<?,?>)obj).entrySet()){if(comma)out.write(',');comma=true;json(ent.getKey().toString(),out);out.write(':');json(ent.getValue(),out);}out.write('}');return;}
   throw new IllegalArgumentException(obj.getClass().getName());
  }
- void finish(Path name)throws IOException{
+ void finish(File name,File frames,long outputLimit)throws IOException{
   if(frameCount<2||startTick<0||endTick<0||!Double.isFinite(endTime)||!Double.isFinite(startTime)||events.isEmpty()||Arrays.stream(heroNames).anyMatch(Objects::isNull))throw new IOException("Missing complete match clock, events or heroes");
   List<Object> output=new ArrayList<>();
   double duration=endTime-startTime;
@@ -201,16 +210,57 @@ public class ReplayExport {
   }
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("summary",summary);
-  res.put("towers",towerSpec);res.put("fountains",fountainSpec);res.put("pauses",pauses);res.put("itemKeys",itemKeys);res.put("skillKeys",skillKeys);res.put("frames",recordedFrames);res.put("events",output);
-  try(Writer w=Files.newBufferedWriter(name,StandardCharsets.UTF_8)){json(res,w);}
+  res.put("towers",towerSpec);res.put("fountains",fountainSpec);res.put("pauses",pauses);res.put("itemKeys",itemKeys);res.put("skillKeys",skillKeys);try(OutputStream raw=new FileOutputStream(name);
+      OutputStream bounded=new BoundedOutputStream(raw,outputLimit);
+      Writer w=new BufferedWriter(new OutputStreamWriter(bounded,StandardCharsets.UTF_8),64*1024);
+      Reader reader=new BufferedReader(new InputStreamReader(new FileInputStream(frames),StandardCharsets.UTF_8),64*1024)){
+    w.write('{');
+    boolean comma=false;
+    for(var entry:res.entrySet()){
+     if(comma)w.write(',');comma=true;
+     json(entry.getKey(),w);w.write(':');json(entry.getValue(),w);
+    }
+    w.write(",\"frames\":[");
+    char[] b=new char[65536];long done=0;
+    for(int n;(n=reader.read(b))!=-1;){w.write(b,0,n);done+=n;progress.update("write",done,frames.length());}
+    w.write("],\"events\":[");
+    comma=false;int eventCount=0;
+    for(Object e:output){if(comma)w.write(',');comma=true;json(e,w);if((++eventCount&255)==0)progress.update("write",done,frames.length());}
+    w.write("]}");
+  }
   System.out.printf("id=%s duration=%.3f ticks=%d..%d tickMs=%.4f winner=%d scores=%s frames=%d events=%d pauses=%s heroNames=%s towers=%d items=%d skills=%d%n",id,duration,startTick,endTick,tickMs,winner,Arrays.toString(scores),frameCount,output.size(),pauses.size(),Arrays.toString(heroNames),towerSpec.size(),itemKeys.size(),skillKeys.size());
-  System.out.println("first hero " + Arrays.deepToString((Object[])summary[0]) + " fountains=" + fountainSpec.stream().map(x->Arrays.toString((Object[])x)).toList());
+ }
+ static class SizeLimit extends IOException {
+  SizeLimit(){super("Normalized replay exceeds configured limit");}
+ }
+ static final class BoundedOutputStream extends FilterOutputStream {
+  long left;
+  BoundedOutputStream(OutputStream out,long cap){super(out);left=cap;}
+  @Override public void write(int v)throws IOException{if(left--<=0)throw new SizeLimit();out.write(v);}
+  @Override public void write(byte[] b,int off,int n)throws IOException{if(n>left)throw new SizeLimit();left-=n;out.write(b,off,n);}
+ }
+ interface SourceFactory {Source open()throws IOException;}
+ static void export(SourceFactory source,File output,long outputLimit,Progress progress)throws IOException {
+  final var info=readInfo(source).getGameInfo().getDota();
+  if(!info.hasMatchId()||info.getMatchId()==0)throw new IOException("Replay has no Dota match ID");
+  File frameFile=File.createTempFile("dota-frames-", ".tmp", output.getAbsoluteFile().getParentFile());
+  try{
+   ReplayExport parser;
+   try(Writer frameOut=new BufferedWriter(new OutputStreamWriter(new BoundedOutputStream(new FileOutputStream(frameFile),outputLimit),StandardCharsets.UTF_8),64*1024);
+       Source replay=source.open()){
+    parser=new ReplayExport(Long.toUnsignedString(info.getMatchId()),info.getGameWinner(),info.getGameMode(),frameOut,progress,0);
+    new SimpleRunner(replay).runWith(parser);
+   }
+   progress.update("write",0,frameFile.length());
+   parser.finish(output,frameFile,outputLimit);
+   progress.update("write",frameFile.length(),frameFile.length());
+  }finally{frameFile.delete();}
+ }
+ private static skadistats.clarity.wire.shared.demo.proto.Demo.CDemoFileInfo readInfo(SourceFactory source)throws IOException{
+  try(Source s=source.open()){return Clarity.infoForSource(s);}
  }
  public static void main(String[] args)throws Exception{
   if(args.length!=2)throw new IllegalArgumentException("Usage: ReplayExport file.dem replay.json");
-  var info=Clarity.infoForFile(args[0]).getGameInfo().getDota();
-  ReplayExport export=new ReplayExport(Long.toUnsignedString(info.getMatchId()),info.getGameWinner(),info.getGameMode());
-  try(var source=new MappedFileSource(args[0])){new SimpleRunner(source).runWith(export);}
-  export.finish(Path.of(args[1]));
+  export(()->new MappedFileSource(args[0]),new File(args[1]),Long.MAX_VALUE,(stage,done,total)->{});
  }
 }

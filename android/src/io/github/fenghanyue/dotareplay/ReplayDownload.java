@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.ViewGroup;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -31,15 +32,19 @@ final class ReplayDownload {
     private static final int MAX_META = 8*1024*1024;
     private final Activity activity;
     private final ExecutorService executor;
+    interface OpenReplay { void open(File file); }
+    private final OpenReplay openReplay;
     private Work active;
     private File ready;
     private String readyName, lastInput="";
     private AlertDialog dialog;
     private ProgressBar progress;
     private TextView detail;
-    private boolean destroyed, saving;
+    private boolean destroyed, saving, lastSaveOnly;
 
     private static final class Work {
+        final boolean parseOnFinish;
+        Work(boolean parseOnFinish) { this.parseOnFinish=parseOnFinish; }
         volatile boolean canceled;
         volatile HttpURLConnection conn;
         void check() throws IOException { if (canceled) throw new IOException("Canceled"); }
@@ -50,10 +55,11 @@ final class ReplayDownload {
         }
     }
 
-    ReplayDownload(Activity activity, ExecutorService executor, Bundle state) {
-        this.activity=activity; this.executor=executor;
+    ReplayDownload(Activity activity, ExecutorService executor, Bundle state, OpenReplay openReplay) {
+        this.activity=activity; this.executor=executor; this.openReplay=openReplay;
         if (state!=null) {
             lastInput=state.getString("downloadInput","");
+            lastSaveOnly=state.getBoolean("downloadSaveOnly");
             String name=state.getString("downloadCache","");
             if (name.matches("replay-download-[0-9]+\\.part")) {
                 File cached=new File(activity.getCacheDir(),name);
@@ -67,6 +73,7 @@ final class ReplayDownload {
 
     void saveState(Bundle state) {
         state.putString("downloadInput",lastInput);
+        state.putBoolean("downloadSaveOnly",lastSaveOnly);
         if (saving && ready!=null) {
             state.putString("downloadCache",ready.getName()); state.putString("downloadName",readyName);
             state.putBoolean("downloadSaving",true);
@@ -75,16 +82,22 @@ final class ReplayDownload {
 
     void open() {
         if (destroyed || saving || (dialog!=null && dialog.isShowing())) return;
-        if (ready!=null) { downloaded(); return; }
         EditText input=new EditText(activity);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         input.setHint("例如 9165034472");
         input.setText(lastInput);
         LinearLayout body=body(); body.addView(input);
-        dialog=new AlertDialog.Builder(activity).setTitle("下载比赛录像")
-            .setMessage("输入比赛 ID，或粘贴 Valve / 国服官方录像直链。下载后可保存原始文件。")
-            .setView(body).setNegativeButton("取消",null).setPositiveButton("开始下载",null).create();
+        CheckBox saveOnly=new CheckBox(activity);
+        saveOnly.setText("只下载并保存原始文件");
+        saveOnly.setChecked(lastSaveOnly);
+        if(openReplay!=null) body.addView(saveOnly);
+        AlertDialog.Builder menu=new AlertDialog.Builder(activity).setTitle("下载比赛录像")
+            .setMessage(openReplay==null ? "输入比赛 ID 或官方录像直链，下载后保存原始文件。"
+                : "输入比赛 ID 或官方录像直链，下载完成后会自动解析。")
+            .setView(body).setNegativeButton("取消",null).setPositiveButton("开始下载",null);
+        if(ready!=null) menu.setNeutralButton("保存上次录像",(d,n)->chooseSave());
+        dialog=menu.create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String value=input.getText().toString().trim();
@@ -92,7 +105,7 @@ final class ReplayDownload {
                 try { ReplaySource.checked(value); }
                 catch (IllegalArgumentException e) { input.setError("请输入比赛 ID 或官方录像直链"); return; }
             }
-            dialog.dismiss(); start(value);
+            dialog.dismiss(); start(value,openReplay==null || saveOnly.isChecked());
         });
     }
 
@@ -104,10 +117,10 @@ final class ReplayDownload {
         return layout;
     }
 
-    private void start(String input) {
+    private void start(String input,boolean saveOnly) {
         if (destroyed || active!=null) return;
-        lastInput=input;
-        Work work=new Work(); active=work;
+        lastInput=input; lastSaveOnly=saveOnly;
+        Work work=new Work(!saveOnly && openReplay!=null); active=work;
         LinearLayout box=body();
         detail=new TextView(activity);
         detail.setText(ReplaySource.validId(input)?"正在向 OpenDota 查询录像地址…":"准备连接录像服务器…");
@@ -210,7 +223,8 @@ final class ReplayDownload {
             activity.runOnUiThread(()->{
                 if (destroyed || active!=work) { complete.delete(); return; }
                 active=null; dialog.dismiss();
-                ready=complete; readyName=name; downloaded();
+                discard(); ready=complete; readyName=name;
+                if(work.parseOnFinish) openReplay.open(ready); else chooseSave();
             });
             posted=true;
         } catch (Exception e) {
@@ -265,14 +279,20 @@ final class ReplayDownload {
             active=null; dialog.dismiss();
             dialog=new AlertDialog.Builder(activity).setTitle(title).setMessage(message)
                 .setNegativeButton("关闭",null).setNeutralButton("修改输入",(d,n)->{ dialog=null; open(); })
-                .setPositiveButton("重试",(d,p)->start(lastInput)).show();
+                .setPositiveButton("重试",(d,p)->start(lastInput,lastSaveOnly)).show();
         });
     }
     private void downloaded() {
         if (destroyed || ready==null) return;
-        dialog=new AlertDialog.Builder(activity).setTitle("录像下载完成")
-            .setMessage(readyName+" · "+size(ready.length())+"\n选择保存位置。此文件是原始录像，暂不能直接在手机上解析。")
-            .setNegativeButton("丢弃",(d,n)->discard()).setPositiveButton("保存录像",(d,p)->chooseSave()).show();
+        AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("录像下载完成")
+            .setMessage(readyName+" · "+size(ready.length())+(openReplay==null ? "\n可保存原始录像，之后用电脑解析。" : "\n可直接离线解析，也可保存原始录像。"))
+            .setNegativeButton("丢弃",(d,n)->discard());
+        if(openReplay==null) builder.setPositiveButton("保存原文件",(d,n)->chooseSave());
+        else builder.setNeutralButton("保存原文件",(d,n)->chooseSave())
+            .setPositiveButton("解析录像",(d,p)->{
+                if(ready!=null) openReplay.open(ready);
+            });
+        dialog=builder.show();
     }
     private void chooseSave() {
         if (ready==null || saving || destroyed) return;
