@@ -1,0 +1,19 @@
+/* Keep missing artwork visibly distinct from an empty slot or unknown state. */
+.replay-art { display:inline-grid; place-items:stretch; position:relative; vertical-align:middle; min-width:0; overflow:hidden; flex:none; }
+.replay-art > img { display:block; width:100%; height:100%; object-fit:cover; }
+.replay-art > .art-caption { display:none; }
+.replay-art.missing-art { background:#374653; color:#e5eff4; }
+.replay-art.missing-art > img { display:none !important; }
+.replay-art.missing-art > .art-caption { display:grid; width:100%; height:100%; padding:1px; place-items:center; overflow:hidden; font-size:8px; font-weight:700; line-height:1.05; text-align:center; overflow-wrap:anywhere; }
+.replay-art.empty-art { border:1px dashed #68757c; background:#1b252d; color:transparent; }
+.replay-art.unknown-art { border:1px dotted #919ea8; background:#242d35; color:#aab8c2; }
+.replay-art.unknown-art > .art-caption { display:grid; height:100%; place-items:center; font-size:11px; line-height:1; }
+.pair .replay-art { width:30px; height:23px; border-radius:4px; }
+.ev .replay-art.face { width:27px; height:23px; border-radius:4px; flex:none; }
+.items .replay-art { width:24px; height:17px; border-radius:3px; }
+.choose .replay-art,.marker .replay-art,.roster .replay-art,.slot .replay-art,.statusIcon .replay-art { width:100%; height:100%; display:grid; }
+.roster .unseen .replay-art { filter:saturate(.28) brightness(.55); }
+.head .replay-art.face { display:inline-grid; width:47px; height:30px; border-radius:4px; }
+.ev .replay-art.evIcon { display:inline-grid; width:24px; height:24px; border-radius:3px; }
+.slot.empty { border:1px dashed #68757c; }
+.slot.unknown-slot { border:1px dotted #919ea8; color:#aab8c2; }

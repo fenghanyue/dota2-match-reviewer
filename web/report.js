@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const {img,fmt,esc,key,name,item,url,source}=Replay;
+const {img,fmt,esc,key,name,item,emptyArt,url,source}=Replay;
 const tabs=['总览','计分板','图表'],modes=['团队净资产','团队经验','个人净资产','个人等级'];
 let data,meta,players,side={},mode=0,tab=0,expanded=-1,selected=0,point=0,events=[];
 const whole=n=>Number.isFinite(n)?n.toLocaleString('zh-CN'):'—';
@@ -66,7 +66,7 @@ function overview(){
 function board(){
  return title('选手数据与结算装备','点一行查看详细统计')+'<div class="cards">'+[2,3].map(t=>'<div class="team"><div class="teamtitle"><b class="'+(t===2?'green':'red')+'">'+(t===2?'天辉':'夜魇')+'</b><span class="boardHead">K/D/A　　净资产</span></div>'+players.map((p,i)=>{
  if(p.team!==t)return ''; const open=i===expanded;
- return '<button class="boardRow'+(open?' openrow':'')+'" data-open="'+i+'" aria-expanded="'+open+'"><div class="upper"><div class="pair">'+img('hero',p.hero)+esc(name(p.hero))+' <small class="muted">Lv.'+whole(p.level)+'</small></div><span class="num">'+[p.k,p.d,p.a].map(whole).join('/')+'</span><span class="num">'+money(p.net)+'</span></div><div class="lower"><span class="items">'+p.items.slice(0,6).map(k=>img('item',k,'',item(k))).join('')+'</span><span class="info">正反补 '+whole(p.lh)+'/'+whole(p.dn)+'　'+(open?'▴':'⌄')+'</span></div></button>'+
+ return '<button class="boardRow'+(open?' openrow':'')+'" data-open="'+i+'" aria-expanded="'+open+'"><div class="upper"><div class="pair">'+img('hero',p.hero)+esc(name(p.hero))+' <small class="muted">Lv.'+whole(p.level)+'</small></div><span class="num">'+[p.k,p.d,p.a].map(whole).join('/')+'</span><span class="num">'+money(p.net)+'</span></div><div class="lower"><span class="items">'+(p.items.length?p.items.slice(0,6).map(k=>img('item',k)).join(''):emptyArt('item','',true))+'</span><span class="info">正反补 '+whole(p.lh)+'/'+whole(p.dn)+'　'+(open?'▴':'⌄')+'</span></div></button>'+
  (open?'<div class="details">'+[['每分钟金币',p.gpm],['每分钟经验',p.xpm],['英雄伤害',p.damage],['建筑伤害',p.towerDamage],['英雄治疗',p.healing]].map(([k,v])=>'<div class="detail"><span>'+k+'</span><b class="num">'+whole(v)+'</b></div>').join('')+'</div>':'');
  }).join('')+'</div>').join('')+'</div>';
 }

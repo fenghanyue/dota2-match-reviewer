@@ -14,7 +14,7 @@
 ## 构建
 
 1. 准备自己的原始录像文件，运行 [parser/export-replay.sh](parser/README.md) 生成 `data/replay.json`。首版打包脚本预置示例文件名；复制压缩包时保留原始字节。示例局的额外结算字段可用 `samples/9165034472-summary.json`，只适用于该局。
-2. 运行 `python3 scripts/fetch-assets.py` 准备离线资源。脚本下载游戏图标与 7.42 地图；`web/assets/` 中的生成素材不纳入源码。其他版本未知时显示坐标示意图。
+2. 先安装 `Pillow==11.3.0`，再运行 `python3 scripts/fetch-assets.py` 准备离线图标与 7.42 地图。生成的游戏图片不纳入源码；运行时不访问图片 CDN。详见[离线图标目录](docs/offline-icon-catalog.md)。其他版本未知时显示坐标示意图。
 3. 按 [安卓构建说明](android/README.md) 设置 Android SDK Platform 35、Build Tools 35 和独立签名，再执行 `android/build-apk.sh web data 原始录像路径 dist/Dota2-Replay-v0.1.0.apk`。
 4. `python3 parser/verify-sample.py data/replay.json` 检查内置样例，`node --check web/data.js && node --check web/report.js && node --check web/replay.js` 检查脚本。
 
@@ -36,3 +36,8 @@
 - 两条录像入口：打开本机原始录像，或填比赛 ID 下载并自动解析。下载与解析各有进度条，都可取消。
 - 文件支持 DEM、BZip2 和 Zstandard。保留原始文件保存和已解析 JSON 导入。
 - 安装要求 Android 8.0+，在手机上解析原始录像需要 Android 14+。目前支持 Source 2 地图构建 `dota_v7053`、`dota_v7054`。
+
+### v0.3.1
+
+- 补齐 7.42 录像里常见的英雄、装备和技能的离线图标与中文名称，包括「贝格至友」。战报、计分板、事件和复盘共用同一份资源。
+- 找不到原图的实有装备或技能仍能看名字、点详情、看冷却；与空栏位和状态未知分开显示。地图底图版本识别和技能槽规则不在这次变更中。

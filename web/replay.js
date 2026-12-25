@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const {key,name,item,spell,effect,img,fmt,esc,visible,frameIndex,source}=Replay;
+const {key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
 let slots=new Map(),last={},statuses=[],feed=[],seekTime=0;
 const teamside=t=>t===2?'rad':'dire';
@@ -63,10 +63,13 @@ function meters(h,m,a,b){
  return '<div class="meters">'+bar('生命',h,m,'#436d4e')+bar('魔法',a,b,'#386386')+'</div>'
 }
 function icons(values,group){
+ if(!Array.isArray(values)||values.length===0)
+  return '<div class="slots"><span class="slot unknown-slot">'+emptyArt(group,'',true)+'</span><span class="lbl">状态未知</span></div>';
  return '<div class="slots">'+(values??[]).map(v=>{
- let [k,l,cd]=Array.isArray(v)?v:[v,null,null]; if(!k)return '<span class="slot empty"></span>';
+ let [k,l,cd]=Array.isArray(v)?v:[v,null,null]; if(!k)return '<span class="slot empty" role="img" aria-label="空栏位"></span>';
  let label=group==='item'?item(k):spell(k);
- return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(label+(valid(l)?' · '+l+' 级':'')+(cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':''))+'" aria-label="'+esc(label)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
+ let desc=label+(valid(l)?' · '+l+' 级':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
+ return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
  }).join('')+'</div>';
 }
 function statusIcons(j){
@@ -75,7 +78,7 @@ function statusIcons(j){
  let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(view==='all'||teamside(teamOf(j))===view||(o.mask&(k<<2))&&(o.mask&k))).sort((x,y)=>stablePriority(x)-stablePriority(y));
  if(!a.length)return '';
  return '<div class="effects" aria-label="当前增益和减益">'+a.slice(0,8).map(o=>{
-  let st=o.stacks.filter(z=>z[0]<=seekTime).at(-1)?.[1],desc=[o.actor?name(o.actor):null,o.skill?spell(o.skill):null,o.tag].filter(Boolean).join(' · ');
+  let st=o.stacks.filter(z=>z[0]<=seekTime).at(-1)?.[1],desc=[o.actor?name(o.actor):null,o.skill?(o.skill.startsWith('item_')?item(o.skill):spell(o.skill)):null,o.tag].filter(Boolean).join(' · ');
   let [type,s]=safeIcon(o.skill);
   return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc+(o.realEnd?' · 剩余 '+Math.max(0,o.end-seekTime).toFixed(1)+' 秒':''))+'">'+(o.skill?img(type,s):'<span aria-hidden="true">◇</span>')+(st>1?'<em>'+integer(st)+'</em>':'')+'</button>';
  }).join('')+'</div>';
@@ -101,8 +104,8 @@ function details(row){
  let body='<div class="head">'+img('hero',k,'face')+'<div class="who"><b>'+esc(name(k))+'</b>'+(shown?'<span>Lv.'+integer(shown[6])+'</span>':'')+'</div><span class="badge '+(missing?'last':'')+'">'+hist+'</span></div>';
  if(!shown)return body+'<p class="hint">这个视角下没有该英雄的可见状态。</p>';
  if(!missing)body+=meters(shown[2],shown[3],shown[4],shown[5]);
- body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons((shown[8]??[]).slice(0,6),'item')+'</div>'+
- (!missing?'<div><div class="lbl">技能冷却</div>'+icons((shown[9]??[]).filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
+ body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons(shown[8]?.slice(0,6),'item')+'</div>'+
+ (!missing?'<div><div class="lbl">技能冷却</div>'+icons(shown[9]?.filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
  return body+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
 }
 function eventsList(){
@@ -113,7 +116,7 @@ function eventsList(){
   const source=esc(name(e[3])),target=esc(name(e[4]));
   const a=e[2]==='death'?source+' 击杀 '+target:e[2].startsWith('tower')?'防御塔被摧毁':source+' · '+esc(e[2]==='item'?item(e[5]):spell(e[5]));
   const [t,s]=safeIcon(e[5]);
-  return '<button class="ev" data-event="'+e[1]+'"><time>'+fmt(e[1]+(e[2]==='death'?.15:0))+'</time><span>'+a+'</span>'+((s&&e[2]!=='death')?img(t,s,'evIcon'):'<span class="dim">›</span>')+'</button>';
+  return '<button class="ev" data-event="'+e[1]+'"><time>'+fmt(e[1]+(e[2]==='death'?.15:0))+'</time><span>'+a+'</span>'+(e[2]==='death'&&slots.has(key(e[3]))?img('hero',e[3],'evIcon'):(s&&e[2]!=='death')?img(t,s,'evIcon'):'<span class="dim">›</span>')+'</button>';
  }).join(''):'<p class="hint">这一段没有可显示的事件。</p>');
 }
 function score(){
@@ -131,7 +134,7 @@ function render(){
  $$('[data-pick]').forEach(b=>b.onclick=()=>{who=+b.dataset.pick;pane='status';render()});
  ['status','events'].forEach(k=>$('#'+k).classList.toggle('active',pane===k));
  $('#card').innerHTML=pane==='events'?eventsList():details(row[who]);
- $$('[data-label]').forEach(b=>b.onclick=()=>{let el=$('#hint');if(el)el.textContent=b.dataset.label});
+ $$('[data-label]').forEach(b=>b.onclick=()=>{let el=$('#hint');if(el)el.textContent=b.dataset.label+(b.querySelector('.missing-art')?' · 图标未收录':'')});
  $$('[data-event]').forEach(b=>b.onclick=()=>{stop();seek(+b.dataset.event)});
 }
 function seek(at){let min=frames[0][1], max=data.duration??frames.at(-1)[1];seekTime=Math.min(max,Math.max(min,at));idx=frameIndex(frames,seekTime);$('#seek').value=seekTime;render()}

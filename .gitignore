@@ -12,3 +12,6 @@ web/assets/*.png
 web/assets/*.jpg
 signing/
 sdk-tools/
+web/assets/catalog/
+web/assets/catalog.json
+.dota-asset-cache/

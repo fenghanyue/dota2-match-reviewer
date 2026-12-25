@@ -48,6 +48,13 @@ jobs:
           node --check web/data.js
           node --check web/report.js
           node --check web/replay.js
+          node scripts/test-art.cjs
+
+      - name: Cache verified optimized Valve icons
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: web/assets/catalog
+          key: dota-icons-webp-v1-${{ hashFiles('scripts/icon-lock-7.42.json', 'scripts/fetch-assets.py') }}
 
       - name: Prepare Android toolchain, verified replay and artwork
         run: |
@@ -64,7 +71,10 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$RUNNER_TEMP/dota-baseline.apk"
           git show "$BASELINE_COMMIT:scripts/assets-7.42.json" > "$RUNNER_TEMP/dota-baseline-assets.json"
           python3 android/ci/seed_sample.py "$RUNNER_TEMP/dota-baseline.apk" "$RUNNER_TEMP/dota-baseline-assets.json" "$RUNNER_TEMP/dota-sample"
-          python3 scripts/fetch-assets.py
+          python3 -m venv "$RUNNER_TEMP/dota-assets-venv"
+          "$RUNNER_TEMP/dota-assets-venv/bin/python" -m pip install --disable-pip-version-check 'Pillow==11.3.0'
+          "$RUNNER_TEMP/dota-assets-venv/bin/python" scripts/fetch-assets.py --seed-apk "$RUNNER_TEMP/dota-baseline.apk"
+          python3 scripts/verify-assets.py
           bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json
           cp samples/9165034472-summary.json data/summary.json
           python3 parser/verify-sample.py data/replay.json
@@ -104,6 +114,7 @@ jobs:
             echo 'The native replay downloader must be the only network-capable feature; unexpected APK permissions.' >&2; exit 1
           fi
           unzip -tq "$apk"
+          python3 scripts/verify-assets.py --apk "$apk" --replay data/replay.json
           cmp "$original" <(unzip -p "$apk" assets/raw/9165034472_787299860.dem.bz2)
           cmp data/replay.json <(unzip -p "$apk" assets/data/replay.json)
           (cd dist && sha256sum "Dota2-Replay-v$VERSION.apk" > SHA256SUMS)
