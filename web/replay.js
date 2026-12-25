@@ -108,6 +108,9 @@ function details(row){
  if(!missing)body+=meters(shown[2],shown[3],shown[4],shown[5]);
  body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons(shown[8]?.slice(0,6),'item')+'</div>'+
  (!missing?'<div><div class="lbl">技能冷却</div>'+icons(shown[9]?.filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
+ // A visible enemy unit does not establish visibility of its backpack.
+ const backpack=own&&Array.isArray(shown[8])?shown[8].slice(6,9).filter(Boolean):[];
+ if(backpack.length)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(backpack,'item')+'</div>';
  return body+neutralIcons(shown[19],true)+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
 }
 function eventsList(){

@@ -19,3 +19,5 @@
 .slot.unknown-slot { border:1px dotted #919ea8; color:#aab8c2; }
 .neutral-gear { margin-top:7px; }
 .neutral-inline { display:inline-flex; gap:2px; padding-inline-start:4px; margin-inline-start:2px; border-inline-start:1px solid #51606a; }
+
+.backpack-gear { margin-top: 7px; }
