@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const {asset,cooldownSlots,neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
-let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[];
+let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[],respawns=[];
 const teamside=t=>t===2?'rad':'dire';
 const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
 let pos=Replay.schematicPosition;
@@ -51,6 +51,9 @@ const scopedStackEffects=new Map([
 const refreshedAuras=new Set(['modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
 function packState(){
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
+ respawns=data.heroNames.map(()=>[]);
+ for(const e of data.respawnEvents??[])if(Array.isArray(e)&&valid(e[1])&&Number.isInteger(e[2])&&respawns[e[2]]&&
+  (e[3]===null||Number.isInteger(e[3])&&e[3]>=0))respawns[e[2]].push(e);
  for(const side of ['rad','dire']){
   last[side]=data.heroNames.map(()=>new Int32Array(frames.length).fill(-1));
   for(let j=0;j<data.heroNames.length;j++){
@@ -128,6 +131,16 @@ function setText(sel,v){$(sel).textContent=v}
 const teamOf=j=>data.teams?.[j]??(j<5?2:3);
 const color=j=>teamOf(j)===2?'#a3dda7':'#f0a199';
 const canDraw=(j,row)=>view==='all'||teamside(teamOf(j))===view||visible(row,view)===true;
+// The replay records the game's public whole-second timer. Do not interpolate guessed seconds.
+function respawnLabel(j,row,short=false){
+ const entries=respawns[j]??[], q=entries[frameIndex(entries,seekTime)];
+ const seconds=q&&q[1]<=seekTime?q[3]:null;
+ if(seconds>0)return short?String(seconds):'复活剩余 '+seconds+' 秒';
+ if(q&&q[1]<=seekTime&&q[0]>frames[idx][0])return '';
+ // Health is private outside team vision. With legacy/no timer rows, use only permitted observations.
+ if(row?.[2]===0&&canDraw(j,row))return '阵亡';
+ return '';
+}
 const safeIcon=(s)=>s?.startsWith('item_')?['item',s]:['spell',s];
 function marker(j,row){
  if(!row||!valid(row[0])||!valid(row[1])||row[2]===0||!canDraw(j,row))return '';
@@ -267,6 +280,8 @@ function details(row){
  }
  const hist=shown&&missing?'上次露头 '+fmt(precise?clockAtTick(precise[0]):frames[prior]?.[1]):missing?'尚无可见记录':'可见';
  let body='<div class="head">'+img('hero',k,'face')+'<div class="who"><b>'+esc(name(k))+'</b>'+(shown?'<span>Lv.'+integer(shown[6])+'</span>':'')+'</div><span class="badge '+(missing?'last':'')+'">'+hist+'</span></div>';
+ const timerLabel=respawnLabel(who,row);
+ if(timerLabel)body+='<div class="deathStatus">'+timerLabel+'</div>';
  if(!shown)return body+'<p class="hint">这个视角下没有该英雄的可见状态。</p>';
  if(!missing)body+=meters(shown[2],shown[3],shown[4],shown[5]);
  // Equipment cooldowns are privileged to the owning team and full-map view.
@@ -306,7 +321,10 @@ function render(){
  $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  const towerRows=new Map((frame[3]??[]).filter(Array.isArray).map(r=>[r[0],r]));
  $('#dots').innerHTML=towers.map(t=>tower(t,towerRows)).join('')+row.map((r,j)=>marker(j,r)).join('');
- $('#roster').innerHTML=data.heroNames.map((h,j)=>(j===5?'<span></span>':'')+'<button class="'+(j===who?'sel ':'')+(canDraw(j,row[j])?'':'unseen')+'" data-pick="'+j+'" aria-label="'+esc(name(h))+'" style="--team:'+color(j)+'">'+img('hero',h)+'</button>').join('');
+ $('#roster').innerHTML=data.heroNames.map((h,j)=>{
+  const badge=respawnLabel(j,row[j],true), label=respawnLabel(j,row[j]);
+  return (j===5?'<span></span>':'')+'<button class="'+(j===who?'sel ':'')+(canDraw(j,row[j])?'':'unseen')+'" data-pick="'+j+'" aria-label="'+esc(name(h)+(label?' · '+label:''))+'" style="--team:'+color(j)+'">'+img('hero',h)+(badge?'<span class="respawnBadge" aria-hidden="true">'+badge+'</span>':'')+'</button>';
+ }).join('');
  $$('[data-pick]').forEach(b=>b.onclick=()=>{who=+b.dataset.pick;pane='status';render()});
  ['status','events'].forEach(k=>$('#'+k).classList.toggle('active',pane===k));
  $('#card').innerHTML=pane==='events'?eventsList():details(row[who]);

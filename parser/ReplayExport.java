@@ -143,6 +143,33 @@ public class ReplayExport {
   }
   return result;
  }
+ // Source 2 broadcasts this public integer timer on CDOTA_PlayerResource, not on the hero.
+ // A small transition stream keeps the frame rows and old JSON readers unchanged.
+ private final List<Object> respawnEvents=new ArrayList<>();
+ private final Integer[] respawnPrevious=new Integer[10];
+ private final double[] lastBuyback=new double[10];
+ private final boolean[] boughtBack=new boolean[10];
+ private void trackRespawn(int slot,int tick,String pre){
+  Number raw=n(resource,pre+"m_iRespawnSeconds"), buyback=n(resource,pre+"m_flLastBuybackTime");
+  Integer seconds=raw==null||raw.intValue()<0?null:raw.intValue();
+  boolean cleared=seconds!=null&&seconds==0, buybackNow=false;
+  if(cleared)boughtBack[slot]=false;
+  if(buyback!=null){
+   double stamp=buyback.doubleValue();
+   if(Double.isFinite(stamp)&&stamp>=startTime&&stamp>lastBuyback[slot]&&
+       (seconds!=null&&seconds>0||respawnPrevious[slot]!=null&&respawnPrevious[slot]>0)){
+    buybackNow=true;
+    boughtBack[slot]=!cleared;
+   }
+   lastBuyback[slot]=stamp;
+  }
+  if(boughtBack[slot])seconds=0;
+  if(!Objects.equals(respawnPrevious[slot],seconds)){
+   respawnEvents.add(buybackNow?a(tick,Math.round(estimatedClock*1000)/1000d,slot,seconds,"buyback"):
+                                a(tick,Math.round(estimatedClock*1000)/1000d,slot,seconds));
+   respawnPrevious[slot]=seconds;
+  }
+ }
  @OnTickEnd public void tick(Context ctx,boolean synthetic)throws IOException{
   int t=ctx.getTick();
   if(t>500000)throw new SizeLimit();
@@ -166,7 +193,9 @@ public class ReplayExport {
    heroes[i]=e;if(e==null)continue;
    if(heroNames[i]==null)heroNames[i]=entityKey(e,"hero");
    int team=integer(n(e,"m_iTeamNum"),0);if(team<2||team>3)continue;teams[i]=team;
-   Number kills=n(resource,"m_vecPlayerTeamData."+SHORT[i]+".m_iKills");
+   String playerPre="m_vecPlayerTeamData."+SHORT[i]+".";
+   trackRespawn(i,t,playerPre);
+   Number kills=n(resource,playerPre+"m_iKills");
    if(kills!=null){scorePlayers++;if(team==2)radScore+=kills.intValue();else direScore+=kills.intValue();}
    int m=visibility(e);
    if((m&5)==5||(m&10)==10){
@@ -245,7 +274,7 @@ public class ReplayExport {
    e[1]=Math.round(gameTime*1000)/1000d;output.add(e);
   }
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
-  Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("summary",summary);
+  Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("respawnEvents",respawnEvents);res.put("summary",summary);
   if(mapBuild!=null)res.put("mapBuild",mapBuild);
   res.put("towers",towerSpec);res.put("fountains",fountainSpec);res.put("pauses",pauses);res.put("itemKeys",itemKeys);res.put("skillKeys",skillKeys);try(OutputStream raw=new FileOutputStream(name);
       OutputStream bounded=new BoundedOutputStream(raw,outputLimit);
