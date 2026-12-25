@@ -44,6 +44,7 @@ public class ReplayExport {
  static final Map<String,String> EFFECT_ICONS=Map.of("modifier_legion_commander_intimidate_slow","legion_commander_overwhelming_odds","modifier_windrunner_windrun","windrunner_windrun","modifier_windrunner_shackle_shot","windrunner_shackleshot","modifier_axe_berserkers_call","axe_berserkers_call","modifier_item_black_king_bar_immune","black_king_bar");
  static final Set<String> BUFF=Set.of("modifier_windrunner_windrun","modifier_windrunner_tailwind_counter","modifier_item_black_king_bar_immune","modifier_fountain_aura_buff","modifier_tower_aura_bonus","modifier_rune_haste","modifier_rune_regen");
  static final Set<String> DEBUFF=Set.of("modifier_legion_commander_intimidate_slow","modifier_stunned","modifier_windrunner_shackle_shot","modifier_axe_berserkers_call","modifier_silence","modifier_bashed");
+ static final int[] COOLDOWN_ITEM_SLOTS={0,1,2,3,4,5,6,7,8,15,16,17};
  static final String[] SHORT=new String[256];
  static {for(int i=0;i<SHORT.length;i++)SHORT[i]=Util.arrayIdxToString(i);}
  ReplayExport(String id,int winner,int gameMode,Writer framesOut,Progress progress,long parseBytes){this.id=id;this.winner=winner;this.gameMode=gameMode;this.framesOut=framesOut;this.progress=progress;this.parseBytes=parseBytes;Arrays.fill(previousMask,-1);Arrays.fill(seenR,-1);Arrays.fill(seenD,-1);}
@@ -118,6 +119,18 @@ public class ReplayExport {
   Number charges=n(item,"m_iCurrentCharges");
   return a("tpscroll",charges!=null&&charges.intValue()>=0?charges:null);
  }
+ List<Object[]> itemCooldowns(Entity hero){
+  // Store only positive per-entity values. These are sampled amounts, not inferred timers.
+  List<Object[]> cooldowns=new ArrayList<>();
+  for(int slot:COOLDOWN_ITEM_SLOTS){
+   Number cd=n(reference(hero,"m_hItems."+SHORT[slot]),"m_fCooldown");
+   if(cd!=null&&Float.isFinite(cd.floatValue())&&cd.floatValue()>0){
+    long tenths=Math.max(1,Math.round(cd.doubleValue()*10));
+    cooldowns.add(a(slot,tenths));
+   }
+  }
+  return cooldowns;
+ }
  List<Object> abilities(Entity e){
   List<Object> result=new ArrayList<>();
   for(int j=0;j<24;j++){
@@ -177,7 +190,7 @@ public class ReplayExport {
    Number net=n(data,teamPre+"m_iNetWorth"),xp=n(data,teamPre+"m_iTotalEarnedXP"), lh=n(data,teamPre+"m_iLastHitCount"),dn=n(data,teamPre+"m_iDenyCount");
    if(xp==null)xp=n(e,"m_iCurrentXP");
    Number k=n(resource,pre+"m_iKills"),d=n(resource,pre+"m_iDeaths"),as=n(resource,pre+"m_iAssists"),lvl=n(e,"m_iCurrentLevel");
-   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral,teleport(e)));
+   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral,teleport(e),itemCooldowns(e)));
    Number gold=n(data,teamPre+"m_iTotalEarnedGold");
    summary[i]=a(lvl,k,d,as,net,lh,dn,gold,xp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory,neutral);
   }

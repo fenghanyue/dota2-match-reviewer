@@ -74,13 +74,13 @@ function icons(values,group){
  return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
  }).join('')+'</div>';
 }
-function teleportSlot(value){
+function teleportSlot(value,cd){
  // Unknown (including old imports) is distinct from a recorded empty TP slot.
  if(!Array.isArray(value))return '';
  const [k,charges]=value;
  if(k!=='tpscroll')return value.length?'':'<div class="tp-gear"><div class="lbl">TP · 未携带</div></div>';
- const desc=item(k)+(Number.isInteger(charges)&&charges>=0?' · '+charges+' 张':'');
- return '<div class="tp-gear"><div class="lbl">TP</div><div class="slots"><button class="slot" type="button" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',k)+(Number.isInteger(charges)&&charges>=0?'<span class="tp-count">'+charges+'</span>':'')+'</button></div></div>';
+ const desc=item(k)+(Number.isInteger(charges)&&charges>=0?' · '+charges+' 张':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
+ return '<div class="tp-gear"><div class="lbl">TP</div><div class="slots"><button class="slot" type="button" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',k)+(Number.isInteger(charges)&&charges>=0?'<span class="tp-count">'+charges+'</span>':'')+(valid(cd)&&cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button></div></div>';
 }
 function statusIcons(j){
  const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
@@ -114,12 +114,19 @@ function details(row){
  let body='<div class="head">'+img('hero',k,'face')+'<div class="who"><b>'+esc(name(k))+'</b>'+(shown?'<span>Lv.'+integer(shown[6])+'</span>':'')+'</div><span class="badge '+(missing?'last':'')+'">'+hist+'</span></div>';
  if(!shown)return body+'<p class="hint">这个视角下没有该英雄的可见状态。</p>';
  if(!missing)body+=meters(shown[2],shown[3],shown[4],shown[5]);
- body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons(shown[8]?.slice(0,6),'item')+'</div>'+
+ // Equipment cooldowns are privileged to the owning team and full-map view.
+ const cooldowns=new Map();
+ if(own&&Array.isArray(shown[21]))for(const pair of shown[21]){
+  const [slot,tenths]=Array.isArray(pair)?pair:[];
+  if(Number.isInteger(slot)&&Number.isInteger(tenths)&&tenths>0&&tenths<=36000)cooldowns.set(slot,tenths/10);
+ }
+ const equip=(slots,offset)=>Array.isArray(slots)?slots.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
+ body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons(equip(shown[8]?.slice(0,6),0),'item')+'</div>'+
  (!missing?'<div><div class="lbl">技能冷却</div>'+icons(shown[9]?.filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
  // A visible enemy unit does not establish visibility of its backpack.
- const backpack=own&&Array.isArray(shown[8])?shown[8].slice(6,9).filter(Boolean):[];
+ const backpack=own&&Array.isArray(shown[8])?equip(shown[8].slice(6,9),6).filter(Boolean):[];
  if(backpack.length)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(backpack,'item')+'</div>';
- return body+(own?teleportSlot(shown[20]):'')+neutralIcons(shown[19],true)+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
+ return body+(own?teleportSlot(shown[20],cooldowns.get(15)):'')+neutralIcons(shown[19],true,[cooldowns.get(16),cooldowns.get(17)])+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
 }
 function eventsList(){
  const v=view==='rad'?1:2;

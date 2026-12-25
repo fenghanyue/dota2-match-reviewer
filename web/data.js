@@ -64,13 +64,14 @@ const Replay=(()=>{
     +(path?'<img src="'+esc(path)+'" alt="" onerror="this.parentElement.classList.add(&quot;missing-art&quot;)">':'')+caption+'</span>';
  }
  // Old schema-1 exports have no neutral fields. Omit the row instead of implying the slots were empty.
- function neutralIcons(values, interactive=false){
+ function neutralIcons(values, interactive=false, cooldowns=[]){
   if(!Array.isArray(values))return '';
   const contents=['中立装备','附魔'].map((kind,j)=>{
    const key=values[j]; if(typeof key!=='string'||!token('item',key))return '';
-   const desc=kind+'：'+item(key);
+   const cd=cooldowns[j], show=interactive&&Number.isFinite(cd)&&cd>0;
+   const desc=kind+'：'+item(key)+(show?' · 冷却 '+cd.toFixed(1)+' 秒':'');
    return interactive
-    ?'<button type="button" class="slot" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',key,'',desc)+'</button>'
+    ?'<button type="button" class="slot" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',key,'',desc)+(show?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
     :img('item',key,'',desc);
   }).join('');
   if(!contents)return '';
