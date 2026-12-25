@@ -63,9 +63,11 @@ function meters(h,m,a,b){
  return '<div class="meters">'+bar('生命',h,m,'#436d4e')+bar('魔法',a,b,'#386386')+'</div>'
 }
 function icons(values,group){
- if(!Array.isArray(values)||values.length===0)
+ if(!Array.isArray(values)||(group!=='item'&&values.length===0))
   return '<div class="slots"><span class="slot unknown-slot">'+emptyArt(group,'',true)+'</span><span class="lbl">状态未知</span></div>';
- return '<div class="slots">'+(values??[]).map(v=>{
+ const shown=group==='item'?values.filter(v=>Array.isArray(v)?v[0]:v):values;
+ if(!shown.length)return '<div class="slots"><span class="lbl">无装备</span></div>';
+ return '<div class="slots">'+shown.map(v=>{
  let [k,l,cd]=Array.isArray(v)?v:[v,null,null]; if(!k)return '<span class="slot empty" role="img" aria-label="空栏位"></span>';
  let label=group==='item'?item(k):spell(k);
  let desc=label+(valid(l)?' · '+l+' 级':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
