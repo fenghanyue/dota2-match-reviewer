@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const {key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
+const {neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
 let slots=new Map(),last={},statuses=[],feed=[],seekTime=0;
 const teamside=t=>t===2?'rad':'dire';
@@ -98,7 +98,7 @@ function details(row){
  let shown=missing?(frames[prior]?.[2]?.[who]??null):row;
  let precise=missing?row?.[18]?.[view==='rad'?0:1]:null;
  if(precise&&Number.isFinite(precise[0])){
-  shown=(shown??[]).slice();shown[6]=precise[1];shown[8]=precise[2];
+  shown=(shown??[]).slice();shown[6]=precise[1];shown[8]=precise[2];shown[19]=precise[3];
  }
  const hist=shown&&missing?'上次露头 '+fmt(precise?clockAtTick(precise[0]):frames[prior]?.[1]):missing?'尚无可见记录':'可见';
  let body='<div class="head">'+img('hero',k,'face')+'<div class="who"><b>'+esc(name(k))+'</b>'+(shown?'<span>Lv.'+integer(shown[6])+'</span>':'')+'</div><span class="badge '+(missing?'last':'')+'">'+hist+'</span></div>';
@@ -106,7 +106,7 @@ function details(row){
  if(!missing)body+=meters(shown[2],shown[3],shown[4],shown[5]);
  body+='<div class="rows"><div><div class="lbl">'+(missing?'最后所见装备':'装备')+'</div>'+icons(shown[8]?.slice(0,6),'item')+'</div>'+
  (!missing?'<div><div class="lbl">技能冷却</div>'+icons(shown[9]?.filter(Boolean).slice(0,6),'spell')+'</div>':'')+'</div>';
- return body+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
+ return body+neutralIcons(shown[19],true)+(!missing?statusIcons(who):'')+'<div class="hint" id="hint">'+(missing?'看不到视野外的实时位置和状态。':'点图标看来源和详情。')+'</div>';
 }
 function eventsList(){
  const v=view==='rad'?1:2;

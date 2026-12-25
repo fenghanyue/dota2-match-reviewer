@@ -63,8 +63,23 @@ const Replay=(()=>{
   return '<span class="replay-art'+(path?'':' missing-art')+(cls?' '+esc(cls):'')+'" role="img" aria-label="'+esc(n)+'" title="'+esc(n)+'">'
     +(path?'<img src="'+esc(path)+'" alt="" onerror="this.parentElement.classList.add(&quot;missing-art&quot;)">':'')+caption+'</span>';
  }
+ // Old schema-1 exports have no neutral fields. Omit the row instead of implying the slots were empty.
+ function neutralIcons(values, interactive=false){
+  if(!Array.isArray(values))return '';
+  const contents=['中立装备','附魔'].map((kind,j)=>{
+   const key=values[j]; if(typeof key!=='string'||!token('item',key))return '';
+   const desc=kind+'：'+item(key);
+   return interactive
+    ?'<button type="button" class="slot" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',key,'',desc)+'</button>'
+    :img('item',key,'',desc);
+  }).join('');
+  if(!contents)return '';
+  return interactive
+   ?'<div class="neutral-gear"><div class="lbl">中立装备与附魔</div><div class="slots">'+contents+'</div></div>'
+   :'<span class="neutral-inline" aria-label="中立装备与附魔">'+contents+'</span>';
+ }
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
  const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&source=import':'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,frameIndex,visible,url,effect,source:pathSource};
+ return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,neutralIcons,frameIndex,visible,url,effect,source:pathSource};
 })();

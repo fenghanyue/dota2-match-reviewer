@@ -93,8 +93,18 @@ public class ReplayExport {
    long bit=1L<<(ix&63);
    return (r!=null?4+((r.longValue()&bit)!=0?1:0):0)+(d!=null?8+((d.longValue()&bit)!=0?2:0):0);
  }
- Object[] inventory(Entity e){
-  Object[] list=new Object[9];for(int j=0;j<list.length;j++){String k=entityKey(reference(e,"m_hItems."+SHORT[j]),"item");if(k!=null){itemKeys.add(k);list[j]=k;}}return list;
+ String itemAt(Entity hero,int slot){
+  String key=entityKey(reference(hero,"m_hItems."+SHORT[slot]),"item");
+  if(key!=null)itemKeys.add(key);
+  return key;
+ }
+ Object[] inventory(Entity hero){
+  Object[] list=new Object[9];for(int j=0;j<list.length;j++)list[j]=itemAt(hero,j);
+  return list;
+ }
+ Object[] neutralEquipment(Entity hero){
+  // Source 2 inventory: neutral artifact and its enchantment are separate item entities.
+  return a(itemAt(hero,16),itemAt(hero,17));
  }
  List<Object> abilities(Entity e){
   List<Object> result=new ArrayList<>();
@@ -134,7 +144,7 @@ public class ReplayExport {
    if(kills!=null){scorePlayers++;if(team==2)radScore+=kills.intValue();else direScore+=kills.intValue();}
    int m=visibility(e);
    if((m&5)==5||(m&10)==10){
-    Object[] known=a(t,n(e,"m_iCurrentLevel"),inventory(e));
+    Object[] known=a(t,n(e,"m_iCurrentLevel"),inventory(e),neutralEquipment(e));
     if((m&5)==5){seenR[i]=t;lastSeen[i][0]=known;}
     if((m&10)==10){seenD[i]=t;lastSeen[i][1]=known;}
    }
@@ -151,13 +161,13 @@ public class ReplayExport {
    Entity e=heroes[i]; int team=integer(teams[i],0);if(e==null||team<2||team>3){rows.add(null);continue;}
    String pre="m_vecPlayerTeamData."+SHORT[i]+".";Entity data=td(team);
    String teamPre="m_vecDataTeam."+SHORT[groupOffset[team]++] +".";
-   Object[] inventory=inventory(e);
+   Object[] inventory=inventory(e), neutral=neutralEquipment(e);
    Number net=n(data,teamPre+"m_iNetWorth"),xp=n(data,teamPre+"m_iTotalEarnedXP"), lh=n(data,teamPre+"m_iLastHitCount"),dn=n(data,teamPre+"m_iDenyCount");
    if(xp==null)xp=n(e,"m_iCurrentXP");
    Number k=n(resource,pre+"m_iKills"),d=n(resource,pre+"m_iDeaths"),as=n(resource,pre+"m_iAssists"),lvl=n(e,"m_iCurrentLevel");
-   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null)));
+   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral));
    Number gold=n(data,teamPre+"m_iTotalEarnedGold");
-   summary[i]=a(lvl,k,d,as,net,lh,dn,gold,xp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory);
+   summary[i]=a(lvl,k,d,as,net,lh,dn,gold,xp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory,neutral);
   }
   if(towerSpec.isEmpty()&&!towers.isEmpty())for(Entity e:towers)towerSpec.add(a(e.getIndex(),coord(e,"X"),coord(e,"Y"),n(e,"m_iTeamNum"),entityKey(e,"unit")));
   if(fountainSpec.isEmpty()&&!fountains.isEmpty())for(Entity e:fountains)if(coord(e,"X")!=null)fountainSpec.add(a(e.getIndex(),coord(e,"X"),coord(e,"Y"),n(e,"m_iTeamNum"),entityKey(e,"unit")));

@@ -13,6 +13,35 @@ ROOT = P.parent
 ASSETS = ROOT / 'web' / 'assets'
 CHECK = runpy.run_path(str(P / 'fetch-assets.py'))['check_catalog']
 
+def check_item_coverage(catalog):
+    lock = json.loads((P / 'items-coverage-7.42.json').read_text())
+    items = catalog['items']
+    tiers = lock['neutralTiers']
+    neutral = {key for tier in tiers.values() for key in tier}
+    enchants = set(lock['enchantments'])
+    excluded = set(lock['excludedUnnamedInternalKeys'])
+    if lock['valveItemListSha256'] != catalog['provenance']['metadata']['itemlist']['sha256']:
+        raise ValueError('Item coverage manifest differs from the pinned Valve item list')
+    if set(tiers) != {'1','2','3','4'} or any(len(tier) != 12 for tier in tiers.values()) or len(neutral) != 48:
+        raise ValueError('Missing or duplicate neutral artifact in the four 7.42 tiers')
+    if enchants != {key for key in items if key.startswith('enhancement_')} or len(enchants) != 27:
+        raise ValueError('Missing or duplicate neutral enchantment in the Valve item list')
+    if (neutral & enchants or excluded & items.keys() or
+            len(items) + len(excluded) != lock['officialCount']):
+        raise ValueError('Item catalog does not cover the locked Valve item list')
+    without_art = {key for key, entry in items.items() if not entry.get('icon')}
+    if without_art != set(lock['withoutPublishedIcon']):
+        raise ValueError(f'Unexpected item icons missing: {sorted(without_art)}')
+    for key in neutral | enchants:
+        if not items.get(key, {}).get('icon'):
+            raise ValueError(f'Missing neutral equipment artwork: {key}')
+    for key in lock['addedGenericRecipes']:
+        if items.get(key, {}).get('icon') != 'assets/catalog/item-recipe.webp':
+            raise ValueError(f'Recipe missing the official generic scroll: {key}')
+    print(f"{len(items)} item entries; all {len(neutral)} tiered neutral artifacts and "
+          f"{len(enchants)} named enchantments have pinned offline icons")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, help='Verify inside the final APK, not just the staging directory')
@@ -23,6 +52,7 @@ def main():
     icons = json.loads((P / 'icon-lock-7.42.json').read_text())
     legacy = json.loads((P / 'assets-7.42.json').read_text())
     CHECK(catalog, icons)
+    check_item_coverage(catalog)
     z = ZipFile(opts.apk) if opts.apk else None
     def read(name):
         if z:

@@ -39,6 +39,18 @@ async function resolve(catalog){
  assert.match(art.img('item',null),/empty-art.*空装备栏/);
  assert.match(art.emptyArt('item','',true),/unknown-art.*状态未知/);
  assert.match(art.img('hero','bex'),/src="assets\/hero-bex.png".*onerror/);
+ const actual=await resolve(JSON.parse(fs.readFileSync(path.join(__dirname,'catalog-7.42.json'),'utf8')));
+ for(const [gear,affix] of [['pogo_stick','enhancement_alert'],['gunpowder_gauntlets','enhancement_alert']]){
+  const html=actual.neutralIcons([gear,affix],true);
+  assert.match(html,new RegExp('item-'+gear+'\\.webp'));
+  assert.match(html,new RegExp('item-'+affix+'\\.webp'));
+  assert.equal((html.match(/<button /g)||[]).length,2);
+  assert.match(html,/data-label="附魔：警觉"/);
+ }
+ assert.equal(actual.neutralIcons(undefined,true),'');
+ assert.equal(actual.neutralIcons([null,null],true),'');
+ assert.doesNotMatch(actual.neutralIcons([null,'enhancement_alert'],true),/空栏位/);
+ assert.match(actual.img('item','recipe_bloodslinger'),/图纸（血腥投带）.*item-recipe\.webp/s);
  const old=await resolve(null);
  assert.equal(old.name('npc_dota_hero_zeus'),'宙斯');
  assert.equal(old.asset('item','item_blink'),'assets/item-blink.png');

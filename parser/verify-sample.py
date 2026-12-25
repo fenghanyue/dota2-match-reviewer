@@ -49,3 +49,15 @@ if "scoreEvents" in replay:
             assert (rad-scores[i-1][2], dire-scores[i-1][3]) in ((1, 0), (0, 1))
     assert [19058, 403.933, 8, 6] in scores
     print("OK scoreboard:", len(scores), "time-indexed records")
+
+# A real hidden equipment change: the Radiant team only saw Sniper's Pogo
+# Stick, while the full replay already shows Gunpowder Gauntlets.
+fog_frame = next(f for f in frames if f[0] == 37185)
+sniper = fog_frame[2][7]
+assert sniper[7] & 5 == 4
+assert sniper[18][0][0] == 35869
+assert sniper[18][0][3] == ["pogo_stick", "enhancement_alert"]
+assert sniper[19] == ["gunpowder_gauntlets", "enhancement_alert"]
+assert replay["summary"][2][13] == ["ceremonial_robe", "enhancement_alert"]
+assert {"pogo_stick", "gunpowder_gauntlets", "enhancement_alert"} <= set(replay["itemKeys"])
+print("OK neutral gear: live, last-seen, and post-match slots")
