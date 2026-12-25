@@ -48,6 +48,8 @@ jobs:
           node --check web/data.js
           node --check web/report.js
           node --check web/replay.js
+          node --check web/library.js
+          node scripts/test-replay-library-route.cjs
           node scripts/test-art.cjs
           node scripts/test-skills.cjs
 
@@ -72,6 +74,10 @@ jobs:
           bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json
           cp samples/9165034472-summary.json data/summary.json
           python3 parser/verify-sample.py data/replay.json
+          runtime_jar="$RUNNER_TEMP/android-library-test-runtime.jar"
+          curl --fail --location --silent --show-error --retry 2 --max-time 90 https://repo.maven.apache.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar -o "$runtime_jar"
+          echo "6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977  $runtime_jar" | sha256sum --check -
+          ANDROID_TEST_RUNTIME_JAR="$runtime_jar" bash android/test/run-library.sh data/replay.json
           node scripts/test-status-stacks.cjs data/replay.json
           node scripts/test-status-visibility.cjs data/replay.json
 

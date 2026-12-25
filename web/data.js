@@ -1,4 +1,11 @@
-const pathSource=new URLSearchParams(location.search).get('source')==='import'?'import':'data';
+const routeParams=new URLSearchParams(location.search);
+const pathSource=routeParams.get('source')==='import'?'import':'data';
+const matchId=routeParams.get('matchId');
+const validMatchId=id=>typeof id==='string'&&/^[1-9][0-9]{0,18}$/.test(id);
+const importedQuery=id=>'source=import'+(id===null||id===undefined?'':'&matchId='+encodeURIComponent(id));
+const reportUrl=id=>id===null||id===undefined?'index.html':'index.html?'+importedQuery(id);
+const libraryReplayUrl=(id,t)=>'replay.html?t='+encodeURIComponent(t)+'&'+importedQuery(id);
+
 const Replay=(()=>{
  let pending,catalogPending,catalog;
  const kinds={hero:'heroes',item:'items',spell:'abilities'};
@@ -12,8 +19,12 @@ const Replay=(()=>{
    if(value&&typeof value==='object'&&value.heroes&&value.items&&value.abilities)catalog=value;
   }).catch(()=>{ /* Older bundles and offline browsing can use packaged legacy paths. */ });
  }
- function get(){return pending??=Promise.all([loadCatalog(),fetch('/'+pathSource+'/replay.json').then(r=>{if(!r.ok)throw Error('录像数据读取失败（'+r.status+'）');return r.json()})]).then(([,replay])=>{
-  if(!Array.isArray(replay.frames)||!replay.frames.length||!Array.isArray(replay.heroNames))throw Error('录像数据为空或格式不匹配');
+ function get(){
+  if(matchId!==null&&(pathSource!=='import'||!validMatchId(matchId)))return Promise.reject(Error('比赛 ID 无效'));
+  const path=pathSource==='import'&&matchId!==null?'import/'+matchId:pathSource;
+  return pending??=Promise.all([loadCatalog(),fetch('/'+path+'/replay.json').then(r=>{if(!r.ok)throw Error('录像数据读取失败（'+r.status+'）');return r.json()})]).then(([,replay])=>{
+  if(matchId!==null&&String(replay?.id)!==matchId)throw Error('录像与所选比赛不一致');
+  if(!Array.isArray(replay?.frames)||!replay.frames.length||!Array.isArray(replay.heroNames))throw Error('录像数据为空或格式不匹配');
   return replay;
  })}
  const alias={windranger:'windrunner',zeus:'zuus',windrunner:'windrunner',dragonknight:'dragon_knight',crystalmaiden:'crystal_maiden',nyxassassin:'nyx_assassin',legioncommander:'legion_commander',witchdoctor:'witch_doctor',queenofpain:'queenofpain'};
@@ -350,6 +361,6 @@ const Replay=(()=>{
  const schematicPosition=dota742.project;
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
- const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&source=import':'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource};
+ const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&'+importedQuery(matchId):'');
+ return {get,key,safe,name,item,spell,fmt,esc,asset,img,emptyArt,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource,matchId,loadCatalog,validMatchId,reportUrl,libraryReplayUrl,backUrl:pathSource==='import'?'index.html?'+importedQuery(matchId):'index.html'};
 })();

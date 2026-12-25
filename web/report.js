@@ -90,7 +90,10 @@ function render(){
 }
 (async()=>{
  try{
+ const D=globalThis.DotaAndroid;
+ if(typeof D?.replayLibrary==='function'){ $('#library').hidden=false;$('#library').onclick=()=>location.href='library.html' }
  data=await Replay.get();
+ $('#openReplay').disabled=false;
  meta=source==='import'?{}:await fetch('/data/summary.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
  players=blend(data,meta);events=listEvents(data);point=Math.min(data.duration,events[0]?.[1]??0);
  const score=meta.scores??data.scores??[null,null], winner=meta.winner??data.winner;
@@ -100,12 +103,11 @@ function render(){
  $('#sample').textContent=(source==='import'?'已导入':'内置录像')+' · '+data.id;
  $('#openReplay').onclick=()=>location.href=url(Math.max(0,(events[0]?.[1]??10)-10));
  $$('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;render()});render();
- const D=window.DotaAndroid;
  if(D?.downloadReplay){ $('#download').hidden=false;$('#download').onclick=()=>D.downloadReplay() }
  if(D?.canImportOriginalReplay?.()){ $('#importOriginal').hidden=false;$('#importOriginal').onclick=()=>D.importOriginalReplay() }
  if(D&&D.canImportReplay?.()){ $('#import').hidden=false;$('#import').onclick=()=>D.importReplay() }
  if(D&&D.exportOriginalReplay){ $('#export').hidden=source==='import';$('#export').onclick=()=>D.exportOriginalReplay() }
- if(source!=='import'&&D?.hasImportedReplay?.()){ $('#importedLink').hidden=false;$('#importedLink').onclick=()=>location.href='index.html?source=import' }
+ if(source!=='import'&&!D?.replayLibrary&&D?.hasImportedReplay?.()){ $('#importedLink').hidden=false;$('#importedLink').onclick=()=>location.href='index.html?source=import' }
  if(source==='import'){ $('#sampleLink').hidden=false;$('#sampleLink').onclick=()=>location.href='index.html' }
  }catch(e){ $('#body').textContent=e.message;$('#openReplay').disabled=true }
 })();

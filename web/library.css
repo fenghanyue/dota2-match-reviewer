@@ -1,0 +1,31 @@
+:root{color-scheme:dark;--bg:#10161b;--card:#1a222a;--line:#34414a;--muted:#a9b5bc;--txt:#f0f3f4;--green:#a3dda7;--red:#f0a199;--gold:#f1ce83}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 "Noto Sans CJK SC","PingFang SC",sans-serif}
+main{max-width:500px;margin:0 auto;padding:8px 12px 18px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+h1,h2,p{margin:0}h1{font-size:19px}h2{font-size:15px}input,button,.button{font:inherit}
+button,.button{background:#222d35;border:1px solid var(--line);border-radius:6px;color:inherit;min-height:42px;padding:8px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button[disabled]{opacity:.6;cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.back{width:42px;font-size:20px}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.primary{background:#dfbf7d;color:#17202a;border-color:var(--gold);font-weight:bold}
+.danger,.dire{color:var(--red)}
+.rad{color:var(--green)}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px}
+input{width:100%;border:1px solid var(--line);border-radius:6px;color:var(--txt);background:var(--card);padding:9px;min-height:42px}
+#state{margin:8px 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0;overflow-wrap:anywhere}
+#records{display:grid;gap:8px}
+.sample{margin-top:14px}
+.muted,small{color:var(--muted)}
+.score,.meta{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px}
+.score{margin:5px 0}.score strong{font-size:16px}
+.meta{margin-top:6px;color:var(--muted);font-size:12px}
+.rosters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+.roster{min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.roster .replay-art{width:100%;min-width:0;height:auto;aspect-ratio:4/3;border:1px solid currentColor;border-radius:3px}
+.roster .replay-art img{object-fit:cover}
+dialog{color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:8px;max-width:min(380px,calc(100% - 24px))}
+dialog::backdrop{background:#0009}dialog p{margin-top:8px}

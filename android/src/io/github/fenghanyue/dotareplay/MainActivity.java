@@ -5,8 +5,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.JsonReader;
-import android.util.JsonToken;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -15,20 +13,14 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -41,6 +33,8 @@ public final class MainActivity extends Activity {
     private WebView web;
     private ReplayDownload downloads;
     private ReplayImport importer;
+    private ReplayLibrary library;
+    private String expectedLocal;
     private boolean chooserOpen;
 
     @Override public void onCreate(Bundle state) {
@@ -60,9 +54,12 @@ public final class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         web.setWebViewClient(new OfflineClient());
         web.addJavascriptInterface(new AppBridge(), "DotaAndroid");
+        library=ReplayLibrary.get(getFilesDir(),getSharedPreferences("replay-library",MODE_PRIVATE));
+        io.execute(library::warm);
+        if(state!=null){chooserOpen=state.getBoolean("libraryChooserOpen");expectedLocal=state.getString("libraryExpectedLocal");}
         importer = new ReplayImport(this,io);
         downloads = new ReplayDownload(this,io,state,
-            supportsRawImport() ? raw -> importer.start(null,raw) : null);
+            supportsRawImport() ? (raw,id) -> importer.start(null,raw,id) : null);
         setContentView(web);
         if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/index.html");
     }
@@ -76,7 +73,7 @@ public final class MainActivity extends Activity {
     private static boolean page(Uri uri) {
         if (!owns(uri)) return false;
         String p = uri.getPath();
-        return "/".equals(p) || "/index.html".equals(p) || "/replay.html".equals(p);
+        return "/".equals(p) || "/index.html".equals(p) || "/replay.html".equals(p) || "/library.html".equals(p);
     }
 
     private final class OfflineClient extends WebViewClient {
@@ -92,7 +89,10 @@ public final class MainActivity extends Activity {
             if (!p.matches("/[a-zA-Z0-9_./-]+") || p.contains("..") || p.contains("//")) return missing();
             try {
                 if ("/import/replay.json".equals(p)) {
-                    return success(p, new FileInputStream(new File(getFilesDir(), "imported-replay.json")));
+                    return success(p,library.read(null));
+                }
+                if(p.matches("/import/[1-9][0-9]{0,18}/replay[.]json")){
+                    return success(p,library.read(p.split("/")[2]));
                 }
                 if (p.startsWith("/raw/") || p.startsWith("/import/")) return missing();
                 return success(p, getAssets().open(p.substring(1)));
@@ -136,7 +136,21 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean canImportReplay() { return true; } // Parsed JSON; not raw DEM.
         @JavascriptInterface public boolean hasImportedReplay() {
-            return new File(getFilesDir(), "imported-replay.json").isFile();
+            return library.latest()!=null;
+        }
+        @JavascriptInterface public String replayLibrary() { return library.describe(); }
+        @JavascriptInterface public boolean deleteLibraryReplay(String id) { return library.delete(id); }
+        @JavascriptInterface public void saveReplayPosition(String id,double seconds) { library.savePosition(id,seconds); }
+        @JavascriptInterface public boolean startLibraryReparse(String id,String mode) {
+            if(!supportsRawImport()||(!"local".equals(mode)&&!"download".equals(mode))||!library.contains(id))return false;
+            runOnUiThread(() -> {
+                if(chooserOpen||importer.busy()||isFinishing()||isDestroyed()){
+                    tell("请先完成当前录像操作");return;
+                }
+                if("local".equals(mode))pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),ReplayImport.PICK_DEMO,id);
+                else downloads.open(id);
+            });
+            return true;
         }
         @JavascriptInterface public void importOriginalReplay() {
             runOnUiThread(() -> {
@@ -152,13 +166,16 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void pick(Intent intent, int request) {
+    private void pick(Intent intent,int request){pick(intent,request,null);}
+    private void pick(Intent intent, int request,String expectedId) {
         if (chooserOpen || importer.busy() || isFinishing() || isDestroyed()) return;
         chooserOpen = true;
+        expectedLocal=expectedId;
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         try { startActivityForResult(intent, request); }
         catch (RuntimeException failure) {
             chooserOpen = false;
+            expectedLocal=null;
             tell("系统文件选择器不可用");
         }
     }
@@ -167,13 +184,14 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request == ReplayDownload.SAVE_REQUEST) { downloads.result(result,data); return; }
         chooserOpen = false;
+        final String requested=expectedLocal;expectedLocal=null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (request == IMPORT_REPLAY) {
             tell("正在检查离线复盘 JSON…");
             io.execute(() -> importJson(uri));
         } else if (request == EXPORT_ORIGINAL) io.execute(() -> exportRaw(uri));
-        else if (request == ReplayImport.PICK_DEMO) importer.start(uri,null);
+        else if (request == ReplayImport.PICK_DEMO) importer.start(uri,null,requested);
     }
 
     void tell(String text) {
@@ -203,126 +221,38 @@ public final class MainActivity extends Activity {
     }
 
     private void importJson(Uri input) {
-        File pending = new File(getFilesDir(), "imported-replay.json.new");
-        File target = new File(getFilesDir(), "imported-replay.json");
+        File pending=null;
         try {
+            pending=File.createTempFile("replay-library-",".new",getFilesDir());
             try (InputStream in = getContentResolver().openInputStream(input); FileOutputStream out = new FileOutputStream(pending)) {
                 copy(in,out,JSON_LIMIT);
             }
-            validate(pending);
-            // An atomic replacement means a failed new import never ruins the currently loaded match.
-            if (!pending.renameTo(target)) throw new IOException("rename failed");
-            runOnUiThread(this::openImportedReplay);
+            ReplayLibrary.validate(pending);
+            ReplayLibrary.Entry entry=ReplayLibrary.prepare(pending,false);
+            ReplayLibrary.sync(pending);
+            final String id=storeReplay(pending,entry,null);
+            runOnUiThread(()->openImportedReplay(id));
         } catch (IOException | RuntimeException e) {
-            tell("无法导入：请使用本项目导出的复盘 JSON（不超过 " + ReplaySource.MAX_REPLAY_JSON_MIB + " MiB）");
-        } finally { pending.delete(); }
+            tell("无法导入：请检查复盘 JSON 格式、文件大小和手机剩余空间");
+        } finally { if(pending!=null)pending.delete(); }
     }
 
-    void openImportedReplay() {
-        if (!isDestroyed() && web != null) web.loadUrl(ORIGIN + "/index.html?source=import");
+    String storeReplay(File pending,ReplayLibrary.Entry entry,String expectedId)throws IOException{
+        String id=library.publish(pending,entry,expectedId);
+        if(pending.exists())tell("已打开库内版本，原有复盘数据保留");
+        return id;
     }
 
-    private static boolean safeToken(String value) {
-        if (value.length() > 96) return false;
-        for (int i=0; i<value.length(); i++) {
-            char c=value.charAt(i);
-            if (!(c>='a' && c<='z' || c>='A' && c<='Z' || c>='0' && c<='9' || c=='_' || c=='-'))
-                return false;
-        }
-        return true;
-    }
-
-    // Disk imports are data, not arbitrary WebView content. The exported format
-    // uses only numeric fields and short machine identifiers (no user strings).
-    private static void inspectValue(JsonReader j, int depth) throws IOException {
-        if (depth > 16) throw new IOException("unexpected nesting");
-        switch (j.peek()) {
-            case BEGIN_ARRAY:
-                j.beginArray();
-                while (j.hasNext()) inspectValue(j,depth+1);
-                j.endArray();
-                break;
-            case BEGIN_OBJECT:
-                j.beginObject();
-                while (j.hasNext()) {
-                    if (!safeToken(j.nextName())) throw new IOException("invalid key");
-                    inspectValue(j,depth+1);
-                }
-                j.endObject();
-                break;
-            case STRING:
-                if (!safeToken(j.nextString())) throw new IOException("invalid data string");
-                break;
-            case NUMBER:
-                if (!Double.isFinite(j.nextDouble())) throw new IOException("invalid number");
-                break;
-            case NULL: j.nextNull(); break;
-            case BOOLEAN: j.nextBoolean(); break;
-            default: throw new IOException("invalid value");
-        }
-    }
-
-    static void validate(File file) throws IOException {
-        Set<String> required = new HashSet<>();
-        try (JsonReader j = new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8)))) {
-            j.setLenient(false);
-            j.beginObject();
-            while (j.hasNext()) {
-                String key = j.nextName();
-                if (!safeToken(key) || !required.add(key)) throw new IOException("invalid or duplicate field");
-                switch (key) {
-                    case "schema":
-                        if (j.peek() != JsonToken.NUMBER || j.nextInt() != 1) throw new IOException("schema mismatch");
-                        break;
-                    case "id":
-                        if (j.peek() != JsonToken.STRING || !j.nextString().matches("[0-9]{1,22}")) throw new IOException("invalid id");
-                        break;
-                    case "duration":
-                        if (j.peek() != JsonToken.NUMBER) throw new IOException("invalid duration");
-                        double duration = j.nextDouble();
-                        if (!(duration > 0 && duration <= 24 * 60 * 60)) throw new IOException("invalid duration");
-                        break;
-                    case "heroNames":
-                        j.beginArray();
-                        int n = 0;
-                        while (j.hasNext()) {
-                            if (++n > 32 || j.peek() != JsonToken.STRING || !j.nextString().matches("[a-zA-Z_0-9-]{1,96}"))
-                                throw new IOException("invalid hero");
-                        }
-                        j.endArray();
-                        if (n < 1) throw new IOException("missing hero");
-                        break;
-                    case "frames":
-                        j.beginArray();
-                        if (!j.hasNext()) throw new IOException("no replay frames");
-                        while (j.hasNext()) {
-                            if (j.peek() != JsonToken.BEGIN_ARRAY) throw new IOException("invalid frame");
-                            inspectValue(j,1);
-                        }
-                        j.endArray();
-                        break;
-                    case "summary":
-                    case "events":
-                    case "scores":
-                    case "teams":
-                        if (j.peek() != JsonToken.BEGIN_ARRAY) throw new IOException("invalid array");
-                        inspectValue(j,1);
-                        break;
-                    default:
-                        inspectValue(j,1);
-                }
-            }
-            j.endObject();
-            if (j.peek() != JsonToken.END_DOCUMENT || !required.contains("id")
-                || !required.contains("schema") || !required.contains("duration") || !required.contains("heroNames")
-                || !required.contains("teams") || !required.contains("frames")
-                || !required.contains("events") || !required.contains("scores") || !required.contains("summary")) throw new IOException("invalid replay schema");
-        }
+    void openImportedReplay(String id) {
+        if (!isDestroyed() && web != null && ReplayLibrary.validId(id))
+            web.loadUrl(ORIGIN + "/index.html?source=import&matchId="+id);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         downloads.saveState(out);
+        out.putBoolean("libraryChooserOpen",chooserOpen);
+        out.putString("libraryExpectedLocal",expectedLocal);
         if (web != null) web.saveState(out);
     }
     @Override public void onBackPressed() {

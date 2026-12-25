@@ -381,10 +381,20 @@ function render(){
  });
  $$('[data-event]').forEach(b=>b.onclick=()=>{stop();seek(+b.dataset.event)});
 }
-function seek(at){let min=frames[0][1], max=data.duration??frames.at(-1)[1];seekTime=Math.min(max,Math.max(min,at));idx=frameIndex(frames,seekTime);$('#seek').value=seekTime;render()}
+const resumeInterval=5000;
+let resumeLastAt=0,resumeLastTime=null,resumeReady=false;
+function persistResume(force=false){
+ const id=Replay.matchId,D=globalThis.DotaAndroid;
+ if(!resumeReady||typeof D?.saveReplayPosition!=='function'||id==null||!valid(seekTime))return;
+ const now=Date.now(),second=Math.max(0,Math.floor(seekTime));
+ if(second===resumeLastTime||(!force&&now-resumeLastAt<resumeInterval))return;
+ try{D.saveReplayPosition(id,second);resumeLastAt=now;resumeLastTime=second}catch(e){console.warn('保存复盘进度失败',e)}
+}
+function seek(at){let min=frames[0][1], max=data.duration??frames.at(-1)[1];seekTime=Math.min(max,Math.max(min,at));idx=frameIndex(frames,seekTime);$('#seek').value=seekTime;render();persistResume()}
 function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶'}
 (async()=>{
  try{
+ if(typeof document!=='undefined'&&$('#back'))$('#back').onclick=()=>{persistResume(true);location.href=Replay.backUrl??'index.html'};
  data=await Replay.get();frames=data.frames;events=data.events??[];
  if(data.heroNames.includes('windrunner'))who=data.heroNames.indexOf('windrunner');
  const selectedMap=Replay.replayMap(data,source!=='import');
@@ -403,14 +413,17 @@ function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶'}
  packState();
  $('#seek').min=frames[0][1];$('#seek').max=data.duration;
  setText('#lastTime',fmt(data.duration));
- $('#back').onclick=()=>location.href='index.html'+(source==='import'?'?source=import':'');
+ if(typeof window!=='undefined')window.addEventListener('pagehide',()=>persistResume(true));
+ if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();persistResume(true)}});
  $$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
  ['status','events'].forEach(k=>$('#'+k).onclick=()=>{pane=k;render()});
  $('#seek').oninput=e=>{stop();seek(+e.target.value)};
- $('#play').onclick=()=>{if(timer){stop();return}$('#play').textContent='Ⅱ';timer=setInterval(()=>{if(seekTime>=data.duration){stop();return}seek(seekTime+.4*speed)},400)};
+ $('#seek').onchange=()=>persistResume(true);
+ $('#play').onclick=()=>{if(timer){stop();persistResume(true);return}$('#play').textContent='Ⅱ';timer=setInterval(()=>{if(seekTime>=data.duration){stop();persistResume(true);return}seek(seekTime+.4*speed)},400)};
  $('#prev').onclick=()=>{stop();seek(frames[Math.max(0,idx-1)][1])};$('#next').onclick=()=>{stop();seek(frames[Math.min(frames.length-1,idx+1)][1])};
  $('#speed').onclick=()=>{const a=[1,2,.25,.5];speed=a[(a.indexOf(speed)+1)%a.length];$('#speed').textContent=speed+'×'};
  $('#near').onclick=()=>{if(!feed.length)return;let kills=feed.filter(e=>e[2]==='death');if(!kills.length)return;const kill=kills.reduce((a,b)=>Math.abs(a[1]-seekTime)<=Math.abs(b[1]-seekTime)?a:b);stop();seek(kill[1]-10)};
  const raw=new URLSearchParams(location.search).get('t');seek(raw!==null&&valid(+raw)?+raw:Math.max(0,(feed.find(e=>e[2]==='death')?.[1]??10)-10));
- }catch(e){$('#card').textContent=e.message}
+ resumeReady=true;resumeLastAt=Date.now();resumeLastTime=Math.max(0,Math.floor(seekTime));
+ }catch(e){$('#card').textContent=e.message;if($('#matchLabel'))setText('#matchLabel','录像读取失败')}
 })();

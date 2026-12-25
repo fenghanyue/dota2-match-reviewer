@@ -50,7 +50,7 @@ final class ReplayImport {
 
     boolean busy() { return active!=null; }
 
-    void start(Uri source,File downloaded) {
+    void start(Uri source,File downloaded,String expectedId) {
         if(destroyed || busy()) return;
         Work work=new Work(); active=work;
         LinearLayout body=new LinearLayout(activity);
@@ -67,7 +67,7 @@ final class ReplayImport {
             .setNegativeButton("取消",(d,w)->work.cancel()).create();
         work.dialog.setOnCancelListener(d->work.cancel());
         work.dialog.show();
-        executor.execute(()->run(work,source,downloaded));
+        executor.execute(()->run(work,source,downloaded,expectedId));
     }
 
     private void update(Work work,String stage,long current,long total) throws IOException {
@@ -130,7 +130,7 @@ final class ReplayImport {
         }
     }
 
-    private void run(Work work,Uri source,File downloaded) {
+    private void run(Work work,Uri source,File downloaded,String expectedId) {
         File input=downloaded, output=null;
         String error="无法读取所选文件或写入复盘数据，请检查文件是否可读、手机是否有足够空间。";
         boolean posted=false;
@@ -152,10 +152,16 @@ final class ReplayImport {
             }
             update(work,"validate",0,-1);
             error="录像已读取，但没有生成可打开的复盘数据。";
-            MainActivity.validate(output);
+            ReplayLibrary.validate(output);
+            ReplayLibrary.Entry entry=ReplayLibrary.prepare(output,true);
+            if(expectedId!=null&&!expectedId.equals(entry.id)){
+                error="这份原始录像属于另一场比赛，原有复盘已保留。";
+                throw new IOException("different match");
+            }
+            ReplayLibrary.sync(output);
             work.check();
             File finished=output;
-            activity.runOnUiThread(()->finish(work,finished,null));
+            activity.runOnUiThread(()->finish(work,finished,entry,expectedId,null));
             posted=true;
         } catch(ReplayDemImporter.Failure e) { error=parserError(e); }
           catch(InputTooBig e) { error="原始录像超过 512 MiB，手机端暂不支持这个文件。"; }
@@ -166,22 +172,23 @@ final class ReplayImport {
             if(!posted) {
                 if(output!=null) output.delete();
                 final String message=error;
-                activity.runOnUiThread(()->finish(work,null,message));
+                activity.runOnUiThread(()->finish(work,null,null,null,message));
             }
         }
     }
 
-    private void finish(Work work,File pending,String message) {
+    private void finish(Work work,File pending,ReplayLibrary.Entry entry,String expectedId,String message) {
         try {
             if(destroyed || active!=work) return;
             active=null; work.dialog.dismiss();
             if(work.canceled) { activity.tell("已取消录像解析"); return; }
             if(pending!=null) {
-                if(pending.renameTo(new File(activity.getFilesDir(),"imported-replay.json"))) {
-                    activity.openImportedReplay();
+                try{
+                    activity.openImportedReplay(activity.storeReplay(pending,entry,expectedId));
                     return;
+                } catch(IOException|RuntimeException e){
+                    message="无法保存复盘数据，请检查手机可用空间再重试。";
                 }
-                message="无法保存复盘数据，请检查手机可用空间再重试。";
             }
             new AlertDialog.Builder(activity).setTitle("无法解析录像").setMessage(message)
                 .setPositiveButton("关闭",null).show();
