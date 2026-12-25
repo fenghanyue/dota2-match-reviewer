@@ -40,7 +40,7 @@ async function checkLayout() {
       bottom=r.bottom;
     }
   }
-  function controls(selector) {
+  function controls(selector, minWidth=28, minHeight=28) {
     const buttons = frame.contentDocument.querySelectorAll(selector);
     check(buttons.length, 'Missing '+selector);
     let right=0;
@@ -48,7 +48,8 @@ async function checkLayout() {
       const r = b.getBoundingClientRect();
       const hit = frame.contentDocument.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
       check(r.left+1>=right && r.right<=361 && r.top>=0 && r.bottom<=801 &&
-        r.width>=28 && r.height>=28 && b.contains(hit), 'Overlapping or inaccessible '+b.outerHTML.slice(0,95));
+        r.width>=minWidth && r.height>=minHeight && b.contains(hit),
+        'Overlapping or inaccessible '+b.outerHTML.slice(0,95)+' '+JSON.stringify(r));
       right=r.right;
     }
   }
@@ -81,7 +82,7 @@ async function checkLayout() {
   find('[data-a="tab:1"]').click();
   for (const id of [1,2,3]){
     find('[data-a="board:'+id+'"]').click();
-    controls('.statChoices button');
+    controls('.statChoices button',44,40);
     visible('.statRow');
   }
   find('.statRow').click();

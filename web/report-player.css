@@ -2,7 +2,7 @@
 .teamTable .thead .statLabel{grid-column:2/-1;color:var(--team)}
 .myRow{background:#e2b67012}
 .statChoices{display:flex;gap:3px;align-items:center;margin:8px 0;justify-content:space-between}
-.statChoices button{border-radius:6px;padding:0 7px;font-size:12px;min-height:34px;white-space:nowrap;color:var(--dim)}
+.statChoices button{flex:1 1 auto;min-width:44px;text-align:center;border-radius:6px;padding:0 7px;font-size:12px;min-height:40px;white-space:nowrap;color:var(--dim)}
 .statChoices [aria-pressed=true]{background:#dfb6721c;color:var(--gold)}
 .statChoices .ic{width:14px;height:14px;margin-right:3px}
 .statRow .between>strong{color:var(--team);font-size:16px}
