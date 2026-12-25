@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const {neutralIcons,key,name,item,spell,effect,img,emptyArt,fmt,esc,visible,frameIndex,source}=Replay;
 let data,frames=[],events=[],idx=0,who=0,view='all',pane='status',speed=1,timer=null;
-let slots=new Map(),last={},statuses=[],feed=[],seekTime=0;
+let slots=new Map(),last={},statuses=[],feed=[],seekTime=0,towers=[];
 const teamside=t=>t===2?'rad':'dire';
 const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
 const pos=(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100];
@@ -18,6 +18,7 @@ function packState(){
    }
   }
  }
+ towers=packTowers(data.towers,frames,events);
  statuses=Array.from({length:data.heroNames.length},()=>[]);
  let active=new Map();
  for(const e of events){
@@ -52,11 +53,64 @@ function marker(j,row){
  const [x,y]=pos(row[0],row[1]); if(x<0||x>100||y<0||y>100)return '';
  return '<button class="marker '+(j===who?'sel':'')+'" data-pick="'+j+'" aria-label="'+esc(name(data.heroNames[j]))+'" style="--team:'+color(j)+';left:'+x+'%;top:'+y+'%">'+img('hero',data.heroNames[j])+'</button>';
 }
-function tower(row){
- let [id,x,y,t,hp,max,mask]=row;if(!(hp>0))return '';
- if(view!=='all'&&teamside(t)!==view){let b=view==='rad'?1:2;if(!(mask&b))return ''}
- let [px,py]=pos(x,y); if(px<0||px>100||py<0||py>100)return '';
- return '<span class="tower" title="'+(t===2?'天辉塔':'夜魇塔')+'" style="left:'+px+'%;top:'+py+'%;--tower:'+(t===2?'#a3dda7':'#f0a199')+'"></span>'
+// Tower locations are public and fixed. Raw health is only used to match
+// unnamed entities to a public destruction announcement, never as an enemy
+// team's source of hidden health or unannounced deaths.
+function packTowers(spec,frames,events){
+ const sites=new Map();
+ function add(id,x,y,team,key,at){
+  if(!Number.isInteger(id)||!valid(x)||!valid(y)||(team!==2&&team!==3)||sites.has(id))return;
+  sites.set(id,{id,x,y,team,key,at,liveTick:null,fallTick:null,publicDeath:Infinity,seenDeath:{rad:Infinity,dire:Infinity}});
+ }
+ for(const row of Array.isArray(spec)?spec:[])if(Array.isArray(row))add(row[0],row[1],row[2],row[3],row[4]??null,frames[0]?.[1]??0);
+ for(const [tick,at,,rows] of frames){
+  for(const row of Array.isArray(rows)?rows:[]){
+   if(!Array.isArray(row))continue;
+   const [id,x,y,team,hp,,mask]=row;
+   add(id,x,y,team,null,at);
+   const site=sites.get(id);
+   if(!site||site.team!==team)continue;
+   if(hp>0&&site.fallTick===null)site.liveTick=tick;
+   if(hp!==0)continue;
+   if(site.liveTick!==null&&site.fallTick===null)site.fallTick=tick;
+   // Older or partial imports can also confirm a dead tower in team vision.
+   if((mask&5)===5)site.seenDeath.rad=Math.min(at,site.seenDeath.rad);
+   if((mask&10)===10)site.seenDeath.dire=Math.min(at,site.seenDeath.dire);
+  }
+ }
+ const claims=new Map();
+ for(const [tick,at,type,,target] of events){
+  if(type!=='tower'&&type!=='tower_death')continue;
+  if(!valid(at)||!valid(tick)||typeof target!=='string')continue;
+  const name=target.match(/^npc_dota_(goodguys|badguys)_tower[1-4](?:_(?:top|mid|bot))?$/);
+  if(!name)continue;
+  const team=name[1]==='goodguys'?2:3;
+  const known=[...sites.values()].filter(s=>s.team===team&&s.key===target);
+  const candidates=(known.length?known:[...sites.values()].filter(s=>s.team===team&&!s.key));
+  // If two towers share a name (the tier-4 pair) or the export has no
+  // names, require a unique positive-to-zero transition close to the event.
+  // The default export samples every 15 ticks plus visibility transitions.
+  const matches=known.length===1?known:candidates.filter(s=>s.fallTick!==null&&s.liveTick<tick&&s.fallTick>=tick&&s.fallTick-tick<=15);
+  if(matches.length===1){
+   const s=matches[0],a=claims.get(s.id)??[];
+   a.push(at);claims.set(s.id,a);
+  }
+ }
+ for(const [id,a] of claims)if(new Set(a).size===1)sites.get(id).publicDeath=a[0];
+ return [...sites.values()];
+}
+function tower(site,rows){
+ const {id,x,y,team,at,publicDeath,seenDeath}=site;
+ if(seekTime<at||seekTime>=publicDeath)return '';
+ const ours=view==='all'||teamside(team)===view;
+ // A matched announcement decides the shared boundary, even when sampled
+ // entity health lags it. Otherwise only use health in full/own view.
+ if(!Number.isFinite(publicDeath)){
+  if(ours&&rows.get(id)?.[4]===0)return '';
+  if(!ours&&seekTime>=seenDeath[view])return '';
+ }
+ let [px,py]=pos(x,y);if(px<0||px>100||py<0||py>100)return '';
+ return '<span class="tower" data-tower="'+id+'" title="'+(team===2?'天辉塔':'夜魇塔')+'" style="left:'+px+'%;top:'+py+'%;--tower:'+(team===2?'#a3dda7':'#f0a199')+'"></span>';
 }
 function meters(h,m,a,b){
  const bar=(n,v,d,col)=>'<div class="meter" style="--fill:'+(d>0?Math.min(100,Math.max(0,(v??0)/d*100)):0)+'%;--bar:'+col+'">'+n+' <span class="num">'+integer(v)+' / '+integer(d)+'</span></div>';
@@ -149,7 +203,8 @@ function render(){
  let ss=score();setText('#rs',ss[0]??'—');setText('#ds',ss[1]??'—');
  setText('#vTag',sideName[view]+'视角');
  $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
- $('#dots').innerHTML=(frame[3]??[]).map(tower).join('')+row.map((r,j)=>marker(j,r)).join('');
+ const towerRows=new Map((frame[3]??[]).filter(Array.isArray).map(r=>[r[0],r]));
+ $('#dots').innerHTML=towers.map(t=>tower(t,towerRows)).join('')+row.map((r,j)=>marker(j,r)).join('');
  $('#roster').innerHTML=data.heroNames.map((h,j)=>(j===5?'<span></span>':'')+'<button class="'+(j===who?'sel ':'')+(canDraw(j,row[j])?'':'unseen')+'" data-pick="'+j+'" aria-label="'+esc(name(h))+'" style="--team:'+color(j)+'">'+img('hero',h)+'</button>').join('');
  $$('[data-pick]').forEach(b=>b.onclick=()=>{who=+b.dataset.pick;pane='status';render()});
  ['status','events'].forEach(k=>$('#'+k).classList.toggle('active',pane===k));
