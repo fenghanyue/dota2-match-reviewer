@@ -35,7 +35,7 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     static final String ORIGIN = "https://dota-replay.local";
     static final String RAW_NAME = "9165034472_787299860.dem.bz2";
-    static final long JSON_LIMIT = 48L * 1024 * 1024;
+    static final long JSON_LIMIT = ReplaySource.MAX_REPLAY_JSON_BYTES;
     private static final int IMPORT_REPLAY = 71, EXPORT_ORIGINAL = 72;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private WebView web;
@@ -214,7 +214,7 @@ public final class MainActivity extends Activity {
             if (!pending.renameTo(target)) throw new IOException("rename failed");
             runOnUiThread(this::openImportedReplay);
         } catch (IOException | RuntimeException e) {
-            tell("无法导入：请使用本项目导出的复盘 JSON（不超过 48 MB）");
+            tell("无法导入：请使用本项目导出的复盘 JSON（不超过 " + ReplaySource.MAX_REPLAY_JSON_MIB + " MiB）");
         } finally { pending.delete(); }
     }
 

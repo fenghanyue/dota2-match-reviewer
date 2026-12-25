@@ -147,7 +147,7 @@ final class ReplayImport {
             ReplayDemImporter.export(input,output,(stage,current,total)->update(work,stage,current,total));
             work.check();
             if(output.length()>MainActivity.JSON_LIMIT) {
-                error="解析后的复盘超过 48 MiB，当前手机端无法打开这份结果。";
+                error="解析后的复盘超过 " + ReplaySource.MAX_REPLAY_JSON_MIB + " MiB，当前手机端无法打开这份结果。";
                 throw new IOException("Parsed JSON limit");
             }
             update(work,"validate",0,-1);

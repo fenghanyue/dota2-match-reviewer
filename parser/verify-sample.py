@@ -1,6 +1,15 @@
 """Validate the bundled match export, including an observed hidden purchase."""
 import json
+from pathlib import Path
+import re
 import sys
+
+# The same built-in raw replay must still be importable through Android.
+root = Path(__file__).resolve().parents[1]
+android_limits = root / "android/src/io/github/fenghanyue/dotareplay/ReplaySource.java"
+limit_mib = int(re.search(r"MAX_REPLAY_JSON_MIB\s*=\s*(\d+);", android_limits.read_text())[1])
+actual = Path(sys.argv[1]).stat().st_size
+assert actual <= limit_mib * 1024 * 1024, f"Built-in replay export exceeds Android's {limit_mib} MiB import limit: {actual} bytes"
 
 with open(sys.argv[1], encoding="utf-8") as source:
     replay = json.load(source)

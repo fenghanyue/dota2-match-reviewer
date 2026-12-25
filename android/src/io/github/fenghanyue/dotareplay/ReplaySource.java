@@ -5,6 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class ReplaySource {
+    static final int MAX_REPLAY_JSON_MIB = 64;
+    static final long MAX_REPLAY_JSON_BYTES = MAX_REPLAY_JSON_MIB * 1024L * 1024L;
     static final long MAX_BYTES = 512L * 1024 * 1024;
     private static final Pattern HOST = Pattern.compile("replay([1-9][0-9]{0,4})\\.(valve\\.net|dota2\\.com\\.cn)");
     private static final Pattern PATH = Pattern.compile("/570/([1-9][0-9]{0,18})_([0-9]{1,10})\\.dem(?:\\.(?:bz2|zst|zstd))?");

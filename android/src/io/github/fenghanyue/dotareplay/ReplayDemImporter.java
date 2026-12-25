@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 /** Offline, bounded Clarity adapter. The caller owns the input and final destination. */
 public final class ReplayDemImporter {
     private static final long SOURCE_LIMIT=512L*1024*1024;
-    private static final long OUTPUT_LIMIT=48L*1024*1024;
     private static final long PROGRESS_CHUNK=256L*1024;
     private static final String MAGIC="PBDEMS2\0";
 
@@ -58,16 +57,16 @@ public final class ReplayDemImporter {
                     if(stage.equals("parse"))last[0]=Math.max(last[0],done);
                     call(progress,stage,done,total);
                 };
-                ReplayExport.export(()->new ReadSource(demo,track),output,OUTPUT_LIMIT,(stage,done,total)->{
+                ReplayExport.export(()->new ReadSource(demo,track),output,ReplaySource.MAX_REPLAY_JSON_BYTES,(stage,done,total)->{
                     if(stage.equals("write"))call(progress,stage,done,total);
                     else call(progress,"parse",last[0],demo.length());
                 });
-            }catch(ReplayExport.SizeLimit e){throw new Failure("size","Normalized match exceeds 48 MiB",e);}
+            }catch(ReplayExport.SizeLimit e){throw new Failure("size","Normalized match exceeds "+ReplaySource.MAX_REPLAY_JSON_MIB+" MiB",e);}
              catch(Stopped e){throw (IOException)e.getCause();}
              catch(IOException|RuntimeException e){
                 for(Throwable cause=e;cause!=null&&cause.getCause()!=cause;cause=cause.getCause()){
                     if(cause instanceof Stopped)throw (IOException)cause.getCause();
-                    if(cause instanceof ReplayExport.SizeLimit)throw new Failure("size","Normalized match exceeds 48 MiB",cause);
+                    if(cause instanceof ReplayExport.SizeLimit)throw new Failure("size","Normalized match exceeds "+ReplaySource.MAX_REPLAY_JSON_MIB+" MiB",cause);
                 }
                 if(e instanceof FileNotFoundException)throw (FileNotFoundException)e;
                 throw new Failure("corrupt","Replay cannot be read through its final match state",e);
