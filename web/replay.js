@@ -14,7 +14,41 @@ const stackOnly=new Map([
 const scopedStackEffects=new Map([
  ['modifier_juggernaut_bladeform_linger',['剑心犹在（残留）','juggernaut_bladeform',true]],
  ['modifier_faceless_void_time_dilation_slow',['时间膨胀','faceless_void_time_dilation',false]],
+ // Exact modifier identities checked against the fixture, not prefix guesses.
+ ['modifier_stunned',['眩晕',null,false]],
+ ['modifier_silence',['沉默',null,false]],
+ ['modifier_bashed',['击晕',null,false]],
+ ['modifier_tower_aura_bonus',['防御塔光环',null,true]],
+ ['modifier_fountain_aura_buff',['泉水光环',null,true]],
+ ['modifier_item_black_king_bar_immune',['减益免疫','item_black_king_bar',true]],
+ ['modifier_item_dustofappearance',['显影','item_dust',false]],
+ ['modifier_item_ring_of_basilius_effect',['王者之戒光环','item_ring_of_basilius',true]],
+ ['modifier_item_headdress_aura',['恢复头巾光环','item_headdress',true]],
+ ['modifier_smoke_of_deceit',['诡计之雾','item_smoke_of_deceit',true]],
+ ['modifier_item_phase_boots_active',['相位移动','item_phase_boots',true]],
+ ['modifier_doom_bringer_scorched_earth_effect',['焦土','doom_bringer_scorched_earth',true]],
+ ['modifier_item_soul_ring_buff',['灵魂之戒','item_soul_ring',true]],
+ ['modifier_tango_heal',['树之祭祀','item_tango',true]],
+ ['modifier_rune_haste',['急速神符',null,true]],
+ ['modifier_rune_regen',['恢复神符',null,true]],
+ ['modifier_windrunner_tailwind_counter',['顺风',null,true]],
+ ['modifier_legion_commander_press_the_attack',['强攻','legion_commander_press_the_attack',true]],
+ ['modifier_legion_commander_overwhelming_odds',['压倒性优势','legion_commander_overwhelming_odds',true]],
+ ['modifier_legion_commander_duel',['决斗','legion_commander_duel',false]],
+ ['modifier_shadow_demon_shadow_poison',['暗影剧毒','shadow_demon_shadow_poison',false,true]],
+ ['modifier_shadow_demon_purge_slow',['邪恶净化','shadow_demon_demonic_purge',false]],
+ ['modifier_techies_land_mine_burn',['感应地雷','techies_land_mines',false]],
+ ['modifier_invoker_ice_wall_slow_debuff',['寒冰之墙','invoker_ice_wall',false]],
+ ['modifier_sniper_shrapnel_slow',['榴霰弹','sniper_shrapnel',false]],
+ ['modifier_sniper_headshot_slow',['爆头','sniper_headshot',false]],
+ ['modifier_faceless_void_chronosphere_freeze',['时间结界','faceless_void_chronosphere',false]],
+ ['modifier_axe_berserkers_call',['狂战士之吼','axe_berserkers_call',false]],
+ ['modifier_doom_bringer_doom',['末日','doom_bringer_doom',false]],
+
 ]);
+// These auras report a small refresh/linger value on application. If the
+// exact application has a recorded removal, that pair supplies its full interval.
+const refreshedAuras=new Set(['modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
 function packState(){
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
  for(const side of ['rad','dire']){
@@ -41,27 +75,45 @@ function packState(){
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
   if(e[2]==='modifier_remove'){
-   if(prior){prior.end=e[1];prior.realEnd=true;active.delete(k)}
+   // Some removals omit the actor. Pair only if the target+modifier
+   // identifies exactly one still-active application, never across known actors.
+   let instance=prior, matched=k;
+   if(!instance){
+    const candidates=[...active].filter(([,m])=>m.target===j&&m.kind===e[5]&&
+     m.end>e[1]&&(!m.actor||!e[3]));
+    if(candidates.length===1)[matched,instance]=candidates[0];
+   }
+   if(instance){instance.end=refreshedAuras.has(instance.kind)?e[1]:Math.min(instance.end,e[1]);active.delete(matched)}
   }else if(e[2]==='modifier_add'){
-   if(prior){prior.end=e[1];active.delete(k)}
+   if(prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
    if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
     const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
     if(normal){normal.end=e[1];active.delete(id)}
    }
-   const info=scopedStackEffects.get(e[5])||(Object.hasOwn(effect,e[5])?effect[e[5]]:null), sk=e[9]||info?.[1]||null;
-   // Allow listed effects or effects linked to a known ability/item and classified by the parser.
-   if(!info&&!(sk&&typeof e[8]==='boolean'))continue;
-   let b={from:e[1],end:valid(e[7])&&e[7]>0?e[1]+e[7]:Infinity,
-     realEnd:false,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
+   const info=scopedStackEffects.get(e[5])||(Object.hasOwn(effect,e[5])?effect[e[5]]:null);
+   const sk=info?.[1]||e[9]||null;
+   // An explicit classification is enough to show a generic status icon;
+   // effects with neither classification nor a validated mapping stay hidden.
+   if(!info&&typeof e[8]!=='boolean')continue;
+   const expectedEnd=valid(e[7])&&e[7]>0?e[1]+e[7]:null;
+   let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
+     refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?.[0]??spell(e[5]),mask:e[10],stolen:e[11],stacks:[]};
    active.set(k,b);statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
    const standalone=stackOnly.get(e[5]);
    if(prior){
     if(prior.stackOnly&&e[6]===0){prior.end=e[1];active.delete(k)}
-    else if(e[1]<prior.end)prior.stacks.push([e[1],e[6],e[10]]);
+    else if(e[1]<prior.end){
+     let refreshedUntil=null;
+     if(prior.refreshWithStack&&e[6]>0&&e[6]>(prior.stacks.at(-1)?.[1]??0)&&valid(e[7])&&e[7]>0){
+      refreshedUntil=e[1]+e[7];
+      prior.end=Math.max(prior.end,refreshedUntil);
+     }
+     prior.stacks.push([e[1],e[6],e[10],refreshedUntil]);
+    }
    }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){
-    const b={from:e[1],end:Infinity,realEnd:false,actor:e[3],kind:e[5],skill:standalone[1],
+    const b={from:e[1],end:Infinity,target:j,actor:e[3],kind:e[5],skill:standalone[1],
      benefit:true,tag:standalone[0],mask:e[10],stacks:[[e[1],e[6],e[10]]],stackOnly:true};
     active.set(k,b);statuses[j].push(b);
    }
@@ -178,15 +230,21 @@ function statusIcons(j){
  let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask)))
   .map(o=>({o,st:lastStackAt(o.stacks,seekTime)}))
   // For an enemy the replay must also prove this count was observable.
-  .filter(({o,st})=>entitled||!o.stackOnly||allowed(st?.[2]))
+  .filter(({o,st})=>entitled||(
+   (!o.stackOnly||allowed(st?.[2]))&&
+   (!o.refreshWithStack||!valid(o.expectedEnd)||seekTime<o.expectedEnd||
+    o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
+  ))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
  if(!a.length)return '';
- return '<div class="effects" aria-label="当前增益和减益">'+a.slice(0,8).map(({o,st})=>{
+ return '<div class="effects" aria-label="当前增益和减益">'+a.map(({o,st})=>{
   const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
   let [type,s]=safeIcon(o.skill), skill=o.skill?(type==='item'?item(s):spell(s)):null;
-  const desc=[o.actor?name(o.actor):null,skill,o.tag===skill?null:o.tag,
+  const actor=o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
+   ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
+  const desc=[actor,skill,o.tag===skill?null:o.tag,
     count>0?integer(count)+' 层':null].filter(Boolean).join(' · ');
-  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc+(o.realEnd?' · 剩余 '+Math.max(0,o.end-seekTime).toFixed(1)+' 秒':''))+'">'+(o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+'</button>';
+  return '<button class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">'+(o.benefit===true?'⬆':o.benefit===false?'⬇':'◇')+'</span>')+(count>0?'<em>'+integer(count)+'</em>':'')+'</button>';
  }).join('')+'</div>';
 }
 function clockAtTick(tick){

@@ -71,6 +71,8 @@ jobs:
           bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json
           cp samples/9165034472-summary.json data/summary.json
           python3 parser/verify-sample.py data/replay.json
+          node scripts/test-status-stacks.cjs data/replay.json
+          node scripts/test-status-visibility.cjs data/replay.json
 
       - name: Build, sign and verify APK
         env:
