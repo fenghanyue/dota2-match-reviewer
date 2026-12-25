@@ -44,6 +44,7 @@ jobs:
       - name: Check release rules and frontend scripts
         run: |
           python3 -m unittest discover -s android/ci -v
+          JAVA_HOME="$JAVA_HOME_21_X64" bash android/test/run.sh
           node --check web/data.js
           node --check web/report.js
           node --check web/replay.js
@@ -98,8 +99,9 @@ jobs:
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/dota-apk-badging.txt"
           grep -Fq "package: name='io.github.fenghanyue.dotareplay' versionCode='$VERSION_CODE' versionName='$VERSION'" "$RUNNER_TEMP/dota-apk-badging.txt"
           "$tools/aapt2" dump permissions "$apk" > "$RUNNER_TEMP/dota-apk-permissions.txt"
-          if grep -q '^uses-permission' "$RUNNER_TEMP/dota-apk-permissions.txt"; then
-            echo 'Offline APK must not request permissions.' >&2; exit 1
+          actual_permissions=$(grep '^uses-permission' "$RUNNER_TEMP/dota-apk-permissions.txt" || true)
+          if [[ "$actual_permissions" != "uses-permission: name='android.permission.INTERNET'" ]]; then
+            echo 'The native replay downloader must be the only network-capable feature; unexpected APK permissions.' >&2; exit 1
           fi
           unzip -tq "$apk"
           cmp "$original" <(unzip -p "$apk" assets/raw/9165034472_787299860.dem.bz2)

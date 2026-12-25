@@ -101,6 +101,7 @@ function render(){
  $('#openReplay').onclick=()=>location.href=url(Math.max(0,(events[0]?.[1]??10)-10));
  $$('[data-tab]').forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;render()});render();
  const D=window.DotaAndroid;
+ if(D?.downloadReplay){ $('#download').hidden=false;$('#download').onclick=()=>D.downloadReplay() }
  if(D&&D.canImportReplay?.()){ $('#import').hidden=false;$('#import').onclick=()=>D.importReplay() }
  if(D&&D.exportOriginalReplay){ $('#export').hidden=source==='import';$('#export').onclick=()=>D.exportOriginalReplay() }
  if(source!=='import'&&D?.hasImportedReplay?.()){ $('#importedLink').hidden=false;$('#importedLink').onclick=()=>location.href='index.html?source=import' }

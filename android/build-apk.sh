@@ -27,8 +27,8 @@ cp "$sample" "$stage/assets/raw/9165034472_787299860.dem.bz2"
 "$bt/aapt2" compile --dir "$here/res" -o "$stage/res.zip"
 "$bt/aapt2" link -o "$stage/shell.apk" -I "$platform" --manifest "$here/AndroidManifest.xml" \
   --min-sdk-version 24 --target-sdk-version 34 -A "$stage/assets" -0 bz2 "$stage/res.zip"
-app_src="$here/src/io/github/fenghanyue/dotareplay/MainActivity.java"
-"$sdkjava" -encoding UTF-8 --release 8 -classpath "$platform" -d "$stage/classes" "$app_src"
+app_src="$here/src/io/github/fenghanyue/dotareplay"
+"$sdkjava" -encoding UTF-8 --release 8 -classpath "$platform" -d "$stage/classes" "$app_src"/*.java
 (cd "$stage/classes" && zip -q -r "$stage/classes.jar" .)
 "$bt/d8" "$stage/classes.jar" --lib "$platform" --min-api 24 --output "$stage/dex"
 (cd "$stage/dex" && zip -q -0 "$stage/shell.apk" ./*.dex)

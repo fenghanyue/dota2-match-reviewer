@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private static final int IMPORT_REPLAY = 71, EXPORT_ORIGINAL = 72;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private WebView web;
+    private ReplayDownload downloads;
     private boolean chooserOpen;
 
     @Override public void onCreate(Bundle state) {
@@ -58,6 +59,7 @@ public final class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         web.setWebViewClient(new OfflineClient());
         web.addJavascriptInterface(new AppBridge(), "DotaAndroid");
+        downloads = new ReplayDownload(this,io,state);
         setContentView(web);
         if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/index.html");
     }
@@ -123,6 +125,9 @@ public final class MainActivity extends Activity {
     }
 
     public final class AppBridge {
+        @JavascriptInterface public void downloadReplay() {
+            runOnUiThread(() -> { if (!chooserOpen && !isFinishing() && !isDestroyed()) downloads.open(); });
+        }
         @JavascriptInterface public boolean canImportReplay() { return true; } // Parsed JSON; not raw DEM.
         @JavascriptInterface public boolean hasImportedReplay() {
             return new File(getFilesDir(), "imported-replay.json").isFile();
@@ -149,6 +154,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == ReplayDownload.SAVE_REQUEST) { downloads.result(result,data); return; }
         chooserOpen = false;
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
@@ -300,12 +306,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        downloads.saveState(out);
         if (web != null) web.saveState(out);
     }
     @Override public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
     @Override protected void onDestroy() {
+        if (downloads != null) downloads.destroy();
         io.shutdown();
         if (web != null) { web.removeJavascriptInterface("DotaAndroid"); web.destroy(); web=null; }
         super.onDestroy();
