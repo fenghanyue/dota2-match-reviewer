@@ -56,6 +56,7 @@ async function checkLayout() {
   await ready('.record .mainlink');
   stack('.titleRow','.resume','#controls','.record');
   controls('#tabs button');
+  controls('#categories button');
   controls('.titleRow button');
   check(find('.rosters').querySelectorAll('.pick').length===10, 'Library roster incomplete');
   find('[data-a="settings"]').click();
@@ -64,7 +65,7 @@ async function checkLayout() {
   find('.record .mainlink').click();
   await ready('.tabs button');
   check(frame.contentWindow.innerWidth===360 && frame.contentWindow.innerHeight===800,'Wrong viewport');
-  const panels = ['.miniGraph','.boardline','#trend','.evt'];
+  const panels = ['.miniGraph','.boardline','#trend','.evt','#breakdown .seg'];
   for (const [i,selector] of panels.entries()) {
     result.textContent = 'Checking '+selector;
     find('[data-a="tab:'+i+'"]').click();
@@ -77,6 +78,20 @@ async function checkLayout() {
     if (i===3) controls('.chipbar button');
   }
 
+  find('[data-a="tab:1"]').click();
+  for (const id of [1,2,3]){
+    find('[data-a="board:'+id+'"]').click();
+    controls('.statChoices button');
+    visible('.statRow');
+  }
+  find('.statRow').click();
+  controls('.profileMenu button');
+  for(const id of [1,2,3]){
+    find('[data-a="profile:0:'+id+'"]').click();
+    visible(id===3?'.versus':'.buildStep');
+  }
+  find('[data-a="close"]').click();
+  find('[data-a="tab:3"]').click();
   // Exercise real navigation and load the full controls for a selected event.
   find('.evt').click();
   await ready('#roster [data-pick]');
@@ -90,7 +105,7 @@ async function checkLayout() {
   visible('#rangeToggle');
   visible('#play');
   visible('#events');
-  result.textContent = 'Library, report ×4 and replay at 360×800. Map '+Math.round(map.width)+'×'+Math.round(map.height)+
+  result.textContent = 'Library, report ×5 and replay at 360×800. Map '+Math.round(map.width)+'×'+Math.round(map.height)+
     ', toolbar bottom '+Math.round(visible('.toolbar').bottom)+'px.';
   result.id = 'passed';
 }
@@ -105,7 +120,7 @@ function serve(replay) {
   ]);
   for (const file of ['index.html','replay.html','art.css','common.css','report.css','replay.css',
     'library.html','library.css','landscape.webp','library.js',
-    'data.js','common.js','report.js','replay.js']) files.set('/'+file,path.join(web,file));
+    'data.js','common.js','report.js','report-player.js','report-player.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
   const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',
     jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',png:'image/png',svg:'image/svg+xml'};
   return http.createServer((req,res) => {

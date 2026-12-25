@@ -2,20 +2,20 @@
  'use strict';
  const $=id=>document.getElementById(id),D=globalThis.DotaAndroid,R=Replay;
  const {esc,fmt}=R,{I,ico,btn,row,show,closeSheet,toast,logo,teamIcon}=Review;
- const sampleId='sample',sides=['天辉','夜魇'],sorts=['最近导入','最近复盘','比赛时长'],filters=['全部录像','我的比赛','赛事录像'];
+ const sampleId='sample',sides=['天辉','夜魇'],sorts=['最近导入','最近复盘','比赛时长'],clipSorts=['最近收藏','最早收藏'],filters=['全部','我的比赛','赛事录像'];
  const aliases={juggernaut:'剑圣 jugg',invoker:'卡尔',sniper:'火枪',crystal_maiden:'冰女',faceless_void:'虚空 fv',
   nevermore:'影魔 sf',phantom_assassin:'幻刺 pa',shadow_fiend:'影魔',furion:'先知',pudge:'屠夫',drow_ranger:'小黑',
   skeleton_king:'骷髅王',earthshaker:'牛头 撼地牛',magnataur:'猛犸',shadow_shaman:'小歪',abaddon:'巴顿',life_stealer:'小狗'};
- let matches=[],bookmarks=[],total=0,query='',tab=0,sort=0,filter=0,initialScroll=0,sample,error='';
+ let matches=[],bookmarks=[],total=0,query='',tab=0,sort=0,clipSort=0,filter=0,initialScroll=0,sample,error='';
  function remember(){
-  try{sessionStorage.setItem('review.library',JSON.stringify({query,tab,sort,filter,y:$('lib').scrollTop}))}catch{}
+  try{sessionStorage.setItem('review.library',JSON.stringify({query,tab,sort,clipSort,filter,y:$('lib').scrollTop}))}catch{}
  }
  function restore(){
   try{
    const s=JSON.parse(sessionStorage.getItem('review.library'));
    if(!s)return;
    query=String(s.query||'');tab=s.tab===1?1:0;sort=sorts[s.sort]?s.sort:0;
-   filter=filters[s.filter]?s.filter:0;initialScroll=Number(s.y)||0;
+   clipSort=s.clipSort===1?1:0;filter=filters[s.filter]?s.filter:0;initialScroll=Number(s.y)||0;
   }catch{}
  }
  const bytes=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>0?(n/1048576).toFixed(1)+' MB':'0 MB';
@@ -106,7 +106,7 @@
  function clip({m,c},i){
   return `<article class="panel group clip">
    <button class="group fill" data-a="clip:${i}">${face(m,c.h,'thumb')}
-    <span class="fill"><b>${esc(c.title)}</b><small>${hero(m,c.h)} · #${m.id}</small></span>
+    <span class="fill"><b>${esc(c.title)}</b><small>${Review.viewLabel(c.v)} · ${hero(m,c.h)}</small><small>#${m.id}</small></span>
     <span class="group gold num">${I('play')}${fmt(c.t)}</span></button>
    ${ico('more','clipmenu:'+i,'片段操作')}</article>`;
  }
@@ -117,13 +117,22 @@
    (sort===1?(b.last?.updatedAt||0)-(a.last?.updatedAt||0):sort===2?b.duration-a.duration:0)||
    (b.importedAt||0)-(a.importedAt||0));
   const saved=bookmarks.map((item,i)=>({...item,i})).filter(({m,c})=>allowed(m)&&(m.search.includes(q)||c.title.toLowerCase().includes(q)));
+  if(clipSort)saved.reverse();
   $('clear').hidden=!query;
-  $('tabs').innerHTML=[['全部录像',rows.length],['收藏片段',saved.length]].map(([label,count],i)=>
+  $('banner').hidden=!!(q||filter||tab);
+  const searchLabel=tab?'搜索片段、比赛 ID、英雄或战队':'搜索比赛 ID、英雄或战队';
+  $('search').placeholder=searchLabel;
+  $('search').setAttribute?.('aria-label',searchLabel);
+  $('tabs').innerHTML=[['比赛录像',rows.length],['收藏片段',saved.length]].map(([label,count],i)=>
    `<button data-a="tab:${i}" aria-pressed="${tab===i}">${label}<small>${count}</small></button>`).join('')+
-   `<button class="group sort" data-a="sort">${I(filter?'filter':'swap')}${filter?filters[filter]:tab?'最近收藏':sorts[sort]}</button>`;
+   `<button class="group sort" data-a="sort" aria-label="排序方式，当前${tab?clipSorts[clipSort]:sorts[sort]}">${I('swap')}${tab?clipSorts[clipSort]:sorts[sort]}</button>`;
+  $('categories').innerHTML=filters.map((label,i)=>
+   `<button data-a="filter:${i}" aria-pressed="${filter===i}">${label}</button>`).join('');
   let html=tab?saved.map(o=>clip(o,o.i)).join(''):rows.map(record).join('');
   if(!html){
-   const body=q||filter?'没有找到匹配的'+(tab?'片段':'录像')+btn('清除筛选','reset','','wide'):
+   const body=filter===1&&!q&&!tab&&!matches.some(m=>m.mine>=0)
+    ?'还没有识别到你的比赛。可设置 Steam ID，或在比赛菜单中选择「我玩的英雄」。'+btn('设置 Steam ID','settings','settings','wide')
+    :q||filter?'没有找到匹配的'+(tab?'片段':'录像')+btn('清除筛选','reset','','wide'):
     tab?'复盘时点收藏图标，保存当前时刻和观看视角。':'添加一场录像，开始复盘。';
    html='<p class="empty">'+body+'</p>';
   }
@@ -148,7 +157,7 @@
  function menu(m){
   const k=m.key;
   let html=`<p class="footnote">${m.category} · ${result(m)} · ${fmt(m.duration)}${m.builtin?'':' · '+bytes(m.bytes)}</p>`;
-  html+=row('report','赛后战报','总览、计分板、图表与事件','report:'+k);
+  html+=row('report','赛后战报','总览、计分板、图表、明细与事件','report:'+k);
   if(m.last)html+=row('history','继续复盘',fmt(m.last.t)+' · '+hero(m,m.last.h),'resume:'+k);
   html+=row('start','从头复盘','00:00','start:'+k);
   if(!m.builtin){
@@ -167,8 +176,7 @@
   show('我玩的英雄',choices+btn('清除手动标记，按账号识别','mark:'+m.key+':-1','','wide'));
  }
  function options(){
-  const choices=(title,labels,n,cmd)=>`<h3>${title}</h3>${Review.seg(labels,n,cmd)}`;
-  show('筛选和排序',choices('比赛类型',filters,filter,'filter')+(tab?'':choices('排序方式',sorts,sort,'order')));
+  show('排序方式',Review.seg(tab?clipSorts:sorts,tab?clipSort:sort,'order'));
  }
  function play(m,p){remember();Review.play(m,{...p,from:'library'})}
  function action(a){
@@ -185,7 +193,7 @@
     return D[{local:'importOriginalReplay',json:'importReplay',download:'downloadReplay',export:'exportOriginalReplay'}[cmd]]();
    case 'sort':return options();
    case 'filter':filter=Number(k);break;
-   case 'order':sort=Number(k);break;
+   case 'order':if(tab)clipSort=Number(k);else sort=Number(k);break;
    case 'tab':tab=Number(k);break;
    case 'reset':filter=0; // continue with clearing the search
    case 'clear':query='';$('search').value='';break;
@@ -196,7 +204,7 @@
    case 'start':return play(m,{t:0});
    case 'resume':return play(m,m.last||{t:0});
    case 'clip':return play(bookmarks[k].m,bookmarks[k].c);
-   case 'clipmenu':return show('收藏片段',row('play','回看 '+fmt(bookmarks[k].c.t),esc(bookmarks[k].c.title),'clip:'+k)+
+   case 'clipmenu':return show('收藏片段',row('play','回看 '+fmt(bookmarks[k].c.t),Review.viewLabel(bookmarks[k].c.v)+' · '+esc(bookmarks[k].c.title),'clip:'+k)+
     row('report','赛后战报','比赛 #'+bookmarks[k].m.id,'report:'+bookmarks[k].m.key)+row('trash','取消收藏','','remove:'+k,'dire'));
    case 'remove':Review.toggleClip(bookmarks[k].m,bookmarks[k].c);closeSheet();refresh();toast('已取消收藏');return;
    case 'reparse':
@@ -220,7 +228,8 @@
    <h1 class="group">${logo}录像库</h1><div class="group">${btn('设置','settings','settings','settings')}${btn('添加录像','add','plus','primary add')}</div></header>
    <div id="banner"></div><div id="controls"><div class="find">${I('search')}
    <input id="search" placeholder="搜索比赛 ID、英雄或战队" aria-label="搜索比赛 ID、英雄或战队" type="text" enterkeyhint="search">
-   ${ico('close','clear','清空搜索').replace('<button','<button id="clear" hidden')}</div><div id="tabs"></div></div>
+   ${ico('close','clear','清空搜索').replace('<button','<button id="clear" hidden')}</div><div id="tabs"></div>
+   <div id="categories" role="group" aria-label="比赛类型"></div></div>
    <div id="records"><p class="empty" role="status">正在读取录像…</p></div><p id="storage"></p></div>`;
   $('search').value=query;
   $('search').addEventListener('input',e=>{query=e.target.value;render();topOfList()});

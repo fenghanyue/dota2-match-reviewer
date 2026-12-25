@@ -91,7 +91,7 @@ async function test() {
     el('search').emit('input',{target:el('search')});
   };
   function click(action) {
-    const visible = el('mask').hidden ? ['page','banner','tabs','records'] : ['sheet'];
+    const visible = el('mask').hidden ? ['page','banner','tabs','categories','records'] : ['sheet'];
     assert.ok(visible.some(id => content(id).includes('data-a="'+action+'"')), 'missing action: '+action);
     const button = {
       dataset:{a:action},
@@ -115,6 +115,11 @@ async function test() {
   assert.doesNotMatch(content('sheet'),/data-a="delete:/);
   click('close');
 
+  assert.match(content('categories'),/全部[\s\S]*我的比赛[\s\S]*赛事录像/);
+  click('filter:1');
+  assert.equal(el('banner').hidden,true);
+  assert.match(records(),/设置 Steam ID/);
+  click('filter:0');
   click('settings');
   el('steam').value = 'abc';
   click('save');
@@ -130,16 +135,23 @@ async function test() {
     assert.deepEqual(ids(),[mine.id],term);
   }
   search('team.b');
+  assert.equal(el('banner').hidden,true);
   assert.deepEqual(ids(),[pro.id]);
   search('不存在的战队');
   assert.match(records(),/没有找到/);
   click('reset');
-  click('sort'); click('filter:1');
+  assert.equal(el('banner').hidden,false);
+  click('filter:1');
+  assert.match(content('categories'),/filter:1" aria-pressed="true"/);
+  assert.equal(el('banner').hidden,true);
   assert.deepEqual(ids(),[mine.id]);
-  click('sort'); click('filter:2');
+  click('filter:2');
   assert.deepEqual(ids(),[pro.id,league.id]);
   assert.equal(ctx.reviewBack(),true);
-  click('sort'); click('order:2');
+  assert.equal(el('banner').hidden,false);
+  click('sort');
+  assert.doesNotMatch(content('sheet'),/filter:/);
+  click('order:2');
   assert.equal(ids()[0],pro.id);
   click('menu:'+watch.id); click('identify:'+watch.id); click('mark:'+watch.id+':1');
   assert.equal(review.me(watch),1);
@@ -152,9 +164,14 @@ async function test() {
   ctx.emit('pageshow',{persisted:true});
   assert.match(content('banner'),/上次复盘[\s\S]*04:30/);
   click('tab:1');
+  assert.equal(el('banner').hidden,true);
+  assert.match(records(),/全图视角/);
+  const sorted=Array.from(records().matchAll(/data-a="clip:(\d+)"/g),m=>m[1]);
+  click('sort'); click('order:1');
+  assert.deepEqual(Array.from(records().matchAll(/data-a="clip:(\d+)"/g),m=>m[1]),sorted.reverse());
   search('河道');
   assert.doesNotMatch(records(),/示例片段/);
-  assert.match(records(),/河道团战/);
+  assert.match(records(),/河道团战[\s\S]*夜魇视角/);
   click(records().match(/data-a="(clip:\d+)"/)[1]);
   const url = new URL(location.href,'https://dota-replay.local/');
   assert.equal(url.pathname,'/replay.html');
@@ -162,6 +179,7 @@ async function test() {
     assert.equal(url.searchParams.get(key),value,key);
   }
   click('clear'); click('tab:0');
+  assert.equal(ids()[0],pro.id,'clip sorting does not affect the match list');
   const confirm = () => {
     click('menu:'+watch.id); click('delete:'+watch.id);
     assert.match(content('sheet'),/复盘进度和收藏片段/);

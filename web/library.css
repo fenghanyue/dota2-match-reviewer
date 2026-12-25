@@ -43,6 +43,9 @@
 #tabs [aria-pressed=true] small{color:var(--gold)}
 #tabs [aria-pressed=true]:after{content:'';height:3px;background:var(--gold);border-radius:2px;position:absolute;bottom:-1px;left:0;right:0}
 #tabs .sort{margin-left:auto;font-size:13px;gap:5px}
+#categories{display:flex;gap:6px;padding:9px 0 1px}
+#categories button{flex:1;font-size:13px;min-height:36px;border-radius:7px;background:#18212d;color:#b7c4d3;text-align:center;border:1px solid transparent}
+#categories [aria-pressed=true]{color:var(--gold);background:#352d25;border-color:#f2c58647;font-weight:650}
 #records{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding-top:12px}
 .record{position:relative;padding:0 12px}
 .mainlink{display:block;width:100%}.line{height:41px;gap:6px}
@@ -66,10 +69,10 @@
 .continue:after{content:'';position:absolute;right:12px;height:41px;width:100px}
 .clip{padding:11px 4px 11px 11px;gap:3px}.clip .fill{gap:10px}
 .thumb{width:59px;height:43px;border-radius:6px}.clip small,.clip b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.clip small{margin-top:3px}.clip .num{gap:3px;font-size:13px}
+.clip small{margin-top:2px}.clip small:last-child{font:11px Arial;color:var(--mut)}.clip .num{gap:3px;font-size:13px}
 .empty,#storage{font-size:13px;text-align:center;color:var(--dim);padding:26px 8px}
 #storage{color:var(--mut);padding:18px 0 2px;font-size:12px}
-#sheet h3{font-size:14px;color:var(--dim);margin:18px 0 9px}
+#sheet .seg button{height:42px}
 .picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 5px;margin:8px 0 16px}
 .picks button{text-align:center;border-radius:5px;padding:3px;display:flex;align-items:center;flex-direction:column}
 .picks .face{width:100%;height:36px;margin-bottom:4px}
@@ -84,5 +87,5 @@
 @media(max-width:330px){
  .add{padding:0 8px}.titleRow .settings .ic,.line .clock .ic,.badge .ic{display:none}
  .line .group{font-size:12px}.line .score{font-size:18px}.personal h2{font-size:18px}
- .line .group .crest{width:14px}#tabs{gap:10px}.record>.ico{right:-3px}
+ .line .group .crest{width:14px}#tabs{gap:10px}.record>.ico{right:0}.line>:last-child{padding-right:32px}
 }

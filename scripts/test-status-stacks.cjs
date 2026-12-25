@@ -2,9 +2,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../web/replay.js'),'utf8');
 const fixture=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):null;
+const effect=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/data.js'),'utf8')+'\nReplay.effect',
+ {URLSearchParams,location:{search:''}});
 const mock={get:()=>new Promise(()=>{}),key:s=>s??'',name:s=>s,item:s=>s,spell:s=>s==='juggernaut_bladeform'?'剑心犹在':s==='faceless_void_time_dilation'?'时间膨胀':s,
  asset:(type,id)=>id==='tidehunter_leviathans_catch'?'assets/catalog/spell-tidehunter_leviathans_catch.webp':null,
- img:(type,id)=>'<img src="assets/catalog/spell-'+id+'.webp">',effect:{},esc:s=>s,visible:()=>false};
+ img:(type,id)=>'<img src="assets/catalog/spell-'+id+'.webp">',effect,esc:s=>s,visible:()=>false};
 function load(replay){
  const c=vm.createContext({Replay:mock,fixture:replay});
  vm.runInContext(src+'\ndata=fixture;frames=[];events=fixture.events;packState();',c);

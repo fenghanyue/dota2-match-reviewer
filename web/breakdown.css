@@ -1,0 +1,55 @@
+/* The same comparison rows appear in the report and in the death recap. */
+.bdSelect{gap:12px;margin:8px 0}
+.bdSelect button,.bdClear{min-width:0;min-height:40px;color:var(--gold);font-weight:600}
+.bdSelect .face{width:42px;height:29px}
+.bdSelect .ic,.bdClear .ic{width:15px;height:15px}
+.bdSelect button:last-child{flex:none;font-weight:500;color:var(--dim);font-size:13px;gap:5px}
+.bdName{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bdTotal{display:flex;align-items:baseline;gap:8px;padding:12px 0 0;font-size:13px}
+.bdTotal b{font-size:22px;color:var(--gold)}
+.bdTotal small{margin-left:auto}
+.bdNote{color:var(--dim);font-size:12px;line-height:1.55;margin:8px 0 12px}
+.bdHeading{gap:6px;min-height:25px}
+.bdHeading h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bdHeading small,.bdClear{flex:none;font-size:12px}
+.bdClear{min-height:32px;margin:-4px 0;gap:3px}
+.bdPanel{--team:var(--gold)}
+.bdRow,.bdTime,.bdPart{width:100%;min-width:0;display:flex;align-items:center;gap:9px;
+  padding:7px 10px;min-height:45px;font-size:13px;border-bottom:1px solid var(--border)}
+.bdRow:last-child,.bdTime:last-child,.bdPart:last-child{border-bottom:0}
+.bdRow[aria-pressed=true],.bdPanel details[open]{background:#f2c58610;box-shadow:inset 3px 0 var(--gold)}
+.bdRow>.ic,.bdTime>.ic{width:15px;height:15px;color:var(--dim)}
+.bdRow[aria-pressed=true]>.ic,.bdTime>.ic:last-child{color:var(--gold)}
+.bdRow .face,.bdTime .face{width:35px;height:25px}
+.bdIcon{width:28px;height:28px;border-radius:4px;flex:none}
+.bdSymbol{display:grid;place-items:center;background:#303e4f;color:var(--dim)}
+.bdSymbol .ic{width:17px;height:17px}
+.bdRow small{min-width:42px;text-align:right}
+.bdMetric{flex:1;min-width:0}
+.bdMetric .bdName{display:block}
+.bdTrack,.bdTrack span{display:block;border-radius:2px;height:3px}
+.bdTrack{margin-top:4px;background:#ffffff10}
+.bdTrack span{background:var(--team)}
+.bdPanel summary{cursor:pointer;list-style:none}
+.bdPanel summary::-webkit-details-marker{display:none}
+.bdPanel details[open] summary>.ic{transform:rotate(180deg)}
+.bdPart{padding:5px 34px 5px 22px;min-height:35px;color:#d7dee7;font-size:12px}
+.bdPart .bdIcon{width:20px;height:20px}
+.bdKiller{gap:10px}
+.bdKiller>div{min-width:0;overflow-wrap:anywhere}
+.bdKiller small,.bdTime .bdName small{display:block}
+.bdKiller .btn{flex:none;padding:0 11px;font-size:13px}
+.bdTime time{color:var(--gold);flex:none;white-space:nowrap}
+.bdTime .bdName small{margin-bottom:2px}
+#sheet .bdTime{padding-inline:0}
+#sheet .bdTime .bdName{white-space:normal;overflow-wrap:anywhere}
+.bdTimes .btn{padding:0 4px;min-width:0;font-size:13px}
+.bdPages{margin-bottom:9px}
+.bdPages .btn{font-size:13px}
+@media(max-width:359px){
+  .bdRow,.bdTime{gap:6px;padding-inline:7px}
+  .bdSelect .face,.bdRow .face,.bdTime .face{width:29px;height:22px}
+  .bdSelect button:last-child,.bdTimes .btn,.bdKiller .btn{font-size:12px}
+  .bdKiller small{font-size:11px}
+  .bdHeading h3{font-size:14px}
+}

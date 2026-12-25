@@ -43,7 +43,45 @@ const Replay=(()=>{
  const hNames={npc_dota_roshan:'肉山',windrunner:'风行者',zuus:'宙斯',dragon_knight:'龙骑士',techies:'炸弹人',enchantress:'魅惑魔女',spectre:'幽鬼',sniper:'狙击手',slardar:'斯拉达',crystal_maiden:'水晶室女',nyx_assassin:'司夜刺客',legion_commander:'军团指挥官',invoker:'祈求者',juggernaut:'剑圣',rubick:'拉比克',nevermore:'影魔',magnataur:'马格纳斯',abaddon:'亚巴顿',drow_ranger:'卓尔游侠',ringmaster:'百戏大王',shadow_demon:'暗影恶魔',lich:'巫妖',lion:'莱恩',skywrath_mage:'天怒法师',sven:'斯温',axe:'斧王',tiny:'小小',viper:'冥界亚龙',tusk:'巨牙海民',earthshaker:'撼地者',storm_spirit:'风暴之灵',queenofpain:'痛苦女王',pudge:'帕吉',shadow_shaman:'暗影萨满',ember_spirit:'灰烬之灵',faceless_void:'虚空假面',phantom_assassin:'幻影刺客'};
  const itemNames={wraith_band:'怨灵系带',magic_wand:'魔棒',boots:'速度之靴',tango:'树之祭祀',blink:'闪烁匕首',black_king_bar:'黑皇杖',power_treads:'动力鞋',bottle:'魔瓶',circlet:'头环',branches:'铁树枝干',slippers:'敏捷便鞋',quelling_blade:'补刀斧',ward_observer:'侦察守卫'};
  const spellNames={windrunner_shackleshot:'束缚击',windrunner_powershot:'强力击',windrunner_windrun:'风行',windrunner_focusfire:'集中火力',legion_commander_overwhelming_odds:'压倒性优势',legion_commander_press_the_attack:'强攻',legion_commander_duel:'决斗',zuus_lightning_bolt:'雷击',zuus_arc_lightning:'弧形闪电'};
- const effect={modifier_legion_commander_intimidate_slow:['减速','legion_commander_overwhelming_odds'],modifier_windrunner_windrun:['风行','windrunner_windrun'],modifier_stunned:['眩晕',null],modifier_silence:['沉默',null],modifier_item_black_king_bar_immune:['减益免疫','item_black_king_bar'],modifier_item_dustofappearance:['显影','item_dust'],modifier_windrunner_shackle_shot:['束缚','windrunner_shackleshot'],modifier_legion_commander_duel:['决斗','legion_commander_duel']};
+ // Shared by death recaps and the replay status panel. Each entry
+ // contains the label, source, benefit flag and optional stack refresh.
+ const effect={
+  modifier_legion_commander_intimidate_slow:['减速','legion_commander_overwhelming_odds'],
+  modifier_windrunner_windrun:['风行','windrunner_windrun'],
+  modifier_stunned:['眩晕',null,false],
+  modifier_silence:['沉默',null,false],
+  modifier_item_black_king_bar_immune:['减益免疫','item_black_king_bar',true],
+  modifier_item_dustofappearance:['显影','item_dust',false],
+  modifier_windrunner_shackle_shot:['束缚','windrunner_shackleshot'],
+  modifier_legion_commander_duel:['决斗','legion_commander_duel',false],
+  modifier_juggernaut_bladeform_linger:['剑心犹在（残留）','juggernaut_bladeform',true],
+  modifier_faceless_void_time_dilation_slow:['时间膨胀','faceless_void_time_dilation',false],
+  modifier_bashed:['击晕',null,false],
+  modifier_rooted:['定身',null,false],
+  modifier_tower_aura_bonus:['防御塔光环',null,true],
+  modifier_fountain_aura_buff:['泉水光环',null,true],
+  modifier_item_ring_of_basilius_effect:['王者之戒光环','item_ring_of_basilius',true],
+  modifier_item_headdress_aura:['恢复头巾光环','item_headdress',true],
+  modifier_smoke_of_deceit:['诡计之雾','item_smoke_of_deceit',true],
+  modifier_item_phase_boots_active:['相位移动','item_phase_boots',true],
+  modifier_doom_bringer_scorched_earth_effect:['焦土','doom_bringer_scorched_earth',true],
+  modifier_item_soul_ring_buff:['灵魂之戒','item_soul_ring',true],
+  modifier_tango_heal:['树之祭祀','item_tango',true],
+  modifier_rune_haste:['急速神符',null,true],
+  modifier_rune_regen:['恢复神符',null,true],
+  modifier_windrunner_tailwind_counter:['顺风',null,true],
+  modifier_legion_commander_press_the_attack:['强攻','legion_commander_press_the_attack',true],
+  modifier_legion_commander_overwhelming_odds:['压倒性优势','legion_commander_overwhelming_odds',true],
+  modifier_shadow_demon_shadow_poison:['暗影剧毒','shadow_demon_shadow_poison',false,true],
+  modifier_shadow_demon_purge_slow:['邪恶净化','shadow_demon_demonic_purge',false],
+  modifier_techies_land_mine_burn:['感应地雷','techies_land_mines',false],
+  modifier_invoker_ice_wall_slow_debuff:['寒冰之墙','invoker_ice_wall',false],
+  modifier_sniper_shrapnel_slow:['榴霰弹','sniper_shrapnel',false],
+  modifier_sniper_headshot_slow:['爆头','sniper_headshot',false],
+  modifier_faceless_void_chronosphere_freeze:['时间结界','faceless_void_chronosphere',false],
+  modifier_axe_berserkers_call:['狂战士之吼','axe_berserkers_call',false],
+  modifier_doom_bringer_doom:['末日','doom_bringer_doom',false],
+ };
  // Exact replay modifier IDs observed in the three verified 7.42 samples.
  // Pair gameplay effects with their actual official ability/item artwork.
  // Never synthesize a source from a generic modifier prefix, which also
@@ -209,7 +247,7 @@ const Replay=(()=>{
  ])for(const [modifier,source,display] of rows)effect['modifier_'+modifier]=[display??null,source,beneficial];
  // These effect names do not identify a particular skill or item.
  for(const [modifier,label,beneficial] of [
-  ['teleporting','传送引导',true],['rooted','缠绕',false],['invisible','隐身',true],['knockback','击退',false],
+  ['teleporting','传送引导',true],['invisible','隐身',true],['knockback','击退',false],
   ['break','破坏',false],['eul_cyclone','旋风',null],['ghost_state','虚无',null],
   ['rune_arcane','奥术神符',true],['rune_invis','隐身神符',true],['rune_shield','护盾神符',true],['rune_doubledamage','强力神符',true],
  ])effect['modifier_'+modifier]=[label,null,beneficial];

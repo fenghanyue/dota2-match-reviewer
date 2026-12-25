@@ -8,7 +8,7 @@ let pos=Replay.schematicPosition;
 const review=typeof Review==='undefined'?null:Review, icon=(k,fill)=>review?.I(k,fill)??'';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 let zoom=1,panX=0,panY=0,follow=true,localRange=null;
-let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,windowAt=null;
+let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,opponent=-1,windowAt=null;
 let clips=[],from='report',nearbyRows=[];
 const isTower=e=>e[2]==='tower'||e[2]==='tower_death';
 const heroIndex=k=>slots.get(key(k))??-1;
@@ -21,42 +21,6 @@ const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
 const stackOnly=new Map([
  ['modifier_juggernaut_bladeform',['剑心犹在','juggernaut_bladeform','juggernaut']],
  ['modifier_tidehunter_leviathans_catch_counter',['利维坦的渔获','tidehunter_leviathans_catch','tidehunter']],
-]);
-const scopedStackEffects=new Map([
- ['modifier_juggernaut_bladeform_linger',['剑心犹在（残留）','juggernaut_bladeform',true]],
- ['modifier_faceless_void_time_dilation_slow',['时间膨胀','faceless_void_time_dilation',false]],
- // Exact modifier identities checked against the fixture, not prefix guesses.
- ['modifier_stunned',['眩晕',null,false]],
- ['modifier_silence',['沉默',null,false]],
- ['modifier_bashed',['击晕',null,false]],
- ['modifier_rooted',['定身',null,false]],
- ['modifier_tower_aura_bonus',['防御塔光环',null,true]],
- ['modifier_fountain_aura_buff',['泉水光环',null,true]],
- ['modifier_item_black_king_bar_immune',['减益免疫','item_black_king_bar',true]],
- ['modifier_item_dustofappearance',['显影','item_dust',false]],
- ['modifier_item_ring_of_basilius_effect',['王者之戒光环','item_ring_of_basilius',true]],
- ['modifier_item_headdress_aura',['恢复头巾光环','item_headdress',true]],
- ['modifier_smoke_of_deceit',['诡计之雾','item_smoke_of_deceit',true]],
- ['modifier_item_phase_boots_active',['相位移动','item_phase_boots',true]],
- ['modifier_doom_bringer_scorched_earth_effect',['焦土','doom_bringer_scorched_earth',true]],
- ['modifier_item_soul_ring_buff',['灵魂之戒','item_soul_ring',true]],
- ['modifier_tango_heal',['树之祭祀','item_tango',true]],
- ['modifier_rune_haste',['急速神符',null,true]],
- ['modifier_rune_regen',['恢复神符',null,true]],
- ['modifier_windrunner_tailwind_counter',['顺风',null,true]],
- ['modifier_legion_commander_press_the_attack',['强攻','legion_commander_press_the_attack',true]],
- ['modifier_legion_commander_overwhelming_odds',['压倒性优势','legion_commander_overwhelming_odds',true]],
- ['modifier_legion_commander_duel',['决斗','legion_commander_duel',false]],
- ['modifier_shadow_demon_shadow_poison',['暗影剧毒','shadow_demon_shadow_poison',false,true]],
- ['modifier_shadow_demon_purge_slow',['邪恶净化','shadow_demon_demonic_purge',false]],
- ['modifier_techies_land_mine_burn',['感应地雷','techies_land_mines',false]],
- ['modifier_invoker_ice_wall_slow_debuff',['寒冰之墙','invoker_ice_wall',false]],
- ['modifier_sniper_shrapnel_slow',['榴霰弹','sniper_shrapnel',false]],
- ['modifier_sniper_headshot_slow',['爆头','sniper_headshot',false]],
- ['modifier_faceless_void_chronosphere_freeze',['时间结界','faceless_void_chronosphere',false]],
- ['modifier_axe_berserkers_call',['狂战士之吼','axe_berserkers_call',false]],
- ['modifier_doom_bringer_doom',['末日','doom_bringer_doom',false]],
-
 ]);
 // These auras report a small refresh/linger value on application. If the
 // exact application has a recorded removal, that pair supplies its full interval.
@@ -123,7 +87,7 @@ function packState(){
     const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
     if(normal){normal.end=e[1];active.delete(id)}
    }
-   const info=scopedStackEffects.get(e[5])||(Object.hasOwn(effect,e[5])?effect[e[5]]:null);
+   const info=Object.hasOwn(effect,e[5])?effect[e[5]]:null;
    const sk=info?.[1]||e[9]||null;
    // An explicit classification is enough to show a generic status icon;
    // effects with neither classification nor a validated mapping stay hidden.
@@ -235,7 +199,7 @@ function meters(h,m,a,b,dead){
  const bar=(label,v,d)=>'<div class="meter" aria-label="'+label+'"><b style="width:'+(d>0?clamp((v??0)/d*100,0,100):0)+'%"></b><span>'+integer(v)+' / '+integer(d)+'</span></div>';
  return '<div class="meters">'+(dead?'<strong class="deadBadge">'+dead+'</strong>':bar('生命',h,m))+bar('魔法',a,b)+'</div>';
 }
-function icons(values,group){
+function icons(values,group,showCooldown=true){
  if(group==='spell'&&Array.isArray(values)&&values.length===0)return '';
  if(!Array.isArray(values))
   return '<div class="slots"><span class="slot unknown-slot">'+emptyArt(group,'',true)+'</span><span class="lbl">状态未知</span></div>';
@@ -243,6 +207,7 @@ function icons(values,group){
  if(!shown.length)return '<div class="slots"><span class="lbl">无装备</span></div>';
  return '<div class="slots">'+shown.map(v=>{
  let [k,l,cd]=Array.isArray(v)?v:[v,null,null]; if(!k)return '<span class="slot empty" role="img" aria-label="空栏位"></span>';
+ if(!showCooldown)cd=null;
  let label=group==='item'?item(k):spell(k);
  let desc=label+(valid(l)?' · '+l+' 级':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
  return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
@@ -327,15 +292,15 @@ function details(row){
  if(missing||!shown)body+='<p class="lastKnown">'+(!missing?'暂无该英雄的状态记录':hist)+(dead?' · '+dead:'')+'</p>';
  else body+=meters(shown[2],shown[3],shown[4],shown[5],dead);
  if(!shown)return body;
- // Equipment cooldowns are privileged to the owning team and full-map view.
+ // An enemy in vision still has private skill and equipment cooldowns.
  const cooldowns=new Map();
  if(own&&Array.isArray(shown[21]))for(const pair of shown[21]){
   const [slot,tenths]=Array.isArray(pair)?pair:[];
   if(Number.isInteger(slot)&&Number.isInteger(tenths)&&tenths>0&&tenths<=36000)cooldowns.set(slot,tenths/10);
  }
  const equip=(slots,offset)=>Array.isArray(slots)?slots.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
- body+='<div class="slotrow skills">'+(missing?'<small>此视角下看不到实时技能和状态</small>':'<small>技能</small>'+(icons(cooldownSlots(shown[9]),'spell')||'<small>暂无</small>'))+'</div>';
- body+='<div class="slotrow gear"><small>装备</small>'+icons(equip(shown[8]?.slice(0,6),0),'item')+
+ body+='<div class="slotrow skills">'+(missing?'<small>此视角下看不到实时技能和状态</small>':'<small>技能</small>'+(icons(cooldownSlots(shown[9]),'spell',own)||'<small>暂无</small>'))+'</div>';
+ body+='<div class="slotrow gear"><small>装备</small>'+icons(equip(shown[8]?.slice(0,6),0),'item',own)+
      (own?teleportSlot(shown[20],cooldowns.get(15)):'')+neutralIcons(shown[19],true,[cooldowns.get(16),cooldowns.get(17)])+'</div>';
  // A visible enemy unit does not establish visibility of its backpack.
  const backpack=own&&Array.isArray(shown[8])?equip(shown[8].slice(6,9),6).filter(Boolean):[];
@@ -482,43 +447,55 @@ function restoreContext(state){
  view=['all','rad','dire'].includes(state.v)?state.v:'all';
  from=state.from==='library'?'library':'report';
  filter=state.filter||'all';focus=hasHero(state.focus)?state.focus:-1;
+ opponent=hasHero(state.opponent)?state.opponent:-1;
  windowAt=valid(state.windowAt)?state.windowAt:null;
  highlights=review.filterEvents(data,{filter:'all',focus:-1,windowAt:null});
- playlist=review.filterEvents(data,{filter,focus,windowAt});
+ playlist=review.filterEvents(data,{filter,focus,opponent,windowAt});
  const match=e=>state.eventId?e.eventId===state.eventId:valid(state.tick)&&e[0]===state.tick;
  anchor=playlist.find(match)??null;
  if(!anchor&&highlights.some(match)){
-  filter='all';focus=-1;windowAt=null;playlist=highlights;anchor=playlist.find(match);
+  filter='all';focus=opponent=-1;windowAt=null;playlist=highlights;anchor=playlist.find(match);
  }
 }
+// The report has full information. Preserve its gear selection across
+// view changes without revealing enemy inventory timestamps in a side view.
+const allowedAnchor=e=>e&&(e[2]!=='gear'||view==='all'||teamside(teamOf(e.target))===view);
+const visiblePlaylist=()=>filter==='gear'&&view!=='all'?playlist.filter(allowedAnchor):playlist;
 function syncAnchor(){
- const index=playlist.indexOf(anchor);
+ const list=visiblePlaylist(),index=list.indexOf(anchor);
  let text='附近事件';
- if(anchor){
-  const death=focus>=0&&heroIndex(anchor[4])===focus;
-  text=(isTower(anchor)?'重看推塔':anchor.aegis?'重看破盾':death?'重看阵亡':filter==='kill'?'重看击杀':'重看这波')+'<time>'+fmt(anchor[1])+'</time>';
+ if(index>=0){
+  const death=focus>=0&&anchor.target===focus;
+  const title=anchor[2]==='buyback'?'重看买活':anchor[2]==='gear'?'重看出装':isTower(anchor)?'重看推塔':
+   anchor.aegis?'重看破盾':death?'重看阵亡':filter==='kill'?'重看击杀':'重看这波';
+  text=title+'<time>'+fmt(anchor[1])+'</time>';
  }
- setMarkup('#jump',icon(anchor?'history':'list')+text);
- setMarkup('#skip',index<0?'':'<button data-a="jump:-1" aria-label="上一条事件" '+(index===0?'disabled':'')+'>'+icon('back')+'</button><span class="num">'+(index+1)+'/'+playlist.length+'</span><button data-a="jump:1" aria-label="下一条事件" '+(index+1===playlist.length?'disabled':'')+'>'+icon('next')+'</button>');
+ setMarkup('#jump',icon(index>=0?'history':'list')+text);
+ setMarkup('#skip',index<0?'':'<button data-a="jump:-1" aria-label="上一条事件" '+(index===0?'disabled':'')+'>'+icon('back')+'</button><span class="num">'+(index+1)+'/'+list.length+'</span><button data-a="jump:1" aria-label="下一条事件" '+(index+1===list.length?'disabled':'')+'>'+icon('next')+'</button>');
 }
 function jumpEvent(step){
- const target=playlist[playlist.indexOf(anchor)+step];
- if(!anchor||!target)return;
+ const list=visiblePlaylist(),index=list.indexOf(anchor),target=list[index+step];
+ if(index<0||!target)return;
  stop();
  anchor=target;
- const victim=heroIndex(target[4]),sourceIndex=target.credit>=0?target.credit:heroIndex(target[3]);
- who=focus>=0?focus:victim>=0?victim:sourceIndex>=0?sourceIndex:who;
+ // Rewatch keeps even a manually selected hero. Moving to a different
+ // event follows the list's focus, or the participant in an open list.
+ if(step!==0){
+  const participant=filter==='kill'?target.credit:target.target>=0?target.target:target.actor;
+  who=focus>=0?focus:participant>=0?participant:who;
+ }
  follow=true;
  syncAnchor();syncRange();
- seek(Math.max(0,target[1]-(isTower(target)?0:10)));
+ seek(Math.max(0,target[1]-(target[2]==='death'?10:0)));
  persistResume(true);
 }
 function visibleNearby(e){
  if(Math.abs(e[1]-seekTime)>12)return false;
  const side=view==='rad'?1:2;
- return view==='all'||isTower(e)||e[2]==='death'||!!((e[10]&(side<<2))&&(e[10]&side));
+ return view==='all'||isTower(e)||e[2]==='death'||e[2]==='buyback'||!!((e[10]&(side<<2))&&(e[10]&side));
 }
 function eventTitle(e){
+ if(e[2]==='buyback')return name(e[4])+' 买活';
  if(isTower(e)){
   const match=/^npc_dota_(goodguys|badguys)_tower([1-4])(?:_(top|mid|bot))?$/.exec(e[4]);
   if(!match)return '防御塔被摧毁';
@@ -534,7 +511,7 @@ function eventTitle(e){
 }
 function nearby(){
  stop();
- // Combine exactly the same public deaths/towers as the report with only
+ // Combine public deaths, towers and buybacks with only
  // casts confirmed visible to the currently selected side.
  nearbyRows=highlights.filter(visibleNearby).concat(feed.filter(e=>(e[2]==='ability'||e[2]==='item')&&visibleNearby(e))).sort((a,b)=>a[1]-b[1]);
  const rows=nearbyRows.map((e,i)=>{
@@ -557,10 +534,10 @@ function nearby(){
 function goNearby(i){
  const e=nearbyRows[i];
  if(!e||!visibleNearby(e))return;
- if(e[2]==='death'||isTower(e)){
+ if(e[2]==='death'||e[2]==='buyback'||isTower(e)){
   const inList=playlist.find(item=>item.eventId===e.eventId);
   if(!inList){
-   playlist=highlights;focus=-1;filter='all';windowAt=null;
+   playlist=highlights;focus=opponent=-1;filter='all';windowAt=null;
   }
   anchor=inList||e;
   syncAnchor();
@@ -584,8 +561,9 @@ function syncRange(){
  toggle.classList.toggle('on',!!localRange);toggle.setAttribute?.('aria-pressed',!!localRange);
  setText('#timeline',localRange?fmt(lo)+' – '+fmt(hi):'全场 '+fmt(hi));
 }
+const bookmarked=()=>clips.some(c=>review.sameClip(c,{h:who,v:view,t:seekTime}));
 function syncBookmark(){
- const saved=clips.some(c=>c.h===who&&Math.abs(c.t-seekTime)<.5);
+ const saved=bookmarked();
  const b=$('#bookmark');
  b.classList.toggle('gold',saved);b.setAttribute?.('aria-pressed',saved);
  b.setAttribute?.('aria-label',saved?'取消收藏':'收藏当前片段');
@@ -593,7 +571,7 @@ function syncBookmark(){
 }
 function bookmark(){
  stop();
- if(clips.some(c=>c.h===who&&Math.abs(c.t-seekTime)<.5)){toggleClip('');return}
+ if(bookmarked()){toggleClip('');return}
  const hero=esc(name(data.heroNames[who]));
  review.show('收藏当前片段','<div class="sheetplayer">'+img('hero',data.heroNames[who],'face')+'<div><strong>'+hero+'</strong><small>'+sideName[view]+'视角 · '+prettyTime(seekTime)+'</small></div></div>'+
   '<input class="field" id="clipName" maxlength="25" value="'+hero+' · '+fmt(seekTime)+'" aria-label="片段标题">'+review.btn('保存到录像库','saveClip','bookmark','primary wide'));
@@ -612,7 +590,7 @@ function persistResume(force=false){
  if(!review||!resumeReady||!valid(seekTime))return;
  const now=Date.now();
  if(!force&&now-resumeLastAt<resumeInterval)return;
- const state={t:seekTime,h:who,v:view,tick:anchor?.[0]??null,eventId:anchor?.eventId??null,filter,focus,windowAt};
+ const state={t:seekTime,h:who,v:view,tick:anchor?.[0]??null,eventId:anchor?.eventId??null,filter,focus,opponent,windowAt};
  const signature=JSON.stringify(state);
  if(signature===lastSaved)return;
  resumeLastAt=now;
@@ -670,30 +648,43 @@ function setView(side){
   b.classList.toggle('on',b.dataset.view===view);
   b.setAttribute('aria-pressed',b.dataset.view===view);
  });
- setZoom(1);render();persistResume(true);
+ setZoom(1);syncAnchor();render();persistResume(true);
 }
 function options(){
  stop();
  const {row}=review;
  review.show('复盘选项',row('report','查看赛后战报','比赛 #'+esc(data.id),'report')+
-  row('list','查看全场事件','击杀、阵亡、推塔、不朽盾','goEvents')+
+  row('list','查看全场事件','击杀、阵亡、买活、推塔、不朽盾和出装','goEvents')+
   row('history','从头复盘','回到 00:00','first')+
   row('info','操作与数据说明','时间轴、地图和阵营视角','help'));
 }
 function help(){
  review.show('复盘操作','<p class="footnote">时间轴短线标出所选英雄参与的击杀与阵亡，颜色对应阵亡方。点 ±15 秒放大当前片段，此时显示双方全部阵亡。逐帧按录像导出的状态步进。</p>'+
   '<p class="footnote">地图头像挤在一起时，引线指向实际位置。放大后可拖动地图，点头像重新跟随英雄。</p>'+
-  '<p class="footnote">阵营视角按单位可见记录显示敌方英雄，敌人消失后只保留上次露头的已知装备与等级。点击状态图标可查看来源和已记录的剩余时间。</p>');
+  '<p class="footnote">阵营视角按单位可见记录显示敌方英雄，敌人消失后只保留上次露头的已知装备与等级。切到全图可查看敌人技能和装备冷却。点击状态图标可查看来源和已记录的剩余时间。</p>');
+}
+function reportLink(eventsTab){
+ const url=Replay.backUrl||'index.html',q=new URLSearchParams();
+ if(eventsTab){
+  q.set('tab','events');
+  q.set('t',seekTime);
+ }
+ // A ten-second lead-in or a same-tick double kill cannot be located from
+ // time alone. After scrubbing far away, open the feed at the playhead.
+ if(anchor&&(!eventsTab||Math.abs(anchor[1]-seekTime)<=12)){
+  q.set('eventId',anchor.eventId);
+  if(eventsTab&&anchor[2]==='gear')q.set('filter','gear');
+ }
+ return q.toString()?url+(url.includes('?')?'&':'?')+q:url;
 }
 function leave(){
  stop();persistResume(true);
- const url=from==='library'?'library.html':Replay.backUrl||'index.html';
+ const url=from==='library'?'library.html':reportLink(false);
  if(review)review.back(url);else location.href=url;
 }
 function gotoReport(eventsTab){
  stop();persistResume(true);
- const url=Replay.backUrl||'index.html';
- location.href=url+(eventsTab?(url.includes('?')?'&':'?')+'tab=events&t='+encodeURIComponent(seekTime):'');
+ location.href=reportLink(eventsTab);
 }
 function handleClick(event){
  const button=event.target.closest('button');
@@ -718,7 +709,7 @@ function handleClick(event){
   case 'report':gotoReport(false);break;
   case 'goEvents':gotoReport(true);break;
   case 'first':
-   anchor=null;filter='all';focus=-1;windowAt=null;playlist=highlights;localRange=null;
+   anchor=null;filter='all';focus=opponent=-1;windowAt=null;playlist=highlights;localRange=null;
    syncAnchor();syncRange();seek(0);persistResume(true);break;
  }
 }
@@ -746,7 +737,7 @@ function bindControls(){
  $('#bookmark').onclick=bookmark;
  $('#more').onclick=options;
  $('#events').onclick=nearby;
- $('#jump').onclick=()=>anchor?jumpEvent(0):nearby();
+ $('#jump').onclick=()=>allowedAnchor(anchor)?jumpEvent(0):nearby();
  if(typeof window!=='undefined')window.addEventListener('pagehide',()=>{stop();persistResume(true)});
  document.addEventListener?.('visibilitychange',()=>{if(document.hidden){stop();persistResume(true)}});
 }

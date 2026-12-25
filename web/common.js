@@ -115,22 +115,32 @@ function me(d){
  return hits.length===1?hits[0]:-1;
 }
 const finite=Number.isFinite;
+const viewLabel=v=>v==='rad'?'天辉视角':v==='dire'?'夜魇视角':'全图视角';
+function preferredView(d){
+ const previous=read(idOf(d)+'position')?.v;
+ if(['rad','dire','all'].includes(previous))return previous;
+ const mine=me(d);
+ if(mine<0)return 'all';
+ const team=d.teams?.[mine]??(mine<5?2:3);
+ return team===3?'dire':team===2?'rad':'all';
+}
 function state(d,o){
  const hero=resolve(d,o.h,o.hero);
  return {
   t:finite(o.t)?Math.max(0,Math.min(o.t,finite(d.duration)?d.duration:Infinity)):0,
   h:hero>=0?hero:Math.max(0,me(d)),
-  v:['rad','dire'].includes(o.v)?o.v:'all',
+  v:['rad','dire','all'].includes(o.v)?o.v:preferredView(d),
   from:o.from==='library'?'library':'report',
   tick:finite(o.tick)?o.tick:null,eventId:typeof o.eventId==='string'?o.eventId:null,
-  filter:['death','kill','tower','shield'].includes(o.filter)?o.filter:'all',
-  focus:resolve(d,o.focus,o.focusHero),windowAt:finite(o.windowAt)?o.windowAt:null
+  filter:['death','kill','tower','shield','buyback','gear'].includes(o.filter)?o.filter:'all',
+  focus:resolve(d,o.focus,o.focusHero),opponent:resolve(d,o.opponent,o.opponentHero),
+  windowAt:finite(o.windowAt)?o.windowAt:null
  };
 }
 function save(d,o){
  const p=state(d,o);
  if(!builtIn(d))globalThis.DotaAndroid?.saveReplayPosition?.(String(d.id),p.t);
- write(idOf(d)+'position',{...p,hero:keyAt(d,p.h),focusHero:keyAt(d,p.focus),updatedAt:Date.now()});
+ write(idOf(d)+'position',{...p,hero:keyAt(d,p.h),focusHero:keyAt(d,p.focus),opponentHero:keyAt(d,p.opponent),updatedAt:Date.now()});
 }
 function progress(d){
  const p=read(idOf(d)+'position');
@@ -145,9 +155,10 @@ function progress(d){
 function clips(d){
  return read(idOf(d)+'clips',[]).map(p=>({...p,...state(d,p)}));
 }
+const sameClip=(clip,{h,v,t})=>clip.h===h&&clip.v===v&&Math.abs(clip.t-t)<.5;
 function toggleClip(d,o){
  const p=state(d,o),list=clips(d);
- const i=list.findIndex(c=>c.h===p.h&&Math.abs(c.t-p.t)<.5);
+ const i=list.findIndex(c=>sameClip(c,p));
  if(i>=0)list.splice(i,1);
  else list.unshift({...p,hero:keyAt(d,p.h),title:String(o.title||Replay.fmt(p.t)).slice(0,100),updatedAt:Date.now()});
  write(idOf(d)+'clips',list);
@@ -160,20 +171,47 @@ function play(d,o={}){
  const p=state(d,o);
  const url=Array.isArray(d.frames)?Replay.url(p.t):builtIn(d)?'replay.html?t='+p.t:Replay.libraryReplayUrl(String(d.id),p.t);
  const q=new URLSearchParams();
- for(const k of ['h','v','from','tick','eventId','filter','focus','windowAt'])if(p[k]!=null)q.set(k,p[k]);
+ for(const k of ['h','v','from','tick','eventId','filter','focus','opponent','windowAt'])if(p[k]!=null)q.set(k,p[k]);
  location.href=url+'&'+q;
 }
 function start(d){
  const q=new URLSearchParams(location.search);
  const n=k=>q.has(k)?Number(q.get(k)):null;
  return state(d,{t:n('t'),h:n('h'),v:q.get('v'),from:q.get('from'),tick:n('tick'),eventId:q.get('eventId'),
-   filter:q.get('filter'),focus:n('focus'),windowAt:n('windowAt')});
+   filter:q.get('filter'),focus:n('focus'),opponent:n('opponent'),windowAt:n('windowAt')});
 }
 
 
 // Keep raw combat logs intact. The combat-log actor may be a summon or
 // the victim, while the scoreboard attributes the kill to another hero.
 const eventCache=new WeakMap();
+// Keep the opening inventory out of the event feed. A first observation in
+// slots 0–5 can be a transfer or a completed recipe, not a shop purchase.
+function inventoryEvents(d,out){
+ const seen=d.heroNames.map(()=>new Set()),isArray=Array.isArray;
+ for(const frame of d.frames||[]){
+  const [tick,t,rows]=frame;
+  if(!finite(tick)||!finite(t)||t<0||t>d.duration)continue;
+  for(let h=0;h<seen.length;h++){
+   const slots=rows?.[h]?.[8];
+   if(!isArray(slots))continue;
+   for(let j=0;j<6&&j<slots.length;j++){
+    const raw=isArray(slots[j])?slots[j][0]:slots[j];
+    if(!raw||typeof raw!=='string'||seen[h].has(raw))continue;
+    const key=raw.replace(/^item_/,'');
+    if(!/^[a-z0-9_]+$/.test(key)||seen[h].has(key))continue;
+    seen[h].add(key);
+    if(t>0&&frame!==d.frames[0])out.push(milestone(d,tick,t,'gear',h,key));
+   }
+  }
+ }
+}
+function milestone(d,tick,t,kind,h,gear){
+ const e=[tick,t,kind,null,d.heroNames[h],gear];
+ e.eventId=[kind,tick,h].join('-')+(gear?'-'+gear:'');
+ e.actor=e.credit=-1;e.target=h;e.aegis=false;
+ return e;
+}
 function events(d){
  if(eventCache.has(d))return eventCache.get(d);
  const names=d.heroNames.map(Replay.key),out=[],scores=new Set(),awards=new Map();
@@ -232,12 +270,29 @@ function events(d){
   }
   out.push(e);
  }
+ // Append only after assigning legacy event IDs. Progress links into older
+ // recordings must still pick the right death, including same-tick kills.
+ const buybacks=new Set();
+ for(const r of d.respawnEvents||[]){
+  if(!Array.isArray(r)||r[4]!=='buyback')continue;
+  const [tick,t,h]=r;
+  if(!slot(d,h)||!finite(tick)||!finite(t)||t<0||t>d.duration)continue;
+  const e=milestone(d,tick,t,'buyback',h,null);
+  if(!buybacks.has(e.eventId))out.push(e);
+  buybacks.add(e.eventId);
+ }
+ inventoryEvents(d,out);
+ out.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
  eventCache.set(d,out);return out;
 }
-function filterEvents(d,{filter='all',focus=-1,windowAt=null}={}){
+function filterEvents(d,{filter='all',focus=-1,opponent=-1,windowAt=null}={}){
  return events(d).filter(e=>{
   if(finite(windowAt)&&Math.abs(e[1]-windowAt)>60)return false;
   const all=focus<0;
+  if(!all&&opponent>=0&&!((e.credit===focus&&e.target===opponent)||
+    (e.credit===opponent&&e.target===focus)))return false;
+  if(filter==='gear'||filter==='buyback')return e[2]===filter&&(all||e.target===focus);
+  if(e[2]==='gear')return false;
   if(filter==='tower')return e[2]==='tower'&&(all||e.actor===focus);
   if(filter==='shield')return e.aegis&&(all||e.target===focus);
   if(filter==='death')return e[2]==='death'&&!e.aegis&&(all||e.target===focus);
@@ -246,5 +301,5 @@ function filterEvents(d,{filter='all',focus=-1,windowAt=null}={}){
  });
 }
 return {I,logo,teamIcon,ico,btn,row,kv,seg,show,closeSheet,toast,onBack,back,account,accounts,setAccounts,
- me,mark,save,progress,clips,toggleClip,forget,play,start,events,filterEvents};
+ me,mark,save,progress,clips,sameClip,viewLabel,toggleClip,forget,play,start,events,filterEvents};
 })();

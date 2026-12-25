@@ -172,3 +172,50 @@
   .evtHead .chip{padding:0 6px}
   .detailsline button{padding:0 9px}
 }
+.myGame,.myGame .fill{min-width:0}
+.myGame{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:10px;background:linear-gradient(100deg,#41352688,#19212b);border:1px solid #e9bd762e;border-radius:9px}
+.myGame .face{width:52px;height:40px}
+.myGame .ic{width:16px;color:var(--dim)}
+.myGame small,.myGame strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.myGame small{margin-top:2px;font-size:11px}
+.myGame strong{color:var(--gold)}
+.teamStats{padding:12px}
+.teamCompare+.teamCompare{margin-top:12px}
+.teamCompare b{flex:1;font-size:13px}
+.teamCompare b:last-child{text-align:right}
+.teamCompare>div+div{height:4px;background:var(--dire);border-radius:4px;margin-top:5px;overflow:hidden}
+.teamCompare i{display:block;height:100%;background:var(--rad);border-right:2px solid var(--panel)}
+.eventLine{display:flex;align-items:center;border-bottom:1px solid var(--border);gap:3px}
+.eventLine .evt{min-width:0;flex:1;border:none}
+.eventLine .evt .fill{flex:1 0 0}
+.eventLine .person{min-width:0;flex-shrink:1}
+.eventLine .vsicon,.eventLine .gold{flex:none}
+.eventLine .analyze{color:var(--gold);font-size:12px;padding:0 6px;min-height:36px;border-radius:6px;background:#e8bf7d12}
+.eventLine .eventGear{width:33px;height:24px;border-radius:3px}
+.evtHead .chipbar{gap:4px}
+.evtHead .chip{padding:0 2px;min-width:0;font-size:12px;min-height:35px}
+.evtHead .sectionhead>.group{overflow:hidden;text-overflow:ellipsis}
+.chartSeries{margin:3px 0 8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px}
+.chartSeries button{font-size:13px;min-height:36px;width:100%;gap:6px;min-width:0}
+.chartSeries i{background:var(--line);width:12px;height:3px;border-radius:3px;flex:none}
+.chartSeries b{color:var(--line);margin-left:auto}
+.chartSeries small{width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.chartSeries .ic{height:16px;width:16px}
+.chartSeries .face{height:21px;width:30px}
+.chartSeries .person{min-width:0}
+.curvePanel .gold.group{font-size:13px;min-height:34px}
+#chartDetail>.chip{margin-bottom:5px}
+#chartDetail .chart-ctrl strong.muted{font-size:12px}
+@media(max-width:405px){
+ .eventLine .evt{gap:4px}
+ .eventLine .evt .person{gap:3px;font-size:12px}
+ .eventLine .evt .face{width:26px;height:22px}
+ .eventLine .evt>.ic{display:none}
+ .eventLine .analyze{padding:0 5px}
+}
+@media(max-width:350px){
+ .myGame{gap:6px;padding:8px}
+ .myGame .face{width:38px;height:30px}
+ .myGame .ic{display:none}
+ .evtHead .chipbar{gap:2px}
+}

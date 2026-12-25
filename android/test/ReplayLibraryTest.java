@@ -122,6 +122,15 @@ public final class ReplayLibraryTest {
                 try{publish(lib,playerFixture(pending,invalid),true,A);throw new AssertionError("accepted invalid player metadata");}
                 catch(IOException expected){}
             }
+            String detail=complete+tournament+",\"purchases\":[[30,1,0,\"blink\"]],\"skillUpgrades\":[[60,2,1,\"hit\",1]],"
+                    +"\"extraDamage\":[[90,3,0,1]],\"support\":[[0,0,0,0,0]],\"killsByOpponent\":[[0,7],[8,0]]";
+            publish(lib,playerFixture(pending,detail),true,null);
+            lib=new ReplayLibrary(dir,prefs());
+            publish(lib,playerFixture(pending,complete+tournament),true,A);
+            String saved=new JSONObject((String)preferences.get("meta:"+A)).getJSONArray("capabilities").toString();
+            for(String field:List.of("purchases","skillUpgrades","extraDamage","support","killsByOpponent"))
+                check(saved.contains(field),"reparse must keep "+field);
+            check(card(lib,A).getDouble("resume")==31,"keep position after stats upgrade");
             check(lib.delete(A),"cleanup player fixture");
         }finally{
             pending.delete();new File(dir,"replay-library").delete();dir.delete();preferences.clear();

@@ -1,6 +1,7 @@
 .viewer{display:flex;flex-direction:column;height:100%;min-height:0;background:#0f151e;padding:0 12px;overflow-y:auto}
-.viewer .top{min-height:50px;padding:3px 0}
-.viewer .top>.group:last-child{gap:0;margin-right:-8px}
+.viewer .top{min-height:50px;padding:3px 0;margin:0 -8px}
+.viewer .top>.ico:first-child{margin-left:0}
+.viewer .top>.group:last-child{gap:0}
 .viewer .top>.group .ico:first-child{margin:0}
 .viewer .score{margin-left:22px;gap:7px;font-weight:650;font-size:20px}
 .viewer .score time{font-size:16px;padding:4px 9px;border-radius:5px;background:#242e3b;color:white}
@@ -78,8 +79,8 @@
 #jump time{margin-left:8px}
 #skip{gap:0}
 #skip button{width:33px;height:33px;text-align:center}
-.scrub{height:38px;position:relative;display:flex;align-items:center;cursor:pointer;touch-action:none;margin:0 -3px}
-.track{--time:0%;height:5px;background:#3e4a5b;border-radius:5px;position:relative;width:100%;margin:0 6px}
+.scrub{height:38px;position:relative;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.track{--time:0%;height:5px;background:#3e4a5b;border-radius:5px;position:relative;width:100%;margin:0 3px}
 .track .progress{background:var(--gold);position:absolute;height:100%;border-radius:3px;left:0;width:var(--time)}
 .track i{position:absolute;top:-6px;height:4px;width:2px;background:var(--team);border-radius:2px;opacity:.86}
 .track .thumb{position:absolute;transform:translate(-50%,-50%);top:50%;left:var(--time);height:15px;width:15px;border-radius:50%;background:#f5cc91;border:2px solid #fff2dc;box-shadow:0 0 0 4px #e7b06121,0 2px 4px #0005}

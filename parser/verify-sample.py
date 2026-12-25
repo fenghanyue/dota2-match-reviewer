@@ -1,5 +1,7 @@
-"""Validate the bundled match export, including an observed hidden purchase."""
+"""Validate the bundled match export and post-match records against match 9165034472."""
+from collections import Counter
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -78,3 +80,85 @@ assert sniper[19] == ["gunpowder_gauntlets", "enhancement_alert"]
 assert replay["summary"][2][13] == ["ceremonial_robe", "enhancement_alert"]
 assert {"pogo_stick", "gunpowder_gauntlets", "enhancement_alert"} <= set(replay["itemKeys"])
 print("OK neutral gear: live, last-seen, and post-match slots")
+
+# Keep post-match records out of the playback feed. The time at the horn
+# belongs to normal events even if Clarity delivered it before the tick ended.
+assert len(events) == 24909 and not any(e[2] == "purchase" for e in events)
+assert any(e[:7] == [6940, 0, "damage", "shadow_demon", "invoker", None, 51]
+           and e[12] == 1 for e in events)
+for key in ("purchases", "skillUpgrades", "extraDamage"):
+    rows = replay[key]
+    assert all(a[0] <= b[0] and a[1] <= b[1] for a, b in zip(rows, rows[1:])), key
+    assert all(row[1] <= replay["duration"] for row in rows), key
+
+purchases = replay["purchases"]
+assert len(purchases) == 495 and sum(t < 0 for _, t, _, _ in purchases) == 16
+assert all(slot in range(10) and key and not key.startswith("item_")
+           for _, _, slot, key in purchases)
+assert [30858, 797.233, 4, "blink"] in purchases
+assert next(f[1] for f in frames if "blink" in f[2][4][8][:6]) == 860.133
+items = Counter(r[3] for r in purchases)
+assert (items["ward_observer"], items["ward_sentry"], items["ward_dispenser"]) == (38, 52, 52)
+assert (items["smoke_of_deceit"], items["dust"], items["recipe_bfury"], items["bfury"]) == (10, 4, 2, 2)
+assert replay["support"][3] == [14, 17, 4, 1200, 2]
+assert replay["support"][8] == [10, 19, 11, 1000, 0]
+print("OK 495 purchase/combine records, pregame buys, delivery delay and support counters")
+
+upgrades = replay["skillUpgrades"]
+assert [4386, -85.133, 2, "juggernaut_blade_fury", 1] in upgrades
+assert [8694, 58.467, 8, "shadow_demon_shadow_poison", 1] in upgrades
+assert len(upgrades) == 265
+assert not {"shadow_demon_shadow_poison_release", "techies_reactive_tazer_stop",
+            "windrunner_focusfire_cancel", "zuus_cloud", "dragon_knight_fireball",
+            "shadow_demon_demonic_cleanse"} & {r[3] for r in upgrades}
+for slot in range(10):
+    ranks = Counter()
+    for _, _, owner, key, level in upgrades:
+        if owner == slot:
+            ranks[key] += 1
+            assert level == ranks[key], (slot, key, level)
+    if slot == 0:
+        assert {k: n for k, n in ranks.items() if not k.startswith("special_bonus_")} == {
+            "invoker_quas": 8, "invoker_wex": 8, "invoker_exort": 8}
+        assert len(ranks) == 7
+    else:
+        assert ranks["special_bonus_attributes"] == 7
+print("OK ability ranks, talents, Invoker orbs and multiple attribute points on one tick")
+
+teams = replay["teams"]
+slots = {name: i for i, name in enumerate(replay["heroNames"])}
+summary = replay["summary"]
+extra = replay["extraDamage"]
+assert len(extra) == 4453
+assert extra[:2] == [[6922, -0.6, 9, 0, "zuus_static_field", 17, "zuus", False, 0],
+                     [6922, -0.6, 9, 0, "zuus_lightning_bolt", 100, "zuus", False, 0]]
+assert [7080, 4.633, 8, 4, None, 13, "dragon_knight", True, 1] in extra
+damage = [0] * 10
+for tick, t, owner, target, _, amount, unit, illusion, category in extra:
+    assert target in range(10) and amount > 0
+    if owner is not None and teams[owner] != teams[target]:
+        damage[owner] += amount
+assert damage == [1720, 0, 0, 0, 0, 0, 0, 0, 3846, 117]
+for e in events:
+    if e[2] == "damage" and e[3] in slots and e[4] in slots:
+        owner, target = slots[e[3]], slots[e[4]]
+        if teams[owner] != teams[target]:
+            damage[owner] += e[6]
+assert damage == [s[9] for s in summary]
+print("OK all 10 hero damage totals, including pregame, summons and enemy-hero illusions")
+
+pairs = replay["killsByOpponent"]
+assert len(pairs) == 10 and all(len(row) == 10 for row in pairs)
+assert pairs[0] == [0, 0, 0, 0, 0, 3, 1, 1, 4, 1]
+assert pairs[8] == [0, 3, 1, 2, 3, 0, 0, 0, 0, 0]
+assert all(sum(row) == summary[i][1] for i, row in enumerate(pairs))
+assert all(n == 0 for i, row in enumerate(pairs) for j, n in enumerate(row) if teams[i] == teams[j])
+assert sum(map(sum, pairs)) == 98 and sum(s[2] for s in summary) == 99
+assert all(sum(col) <= summary[j][2] for j, col in enumerate(zip(*pairs)))
+
+reference = json.loads((root / "samples/9165034472-summary.json").read_text(encoding="utf-8"))
+for i, player in enumerate(reference["players"]):
+    assert slots[player["hero"]] == i and damage[i] == player["damage"]
+    for index, field in ((7, "gpm"), (8, "xpm")):
+        assert math.floor(summary[i][index] * 60 / replay["duration"]) == player[field]
+print("OK 98 credited kills, 99 deaths and all 20 GPM/XPM values")

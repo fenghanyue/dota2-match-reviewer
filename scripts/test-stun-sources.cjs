@@ -7,8 +7,10 @@ const replay=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8'))
          [120,2,'modifier_add','npc_dota_beastmaster_hawk','ogre_magi','modifier_rooted',1,.4,false,'beastmaster_hawk_dive',5]]
 };
 const names={beastmaster_primal_roar:'原始咆哮',beastmaster_hawk_dive:'俯冲炸弹',doom_bringer_infernal_blade:'阎刃'};
+const effect=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/data.js'),'utf8')+'\nReplay.effect',
+ {URLSearchParams,location:{search:''}});
 const mock={get:()=>new Promise(()=>{}),key:s=>s??'',name:s=>s,item:s=>s,spell:s=>names[s]??s,
- asset:()=>null,effect:{},esc:s=>s,visible:()=>false};
+ asset:()=>null,effect,esc:s=>s,visible:()=>false};
 const c=vm.createContext({Replay:mock,fixture:replay});
 vm.runInContext(src+'\ndata=fixture;frames=[];events=fixture.events;packState();',c);
 function inspect(hero,time,side='all'){

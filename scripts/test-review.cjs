@@ -59,8 +59,11 @@ function identityAndStorage() {
   assert.equal(review.progress({...old,resume:78.5}).t, 78.5, 'recover pre-upgrade progress');
   review.mark(old, 0);
   assert.equal(review.me(old), 0, 'manual selection supports slot zero');
+  assert.equal(review.start(old).v,'rad','manual hero selects own side');
+  assert.equal(review.start(match).v,'dire','Steam identity selects own side');
+  assert.equal(review.start({...old,id:'42'}).v,'all','unidentified games use full-map view');
   const clip = {t:405, h:2, v:'dire', title:'高地进场'};
-  review.save(match, {t:413,h:2,v:'dire',filter:'death',focus:2,windowAt:404});
+  review.save(match, {t:413,h:2,v:'dire',filter:'death',focus:2,opponent:0,windowAt:404});
   review.save(sample, {t:155,h:0,v:'rad'});
   assert.deepEqual(nativeWrites, [[match.id,413]], 'built-in playback never touches the imported native record');
   assert.equal(review.toggleClip(match, clip), true);
@@ -76,13 +79,20 @@ function identityAndStorage() {
   assert.equal(position.filter, 'death');
   assert.equal(position.focus, 2);
   assert.equal(position.windowAt, 404);
+  assert.equal(position.opponent, 0);
   assert.equal(review.progress(sample).t, 155);
   const reordered = {...match, heroNames:[...match.heroNames].reverse(), steamIds:[...match.steamIds].reverse()};
   assert.equal(review.progress(reordered).h, 0, 'follow the saved hero if slots are reordered');
   assert.equal(review.progress(reordered).focus, 0);
   assert.equal(review.clips(reordered)[0].h, 0);
+  assert.equal(review.progress(reordered).opponent,2,'opponent follows the hero, not the slot');
   assert.equal(review.clips(match).length, 1);
   for (const [key,value] of Object.entries(clip)) assert.equal(review.clips(match)[0][key], value);
+  const full={...clip,v:'all'};
+  assert.equal(review.toggleClip(match, full),true,'same hero and time, another view');
+  assert.equal(review.clips(match).length,2);
+  assert.equal(review.toggleClip(match, full),false);
+  assert.equal(review.clips(match)[0].v,'dire');
   assert.equal(review.toggleClip(match, clip), false);
   assert.equal(review.clips(match).length, 0);
   review.toggleClip(match, clip);
@@ -95,7 +105,7 @@ function identityAndStorage() {
   assert.equal(review.progress(match)?.t ?? 0, 0);
   assert.equal(review.progress(sample).t, 155, 'built-in and imported copies have independent history');
   const route = {search:''};
-  const selection = {t:393.9,h:0,v:'rad',from:'report',tick:19058,eventId:'19058:0',filter:'death',focus:0,windowAt:403.9};
+  const selection = {t:393.9,h:0,v:'rad',from:'report',tick:19058,eventId:'19058:0',filter:'death',focus:0,opponent:2,windowAt:403.9};
   openView(route).play(match, selection);
   const url = new URL(route.href, 'https://dota-replay.local/');
   assert.equal(url.pathname, '/replay.html');
@@ -104,6 +114,14 @@ function identityAndStorage() {
   assert.ok(!url.search.includes(match.steamIds[0]) && !url.search.includes(match.steamIds[2]));
   const restored = openView(url).start(match);
   for (const [key,value] of Object.entries(selection)) assert.equal(restored[key], value, key + ' after report jump');
+  const page=openView(route);
+  page.save(match,{t:1,h:2,v:'all'});
+  page.play(match,{t:70});
+  assert.equal(new URL(route.href,'https://dota-replay.local/').searchParams.get('v'),'all','explicit full map persists');
+  page.save(match,{t:71,h:0,v:'rad'});
+  assert.equal(page.start(match).v,'rad','preserve the previous viewing side when none specified');
+  page.play(match,clip);
+  assert.equal(new URL(route.href,'https://dota-replay.local/').searchParams.get('v'),'dire','clip takes precedence');
   console.log('PASS account conversion, manual selection, history, bookmarks and deletion isolation');
 }
 
@@ -134,6 +152,31 @@ function legacyEvents() {
   console.log('PASS legacy logs, tower aliases, playback bounds and time zero');
 }
 
+function milestones() {
+  const r=openView();
+  const heroes = (...items)=>[[0,0,10,10,1,1,1,15,items]];
+  const d={heroNames:['axe','invoker','lich'],teams:[2,3,3],duration:30,
+    frames:[[0,0,heroes('boots',null,null,null,null,null,'blink')],
+      [30,1,heroes('boots',['item_blink'])],[60,2,heroes('blink','boots')],
+      [90,3,heroes('blink','dust')],[120,4,heroes('boots','item_blink')]],
+    respawnEvents:[[30,1,0,5],[60,2,0,0,'buyback'],[60,2,0,0,'buyback'],[90,3,4,0,'buyback']],
+    events:[[30,1,'death','invoker','axe'],[90,3,'death','axe','invoker'],[90,3,'death','axe','lich']]};
+  const rows=opts=>Array.from(r.filterEvents(d,opts),e=>e.eventId);
+  assert.deepEqual(rows({filter:'gear'}),['gear-30-0-blink','gear-90-0-dust']);
+  assert.deepEqual(rows({filter:'gear',focus:1}),[]);
+  assert.deepEqual(rows({filter:'buyback'}),['buyback-60-0']);
+  assert.deepEqual(rows({filter:'all'}),['30-0','buyback-60-0','90-1','90-2']);
+  assert.deepEqual(rows({focus:0,opponent:1}),['30-0','90-1']);
+  assert.deepEqual(rows({filter:'kill',focus:0,opponent:1}),['90-1']);
+  assert.deepEqual(rows({filter:'death',focus:0,opponent:1}),['30-0']);
+  assert.deepEqual(rows({filter:'kill',focus:0,opponent:-1}),['90-1','90-2']);
+  assert.equal(r.events(d).length,6);
+  for (const e of r.events(d).filter(e=>e[2]!=='death')) {
+    assert.equal(e.target,0);assert.equal(e.credit,-1);assert.equal(e.actor,-1);
+  }
+  console.log('PASS first main slot, buybacks, paired opponents and stable event IDs');
+}
+
 function bundledMatch(file) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(data.id, '9165034472', 'pass the bundled replay.json');
@@ -155,7 +198,15 @@ function bundledMatch(file) {
   assert.equal(review.filterEvents(legacy, {filter:'death'}).length, 99);
   assert.deepEqual(ticks(events('shield', 4)), [62782]);
   assert.deepEqual(ticks(events('shield', 2)), [86446]);
-  assert.equal(all.length, deaths.length + towers.length + shields.length);
+  const buybacks=events('buyback'),gear=events('gear');
+  assert.deepEqual(Array.from(buybacks,e=>e.target),[9,6,0,8,1]);
+  assert.equal(all.length, deaths.length + towers.length + shields.length + buybacks.length);
+  assert.ok(!all.some(e=>e[2]==='gear'));
+  const firstBlink=gear.find(e=>e.target===4&&e[5]==='blink');
+  assert.equal(firstBlink[1],860.133,'Dragon Knight first carries Blink, distinct from purchase time');
+  assert.equal(gear.length,new Set(Array.from(gear,e=>e.target+':'+e[5])).size);
+  assert.deepEqual(ticks(review.filterEvents(data,{filter:'kill',focus:5,opponent:2})),[62416,68224,81276]);
+  assert.equal(review.events(data).length,all.length+gear.length);
   assert.equal(new Set(Array.from(all, e => e.eventId)).size, all.length);
   assert.ok(all.every((e, i) => !i || all[i-1][1] <= e[1]));
   for (let slot = 0; slot < data.heroNames.length; slot++) {
@@ -165,6 +216,10 @@ function bundledMatch(file) {
     assert.equal(byKiller.length, data.summary[slot][1], name + ' kill count');
     assert.equal(byVictim.length, data.summary[slot][2], name + ' death count');
     assert.ok(byKiller.every(event => event.credit === slot));
+    if (data.killsByOpponent) data.heroNames.forEach((_,opponent)=>{
+      const duel=review.filterEvents(data,{filter:'kill',focus:slot,opponent});
+      assert.equal(duel.length,data.killsByOpponent[slot][opponent],name+' vs '+data.heroNames[opponent]);
+    });
     assert.ok(byVictim.every(event => event[4] === name));
   }
   // The combat-log actor can differ from the hero credited on the scoreboard.
@@ -182,4 +237,5 @@ function bundledMatch(file) {
 
 identityAndStorage();
 legacyEvents();
+milestones();
 if (process.argv[2]) bundledMatch(process.argv[2]);

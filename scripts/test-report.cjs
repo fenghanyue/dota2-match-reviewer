@@ -44,7 +44,7 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
       return {ok:true,json:async()=>url.endsWith('summary.json') ? extra : data};
     }
   });
-  for (const src of ['data','common']) vm.runInContext(script(src),ctx);
+  for (const src of ['data','common','report-player','breakdown']) vm.runInContext(script(src),ctx);
   const review = vm.runInContext('Review',ctx);
   if (clip) review.toggleClip(data,clip);
   if (resume) review.save(data,resume);
@@ -57,7 +57,7 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   const query = () => new URL(location.href,'http://localhost/').searchParams;
   const html = () => node('#page').innerHTML;
   assert.ok(!html().includes('role="alert"'),html());
-  return {click,query,html,node,calls,location,review};
+  return {click,query,html,node,calls,location,review,profile:vm.runInContext('ReportPlayers',ctx)};
 }
 
 (async () => {
@@ -96,6 +96,9 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   back.click('resetEvents');
   back.click('event:0');
   assert.equal(back.query().get('t'),'0');
+  back.click('filter:kill');
+  back.click('event:1');
+  assert.equal(back.query().get('h'),'8','unfiltered kill follows the credited killer');
   back.click('filter:tower');
   assert.match(back.html(),/夜魇下路一塔/);
   back.click('event:0');
@@ -106,6 +109,15 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   assert.match(back.html(),/aria-valuemax="245"/);
   back.node('#chartDetail').onpointerdown({target:{closest:()=>true},pointerId:1,clientX:180});
   assert.match(back.node('#chartDetail').innerHTML,/02:00/);
+  back.click('compareHero:8');
+  assert.match(back.html(),/>1,360<\/b>/,'Tiny at 120s');
+  assert.match(back.html(),/>1,960<\/b><small>\+600<\/small>/,'Sniper at same clock');
+  back.click('primaryHero:8');
+  assert.match(back.html(),/>1,360<\/b><small>-600<\/small>/);
+  back.click('primaryHero:3');
+  back.click('onlyHero');
+  assert.equal((back.html().match(/data-a="event:/g)||[]).length,1);
+  back.click('onlyHero');
   back.click('goto');
   assert.equal(back.query().get('h'),'3');
   assert.equal(back.query().get('t'),'120');
@@ -126,5 +138,65 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   assert.match(other.html(),/暂无团队净资产差数据/);
   other.click('tab:3');
   assert.match(other.html(),/暂无可回看的事件/);
+  back.click('profile:8:3');
+  assert.match(back.node('#sheet').innerHTML,/duel:8:3/);
+  back.click('duel:8:3');
+  assert.equal((back.html().match(/data-a="event:/g)||[]).length,1);
+  back.click('event:0');
+  assert.equal(back.query().get('opponent'),'3');
+  assert.equal(back.query().get('eventId'),back.review.events(d)[2].eventId);
+  back.click('historyMode:8:1');
+  assert.match(back.node('#sheet').innerHTML,/没有购买记录/);
+  back.node('#sheet').scrollTop=55;
+  back.click('at:8:120');
+  const returned=await setup(d,query,{sessionStorage});
+  assert.match(returned.node('#sheet').innerHTML,/没有购买记录/);
+  assert.equal(returned.node('#sheet').scrollTop,55);
+  back.click('profile:8:2');
+  assert.match(back.node('#sheet').innerHTML,/旧录像/);
+  const sample=process.argv[2]||path.join(__dirname,'../data/replay.json');
+  if(fs.existsSync(sample)){
+    const data=JSON.parse(fs.readFileSync(sample));
+    if (String(data.id)==='9165034472' && data.killsByOpponent) {
+      const s=await setup(data,'?source=import&matchId='+data.id);
+      const players=s.profile.build(data,{},data.duration);
+      const official=JSON.parse(fs.readFileSync(path.join(__dirname,'../samples/9165034472-summary.json')));
+      for(const p of players){
+        const ref=official.players.find(o=>o.hero===p.hero);
+        assert.equal(p.gpm,ref.gpm);
+        assert.equal(p.xpm,ref.xpm);
+      }
+      const sheet=()=>s.node('#sheet').innerHTML;
+      s.click('board:3');
+      assert.match(s.html(),/开雾 2/);
+      s.click('sortStats');
+      assert.ok(s.html().indexOf('player:3')<s.html().indexOf('player:1'));
+      s.click('player:9');
+      assert.match(sheet(),/背包/);
+      s.click('profile:4:1');
+      assert.match(sheet(),/at:4:860.133/);
+      s.click('historyMode:4:1');
+      assert.match(sheet(),/at:4:797.233/);
+      s.click('at:4:797.233');
+      assert.equal(s.query().get('h'),'4');
+      assert.equal(s.query().get('t'),'797.233');
+      s.click('profile:2:2');
+      assert.match(sheet(),/赛前/);
+      assert.match(sheet(),/属性提升/);
+      s.click('profile:2:3');
+      assert.match(sheet(),/次数取自赛后结算/);
+      s.click('duel:2:5');
+      s.click('filter:death');
+      assert.equal((s.html().match(/data-a="event:/g)||[]).length,3);
+      s.click('recap:0');
+      assert.match(sheet(),/2,625/);
+      s.click('resetEvents');
+      s.click('filter:buyback');
+      assert.match(s.html(),/共 5 条/);
+      s.click('filter:gear');
+      assert.match(s.html(),/共 181 条/);
+      console.log('PASS sample rates, inventory, purchase/delivery, upgrades, support, matchups, death recap and buybacks');
+    }
+  }
   console.log('Report: stats, clips, resume, charts, events, routing, state restoration and missing data passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

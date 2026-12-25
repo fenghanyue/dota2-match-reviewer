@@ -36,7 +36,7 @@ async function load(data,search) {
     return nodes.get(key);
   }
   const ctx = vm.createContext({
-    URLSearchParams,location:{search},console:{warn:console.warn,error:(...args)=>errors.push(args)},
+    URLSearchParams,location:{search,replace(url){this.href=url}},console:{warn:console.warn,error:(...args)=>errors.push(args)},
     setTimeout:()=>0,clearTimeout(){},
     document:{
       querySelector:node,querySelectorAll:()=>[],getElementById:id=>node('#'+id),addEventListener(){}
@@ -80,8 +80,9 @@ async function load(data,search) {
   read('seek(21)');
   click('jump');
   assert.equal(read('seekTime'),10,'replay follows the selected event, not the nearest death');
-  assert.equal(read('who'),0,'replay restores the selected hero');
+  assert.equal(read('who'),1,'rewatch keeps a manually selected hero');
   read('jumpEvent(1)');
+  assert.equal(read('who'),0,'moving within a filtered list follows its focus');
   assert.equal(read('seekTime'),40);
   assert.match(node('#skip').innerHTML,/2\/2/);
   click('rangeToggle');
@@ -92,8 +93,63 @@ async function load(data,search) {
   read("toggleClip('高地进场')");
   assert.equal(node('#bookmark')['aria-pressed'],'true');
   assert.equal(read('Review.clips(data)[0].v'),'rad');
+  read("setView('all')");
+  assert.equal(node('#bookmark')['aria-pressed'],'false');
+  click('bookmark');
+  assert.match(node('#sheet').innerHTML,/全图视角/);
+  read("toggleClip('全图对照')");
+  assert.equal(read('Review.clips(data).length'),2);
+  click('bookmark');
+  assert.equal(read('Review.clips(data)[0].v'),'rad');
+  read("setView('rad')");
+  assert.equal(node('#bookmark')['aria-pressed'],'true');
   click('bookmark');assert.equal(read('Review.clips(data).length'),0);
   console.log('PASS event lock, fog, map pins, zoom, rewind, duplicate clocks, seek window and bookmarks');
+
+  const replay=structuredClone(testData);
+  replay.frames[0][2][1][9]=[['sniper_assassinate',1,33.1]];
+  replay.respawnEvents=[[711,23.7,1,0,'buyback']];
+  const gear=await load(replay,'?t=10&h=1&v=all&filter=gear&eventId=gear-300-1-black_king_bar');
+  assert.match(gear.node('#jump').innerHTML,/重看出装/);
+  gear.read("setView('rad')");
+  assert.doesNotMatch(gear.node('#jump').innerHTML,/重看出装|00:10/);
+  assert.equal(gear.node('#skip').innerHTML,'');
+  gear.read('seek(0)');
+  assert.match(gear.node('#card').innerHTML,/sniper_assassinate/);
+  assert.doesNotMatch(gear.node('#card').innerHTML,/33\.1|冷却/);
+  gear.read("setView('dire')");
+  assert.match(gear.node('#card').innerHTML,/冷却 33\.1/);
+  gear.click('jump');
+  assert.equal(gear.read('seekTime'),10,'gear jump uses the observed main-slot time');
+  assert.match(gear.read('reportLink(true)'),/filter=gear/);
+
+  const buy=await load(replay,'?t=23.7&v=rad&filter=buyback&focus=1&tick=711');
+  assert.match(buy.node('#jump').innerHTML,/重看买活/);
+  buy.click('events');
+  assert.match(buy.node('#sheet').innerHTML,/买活/);
+  buy.read('seek(0)');
+  buy.click('jump');
+  assert.equal(buy.read('seekTime'),23.7);
+
+  // Two deaths at the same recorded tick must keep their distinct IDs
+  // through rewatch, explicit event list navigation and Android back.
+  const two={...testData,heroNames:['axe','sniper','lich'],teams:[2,3,2],
+    events:[[600,20,'death','sniper','axe'],[600,20,'death','sniper','lich']]};
+  const battle=await load(two,'?t=10&h=1&v=all&filter=kill&focus=1&opponent=2&eventId=600-1');
+  assert.match(battle.node('#skip').innerHTML,/1\/1/);
+  assert.equal(battle.read('Review.progress(data).opponent'),2);
+  battle.click('jump');
+  assert.equal(battle.read('who'),1);
+  const url=()=>new URL(battle.read('location.href'),'https://dota-replay.local/').searchParams;
+  battle.read('gotoReport(true)');
+  assert.equal(url().get('eventId'),'600-1');
+  assert.equal(url().get('tab'),'events');
+  battle.click('back');
+  assert.equal(url().get('eventId'),'600-1');
+  battle.read('seek(50);gotoReport(true)');
+  assert.equal(url().get('eventId'),null);
+  assert.equal(url().get('t'),'50');
+  console.log('PASS same-tick IDs, opponent, gear, buyback and enemy cooldown visibility');
 
   if(process.argv[2]){
     const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));

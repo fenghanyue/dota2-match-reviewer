@@ -40,7 +40,7 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=1;
+    private static final int NATIVE_REVISION=2;
     private static final int INDEX_VERSION=2;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");
@@ -221,7 +221,9 @@ final class ReplayLibrary {
                         break;
                     case "frames": frameCapabilities(j,entry.capabilities);break;
                     default:
-                        if(j.peek()==JsonToken.BEGIN_ARRAY && (key.endsWith("Events")||key.equals("wards")||key.equals("fountains"))) {
+                        if(j.peek()==JsonToken.BEGIN_ARRAY && (key.endsWith("Events")||key.equals("wards")||key.equals("fountains")
+                                ||key.equals("purchases")||key.equals("extraDamage")||key.equals("skillUpgrades")||key.equals("support")
+                                ||key.equals("killsByOpponent"))) {
                             j.beginArray();
                             if(j.hasNext())entry.capabilities.add(key);
                             while(j.hasNext())j.skipValue();
@@ -443,6 +445,11 @@ final class ReplayLibrary {
                         }
                         j.endArray();
                         break;
+                    case "purchases":
+                    case "extraDamage":
+                    case "skillUpgrades":
+                    case "support":
+                    case "killsByOpponent":
                     case "summary":
                     case "events":
                     case "scores":

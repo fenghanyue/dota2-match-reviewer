@@ -30,6 +30,13 @@ public class ReplayExport {
  final List<Entity> towers=new ArrayList<>(), fountains=new ArrayList<>();
  final List<Object> events=new ArrayList<>(), towerSpec=new ArrayList<>(), fountainSpec=new ArrayList<>();
  final List<Object> pauses=new ArrayList<>(), scoreEvents=new ArrayList<>();
+ final List<Object[]> purchases=new ArrayList<>(), extraDamage=new ArrayList<>(), skillUpgrades=new ArrayList<>();
+ final Object[] support=new Object[10];
+ private final Integer[][] opponentKills=new Integer[10][10];
+ private final Set<Integer> changedAbilities=new HashSet<>();
+ private final Map<DTClass,FieldPath> levelFields=new IdentityHashMap<>();
+ private final int[] spentPoints=new int[10];
+ private final int[] attributeLevels=new int[10];
  int previousRadScore=-1,previousDireScore=-1;
  final Set<String> itemKeys=new TreeSet<>(), skillKeys=new TreeSet<>();
  final Writer framesOut;
@@ -144,6 +151,86 @@ public class ReplayExport {
   }
   return result;
  }
+ // Track upgrades on the ability entity itself. Existing entities change slots
+ // when invoking or stealing a spell. A slot transition alone proves nothing.
+ @OnEntityUpdated(classPattern=".*Ability.*")
+ public void abilityChanged(Entity e,FieldPath[] fields,int count){
+  // m_iLevel is a scalar, stable for this class throughout this replay.
+  FieldPath level=levelFields.computeIfAbsent(e.getDtClass(),k->e.getFieldPathForName("m_iLevel"));
+  if(level==null)return;
+  for(int j=0;j<count;j++)if(level.equals(fields[j])){
+   changedAbilities.add(e.getHandle());
+   break;
+  }
+ }
+ private void trackSkills(int tick)throws IOException{
+  if(changedAbilities.isEmpty())return;
+  for(int i=0;i<heroNames.length;i++){
+   Entity hero=reference(resource,"m_vecPlayerTeamData."+SHORT[i]+".m_hSelectedHero");
+   if(hero==null)continue;
+   int total=integer(n(hero,"m_iTotalAbilityPoints"),-1),left=integer(n(hero,"m_iAbilityPoints"),-1);
+   int spent=total>=left&&left>=0?total-left:0;
+   int used=spent-spentPoints[i];
+   spentPoints[i]=spent;
+   Map<String,Integer> paid=new LinkedHashMap<>();
+   for(int j=0;j<32;j++){
+    Number handle=n(hero,"m_vecAbilities."+SHORT[j]);
+    if(handle==null||!changedAbilities.contains(handle.intValue()))continue;
+    Entity spell=entities.getByHandle(handle.intValue());
+    String key=entityKey(spell,"ability");
+    int level=integer(n(spell,"m_iLevel"),0);
+    if(key==null||level<1||key.startsWith("ability_")||key.startsWith("generic_hidden"))continue;
+    // Talents have separate picks. Attributes, like normal skills, use points.
+    boolean bonus=key.startsWith("special_bonus_");
+    if(bonus&&!key.equals("special_bonus_attributes"))recordSkill(tick,i,key,level);
+    else if(used>0&&(bonus||!Boolean.TRUE.equals(p(spell,"m_bHidden"))))paid.put(key,level);
+   }
+   // Linked release/cancel buttons can level on the same tick as their parent.
+   paid.keySet().removeIf(k->k.endsWith("_release")&&paid.containsKey(k.substring(0,k.length()-8)));
+   if(paid.size()<=used)for(var entry:paid.entrySet()){
+    int level=entry.getValue();
+    // One packet can spend two points on attributes. Both ranks share the
+    // packet time only when the independent spent-point change agrees.
+    if(entry.getKey().equals("special_bonus_attributes")){
+     if(paid.size()==1&&used>1&&used<=7&&attributeLevels[i]+used==level)
+      for(int rank=attributeLevels[i]+1;rank<level;rank++)recordSkill(tick,i,entry.getKey(),rank);
+     attributeLevels[i]=level;
+    }
+    recordSkill(tick,i,entry.getKey(),level);
+   }
+  }
+  changedAbilities.clear();
+ }
+ private void recordSkill(int tick,int slot,String key,int level)throws IOException{
+  if(skillUpgrades.size()>=4096)throw new SizeLimit();
+  skillUpgrades.add(a(tick,startTick<0?null:Math.round(estimatedClock*1000)/1000d,slot,key,level));
+ }
+ private void finalTeamStats(int slot,Entity hero,Entity data,String prefix){
+  int playerId=integer(n(hero,"m_iPlayerID"),-1);
+  if(playerId<0||playerId!=integer(n(data,prefix+"m_nPlayerID"),-1))return;
+  support[slot]=a(n(data,prefix+"m_iObserverWardsPlaced"),n(data,prefix+"m_iSentryWardsPlaced"),
+    n(data,prefix+"m_iWardsDestroyed"),n(data,prefix+"m_iGoldSpentOnSupport"),n(data,prefix+"m_iSmokesUsed"));
+  // The vector uses global player slots, independent of the raw player IDs.
+  for(int j=0;j<heroNames.length;j++)
+   opponentKills[slot][j]=integer(n(data,prefix+"m_nKillsPerOpposingTeamMember."+SHORT[j]),-1);
+ }
+ private boolean validKillMatrix(){
+  long[] deaths=new long[heroNames.length];
+  for(int i=0;i<heroNames.length;i++){
+   if(!(summary[i] instanceof Object[] stats))return false;
+   long count=0;
+   for(int j=0;j<heroNames.length;j++){
+    Integer k=opponentKills[i][j];
+    if(k==null||k<0||k>0&&Objects.equals(teams[i],teams[j]))return false;
+    count+=k;
+    deaths[j]+=k;
+   }
+   if(count!=integer(stats[1],-1))return false;
+  }
+  // Some deaths, e.g. a neutral creep kill, are credited to neither team.
+  for(int j=0;j<heroNames.length;j++)if(deaths[j]>integer(((Object[])summary[j])[2],-1))return false;
+  return true;
+ }
  // Source 2 broadcasts this public integer timer on CDOTA_PlayerResource, not on the hero.
  // A small transition stream keeps the frame rows and old JSON readers unchanged.
  private final List<Object> respawnEvents=new ArrayList<>();
@@ -176,7 +263,7 @@ public class ReplayExport {
   if(t>500000)throw new SizeLimit();
   if((t&1023)==0)progress.update("parse",0,parseBytes); if(t<0||resource==null||rules==null)return;
   Number gt0=n(rules,"m_pGameRules.m_flGameStartTime"),gt1=n(rules,"m_pGameRules.m_flGameEndTime");
-  if(gt0==null||gt0.doubleValue()<=0)return;
+  if(gt0==null||gt0.doubleValue()<=0){trackSkills(t);return;}
   if(ctx.getMillisPerTick()>20&&ctx.getMillisPerTick()<60)tickMs=ctx.getMillisPerTick();
   if(startTick<0){startTick=t;startTime=gt0.doubleValue();previousTick=t;active=true;}
   if(!active)return;
@@ -186,6 +273,7 @@ public class ReplayExport {
   previousTick=t;
   estimatedClock=Math.max(0,(t-startTick-pausedTicks)*tickMs/1000);
   if(gt1!=null&&gt1.doubleValue()>startTime){endTick=t;endTime=gt1.doubleValue();active=false;estimatedClock=endTime-startTime;}
+  trackSkills(t);
   boolean update=frameCount==0||!active||t%15==0;
   int radScore=0,direScore=0,scorePlayers=0;
   int[] groupOffset=new int[4];
@@ -219,11 +307,13 @@ public class ReplayExport {
    String teamPre="m_vecDataTeam."+SHORT[groupOffset[team]++] +".";
    Object[] inventory=inventory(e), neutral=neutralEquipment(e);
    Number net=n(data,teamPre+"m_iNetWorth"),xp=n(data,teamPre+"m_iTotalEarnedXP"), lh=n(data,teamPre+"m_iLastHitCount"),dn=n(data,teamPre+"m_iDenyCount");
+   Number earnedXp=xp;
    if(xp==null)xp=n(e,"m_iCurrentXP");
    Number k=n(resource,pre+"m_iKills"),d=n(resource,pre+"m_iDeaths"),as=n(resource,pre+"m_iAssists"),lvl=n(e,"m_iCurrentLevel");
    rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral,teleport(e),itemCooldowns(e)));
    Number gold=n(data,teamPre+"m_iTotalEarnedGold");
-   summary[i]=a(lvl,k,d,as,net,lh,dn,gold,xp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory,neutral);
+   summary[i]=a(lvl,k,d,as,net,lh,dn,gold,earnedXp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory,neutral);
+   if(!active)finalTeamStats(i,e,data,teamPre);
   }
   if(towerSpec.isEmpty()&&!towers.isEmpty())for(Entity e:towers)towerSpec.add(a(e.getIndex(),coord(e,"X"),coord(e,"Y"),n(e,"m_iTeamNum"),entityKey(e,"unit")));
   if(fountainSpec.isEmpty()&&!fountains.isEmpty())for(Entity e:fountains)if(coord(e,"X")!=null)fountainSpec.add(a(e.getIndex(),coord(e,"X"),coord(e,"Y"),n(e,"m_iTeamNum"),entityKey(e,"unit")));
@@ -247,23 +337,49 @@ public class ReplayExport {
  }
  @UsesStringTable("CombatLogNames")
  @OnCombatLogEntry public void combat(Context ctx,CombatLogEntry e)throws IOException{
-  if(!e.hasTimestamp()||!e.hasType())return;
+  if(!e.hasTimestamp()||!Float.isFinite(e.getTimestamp())||!e.hasType())return;
   String type=e.getType().name().replace("DOTA_COMBATLOG_","").toLowerCase(Locale.ROOT);
   String attacking=keyCombat(e.hasAttackerName()?e.getAttackerName():null),target=keyCombat(e.hasTargetName()?e.getTargetName():null), effect=safe(e.hasInflictorName()?e.getInflictorName():null);
   boolean ht=e.isTargetHero()&&!e.isTargetIllusion(),ha=e.isAttackerHero()&&!e.isAttackerIllusion();
+  // PURCHASE carries the buyer on target_name. Neither hero flag is set.
+  // Its value is an item name index, not the amount paid, even for combines.
+  if(type.equals("purchase")){
+   String k=e.hasValue()?safe(e.getValueName()):null;
+   if(target!=null&&k!=null&&k.startsWith("item_")&&k.length()>5){
+    if(purchases.size()>=20000)throw new SizeLimit();
+    purchases.add(a(ctx.getTick(),e.getTimestamp(),target,k.substring(5)));
+   }
+   return;
+  }
+  // Separate report-only hits to keep event IDs, visibility and the playback
+  // feed unchanged. The owner may differ from the attacker's actual unit.
+  Integer category=e.hasDamageCategory()?e.getDamageCategory():null;
+  if(type.equals("damage")&&ht&&!ha){
+   if(e.hasValue()&&e.getValue()>0){
+    if(extraDamage.size()>=100000)throw new SizeLimit();
+    String raw=e.hasDamageSourceName()?e.getDamageSourceName():null;
+    String owner=raw!=null&&raw.startsWith("npc_dota_hero_")?keyCombat(raw):null;
+    extraDamage.add(a(ctx.getTick(),e.getTimestamp(),owner,target,effect,e.getValue(),attacking,e.isAttackerIllusion(),category));
+   }
+   return;
+  }
   boolean mod=type.startsWith("modifier_");
   if (type.equals("death")&&(e.isTargetBuilding()||target!=null&&target.contains("_tower")))type="tower";
-  if(!(type.equals("death")&&ht || type.equals("tower")&&target!=null&&target.contains("_tower") || type.equals("damage")&&(ha&&ht) || (type.equals("ability")||type.equals("item")||type.equals("purchase"))&&ha || mod&&ht))return;
+  if(!(type.equals("death")&&ht || type.equals("tower")&&target!=null&&target.contains("_tower") || type.equals("damage")&&(ha&&ht) || (type.equals("ability")||type.equals("item"))&&ha || mod&&ht))return;
   if(mod && (e.hasHiddenModifier()&&e.getHiddenModifier()||e.hasModifierHidden()&&e.isModifierHidden()))return;
   Object val=type.equals("modifier_stack_event")&&e.hasStackCount()?Integer.valueOf(e.getStackCount()):e.hasValue()?Integer.valueOf(e.getValue()):null;
   Object dur=e.hasModifierDuration()&&mod?e.getModifierDuration():null;
   Object buff=effect==null?null:BUFF.contains(effect)?Boolean.TRUE:DEBUFF.contains(effect)?Boolean.FALSE:null;
   String knownSkill=mod?modifierAbility(e):null;
   if(knownSkill==null&&mod&&effect!=null)knownSkill=EFFECT_ICONS.get(effect);
-  if(type.equals("purchase")&&e.hasValue())effect=safe(e.getValueName());
   int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)+(e.hasVisibleDire()?8+(e.isVisibleDire()?2:0):0);
   if(events.size()>=250000)throw new SizeLimit();
-  events.add(a(ctx.getTick(),e.getTimestamp(),type,attacking,target,effect,val,dur,buff,knownSkill,vis,e.hasInflictorIsStolenAbility()?e.isInflictorIsStolenAbility():null));
+  Object[] row=a(ctx.getTick(),e.getTimestamp(),type,attacking,target,effect,val,dur,buff,knownSkill,vis,e.hasInflictorIsStolenAbility()?e.isInflictorIsStolenAbility():null);
+  if(type.equals("damage")){
+   row=Arrays.copyOf(row,13);
+   row[12]=category;
+  }
+  events.add(row);
  }
  static String keyCombat(String n){n=safe(n);return n!=null&&n.startsWith("npc_dota_hero_")?n.substring(14):n;}
  static void json(Object obj,Writer out)throws IOException{
@@ -317,6 +433,32 @@ public class ReplayExport {
   }
   return out;
  }
+ private Integer uniqueSlot(Object hero){
+  if(hero==null)return null;
+  Integer slot=null;
+  for(int i=0;i<heroNames.length;i++)if(hero.equals(heroNames[i])){
+   if(slot!=null)return null;
+   slot=i;
+  }
+  return slot;
+ }
+ private boolean normalizeReportRow(Object[] row){
+  double t=((Number)row[1]).doubleValue()-startTime;
+  row[1]=Math.round(t*1000)/1000d;
+  row[2]=uniqueSlot(row[2]);
+  return t<=endTime-startTime;
+ }
+ private void prepareReport(){
+  purchases.removeIf(row->!normalizeReportRow(row)||row[2]==null);
+  extraDamage.removeIf(row->{
+   row[3]=uniqueSlot(row[3]);
+   return row[3]==null||!normalizeReportRow(row);
+  });
+  extraDamage.sort(Comparator.comparingInt(row->(Integer)row[0]));
+  // Pregame ability changes occurred before we knew the match's start tick.
+  for(Object[] row:skillUpgrades)if(row[1]==null)
+    row[1]=Math.round(((Integer)row[0]-startTick)*tickMs)/1000d;
+ }
  void finish(File name,File frames,long outputLimit,String mapBuild,CDotaGameInfo info)throws IOException{
   if(frameCount<2||startTick<0||endTick<0||!Double.isFinite(endTime)||!Double.isFinite(startTime)||events.isEmpty()||Arrays.stream(heroNames).anyMatch(Objects::isNull))throw new IOException("Missing complete match clock, events or heroes");
   List<Object> output=new ArrayList<>();
@@ -324,12 +466,21 @@ public class ReplayExport {
   for(Object event:events){
    Object[] e=(Object[])event;
    double gameTime=((Number)e[1]).doubleValue()-startTime;
+   // A hit at the horn can precede the first tick callback. Classify by
+   // the final clock to keep exactly-zero hits in the existing event stream.
+   if(gameTime<0&&"damage".equals(e[2])&&integer(e[6],0)>0){
+    extraDamage.add(a(e[0],e[1],e[3],e[4],e[5],e[6],e[3],false,e[12]));
+   }
    if(gameTime<0&&!((String)e[2]).startsWith("modifier_")||gameTime< -90||gameTime>duration+.1)continue;
    e[1]=Math.round(gameTime*1000)/1000d;output.add(e);
   }
+  prepareReport();
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("respawnEvents",respawnEvents);res.put("summary",summary);
   res.put("steamIds",accountIds(info));res.put("kda",kda());
+  res.put("purchases",purchases);res.put("extraDamage",extraDamage);
+  res.put("skillUpgrades",skillUpgrades);res.put("support",support);
+  if(validKillMatrix())res.put("killsByOpponent",opponentKills);
   res.put("teamTags",a(teamTag(info.getRadiantTeamTag()),teamTag(info.getDireTeamTag())));
   res.put("leagueId",info.getLeagueid()>0?info.getLeagueid():null);
   if(mapBuild!=null)res.put("mapBuild",mapBuild);
