@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare offline Dota artwork. No game image assets are checked into Git."""
+"""Prepare and verify offline Dota artwork."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -167,7 +167,7 @@ def get_legacy(entry):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--seed-apk', type=Path, help='Reuse verified WebP bytes from a previous APK')
+    cli.add_argument('--seed-apk', type=Path, help='Reuse verified WebP bytes from a previous APK or build artwork ZIP')
     cli.add_argument('--cache', type=Path, default=ROOT / '.dota-asset-cache', help='Original image cache')
     cli.add_argument('--workers', type=int, default=12)
     args = cli.parse_args()
