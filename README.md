@@ -24,4 +24,8 @@
 
 录像实体、战斗日志由 [Clarity](https://github.com/skadistats/clarity) 读取，样例结算字段与 [OpenDota](https://www.opendota.com/) 核对。地图来自 [gem-dota 的 7.42 地图资料](https://github.com/whanyu1212/gem-dota/tree/main/assets/maps)，坐标使用其公开的 7.42 底图标定。Dota 2 地图、英雄和物品图标归 Valve 或相应权利方所有。本项目与 Valve 无关；代码与游戏素材并非同一授权。
 
-[产品设计](docs/REPLAY_PRD.md) · [GitHub Releases](https://github.com/fenghanyue/DOTA2_hero_selector/releases)
+[产品设计](docs/REPLAY_PRD.md) · [GitHub Releases](https://github.com/fenghanyue/dota2-match-reviewer/releases)
+
+## 自动构建和发布
+
+推送到 `main` 后 Actions 验证示例、打包并签名。仅当 `android/AndroidManifest.xml` 的版本名和版本代码均高于上次发布，而且标签尚不存在时才发布；手动运行默认只构建。详见 [CI 说明](android/ci/README.md)。

@@ -1,0 +1,210 @@
+name: Dota Replay Android CI
+
+"on":
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish an unreleased version from main (default only builds)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: dota-replay-android-main
+  cancel-in-progress: false
+
+env:
+  BASELINE_COMMIT: 6bc09ae4595a6d50c57f547d17b544842688dd22
+  EXPECTED_CERT: 38661b7ad95fb976e8443a25b738055b36e08ac7c42141d2628f0de6a291a28f
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      tag: ${{ steps.version.outputs.tag }}
+      eligible: ${{ steps.version.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check manifest version and tagged releases
+        id: version
+        run: python3 android/ci/version_gate.py --github-output "$GITHUB_OUTPUT"
+
+      - name: Check release rules and frontend scripts
+        run: |
+          python3 -m unittest discover -s android/ci -v
+          node --check web/data.js
+          node --check web/report.js
+          node --check web/replay.js
+
+      - name: Prepare Android toolchain, verified replay and artwork
+        run: |
+          test -d "$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          "$JAVA_HOME/bin/java" -version
+          command -v zstd
+          command -v shasum
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
+          mkdir -p "$RUNNER_TEMP/dota-sample" data dist
+          curl --fail --location --silent --show-error --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$RUNNER_TEMP/dota-baseline.apk"
+          git show "$BASELINE_COMMIT:scripts/assets-7.42.json" > "$RUNNER_TEMP/dota-baseline-assets.json"
+          python3 android/ci/seed_sample.py "$RUNNER_TEMP/dota-baseline.apk" "$RUNNER_TEMP/dota-baseline-assets.json" "$RUNNER_TEMP/dota-sample"
+          python3 scripts/fetch-assets.py
+          bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json
+          cp samples/9165034472-summary.json data/summary.json
+          python3 parser/verify-sample.py data/replay.json
+
+      - name: Build, sign and verify APK
+        env:
+          DOTA_REPLAY_KEYSTORE_BASE64: ${{ secrets.DOTA_REPLAY_KEYSTORE_BASE64 }}
+          DOTA_REPLAY_STORE_PASSWORD: ${{ secrets.DOTA_REPLAY_STORE_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          test -n "$DOTA_REPLAY_KEYSTORE_BASE64" && test -n "$DOTA_REPLAY_STORE_PASSWORD" || {
+            echo 'Configure DOTA_REPLAY_KEYSTORE_BASE64 and DOTA_REPLAY_STORE_PASSWORD to build the signed APK.' >&2
+            exit 1
+          }
+          umask 077
+          private="$(mktemp -d "$RUNNER_TEMP/dota-sign.XXXXXXXX")"
+          trap 'rm -rf "$private"' EXIT
+          export REPLAY_KEYSTORE="$private/signing.p12" REPLAY_STORE_PASSWORD_FILE="$private/store-pass"
+          printf '%s' "$DOTA_REPLAY_KEYSTORE_BASE64" | base64 --decode > "$REPLAY_KEYSTORE"
+          printf '%s' "$DOTA_REPLAY_STORE_PASSWORD" > "$REPLAY_STORE_PASSWORD_FILE"
+          unset DOTA_REPLAY_KEYSTORE_BASE64 DOTA_REPLAY_STORE_PASSWORD
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk="dist/Dota2-Replay-v$VERSION.apk"
+          original="$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2"
+          bash android/build-apk.sh web data "$original" "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/dota-apk-certificate.txt"
+          grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/dota-apk-certificate.txt"
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" "$RUNNER_TEMP/dota-apk-certificate.txt"
+          grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/dota-apk-certificate.txt"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/dota-apk-badging.txt"
+          grep -Fq "package: name='io.github.fenghanyue.dotareplay' versionCode='$VERSION_CODE' versionName='$VERSION'" "$RUNNER_TEMP/dota-apk-badging.txt"
+          "$tools/aapt2" dump permissions "$apk" > "$RUNNER_TEMP/dota-apk-permissions.txt"
+          if grep -q '^uses-permission' "$RUNNER_TEMP/dota-apk-permissions.txt"; then
+            echo 'Offline APK must not request permissions.' >&2; exit 1
+          fi
+          unzip -tq "$apk"
+          cmp "$original" <(unzip -p "$apk" assets/raw/9165034472_787299860.dem.bz2)
+          cmp data/replay.json <(unzip -p "$apk" assets/data/replay.json)
+          (cd dist && sha256sum "Dota2-Replay-v$VERSION.apk" > SHA256SUMS)
+          export APK="$apk" RAW_ORIGINAL="$original"
+          python3 - <<'PY'
+          from hashlib import file_digest
+          import json, os
+          from pathlib import Path
+          def sha(path):
+              with open(path,"rb") as f:
+                  return file_digest(f,"sha256").hexdigest()
+          data = {
+              "repository":os.environ["GITHUB_REPOSITORY"],
+              "commit":os.environ["GITHUB_SHA"],
+              "workflow_run":os.environ["GITHUB_RUN_ID"],
+              "workflow_attempt":os.environ["GITHUB_RUN_ATTEMPT"],
+              "version_name":os.environ["VERSION"],
+              "version_code":int(os.environ["VERSION_CODE"]),
+              "android_platform":35,
+              "android_build_tools":"35.0.0",
+              "java_major":21,
+              "apk":Path(os.environ["APK"]).name,
+              "apk_sha256":sha(os.environ["APK"]),
+              "signer_certificate_sha256":os.environ["EXPECTED_CERT"],
+              "baseline_commit":os.environ["BASELINE_COMMIT"],
+              "sample_replay_sha256":sha(os.environ["RAW_ORIGINAL"]),
+          }
+          Path("dist/build-provenance.json").write_text(json.dumps(data,indent=2)+"\n")
+          PY
+
+      - name: Save verified APK and provenance
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: dota-replay-android-${{ steps.version.outputs.tag }}
+          path: |
+            dist/Dota2-Replay-v${{ steps.version.outputs.name }}.apk
+            dist/SHA256SUMS
+            dist/build-provenance.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.build.outputs.eligible == 'true' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dota-replay-android-${{ needs.build.outputs.tag }}
+          path: dist
+
+      - name: Recheck tag, artifact and release before publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.name }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          checks="$RUNNER_TEMP/dota-release-gate"
+          python3 android/ci/version_gate.py --github-output "$checks"
+          if grep -Fxq 'eligible=false' "$checks"; then
+            echo 'A matching immutable tag already exists; nothing to publish.'
+            exit 0
+          fi
+          grep -Fxq "tag=$TAG" "$checks"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'An existing Release or draft conflicts. Review it before retrying; it will not be overwritten.' >&2
+            exit 1
+          fi
+          (cd dist && sha256sum --check SHA256SUMS)
+          apk="Dota2-Replay-v$VERSION.apk"
+          expected_sha="$(cut -d' ' -f1 dist/SHA256SUMS)"
+          jq -e --arg tag "$TAG" --arg commit "$GITHUB_SHA" --arg apk "$apk" --arg sha "$expected_sha" --arg cert "$EXPECTED_CERT" '
+            (.version_name | "v" + .) == $tag and .commit == $commit and .apk == $apk
+            and .apk_sha256 == $sha and .signer_certificate_sha256 == $cert
+          ' dist/build-provenance.json >/dev/null
+          gh release create "$TAG" "dist/$apk" dist/SHA256SUMS dist/build-provenance.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dota 2 录像复盘 $TAG" \
+            --generate-notes --draft
+          draft_id="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)"
+          [[ "$draft_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$draft_id" > "$RUNNER_TEMP/dota-draft.json"
+          jq -e --arg apk "$apk" --arg digest "sha256:$expected_sha" --arg sha "$GITHUB_SHA" '
+            .draft and .target_commitish == $sha and
+            ([.assets[] | select(.state == "uploaded") | .name] | sort)
+              == ([$apk,"SHA256SUMS","build-provenance.json"] | sort) and
+            any(.assets[]; .name == $apk and .digest == $digest)
+          ' "$RUNNER_TEMP/dota-draft.json" >/dev/null
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,url \
+            --jq 'if .isDraft then error("Release still draft") else .url end'
+
