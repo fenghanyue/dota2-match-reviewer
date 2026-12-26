@@ -4,7 +4,9 @@
 set -euo pipefail
 : "${RUNNER_TEMP:?}" "${ANDROID_HOME:?}" "${BASELINE_COMMIT:?}"
 export JAVA_HOME="${JAVA_HOME_21_X64:?}"
-export PATH="$JAVA_HOME/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+tools=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+test -x "$tools"
+export PATH="$(dirname "$tools"):$JAVA_HOME/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 work=$(mktemp -d "$RUNNER_TEMP/verify-webview.XXXXXXXX")
 export ANDROID_AVD_HOME="$work/avds" ANDROID_SERIAL=emulator-5562
 export CLARITY_DEPS_DIR="$work/deps"
