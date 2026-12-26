@@ -124,6 +124,28 @@ async function checkLayout() {
   check(Math.abs(visible('.eqHero').left-pinned)<1,'timeline heroes moved');
   find('[data-a="eq:fit"]').click();
   check(rail.scrollWidth<=rail.clientWidth+1,'full match does not fit');
+  // Deliver both moves to the icon originally touched, as Android does.
+  // Step through one animation frame and release before the next one.
+  const point=find('.eqPoint'),win=frame.contentWindow;
+  const touch=(type,distance)=>{
+    const event=new win.Event(type,{bubbles:true,cancelable:true});
+    event.touches=distance?[180-distance,180+distance].map(clientX=>({clientX,clientY:400})):[];
+    point.dispatchEvent(event);
+  };
+  const nextFrame=win.requestAnimationFrame;
+  let pending;
+  try{
+    win.requestAnimationFrame=f=>{pending=f;return 0};
+    touch('touchstart',25);
+    touch('touchmove',50);
+    pending();
+    const firstWidth=rail.scrollWidth;
+    check(point.isConnected&&firstWidth>rail.clientWidth,'pinch lost the original touch target');
+    touch('touchmove',80);
+    touch('touchend',0);
+    check(rail.scrollWidth>firstWidth,'pinch dropped the final movement');
+  }finally{win.requestAnimationFrame=nextFrame}
+  find('[data-a="eq:fit"]').click();
   find('.eqPoint').click(); visible('.eqJump');
   find('[data-a="close"]').click();
   find('[data-a="eq:in"]').click();

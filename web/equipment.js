@@ -118,14 +118,23 @@ const EquipmentTimeline = (()=>{
    },{passive:true});
    rail.addEventListener('touchmove',e=>{
     if(!pinch||e.touches.length!==2)return;
-    e.preventDefault();
-    const initial=pinch,target=initial.zoom*gap(e.touches)/initial.gap;
+    if(e.cancelable)e.preventDefault();
+    const initial=pinch;
+    initial.target=initial.zoom*gap(e.touches)/initial.gap;
     cancelAnimationFrame(pending);
-    pending=requestAnimationFrame(()=>{if(rail.isConnected)draw(target,initial)});
+    pending=requestAnimationFrame(()=>{
+     if(pinch===initial&&rail.isConnected)draw(initial.target,initial,true);
+    });
    },{passive:false});
-   rail.ontouchend=rail.ontouchcancel=()=>{pinch=null};
+   const finishPinch=()=>{
+    cancelAnimationFrame(pending);
+    if(pinch?.target!=null&&rail.isConnected)draw(pinch.target,pinch);
+    pinch=null;
+   };
+   rail.addEventListener('touchend',finishPinch);
+   rail.addEventListener('touchcancel',finishPinch);
   }
-  function draw(request,pivot){
+  function draw(request,pivot,preview=false){
    const visible=Math.max(1,rail.clientWidth-gutter-2*pad);
    const max=Math.min(150,Math.max(4,end/120));
    zoom=clamp(request,1,max);
@@ -138,23 +147,32 @@ const EquipmentTimeline = (()=>{
     ticks+='<span style="left:'+(pad+t*scale)+'px">'+label+'</span>';
    }
    axis.innerHTML=`<div style="width:${width+2*pad}px">${ticks}<span style="left:${width+pad}px">${fmt(end)}</span></div>`;
+   // Keep both original touch targets attached while fingers are down.
+   // Replacing a point mid-gesture cuts off touchmove and touchend on Android.
+   if(!preview)renderTracks(scale);
+   const style=rail.firstElementChild.style;
+   style.width=(width+2*pad+gutter)+'px';
+   style.setProperty('--span',width+'px');
+   style.setProperty('--tick',step*scale+'px');
+   rail.scrollLeft=left;axis.scrollLeft=left=rail.scrollLeft;
+   host.querySelector('.eqAll').setAttribute('aria-pressed',String(all));
+   host.querySelector('[data-a="eq:out"]').disabled=zoom<=1;
+   host.querySelector('[data-a="eq:in"]').disabled=zoom>=max;
+  }
+  function renderTracks(scale){
    groups=rows.map(row=>arrange(row,scale,all));
-   rail.innerHTML=`<div class="eqTracks" style="width:${width+2*pad+gutter}px;--tick:${step*scale}px">`+
+   rail.innerHTML='<div class="eqTracks">'+
     order.map((h,i)=>{
      const side=players[h].side;
      const nextTeam=i&&side!==players[order[i-1]].side;
      return `<div class="eqTrack side${side}${nextTeam?' newTeam':''}">
       <button class="eqHero" data-a="profile:${h}:1" aria-label="${heroName(h)}出装">${face(h)}</button>
-      <div class="eqLine">${groups[h].map(({x,cover,items},j)=>{
+      <div class="eqLine">${groups[h].map(({cover,items},j)=>{
        const count=items.length;
-       return `<button class="eqPoint" style="left:${pad+x}px" data-a="gearPoint:${h}:${j}"
+       return `<button class="eqPoint" style="left:calc(${pad}px + var(--span) * ${Math.max(0,cover.t)/end})" data-a="gearPoint:${h}:${j}"
         aria-label="${heroName(h)} ${time(cover.t)} ${esc(item(cover.k))}${count>1?'等 '+count+' 条':''}">${img('item',cover.k)}${count>1?'<b>'+count+'</b>':''}</button>`;
       }).join('')}</div></div>`;
     }).join('')+'</div>';
-   rail.scrollLeft=left;axis.scrollLeft=left=rail.scrollLeft;
-   host.querySelector('.eqAll').setAttribute('aria-pressed',String(all));
-   host.querySelector('[data-a="eq:out"]').disabled=zoom<=1;
-   host.querySelector('[data-a="eq:in"]').disabled=zoom>=max;
   }
   function change(cmd){
    if(cmd==='all'){all=!all;draw(zoom);return}
