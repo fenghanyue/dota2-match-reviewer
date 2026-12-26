@@ -1,0 +1,59 @@
+#battleCanvas,#battleLabels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#battleCanvas{z-index:0}
+#battleLabels{z-index:1;font-size:11px;overflow:hidden}
+#battleLabels>span{position:absolute;white-space:nowrap;pointer-events:none}
+.map .map-bg{filter:brightness(.71) saturate(.78)}
+.map #zoomMap,#mapLayers{z-index:5;position:absolute;top:6px;right:43px;bottom:auto;min-width:32px;min-height:32px}
+#mapLayers{right:6px;display:grid;place-items:center;border-radius:7px;color:#e7edf5;background:#09131fea;border:1px solid #d4dfeb46}
+#mapLayers .ic{width:17px;height:17px}
+#mapLayers[aria-expanded=true]{background:#315055;color:#9af3e4}
+#quickLayers{position:absolute;top:43px;right:6px;display:flex;gap:3px;z-index:5;padding:3px;background:#09131ff5;border:1px solid #d4dfeb40;border-radius:8px}
+#quickLayers[hidden],.mapCheck[hidden]{display:none}
+#quickLayers button{min-width:34px;height:29px;font-weight:600;color:#9aa8b9;font-size:12px;border-radius:5px;display:grid;place-items:center}
+#quickLayers .ic{width:16px;height:16px}
+#quickLayers [aria-pressed=true]{background:#223f45;color:#91f1dd}
+.map #mapNote{right:auto;left:6px;top:42px;max-width:calc(100% - 12px)}
+#dots .marker{box-shadow:0 0 0 1.3px #080914,0 2px 3px #000c}
+.pinHealth{position:absolute;bottom:-6px;left:0;width:100%;height:5px;border:1px solid #040b11;background:#150e18;border-radius:2px;pointer-events:none}
+.pinHealth i{display:block;height:100%;background:var(--team);border-radius:1px}
+.mapState{position:absolute;width:15px;height:15px;right:-6px;top:-5px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#ca5041;box-shadow:0 0 0 1px #120e24;color:white;font:bold 11px/1 Arial;pointer-events:none}
+.mapState.state0{background:#8747dd;border-color:#efe6ff}
+.mapState.state2,.mapState.state3{background:#ae6016}
+.mapState.state4{background:#18755e}
+.mapState.state5{background:#3b5366}
+.mapState sup{position:absolute;top:-4px;right:-8px;padding:1px 2px;border-radius:3px;background:#171427;color:#fff;font:9px/1 Arial}
+.battleLabel,.battleCard{display:flex;align-items:center;justify-content:center;gap:4px;background:#0b111ded;border:1px solid var(--accent,#8a81b9ad);color:var(--accent,#ecf0ff);font-size:11px;font-weight:650;border-radius:5px;box-shadow:0 1px 4px #0008;overflow:hidden}
+.battleLabel .replay-art,.mapCheck .replay-art{display:block;width:18px;height:18px;border-radius:4px;flex:none}
+.battleCard{padding:4px 9px;gap:9px;background:linear-gradient(110deg,#171935f5,#0b101df2);border-radius:8px;font-size:14px;justify-content:flex-start}
+.battleCard.compact{font-size:12px;gap:6px}
+.battleCard .replay-art{display:block;flex:none;width:29px;height:29px;border:1px solid #c4b5ff9c;border-radius:6px}
+.battleCard strong{color:#d4baff;font-size:13px}
+.battleCard small{margin-left:auto;color:#e8e8fb;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+.battleCard i{position:absolute;left:3px;bottom:0;height:2px;background:linear-gradient(90deg,#fff2ff,#c180ff);box-shadow:0 -1px 6px #be8cff99}
+.battleScale{color:#f1f7fc;text-shadow:0 1px 2px #000,0 1px 3px #000;font-size:10px;display:flex;align-items:flex-end;flex-direction:column}
+.battleScale i{height:5px;border:1px solid currentColor;border-top:0;filter:drop-shadow(0 1px 1px #000)}
+.battleLegacy{color:#d4e5ee;padding:2px 5px;background:#0b1223d9;border-radius:4px;font-size:10px}
+.mapTabs,.mapModes{display:flex;gap:4px;padding:6px 0;position:sticky;top:0;z-index:3;background:#141f2d}
+.mapTabs button,.mapModes button{border-radius:6px;flex:1;padding:8px 0;color:#aebdcf;font-size:12px}
+.mapTabs [aria-pressed=true]{background:#2a424f;color:#a2f3e7}
+.mapModes{position:static;border-radius:7px;background:#101926}
+.mapModes button{color:var(--gold)}
+.battleToggle,.categoryCheck,.mapCheck{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:40px;border-bottom:1px solid #ffffff0a;font-size:13px}
+.battleToggle,.categoryCheck{justify-content:space-between;font-weight:600}
+.battleToggle i{width:32px;height:18px;border-radius:12px;background:#364455;padding:3px}
+.battleToggle i::after{content:"";display:block;height:12px;width:12px;background:#bfcde0;border-radius:50%}
+.battleToggle[aria-pressed=true] i{background:#3ba98f}
+.battleToggle[aria-pressed=true] i::after{margin-left:auto;background:white}
+.categoryCheck span{color:var(--gold);font-size:12px}
+.mapChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.mapChoices h3,.categoryCheck,.mapChoices input,.battleHelp{grid-column:1/-1}
+.mapChoices h3{display:flex;gap:6px;align-items:center;font-size:14px;margin:14px 0 3px}
+.mapChoices h3 .replay-art{display:block;width:31px;height:23px;border-radius:4px}
+.mapChoices input{width:100%;border-radius:6px;background:#0a131f;border:1px solid #48566b;color:white;padding:9px;font-size:14px}
+.battleHelp{color:#a5bad1;line-height:1.65;font-size:12px}
+.mapCheck{font-size:12px;line-height:1.3;min-width:0;color:#90a1b6}
+.mapCheck>span:not(.replay-art){min-width:0;overflow-wrap:anywhere}
+.mapCheck>.ic{margin-left:auto;color:#74e6c8;visibility:hidden;flex:none;width:14px}
+.mapCheck[aria-pressed=true]{color:#e4edf7}
+.mapCheck[aria-pressed=true]>.ic{visibility:visible}
+.mapCheck>.status-symbol{height:18px;width:18px;flex:none}

@@ -1,0 +1,1873 @@
+package io.github.fenghanyue.dotareplay;
+
+import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import java.io.IOException;
+import java.util.*;
+import skadistats.clarity.event.Insert;
+import skadistats.clarity.model.*;
+import skadistats.clarity.processor.entities.*;
+import skadistats.clarity.processor.reader.OnMessage;
+import skadistats.clarity.processor.resources.Resources;
+import skadistats.clarity.processor.resources.UsesResources;
+import skadistats.clarity.processor.runner.Context;
+import skadistats.clarity.processor.stringtables.StringTables;
+import skadistats.clarity.processor.stringtables.UsesStringTable;
+import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.CDOTAModifierBuffTableEntry;
+import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
+import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_ParticleManager;
+
+/**
+ * Optional battle stream. All times here are elapsed game milliseconds.
+ * Read entity state only after the complete packet, never at order time.
+ * The original combat log (including its arrival ticks) stays untouched.
+ * See docs/BATTLE_REPLAY.md for the wire columns and evidence flags.
+ */
+@UsesResources @UsesEntities @UsesStringTable("UnitNames")
+public final class BattleExport {
+    @Insert private Entities entities;
+    @Insert private Resources resources;
+    @Insert private StringTables tables;
+    private final ReplayExport game;
+    private final BattleRules rules;
+    private int now;
+    private final Map<String,Integer> names = new LinkedHashMap<>();
+    private final Map<String,Integer> diagnostics = new TreeMap<>();
+    private final List<Object[]> casts = new ArrayList<>(), regions = new ArrayList<>(),
+        flights = new ArrayList<>(), moves = new ArrayList<>(), channels = new ArrayList<>(),
+        links = new ArrayList<>(), hits = new ArrayList<>(), globals = new ArrayList<>();
+    private final Path[] paths = new Path[10];
+    private final List<List<Integer>> life = new ArrayList<>();
+    private final Map<Integer,Integer> slots = new HashMap<>();
+    private final Point[] previous = new Point[10];
+    private final int[] aegis = new int[10];
+    private final List<Object[]> shields=new ArrayList<>(),actions=new ArrayList<>();
+    private final Set<Integer> groundShields=new HashSet<>();
+    private final Set<Integer> triggered=new HashSet<>();
+    private int points, facts;
+
+    BattleExport(ReplayExport game, String build) {
+        this.game = game;
+        rules = new BattleRules(build);
+        for (int i=0;i<10;i++) {
+            paths[i] = new Path();
+            life.add(new ArrayList<>());
+        }
+    }
+
+    private int key(String value) {
+        if (value == null || value.length()>96 || safe(value)==null) return -1;
+        Integer id = names.get(value);
+        if (id!=null) return id;
+        if (names.size()>=16384) return -1;
+        names.put(value,names.size());
+        return names.size()-1;
+    }
+    private void note(String code) { diagnostics.merge(code,1,Integer::sum); }
+    // Keep a bounded inventory of unassigned messages. A missing association
+    // needs a resource and a time to investigate, never a fabricated cast.
+    private final Map<String,Object[]> unknown=new TreeMap<>();
+    private static String token(String value) {
+        return value!=null && value.length()<=96 && safe(value)!=null ? value : "";
+    }
+    private void unknown(String code,String name,String source) {
+        note(code);
+        String label=token(name),actor=token(source);
+        String id=code+"/"+label+"/"+actor;
+        Object[] row=unknown.get(id);
+        if (row!=null) row[4]=(int)row[4]+1;
+        else if (unknown.size()<2048) unknown.put(id,a(code,label,actor,now,1));
+        else note("unknownOverflow");
+    }
+    private void add(List<Object[]> dest, Object... row) throws IOException {
+        if (++facts>350000) throw new SizeLimit();
+        dest.add(row);
+    }
+    private static int handle(Entity e) { return e==null ? 0 : e.getHandle(); }
+    private static boolean good(int h) { return h>0 && h<16777215; }
+    private Entity entity(int handle) {
+        if (!good(handle)) return null;
+        Entity e = entities.getByHandle(handle);
+        return e!=null && e.isExistent() ? e : null;
+    }
+    private Entity index(int i) { return i>0 && i<16384 ? entities.getByIndex(i) : null; }
+    private int slot(int handle) { return slots.getOrDefault(handle,-1); }
+    private int slot(String hero) {
+        if (hero==null) return -1;
+        int result=-1;
+        for (int i=0;i<10;i++) if (hero.equals(game.heroNames[i])) {
+            if (result>=0) return -1;
+            result=i;
+        }
+        return result;
+    }
+    // The engine class, a unit's actual definition, and its combat log name
+    // live in different tables. A Lycan wolf is a generic neutral creep in
+    // EntityNames, but a specific level of wolf in UnitNames.
+    private String definition(Entity e) {
+        if (e==null) return null;
+        int i=integer(n(e,"m_iUnitNameStringTableIndex"),-1);
+        StringTable table=tables.forName("UnitNames");
+        if (table==null || i<0 || !table.hasIndex(i)) return null;
+        String raw=table.getNameByIndex(i);
+        return raw!=null && raw.startsWith("npc_") ? keyCombat(raw) : null;
+    }
+    private boolean sameSource(String log,Entity unit) {
+        return BattleRules.sameUnit(log,game.unitName(unit)) || BattleRules.sameUnit(log,definition(unit));
+    }
+    private String spell(Entity e) {
+        if (e==null) return null;
+        String item=game.entityKey(e,"item");
+        return item==null ? game.entityKey(e,"ability") : "item_"+item;
+    }
+    private String resource(long h) {
+        Resources.Entry entry=resources.getEntryForResourceHandle(h);
+        if (entry==null) return "";
+        String file=entry.getName();
+        if (file==null) return "";
+        file=file.substring(file.lastIndexOf('/')+1);
+        int dot=file.indexOf('.');
+        return dot<0 ? file : file.substring(0,dot);
+    }
+    private int mask(Entity e) {
+        return e==null || (e.getIndex()>>>6)>=SHORT.length ? 0 : game.visibility(e);
+    }
+    private record Point(float x, float y) {
+        int ix(){return Math.round(x);}
+        int iy(){return Math.round(y);}
+        float distance(Point p){return (float)Math.hypot(p.x-x,p.y-y);}
+        boolean near(Point p){return p!=null && distance(p)<1;}
+    }
+    private static Point position(float x,float y) {
+        return x>0 && y>0 && x<32768 && y<32768 ? new Point(x,y) : null;
+    }
+    private static Point world(float x,float y){return position(x+16384,y+16384);}
+    private static Point position(Entity e) {
+        if (e==null) return null;
+        Float x=coord(e,"X"),y=coord(e,"Y");
+        return x==null || y==null ? null : position(x,y);
+    }
+    private static int x(Point p){return p==null ? 0 : p.ix();}
+    private static int y(Point p){return p==null ? 0 : p.iy();}
+    private static int millis(double seconds){return (int)Math.round(seconds*1000);}
+    private int logTime(CombatLogEntry e){return millis(e.getTimestamp()-game.startTime);}
+
+    // Delta triples on the elapsed clock. Negative dt encodes a discontinuity.
+    // Compact only collinear segments and short stationary runs. A point just
+    // before a change in visibility, life, or a blink is never interpolated.
+    private final class Path {
+        final List<Integer> data=new ArrayList<>();
+        int lastTime, x, y, priorTime, priorX, priorY, oldMask=-1;
+        boolean lastBreak=true;
+        void at(int time, Point p, int mask, boolean split) throws IOException {
+            if (p==null) {oldMask=-1;return;}
+            int dt=time-lastTime;
+            if (!data.isEmpty() && dt<=0) return;
+            int px=p.ix(),py=p.iy();
+            boolean cut=split || oldMask!=mask || dt>170 ||
+                Math.hypot(px-x,py-y)>Math.max(150,dt*2.5);
+            oldMask=mask;
+            int size=data.size();
+            if (size>=6 && !cut && !lastBreak && time-priorTime<=140) {
+                double part=(double)(lastTime-priorTime)/(time-priorTime);
+                if (Math.abs(x-priorX-(px-priorX)*part)<1 && Math.abs(y-priorY-(py-priorY)*part)<1) {
+                    data.set(size-3,time-priorTime);
+                    data.set(size-2,px-priorX);
+                    data.set(size-1,py-priorY);
+                    x=px;y=py;lastTime=time;
+                    return;
+                }
+            }
+            if (++points>1900000) throw new SizeLimit();
+            data.add(cut ? -dt-1 : dt);data.add(px-x);data.add(py-y);
+            priorTime=lastTime;priorX=x;priorY=y;
+            x=px;y=py;lastTime=time;lastBreak=cut;
+        }
+    }
+
+    private record Order(int tick,int source,int ability,String key,int type,int target,Point point,int sequence) {}
+    private final Deque<Order> orders=new ArrayDeque<>();
+    private final Map<Integer,Integer> autoOrders=new LinkedHashMap<>();
+    private final Set<Integer> autoChanges=new HashSet<>();
+    @OnMessage(CDOTAUserMsg_SpectatorPlayerUnitOrders.class)
+    public void order(Context ctx,CDOTAUserMsg_SpectatorPlayerUnitOrders o) {
+        if (!game.active || o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=30) || !o.hasAbilityId()) return;
+        Entity a=index(o.getAbilityId());
+        String k=spell(a);
+        if (k==null) return;
+        Point pos=o.hasPosition() ? world(o.getPosition().getX(),o.getPosition().getY()) : null;
+        for (int i=0;i<Math.min(64,o.getUnitsCount());i++) {
+            Entity source=index(o.getUnits(i));
+            if (source==null) continue;
+            if (o.getOrderType()==20) {
+                if (autoOrders.size()<1024) autoOrders.merge(handle(a),handle(source),(first,last)->first.equals(last)?first:0);
+                continue;
+            }
+            if (orders.size()>=4096) orders.removeFirst();
+            orders.addLast(new Order(ctx.getTick(),handle(source),handle(a),k,o.getOrderType(),
+                handle(index(o.getTargetIndex())),pos,o.getSequenceNumber()));
+        }
+    }
+
+    // Keep successful autocast changes and independently observed passives
+    // out of the spell/item cast ledger. Orders alone are never rendered.
+    private record Transfer(int time,int target,int amount) {}
+    private record Strike(int time,int source,int target,int type) {}
+    private final List<Transfer> transfers=new ArrayList<>();
+    private final List<Strike> strikes=new ArrayList<>();
+    private void actions(int tick) throws IOException {
+        for (var order:autoOrders.entrySet()) {
+            int handle=order.getKey(),source=order.getValue(),j=slot(source);
+            if (j<0 || !autoChanges.contains(handle)) continue;
+            Entity button=entity(handle);
+            String k=spell(button);
+            if (k==null || handle(findButton(game.heroes[j],k))!=handle) continue;
+            if (p(button,"m_bAutoCastState") instanceof Boolean on)
+                add(actions,now,key(k),j,source,handle,on?1:0,-1,tick,0);
+        }
+        autoOrders.clear();autoChanges.clear();
+        // A 7.42 Jinada proc on a hero has paired, opposite gold transfers.
+        // Require the learned button and a same-tick hit on that exact hero.
+        // Multiple simultaneous equal payments are left unresolved.
+        for (Transfer gain:transfers) {
+            if (gain.time<0 || gain.amount<=0 || gain.target<0) continue;
+            int payments=0;
+            for (Transfer peer:transfers) if (peer.time==gain.time && peer.amount==gain.amount) payments++;
+            if (payments!=1) continue;
+            Entity hero=game.heroes[gain.target];
+            Entity button=hero==null?null:findButton(hero,BattleRules.JINADA);
+            if (button==null || integer(n(button,"m_iLevel"),0)<=0) continue;
+            int victim=-1;
+            for (Transfer loss:transfers) if (loss.time==gain.time && loss.amount==-gain.amount &&
+                    loss.target>=0 && loss.target!=gain.target) {
+                if (victim!=-1) {victim=-1;break;}
+                victim=loss.target;
+            }
+            if (victim<0) continue;
+            int kind=0;
+            for (Strike hit:strikes) if (hit.time==gain.time && hit.source==gain.target && hit.target==victim) {
+                if (kind>0 && kind!=hit.type) {kind=0;break;}
+                kind=hit.type;
+            }
+            if (kind!=0) add(actions,gain.time,key(BattleRules.JINADA),gain.target,handle(hero),handle(button),
+                kind,victim,tick,gain.amount);
+        }
+        transfers.clear();strikes.clear();
+    }
+
+    private record Log(int time, int tick, String type, String actor, String target, String name,
+                       int level, int mask, int flags, boolean realActor, boolean realTarget,
+                       int amount,int category,String owner) {}
+    private final List<Log> logs=new ArrayList<>();
+    private record OpeningCast(double stamp,Log event) {}
+    private final List<OpeningCast> opening=new ArrayList<>();
+    void combat(int t,CombatLogEntry e,String type,String actor,String target,String k,
+                boolean realActor,boolean realTarget) throws IOException {
+        boolean cast=type.equals("ability")||type.equals("item")||type.equals("ability_trigger");
+        // OnCombatLogEntry may run before the first OnTickEnd that sees
+        // game start. Hold one packet, then classify on the real horn.
+        if (!game.active && (game.startTick>=0 || !cast || !realActor)) return;
+        if (game.active && rules.enabled(BattleRules.JINADA) && e.hasValue()) {
+            if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 && transfers.size()<128)
+                transfers.add(new Transfer(logTime(e),slot(target),e.getValue()));
+            if (type.equals("damage") && realActor && realTarget && e.getValue()>0 && strikes.size()<1024) {
+                int kind=k==null && e.hasDamageCategory() && e.getDamageCategory()==1?2:
+                    BattleRules.SHURIKEN.equals(k) && e.isAttackerHasScepter()?3:0;
+                if (kind!=0) strikes.add(new Strike(logTime(e),slot(actor),slot(target),kind));
+            }
+        }
+        boolean death=type.equals("death") && (realTarget || "npc_dota_roshan".equals(target)
+            || (target!=null && (target.contains("_tower") || BARRACKS.matcher(target).matches())));
+        boolean damage=type.equals("damage")&&k!=null&&e.hasValue()&&e.getValue()>0&&
+            (realTarget||k.equals("witch_doctor_paralyzing_cask"));
+        boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
+        boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
+        if (!death && !damage && !expiry && !relay && !(cast && k!=null)) return;
+        int time=game.active?logTime(e):0;
+        if (time<0) return;
+        int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)
+              |(e.hasVisibleDire()?8+(e.isVisibleDire()?2:0):0);
+        int flags=(e.isInflictorIsStolenAbility()?1:0)|(e.isAttackerHasScepter()?2:0)
+            |(e.isAbilityToggleOn()?8:0)|(e.isAbilityToggleOff()?16:0)
+            |(e.isAttackerIllusion()?32:0)|(e.isWillReincarnate()?64:0)
+            |(e.isTargetIllusion()?128:0)|(type.equals("ability_trigger")?256:0)
+            |(e.isSpellGeneratedAttack()?512:0)|(e.isUsesCharges()?1024:0);
+        if (logs.size()>=8192) throw new SizeLimit();
+        String owner=damage && e.hasDamageSourceName()?keyCombat(e.getDamageSourceName()):null;
+        Log log=new Log(time,t,type,actor,target,k,e.getAbilityLevel(),vis,flags,realActor,realTarget,
+            e.getValue(),e.hasDamageCategory()?e.getDamageCategory():-1,owner);
+        if (game.active) logs.add(log);
+        else {
+            if (!opening.isEmpty() && opening.get(0).event.tick!=t) opening.clear();
+            if (opening.size()>=8192) throw new SizeLimit();
+            opening.add(new OpeningCast(e.getTimestamp(),log));
+        }
+    }
+
+    private record Cast(int id,int time,int tick,String key,int slot,int source,int ability,
+                        int target,int level,int mask,int flags,Point origin,int radius,Point click) {
+        // Distance from the most recent click is a diagnostic only. Never
+        // use this value to move the effect, the caster, or the target.
+        int clickError(Point result) {
+            return click==null || result==null ? -1 : Math.round(click.distance(result)*1000);
+        }
+    }
+    private final Deque<Cast> recent=new ArrayDeque<>();
+    private final Map<Integer,Cast> byAbility=new HashMap<>();
+    private final Map<Integer,Integer> consumedOrders=new HashMap<>();
+
+    private Cast closest(String k,int source,int ability,int window) {
+        Cast best=null;
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (now-c.time>window || !c.key.equals(k)
+                || (good(source)&&source!=c.source) || (good(ability)&&good(c.ability)&&ability!=c.ability)) continue;
+            if (best!=null && best.time==c.time) return null;
+            if (best==null || c.time>best.time) best=c;
+        }
+        return best;
+    }
+    private Entity findButton(Entity source,String k) {
+        boolean item=k.startsWith("item_");
+        for (int j=0;j<(item?18:32);j++) {
+            Entity button=game.reference(source,(item?"m_hItems.":"m_vecAbilities.")+SHORT[j]);
+            if (button!=null && k.equals(spell(button))) return button;
+        }
+        return null;
+    }
+    // Version 7.42. Rubick's permanent kill stacks and temporary
+    // visible-cast stacks are distinct modifier entries. Re-read the active
+    // counts when the effect appears. Never use end-of-game inventory.
+    private final Map<Integer,int[]> curiosity=new HashMap<>();
+    private int areaBonus(Cast c) {
+        Entity unit=entity(c.source);
+        if (unit==null) return 0;
+        int bonus=0;
+        for (int i=0;i<6;i++) {
+            Entity item=game.reference(unit,"m_hItems."+SHORT[i]);
+            bonus+=BattleRules.itemBonus(game.entityKey(item,"item"));
+        }
+        if ("dragon_knight".equals(game.unitName(unit))) {
+            Entity passive=findButton(unit,"dragon_knight_wyrms_wrath");
+            int level=passive==null?0:integer(n(passive,"m_iLevel"),0);
+            if (level>0 && level<=4) {
+                int increase=20+level*20;
+                if (talents.getOrDefault(c.source,Set.of()).contains("special_bonus_unique_dragon_knight_wyrms_wrath_damage"))
+                    increase+=increase/2;
+                bonus+=increase;
+            }
+        }
+        int[] stacks=curiosity.get(c.source);
+        if (stacks!=null && "rubick".equals(game.unitName(unit))) {
+            int level=integer(n(unit,"m_iCurrentLevel"),0);
+            bonus+=2*(level+stacks[0]+stacks[1]);
+        }
+        return bonus;
+    }
+    private int radius(Cast c) {
+        if (c.radius==0 || !rules.enabled(c.key)) return c.radius;
+        int bonus=areaBonus(c);
+        if (c.key.equals("lone_druid_entangle") && (c.flags&2)!=0) bonus+=100;
+        if (BattleRules.ARMY.equals(c.key) && talents.getOrDefault(c.source,Set.of()).contains("special_bonus_unique_monkey_king_6"))
+            return 1100+bonus;
+        return c.radius+bonus;
+    }
+    // A summon may cast automatically without an order. Require its
+    // own newly applied modifier and resolved ability in this packet.
+    // Simultaneous same-name units remain unassigned when ambiguous.
+    private Modifier automatic(Log l) {
+        Modifier result=null;
+        for (Modifier m:pendingMods) {
+            if (m.caster!=m.parent || slot(m.caster)>=0 || !BattleRules.sameCast(l.name,m.name)
+                    || !l.name.equals(spell(entity(m.ability)))
+                    || !sameSource(l.actor,entity(m.caster))) continue;
+            if (result!=null && result.caster!=m.caster) return null;
+            result=m;
+        }
+        return result;
+    }
+    // Roster attribution is separate from the actual actor. It may group
+    // an ability in settings, never position or mark the selected hero.
+    private int ownerSlot(Entity unit) {
+        int owner=slot(handle(game.reference(unit,"m_hOwnerEntity")));
+        if (owner>=0) return owner;
+        int id=integer(n(unit,"m_iPlayerID"),-1),team=integer(n(unit,"m_iTeamNum"),0);
+        if (id<0 || id>=64 || (team!=2 && team!=3)) return -1;
+        for (int i=0;i<game.heroes.length;i++) {
+            Entity e=game.heroes[i];
+            if (integer(n(e,"m_iPlayerID"),-1)!=id || integer(n(e,"m_iTeamNum"),0)!=team) continue;
+            if (owner>=0) return -1;
+            owner=i;
+        }
+        return owner;
+    }
+    // Spirit Bear reuses its full handle across summons. A new successful
+    // summon (and a living unit) starts the new interval, even without a
+    // creation notification. Never attach a clone to another druid.
+    private final Set<Integer> bears=new LinkedHashSet<>();
+    private Entity bear(int owner) {
+        Entity candidate=null;
+        for (int h:bears) {
+            Entity e=entity(h);
+            if (e==null || integer(n(e,"m_iHealth"),0)<=0 || (owner>=0 && ownerSlot(e)!=owner)) continue;
+            if (candidate!=null) return null;
+            candidate=e;
+        }
+        return candidate;
+    }
+    private void cast(Log l,int time) throws IOException {
+        int actor=l.realActor ? slot(l.actor) : -1;
+        Entity unit=actor<0 ? null : game.heroes[actor];
+        int source=handle(unit);
+        // A successful combat log is mandatory. An order can bind an entity,
+        // but the last point in a queued order is never a confirmed destination.
+        Order order=null;
+        for (Iterator<Order> it=orders.descendingIterator();it.hasNext();) {
+            Order o=it.next();
+            if ((l.flags&256)!=0) break;
+            if (o.type==30 || !o.key.equals(l.name) || o.tick>l.tick || l.tick-o.tick>90
+                || consumedOrders.getOrDefault(o.source,-1)==o.sequence) continue;
+            if (!l.realActor && slot(o.source)>=0) continue;
+            if (o.source!=source) {
+                Entity other=entity(o.source);
+                if (other==null || !sameSource(l.actor,other)) continue;
+                if (actor>=0 && !l.actor.equals("meepo") && !l.actor.equals("arc_warden")) continue;
+            }
+            order=o;
+            break;
+        }
+        if (order!=null && order.source!=source) {
+            source=order.source;unit=entity(source);actor=slot(source);
+        }
+        Modifier auto=source==0&&!l.realActor?automatic(l):null;
+        if (auto!=null) {source=auto.caster;unit=entity(source);}
+        if (source==0 && BattleRules.sameUnit(l.actor,"npc_dota_lone_druid_bear")) {
+            unit=bear(-1);
+            source=handle(unit);
+        }
+        if (source==0) {unknown("unresolvedCaster",l.name,l.actor);return;}
+        int ability=order!=null?order.ability:auto!=null?auto.ability:handle(findButton(unit,l.name));
+        int target=l.realTarget ? slot(l.target) : -1;
+        int targetHandle=target<0?0:handle(game.heroes[target]);
+        int proof=target<0?0:BattleRules.LOG_TARGET;
+        if (order!=null) {
+            consumedOrders.put(source,order.sequence);
+            Entity candidate=entity(order.target);
+            if (candidate!=null && order.type==6 && (BattleRules.sameUnit(l.target,definition(candidate)) ||
+                    BattleRules.targetMatches(l.target,game.unitName(candidate),integer(n(candidate,"m_iTeamNum"),0)))) {
+                targetHandle=order.target;target=slot(targetHandle);
+                proof=BattleRules.LOG_TARGET | BattleRules.UNIT_ORDER;
+            }
+        }
+        // Never turn an ambiguous same-name unit into the primary hero.
+        if ((l.flags&128)!=0) {
+            target=-1;
+            if (slot(targetHandle)>=0) {targetHandle=0;proof=0;}
+        }
+        int flags=l.flags;
+        Entity button=entity(ability);
+        if (Boolean.TRUE.equals(p(button,"m_bStolen"))) flags|=1;
+        if (game.hasUpgrade(source,true)) flags|=2;
+        if (game.hasUpgrade(source,false)) flags|=4;
+        int normal=BattleCatalog.radius(l.name,l.level);
+        if (normal>0 && rules.enabled(l.name)) normal+=BattleCatalog.radiusBonus(l.name,talents.get(source));
+        Point start=position(unit);
+        Cast c=new Cast(casts.size(),time,l.tick,l.name,actor,source,ability,targetHandle,
+            l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null);
+        recent.addLast(c);
+        if (good(ability)) byAbility.put(ability,c);
+        int controller=integer(n(unit,"m_iPlayerID"),-1);
+        Point at=position(entity(targetHandle));
+        add(casts,time,key(l.name),actor,target,l.mask,source,ability,targetHandle,l.tick,l.level,
+            flags,order==null?0:order.type,controller,x(start),y(start),order==null?-1:order.tick,
+            proof,x(at),y(at),time);
+        int stat=l.name.equals("item_power_treads") && rules.enabled(l.name)?integer(n(button,"m_iStat"),-1):-1;
+        int charges=l.name.startsWith("item_")?integer(n(button,"m_iCurrentCharges"),-1):-1;
+        if (stat>=0 || charges>0 || actor<0) {
+            Object[] row=Arrays.copyOf(casts.get(c.id),actor<0?25:22);
+            row[20]=stat;row[21]=charges;
+            if (actor<0) {
+                row[22]=l.realActor?slot(l.actor):-1;
+                row[23]=key(l.actor);
+                row[24]=ownerSlot(unit);
+            }
+            casts.set(c.id,row);
+        }
+        if (actor>=0 && l.name.equals("lone_druid_spirit_bear") && rules.enabled(l.name)) {
+            Entity bear=bear(actor);
+            if (bear!=null) {
+                int h=handle(bear);
+                Area old=active.get(h);
+                if (old!=null) old.finish(now);
+                active.put(h,new Area(c,h,0,Math.max(time,now),0,position(bear),BattleRules.ENTITY|BattleRules.SUMMON));
+            }
+        }
+        if (rules.enabled(l.name) && BattleRules.BLINK.contains(l.name)) {
+            // A clone has no row in the ten selected hero paths. Its own
+            // launch particle supplies CP0; the destination remains the
+            // observed position of exactly that handle after this packet.
+            Point before=actor<0?null:previous[actor];
+            int evidence=before==null?0:1;
+            for (Particle p:particles.values()) {
+                if (p.age!=0 || p.caster!=source || p.used || p.origin==null ||
+                        !p.name.equals("blink_dagger_start")) continue;
+                if (before==null) before=p.origin;
+                if (before.near(p.origin)) evidence|=2;
+                p.used=true;
+                break;
+            }
+            if (before!=null && start!=null && before.distance(start)>1)
+                add(moves,time,now,c.id,actor,x(before),y(before),x(start),y(start),mask(unit),c.clickError(start),evidence);
+            else note("blinkNoMotion");
+        }
+    }
+
+    // ActiveModifiers uses a recyclable table index. A removed entry can
+    // omit the modifier class. Save the serial and parent on creation.
+    private record Modifier(int serial,int parent,int caster,int ability,int aura,String name,
+                            int level,int duration,boolean isAura) {}
+    private final Map<Integer,Modifier> modifiers=new HashMap<>();
+    private final Map<Integer,Object[]> heroEffects=new HashMap<>();
+    private final List<Modifier> pendingMods=new ArrayList<>();
+    private final Set<Integer> endedMods=new HashSet<>(),deleted=new HashSet<>();
+    private final Map<Integer,Area> active=new LinkedHashMap<>();
+    private final Map<Integer,Area> particleAreas=new HashMap<>();
+    private final Map<Integer,Area> cloneBuffs=new LinkedHashMap<>();
+    private final Set<Integer> newUnits=new LinkedHashSet<>();
+    private final Map<Integer,Entity> objectives=new LinkedHashMap<>();
+    private final Map<Integer,Integer> objectiveHealth=new HashMap<>();
+    private final Map<Integer,Entity> channelChanges=new LinkedHashMap<>();
+    private record ButtonFields(FieldPath channel,FieldPath auto) {}
+    private final Map<DTClass,ButtonFields> buttonFields=new IdentityHashMap<>();
+    private final Map<Integer,Set<String>> talents=new HashMap<>();
+
+    void modifier(int id,String k,CDOTAModifierBuffTableEntry entry) {
+        if (entry!=null && ("modifier_rubick_curiosity".equals(k)
+                || "modifier_rubick_curiosity_from_heroes_tracker".equals(k))) {
+            int[] stacks=curiosity.computeIfAbsent(entry.getParent(),h->new int[2]);
+            stacks[k.endsWith("_tracker")?1:0]=entry.getStackCount();
+        }
+        if (!game.active) return;
+        Modifier old=modifiers.get(id);
+        if (old!=null && entry!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent()) return;
+        if (entry!=null && "modifier_teleporting".equals(k) && entry.hasVEnd()) {
+            var v=entry.getVEnd();
+            tpEnds.put(entry.getAbility(),new Teleport(world(v.getX(),v.getY()),millis(entry.getDuration()),entry.getSerialNum()));
+        }
+        if (old!=null) {
+            endedMods.add(old.serial);
+            modifiers.remove(id);
+        }
+        if (entry==null || k==null || !good(entry.getParent())) return;
+        if (!entry.hasAbility() && !BattleRules.control(k) && !k.equals("modifier_teleporting")) return;
+        Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
+            entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
+        modifiers.put(id,mod);
+        pendingMods.add(mod);
+    }
+    void reset() {
+        modifiers.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
+        autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
+        active.clear();cloneBuffs.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
+        if (game.active) note("tableReset");
+    }
+    @OnEntityCreated
+    public void created(Entity e) {
+        String type=name(e);
+        if (type.contains("Roshan")||type.contains("Barracks")||type.endsWith("_Tower"))
+            objectives.put(e.getHandle(),e);
+        if (game.active && e.hasProperty("CBodyComponent.m_cellX") && e.hasProperty("m_hOwnerEntity"))
+            newUnits.add(e.getHandle());
+    }
+    @OnEntityDeleted
+    public void deleted(Entity e) {
+        if (game.active) deleted.add(e.getHandle());
+        else objectives.remove(e.getHandle());
+    }
+    @OnEntityUpdated(classPattern=".*(?:Ability|Item).*")
+    public void changed(Entity e,FieldPath[] paths,int count) {
+        if (!game.active) return;
+        ButtonFields fields=buttonFields.computeIfAbsent(e.getDtClass(),x->new ButtonFields(
+            e.getFieldPathForName("m_flChannelStartTime"),e.getFieldPathForName("m_bAutoCastState")));
+        for (int j=0;j<count;j++) {
+            if (paths[j].equals(fields.channel)) channelChanges.put(e.getHandle(),e);
+            if (paths[j].equals(fields.auto)) autoChanges.add(e.getHandle());
+        }
+    }
+
+    // The last packet replaces the tick estimate with the game-rules
+    // clock. It can be earlier than one or more preceding estimates.
+    // Remove those samples before recording the authoritative endpoint.
+    // Sorting would replay the discarded future after the final observation.
+    static boolean trimAfter(List<Integer> track,int stride,int end) {
+        int keep=track.size();
+        while (keep>0 && track.get(keep-stride)>end) keep-=stride;
+        if (keep==track.size()) return false;
+        track.subList(keep,track.size()).clear();
+        return true;
+    }
+
+    private final class Area {
+        final Cast cast;
+        final int parent,serial,from,packetStart;
+        final Packet pullStart;
+        int evidence,normal,radius,activated,observed,firstMask,radiusAt;
+        // Thousandths of a game unit, -1 if there was no independent
+        // control point. Compare CP0 to a thinker or an earlier launch CP1.
+        int residual=-1,expected,bindingName=-1;
+        float measured;
+        Point axisEnd;
+        Point center;
+        final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
+        int lastMask=-1,lastX,lastY;
+        Area(Cast cast,int parent,int serial,int start,int duration,Point center,int flags) {
+            this.cast=cast;this.parent=parent;this.serial=serial;this.from=start;this.packetStart=now;
+            this.center=center;normal=duration;evidence=flags;
+            pullStart=BattleRules.HOLE.equals(cast.key) && rules.enabled(cast.key) ? packet() : null;
+            activated=start;observed=start;radiusAt=start;
+            if ((flags&BattleRules.SUMMON)!=0 && start-cast.time>100 && BattleRules.initialGroup(cast.key))
+                evidence|=BattleRules.SECONDARY;
+            if (rules.enabled(cast.key)) {
+                if (BattleRules.HOLE.equals(cast.key)) {
+                    radius=cast.radius;
+                    evidence|=BattleRules.SPECIAL;
+                    normal=0; // the channel may be interrupted
+                }
+                if (BattleRules.STORM.equals(cast.key) && good(cast.target))
+                    evidence|=BattleRules.FOLLOW;
+                if (BattleRules.delay(cast.key)>0) {
+                    evidence|=BattleRules.WARNING;
+                    activated=start+BattleRules.delay(cast.key);
+                }
+            }
+        }
+        void sample() throws IOException {
+            // A glacier's parent is its centre. The exported start point
+            // and endpoint come from the marker, never from parent motion.
+            if ((evidence&BattleRules.GLACIER)!=0) return;
+            Entity parentEntity=entity(parent);
+            if (parentEntity==null) return;
+            Point p=(evidence & BattleRules.FOLLOW)!=0 ? position(entity(cast.target)) : position(parentEntity);
+            int vis=mask(parentEntity);
+            if (p==null) return;
+            if (center==null) {center=p;observed=now;}
+            if (lastMask<0) firstMask=vis;
+            boolean corrected=!game.active && trimAfter(changes,4,now);
+            if (lastMask>=0 && (corrected || lastMask!=vis || lastX!=p.ix() || lastY!=p.iy())) {
+                if (++points>1900000) throw new SizeLimit();
+                changes.add(now);changes.add(p.ix());changes.add(p.iy());changes.add(vis);
+            }
+            lastMask=vis;lastX=p.ix();lastY=p.iy();
+        }
+        void finish(int end) throws IOException {
+            // Keep the cast's clock origin for continuous pulls. The packet
+            // clock can differ by one game tick from the combat log.
+            int packetEnd=end;
+            if (pullStart!=null) end=pullEnd(from,pullStart,packet(),cast);
+            if (center==null || end<=from || observed>=end) {note("noAreaPosition");return;}
+            if (rules.enabled(cast.key) && (cast.key.equals(BattleRules.WALL)
+                    || cast.key.equals(BattleRules.REPLICA) || cast.key.equals(BattleRules.SLASH)) && axisEnd==null) return;
+            Object[] row=a(from,end,cast.id,parent,center.x,center.y,radius,normal,firstMask,
+                evidence,activated,changes,waves,
+                axisEnd!=null && cast.key.equals(BattleRules.CRASH)?BattleRules.BAND:rules.shape(cast.key),
+                observed,serial,x(axisEnd),y(axisEnd),
+                radiusAt,residual,measured,expected,packetStart,packetEnd,cast.clickError((evidence&BattleRules.GLACIER)==0?center:
+                    new Point((center.x+axisEnd.x)/2,(center.y+axisEnd.y)/2)));
+            if (bindingName>=0) {
+                row=Arrays.copyOf(row,26);
+                row[25]=bindingName;
+            }
+            add(regions,row);
+        }
+    }
+    private void modifierStart(Modifier m) throws IOException {
+        int j=slot(m.parent);
+        if (j>=0) {
+            Cast c=byAbility.get(m.ability);
+            if (c!=null && c.source==m.caster && rules.enabled(c.key) && BattleRules.PUSH.contains(c.key)
+                    && !c.key.equals("item_tpscroll") && now-c.time<300 && !m.isAura
+                    && (c.target==m.parent || c.source==m.parent) && BattleRules.motion(m.name)) {
+                Point start=previous[j];
+                if (start!=null) forced.put(m.serial,new Motion(c,j,start,mask(game.heroes[j])));
+            }
+            // The modifier's parent must be a selected hero. Do not count
+            // illusions, wards, bears or the caster merely standing inside.
+            if (BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
+                    m.name.equals("modifier_stunned") || m.name.equals("modifier_teleporting") ||
+                    m.name.contains("silence") || m.name.endsWith("_root") || m.name.endsWith("_hex") ||
+                    m.name.endsWith("_black_king_bar_immune") || m.name.endsWith("_active") ||
+                    (c!=null && c.source==m.parent && c.source==m.caster && rules.selfBuff(c.key,m.name))) {
+                String ability=spell(entity(m.ability));
+                Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+                    key(ability),-1,m.duration,m.ability);
+                add(links,row);
+                heroEffects.put(m.serial,row);
+            }
+            return;
+        }
+        if (!good(m.caster) || !good(m.ability) || m.isAura) return;
+        // The caster speed aura has its own co-located parent. Only the
+        // freeze aura's parent corresponds to the public boundary.
+        if (m.name.equals("modifier_faceless_void_chronosphere_selfbuff")) return;
+        Entity parent=entity(m.parent);
+        String unit=game.unitName(parent);
+        Cast c=byAbility.get(m.ability);
+        if (c==null || c.source!=m.caster || now-c.time>4500) return;
+        // Tempest Double and Meepo share a roster name with their owner.
+        // Keep the actual item's self effect on that specific moving unit.
+        if (c.slot<0 && m.caster==m.parent && now-c.time<100 && rules.selfBuff(c.key,m.name)) {
+            Object[] use=casts.get(c.id);
+            if ((int)use[22]<0 || !use[22].equals(use[24])) return;
+            Area z=new Area(c,m.parent,m.serial,Math.max(now,c.time),m.duration,position(parent),
+                BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.CLONE_BUFF);
+            z.bindingName=key(m.name);
+            cloneBuffs.put(m.serial,z);
+            return;
+        }
+        if (c.key.equals(BattleRules.WALL) && rules.enabled(c.key) && (c.flags&2)!=0
+                && m.name.equals("modifier_invoker_ice_wall_vectortarget_thinker")) {
+            Area z=new Area(c,m.parent,m.serial,Math.max(c.time,now),m.duration,null,
+                BattleRules.ENTITY|BattleRules.GLACIER|BattleRules.WARNING);
+            z.activated=Integer.MAX_VALUE; // only the second particle confirms activation
+            active.putIfAbsent(m.parent,z);
+            return;
+        }
+        boolean thinker="npc_dota_thinker".equals(unit) ||
+            (unit==null && m.name.endsWith("_thinker") && BattleRules.sameCast(c.key,m.name));
+        if (!thinker) {
+            // An inherited buff can be attached before the summon's own
+            // creation callback. It must never claim the unit's lifetime.
+            String specific=definition(parent);
+            if (BattleRules.ward(specific) || "npc_dota_techies_innate_mine".equals(specific)) return;
+            String creator=rules.summon(unit,specific);
+            if (creator!=null ? !creator.equals(c.key) : !BattleRules.mapObject(c.key,unit,m.name)) return;
+            if (handle(game.reference(parent,"m_hOwnerEntity"))!=m.caster) return;
+        }
+        int start=Math.abs(c.time-now)<=70?c.time:now;
+        Area old=active.get(m.parent);
+        if (old!=null) {
+            if (old.cast==c && m.name.equals("modifier_kill") && m.duration>0) old.normal=m.duration;
+            return;
+        }
+        int evidence=BattleRules.ENTITY;
+        if (!thinker && !c.key.equals(BattleRules.CLOUD)) evidence|=BattleRules.SUMMON;
+        // Unit-bound objects live until their own removal. Auxiliary
+        // modifiers (e.g. health pips) need not live for the whole spell.
+        int serial=thinker?m.serial:0;
+        if (c.key.equals(BattleRules.HOLE) && !m.name.equals("modifier_enigma_black_hole_thinker")) return;
+        if (rules.auxiliary(c.key,m.name)) return;
+        if ((c.key.equals(BattleRules.WALL) || c.key.equals(BattleRules.REPLICA)) && rules.enabled(c.key)) return; // use both measured endpoints
+        Area z=new Area(c,m.parent,serial,start,m.duration,position(parent),evidence);
+        Warning warning=hammerWarnings.get(c.id);
+        if (warning!=null && m.name.equals("modifier_item_meteor_hammer_land") && warning.point.near(z.center)) {
+            z.radius=warning.radius;
+            z.expected=warning.radius;z.measured=warning.radius;
+            z.residual=Math.round(z.center.distance(warning.point)*1000);
+            z.evidence|=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
+        }
+        active.put(m.parent,z);
+    }
+    // A dispenser toggle also produces an item log. Only an actual new
+    // ward of the right kind in the same server packet proves placement.
+    private Cast placedWard(String type,Entity owner,int tick) {
+        if ("CDOTAPlayerController".equals(name(owner))) owner=game.reference(owner,"m_hAssignedHero");
+        if (owner==null) return null;
+        Cast only=null;
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick!=tick || c.source!=owner.getHandle() || !rules.placedWard(c.key,type)) continue;
+            if (only!=null) return null;
+            only=c;
+        }
+        return only;
+    }
+    private void unitStart(int handle,int tick) {
+        if (slot(handle)>=0) return;
+        Entity e=entity(handle);
+        if (e==null) return;
+        String unit=game.unitName(e);
+        if ("npc_dota_lone_druid_bear".equals(unit)) bears.add(handle);
+        String specific=definition(e);
+        Area attached=active.get(handle);
+        if (attached!=null) {
+            if ((attached.evidence&BattleRules.SUMMON)!=0 && specific!=null) attached.bindingName=key(specific);
+            return;
+        }
+        boolean ward=BattleRules.ward(specific);
+        String ability=rules.summon(unit,specific);
+        if (!ward && ability==null) return;
+        Entity owner=game.reference(e,"m_hOwnerEntity");
+        if (owner==null && "npc_dota_lone_druid_bear".equals(unit)) {
+            int j=ownerSlot(e);
+            if (j>=0) owner=game.heroes[j];
+        }
+        if (owner==null) return;
+        Cast c=ward ? placedWard(specific,owner,tick) : closest(ability,owner.getHandle(),0,2000);
+        if (c==null || !ward && BattleRules.samePacketSpawn(ability) && c.tick!=tick) return;
+        if (ward && integer(n(e,"m_iTeamNum"),-1)!=integer(n(entity(c.source),"m_iTeamNum"),0)) return;
+        Area z=new Area(c,handle,0,Math.max(c.time,now),0,position(e),BattleRules.ENTITY|BattleRules.SUMMON);
+        if (specific!=null) z.bindingName=key(specific);
+        active.put(handle,z);
+    }
+
+    private static final class Particle {
+        final String name;
+        final int caster,owner;
+        Point origin,end,axis;
+        float rx,ry,rz,width,startZ,endZ,ux,uy,speed;
+        int binding,age;
+        boolean dirty=true,used;
+        Curve curve;
+        Shot shot;
+        Particle(String name,int caster,int owner){this.name=name;this.caster=caster;this.owner=owner;}
+    }
+    // The vector form of Illusory Orb has no linear projectile message.
+    // CP1 gives its origin, CP0 is repeatedly updated until destruction.
+    private final class Curve {
+        final Cast cast;
+        final Point origin;
+        final int from;
+        final Path trail=new Path();
+        Curve(Cast c,Point origin) {
+            this.cast=c;this.origin=origin;
+            from=Math.max(c.time,now);
+        }
+        void finish(int id,int end,boolean clipped) throws IOException {
+            if (end<=from || trail.data.size()<6) {note("shortTrail");return;}
+            add(flights,from,end,key(cast.key),cast.slot,-1,1,cast.id,cast.source,0,id,
+                origin.ix(),origin.iy(),0,trail.data,0,clipped?5:6,cast.ability,BattleRules.PARTICLE);
+        }
+    }
+    private final Map<Integer,Particle> particles=new LinkedHashMap<>();
+    private final Set<Integer> endedParticles=new HashSet<>();
+    @OnMessage(CUserMsg_ParticleManager.class)
+    public void particle(CUserMsg_ParticleManager m) {
+        if (!game.active) return;
+        int id=m.getIndex();
+        if (m.hasDestroyParticle()) {endedParticles.add(id);return;}
+        if (m.hasCreateParticle()) {
+            var cr=m.getCreateParticle();
+            String res=resource(cr.getParticleNameIndex());
+            if (res.isEmpty() || particles.size()>=4096) return;
+            if (res.equals("dropped_aegis") && good(cr.getEntityHandle())) groundShields.add(cr.getEntityHandle());
+            int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
+            particles.put(id,new Particle(res,good(source)?source:owner,owner));
+        }
+        Particle p=particles.get(id);
+        if (p==null || p.used) return;
+        p.dirty=true;
+        if (m.hasUpdateParticleTransform()) {
+            var cp=m.getUpdateParticleTransform();
+            if (!cp.hasPosition()) return;
+            var v=cp.getPosition();
+            int i=cp.getControlPoint();
+            if (i==0) {
+                p.origin=world(v.getX(),v.getY());p.startZ=v.getZ();
+                if (cp.hasOrientation() && p.name.startsWith("invoker_glacierwall")) {
+                    var q=cp.getOrientation();
+                    p.ux=1-2*q.getZ()*q.getZ();
+                    p.uy=2*q.getZ()*q.getW();
+                }
+            }
+            if (i==2 && (p.name.startsWith("invoker_glacierwall") ||
+                    p.name.equals("hoodwink_bushwhack_projectile"))) p.speed=v.getX();
+            if (i==1) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
+            if (i==3) p.axis=world(v.getX(),v.getY());
+            if (i==2 && v.getX()==v.getY()) p.width=v.getX();
+            if (i==2 && p.name.equals("enigma_blackhole_target")) p.origin=world(v.getX(),v.getY());
+            if (i==BattleRules.radiusPoint(p.name)) {
+                p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();
+            }
+        } else if (m.hasUpdateParticleEnt()) {
+            var cp=m.getUpdateParticleEnt();
+            if (cp.getControlPoint()==0) {
+                p.binding=cp.getEntityHandle();
+                if (cp.hasFallbackPosition()) {
+                    var v=cp.getFallbackPosition();
+                    p.origin=world(v.getX(),v.getY());
+                }
+            }
+        }
+    }
+    private boolean confirmedPoint(Cast c,Point p) {
+        if (p==null) return false;
+        for (Order o:orders) if (o.type==5 && o.source==c.source && o.key.equals(c.key)
+                && o.tick<=c.tick && c.tick-o.tick<=90 && p.near(o.point)) return true;
+        return false;
+    }
+    private void measuredAxis(int id,Particle p,String skill,Point end,int width,int length) {
+        if (p.origin==null || end==null || !good(p.caster)) return;
+        Cast c=closest(skill,p.caster,0,750);
+        if (skill.equals(BattleRules.SLASH)) {
+            // Shield Crash with Scepter emits its own two sets of four
+            // slashes. A Swashbuckle may precede it by less than a second.
+            Cast crash=closest(BattleRules.CRASH,p.caster,0,250);
+            if (crash!=null && (crash.flags&2)!=0) {
+                if (c!=null && c.time==crash.time) return;
+                if (c==null || crash.time>c.time) c=crash;
+            }
+        }
+        if (c==null || !rules.enabled(c.key)) return;
+        // Wall of Replica spans the terrain in three dimensions. Keep
+        // the measured XY endpoints on the map, even on a ramp.
+        double measured=p.origin.distance(end);
+        if (skill.equals(BattleRules.REPLICA)) {
+            measured=Math.hypot(measured,p.endZ-p.startZ);
+            length+=areaBonus(c);
+        }
+        if (skill.equals(BattleRules.WALL)) {
+            int bonus=areaBonus(c);
+            length+=bonus;
+            width+=bonus;
+        }
+        int evidence=BattleRules.PARTICLE | BattleRules.SPECIAL | BattleRules.VECTOR;
+        if (skill.equals(BattleRules.SLASH)) {
+            if (talents.getOrDefault(c.source,Set.of()).contains("special_bonus_unique_pangolier")) length+=200;
+            if (!c.key.equals(skill)) evidence|=BattleRules.SECONDARY;
+            width+=areaBonus(c);
+            if (p.width!=width) return;
+            evidence|=BattleRules.SIZE;
+        }
+        if (Math.abs(measured-length)>1) return;
+        int duration=skill.equals(BattleRules.REPLICA)?30000:0;
+        Area z=new Area(c,0,0,Math.max(c.time,now),duration,p.origin,evidence);
+        z.axisEnd=end;
+        z.radius=width;
+        if (skill.equals(BattleRules.SLASH)) {z.expected=width;z.measured=p.width;}
+        particleAreas.put(id,z);
+        p.used=true;
+    }
+    private void glacier(Particle p,boolean marker) {
+        // CP0 is a centre plus yaw (unit quaternion), CP1 is half-length,
+        // lateral reach and remaining seconds. CP2.x is formation speed.
+        if (p.origin==null || !good(p.caster) || !rules.enabled(BattleRules.WALL)
+                || Math.abs(Math.hypot(p.ux,p.uy)-1)>.001 || p.speed!=600 || !(p.rz>0)) return;
+        Point a=position(p.origin.x-p.rx*p.ux,p.origin.y-p.rx*p.uy);
+        Point b=position(p.origin.x+p.rx*p.ux,p.origin.y+p.rx*p.uy);
+        if (a==null || b==null) return;
+        Area match=null;
+        for (Area z:active.values()) {
+            if ((z.evidence&BattleRules.GLACIER)==0 || z.cast.source!=p.caster ||
+                    Math.abs(now-z.from-(marker?0:1300))>100 ||
+                    Math.abs(now-z.from+millis(p.rz)-z.normal)>100) continue;
+            if (marker) {
+                int bonus=areaBonus(z.cast);
+                if (z.center!=null || 2*p.rx!=1200+bonus || p.ry!=150+bonus) continue;
+            } else if (z.center==null || !a.near(z.center) || !b.near(z.axisEnd) || z.radius!=p.ry) continue;
+            if (match!=null) return;
+            match=z;
+        }
+        if (match==null) return;
+        if (marker) {
+            match.center=a;match.axisEnd=b;match.observed=match.radiusAt=Math.max(match.from,now);
+            match.measured=p.ry;match.expected=match.radius=150+areaBonus(match.cast);
+            match.evidence|=BattleRules.PARTICLE|BattleRules.VECTOR|BattleRules.SPECIAL|BattleRules.SIZE;
+        } else match.activated=now;
+        p.used=true;
+    }
+    // Bushwhack has two separate effects. CP1 of the launch is the aimed
+    // point. The terminal CP0 can be up to one server step farther along
+    // the same ray. Only this second observation supplies the centre.
+    private record Shot(Cast cast,int from,Point origin,Point aim,float speed,int radius) {
+        boolean reaches(Point hit) {
+            double dx=aim.x-origin.x,dy=aim.y-origin.y,len=origin.distance(aim);
+            double x=hit.x-aim.x,y=hit.y-aim.y,along=(dx*x+dy*y)/len;
+            return Math.abs(x*dy-y*dx)<len && along>=-1 && along<=speed/30+1;
+        }
+    }
+    private final ArrayList<Shot> arrivals=new ArrayList<>();
+    private void finishShot(Shot shot,int id,int end,boolean clipped) throws IOException {
+        float len=shot.origin.distance(shot.aim);
+        float scale=shot.speed/len;
+        Object[] row=a(shot.from,Math.max(shot.from,end),key(shot.cast.key),shot.cast.slot,-1,2,
+            shot.cast.id,shot.cast.source,0,id,shot.origin.x,shot.origin.y,
+            (shot.aim.x-shot.origin.x)*scale,(shot.aim.y-shot.origin.y)*scale,0,0,len,0,0,0);
+        if (clipped) {
+            row=Arrays.copyOf(row,21);
+            row[20]=BattleRules.CLIPPED;
+        } else arrivals.add(shot);
+        add(flights,row);
+    }
+    private final Set<Integer> flashes=new HashSet<>();
+    private final Map<Integer,Integer> whipTimes=new HashMap<>();
+    private void flash(Particle p,String skill) throws IOException {
+        boolean self=BattleRules.RIFT.equals(skill);
+        if (self && good(p.owner)) p.origin=position(entity(p.owner));
+        if (p.origin==null || good(p.binding)) return;
+        if (p.rx<=0 && !skill.equals("crystal_maiden_crystal_nova")) return;
+        Cast cast=null;
+        boolean ray=BattleRules.BUSH.equals(skill);
+        int launchRadius=0;
+        if (ray) for (Shot shot:arrivals) {
+            if (!shot.reaches(p.origin)) continue;
+            if (cast!=null) {note("ambiguousFlash");return;}
+            cast=shot.cast;
+            launchRadius=shot.radius;
+        }
+        if (!ray) for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (now-c.time>(self?100:3000) || !c.key.equals(skill) || good(p.caster) && p.caster!=c.source ||
+                    good(p.owner) && p.owner!=c.source) continue;
+            if (self ? p.owner!=c.source : !confirmedPoint(c,p.origin)) continue;
+            if (cast!=null) {note("ambiguousFlash");return;}
+            cast=c;
+        }
+        if (cast==null || !flashes.add(cast.id)) return;
+        p.used=true;
+        // Rubick's temporary stacks can expire between launch and impact.
+        int at=Math.max(cast.time,now),base=ray?launchRadius:radius(cast);
+        float measured=rules.candidate(skill,p.name,p.rx,p.ry,p.rz),expected=base;
+        float size=rules.size(skill,p.name,base,p.rx,p.ry,p.rz);
+        if (BattleRules.WHIP.equals(skill) && measured>0) {
+            int bonus=talents.getOrDefault(cast.source,Set.of()).contains("special_bonus_unique_ringmaster_whip_radius")?75:0;
+            int elapsed=whipTimes.getOrDefault(cast.id,0);
+            size=expected=BattleRules.whipSize(measured,elapsed,bonus);
+        }
+        int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL;
+        if (ray) proof|=BattleRules.RAY;
+        if (size>0) proof|=BattleRules.SIZE;
+        add(regions,at,at,cast.id,0,p.origin.x,p.origin.y,size,0,0,proof,at,List.of(),List.of(),
+            0,at,0,0,0,at,-1,measured,expected,now,now,cast.clickError(p.origin));
+    }
+    private void particleStart(int id,Particle p) throws IOException {
+        if (p.name.equals("hoodwink_bushwhack_projectile") && rules.enabled(BattleRules.BUSH)) {
+            if (p.shot==null && p.origin!=null && p.end!=null && p.origin.distance(p.end)>1 &&
+                    good(p.caster) && p.speed==1200) {
+                Cast c=closest(BattleRules.BUSH,p.caster,0,150);
+                if (c!=null) p.shot=new Shot(c,Math.max(c.time,now),p.origin,p.end,p.speed,radius(c));
+            }
+            return;
+        }
+        if (p.name.equals("grimstroke_phantom_ambient") && rules.enabled(BattleRules.PHANTOM)) {
+            if (!good(p.caster) || !good(p.owner) || p.owner!=p.binding || slot(p.owner)>=0) return;
+            Cast c=closest(BattleRules.PHANTOM,p.caster,0,200);
+            Entity phantom=entity(p.owner);
+            if (c!=null && phantom!=null && !active.containsKey(p.owner)) {
+                Area z=new Area(c,p.owner,0,Math.max(c.time,now),0,position(phantom),
+                    BattleRules.PARTICLE|BattleRules.ENTITY|BattleRules.SUMMON|BattleRules.SPECIAL);
+                z.sample();
+                active.put(p.owner,z);
+                p.used=true;
+            }
+            return;
+        }
+        if (p.name.equals("puck_illusory_orb_tracking_projectile") && rules.enabled(BattleRules.ORB)) {
+            if (p.curve==null && p.origin!=null && p.end!=null && good(p.caster)) {
+                Cast c=closest(BattleRules.ORB,p.caster,0,100);
+                if (c!=null && c.origin!=null && p.end.distance(c.origin)<128)
+                    p.curve=new Curve(c,p.end);
+            }
+            if (p.curve!=null) p.curve.trail.at(Math.max(now,p.curve.from),p.origin,0,false);
+            return;
+        }
+        String instant=rules.flash(p.name);
+        if (instant!=null) {
+            flash(p,instant);
+            return;
+        }
+        // CP0/1 are the ends of a 1200-unit Ice Wall. Swashbuckle uses
+        // CP0/3, not the vector click or the unnormalised direction at CP1.
+        if (p.name.equals("invoker_glacierwall_marker") || p.name.equals("invoker_glacierwall")) {
+            glacier(p,p.name.endsWith("_marker"));
+            return;
+        }
+        if (p.name.equals("invoker_ice_wall")) {
+            measuredAxis(id,p,BattleRules.WALL,p.end,105,1200);
+            return;
+        }
+        if (p.name.equals("dark_seer_wall_of_replica")) {
+            measuredAxis(id,p,BattleRules.REPLICA,p.end,0,1300);
+            return;
+        }
+        if (p.name.equals("pangolier_swashbuckler")) {
+            measuredAxis(id,p,BattleRules.SLASH,p.axis,155,850);
+            return;
+        }
+        if (p.name.equals("meteor_hammer_aoe") && p.origin!=null && rules.enabled("item_meteor_hammer")) {
+            Cast c=closest("item_meteor_hammer",p.caster,0,150);
+            if (c!=null && good(c.ability) && openChannels.containsKey(c.ability)
+                    && openChannels.get(c.ability).cast==c && confirmedPoint(c,p.origin)) {
+                int radius=rules.size(c.key,p.name,radius(c),p.rx,p.ry,p.rz);
+                if (radius>0) {
+                    hammerWarnings.put(c.id,new Warning(p.origin,radius,Math.max(now,c.time)));
+                    p.used=true;
+                }
+            }
+            return;
+        }
+        if (p.name.equals("sniper_shrapnel_launch") && p.end!=null && rules.enabled(BattleRules.SHRAPNEL)) {
+            Cast c=closest(BattleRules.SHRAPNEL,p.caster,0,150);
+            // Queued casts can outlive their order. A launch whose CP0
+            // actually binds to this caster and whose thinker was just
+            // created still has a measured destination. Activation CP0
+            // independently confirms it later, never backdating a radius.
+            if (c!=null && good(p.caster) && (p.binding==c.source || confirmedPoint(c,p.end))) {
+                Area z=null;
+                for (Area a:active.values()) if (a.cast==c && a.center==null && Math.abs(a.from-now)<=70) {
+                    if (z!=null) {note("ambiguousLaunch");return;}
+                    z=a;
+                }
+                if (z==null) return;
+                z.center=p.end;z.observed=Math.max(c.time,now);
+                z.evidence|=BattleRules.PARTICLE|BattleRules.LAUNCH;
+                p.used=true;
+            }
+            return;
+        }
+        // Some auras attach to an entity without a separate CP0. Their
+        // positions must not count as independent center measurements.
+        boolean attached=p.origin==null && BattleRules.attached(p.name);
+        if (attached) {
+            Area parent=active.get(p.owner);
+            if (parent==null || !rules.enabled(parent.cast.key) || !rules.particle(p.name,parent.cast.key)) return;
+            p.origin=parent.center;
+        }
+        if (p.origin==null) return;
+        boolean wave=p.name.equals("abyssal_underlord_firestorm_wave") && rules.enabled(BattleRules.STORM);
+        Area chosen=null;
+        for (Area z:active.values()) {
+            Cast c=z.cast;
+            if (attached && z.parent!=p.owner) continue;
+            if (p.name.equals(BattleRules.SHRAPNEL) && (z.radius>0 || Math.abs(z.activated-now)>167)) continue;
+            if (!rules.particle(p.name,c.key)) continue;
+            if (p.caster!=c.source && p.owner!=z.parent && p.binding!=z.parent) {
+                // A few stationary effects carry no owner handle. Require
+                // an unambiguous, co-located, newly created thinker of the
+                // same ability. Never relax a conflicting explicit owner.
+                if (good(p.caster) || good(p.binding) || good(p.owner)
+                        || Math.abs(now-z.from)>100 || (z.evidence&BattleRules.ENTITY)==0) continue;
+            }
+            if (wave) {
+                if (!c.key.equals(BattleRules.STORM)) continue;
+                // CP0 is the actual center of this wave, even after the
+                // followed creep dies or its last visible position changes.
+                if (!good(c.target) && z.center!=null && !z.center.near(p.origin)) continue;
+            } else if (z.center!=null ? !z.center.near(p.origin) : !confirmedPoint(c,p.origin)) continue;
+            if (chosen!=null) {
+                if (p.name.equals(BattleRules.SHRAPNEL) && rules.enabled(p.name)) {
+                    // Several charges can overlap at exactly the same point.
+                    // Match only a unique pending activation in the delay window.
+                    boolean a=Math.abs(chosen.activated-now)<100 && chosen.radius==0;
+                    boolean b=Math.abs(z.activated-now)<100 && z.radius==0;
+                    if (a!=b) {if(b)chosen=z;continue;}
+                }
+                note("ambiguousParticle");return;
+            }
+            chosen=z;
+        }
+        if (chosen==null) {
+            // No thinker. Only a CP0 matching one of the actual actor's
+            // candidate points can supply a center. Never trust CP1 alone.
+            if (p.rx<=0 || !good(p.caster)) return;
+            Cast candidate=null;
+            for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+                Cast c=it.next();
+                if (now-c.time>3000 || c.source!=p.caster || !rules.particle(p.name,c.key)
+                        || !confirmedPoint(c,p.origin)) continue;
+                int r=rules.size(c.key,p.name,radius(c),p.rx,p.ry,p.rz);
+                if (r==0) continue;
+                if (candidate!=null) {note("ambiguousPoint");return;}
+                candidate=c;
+            }
+            if (candidate!=null) {
+                // A late particle can miss the activation window while the
+                // real thinker already occupies this point. Never draw both.
+                for (Area z:active.values()) if (z.cast==candidate && z.center!=null &&
+                        z.center.near(p.origin)) {note("duplicatePoint");return;}
+                chosen=new Area(candidate,0,0,candidate.time,0,p.origin,BattleRules.PARTICLE);
+                chosen.observed=Math.max(candidate.time,now);
+                particleAreas.put(id,chosen);
+            }
+        }
+        if (chosen==null) return;
+        Area z=chosen;
+        if (!attached && z.residual<0 && z.center!=null && z.center.near(p.origin)
+                && (z.evidence&BattleRules.ENTITY)!=0 &&
+                    ((z.evidence&BattleRules.PARTICLE)==0 || (z.evidence&BattleRules.LAUNCH)!=0))
+            z.residual=Math.round(z.center.distance(p.origin)*1000);
+        if (z.center==null) {z.center=p.origin;z.observed=Math.max(now,z.from);}
+        z.evidence|=BattleRules.PARTICLE;
+        int expected=radius(z.cast);
+        int r=rules.size(z.cast.key,p.name,expected,p.rx,p.ry,p.rz);
+        float measured=rules.candidate(z.cast.key,p.name,p.rx,p.ry,p.rz);
+        if (expected>0 && measured>0 && (z.measured==0 || r>0 && z.radius==0)
+                && (!z.cast.key.equals(BattleRules.STORM) || wave)) {
+            z.measured=measured;z.expected=expected;
+        }
+        if (r>0) {
+            if (r!=z.cast.radius) z.evidence|=BattleRules.SPECIAL;
+            p.used=true;
+            if (z.radius==0) z.radiusAt=Math.max(z.from,now);
+            z.radius=r;
+            z.evidence|=BattleRules.SIZE;
+            if (rules.enabled(z.cast.key) && BattleRules.impact(z.cast.key)
+                    && now-z.from>100 && !p.name.endsWith("_pre")) z.evidence|=BattleRules.TERMINAL;
+        }
+        if (wave && r>0) {
+            z.evidence|=BattleRules.WAVE|BattleRules.SPECIAL;
+            if (!game.active) trimAfter(z.waves,4,now);
+            z.waves.add(now);z.waves.add(p.origin.ix());z.waves.add(p.origin.iy());z.waves.add(r);
+        }
+        if (p.name.equals(BattleRules.SHRAPNEL) && rules.enabled(z.cast.key)) {
+            z.activated=now;
+            z.evidence|=BattleRules.SPECIAL;
+        }
+    }
+
+    // A TE launch has no guaranteed impact. Integrate its reported speed
+    // toward the live target, stop at dodge/deletion, and keep damage separate.
+    private record Launch(int id,int source,int target,int ability,int speed,String resource,
+                          Point origin,boolean attack,boolean dodgeable) {}
+    private record Linear(int id,int source,Point origin,float vx,float vy,float ax,float ay,
+                          float distance,float maxSpeed,String resource) {}
+    private final List<Launch> launches=new ArrayList<>();
+    private final List<Linear> starts=new ArrayList<>();
+    private final Map<Integer,Tracking> tracking=new LinkedHashMap<>();
+    private final Map<Integer,Object[]> linear=new LinkedHashMap<>();
+    private final Set<Integer> stops=new HashSet<>();
+    private final Map<Integer,Boolean> dodges=new HashMap<>();
+
+    @OnMessage(CDOTAUserMsg_TE_Projectile.class)
+    public void projectile(CDOTAUserMsg_TE_Projectile m) {
+        if (!game.active || m.getMoveSpeed()<=0 || !good(m.getTarget()) || launches.size()>=4096) return;
+        if (m.getIsAttack() && slot(m.getSource())<0) return;
+        launches.add(new Launch(m.getHandle(),m.getSource(),m.getTarget(),m.getAbility(),m.getMoveSpeed(),
+            resource(m.getParticleSystemHandle()),null,m.getIsAttack(),m.getDodgeable()));
+    }
+    @OnMessage(CDOTAUserMsg_TE_ProjectileLoc.class)
+    public void projectileAt(CDOTAUserMsg_TE_ProjectileLoc m) {
+        if (!game.active || m.getMoveSpeed()<=0 || !m.hasSourceLoc() || !good(m.getTarget())
+                || launches.size()>=4096) return;
+        var s=m.getSourceLoc();
+        launches.add(new Launch(m.getHandle(),m.getSource(),m.getTarget(),0,m.getMoveSpeed(),
+            resource(m.getParticleSystemHandle()),world(s.getX(),s.getY()),m.getIsAttack(),m.getDodgeable()));
+    }
+    @OnMessage(CDOTAUserMsg_DodgeTrackingProjectiles.class)
+    public void dodge(CDOTAUserMsg_DodgeTrackingProjectiles m) {
+        if (game.active) dodges.put(handle(index(m.getEntindex())),m.getAttacksOnly());
+    }
+    @OnMessage(CDOTAUserMsg_CreateLinearProjectile.class)
+    public void linear(CDOTAUserMsg_CreateLinearProjectile m) {
+        if (!game.active || !m.hasVelocity() || !m.hasOrigin() || starts.size()>=4096) return;
+        var o=m.getOrigin();var v=m.getVelocity();var a=m.getAcceleration();
+        Point start=world(o.getX(),o.getY());
+        if (start==null || !(Math.hypot(v.getX(),v.getY())>0)) return;
+        starts.add(new Linear(m.getHandle(),handle(index(m.getEntindex())),start,v.getX(),v.getY(),
+            a.getX(),a.getY(),m.getDistance(),m.getMaxSpeed(),resource(m.getParticleIndex())));
+    }
+    @OnMessage(CDOTAUserMsg_DestroyLinearProjectile.class)
+    public void destroy(CDOTAUserMsg_DestroyLinearProjectile m) {
+        if (game.active) stops.add(m.getHandle());
+    }
+
+    private final class Tracking {
+        final Launch launch;
+        final Point origin;
+        final int from, actor, target, castId, name, visibility;
+        final Path path=new Path();
+        int last,impact=-1;
+        Point pos;
+        Tracking(Launch m,Point p,int j,int k,int cast,int id,int vis) throws IOException {
+            launch=m;origin=pos=p;actor=j;target=k;castId=cast;name=id;
+            visibility=vis;from=last=now;
+            path.at(now,p,vis,false);
+        }
+        boolean update() throws IOException {
+            Entity dest=entity(launch.target);
+            Point end=position(dest);
+            Boolean dodge=dodges.get(launch.target);
+            boolean dodged=dodge!=null && launch.dodgeable && (!dodge || launch.attack);
+            int reason=0;
+            if (impact>from) reason=4;
+            else if (dodged) reason=2;
+            else if (end==null || deleted.contains(launch.target) || now-from>15000) reason=3;
+            else {
+                double length=pos.distance(end),step=(now-last)*launch.speed/1000d;
+                if (step>=length) {pos=end;reason=1;}
+                else if (length>0) pos=new Point((float)(pos.x+(end.x-pos.x)*step/length),
+                    (float)(pos.y+(end.y-pos.y)*step/length));
+                path.at(now,pos,mask(dest),false);
+                last=now;
+            }
+            if (reason==0) return false;
+            if (now>from) finish(reason==4?impact:now,reason);
+            return true;
+        }
+        void finish(int end,int reason) throws IOException {
+            add(flights,from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
+                launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability);
+        }
+    }
+
+    private Cast matchResource(String res,int source,int window) {
+        String known=rules.linear(res);
+        Cast result=null;
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (now-c.time>window || (good(source)&&source!=c.source)) continue;
+            if (!c.key.equals(known) && !BattleRules.matches(res,c.key)) continue;
+            if (result!=null && (result.source!=c.source || result.time==c.time)) return null;
+            if (result==null) result=c;
+        }
+        return result;
+    }
+    // Death Seeker emits a separate fan at the end of the missile. Its
+    // secondary messages have positions, no ability. Require one ending
+    // missile on this packet and a compatible endpoint on its exact ray.
+    private Cast seekerAt(Point p) {
+        Cast found=null;
+        for (int id:stops) {
+            Object[] row=linear.get(id);
+            if (row==null || (int)row[6]<0) continue;
+            Cast c=byAbility.get((int)casts.get((int)row[6])[6]);
+            if (c==null || c.id!=(int)row[6] || !BattleRules.SEEKER.equals(c.key)) continue;
+            double dx=p.x-(float)row[10],dy=p.y-(float)row[11];
+            double vx=(float)row[12],vy=(float)row[13],speed=Math.hypot(vx,vy);
+            if (Math.abs(vx*dy-vy*dx)>speed*2 ||
+                    Math.abs((dx*vx+dy*vy)/speed-speed*(now-(int)row[0])/1000)>speed*.1) continue;
+            if (found!=null) return null;
+            found=c;
+        }
+        return found;
+    }
+    private Cast netCopy(Launch l,Entity source) {
+        int owner=ownerSlot(source);
+        if (owner<0 || slot(l.source)>=0 || good(l.ability)) return null;
+        int hero=handle(game.heroes[owner]);
+        for (Launch original:launches) if (original.source==hero && original.target==l.target &&
+                original.resource.equals(l.resource) && good(original.ability)) {
+            Cast c=byAbility.get(original.ability);
+            if (c!=null && c.source==hero && BattleRules.NET.equals(c.key) && Math.abs(c.time-now)<100) return c;
+        }
+        return null;
+    }
+    private void startTracking(Launch l) throws IOException {
+        Entity source=entity(l.source), dest=entity(l.target);
+        Point p=l.origin!=null ? l.origin : position(source);
+        if (dest==null || p==null || position(dest)==null) {note("missingEndpoints");return;}
+        int actor=slot(l.source),target=slot(l.target);
+        String k=spell(entity(l.ability));
+        Cast c=null;
+        if (!l.attack) {
+            if (BattleRules.PHANTOM.equals(k) && rules.enabled(k)) {
+                // A surviving Phantom returns from its own entity to its
+                // caster. It does not launch again from the hero.
+                Area phantom=active.get(l.source);
+                // Soulbind can give a secondary phantom its own ability
+                // handle. Preserve it in the launch and verify the exact
+                // originating phantom, spell name and return target.
+                if (phantom!=null && good(l.ability) && k.equals(phantom.cast.key) &&
+                        l.target==phantom.cast.source) c=phantom.cast;
+            } else if (k!=null) c=closest(k,l.source,l.ability,3500);
+            else if (l.origin!=null && l.resource.startsWith("necrolyte_pulse_") &&
+                    rules.enabled(BattleRules.SEEKER)) c=seekerAt(p);
+            else if (source!=null && l.resource.equals("siren_net_projectile") && rules.enabled(BattleRules.NET))
+                c=netCopy(l,source);
+            else c=matchResource(l.resource,l.source,6000);
+            // Net copies originate on different units. Preserve their
+            // handles, never let a visual replica prove the hero's hit.
+            if (c!=null) {k=c.key;if (!good(l.source) || l.source==c.source) actor=c.slot;}
+            if (k==null) k=rules.linear(l.resource);
+            if (k==null) {unknown("trackingNoSpell",l.resource,game.unitName(source));return;}
+        } else if (actor<0) return;
+        int vis=mask(source)&mask(dest);
+        if (tracking.size()>4096 || tracking.containsKey(l.id)) {note("trackingReuse");return;}
+        // A targeted projectile with the very same ability and actor is
+        // stronger evidence than an order, including a missing log target.
+        if (c!=null && !good(c.target) && l.source==c.source && l.ability==c.ability
+                && Math.abs(c.time-now)<=70 && good(l.ability)) {
+            Object[] row=casts.get(c.id);
+            if ((int)row[16]==0) {
+                Point aim=position(dest);
+                row[3]=target;row[7]=l.target;row[16]=BattleRules.PROJECTILE;
+                row[17]=x(aim);row[18]=y(aim);row[19]=Math.max(c.time,now);
+            } else if ((int)row[7]!=l.target) {
+                row[3]=-1;row[7]=0;row[16]=-1;row[17]=0;row[18]=0;
+            }
+        }
+        tracking.put(l.id,new Tracking(l,p,actor,target,c==null?-1:c.id,key(k),vis));
+    }
+    private Cast lineCast(Linear l) {
+        String k=rules.linear(l.resource);
+        if (BattleRules.MARCH.equals(k)) {
+            // Rearm can create overlapping marches. Every machine starts
+            // on the back edge of its own square and crosses the full span.
+            // Project that edge onto the reported direction, then check
+            // the caster-to-centre direction independently.
+            Cast found=null;
+            double v=Math.hypot(l.vx,l.vy),r=l.distance/2;
+            if (!(v>0 && r>0)) return null;
+            for (Area z:active.values()) {
+                Cast c=z.cast;
+                if (!c.key.equals(k) || c.source!=l.source || z.center==null || c.origin==null) continue;
+                double dx=z.center.x-l.origin.x,dy=z.center.y-l.origin.y;
+                double ux=z.center.x-c.origin.x,uy=z.center.y-c.origin.y;
+                if (Math.abs((dx*l.vx+dy*l.vy)/v-r)>1 || Math.abs(dx*l.vy-dy*l.vx)/v>r+1 ||
+                        (ux*l.vx+uy*l.vy)<.99*Math.hypot(ux,uy)*v) continue;
+                if (found!=null) return null;
+                found=c;
+            }
+            return found;
+        }
+        if (BattleRules.TURRET.equals(k)) {
+            Area turret=active.get(l.source);
+            return turret!=null && k.equals(turret.cast.key)?turret.cast:null;
+        }
+        if (BattleRules.SHIP.equals(k)) {
+            Cast c=closest(k,l.source,0,5100);
+            return c!=null && (c.flags&2)!=0?c:null;
+        }
+        return matchResource(l.resource,l.source,3500);
+    }
+    private void startLine(Linear l) {
+        Cast cast=lineCast(l);
+        String k=cast==null?rules.linear(l.resource):cast.key;
+        if (k==null) {unknown("linearNoSpell",l.resource,game.unitName(entity(l.source)));return;}
+        int actor=slot(l.source);
+        if (linear.size()>4096) {note("linearOverflow");return;}
+        BattleRules.Width width=cast==null?null:rules.width(k,l.distance,
+            talents.getOrDefault(l.source,Set.of()).contains("special_bonus_unique_lion_10"));
+        int bonus=width==null?0:areaBonus(cast);
+        if (linear.put(l.id,a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
+                l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
+                width==null?0:width.near()+bonus,width==null?0:width.far()+bonus))!=null)
+            note("linearReuse");
+    }
+    private void updateFlights() throws IOException {
+        for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
+        for (Launch l:launches) startTracking(l);
+        for (Linear l:starts) startLine(l);
+        for (int h:stops) {
+            Object[] row=linear.remove(h);
+            if (row!=null && (int)row[0]<=now) {
+                // A same-tick destroy still proves a launch. A zero length
+                // interval must not invent visible travel or a hit.
+                row[1]=now;
+                add(flights,row);
+            }
+        }
+        dodges.clear();launches.clear();starts.clear();stops.clear();
+    }
+
+    private record Motion(Cast cast,int target,Point from,int visibility) {}
+    private final Map<Integer,Motion> forced=new LinkedHashMap<>();
+    private void endMotions() throws IOException {
+        for (var it=forced.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            Motion m=entry.getValue();
+            if (!endedMods.contains(entry.getKey()) && now-m.cast.time<4000) continue;
+            it.remove();
+            Point p=position(game.heroes[m.target]);
+            if (p==null || m.from.distance(p)<1 || !endedMods.contains(entry.getKey())) continue;
+            add(moves,m.cast.time,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
+                m.visibility & mask(game.heroes[m.target]));
+        }
+    }
+    private record Warning(Point point,int radius,int observed) {}
+    private final Map<Integer,Warning> hammerWarnings=new HashMap<>();
+    private record Teleport(Point destination,int normal,int serial) {}
+    private final Map<Integer,Teleport> tpEnds=new HashMap<>();
+    // Preserve the observed interval even if the combat log timestamp is
+    // one tick ahead of its packet. Pause ticks have already been removed.
+    private record Packet(int time,int tick,int paused) {}
+    private Packet packet() {
+        return new Packet(now,game.previousTick,integer(n(game.rules,"m_pGameRules.m_nTotalPausedTicks"),-1));
+    }
+    private int pullEnd(int from,Packet first,Packet last,Cast cast) {
+        int duration=last.time-first.time,normal=BattleCatalog.channel(cast.key,cast.level);
+        // The sampled pause flag can include both transition packets. Use
+        // the rules counter when it is available and consistent with elapsed
+        // ticks, retaining both raw endpoints for a differential audit.
+        int span=last.tick-first.tick,paused=last.paused-first.paused;
+        if (first.paused>=0 && paused>0 && paused<=span) {
+            int measured=(int)Math.round((span-paused)*game.tickMs);
+            if (Math.abs(measured-duration)<=2*game.tickMs+1) duration=measured;
+        }
+        if (normal>0 && Math.abs(duration-normal)<=game.tickMs+1) duration=normal;
+        return from+duration;
+    }
+    private record Channel(int start,Cast cast,int normal,Teleport tp,Packet packetStart) {}
+    private final Map<Integer,Channel> openChannels=new LinkedHashMap<>();
+    private void channelEnd(int handle) throws IOException {
+        Channel ch=openChannels.remove(handle);
+        if (ch==null) return;
+        boolean pull=BattleRules.HOLE.equals(ch.cast.key) && rules.enabled(ch.cast.key);
+        Packet last=pull?packet():null;
+        int end=pull?pullEnd(ch.start,ch.packetStart,last,ch.cast):now;
+        if (end<=ch.start) return;
+        if (ch.cast.key.equals(BattleRules.WHIP) && rules.enabled(ch.cast.key))
+            whipTimes.put(ch.cast.id,now-ch.packetStart.time);
+        Point dest=ch.tp==null?null:ch.tp.destination;
+        Warning warning=hammerWarnings.get(ch.cast.id);
+        if (warning!=null)
+            add(channels,ch.start,now,ch.cast.id,ch.normal,handle,warning.point.x,warning.point.y,
+                warning.radius,warning.observed);
+        else if (pull) add(channels,ch.start,end,ch.cast.id,ch.normal,handle,0,0,0,ch.packetStart.time,now,
+            last.tick-ch.packetStart.tick,ch.packetStart.paused>=0?last.paused-ch.packetStart.paused:-1);
+        else add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest));
+        if (ch.tp!=null && ch.cast.slot>=0 && ch.cast.origin!=null && dest!=null) {
+            Entity hero=game.heroes[ch.cast.slot];
+            Point p=position(hero);
+            if (p!=null && p.distance(dest)<300 && ch.cast.origin.distance(p)>300)
+                add(moves,now,now,ch.cast.id,ch.cast.slot,x(ch.cast.origin),y(ch.cast.origin),x(p),y(p),mask(hero));
+        }
+    }
+    private void updateChannels() throws IOException {
+        for (Entity button:channelChanges.values()) {
+            int id=button.getHandle();
+            float value=real(n(button,"m_flChannelStartTime"),0);
+            if (!(value>0)) {channelEnd(id);continue;}
+            String k=spell(button);
+            if (k==null) continue;
+            Cast c=byAbility.get(id);
+            if (c==null || !c.key.equals(k) || now-c.time>200)
+                c=closest(k,handle(game.reference(button,"m_hCaster")),id,200);
+            if (c==null) {note("unmatchedChannel");continue;}
+            Channel old=openChannels.get(id);
+            if (old!=null && old.cast==c) continue;
+            channelEnd(id);
+            int normal=BattleCatalog.channel(k,c.level);
+            // TP time can vary with other teleports. A fixed base time is
+            // not a promise that this specific channel finishes in 3 seconds.
+            Teleport tp=tpEnds.remove(id);
+            if (k.equals("item_tpscroll")) normal=tp==null?0:tp.normal;
+            openChannels.put(id,new Channel(c.time,c,normal,tp,packet()));
+        }
+        channelChanges.clear();
+        for (int id:new ArrayList<>(openChannels.keySet())) {
+            Channel ch=openChannels.get(id);
+            if (ch.tp!=null && endedMods.contains(ch.tp.serial)) channelEnd(id);
+        }
+        tpEnds.clear();
+        for (int h:deleted) {
+            channelEnd(h);
+            byAbility.remove(h);
+        }
+    }
+
+    private void global(Log l) throws IOException {
+        if (l.realTarget) {
+            int j=slot(l.target);
+            if (j<0) return;
+            Point p=position(game.heroes[j]);
+            List<Integer> lifeLog=life.get(j);
+            if (!lifeLog.isEmpty() && lifeLog.get(lifeLog.size()-1)==1 && l.time>=lifeLog.get(lifeLog.size()-2)) {
+                lifeLog.add(l.time);lifeLog.add(0);
+            }
+            boolean consumed=good(aegis[j]) && (l.flags&64)!=0;
+            if (consumed) {
+                triggered.add(j);
+                add(shields,l.time,2,j,aegis[j],x(p),y(p),l.mask,l.tick);
+            }
+            add(globals,l.time,consumed?1:0,j,x(p),y(p),l.tick);
+            return;
+        }
+        boolean roshan="npc_dota_roshan".equals(l.target);
+        boolean tower=l.target.contains("_tower");
+        int team=l.target.contains("goodguys")?2:3;
+        Entity match=null;
+        for (Entity e:objectives.values()) {
+            String unit=game.unitName(e);
+            if (roshan) {
+                if (!l.target.equals(unit)) continue;
+            } else {
+                if (integer(n(e,"m_iTeamNum"),0)!=team ||
+                    !name(e).contains(tower?"Tower":"Barracks")) continue;
+                if (unit!=null && (unit.contains("_tower") || BARRACKS.matcher(unit).matches())
+                        && !unit.equals(l.target)) continue;
+            }
+            if (integer(n(e,"m_iHealth"),-1)!=0 || objectiveHealth.getOrDefault(e.getHandle(),0)<=0) continue;
+            if (match!=null) {match=null;note("ambiguousObjective");break;}
+            match=e;
+        }
+        Point p=position(match);
+        add(globals,l.time,roshan?4:tower?2:3,slot(l.actor),x(p),y(p),l.tick,key(l.target));
+    }
+    // Confirm non-hero relays by the stun's parent, ability and caster.
+    // A nearby lane creep or a disappearing projectile is not proof of a hit.
+    private int caskRelay(Log l,int actor) {
+        int result=0;
+        for (Modifier m:pendingMods) {
+            if (!m.name.equals("modifier_stunned") || slot(m.caster)!=actor || slot(m.parent)>=0 ||
+                    !BattleRules.CASK.equals(spell(entity(m.ability)))) continue;
+            if (result!=0 && result!=m.parent) return 0;
+            result=m.parent;
+        }
+        if (result!=0) return result;
+        // A lethal bounce can add and remove the stun in one packet, so
+        // there is no surviving ActiveModifiers row. Require the paired
+        // stun log AND one live dart to the matching unit on that team.
+        boolean stun=false;
+        for (Log event:logs) if (event.tick==l.tick && event.time==l.time &&
+                "modifier_stunned".equals(event.name) && event.type.equals("modifier_add") &&
+                Objects.equals(event.actor,l.actor) && Objects.equals(event.target,l.target)) stun=true;
+        if (!stun) return 0;
+        for (Tracking tr:tracking.values()) {
+            Entity dest=entity(tr.launch.target);
+            if (tr.actor!=actor || tr.name!=key(l.name) || tr.target>=0 || dest==null ||
+                    !BattleRules.targetMatches(l.target,game.unitName(dest),integer(n(dest,"m_iTeamNum"),0))) continue;
+            if (result!=0 && result!=tr.launch.target) return 0;
+            result=tr.launch.target;
+        }
+        return result;
+    }
+    private void recordLogs() throws IOException {
+        if (!opening.isEmpty()) {
+            for (OpeningCast p:opening) if (p.event.tick==game.startTick && p.stamp>=game.startTime)
+                cast(p.event,millis(p.stamp-game.startTime));
+            opening.clear();
+        }
+        for (Log l:logs) {
+            switch (l.type) {
+                case "ability","item","ability_trigger" -> cast(l,l.time);
+                case "death" -> global(l);
+                case "modifier_add" -> {
+                    int j=slot(l.target);
+                    if (j>=0 && good(aegis[j]) && "modifier_aegis_regen".equals(l.name)) {
+                        triggered.add(j);
+                        add(shields,l.time,3,j,aegis[j],0,0,l.mask,l.tick);
+                    }
+                }
+                case "damage" -> {
+                    int target=l.realTarget?slot(l.target):-1;
+                    int actor=l.realActor?slot(l.actor):-1;
+                    if (actor<0 && target<0) continue;
+                    // Never attach a damage tick to the most recent cast by
+                    // proximity alone. Keep the hit at the observed target.
+                    int victim=target<0 ? caskRelay(l,actor) : handle(game.heroes[target]);
+                    Point p=position(entity(victim));
+                    if (p!=null) {
+                        int id=key(l.name);
+                        add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
+                            l.amount,l.category,slot(l.owner),l.flags,-1);
+                        // A direct hit may precede the geometric arrival by
+                        // a hull radius. Do not extend a dart past its victim.
+                        if (BattleRules.direct(l.name)) {
+                            Tracking candidate=null;
+                            for (Tracking tr:tracking.values()) {
+                                if (tr.name!=id || tr.actor!=actor || tr.launch.target!=victim ||
+                                        tr.pos.distance(p)>Math.max(275,tr.launch.speed*.18)) continue;
+                                if (candidate!=null) {candidate=null;break;}
+                                candidate=tr;
+                            }
+                            if (candidate!=null) {
+                                candidate.impact=l.time;
+                                hits.get(hits.size()-1)[13]=candidate.castId;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        logs.clear();
+    }
+    private void updateObjects(int tick) throws IOException {
+        for (int serial:endedMods) {
+            Object[] link=heroEffects.remove(serial);
+            if (link!=null) link[9]=now;
+        }
+        for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m);
+        for (int id:newUnits) unitStart(id,tick);
+        for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
+        arrivals.clear();
+        for (int id:endedParticles) {
+            Particle p=particles.get(id);
+            if (p!=null) {
+                // At point-blank range creation and destruction can be
+                // in one packet. Keep the launch but draw no travel time.
+                if (p.shot==null && p.name.equals("hoodwink_bushwhack_projectile")) particleStart(id,p);
+                if (p.shot!=null) finishShot(p.shot,id,now,false);
+            }
+            Area z=particleAreas.remove(id);
+            if (z!=null) z.finish(now);
+        }
+        // Some CPs arrive in a subsequent packet. Retain only the
+        // creation window. A consumed instance cannot prove another cast.
+        for (var it=particles.entrySet().iterator();it.hasNext();) {
+            var pair=it.next();
+            Particle p=pair.getValue();
+            if (endedParticles.contains(pair.getKey())) {
+                if (p.curve!=null) {
+                    if (p.dirty) p.curve.trail.at(now,p.origin,0,false);
+                    p.curve.finish(pair.getKey(),now,false);
+                }
+                it.remove();continue;
+            }
+            if (p.dirty) particleStart(pair.getKey(),p);
+            p.dirty=false;
+            if (p.shot!=null) {
+                if (now-p.shot.from>5000) {note("shotNoEnd");it.remove();}
+            } else if (p.curve!=null) {
+                if (now-p.curve.from>15000) {note("trailNoEnd");it.remove();}
+            } else if (p.used || ++p.age>3) it.remove();
+        }
+        // The last wave can be launched in the packet closing its thinker.
+        // Keep its full identity through dispatch of all projectile starts.
+        updateFlights();
+        for (Iterator<Area> it=cloneBuffs.values().iterator();it.hasNext();) {
+            Area z=it.next();
+            if (endedMods.contains(z.serial) || deleted.contains(z.parent) ||
+                    integer(n(entity(z.parent),"m_iHealth"),1)==0) {
+                z.finish(now);it.remove();
+            } else z.sample();
+        }
+        // The strike particle often arrives in the very packet deleting
+        // the warning thinker. Associate it before closing that interval.
+        for (Iterator<Area> it=active.values().iterator();it.hasNext();) {
+            Area z=it.next();
+            if ((z.serial!=0 && endedMods.contains(z.serial)) || deleted.contains(z.parent)
+                    || (z.serial==0 && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
+                z.finish(now);it.remove();
+            }
+        }
+        endMotions();
+        pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
+    }
+    void tick(int t,int pickedUp) throws IOException {
+        now=millis(game.estimatedClock);
+        slots.clear();
+        for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
+        while (!orders.isEmpty() && t-orders.peekFirst().tick>200) orders.removeFirst();
+        while (!recent.isEmpty() && now-recent.peekFirst().time>10000) {
+            int old=recent.removeFirst().id;
+            hammerWarnings.remove(old);flashes.remove(old);whipTimes.remove(old);
+        }
+        for (int id:groundShields) {
+            Entity e=entity(id);
+            Point p=position(e);
+            if (e!=null && name(e).equals("CDOTA_Item_Physical") && p!=null)
+                add(shields,now,0,-1,id,x(p),y(p),mask(e),t);
+        }
+        groundShields.clear();
+        if (pickedUp>=0) {
+            Point p=position(game.heroes[pickedUp]);
+            add(globals,now,5,pickedUp,x(p),y(p),t);
+        }
+        recordLogs();
+        actions(t);
+        updateChannels();
+        updateObjects(t);
+        for (int j=0;j<10;j++) {
+            Entity e=game.heroes[j];
+            Point p=position(e);
+            List<Integer> log=life.get(j);
+            if (!game.active) trimAfter(log,2,now);
+            int alive=integer(n(e,"m_iHealth"),0)>0?1:0;
+            boolean change=log.isEmpty()||log.get(log.size()-1)!=alive;
+            if (change) {log.add(now);log.add(alive);}
+            if ((alive==1 && ((t&1)==0 || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
+                paths[j].at(now,p,game.previousMask[j],change || alive==0);
+            previous[j]=p;
+            if ((t&1)==0 || pickedUp==j || triggered.contains(j)) {
+                int held=0;
+                for (int s=0;s<9;s++) {
+                    Entity item=game.reference(e,"m_hItems."+SHORT[s]);
+                    if ("aegis".equals(game.entityKey(item,"item"))) {held=handle(item);break;}
+                }
+                if (good(held) && held!=aegis[j])
+                    add(shields,now,1,j,held,x(p),y(p),game.previousMask[j],t);
+                if (good(aegis[j]) && aegis[j]!=held && !triggered.contains(j))
+                    add(shields,now,4,j,aegis[j],0,0,game.previousMask[j],t);
+                aegis[j]=held;
+            }
+        }
+        triggered.clear();
+        for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);}
+        for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
+        deleted.clear();
+    }
+    void talent(int slot,String skill) {
+        if (!skill.startsWith("special_bonus_")) return;
+        int source=handle(game.heroes[slot]);
+        if (good(source)) talents.computeIfAbsent(source,h->new HashSet<>()).add(skill);
+    }
+    private record SelfCast(int slot,String skill,int tick) {}
+    private record SelfStart(int cast,int from,int normal) {}
+    private void statusChannels(List<Object> events) throws IOException {
+        Set<Integer> measured=new HashSet<>();
+        for (Object[] h:channels) measured.add((int)h[2]);
+        Map<SelfCast,Integer> candidates=new HashMap<>();
+        Map<Integer,String> keys=new HashMap<>();
+        for (var pair:names.entrySet()) if (rules.statusChannel(pair.getKey()))
+            keys.put(pair.getValue(),pair.getKey());
+        if (keys.isEmpty()) return;
+        for (int i=0;i<casts.size();i++) {
+            Object[] c=casts.get(i);
+            String skill=keys.get((int)c[1]);
+            if (skill==null || (int)c[2]<0 || !good((int)c[6])) continue;
+            SelfCast ref=new SelfCast((int)c[2],skill,(int)c[8]);
+            candidates.merge(ref,i,(a,b)->-1);
+        }
+        // Use the exact tick of the caster's own activation and its own
+        // matching removal. Never infer a duration from the last arrow.
+        Map<String,SelfStart> live=new HashMap<>();
+        for (Object value:events) {
+            Object[] e=(Object[])value;
+            if (!(e[9] instanceof String k) || !rules.statusChannel(k) ||
+                    !("modifier_"+k).equals(e[5]) || e[3]==null || !e[3].equals(e[4])) continue;
+            int slot=slot((String)e[4]);
+            if (slot<0) continue;
+            int time=millis(((Number)e[1]).doubleValue());
+            String id=k+"/"+slot;
+            if ("modifier_add".equals(e[2])) {
+                live.remove(id);
+                int i=candidates.getOrDefault(new SelfCast(slot,k,(int)e[0]),-1);
+                if (i<0 || measured.contains(i)) continue;
+                Object[] c=casts.get(i);
+                if (Math.abs(time-(int)c[0])>70) continue;
+                int normal=e[7] instanceof Number n && n.doubleValue()>0 ?
+                    millis(n.doubleValue()):BattleCatalog.channel(k,(int)c[9]);
+                live.put(id,new SelfStart(i,time,normal));
+            } else if ("modifier_remove".equals(e[2])) {
+                SelfStart start=live.remove(id);
+                if (start==null || time<start.from || !measured.add(start.cast)) continue;
+                Object[] c=casts.get(start.cast);
+                add(channels,start.from,time,start.cast,start.normal,c[6],0,0,-1);
+            }
+        }
+    }
+    Map<String,Object> finish(List<Object> events) throws IOException {
+        statusChannels(events);
+        for (Area z:active.values()) {
+            z.evidence|=BattleRules.CLIPPED;
+            z.finish(now+1);
+        }
+        for (Area z:cloneBuffs.values()) {
+            z.evidence|=BattleRules.CLIPPED;
+            z.finish(now+1);
+        }
+        for (Area z:particleAreas.values()) {
+            // Only a measured wall still inside its 7.42 duration can
+            // reach the end of the replay without a destruction packet.
+            // A particle with unknown lifetime is not an open-ended area.
+            if (z.axisEnd!=null && z.normal>now-z.from) {
+                z.evidence|=BattleRules.CLIPPED;
+                z.finish(now+1);
+            } else note("particleNoEnd");
+        }
+        // Projectiles already in flight stay visible through the last
+        // observed tick. A clipped segment supplies no evidence of a hit.
+        for (var pair:particles.entrySet()) {
+            Particle p=pair.getValue();
+            if (p.curve!=null) p.curve.finish(pair.getKey(),now+1,true);
+            if (p.shot!=null) finishShot(p.shot,pair.getKey(),now+1,true);
+        }
+        for (Tracking f:tracking.values()) f.finish(now+1,5);
+        for (Object[] f:linear.values()) {
+            Object[] row=Arrays.copyOf(f,21);
+            row[1]=now+1;row[20]=BattleRules.CLIPPED;
+            add(flights,row);
+        }
+        List<Object> tracks=new ArrayList<>();
+        for (Path p:paths) tracks.add(p.data);
+        Map<String,Object> out=new LinkedHashMap<>();
+        out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
+        out.put("casts",casts);out.put("regions",regions);out.put("flights",flights);
+        if (!actions.isEmpty()) out.put("actions",actions);
+        out.put("moves",moves);out.put("channels",channels);out.put("links",links);
+        out.put("hits",hits);out.put("globals",globals);out.put("life",life);
+        Map<String,Object> audit=new TreeMap<>(diagnostics);
+        audit.put("unassigned",new ArrayList<>(unknown.values()));
+        out.put("paths",tracks);out.put("shields",shields);out.put("diagnostics",audit);
+        return out;
+    }
+}

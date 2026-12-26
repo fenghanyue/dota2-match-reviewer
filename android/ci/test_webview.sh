@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Manual branch verification on a disposable Linux runner. Neither the release
+# key nor a production package is used. Keep all test fixtures on the runner.
+set -euo pipefail
+: "${RUNNER_TEMP:?}" "${ANDROID_HOME:?}" "${BASELINE_COMMIT:?}"
+export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+work=$(mktemp -d "$RUNNER_TEMP/verify-webview.XXXXXXXX")
+export ANDROID_AVD_HOME="$work/avds" ANDROID_SERIAL=emulator-5562
+export CLARITY_DEPS_DIR="$work/deps"
+mkdir -p "$ANDROID_AVD_HOME" "$work/dem" "$work/old"
+cleanup() {
+  if [[ -n ${emulator_pid:-} ]]; then
+    adb emu kill || true
+    wait "$emulator_pid" || true
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+image='system-images;android-34;default;x86_64'
+sdkmanager 'emulator' 'platforms;android-35' 'build-tools;35.0.0' "$image"
+echo no | avdmanager create avd --name replay --package "$image"
+cat >> "$ANDROID_AVD_HOME/replay.avd/config.ini" <<'CONF'
+hw.lcd.width=590
+hw.lcd.height=1278
+hw.lcd.density=240
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+vm.heapSize=512
+CONF
+adb start-server
+emulator -avd replay -port 5562 -accel on -no-audio -no-window -no-boot-anim -no-snapshot \
+  -gpu swiftshader_indirect -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
+emulator_pid=$!
+
+curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$work/seed.apk"
+git show "$BASELINE_COMMIT:scripts/assets-7.42.json" > "$work/assets.json"
+python3 android/ci/seed_sample.py "$work/seed.apk" "$work/assets.json" "$work/dem"
+python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
+git archive 4c16377b9df244a39c0f4b03a3b753d15123c1de android parser web | tar -xC "$work/old"
+mkdir -p "$work/old/web/assets"
+cp -a web/assets/. "$work/old/web/assets/"
+export REPLAY_KEYSTORE="$work/check.p12" REPLAY_STORE_PASSWORD_FILE="$work/pw"
+openssl rand -hex 24 > "$work/pw"
+keytool -genkeypair -keystore "$REPLAY_KEYSTORE" -storepass:file "$work/pw" -alias dota-replay \
+  -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 2 -dname CN=LocalTest
+bash "$work/old/android/build-apk.sh" "$work/old/web" "$work/old.apk"
+bash android/build-apk.sh web "$work/new.apk"
+
+# Extra public matches expire on Valve's replay servers. Require exact pinned
+# digests before using them. The baseline match is mandatory and reproducible.
+extra() {
+  local server=$1 file=$2
+  if curl -fsS --max-filesize 150000000 --max-time 120 --retry 1 \
+      "http://replay$server.valve.net/570/$file" -o "$work/sample.part"; then
+    mv "$work/sample.part" "$work/dem/$file"
+  else
+    echo "::notice::Optional archived replay $file unavailable"
+  fi
+}
+extra 447 9168079939_1594545068.dem.bz2
+extra 405 9169499873_389066106.dem.bz2
+for demo in "$work/dem/"*.dem.bz2; do
+  id=$(basename "$demo"); id=${id%%_*}
+  python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
+  CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json"
+done
+test -s "$work/9165034472.json"
+if ! timeout 240 adb wait-for-device; then tail -60 "$work/emulator.log"; exit 1; fi
+for ((i=0; i<120; ++i)); do
+  if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
+  sleep 2
+done
+[[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]
+adb shell dumpsys webviewupdate | sed -n '1,10p'
+exercise() {
+  local variant=$1 demo id
+  adb install -r "$work/$variant.apk"
+  for demo in "$work/dem/"*.dem.bz2; do
+    id=$(basename "$demo"); id=${id%%_*}
+    case "$id" in
+      9165034472) export BATTLE_START_SECONDS=2476 ;;
+      9168079939) export BATTLE_START_SECONDS=1972.1 ;;
+      9169499873) export BATTLE_START_SECONDS=2979.5 ;;
+    esac
+    echo "Testing $variant $id"
+    if [[ $variant == old && $(stat -c %s "$work/$id.json") -gt 67108864 ]]; then
+      echo "Old JSON exceeds Android's 64 MiB import limit"
+      continue
+    fi
+    if [[ $variant == old ]]; then
+      bash android/test/run-battle-device.sh "$work/$id.json" --legacy
+    else
+      bash android/test/run-battle-device.sh "$demo"
+    fi
+  done
+}
+exercise old
+exercise new

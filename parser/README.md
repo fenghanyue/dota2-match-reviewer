@@ -22,6 +22,14 @@ Set `REPLAY_VERIFY_REPORT=1` when running the export to test display name matchi
 - `events`: `[demoTick,elapsedSeconds,type,actualSource,target,rawKey,value,duration,isBuff,sourceSkillIfKnown,visionMask,stolenFlag,damageCategory?]`. New damage rows append the raw combat log category at index 12 (1 for attack, 0 for other damage in the sample, null if unknown). An explicit item or ability key takes priority when grouping sources. The modifier list contains apply, remove, and stack events. Known effects have conservative explicit classifications and skill keys. General effects can have no source skill or duration. Do not treat recorded application duration as an exact expiration through refresh, dispel or simultaneous instances. Within `events`, only modifiers can have negative times. Entity events record the actual combat source independently of the icon. A stolen spell's source is still Rubick.
 - `itemKeys` and `skillKeys` collect entity names encountered in the sampled inventory and visible skill slots. Additional report keys may lack published artwork. Do not substitute another skill's icon for an unknown effect.
 
+### Optional battle data and frame encoding
+
+On supported maps the exporter adds `battle.version=1`. The [field reference and validation guide](../docs/BATTLE_REPLAY.md) describes the evidence for casts, effects, global events, motion and status links. Time in this object is in game milliseconds. An absent object selects the original replay UI. Modifier log rows may append a flags field (purged, rooted, silenced, aura, motion) at index 12 and the purge source at 13. Damage rows retain their own index 12.
+
+The mobile parser, desktop demos with more than 54 minutes of recording, and desktop runs with `REPLAY_COMPACT=1` use `frameDeltas=1`. For each hero or tower at a fixed index, a full row establishes the baseline. Zero repeats the preceding row and a negative first element encodes a changed-field bitmask followed by the new values in ascending bit order. Decode through `Replay.expandFrames` before reading frames. Use a viewer with delta support for these exports. The top-level schema remains 1.
+
+For a local differential test, set `REPLAY_DISABLE_RULES=sniper_shrapnel` or a comma-separated list of internal names. Quote `REPLAY_DISABLE_RULES='*'` to disable all special cases. Shared log matching still runs.
+
 ### Optional post-match data
 
 These fields are separate from playback events. Keep them out of the live
@@ -46,8 +54,8 @@ true BZip2-compressed DEM. It picks the decoder from the first bytes, not the
 filename. The sample downloaded from Valve has a `.dem.bz2` name but is
 Zstandard. Decompression, parsing, and export run entirely on the device.
 
-The first mobile implementation accepts the tested 7.42 map replay directories
-`dota_v7053/dota` and `dota_v7054/dota`. This guard is about coordinate and map
+The importer accepts the tested 7.42 map replay directories
+`dota_v7053/dota` through `dota_v7057/dota`. This guard is about coordinate and map
 compatibility; it is not a guess based on the protocol field misnamed
 `patch_version`. A newer/unknown map or an incomplete replay is reported rather
 than displayed on the wrong map. The importer limits source and expanded replay
@@ -56,8 +64,8 @@ reach that limit even when their compressed inputs are small.
 
 The exporter shares the desktop schema and field logic. To limit Android heap
 use, it writes frame rows incrementally to a private temporary file, then
-appends those rows to the final bounded JSON stream. It only keeps match-level
-statistics, events and bounded report lists in memory. The Android reader uses buffered file
+appends those rows to the final bounded JSON stream. It keeps match-level
+statistics, events, bounded combat evidence and report lists in memory. The Android reader uses buffered file
 access, reports progress from bytes traversed, and supports cancellation. The
 caller publishes the normalized file only after completion and validation.
 
@@ -71,7 +79,7 @@ binaries in the published AAR. Library notices ship under `META-INF/licenses/`.
 
 New exports include an optional `mapBuild` value, read from the replay
 file header's `gameDirectory` (`dota_v…/dota`). The viewer binds
-`dota_v7053` and `dota_v7054` to the 7.42 map and its coordinate
+`dota_v7053` through `dota_v7057` to the 7.42 map and its coordinate
 projection. It does not derive this from the match ID, filename, or
 declared patch string. Older imported JSON without the field and
 unrecognized map builds still show a coordinate schematic. To recover the

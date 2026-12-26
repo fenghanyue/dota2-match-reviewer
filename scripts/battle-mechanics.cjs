@@ -1,0 +1,427 @@
+// Check the indices consumed by the actual map, one instance at a time.
+// No string comparison against localized UI text. The tests only select
+// already-exported observations. Actions and outcomes have different clocks.
+'use strict';
+const assert=require('node:assert/strict');
+const buffs={
+ item_black_king_bar:'modifier_black_king_bar_immune',
+ item_phase_boots:'modifier_item_phase_boots_active',
+ item_satanic:'modifier_item_satanic_unholy',
+ item_blade_mail:'modifier_item_blade_mail_reflect',
+ item_mask_of_madness:'modifier_item_mask_of_madness_berserk'
+};
+const controls={
+ faceless_void_chronosphere:'modifier_faceless_void_chronosphere_freeze',
+ enigma_black_hole:'modifier_enigma_black_hole_pull'
+};
+const wall=new Set(['invoker_ice_wall','dark_seer_wall_of_replica']);
+const wards='shadow_shaman_mass_serpent_ward',rain='abyssal_underlord_firestorm';
+const blink=new Set(['item_blink','item_swift_blink','item_arcane_blink','item_overwhelming_blink']);
+const shrapnel='sniper_shrapnel',slash='pangolier_swashbuckle';
+// Speeds from the 7.42 ability definitions and independent DEM launch
+// samples. Additional projectile types need their own observation, not a
+// guess based on icon, animation length or the cast-to-hit delta.
+const tracking={
+ abaddon_death_coil:1300,alchemist_unstable_concoction_throw:900,bounty_hunter_shuriken_toss:1000,
+ brewmaster_earth_hurl_boulder:800,broodmother_spawn_spiderlings:1200,chaos_knight_chaos_bolt:900,
+ chen_penitence:1400,dazzle_poison_touch:1300,
+ naga_siren_ensnare:1500,necrolyte_death_pulse:400,ogre_magi_ignite:1000,
+ oracle_fortunes_end:1200,phantom_assassin_stifling_dagger:1200,phantom_lancer_spirit_lance:1000,
+ queenofpain_scream_of_pain:900,skeleton_king_hellfire_blast:1200,skywrath_mage_arcane_bolt:500,
+ skywrath_mage_concussive_shot:800,snapfire_firesnap_cookie:1200,sven_storm_bolt:1000,
+ vengefulspirit_magic_missile:1350,windrunner_shackleshot:1650,witch_doctor_paralyzing_cask:1200,
+ item_brick:1400,item_crippling_crossbow:1400,item_ethereal_blade:1400,item_gungir:1900,
+ item_harpoon:2000,item_nullifier:1800,item_rod_of_atos:1900
+};
+const directed=new Set(['windrunner_shackleshot','sven_storm_bolt','witch_doctor_paralyzing_cask',
+ 'naga_siren_ensnare','chaos_knight_chaos_bolt','chen_penitence','item_rod_of_atos',
+ 'item_ethereal_blade','item_harpoon','item_nullifier','brewmaster_earth_hurl_boulder']);
+const lines={
+ // speed, optional length, near and far half-width
+ lion_impale:[2800,0,140,140],mirana_arrow:[900,3000,115,115],
+ shadow_demon_shadow_poison:[1200,0,200,200],snapfire_scatterblast:[3000,0,250,400],
+ windrunner_powershot:[3000,0,125,125],tinker_march_of_the_machines:[400,1800],
+ puck_illusory_orb:[750,1950],drow_ranger_multishot:[1300],drow_ranger_wave_of_silence:[2000,900],
+ kunkka_tidal_wave:[700,1800],clinkz_burning_barrage:[1200],nyx_assassin_impale:[1600],invoker_tornado:[1000],
+ invoker_deafening_blast:[1100],morphling_waveform:[1250]
+};
+const zones=new Set(['ancient_apparition_ice_vortex','silencer_curse_of_the_silent','witch_doctor_maledict',
+ 'riki_smoke_screen','item_seeds_of_serenity','batrider_sticky_napalm','lina_light_strike_array',
+ 'sandking_scorpion_strike','brewmaster_cinder_brew','undying_decay','crystal_maiden_crystal_nova',
+ 'dark_seer_vacuum','death_prophet_silence','puck_waning_rift','tiny_avalanche',
+ 'disruptor_kinetic_field','disruptor_static_storm','abyssal_underlord_pit_of_malice','skywrath_mage_mystic_flare']);
+const hammer='item_meteor_hammer';
+// The independent UnitNames lookup must agree with the chosen ability.
+// Each row also needs a full entity handle, a bounded lifetime and a
+// visible start. Keep these assertions separate from the parser mapping.
+const spawned={
+ item_ward_dispenser:['observer_wards','sentry_wards'],item_ward_sentry:['sentry_wards'],item_ward_observer:['observer_wards'],
+ item_demonicon:['necronomicon_warrior_3','necronomicon_archer_3'],
+ lycan_summon_wolves:['lycan_wolf1','lycan_wolf2','lycan_wolf3','lycan_wolf4'],
+ juggernaut_healing_ward:['juggernaut_healing_ward'],invoker_forge_spirit:['invoker_forged_spirit'],
+ techies_land_mines:['techies_land_mine'],techies_sticky_bomb:['techies_remote_mine'],
+ techies_minefield_sign:['techies_minefield_sign'],ember_spirit_fire_remnant:['ember_spirit_remnant'],
+ earth_spirit_stone_caller:['earth_spirit_stone'],templar_assassin_psionic_trap:['templar_assassin_psionic_trap'],
+ pugna_nether_ward:['pugna_nether_ward'],broodmother_spin_web:['broodmother_web'],
+ warlock_rain_of_chaos:['warlock_golem'],witch_doctor_death_ward:['witch_doctor_death_ward'],
+ rattletrap_power_cogs:['rattletrap_cog'],furion_force_of_nature:['furion_treant','furion_treant_large'],
+ elder_titan_ancestral_spirit:['elder_titan_ancestral_spirit'],beastmaster_summon_razorback:['beastmaster_boar'],
+ beastmaster_summon_raptor:['beastmaster_hawk'],venomancer_plague_ward:['venomancer_plague_ward'],
+ enigma_demonic_conversion:['lesser_eidolon','eidolon','greater_eidolon','dire_eidolon','dire_eidolon2'],
+ undying_tombstone:[1,2,3,4,5].map(n=>'unit_tombstone'+n),visage_summon_familiars:[1,2,3].map(n=>'visage_familiar'+n)
+};
+const many=new Set(['item_demonicon','invoker_forge_spirit','lycan_summon_wolves','warlock_rain_of_chaos',
+ 'rattletrap_power_cogs','furion_force_of_nature','beastmaster_summon_raptor','enigma_demonic_conversion',
+ 'visage_summon_familiars','venomancer_plague_ward']);
+const signatures={
+ ...Object.fromEntries(Object.keys(spawned).map(k=>[k,k==='item_ward_dispenser'?'切换或放置，守卫类型与显示时段':'生成单位名、句柄、位置与独立区间'])),
+ ...Object.fromEntries([...blink].map(k=>[k,'实际移动起点与终点'])),
+ ...Object.fromEntries([...zones].map(k=>[k,'位置、粒子尺寸与实测时刻'])),
+ ...Object.fromEntries(Object.keys(tracking).map(k=>[k,directed.has(k)?'首目标、各段速度与终止依据':'各段目标、速度与终止依据'])),
+ ...Object.fromEntries(Object.keys(lines).map(k=>[k,'弹道来源、速度与行程'])),
+ puck_illusory_orb:'直线速度与射程或逐包曲线与销毁',
+ grimstroke_ink_creature:'幻影实体与成功返回的追踪弹',
+ hoodwink_bushwhack:'发射方向、销毁时刻、落地粒子与尺寸',
+ [hammer]:'引导边界、打断或落点和尺寸',
+ [slash]:'位移与每次实测刺击方向、长度和宽度',
+ [shrapnel]:'落点、粒子尺寸与预警时序',
+ [wards]:'首批十根蛇棒独立单位',
+ [rain]:'初始区域、逐波位置与半径',
+ ...Object.fromEntries([...wall].map(k=>[k,'两端、直线与寿命'])),
+ ...Object.fromEntries(Object.keys(buffs).map(k=>[k,'本人状态生效与移除'])),
+ ...Object.fromEntries(Object.keys(controls).map(k=>[k,'区域、来源与存活受控者']))
+};
+const columns=['施放','图标候选','区域','按时可查区域','有时长飞行','按时可查飞行','零时长飞行',
+ '位移','可查位移','引导','可查引导','位置反馈','可查位置反馈','专项目标','专项符合','仅供落雷核查'];
+function auditMap(d,model,group,out,tested){
+ const b=d.battle,{index,run}=model,p=index.p,saved=JSON.stringify(p);
+ const api=run('BattleIndex');
+ for(const g of ['global','skill','item','state'])api.select(p,g,'all');
+ p.layers.attacks=true;
+ const rows=new Map(),n=b.casts.length;
+ const cells=Array.from({length:n},()=>({areas:[],channels:[],moves:[],flights:[],errors:[]}));
+ const name=c=>b.names[c?.[1]],point=(a,x,y)=>a?.[0]===x&&a?.[1]===y;
+ const row=k=>{
+  if(!rows.has(k))rows.set(k,{k,counts:Array(columns.length).fill(0),failures:new Map()});
+  return rows.get(k);
+ };
+ const fail=(r,t,reason)=>{
+  const example=r.failures.get(reason);
+  if(example)example.n++;
+  else r.failures.set(reason,{n:1,t});
+ };
+ const memo=new Map();
+ const scene=t=>{
+  if(!memo.has(t)){
+   if(memo.size>48)memo.clear();
+   memo.set(t,index.at(t/1000,'all'));
+  }
+  return memo.get(t);
+ };
+ const links=new Map(),status=new Map();
+ function add(m,k,x){
+  if(!m.has(k))m.set(k,[]);
+  m.get(k).push(x);
+ }
+ for(const l of b.links){
+  const k=b.names[l[8]],effect=b.names[l[2]];
+  if(controls[k]===effect&&effect)add(links,k+'/'+l[4],l);
+  if(buffs[k]===effect&&effect)add(links,k+'/'+l[11],l);
+ }
+ for(const list of run('statuses'))for(const s of list){
+  if(Object.hasOwn(buffs,s.skill)&&buffs[s.skill]===s.kind)add(status,s.skill+'/'+s.target,s);
+ }
+ for(const [i,c] of b.casts.entries()){
+  const k=name(c),r=row(k);
+  r.counts[0]++;
+  if(scene(c[0]).casts.some(x=>x.cast===i&&x.key===k&&x.actor===c[2]))r.counts[1]++;
+  else{fail(r,c[0],'施放点未知');cells[i].errors.push('施放点未知')}
+ }
+ for(const z of b.regions){
+  const [a,end,i]=z,k=name(b.casts[i]),r=row(k),cell=cells[i];
+  cell.areas.push(z);
+  // Zeus spawns several observer effects. Only independent positive
+  // damage produces a lightning flash. None of these are lasting areas.
+  if(k==='zuus_thundergods_wrath'){
+   r.counts[15]++;
+   assert.ok(!scene(z[14]).areas.some(a=>a.key===k));
+   continue;
+  }
+  if(z[9]&(1024|2048)){
+   const ms=z[9]&2048?a:z[18];
+   r.counts[11]++;
+   if(scene(ms).areas.some(x=>x.cast===i&&x.impact&&point(x.point,z[4],z[5])))r.counts[12]++;
+   else fail(r,ms,'瞬发落点');
+  }
+  if(z[9]&2048)continue;
+  const t=Math.max(a,z[14]);
+  r.counts[2]++;
+  // Simultaneous slashes share their start and cast. Match the other
+  // endpoint too, so one direction cannot stand in for all four.
+  const same=v=>v.cast===i&&v.owner===z[3]&&!v.impact&&v.from===a&&
+   (!(z[9]&512)||point(v.axis,z[16],z[17])&&point(v.point,z[4],z[5]));
+  const x=scene(t).areas.find(same);
+  if(x&&t<end&&x.shape===z[13])r.counts[3]++;
+  else{fail(r,t,'区域起点');cell.errors.push('区域起点')}
+  if(scene(end).areas.some(same))
+   throw Error(d.id+' '+k+' region survives its end '+end);
+ }
+ for(const f of b.flights){
+  if(f[5]===0)continue;
+  const k=b.names[f[2]],r=row(k);
+  if(f[6]>=0)cells[f[6]].flights.push(f);
+  if(f[1]===f[0]){r.counts[6]++;continue}
+  r.counts[4]++;
+  const t=Math.floor((f[0]+f[1])/2);
+  const leg=scene(t).flights.find(x=>x.key===k&&x.cast===f[6]&&x.handle===f[9]);
+  if(leg&&[...leg.head,...leg.tail].every(Number.isFinite))r.counts[5]++;
+  else{
+   fail(r,t,'弹道中点');
+   if(f[6]>=0)cells[f[6]].errors.push('弹道中点');
+  }
+  if(f[5]===2&&f[18]>0&&f[19]>0&&f[16]>0&&leg){
+   const progress=Math.min(1,Math.hypot(leg.head[0]-f[10],leg.head[1]-f[11])/f[16]);
+   assert.ok(point(leg.cone,f[10],f[11])&&leg.cone[2]===f[18]&&
+    Math.abs(leg.cone[3]-((1-progress)*f[18]+progress*f[19]))<.01,k+' projected half-width');
+  }
+ }
+ for(const m of b.moves){
+  const i=m[2],k=name(b.casts[i]),r=row(k);
+  cells[i].moves.push(m);r.counts[7]++;
+  // The first visible result must have both the log and packet.
+  const arrival=Math.max(m[0],m[1],b.casts[i][0]);
+  const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===m[3]&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
+  if(x)r.counts[8]++;
+  else{fail(r,arrival,'位移终点');cells[i].errors.push('位移终点')}
+ }
+ for(const h of b.channels){
+  const i=h[2],k=name(b.casts[i]),r=row(k);
+  cells[i].channels.push(h);r.counts[9]++;
+  const instant=h[0]===h[1]&&h[7]===-1;
+  if(scene(h[0]).channels.some(x=>x.cast===i&&!!x.interrupted===instant)&&
+     !scene(h[1]).channels.some(x=>x.cast===i&&!x.interrupted))r.counts[10]++;
+  else{fail(r,h[0],'引导边界');cells[i].errors.push('引导边界')}
+ }
+ function check(i,c,k){
+  const {areas,channels,moves,flights,errors}=cells[i],z=areas[0];
+  if(errors.length)return errors[0];
+  if(!c[5]||!c[6])return '缺少行为实体';
+  if(Object.hasOwn(spawned,k)){
+   if(k==='item_ward_dispenser'&&c[11]===9){
+    if(areas.length||!scene(c[0]).casts.some(x=>x.cast===i&&x.switchWard))return '切换与放置冲突';
+    return;
+   }
+   const units=areas.filter(z=>z[9]&16);
+   if(!units.length||!many.has(k)&&units.length!==1)return '召唤物数量';
+   if(new Set(units.map(z=>z[3])).size!==units.length)return '重复召唤物句柄';
+   const types=units.map(z=>b.names[z[25]]);
+   if(k==='item_demonicon'&&(units.length!==4||spawned[k].some(v=>types.filter(s=>s==='npc_dota_'+v).length!==2)))
+    return '冥灵书单位组合';
+   if(k==='lycan_summon_wolves'&&(units.length!==((c[10]&4)?3:2)||new Set(types).size!==1))return '狼群数量或等级';
+   for(const u of units){
+    const type=b.names[u[25]];
+    if(!(u[9]&1)||!(u[3]>0)||u[9]&4096||!spawned[k].some(v=>type==='npc_dota_'+v))return '单位类型、截断或实体';
+    const t=Math.max(u[0],u[14]);
+    const visible=ms=>scene(ms).areas.find(a=>a.cast===i&&a.owner===u[3]&&a.unitKey===type);
+    if(!visible(t)||visible(t-1)||visible(u[1]))return '单位时段';
+    const changes=u[11];
+    if(changes.length){
+     const j=changes.length-4,at=changes[j];
+     if(at>=t&&at<u[1]&&!point(visible(at)?.point,changes[j+1],changes[j+2]))return '单位轨迹';
+    }else if(!point(visible(t).point,u[4],u[5]))return '单位坐标';
+   }
+   return;
+  }
+  if(k==='grimstroke_ink_creature'){
+   if(!areas.length||areas.some(z=>!(z[9]&16)||z[9]&4096||!z[3]))return '幻影实体';
+   for(const f of flights){
+    if(!areas.some(z=>z[3]===f[7]&&z[0]<=f[0]&&z[1]>=f[0])||!f[16]||
+       f[8]!==c[5]||f[5]!==1||f[12]!==1150||![1,2,4].includes(f[15]))return '幻影返回';
+   }
+   return;
+  }
+  if(k==='hoodwink_bushwhack'){
+   if(flights.length!==1||areas.length!==1)return '发射或落地数';
+   const f=flights[0],speed=Math.hypot(f[12],f[13]);
+   if(f[5]!==2||f[7]!==c[5]||f[1]!==z[0]||!(z[9]&65536)||Math.abs(speed-1200)>.1)return '飞网发射';
+   const dx=z[4]-f[10],dy=z[5]-f[11];
+   if(Math.abs(dx*f[13]-dy*f[12])/speed>=1||Math.abs(Math.hypot(dx,dy)-f[16])>41)return '飞网方向或距离';
+   if(!z[6]||z[6]!==z[20]||z[6]!==z[21]||!scene(z[0]).areas.some(x=>x.cast===i&&x.impact&&x.radius===z[6]))
+    return '飞网尺寸或落地';
+   return;
+  }
+  if(Object.hasOwn(tracking,k)||Object.hasOwn(lines,k)){
+   if((k==='drow_ranger_multishot'||k==='clinkz_burning_barrage')&&channels.length!==1)return '连射引导';
+   if(!flights.length){
+    if(k==='drow_ranger_multishot'&&channels.length===1&&channels[0][7]===-1&&
+       channels[0][1]===channels[0][0]&&scene(channels[0][0]).channels.some(x=>x.cast===i&&x.interrupted))return;
+    return '缺关联发射';
+   }
+   if(directed.has(k)){
+    const first=Math.min(...flights.map(f=>f[0]));
+    if(!c[7]||c[16]<=0||!flights.some(f=>f[0]===first&&f[8]===c[7]))return '首目标';
+   }
+   for(const f of flights){
+    if(f[0]+100<c[0]||f[1]<f[0]||!f[10]||!f[11])return '发射时刻或位置';
+    if(Object.hasOwn(tracking,k)){
+     if(f[5]!==1||!f[8]||!f[13]?.length)return '追踪目标或路径';
+     if(f[12]!==tracking[k])return '追踪速度';
+     if(![1,2,4].includes(f[15]))return '追踪终点待查';
+     if(f[7]&&f[7]!==c[5]&&k!=='naga_siren_ensnare')return '弹道来自其他单位';
+     if(k==='naga_siren_ensnare'&&f[7]!==c[5]&&f[8]!==c[7])return '幻象网目标';
+     continue;
+    }
+    if(f[7]!==c[5])return '发射实体';
+    if(k==='puck_illusory_orb'&&f[5]===1){
+     if(f[17]!==2||f[15]!==6||f[13].length<6||f[16]!==c[6])return '曲线观测';
+     continue;
+    }
+    const [speed,range,near,far]=lines[k];
+    if(f[5]!==2||Math.abs(Math.hypot(f[12],f[13])-speed)>.5)return '直线速度';
+    if(f[16]<=0||range&&Math.abs(f[16]-range)>.5)return '直线距离';
+    if(near&&(f[18]<near||f[18]-near!==f[19]-far))return '宽度或变体';
+    if(f[20]&4096)return '弹道终局截断';
+    if(k==='tinker_march_of_the_machines'){
+     const dx=z?.[4]-f[10],dy=z?.[5]-f[11];
+     if(!z||f[0]<z[0]||f[0]>z[1]||Math.abs((dx*f[12]+dy*f[13])/speed-900)>1||
+        Math.abs(dx*f[13]-dy*f[12])/speed>901)return '机械行进区域';
+    }
+   }
+   return;
+  }
+  if(k===hammer){
+   if(channels.length!==1||channels[0][4]!==c[6])return '引导句柄';
+   const h=channels[0];
+   if(h[3]<=0||h[1]<=h[0])return '引导时长';
+   if(h[1]-h[0]<h[3]-80){
+    if(areas.length||!scene(h[1]).channels.some(x=>x.cast===i&&x.interrupted))return '提前结束';
+    return;
+   }
+   if(areas.length!==1||!h[7]||z[6]!==h[7]||z[20]!==z[21]||Math.abs(z[0]-h[1])>70||
+      Math.hypot(z[4]-h[5],z[5]-h[6])>1)return '预警与落地';
+   if(!scene(h[8]).areas.some(x=>x.cast===i&&x.warning&&x.radius===h[7]))return '引导预警';
+   return;
+  }
+  if(blink.has(k)){
+   if(moves.length!==1||!moves[0][10])return '缺少起点';
+   const m=moves[0];
+   if(m[3]!==c[2]||m.slice(4,8).some(v=>v<=0)||Math.hypot(m[4]-m[6],m[5]-m[7])<=1)return '位移或主体';
+   return;
+  }
+  if(Object.hasOwn(buffs,k)){
+   if(c[2]<0){
+    if(areas.length!==1||!(z[9]&32768)||z[3]!==c[5]||b.names[z[25]]!==buffs[k])return '分身身份';
+    if((z[9]&4096)||Math.abs(c[0]-z[0])>70||z[0]>=z[1])return '分身状态起止';
+    if(!scene(z[14]).areas.some(x=>x.cast===i&&x.owner===c[5]&&x.replica===buffs[k]))return '分身本人状态';
+    return;
+   }
+   const ls=(links.get(k+'/'+c[6])||[]).filter(l=>l[6]===c[5]&&l[7]===c[5]&&Math.abs(l[0]-c[0])<=70);
+   const xs=(status.get(k+'/'+c[2])||[]).filter(s=>Math.abs(Math.round(s.from*1000)-c[0])<=70);
+   if(ls.length!==1||xs.length!==1)return '唯一来源或目标';
+   const [l]=ls,[s]=xs;
+   if(l[9]<0||!Number.isFinite(s.removed))return '缺移除';
+   if(Math.abs(l[0]-Math.round(s.from*1000))>70||Math.abs(l[9]-Math.round(s.removed*1000))>70||
+      Math.abs(l[9]-Math.round(s.end*1000))>70)return '状态起止差';
+   const t=Math.max(l[0],Math.round(s.from*1000));
+   // Merge use and buff at first. Disable only the item layer to
+   // prove the simultaneous independent status survives filtering.
+   if(t<l[9]&&index.alive(c[2],t)){
+    const badge=x=>x.badges.get(c[2])?.some(v=>v.key===buffs[k]);
+    if(!scene(t).casts.some(x=>x.cast===i)||badge(scene(t)))return '起始合并';
+    p.layers.items=false;
+    const separate=index.at(t/1000,'all');
+    p.layers.items=true;
+    if(!badge(separate))return '本人状态';
+    const held=c[0]+1450;
+    if(held<l[9]&&held<Math.round(s.end*1000)&&index.alive(c[2],held)&&
+       !scene(held).casts.some(x=>x.key===k&&x.actor===c[2])&&!badge(scene(held)))return '持续状态';
+   }
+   return;
+  }
+  if(k===slash){
+   if(moves.length!==1||!areas.length)return '位移或刺击';
+   for(const a of areas){
+    if(a[13]!==3||!(a[9]&512)||(a[9]&256)||a[20]!==a[6]||a[21]!==a[6]||a[6]<155)return '方向或宽度';
+    const span=Math.hypot(a[16]-a[4],a[17]-a[5]);
+    if(![850,1050].some(n=>Math.abs(span-n)<2))return '刺击长度';
+   }
+   return;
+  }
+  if(k===wards){
+   const first=areas.filter(z=>(z[9]&16)&&!(z[9]&256));
+   if(first.length!==10||new Set(first.map(z=>z[3])).size!==10)return '首批数量或身份';
+   if(first.some(z=>z[1]<=z[0]||z[9]&4096))return '单位寿命截断';
+   return;
+  }
+  if(areas.length!==1||!z)return '多区域或缺区域';
+  if(z[9]&4096)return '区域终局截断';
+  if(zones.has(k)){
+   if(!(z[19]>=0&&z[19]<1000||z[24]>=0&&z[24]<1000))return '中心缺少交叉证据';
+   if(!(z[20]>0&&z[21]>0&&Math.abs(z[20]-z[21])<.05&&Math.abs(z[6]-z[20])<.05))return '尺寸交叉';
+   const t=z[9]&2048?z[0]:z[18];
+   if(!scene(t).areas.some(x=>x.cast===i&&point(x.point,z[4],z[5])&&x.radius===z[6]))return '位置或半径呈现';
+   return;
+  }
+  if(wall.has(k)){
+   if(z[13]!==2||!z[16]||!z[17]||Math.hypot(z[16]-z[4],z[17]-z[5])<1)return '墙端点';
+   const x=scene(z[14]).areas.find(v=>v.cast===i);
+   if(!point(x?.axis,z[16],z[17])||!point(x?.point,z[4],z[5]))return '轴线';
+   if(z[9]&8192){
+    if(!(c[10]&2)||!(z[9]&64)||!x.warning||Math.abs(z[10]-z[0]-1300)>100||
+       z[20]!==z[21]||z[6]!==z[20]||z[10]>=z[1])return '浮冰预警或尺寸';
+    const active=scene(z[10]).areas.find(v=>v.cast===i&&!v.warning);
+    if(!active||active.formation!==0)return '浮冰开始';
+    if(z[1]-z[10]>500&&!scene(z[10]+500).areas.some(v=>v.cast===i&&v.formation===300))return '浮冰形成速度';
+   }
+   return;
+  }
+  if(k===rain){
+   if(!(z[9]&1)||!!(z[9]&32)!==!!c[7]||z[12].length<4)return '单位目标或波次';
+   for(let j=0;j<z[12].length;j+=4){
+    const [t,x,y,r]=z[12].slice(j,j+4);
+    if(!scene(t).areas.some(a=>a.cast===i&&point(a.point,x,y)&&a.radius===r&&r>0))return '波次位置或尺寸';
+   }
+   return;
+  }
+  if(k===shrapnel||k==='faceless_void_chronosphere'){
+   // Shrapnel can use the launch particle's endpoint confirmed by the
+   // order. Its activation particle then supplies the effective radius.
+   const center=z[19]>=0&&z[19]<1000||k===shrapnel&&z[24]>=0&&z[24]<1000;
+   if((z[9]&7)!==7||!center||z[20]<=0||Math.abs(z[20]-z[21])>.05)return '中心或尺寸交叉';
+   const t=z[18],x=scene(t).areas.find(v=>v.cast===i&&v.owner===z[3]);
+   if(!x||x.radius!==z[6]||!point(x.point,z[4],z[5]))return '实测尺寸生效点';
+   if(k===shrapnel){
+    if(!(z[9]&64)||z[10]<=z[0])return '缺少预警';
+    if(z[14]<z[10]&&!scene(z[14]).areas.some(v=>v.cast===i&&v.warning))return '预警开始';
+    if(z[10]<z[1]&&!scene(z[10]).areas.some(v=>v.cast===i&&!v.warning))return '预警结束';
+    return;
+   }
+  }
+  if(k==='enigma_black_hole'&&(channels.length!==1||channels[0][1]!==z[1]||z[6]<=0))return '引导或半径';
+  const ls=(links.get(k+'/'+z[3])||[]).filter(l=>l[7]===c[5]&&l[0]+70>=z[0]&&l[0]<z[1]);
+  for(const l of ls){
+   if(l[9]<0)return '缺少独立移除';
+   const t=Math.floor((Math.max(l[0],z[0])+Math.min(l[9],z[1]))/2);
+   if(!index.alive(l[1],t)||t>=l[9])continue;
+   if(!scene(t).badges.get(l[1])?.some(x=>x.key===controls[k]))return '存活受控配对';
+  }
+ }
+ for(const [i,c] of b.casts.entries()){
+  const k=name(c);
+  if(!Object.hasOwn(signatures,k))continue;
+  const r=row(k),reason=check(i,c,k);
+  r.counts[13]++;
+  if(tested)tested[i]=reason?1:2;
+  if(reason)fail(r,c[0],'专项/'+reason);
+  else r.counts[14]++;
+ }
+ Object.assign(p,JSON.parse(saved));
+ for(const k of [...rows.keys()].sort()){
+  const {counts,failures}=rows.get(k);
+  const detail=[...failures].map(([reason,{n,t}])=>reason+'×'+n+'@'+t).join('|');
+  assert.ok(k&&counts.every(x=>Number.isSafeInteger(x)&&x>=0));
+  out.push([d.id,group,k,...counts,signatures[k]||'',detail]);
+ }
+ return rows;
+}
+module.exports={auditMap,signatures,mapColumns:['比赛','分组','内部名',...columns,'专项','待查次数和首次毫秒']};

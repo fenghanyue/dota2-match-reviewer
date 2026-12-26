@@ -16,7 +16,7 @@ assert actual <= limit_mib * 1024 * 1024, f"Test replay export exceeds Android's
 with open(sys.argv[1], encoding="utf-8") as source:
     replay = json.load(source)
 assert replay["schema"] == 1 and replay["id"] == "9165034472"
-assert replay["mapBuild"] in {"dota_v7053", "dota_v7054"}, "missing supported DEM header build"
+assert replay["mapBuild"] in {f"dota_v705{i}" for i in range(3, 8)}, "missing supported DEM header build"
 assert replay["winner"] == 3 and replay["scores"] == [43, 55]
 assert abs(replay["duration"] - 2734.267) < 0.05
 assert replay["heroNames"] == ["invoker", "windrunner", "juggernaut", "techies",
@@ -33,6 +33,29 @@ assert replay["teamTags"] == [None, None] and replay["leagueId"] is None
 assert replay["kda"] == [row[1:4] for row in replay["summary"]]
 print("OK player identities, team metadata and KDA")
 frames = replay["frames"]
+# Decode the compact transport independently of the WebView. A full row is
+# a new baseline. Repeated rows must never be mutated by a later patch.
+if "frameDeltas" in replay:
+    assert replay["frameDeltas"] == 1, "unsupported frame encoding"
+    for column in (2, 3):
+        previous = []
+        for frame in frames:
+            rows = frame[column]
+            for slot, row in enumerate(rows):
+                if row == 0:
+                    assert slot < len(previous) and previous[slot]
+                    rows[slot] = previous[slot]
+                elif row and row[0] < 0:
+                    assert slot < len(previous) and previous[slot]
+                    current = previous[slot].copy()
+                    mask = -row[0]
+                    assert isinstance(mask, int) and mask < 1 << len(current)
+                    bits = [i for i in range(len(current)) if mask & (1 << i)]
+                    assert len(bits) == len(row) - 1
+                    for i, value in zip(bits, row[1:]):
+                        current[i] = value
+                    rows[slot] = current
+            previous = rows
 events = replay["events"]
 assert len(frames) >= 8000 and len(events) >= 24000 and len(replay["towers"]) == 22
 assert all(a[0] < b[0] and a[1] <= b[1] for a, b in zip(frames, frames[1:]))

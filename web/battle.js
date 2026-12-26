@@ -1,0 +1,490 @@
+// Battle v1 transport is decoded once. All public queries take the replay
+// clock and view explicitly, so seeking backwards and changing sides are pure.
+const BattleIndex=(()=>{
+ 'use strict';
+ const finite=Number.isFinite;
+ const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
+ const millis=t=>Math.floor(t*1000+.000001);
+ const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
+ const globals=Object.keys(globalNames);
+ const layers={areas:'范围',flights:'弹道',items:'物品',states:'受控'};
+ const categories={control:'群体控制',stun:'眩晕与限制行动',silence:'沉默与缴械',root:'缠绕',buff:'关键增益',other:'其他效果'};
+ const groupKeys={global:'全局事件',skill:'技能释放',item:'物品使用',state:'增益和减益'};
+ const recommendedItems=new Set(('blink overwhelming_blink swift_blink arcane_blink force_staff hurricane_pike cyclone '+
+  'wind_waker black_king_bar sheepstick mask_of_madness sphere blade_mail satanic lotus_orb manta tpscroll '+
+  'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
+  'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
+ const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+  'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall abyssal_underlord_firestorm '+
+  'witch_doctor_paralyzing_cask lion_impale mirana_arrow sven_storm_bolt').split(' '));
+ const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
+  modifier_enigma_black_hole_pull:'enigma_black_hole'};
+ const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
+ const generic=rank=>Object.values(categories)[rank]||'状态效果';
+ function category(k,flags=0){
+  if(Object.hasOwn(groupControl,k))return 'control';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|night_stalker_crippling_fear|drow_ranger_wave_of_silence_buff)$/.test(k))return 'other';
+  if(/stun|bashed|shackle|berserkers_call|freeze|hexed|sheepstick|cyclone|duel$|fiends_grip|dismember|tornado$|ravage$|nightmare$|sleep$|taunt|fear$|vortex_pull|sprout_trap|knockback/.test(k))return 'stun';
+  if(/_silence($|_)|disarm|orchid_malevolence|bloodthorn_debuff|doom_bringer_doom$/.test(k))return 'silence';
+  if(/root|ensnare|overgrowth|frostbite|entangle/.test(k))return 'root';
+  if(/black_king_bar_immune|mask_of_madness_berserk|satanic_unholy|blade_mail_reflect|lotus_orb_active|shallow_grave|borrowed_time|false_promise|enrage$|guardian_angel|_rage$|blade_fury/.test(k))return 'buff';
+  return 'other';
+ }
+ function defaults(){
+  return {layers:{areas:true,flights:true,items:true,states:true,attacks:false},global:true,skill:true,item:true,state:true,
+   globalMode:'default',skillMode:'default',itemMode:'default',stateMode:'default',overrides:{},categories:{}};
+ }
+ const storageKey='replay.map.v1';
+ function preferences(){
+  const p=defaults();
+  try{
+   const saved=JSON.parse(localStorage.getItem(storageKey));
+   if(!saved)return p;
+   for(const key of Object.keys(groupKeys)){
+    if(typeof saved[key]==='boolean')p[key]=saved[key];
+    if(['default','all','none','ultimate'].includes(saved[key+'Mode']))p[key+'Mode']=saved[key+'Mode'];
+   }
+   for(const key of Object.keys(p.layers))if(typeof saved.layers?.[key]==='boolean')p.layers[key]=saved.layers[key];
+   for(const key of Object.keys(categories))if(typeof saved.categories?.[key]==='boolean')p.categories[key]=saved.categories[key];
+   for(const [key,value] of Object.entries(saved.overrides||{}))
+    if(/^(global|item|skill|state):[a-z0-9_]{1,96}$/.test(key)&&typeof value==='boolean')p.overrides[key]=value;
+  }catch{ /* Private storage may be unavailable. Keep session preferences. */ }
+  return p;
+ }
+ function save(p){
+  try{localStorage.setItem(storageKey,JSON.stringify(p));return true}catch{return false}
+ }
+ function select(p,g,mode){
+  p[g]=true;p[g+'Mode']=mode;
+  for(const k of Object.keys(p.overrides))if(k.startsWith(g+':'))delete p.overrides[k];
+  if(g==='state')p.categories={};
+ }
+ function chosen(p,g,k,flags){
+  const override=p.overrides[g+':'+k];
+  if(typeof override==='boolean')return override;
+  if(g==='state'&&Object.hasOwn(p.categories,category(k,flags)))return p.categories[category(k,flags)];
+  const mode=p[g+'Mode'];
+  if(mode==='none'||mode==='all')return mode==='all';
+  if(g==='global')return true;
+  if(g==='item')return recommendedItems.has(k);
+  if(g==='state')return category(k,flags)!=='other';
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  return importantSkills.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
+ function visible(mask,side){
+  if(side==='all')return true;
+  const both=side==='rad'?5:10;
+  return Number.isInteger(mask)&&(mask&both)===both;
+ }
+ function last(list,time,stride=2){
+  let lo=0,hi=Math.floor(list.length/stride);
+  while(lo<hi){const m=(lo+hi)>>>1;if(list[m*stride]<=time)lo=m+1;else hi=m}
+  return (lo-1)*stride;
+ }
+ function decode(raw){
+  if(!Array.isArray(raw)||raw.length%3!==0)return null;
+  const result=new Int32Array(raw.length/3*4);
+  let t=0,x=0,y=0;
+  for(let i=0,j=0;i<raw.length;i+=3,j+=4){
+   const dt=raw[i];
+   if(!Number.isInteger(dt)||!Number.isInteger(raw[i+1])||!Number.isInteger(raw[i+2]))return null;
+   result[j]=t+=dt<0?-dt-1:dt;
+   result[j+1]=x+=raw[i+1];result[j+2]=y+=raw[i+2];
+   result[j+3]=+(dt<0);
+   if(x<0||x>32768||y<0||y>32768||t>86401000)return null;
+  }
+  return result;
+ }
+ function sample(path,time){
+  if(!path)return null;
+  const i=last(path,time,4);
+  if(i<0)return null;
+  let x=path[i+1],y=path[i+2];
+  if(i+4<path.length&&!path[i+7]&&path[i+4]>path[i]){
+   const f=(time-path[i])/(path[i+4]-path[i]);
+   x+=(path[i+5]-x)*f;y+=(path[i+6]-y)*f;
+  }
+  return [x,y];
+ }
+ // Small immutable time buckets avoid replaying all casts after a drag.
+ // Cap fan-out for long-lived wards and reject invalid interval endpoints.
+ class Intervals{
+  constructor(){this.bySecond=new Map();this.long=[]}
+  add(kind,row,from,end,extra){
+   if(!Number.isSafeInteger(from)||!Number.isSafeInteger(end)||end<=from||from<0||end>86500000)return;
+   const event={kind,row,from,end,extra};
+   if(end-from>16000){this.long.push(event);return}
+   for(let i=Math.floor(from/1000);i<=Math.floor((end-1)/1000);i++){
+    if(!this.bySecond.has(i))this.bySecond.set(i,[]);
+    this.bySecond.get(i).push(event);
+   }
+  }
+  // A low-frequency device may skip an entire short channel. Present the
+  // original start frame once. Never shift the interval's actual end.
+  missed(from,to,permitted){
+   if(to<=from||to-from>1000)return null;
+   let selected=null;
+   for(let i=Math.floor(from/1000);i<=Math.floor(to/1000);i++){
+    for(const e of this.bySecond.get(i)||[])if(e.kind==='channels'&&e.from>from&&e.end<=to&&
+        (selected===null||e.from<selected)&&permitted(e.row))selected=e.from;
+   }
+   return selected;
+  }
+  at(time){
+   const live=e=>e.from<=time&&time<e.end;
+   return (this.bySecond.get(Math.floor(time/1000))||[]).filter(live).concat(this.long.filter(live));
+  }
+ }
+ // Mirror the library's limits for files served by a desktop player.
+ // A damaged reference must not silently select another ability or cast.
+ function validate(raw,players){
+  const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
+  const widths={casts:[16,25],actions:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
+   hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8]};
+  for(const field of ['names','paths','life',...Object.keys(widths)]){
+   if((field==='actions'||field==='shields')&&raw[field]===undefined)continue;
+   if(!Array.isArray(raw[field]))fail(field);
+  }
+  if(raw.names.length>16384||raw.names.some(k=>!validKey(k)))fail('names');
+  if(raw.paths.length!==players||raw.life.length!==players)fail('paths');
+  const ref=(id,rows)=>Number.isInteger(id)&&id>=0&&id<rows.length;
+  const stamp=t=>Number.isInteger(t)&&t>=0&&t<=86500000;
+  let count=0,points=0;
+  function track(a,stride){
+   if(!Array.isArray(a)||a.length%stride||(points+=a.length/stride)>2600000)return false;
+   if(stride===3)return true; // Coordinate deltas are checked by decode().
+   for(let j=0;j<a.length;j+=stride){
+    if(!stamp(a[j])||j&&a[j]<a[j-stride])return false;
+    if(stride===2?(a[j+1]!==0&&a[j+1]!==1):
+      !(a[j+1]>=0&&a[j+1]<=32768&&a[j+2]>=0&&a[j+2]<=32768&&finite(a[j+3])))return false;
+   }
+   return true;
+  }
+  for(let i=0;i<players;i++){
+   if(!track(raw.life[i],2))fail('life',i);
+   if(!track(raw.paths[i],3))fail('paths',i);
+  }
+  for(const [field,[min,max]] of Object.entries(widths)){
+   const rows=raw[field]||[];
+   if((count+=rows.length)>350000)fail(field);
+   for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(!Array.isArray(r)||r.length<min||r.length>max||!stamp(r[0]))fail(field,i);
+    if(field==='actions'){
+     if(!r.every(Number.isInteger)||!ref(r[1],raw.names)||!ref(r[2],raw.life)||
+        r[5]<0||r[5]>3||(r[6]!==-1&&!ref(r[6],raw.life)))fail(field,i);
+    }else if(field==='casts'||field==='hits'){
+     if(!ref(r[1],raw.names))fail(field,i);
+     if(field==='hits'&&r[13]!=null&&r[13]!==-1&&!ref(r[13],raw.casts))fail(field,i);
+    }else if(field==='regions'||field==='channels'||field==='moves'){
+     if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
+     if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
+    }else if(field==='flights'){
+     if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
+        (r[6]!==-1&&!ref(r[6],raw.casts))||(r[5]===2?r.length<18:!track(r[13],3)))fail(field,i);
+    }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
+   }
+  }
+ }
+ function create(data,statuses,publicEvents,towers){
+  const raw=data.battle, enhanced=raw?.version===1;
+  if(raw!=null&&!enhanced)throw Error('战斗数据版本暂不支持，请更新播放器');
+  if(enhanced)validate(raw,data.heroNames.length);
+  const b=enhanced?raw:null, frames=data.frames,index=new Intervals();
+  const skills=new Map(),effects=new Map(),correspondence=new Map(),trackCache=new WeakMap();
+  const p=preferences(), paths=b?.paths.map(decode);
+  if(enhanced&&paths.some(t=>!t))
+   throw Error('英雄轨迹或存活时段损坏，请重新解析');
+  const cfg=k=>Number.isInteger(k)?b?.names[k]:null;
+  const castKey=c=>cfg(c?.[1]);
+  const slot=j=>Number.isInteger(j)&&j>=0&&j<data.heroNames.length;
+  const same=(j,side)=>slot(j)&&(data.teams?.[j]===(side==='rad'?2:3));
+  const rowAt=(j,t)=>frames[Replay.frameIndex(frames,t/1000)]?.[2]?.[j];
+  const known=(j,t,side)=>side==='all'||same(j,side)||slot(j)&&Replay.visible(rowAt(j,t),side)===true;
+  function alive(j,t){
+   const log=b?.life[j];
+   if(Array.isArray(log)){
+    const i=last(log,t);
+    if(i>=0)return log[i+1]===1;
+   }
+   return rowAt(j,t)?.[2]>0;
+  }
+  function hero(j,t,side){
+   if(!slot(j)||!known(j,t,side)||!alive(j,t))return null;
+   const row=rowAt(j,t);
+   return sample(paths?.[j],t)??(row&&finite(row[0])&&finite(row[1])?row.slice(0,2):null);
+  }
+  const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
+   (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
+  const allowedKey=k=>validKey(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):allowed(p,'skill',k));
+  function stateAllowed(s,side,t){
+   return alive(s.target,t)&&known(s.target,t,side)&&
+    (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
+  }
+  // A visible control may have a hidden source. Only the target badge
+  // crosses that boundary, never the owner's direction, loadout or location.
+  function sourceKnown(s,side,t){
+   const actor=data.heroNames.indexOf(Replay.key(s.actor));
+   return side==='all'||slot(actor)&&(same(actor,side)||
+    visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
+  }
+  for(const [i,heroName] of data.heroNames.entries()){
+   skills.set(i,new Set(BattleCatalog.heroes[Replay.key(heroName)]||[]));
+  }
+  for(const [k,v] of Object.entries(Replay.effect))effects.set(k,v);
+  for(const r of b?.links||[]){
+   if(!Array.isArray(r)||!slot(r[1]))continue;
+   const k=r[1]+':'+cfg(r[2]);
+   if(!correspondence.has(k))correspondence.set(k,[]);
+   correspondence.get(k).push(r);
+  }
+  for(const list of statuses)for(const s of list){
+   const from=millis(s.from);
+   let owner=0;
+   if(Object.hasOwn(groupControl,s.kind)){
+    const candidates=(correspondence.get(s.target+':'+s.kind)||[]).filter(r=>Math.abs(r[0]-from)<=70&&
+     (r[3]<0||!s.actor||Replay.key(s.actor)===data.heroNames[r[3]]));
+    // An aura may be removed and immediately re-applied by the same
+    // thinker. Distinct serials still identify one controlling area.
+    const owners=new Set(candidates.map(r=>r[4]));
+    if(owners.size===1)owner=candidates[0][4];
+   }
+   if(enhanced&&validKey(s.kind)){
+    index.add('state',s,Math.max(0,from),millis(finite(s.end)?s.end:data.duration),owner);
+    if(s.purged&&finite(s.removed))index.add('purge',s,millis(s.removed),millis(s.removed)+450);
+   }
+  }
+  // Defaults are entirely versioned. Extra names (e.g. stolen abilities or
+  // sub-skills absent from the hero page) require past, visible evidence.
+  // Rebuild the list on opening settings, including after a backwards seek.
+  function choices(seconds,side){
+   const time=millis(seconds);
+   const groups=new Map([...skills].map(([slot,keys])=>[slot,new Set(keys)]));
+   const states=new Map(effects),items=new Set(BattleCatalog.items),flags=new Map();
+   for(const c of b?.casts||[]){
+    if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
+    const k=castKey(c);
+    if(!validKey(k))continue;
+    if(k.startsWith('item_'))items.add(k);
+    else{
+     // A clone can share the selected hero's name but never its handle.
+     // Keep spells without a confirmed roster owner in their own group.
+     const owner=slot(c[2])?c[2]:slot(c[24])?c[24]:slot(c[22])?c[22]:-1;
+     if(!groups.has(owner))groups.set(owner,new Set());
+     groups.get(owner).add(k);
+    }
+   }
+   for(const list of statuses)for(const s of list){
+    if(!validKey(s.kind)||s.end<=s.from)continue;
+    const t=millis(s.from);
+    if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
+    if(s.flags)flags.set(s.kind,s.flags);
+    if(!states.has(s.kind)&&validKey(s.skill))states.set(s.kind,[s.tag,s.skill,s.benefit]);
+   }
+   return {groups,states,items,flags};
+  }
+  const where=new Map();
+  for(const r of b?.globals||[]){
+   if(!Array.isArray(r)||!globals[r[1]])continue;
+   const id=r[5]+':'+globals[r[1]]+':'+(r[1]<=1||r[1]===5?r[2]:cfg(r[6])||'');
+   where.set(id,where.has(id)?null:r);
+  }
+  for(const e of publicEvents){
+   const g=e.aegis?'shield':e[2];
+   if(!Object.hasOwn(globalNames,g))continue;
+   const at=millis(e[1]), h=g==='aegis'?e.actor:e.target;
+   const ref=where.get(e[0]+':'+g+':'+(['death','shield','aegis'].includes(g)?h:g==='roshan'?'npc_dota_roshan':g==='barracks'?data.objectives?.find(o=>o[0]===e[0]&&o[2]==='barracks'&&e.eventId?.endsWith(o[4]))?.[4]:e[4]));
+   let point=ref?.[3]>0&&ref?.[4]>0?[ref[3],ref[4]]:null;
+   if(!point&&g==='tower'){
+    const matching=towers.filter(s=>s.publicDeath===e[1]);
+    if(matching.length===1)point=[matching[0].x,matching[0].y];
+   }
+   const title=g==='aegis'&&e.caption?.includes('首次')?'首次持有':g==='barracks'?e.caption.replace(/被摧毁$/,''):globalNames[g];
+   index.add('global',e,at,at+2100,{g,h,title,point,eventId:e.eventId});
+  }
+  for(const r of b?.shields||[]){
+   if(!Array.isArray(r)||r[1]!==0||!r[4]||!r[5])continue;
+   const pickup=b.shields.find(q=>q[1]===1&&q[0]>=r[0]);
+   index.add('ground',r,r[0],Math.min(r[0]+1700,pickup?.[0]??Infinity));
+  }
+  for(const [i,c] of (b?.casts||[]).entries()){
+   if(!Array.isArray(c)||!castKey(c))continue;
+   const at=c[0];
+   index.add('cast',c,at,at+(castKey(c).startsWith('item_')?1450:760),i);
+  }
+  for(const a of b?.actions||[])index.add('action',a,a[0],a[0]+760);
+  for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
+   if(!Array.isArray(r))continue;
+   if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
+   const end=kind==='hits'?r[0]+360:kind==='moves'?Math.max(r[0],r[1])+1450:r[1];
+   index.add(kind,r,r[0],end);
+   // A terminal particle proves an effect at a point; it does not
+   // prolong the warning or identify any particular victim.
+   if(kind==='regions'&&(r[9]&2048))index.add('impact',r,r[0],r[0]+275);
+   else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
+   if(kind==='channels'&&r[3]>0&&(end>r[0]||r[7]===-1&&end===r[0])){
+    const tolerance=castKey(b.casts[r[2]])==='windrunner_powershot'?30:80;
+    if(end-r[0]<r[3]-tolerance)index.add('interrupted',r,end,end+700);
+   }
+  }
+  function at(seconds,side){
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],actions:[],areas:[],flights:[],moves:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
+   const items=new Set(),controls=new Map();
+   for(const ev of index.at(t)){
+    const {kind,row:r,from,end,extra}=ev;
+    if(kind==='global'){
+     if(allowed(p,'global',extra.g))out.globals.push({...extra,at:from});
+     continue;
+    }
+    if(kind==='action'){
+     // An autocast order or gold transfer is private even if its owner
+     // happens to be in enemy vision. Neither establishes a public target.
+     const key=cfg(r[1]),actor=r[2];
+     if(!allowedKey(key)||side!=='all'&&!same(actor,side))continue;
+     const point=hero(actor,t,side);
+     if(point)out.actions.push({key,actor,point,at:from,type:r[5]});
+     continue;
+    }
+    if(kind==='ground'){
+     if(visible(r[6],side)&&allowed(p,'global','aegis'))out.ground.push(r.slice(4,6));
+     continue;
+    }
+    if(kind==='state'||kind==='purge'){
+     if(!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(kind==='purge'){
+      if(side==='all'||same(r.target,side))out.purges.add(r.target);
+      continue;
+     }
+     const pr=priority(r.kind,r.flags);
+     let holder=out.badges.get(r.target);
+     if(!holder){holder=[];out.badges.set(r.target,holder)}
+     const reveal=sourceKnown(r,side,t);
+     holder.push({key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit});
+     if(extra&&Object.hasOwn(groupControl,r.kind)){
+      if(!controls.has(extra))controls.set(extra,new Set());
+      controls.get(extra).add(r.target);
+     }
+     continue;
+    }
+    if(kind==='hits'){
+     const k=cfg(r[1]);
+     if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
+     if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
+     out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from)});
+     continue;
+    }
+    if(kind==='flights'){
+     const k=cfg(r[2]),attack=r[5]===0;
+     if(!p.layers.flights||!(attack?p.layers.attacks:allowedKey(k)))continue;
+     // Observer-only trajectories have no team field. Only interpolate
+     // in full vision. A side may see a confirmed targeted cast separately.
+     if(side!=='all')continue;
+     const elapsed=(t-from)/1000;
+     let head,tail,cone;
+     if(r[5]===2){
+      const line=s=>{
+       const v=Math.hypot(r[12],r[13]),acc=Math.hypot(r[14],r[15]);
+       let dt=s;
+       if(acc>0&&r[17]>0)dt=Math.min(s,Math.max(0,(r[17]-v)/acc));
+       const x=r[12]*s+r[14]*dt*(s-dt/2),y=r[13]*s+r[15]*dt*(s-dt/2);
+       const f=r[16]>0?Math.min(1,r[16]/(Math.hypot(x,y)||1)):1;
+       return [r[10]+x*f,r[11]+y*f];
+      };
+      head=line(elapsed);tail=line(Math.max(0,elapsed-.24));
+      if(p.layers.areas&&r[18]>0&&r[19]>0&&r[16]>0){
+       const fraction=Math.min(1,Math.hypot(head[0]-r[10],head[1]-r[11])/r[16]);
+       cone=[r[10],r[11],r[18],r[18]+(r[19]-r[18])*fraction];
+      }
+     }else{
+      if(!trackCache.has(r))trackCache.set(r,decode(r[13]));
+      const path=trackCache.get(r);
+      head=sample(path,t);tail=sample(path,Math.max(from,t-(attack?95:180)));
+     }
+     if(head&&tail&&head.every(finite)&&tail.every(finite))out.flights.push({key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9]});
+     continue;
+    }
+    const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
+    const replica=kind==='regions'&&(r[9]&32768)?cfg(r[25]):null;
+    if(!showCast(c,side,t))continue;
+    if(replica){
+     if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
+    }else if(!allowedKey(k))continue;
+    const actor=c[2],target=c[3];
+    if(kind==='impact'){
+     if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
+     out.areas.push({key:k,actor,cast:r[2],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)});
+    }else if(kind==='regions'){
+     if((!replica&&!p.layers.areas)||t<r[14]||k==='zuus_thundergods_wrath')continue;
+     const unitKey=r[9]&16?cfg(r[25]):null;
+     // A ward's entity mask alone cannot establish enemy true sight.
+     if(side!=='all'&&k.startsWith('item_ward_')&&!same(actor,side))continue;
+     const change=last(r[11],t,4);
+     const mask=change<0?r[8]:r[11][change+3];
+     if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
+     if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
+     const wave=last(r[12],t,4);
+     const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
+     const point=freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
+     if((r[9]&1024)&&t>=r[18])continue;
+     const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)?0:r[6];
+     if(!point.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
+     out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius,replica,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
+      axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),
+      formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
+      phase:wave>=0?(t-r[12][wave])/1000:(t-from)/1000,normal:r[7],from});
+    }else if(kind==='cast'){
+     const item=k.startsWith('item_');
+     const point=hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
+     if(!point)continue;
+     if(item)items.add(actor+':'+k);
+     const aimAt=c[19]??from;
+     let aim=null;
+     if(t>=aimAt&&actor!==target){
+      if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
+       aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
+      else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0)aim=c.slice(17,19);
+     }
+     const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
+     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,
+      toggle:c[10]&24,stat:c[20],charges:c[21],trigger:!!(c[10]&256),switchWard});
+    }else if(kind==='moves'){
+     if(!known(r[3],from,side)||!known(r[3],t,side))continue;
+     if(side!=='all'&&(!same(r[3],side)||!same(actor,side)))continue;
+     // During a push expose only the distance already travelled.
+     const dest=t<r[1]?hero(r[3],t,side):r.slice(6,8);
+     if(dest)out.moves.push({key:k,cast:r[2],origin:r.slice(4,6),dest,actor:r[3]});
+    }else if(kind==='interrupted'){
+     out.channels.push({key:k,actor,cast:r[2],interrupted:true});
+    }else if(kind==='channels'){
+     const place=(side==='all'||same(actor,side))&&r[5]>0?r.slice(5,7):null;
+     const dest=r[7]>0?null:place;
+     if(r[7]>0&&place&&p.layers.areas&&t>=r[8])
+      out.areas.push({key:k,actor,cast:r[2],point:place,radius:r[7],warning:true,phase:(t-from)/1000});
+     out.channels.push({key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]});
+    }
+   }
+   for(const [j,marks] of out.badges){
+    const display=marks.filter(m=>!items.has(j+':'+m.skill)).sort((a,b)=>a.rank-b.rank);
+    if(display.length)out.badges.set(j,display);else out.badges.delete(j);
+   }
+   for(const z of out.areas){
+    if(!controls.has(z.owner)||!p.layers.states)continue;
+    const remaining=z.normal>0?Math.max(0,z.normal-(t-z.from)):null;
+    out.cards.push({key:z.key,count:controls.get(z.owner).size,remaining,normal:z.normal,point:z.point});
+   }
+   return out;
+  }
+  function playbackTime(from,to,side){
+   const missed=index.missed(millis(from),millis(to),r=>{
+    const c=b.casts[r[2]];
+    return allowedKey(castKey(c))&&showCast(c,side,r[0]);
+   });
+   return missed===null?to:missed/1000;
+  }
+  return {at,hero,alive,known,enhanced,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+ }
+ return {create,category,priority,generic,globals,globalNames,layers,categories,groupKeys,save,select,chosen,defaults,visible};
+})();

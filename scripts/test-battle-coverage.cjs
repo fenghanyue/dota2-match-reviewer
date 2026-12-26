@@ -1,0 +1,170 @@
+// Cross-check the published measurements without fetching private match files.
+// Raw values come from the full replay pipeline in measure-battle.cjs.
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const dir=path.join(__dirname,'../docs/battle/7.42');
+const read=(file,sep='\t')=>{
+ const [header,...lines]=fs.readFileSync(file,'utf8').replace(/\r?\n$/,'').split(/\r?\n/);
+ const columns=header.split(sep);
+ assert.equal(new Set(columns).size,columns.length,file+' duplicate columns');
+ return lines.map((s,i)=>{
+  const cells=s.split(sep);
+  assert.equal(cells.length,columns.length,file+' line '+(i+2));
+  return Object.fromEntries(columns.map((c,j)=>[c,cells[j]]));
+ });
+};
+const report=k=>read(path.join(dir,k+'.tsv'));
+const fixture=k=>read(path.join(__dirname,'fixtures/battle',k+'.csv'),',');
+const by=(rows,k)=>{
+ const m=new Map(rows.map(row=>[row[k],row]));
+ assert.equal(rows.length,m.size,'duplicate '+k);
+ return m;
+};
+const sum=(rows,k)=>rows.reduce((total,r)=>total+Number(r[k]),0);
+const manifest=by(fixture('samples'),'id'),base=by(fixture('baseline-19'),'name');
+const matches=report('matches'),ids=by(matches,'比赛'),vision=by(report('vision'),'比赛');
+const diagnostics=report('unassigned'),groups=report('groups'),blind=report('blind'),fields=report('fields');
+assert.equal([...manifest.values()].filter(r=>r.group==='targeted').length,30);
+assert.equal([...manifest.values()].filter(r=>r.group==='validation').length,5);
+assert.equal(manifest.get('9168899849').group,'validation');
+assert.equal(manifest.size,111);
+assert.equal(ids.size,manifest.size);
+assert.equal(vision.size,ids.size);
+assert.equal(new Set([...manifest.values()].map(r=>r.sha256)).size,manifest.size);
+assert.deepEqual([...new Set(matches.map(r=>r.构建))].sort(),[3,4,5,6,7].map(n=>'dota_v705'+n));
+for(const [id,row] of manifest){
+ assert.match(row.sha256,/^[a-f0-9]{64}$/);
+ const m=ids.get(id),v=vision.get(id);
+ assert.equal(m.分组,row.group,id);
+ if(row.build)assert.equal(m.构建,row.build,id);
+ assert.equal(v.构建,m.构建,id);
+ assert.equal(m.地标一致,'1',id);
+ assert.equal(m.异常天赋,'0',id);
+ assert.ok(+m.字节>0&&+m.字节<=64*1024*1024,id);
+ assert.ok(+v.采样时刻>0&&+v.公开标记检查>0&&+v.隐藏头像检查>0,id);
+ for(const [k,col] of [['ability','技能日志'],['item','物品日志'],['damage','伤害日志']])
+  if(row[k])assert.equal(m[col],row[k],id+' '+k);
+ assert.equal(+m.技能日志 + +m.物品日志,+m.已配对 + +m.未配对,id+' denominator');
+ const diag=diagnostics.filter(r=>r.比赛===id);
+ for(const [k,label] of [['linearNoSpell','直线未识别'],['trackingNoSpell','追踪未识别'],['unresolvedCaster','来源未知']])
+  assert.equal(sum(diag.filter(r=>r.诊断===k),'消息数'),+m[label],id+' '+k);
+}
+assert.equal(sum(matches,'越界存活点'),report('edges').length);
+assert.ok(report('edges').every(r=>Number(Object.values(r).at(-1))<=10.5));
+assert.equal(sum(groups,'局数'),matches.length);
+for(const g of groups){
+ const rows=matches.filter(r=>r.分组===g.分组);
+ assert.equal(rows.length,+g.局数);
+ assert.equal(Math.max(...rows.map(r=>+r.字节)),+g.最大字节);
+ for(const k of ['技能日志','物品日志','伤害日志','未配对','额外','有区域实例','有尺寸实例','飞行段','伤害落点','状态时段'])
+  assert.equal(sum(rows,k),+g[k],g.分组+' '+k);
+ assert.equal(sum(rows,'已配对'),+g.配对);
+}
+const reference=by(groups,'分组').get('reference'),independent=by(groups,'分组').get('blind');
+assert.deepEqual(['局数','英雄数','技能日志','物品日志','伤害日志'].map(k=>+reference[k]),[19,115,34926,22398,188109]);
+assert.equal(+independent.局数,5);
+function compare(rows,group){
+ assert.equal(sum(rows,'阵容日志'),+group.技能日志 + +group.物品日志);
+ for(const [field,metric] of [['已配对','配对'],['未配对日志','未配对'],['额外选中主体','额外'],['总段','飞行段'],
+  ['有区域实例','有区域实例'],['有尺寸实例','有尺寸实例'],['全部实例','全部实例'],['伤害落点','伤害落点'],['有效时段','状态时段']])
+  assert.equal(sum(rows,field),+group[metric],field);
+ for(const r of rows){
+  assert.equal(+r.阵容日志,+r.已配对 + +r.未配对日志,r.内部名);
+  assert.equal(+r.伤害落点,+r.英雄落点 + +r.非英雄落点,r.内部名);
+  assert.equal(+r.独立开关与触发,+r.自动开 + +r.自动关 + +r.普攻转移 + +r.飞镖转移,r.内部名);
+  assert.ok(+r.有区域实例<=+r.全部实例&&+r.有尺寸实例<=+r.有区域实例,r.内部名);
+  assert.ok(+r.其中已知所属英雄<=+r.非选中主体&&+r.未归属段<=+r.总段,r.内部名);
+  assert.ok(+r.中心交叉数>=+r['中心偏差≥1']&&+r.尺寸对照数>=+r.尺寸不符,r.内部名);
+ }
+}
+compare(blind,independent);
+compare(fields,Object.fromEntries(Object.keys(reference).map(k=>[k,sum(groups,k)])));
+const historic=report('comparison');
+assert.equal(base.size,602);
+assert.equal(historic.length,base.size);
+for(const r of historic){
+ const old=base.get(r.内部名);
+ assert.equal(r.原日志,old.logs);
+ assert.equal(r.现日志,old.logs);
+ assert.equal(+r.现日志,+r.配对 + +r.未配对);
+ for(const [k,label] of [['mask','掩码'],['targets','原目标名'],['point','原候选位置'],['radius','原半径候选'],
+  ['tracking','原追踪'],['linear','原直线']])assert.equal(r[label],old[k]);
+}
+assert.equal(sum(historic,'原日志'),57324);
+assert.equal(report('unmatched').length,sum(fields,'未配对日志')+sum(fields,'额外选中主体'));
+const inventory=report('inventory'),forms=report('forms'),counts=report('counts');
+const heroes=by(inventory.filter(r=>r.类型==='英雄'),'内部名');
+const entries=by(inventory.filter(r=>r.类型!=='英雄'),'内部名');
+const identity=report('identity');
+assert.equal(identity.length,inventory.length);
+assert.ok(identity.every(r=>/^[a-f0-9]{64}$/.test(r.定义摘要)));
+assert.equal(heroes.size,128);
+assert.equal(entries.size,fields.length);
+for(const r of inventory){
+ assert.ok(r.内部名&&r.来源&&r.预期表现&&r.规则&&r.理由或待查,r.内部名);
+ if(r.结论==='已验证')assert.ok(+r.局数>0&&r.举例&&r.已核字段,r.内部名);
+}
+const cat=require('./catalog-7.42.json'),meta=require('./battle-behavior-7.42.json');
+for(const k of Object.keys(cat.heroes))assert.ok(heroes.has(k),k);
+for(const k of [...Object.keys(meta),...Object.keys(cat.abilities),...Object.keys(cat.items).map(k=>'item_'+k)])
+ assert.ok(entries.has(k),k);
+for(const r of forms){
+ assert.ok(entries.has(r.内部名)&&r.变体或条件&&r.来源);
+ assert.ok(+r.盲测<=+r.实例);
+ assert.ok(+r.施放专项符合<=+r.施放专项数&&+r.施放专项数<=+r.实例);
+ if(r.结论==='已验证'){
+  assert.equal(+r.施放专项符合,+r.实例);
+  assert.ok(+r.实例>0&&!r.变体或条件.includes('/'));
+ }
+ if(+r.实例)assert.ok(r.举例);
+}
+for(const r of counts){
+ const rows=r.类别==='形态条件'?forms:inventory.filter(x=>x.类型===r.类别);
+ assert.equal(+r.合计,rows.length);
+ let n=0;
+ for(const k of Object.keys(r).slice(2)){
+  assert.equal(+r[k],rows.filter(x=>x.结论===k).length);
+  n+=+r[k];
+ }
+ assert.equal(n,rows.length);
+}
+const timing=report('timing'),switches=report('treads');
+assert.equal(switches.length,+by(fields,'内部名').get('item_power_treads').全部实例);
+assert.ok(new Set(switches.filter(x=>x.对照==='一致').map(x=>x.切换属性)).size===3);
+for(const row of timing){
+ assert.equal(+row.实体记录,+row.起点双向唯一 + +row.起点有歧义 + +row.实体起点无配对,row.状态);
+ assert.ok(+row.起点双向唯一<=+row.日志时段&&+row.双边移除<=+row.有日志移除&&+row.双边移除<=+row.有实体移除);
+ assert.ok(+row.起点差最大毫秒<=70&&+row.双边移除<=+row.起点双向唯一&&+row.移除差超过70毫秒<=+row.双边移除,row.状态);
+}
+for(const group of ['开发','盲测'])assert.ok(timing.some(x=>x.分组===group&&+x.双边移除>0));
+const map=report('map');
+const pairs=[['施放','图标候选'],['区域','按时可查区域'],['有时长飞行','按时可查飞行'],['位移','可查位移'],
+ ['引导','可查引导'],['位置反馈','可查位置反馈'],['专项目标','专项符合']];
+for(const r of map){
+ assert.ok(ids.has(r.比赛)&&r.分组===ids.get(r.比赛).分组&&entries.has(r.内部名));
+ for(const [a,b] of pairs)assert.ok(+r[a]>=+r[b]&&+r[b]>=0,r.内部名+' '+b);
+}
+assert.equal(sum(map,'施放'),sum(fields,'全部实例'));
+assert.equal(sum(map,'图标候选'),sum(fields,'可显示施放'));
+assert.equal(sum(map,'有时长飞行')+sum(map,'零时长飞行'),sum(fields,'总段'));
+assert.equal(sum(map,'专项符合'),sum(fields,'专项符合'));
+const summons=report('summons');
+assert.equal(sum(summons,'实体时段'),sum(fields,'召唤物'));
+for(const r of summons){
+ assert.ok(ids.has(r.比赛)&&r.分组===ids.get(r.比赛).分组&&entries.has(r.内部名));
+ assert.ok(r.实际单位&&+r.不同句柄>0&&+r.不同施放>0&&+r.累计毫秒>0);
+ for(const k of ['不同句柄','不同施放','位置变化时段','终局截断'])assert.ok(+r[k]<=+r.实体时段);
+}
+const proof=report('evidence');
+assert.ok(proof.length>80);
+for(const r of proof){
+ assert.ok(ids.has(r.比赛)&&entries.has(r.内部名));
+ assert.equal(r.实测,r.期望,r.内部名+' '+r.验证项);
+}
+for(const r of [...report('rules'),...report('oneoff')]){
+ assert.ok(ids.has(r.比赛)&&entries.has(r.内部名));
+ assert.equal(+r.启用 - +r.停用,+r.差额);
+ assert.notEqual(r.字段,'施放');
+}
+assert.ok(report('oneoff').some(r=>r.内部名==='sniper_shrapnel'&&r.字段==='预警'&&+r.启用===55&&+r.停用===0));
+console.log('PASS',ids.size,'matches,',heroes.size,'heroes,',entries.size,'other entries,',forms.length,'forms,',proof.length,'field checks');

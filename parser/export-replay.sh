@@ -35,7 +35,7 @@ case "$magic" in
   425a68*) bzip2 -dc "$input" >"$work/demo.dem"; demo="$work/demo.dem" ;;
   *) echo "Unrecognized replay magic: $magic" >&2; exit 2 ;;
 esac
-sources=("$here/ReplayExport.java")
+sources=("$here/ReplayExport.java" "$here/FrameDelta.java" "$here"/Battle*.java)
 if [[ "${REPLAY_VERIFY_REPORT:-0}" == 1 ]]; then
   sources+=("$here/ReplayReportTest.java")
 fi
@@ -43,5 +43,8 @@ fi
 if [[ "${REPLAY_VERIFY_REPORT:-0}" == 1 ]]; then
   "$java_bin" -ea -cp "$work/classes:$deps/*" io.github.fenghanyue.dotareplay.ReplayReportTest
 fi
-"$java_bin" -Xmx1g -Djava.io.tmpdir="$work" -cp "$work/classes:$deps/*" io.github.fenghanyue.dotareplay.ReplayExport "$demo" "$output"
-
+options=()
+if [[ "${REPLAY_COMPACT:-0}" == 1 ]]; then options+=(-Dreplay.compact=true); fi
+if [[ -n "${REPLAY_DISABLE_RULES:-}" ]]; then options+=("-Dreplay.disableRules=$REPLAY_DISABLE_RULES"); fi
+"$java_bin" -Xmx1g -Djava.io.tmpdir="$work" "${options[@]}" -cp "$work/classes:$deps/*" \
+  io.github.fenghanyue.dotareplay.ReplayExport "$demo" "$output"

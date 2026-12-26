@@ -8,12 +8,14 @@ let pos=Replay.schematicPosition;
 const review=typeof Review==='undefined'?null:Review, icon=(k,fill)=>review?.I(k,fill)??'';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 let zoom=1,panX=0,panY=0,follow=true,localRange=null;
+let battle=null,mapUI=null,manualCamera=false;
 let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,opponent=-1,windowAt=null;
 let clips=[],detail=false,nearbyRows=[];
 const isTower=e=>e[2]==='tower'||e[2]==='tower_death';
 const heroIndex=k=>slots.get(key(k))??-1;
 const endTime=()=>valid(data.duration)?data.duration:frames.at(-1)[1];
-const prettyTime=t=>(t<0?'−':'')+fmt(Math.abs(t)) + '.' + Math.floor(Math.abs(t)*10+1e-6)%10;
+const prettyTime=t=>(t<0?'−':'')+fmt(Math.abs(t))+'.'+
+ String(Math.floor(Math.abs(t)*1000+1e-6)%1000).padStart(3,'0').slice(0,battle?.enhanced?3:1);
 
 const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
 // Verified self-counters may have no usable add event or finite lifetime.
@@ -24,10 +26,42 @@ const stackOnly=new Map([
 ]);
 // These auras report a small refresh/linger value on application. If the
 // exact application has a recorded removal, that pair supplies its full interval.
-const refreshedAuras=new Set(['modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
+const refreshedAuras=new Set(['modifier_faceless_void_chronosphere_freeze','modifier_enigma_black_hole_pull','modifier_sniper_shrapnel_slow','modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
 function towerAuraSourceTeam(actor){
  const faction=/^npc_dota_(goodguys|badguys)_tower[1-4](?:_(?:top|mid|bot))?$/.exec(actor)?.[1];
  return faction==='goodguys'?2:faction==='badguys'?3:null;
+}
+// Item effects on a double have the same combat-log text as effects on
+// its owner. Exclude only a self event paired to the double's real modifier
+// and leave simultaneous evidence on the selected hero intact.
+function replicaEvents(b){
+ const skip=new Set(),matches=new Map();
+ if(!Array.isArray(b?.regions))return skip;
+ for(const z of b.regions){
+  if(!(z?.[9]&32768))continue;
+  const c=b.casts?.[z[2]],kind=b.names?.[z[25]];
+  if(!c||c[2]!==-1||c[22]<0||c[22]!==c[24]||z[3]!==c[5]||!kind)continue;
+  const k=c[22]+':'+kind;
+  if(!matches.has(k))matches.set(k,[]);
+  matches.get(k).push(z);
+ }
+ if(!matches.size)return skip;
+ const primary=new Map();
+ for(const l of b.links){
+  const k=l[1]+':'+b.names[l[2]];
+  if(!matches.has(k))continue;
+  if(!primary.has(k))primary.set(k,[]);
+  primary.get(k).push(l);
+ }
+ for(const e of events){
+  const end=e[2]==='modifier_remove';
+  if((!end&&e[2]!=='modifier_add')||e[3]!==e[4])continue;
+  const k=heroIndex(e[4])+':'+e[5],rows=matches.get(k);
+  if(!rows)continue;
+  const close=t=>t>=0&&Math.abs(t-Math.round(e[1]*1000))<=70;
+  if(rows.some(z=>close(z[end?1:0]))&&!primary.get(k)?.some(l=>close(l[end?9:0])))skip.add(e);
+ }
+ return skip;
 }
 function packState(){
  slots.clear();
@@ -48,7 +82,9 @@ function packState(){
  towers=packTowers(data.towers,frames,events);
  statuses=Array.from({length:data.heroNames.length},()=>[]);
  let active=new Map();
+ const replicas=replicaEvents(data.battle);
  for(const e of events){
+  if(replicas.has(e))continue;
   const j=slots.get(key(e[4])); if(j===undefined)continue;
   if(e[2]==='death'&&key(e[4])==='juggernaut'){
    for(const mod of ['modifier_juggernaut_bladeform','modifier_juggernaut_bladeform_linger']){
@@ -77,7 +113,15 @@ function packState(){
      if(candidates.length===1)[matched,instance]=candidates[0];
     }
    }
-   if(instance){instance.end=refreshedAuras.has(instance.kind)?e[1]:Math.min(instance.end,e[1]);active.delete(matched)}
+   if(instance){
+    instance.removed=e[1];
+    if(data.battle?.version===1&&(e[12]&1))instance.purged=true;
+    // A trace paired within the packet tolerance supplies a more exact
+    // end than the nominal float (e.g. 3.25 seconds, removed at +3.267).
+    const paired=data.battle?.version===1&&Math.abs(instance.end-e[1])<=.07;
+    instance.end=refreshedAuras.has(instance.kind)||paired?e[1]:Math.min(instance.end,e[1]);
+    active.delete(matched);
+   }
   }else if(e[2]==='modifier_add'){
    // The counter's count, provenance and positive presence come from its
    // stack event; an unclassified duration-less add by itself reveals nothing.
@@ -91,11 +135,11 @@ function packState(){
    const sk=info?.[1]||e[9]||null;
    // An explicit classification is enough to show a generic status icon;
    // effects with neither classification nor a validated mapping stay hidden.
-   if(!info&&typeof e[8]!=='boolean')continue;
+   if(!info&&typeof e[8]!=='boolean'&&!(data.battle?.version===1&&sk&&/^modifier_[a-z0-9_]+$/.test(e[5])))continue;
    const expectedEnd=valid(e[7])&&e[7]>0?e[1]+e[7]:null;
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
-     tag:info?info[0]:spell(e[5]),mask:e[10],stolen:e[11],stacks:[]};
+     tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
    active.set(k,b);statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
    const standalone=stackOnly.get(e[5]);
@@ -244,7 +288,9 @@ function statusIcons(j){
  const k=view==='rad'?1:2;
  const allowed=m=>(m&(k<<2))!==0&&(m&k)!==0;
  const entitled=view==='all'||teamside(teamOf(j))===view;
- let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask)))
+ const ms=Math.floor(seekTime*1000+.000001);
+ let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask))&&
+   (!battle?.enhanced||battle.stateAllowed(o,view,ms)))
   .map(o=>({o,st:lastChangeAt(o.stacks,seekTime)}))
   // For an enemy the replay must also prove this count was observable.
   .filter(({o,st})=>entitled||(
@@ -256,15 +302,18 @@ function statusIcons(j){
  if(!a.length)return '';
  return '<div class="effects" aria-label="当前增益和减益">'+a.map(({o,st})=>{
   const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
-  let [type,s]=safeIcon(o.skill), skill=o.skill?(type==='item'?item(s):spell(s)):null;
-  const actor=o.actor==='npc_dota_beastmaster_hawk'?'兽王的猛禽':o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
+  const reveal=!battle?.enhanced||battle.sourceKnown(o,view,ms);
+  const sourceKey=reveal?o.skill:null;
+  let [type,s]=safeIcon(sourceKey), skill=sourceKey?(type==='item'?item(s):spell(s)):null;
+  const actor=!reveal?null:o.actor==='npc_dota_beastmaster_hawk'?'兽王的猛禽':o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
    ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
-  const remaining=statusRemaining(o,seekTime,mask=>entitled||allowed(mask));
+  const remaining=reveal?statusRemaining(o,seekTime,mask=>entitled||allowed(mask)):null;
   const unknownControlSource=!skill&&['modifier_stunned','modifier_bashed','modifier_rooted'].includes(o.kind);
-  const desc=[actor,skill,o.tag===skill?null:o.tag,unknownControlSource?'技能来源未记录':null,
+  const title=reveal?o.tag:BattleIndex.categories[BattleIndex.category(o.kind)];
+  const desc=[actor,skill,title===skill?null:title,unknownControlSource?'技能来源未记录':null,
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
-  const info={title:o.tag||skill||'状态效果',actor,skill,from:o.from,count,remaining};
-  return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(o.kind,o.skill,o.benefit)??(o.skill&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
+  const info={title:title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
+  return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
  }).join('')+'</div>';
 }
 function clockAtTick(tick){
@@ -343,7 +392,7 @@ function project(x,y){
  return [u*zoom+panX*100,v*zoom+panY*100];
 }
 function spreadPins(points,w,h,size){
- const half=size/2+2, gap=size+4;
+ const half=size/2+3, gap=size+(mapUI?8:4);
  // Prefer keeping the selected hero in place. Equal coordinates use a
  // deterministic direction so a dense group stays stable on reverse seek.
  for(let step=0;step<24;step++){
@@ -361,18 +410,45 @@ function spreadPins(points,w,h,size){
    }
   }
   for(const p of points){
-   p.u=clamp(p.u,half,w-half);p.v=clamp(p.v,half,h-half);
+   p.u=clamp(p.u,half,w-half);p.v=clamp(p.v,half+3,h-half-4);
+   if(mapUI){
+    const strip=$('#quickLayers').hidden?41:79;
+    const left=view==='all'?83:108;
+    if(p.v<41+half&&p.u<left+half)p.v=41+half;
+    if(p.v<strip+half&&p.u>w-(strip===41?82:215)-half)p.v=strip+half;
+   }
   }
   if(!moved)break;
+ }
+ // At a corner, pushing both pins apart and clamping can keep sending
+ // them to exactly the same position. Re-place only unresolved neighbours
+ // on the nearest available ring. Leave world anchors x/y untouched.
+ if(!mapUI)return;
+ const placed=[],strip=$('#quickLayers').hidden?41:79;
+ const free=(x,y)=>x>=half&&x<=w-half&&y>=half+3&&y<=h-half-4&&
+  !(y<41+half&&x<(view==='all'?83:108)+half)&&!(y<strip+half&&x>w-(strip===41?82:215)-half)&&
+  placed.every(q=>Math.hypot(x-q.u,y-q.v)>=size+1);
+ for(const pin of points){
+  if(!free(pin.u,pin.v)){
+   search:for(let ring=1;ring<=12;ring++){
+    const radius=ring*gap/2;
+    for(let i=0;i<ring*8;i++){
+     const a=i*Math.PI/(ring*4),x=pin.u+radius*Math.cos(a),y=pin.v+radius*Math.sin(a);
+     if(free(x,y)){pin.u=x;pin.v=y;break search}
+    }
+   }
+  }
+  placed.push(pin);
  }
 }
 function renderMap(){
  const m=$('.map'),w=m.clientWidth,h=m.clientHeight;
  if(!w||!h||!frames.length)return;
- const frame=frames[idx],rows=frame[2]??[],target=rows[who],size=clamp(w*.078,21,30);
+ const frame=frames[idx],rows=frame[2]??[],target=rows[who],size=clamp(w*(zoom>=3?.084:.078),21,32);
+ const time=Math.floor(seekTime*1000+.000001),scene=battle?.at(seekTime,view);
  if(zoom===1){panX=panY=0}
  else if(detail&&follow&&target&&canDraw(who,target)&&target[2]>0&&valid(target[0])&&valid(target[1])){
-  const [x,y]=pos(target[0],target[1]);
+  const [x,y]=pos(...(battle?.hero(who,time,view)??target.slice(0,2)));
   panX=.5-x*zoom/100;panY=.5-y*zoom/100;
  }
  panX=clamp(panX,1-zoom,0);panY=clamp(panY,1-zoom,0);
@@ -381,21 +457,40 @@ function renderMap(){
  const fixed=towers.map(t=>tower(t,towerRows)).join('');
  const points=[];
  rows.forEach((r,i)=>{
-  if(!r||!valid(r[0])||!valid(r[1])||r[2]===0||!canDraw(i,r))return;
-  const [u,v]=project(r[0],r[1]);
-  if(u<0||u>100||v<0||v>100)return;
+  if(!r||!valid(r[0])||!valid(r[1])||!canDraw(i,r))return;
+  const location=battle?.enhanced?battle.hero(i,time,view):r[2]>0?r.slice(0,2):null;
+  if(!location)return;
+  const [u,v]=project(...location);
   const x=u*w/100,y=v*h/100;
+  // Displacement can briefly push a live hero just past the bottom of
+  // the artwork. Keep intersecting pins selectable in the full-map view.
+  // The world point and the manually cropped viewport stay unchanged.
+  const edge=battle?.enhanced&&zoom===1?size/2:0;
+  if(x< -edge||x>w+edge||y< -edge||y>h+edge)return;
   points.push({x,y,u:x,v:y,i});
  });
  spreadPins(points,w,h,size);
- const lines=points.filter(p=>Math.hypot(p.u-p.x,p.v-p.y)>size/2).map(p=>
+ const lines=points.filter(p=>Math.hypot(p.u-p.x,p.v-p.y)>size*.35).map(p=>
   '<g style="color:'+color(p.i)+'"><path d="M'+p.x+' '+p.y+'L'+p.u+' '+p.v+'" stroke="currentColor" stroke-width="1.4"/><circle cx="'+p.x+'" cy="'+p.y+'" r="2.3" fill="currentColor"/></g>'
  ).join('');
- const pins=points.map(p=>'<button class="marker '+(detail&&p.i===who?'chosen':'')+'" data-pick="'+p.i+'" aria-label="选择'+esc(name(data.heroNames[p.i]))+'" style="--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u+'px;top:'+p.v+'px">'+Replay.minimapIcon(data.heroNames[p.i])+'</button>');
- setMarkup('#dots',fixed+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>'+pins.join(''));
+ const pins=points.map(p=>{
+  const r=rows[p.i],marks=scene?.badges.get(p.i);
+  const hp=r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
+  const mark=marks?.length?BattleView.badge(marks):'';
+  const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
+  const cls='marker '+(detail&&p.i===who?'chosen':''),label='选择'+name(data.heroNames[p.i])+state;
+  const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
+  const html=Replay.minimapIcon(data.heroNames[p.i])+hp+mark;
+  return {i:p.i,cls,label,layout,html};
+ });
+ const background=fixed+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>';
+ if(mapUI)mapUI.updatePins(background,pins);
+ else setMarkup('#dots',background+pins.map(p=>'<button class="'+p.cls+'" data-pick="'+p.i+
+  '" aria-label="'+esc(p.label)+'" style="'+p.layout+'">'+p.html+'</button>').join(''));
+ if(scene)mapUI?.draw(scene,points,project,w,h,size,zoom,time);
 }
 function setZoom(z){
- zoom=z;follow=true;
+ zoom=z;follow=true;manualCamera=false;
  panX=panY=(1-zoom)/2;
  const b=$('#zoomMap');
  b.innerHTML=icon(z===1?'zoom':'zoomout');
@@ -403,25 +498,55 @@ function setZoom(z){
  renderMap();
 }
 function bindMap(){
- const m=$('.map');
- let origin,dragged=false;
- $('#zoomMap').onclick=()=>setZoom(zoom===1?2.6:1);
+ const m=$('.map'),pointers=new Map();
+ let gesture=null,blockClick=false;
+ const b=$('#zoomMap');
+ b.onclick=()=>setZoom(zoom===1?2.6:1);
+ const read=e=>{
+  const r=m.getBoundingClientRect();
+  return [e.clientX-r.left,e.clientY-r.top];
+ };
+ function metric(){
+  const [a,b]=pointers.values();
+  return b?[(a[0]+b[0])/2,(a[1]+b[1])/2,Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))]:[...a,1];
+ }
+ const start=()=>{gesture={base:metric(),z:zoom,x:panX,y:panY}};
  m.onpointerdown=e=>{
-  dragged=false;
-  if(zoom===1||e.target.closest('button')||!e.isPrimary)return;
-  origin=[e.clientX,e.clientY,panX,panY];
-  m.setPointerCapture(e.pointerId);
+  if(e.target.closest('#vision,#zoomMap,#mapLayers,#quickLayers')||pointers.size>=2)return;
+  if(!pointers.size)blockClick=false;
+  pointers.set(e.pointerId,read(e));
+  if(pointers.size===2){
+   blockClick=true;
+   for(const id of pointers.keys())m.setPointerCapture?.(id);
+  }
+  start();
  };
  m.onpointermove=e=>{
-  if(!origin||!e.isPrimary||zoom===1)return;
-  if(!dragged&&Math.hypot(e.clientX-origin[0],e.clientY-origin[1])<4)return;
-  dragged=true;follow=false;
-  panX=origin[2]+(e.clientX-origin[0])/m.clientWidth;
-  panY=origin[3]+(e.clientY-origin[1])/m.clientHeight;
+  if(!pointers.has(e.pointerId)||!gesture)return;
+  pointers.set(e.pointerId,read(e));
+  const [u,v,d]=metric(),{base:[x,y,dist],z,x:px,y:py}=gesture;
+  if(pointers.size<2&&(!blockClick&&Math.hypot(x-u,y-v)<5||zoom===1))return;
+  if(!blockClick)m.setPointerCapture?.(e.pointerId);
+  blockClick=true;follow=false;manualCamera=true;
+  zoom=clamp(z*d/dist,1,10);
+  panX=u/m.clientWidth-(x/m.clientWidth-px)*zoom/z;
+  panY=v/m.clientHeight-(y/m.clientHeight-py)*zoom/z;
+  b.innerHTML=icon(zoom===1?'zoom':'zoomout');
+  b.setAttribute('aria-label',zoom===1?'放大地图':'还原地图');
   renderMap();
  };
- m.onclick=e=>{if(detail&&!dragged&&!e.target.closest('button'))selectHero(null)};
- m.onpointerup=m.onpointercancel=m.onlostpointercapture=()=>{origin=null};
+ const release=e=>{
+  if(!pointers.delete(e.pointerId))return;
+  if(pointers.size)start();else gesture=null;
+ };
+ m.onpointerup=m.onpointercancel=release;
+ m.onlostpointercapture=e=>{if(e.target===m)release(e)};
+ m.addEventListener?.('click',e=>{
+  if(blockClick&&e.detail!==0&&!e.target.closest('#vision,#zoomMap,#mapLayers,#quickLayers')){
+   e.preventDefault();e.stopImmediatePropagation();blockClick=false;
+  }
+ },true);
+ m.onclick=e=>{if(detail&&!blockClick&&!e.target.closest('button'))selectHero(null)};
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(renderMap).observe(m);
  else if(typeof window!=='undefined')window.addEventListener('resize',renderMap);
 }
@@ -538,13 +663,17 @@ function jumpEvent(step){
   const participant=filter==='kill'?target.credit:target.target>=0?target.target:target.actor;
   who=focus>=0?focus:participant>=0?participant:who;
  }
- follow=true;
+ if(!manualCamera)follow=true;
  syncAnchor();syncRange();
  seek(Math.max(0,target[1]-(target[2]==='death'?10:0)));
  persistResume(true);
 }
 function visibleNearby(e){
  if(Math.abs(e[1]-seekTime)>12)return false;
+ if(battle?.enhanced&&view!=='all'&&(e[2]==='ability'||e[2]==='item')){
+  const j=heroIndex(e[3]);
+  if(j<0||!battle.known(j,Math.round(e[1]*1000),view))return false;
+ }
  const side=view==='rad'?1:2;
  return view==='all'||e.objective||isTower(e)||e[2]==='death'||e[2]==='buyback'||!!((e[10]&(side<<2))&&(e[10]&side));
 }
@@ -689,8 +818,9 @@ function play(){
  let lastFrame=start;
  $('#play').innerHTML=icon('pause');$('#play').setAttribute('aria-label','暂停');
  function tick(now){
-  if(pressed===null&&now-lastFrame>=80){
-   lastFrame=now;seek(base+(now-start)/1000*speed);
+  if(pressed===null&&now-lastFrame>=(battle?.enhanced?28:80)){
+   const to=base+(now-start)/1000*speed;
+   lastFrame=now;seek(battle?.playbackTime(seekTime,to,view)??to);
    if(seekTime>=endTime()){stop();persistResume(true);return}
   }
   timer=requestAnimationFrame(tick);
@@ -699,12 +829,16 @@ function play(){
 }
 function frameStep(delta){
  stop();
+ if(battle?.enhanced){
+  const rate=1000/data.tickMs;
+  if(valid(rate)&&rate>0){seek(Math.round((Math.round(seekTime*rate)+delta)*1000/rate)/1000);return}
+ }
  const i=clamp(idx+delta,0,frames.length-1);
  seek(frames[i][1],i);
 }
 function selectHero(j){
  detail=j!==null;
- if(detail){who=j;follow=true}
+ if(detail){who=j;if(!manualCamera)follow=true}
  syncRange();render();persistResume(true);
 }
 function viewMenu(){
@@ -716,26 +850,29 @@ function viewMenu(){
 function setView(side){
  if(!['rad','dire','all'].includes(side))return;
  if(view!==side){
+  nearbyRows=[];
   // Purge the inactive panel as well when leaving full vision.
   setMarkup(detail?'#roster':'#card','');
   $('#roster').rows=null;
  }
  view=side;
  $('#vision').innerHTML=icon('eye')+(view==='all'?'全图':sideName[view]+'视角')+icon('down');
- setZoom(1);syncAnchor();render();persistResume(true);
+ if(!manualCamera)setZoom(1);
+ mapUI?.reset();syncAnchor();render();persistResume(true);
 }
 function options(){
  stop();
  const {row}=review;
- review.show('复盘选项',row('list','查看全场事件','击杀、阵亡、买活、推塔、不朽盾和出装','goEvents')+
+ review.show('复盘选项',(mapUI?row('filter','地图事件','技能范围、弹道、物品、受控和全局事件','mapOptions'):'')+row('list','查看全场事件','击杀、阵亡、买活、推塔、不朽盾和出装','goEvents')+
   row('history','从头复盘','回到 00:00','first')+
   row('info','操作与数据说明','时间轴、地图和阵营视角','help'));
 }
 function help(){
  review.show('复盘操作','<p class="footnote">点地图头像或英雄行看技能、背包和状态，点地图空白处或「全局局势」返回。大招绿灯表示就绪或已学被动，蓝灯表示魔法不足，熄灭表示未学或冷却中。</p>'+
   '<p class="footnote">血蓝条右侧上方是神杖，下方是魔晶。物品上的数字是剩余冷却秒数。问号表示视角受限或缺少记录，旧录像可从录像库重新解析原始文件。</p>'+
-  '<p class="footnote">点地图左上角切视角。敌人消失后只显示上次露头的已知装备、等级和时间。敌方冷却仅全图可见。地图头像靠近时，引线指向实际位置。放大后可拖动地图。</p>'+
-  '<p class="footnote">时间轴标出阵亡，颜色对应阵亡方。查看英雄时仅标出其相关击杀和阵亡。点 ±15 秒放大当前片段并显示双方全部阵亡。逐帧按录像导出的状态步进。</p>');
+  '<p class="footnote">点地图左上角切视角。敌人消失后只显示上次露头的已知装备、等级和时间。敌方冷却仅全图可见。地图头像靠近时，引线指向实际位置。双指捏合缩放，放大后单指拖动，点还原按钮回到全图。</p>'+
+  '<p class="footnote">点地图右上角筛选按钮开关图层。虚线预警或范围边界、箭头弹道和头像受控角标分别取自录像。部分飞行路径按速度和目标位置估算，只有全图视角会显示观察者弹道。点「…」里的「地图事件」选择单个技能、物品和状态。</p>'+
+  '<p class="footnote">时间轴标出阵亡，颜色对应阵亡方。查看英雄时仅标出其相关击杀和阵亡。点 ±15 秒放大当前片段并显示双方全部阵亡。增强录像逐帧按比赛时钟步进，旧录像按导出的状态步进。</p>');
 }
 function reportLink(eventsTab){
  const url=Replay.backUrl||'index.html',q=new URLSearchParams();
@@ -768,6 +905,7 @@ function handleClick(event){
  const [action,param]=a.split(':'),n=Number(param);
  if(action==='saveClip'){toggleClip($('#clipName').value.trim());return}
  if(action==='help'){help();return}
+ if(action==='mapOptions'){stop();mapUI?.settings();return}
  review.closeSheet();
  switch(action){
   case 'jump':jumpEvent(n);break;
@@ -848,6 +986,10 @@ function loadMap(){
   packState();
   const state=review?.start(data);
   if(state){restoreContext(state);clips=review.clips(data)}
+  if(typeof BattleIndex!=='undefined'){
+   battle=BattleIndex.create(data,statuses,highlights,towers);
+   if(typeof BattleView!=='undefined')mapUI=BattleView.mount(battle,data,review,renderMap,()=>[seekTime,view]);
+  }
   const t=state?.t??Number(new URLSearchParams(location.search).get('t'));
   loadMap();bindControls();
   syncAnchor();syncRange();seek(valid(t)?t:0);setView(view);

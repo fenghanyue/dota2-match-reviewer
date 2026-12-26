@@ -1,0 +1,94 @@
+// Node + Playwright + local Chromium. Run the same JS operations in each
+// checkout. Each trial uses a new browsing context and cold asset cache.
+'use strict';
+const {chromium}=require('playwright');
+const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const {once}=require('node:events'),assert=require('node:assert/strict');
+const [oldWeb,oldJson,newWeb,newJson,rounds='3',start='2476']=process.argv.slice(2);
+if(!newJson||!Number.isInteger(+rounds)||+rounds<1||!Number.isFinite(+start))throw Error('node scripts/benchmark-battle.cjs old/web old.json web new.json [rounds] [startSeconds]');
+const builds=[[oldWeb,oldJson],[newWeb,newJson]].map(([root,file])=>({root:fs.realpathSync(root),file:fs.realpathSync(file)}));
+const mime={js:'text/javascript',html:'text/html',css:'text/css',json:'application/json',svg:'image/svg+xml'};
+const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.floor(q*values.length)];
+async function measure(browser,url,seconds){
+ const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ const errors=[];
+ page.on('pageerror',err=>errors.push(err.message));
+ try{
+  await page.goto(url+'/replay.html?t='+seconds,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>typeof data!=='undefined'&&data&&document.querySelector('#roster button'),null,{timeout:120000});
+  const stats=await page.evaluate(async base=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const ready=performance.now(),drag=[],frames=[];
+   // Force layout on each step. Exclude the wait between callbacks.
+   const run=(cost,at)=>{
+    const t=performance.now();
+    seek(at);void document.body.offsetWidth;
+    cost.push(performance.now()-t);
+   };
+   for(let i=1;i<=80;i++)run(drag,(i*767.28)%endTime());
+   const t=Math.max(0,Math.min(base,endTime()-6));
+   for(let i=0;i<180;i++)run(frames,t+i/30);
+   // The real loop skips updates when a frame falls behind and also
+   // checks for crossed events. Time its work separately from fixed seeks.
+   const playback=[],draw=seek;
+   seek(t);
+   seek=(...args)=>{
+    const before=performance.now();
+    draw(...args);void document.body.offsetWidth;
+    playback.push(performance.now()-before);
+   };
+   try{
+    play();
+    await new Promise(resolve=>setTimeout(resolve,6000));
+   }finally{stop();seek=draw}
+   if(!playback.length)throw Error('Playback did not advance');
+   return {id:data.id,ready,drag,frames,playback,base:t,heap:performance.memory.usedJSHeapSize,
+    roster:document.querySelectorAll('#roster button').length};
+  },seconds);
+  assert.deepEqual(errors,[]);assert.equal(stats.roster,10);
+  return stats;
+ }finally{await page.close()}
+}
+async function main(){
+ const trials=[[],[]];
+ let build=builds[0];
+ const server=http.createServer((req,res)=>{
+  const p=new URL(req.url,'http://localhost').pathname;
+  const file=p==='/data/replay.json'?build.file:path.resolve(build.root,'.'+p);
+  if(!(file===build.file||file.startsWith(build.root+path.sep))||!fs.existsSync(file)||!fs.statSync(file).isFile()){
+   res.writeHead(404);res.end();return;
+  }
+  const ext=path.extname(file).slice(1);
+  res.setHeader('Content-Type',mime[ext]||'image/'+ext);
+  res.setHeader('Cache-Control','no-store');
+  fs.createReadStream(file).pipe(res);
+ });
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ let browser;
+ try{
+  const origin='http://127.0.0.1:'+server.address().port;
+  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,
+    args:['--disable-dev-shm-usage','--enable-precise-memory-info']});
+  for(let i=0;i<Number(rounds);i++){
+   for(const j of i%2?[1,0]:[0,1]){
+    build=builds[j];
+    const s=await measure(browser,origin,Number(start));
+    assert.equal(trials[0][0]?.id??s.id,s.id);
+    trials[j].push(s);
+   }
+  }
+  const summarise=(list,i)=>{
+   const q=(k,p)=>Number(percentile(list.flatMap(x=>x[k]),p).toFixed(2));
+   const cost=k=>({p50:q(k,.5),p95:q(k,.95)});
+   return {id:list[0].id,base:list[0].base,build:i?'new':'baseline',rounds:list.length,chromium:browser.version(),
+    bytes:fs.statSync(builds[i].file).size,readyMs:q('ready',.5),seekMs:cost('drag'),stepMs:cost('frames'),
+    playbackMs:cost('playback'),updates:list.map(x=>x.playback.length),
+    maxHeapMiB:+(Math.max(...list.map(x=>x.heap))/1048576).toFixed(1)};
+  };
+  console.log(JSON.stringify(trials.map(summarise),null,2));
+ }finally{
+  if(browser)await browser.close();
+  server.close();
+ }
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

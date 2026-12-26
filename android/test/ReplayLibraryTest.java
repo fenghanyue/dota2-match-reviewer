@@ -224,6 +224,60 @@ public final class ReplayLibraryTest {
             folder.delete();dir.delete();preferences.clear();
         }
     }
+    private static void replayEncoding()throws Exception{
+        File dir=Files.createTempDirectory("library-encoding").toFile();
+        File file=new File(dir,"incoming");
+        try{
+            ReplayLibrary lib=new ReplayLibrary(dir,prefs());
+            String legacy=Files.readString(fixture(file,A,true,4).toPath());
+            publish(lib,file,false,null);
+            lib.savePosition(A,40);
+            String extended=legacy.replace("1,4","1,9").replace("[[2,3]]]]",
+                    "[[2,3]],[]],[2,0.1,[[-1,6]],[]],[3,0.2,[0],[]]]");
+            String versioned=extended.substring(0,extended.length()-1)+
+                ",\"frameDeltas\":1,\"battle\":{\"version\":1,\"names\":[],\"casts\":[],"+
+                "\"regions\":[],\"flights\":[],\"channels\":[],\"moves\":[],\"links\":[],\"hits\":[],"+
+                "\"globals\":[],\"life\":[[0,1]],\"paths\":[[-1,2,3,100,4,0]]}}";
+            for(int map=7053;map<=7057;map++){
+                Files.writeString(file.toPath(),versioned.replace("7053",""+map));
+                ReplayLibrary.validate(file);
+                ReplayLibrary.Entry entry=ReplayLibrary.prepare(file,false);
+                check(entry.capabilities.contains("map:dota_v"+map)&&entry.capabilities.contains("battle:1"),"build and battle capability");
+            }
+            Files.writeString(file.toPath(),versioned);
+            publish(lib,file,false,null);
+            check(score(lib,A)==9&&card(lib,A).getDouble("resume")==40,"new battle data upgrades legacy and preserves resume");
+            for(String bad:List.of(
+                    versioned.replace("frameDeltas\":1","frameDeltas\":2"),
+                    versioned.replace("\"frameDeltas\":1,",""),
+                    versioned.replace("[-1,6]","[-4,6]"),
+                    versioned.replace("[-1,6]","[-3,6]"),
+                    versioned.replace("[[2,3]]","[0]"),
+                    versioned.replace("version\":1","version\":3"),
+                    versioned.replace("\"hits\":[],",""),
+                    versioned.replace("\"casts\":[]","\"casts\":[[1]]"),
+                    versioned.replace("\"links\":[]","\"links\":[[1,0,99,0,0,1,2,3,4]]"),
+                    versioned.replace("\"hits\":[]","\"hits\":[[1,0,2,3,0,0,0,1,2,0,0,0,0,42]]")
+                            .replace("\"names\":[]","\"names\":[\"item_sheepstick\"]"),
+                    versioned.replace("\"names\":[]","\"names\":[\"<bad>\"]"),
+                    versioned.replace("[[0,1]]","[[0,1,3]]"),
+                    versioned.replace("[[0,1]]","[[0,1],[]]"),
+                    versioned.replace("100,4,0","100,40000,0"),
+                    versioned.replace("\"moves\":[]","\"moves\":[[0,0,0,0,1,1,3,2,15]]"))){
+                Files.writeString(file.toPath(),bad);
+                try{publish(lib,file,true,A);throw new AssertionError("accepted malformed battle or delta");}
+                catch(IOException expected){}
+            }
+            Files.writeString(file.toPath(),legacy);publish(lib,file,true,A);
+            check(score(lib,A)==9&&card(lib,A).getDouble("resume")==40,"bad or poorer replacement protected");
+            System.out.println("PASS battle capability, packed frames, malformed streams, downgrade and resume protection");
+        }finally{
+            try(java.util.stream.Stream<java.nio.file.Path> files=Files.walk(dir.toPath())){
+                files.sorted(Comparator.reverseOrder()).forEach(path->path.toFile().delete());
+            }
+            preferences.clear();
+        }
+    }
     private static void realFixtures(String[] paths)throws Exception{
         File dir=Files.createTempDirectory("library14-real").toFile();
         try{
@@ -259,6 +313,7 @@ public final class ReplayLibraryTest {
     }
     public static void main(String[] args)throws Exception{
         directoryRetry();
+        replayEncoding();
         if(args.length>0)realFixtures(args);
         playerMetadata();
         File dir=Files.createTempDirectory("library14").toFile(), stage=new File(dir,"incoming");

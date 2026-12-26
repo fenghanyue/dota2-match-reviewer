@@ -89,7 +89,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       }else if(k==='flesh_heap'){
         icon=img('spell','pudge_innate_graft_flesh');label='腐肉堆积 '+v+' 层';
         // The 7.42 feed gives 2 strength per stack and a ×1.5 talent.
-        if(key(players[i].hero)==='pudge'&&['dota_v7053','dota_v7054'].includes(data.mapBuild)&&
+        if(key(players[i].hero)==='pudge'&&/^dota_v705[3-7]$/.test(data.mapBuild)&&
            list(data.skillUpgrades).some(e=>e?.[2]===i)){
           const bonus=upgrades(i).some(([,id])=>id==='special_bonus_unique_pudge_1');
           label+=' · 力量 +'+v*(bonus?3:2);
@@ -217,7 +217,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
   function talentInfo(i){
     if(trees.has(i))return trees.get(i);
     const picks=upgrades(i).filter(([,k])=>isTalent(k));
-    const tree=['dota_v7053','dota_v7054'].includes(data.mapBuild)?catalog?.tree(key(players[i].hero))||[]:[];
+    const tree=/^dota_v705[3-7]$/.test(data.mapBuild)?catalog?.tree(key(players[i].hero))||[]:[];
     const branches=new Map();
     for(const [level,left,right] of tree){
       const pair=[left,right];

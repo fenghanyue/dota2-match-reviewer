@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Run only on a disposable Android 10+ emulator. Both APKs must be signed
+# with the same local test key. The fixture is embedded only in the test APK.
+set -euo pipefail
+[[ ${ANDROID_SERIAL:-} =~ ^emulator-[0-9]+$ ]] || { echo "Select a disposable AVD using ANDROID_SERIAL"; exit 2; }
+[[ $(adb shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]] || exit 2
+: "${REPLAY_KEYSTORE:?Use a temporary local test key}" "${REPLAY_STORE_PASSWORD_FILE:?}"
+root=$(cd "$(dirname "$0")/.." && pwd)
+pkg="$root/src/io/github/fenghanyue/dotareplay"
+fixture=${1:?Supply an exported JSON file or original DEM}
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+bt=${ANDROID_BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}
+platform=${ANDROID_PLATFORM_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}
+name=io.github.fenghanyue.dotareplay
+mkdir -p "$stage/classes" "$stage/assets" "$stage/dex"
+stored=()
+if [[ $fixture =~ ^stored:([1-9][0-9]{0,18})$ ]]; then
+  stored=(-e stored "${BASH_REMATCH[1]}")
+else
+  cp "$fixture" "$stage/assets/fixture.dat"
+fi
+cat >"$stage/AndroidManifest.xml" <<XML
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$name.check">
+  <application android:testOnly="true"/>
+  <instrumentation android:name="$name.BattleDevice" android:targetPackage="$name"/>
+</manifest>
+XML
+"$bt/aapt2" link -I "$platform" --manifest "$stage/AndroidManifest.xml" -A "$stage/assets" \
+  --min-sdk-version 29 --target-sdk-version 34 -0 dat -o "$stage/check.apk"
+javac -proc:none --release 17 -cp "$platform" -d "$stage/classes" "$pkg"/{ReplaySource,ReplayLibrary,ReplayEncoding}.java "$root/test/BattleDevice.java"
+"$bt/d8" "$stage/classes/io/github/fenghanyue/dotareplay/BattleDevice.class" --lib "$platform" --min-api 29 --output "$stage/dex"
+(cd "$stage/dex" && zip -q -0 "$stage/check.apk" classes.dex)
+"$bt/zipalign" -f 4 "$stage/check.apk" "$stage/aligned.apk"
+"$bt/apksigner" sign --ks "$REPLAY_KEYSTORE" --ks-key-alias "${REPLAY_KEY_ALIAS:-dota-replay}" \
+ --ks-pass "file:$REPLAY_STORE_PASSWORD_FILE" --out "$stage/test.apk" "$stage/aligned.apk"
+adb install --no-streaming --no-incremental -r -t "$stage/test.apk"
+raw=true
+if [[ "$fixture" == *.json ]]; then raw=false; fi
+legacy=false
+if [[ "${2:-}" == --legacy ]]; then legacy=true; fi
+seconds=${BATTLE_START_SECONDS:-2476}
+[[ $seconds =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid BATTLE_START_SECONDS'; exit 2; }
+adb shell am instrument -w -e seconds "$seconds" "${stored[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.BattleDevice" | tee "$stage/device.log"
+adb logcat -d -s ReplayTest:I | tail -30
+grep -q 'result=PASS' "$stage/device.log"

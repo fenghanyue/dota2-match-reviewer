@@ -1,0 +1,384 @@
+// A tiny, reproducible subset of the cross-match regression cases. Keep the
+// original game clock, handles and evidence. Drop names of people, unrelated
+// casts, inventories, scoreboards, and high-frequency hero paths.
+// node scripts/test-battle-fixtures.cjs [--extract dir-with-<match>.json]
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {load}=require('./test-battle.cjs');
+const file=path.join(__dirname,'fixtures/battle/scenes.json');
+const hole='enigma_black_hole',rain='abyssal_underlord_firestorm',cask='witch_doctor_paralyzing_cask',
+      bolt='sven_storm_bolt',shackle='windrunner_shackleshot',shot='sniper_shrapnel';
+const jump='item_blink',rock='brewmaster_earth_hurl_boulder',wall='dark_seer_wall_of_replica';
+const frost='invoker_ice_wall',crash='pangolier_shield_crash',slash='pangolier_swashbuckle',arrow='mirana_arrow';
+const orb='puck_illusory_orb',ship='kunkka_ghostship',immune='item_black_king_bar';
+const multi='drow_ranger_multishot',frostArrow='drow_ranger_frost_arrows',jinada='bounty_hunter_jinada';
+const net='hoodwink_bushwhack',phantom='grimstroke_ink_creature';
+const ward='item_ward_dispenser',book='item_demonicon',healer='juggernaut_healing_ward';
+const mine='techies_land_mines',sticky='techies_sticky_bomb',wolf='lycan_summon_wolves';
+const cases=[
+ ['9166999993',1030600,1031300,hole],
+ ['9169518298',620350,624750,hole],
+ ['9169518298',1169000,1173200,hole],
+ ['9167599923',84100,86400,cask],
+ ['9167599923',129250,131700,bolt],
+ ['9167599923',1248500,1249900,shackle],
+ ['9165679765',1827200,1835800,rain],
+ ['9169799958',651000,662000,shot],
+ ['9167099869',1593500,1595300,jump],
+ ['9169999913',596900,598500,rock],
+ ['9169999913',2766500,2767067,wall],
+ ['9168299909',1735400,1743900,frost],
+ ['9167099856',2151200,2152000,crash],
+ ['9168599919',2377600,2379000,slash],
+ ['9166159915',2913600,2913833,arrow],
+ ['9167599923',25400,30800,orb],
+ ['9167099957',1327600,1334000,ship],
+ ['9169499873',3865200,3873200,immune],
+ ['9166189874',203000,203940,multi],
+ ['9166189874',1322200,1324250,frostArrow],
+ ['9166189909',497600,498180,net],
+ ['9166189909',2342700,2344350,net],
+ ['9167099869',1626100,1632900,phantom],
+ ['9165679289',511150,512100,jinada],
+ ['9165679289',1045800,1046800,jinada],
+ ['9165034472',31100,35900,ward],
+ ['9165034472',72100,73000,ward],
+ ['9165034472',371800,381500,healer],
+ ['9165034472',106350,109500,sticky],
+ ['9165034472',509600,511800,mine],
+ ['9167069905',3128700,3145200,book],
+ ['9167647966',28300,29100,wolf],
+ ['9167647966',944900,945500,wolf],
+ ['9168899849',2497700,2497900,'ember_spirit_fire_remnant']
+];
+function windowOf(d,start,end,key){
+ const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
+ const pick=b.casts.map((c,i)=>b.names[c[1]]===key&&occurs(c[0])?i:-1).filter(i=>i>=0);
+ const selected=(b.actions||[]).filter(a=>occurs(a[0])&&b.names[a[1]]===key);
+ assert.ok(pick.length||selected.length,d.id+' missing cast or action '+key);
+ const names=[],remap=i=>{
+  if(i==null||i<0)return i;
+  assert.ok(b.names[i]);
+  if(!names.includes(b.names[i]))names.push(b.names[i]);
+  return names.indexOf(b.names[i]);
+ };
+ const row=(original,...pairs)=>{
+  const copy=original.slice();
+  for(const [index,value] of pairs)if(index<copy.length)copy[index]=value;
+  return copy;
+ };
+ const casts=pick.map(i=>row(b.casts[i],[1,remap(b.casts[i][1])],[23,remap(b.casts[i][23])]));
+ const actions=selected.map(a=>row(a,[1,remap(a[1])]));
+ const children=kind=>b[kind].filter(r=>pick.includes(r[2])).map(r=>row(r,[2,pick.indexOf(r[2])],[25,remap(r[25])]));
+ // A moving unit may outlive the small test. Keep only updates in
+ // its observation window while preserving the real end time.
+ const regions=children('regions');
+ for(const z of regions)if(z[9]&16){
+  const last=z[11].findIndex((t,j)=>j%4===0&&t>end);
+  if(last>=0)z[11]=z[11].slice(0,last);
+ }
+ const flights=b.flights.filter(f=>pick.includes(f[6])&&overlaps(f)).map(f=>row(f,[2,remap(f[2])],[6,pick.indexOf(f[6])]));
+ const hits=b.hits.filter(h=>occurs(h[0])&&b.names[h[1]]===key).map(h=>row(h,[1,remap(h[1])],[13,pick.indexOf(h[13])]));
+ const links=b.links.filter(l=>occurs(l[0])&&b.names[l[8]]===key).map(l=>row(l,[2,remap(l[2])],[8,remap(l[8])]));
+ const events=d.events.filter(e=>occurs(Math.round(e[1]*1000))&&e[2].startsWith('modifier_')&&
+  (e[9]===key||e[5]==='modifier_enigma_black_hole_pull'||e[5]==='modifier_stunned'));
+ const life=b.life.map(a=>{
+  let i=0;
+  while(i+2<a.length&&a[i+2]<=start)i+=2;
+  let j=i;
+  while(j<a.length&&a[j]<=end)j+=2;
+  return a.slice(i,j);
+ });
+ const frames=[];
+ let last=null;
+ for(const [tick,t,units] of d.frames){
+  if(t*1000>end)break;
+  const f=[tick,t,units.map(a=>a?[...a.slice(0,8),[]]:null),[]];
+  if(t*1000<=start)last=f;
+  else if(!frames.length||f[2].some((r,j)=>r?.[7]!==frames.at(-1)[2][j]?.[7]))frames.push(f);
+ }
+ if(last)frames.unshift(last);
+ return {id:d.id,mapBuild:d.mapBuild,teams:d.teams,heroNames:d.heroNames,duration:d.duration,scores:[0,0],
+  events,frames,battle:{version:1,names,casts,actions,regions,channels:children('channels'),
+   moves:children('moves'),flights,links,hits,life,paths:life.map(()=>[]),globals:[],shields:[]}};
+}
+async function extract(dir){
+ const snippets=[];
+ let prev,d;
+ for(const [id,start,end,k] of cases){
+  if(prev!==id){
+   d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json')));
+   assert.equal(String(d.id),id);
+   load(d);prev=id;
+   await new Promise(resolve=>setImmediate(resolve));
+  }
+  snippets.push(windowOf(d,start,end,k));
+ }
+ fs.writeFileSync(file,'[\n'+snippets.map(row=>JSON.stringify(row)).join(',\n')+'\n]\n');
+}
+function test(){
+ const snippets=JSON.parse(fs.readFileSync(file));
+ assert.equal(snippets.length,cases.length);
+ for(const [i,d] of snippets.entries()){
+  const [id,start,end,key]=cases[i];
+  assert.equal(String(d.id),id);
+  const model=load(d),{index,at}=model,b=d.battle;
+  const card=t=>at(t).cards.find(a=>a.key===key);
+  const snapshot=(t,side='all')=>{
+   const s=at(t,side);
+   return JSON.stringify({...s,badges:[...s.badges],purges:[...s.purges]});
+  };
+  if(key===hole&&id==='9166999993'){
+   const [c]=b.channels;
+   assert.equal(c[1]-c[0],133);
+   assert.equal(index.playbackTime(1030.69,1030.85,'all'),1030.7);
+   assert.equal(card(1030.76)?.count,2);
+   assert.equal(card(1030.833),undefined);
+   assert.ok(at(1030.833).channels.some(c=>c.interrupted));
+  }else if(key===hole&&start<1000000){
+   for(const [t,n] of [[620.499,0],[620.5,2],[621,3],[624.399,3],[624.4,2],[624.5,0]])
+    assert.equal(card(t)?.count||0,n,'pull '+t);
+   assert.equal(at(624.5).badges.size,2);
+   assert.equal(at(624.533).badges.size,0);
+  }else if(key===hole){
+   const [c]=b.channels;
+   assert.equal(c[10],242);assert.equal(c[11],123);
+   assert.equal(c[1]-c[0],4000);
+   // The pull can outlast all three live badges.
+   assert.equal(card(1172.9)?.count,1);assert.equal(card(1173),undefined);
+   assert.ok(at(1173).areas.some(a=>a.key===hole));
+   assert.ok(!at(1173.033).areas.some(a=>a.key===hole));
+  }else if(key===cask){
+   assert.deepEqual(b.hits.slice(0,4).map(h=>h[0]),[84833,85300,85767,86233]);
+   const a=b.hits.map(h=>h[8]);
+   assert.equal(a[0],a[2]);assert.equal(a[1],a[3]);assert.notEqual(a[0],a[1]);
+   assert.equal(b.hits[1][3],-1);
+   assert.ok(at(84.55).flights.some(f=>f.key===cask));
+  }else if(key===bolt){
+   assert.equal(b.flights.length,1);
+   assert.equal(at(130.466).badges.size,0);
+   assert.equal(at(130.467).badges.size,2);
+   assert.equal(at(131.5).badges.size,0);
+  }else if(key===shackle){
+   const [dart]=b.flights;
+   assert.equal(dart[15],2);
+   assert.equal(at(1249.399).flights.length,1);
+   assert.equal(at(1249.4).flights.length,0);
+   assert.equal(at(1249.4).hits.length,0);
+   for(const view of ['rad','dire'])assert.equal(at(1249,view).flights.length,0);
+  }else if(key===rain){
+   const [z]=b.regions;
+   assert.ok(z[9]&32);
+   assert.equal(d.heroNames[b.casts[0][3]],'tiny');
+   const xs=z[12];assert.ok(xs.length>=8);
+   for(let j=0;j<xs.length;j+=4){
+    const region=at(xs[j]/1000).areas.find(a=>a.key===rain);
+    assert.ok(region);
+    assert.deepEqual([...region.point],xs.slice(j+1,j+3));
+    assert.equal(region.radius,xs[j+3]);
+   }
+  }else if(key===jump){
+   const [cast]=b.casts,[move]=b.moves;
+   assert.equal(d.heroNames[cast[24]],'meepo');
+   assert.equal(cast[2],-1);
+   assert.equal(move[3],-1);
+   assert.equal(move[10],2);
+   assert.deepEqual(move.slice(4,8),[22833,22254,22422,21127]);
+   const [visible]=at(1593.667).moves;
+   assert.equal(visible.actor,-1);
+   assert.deepEqual([...visible.origin,...visible.dest],move.slice(4,8));
+   for(const view of ['rad','dire'])assert.equal(at(1593.667,view).moves.length,0);
+  }else if(key===rock){
+   const [cast]=b.casts,[flight]=b.flights;
+   assert.equal(d.heroNames[cast[24]],'brewmaster');
+   assert.equal(b.names[cast[23]],'npc_dota_brewmaster_earth_1');
+   assert.equal(cast[2],-1);
+   assert.equal(flight[7],cast[5]);
+   assert.equal(flight[8],cast[7]);
+   assert.equal(flight[12],800);
+   assert.equal(flight[1],598433);
+   index.p.overrides['skill:'+rock]=true;
+   assert.equal(at(597.5).flights[0]?.actor,-1);
+   assert.equal(at(598.433).flights.length,0);
+  }else if(key===wall){
+   const [zone]=b.regions;
+   assert.ok(zone[9]&4096);
+   index.p.overrides['skill:'+wall]=true;
+   const area=at(2767).areas.find(z=>z.key===wall);
+   assert.equal(area.shape,2);
+   assert.ok(Math.abs(Math.hypot(area.axis[0]-area.point[0],area.axis[1]-area.point[1])-1360)<2);
+  }else if(key===frost){
+   index.p.overrides['skill:'+key]=true;
+   const [z]=b.regions,area=ms=>at(ms/1000).areas.find(a=>a.key===key);
+   assert.ok(z[9]&8192);
+   assert.equal(z[6],150);assert.equal(z[24],0);
+   assert.equal(area(z[14]-1),undefined);
+   assert.equal(area(z[10]-1)?.warning,true);
+   assert.equal(area(z[10])?.warning,false);
+   assert.equal(area(z[10]+500)?.formation,300);
+   assert.equal(area(z[1]),undefined);
+  }else if(key===crash||key===slash){
+   index.p.overrides['skill:'+key]=true;
+   const zs=b.regions.filter(r=>r[13]===3),active=t=>at(t/1000).areas.filter(a=>a.shape===3);
+   assert.equal(zs.length,key===crash?8:2);
+   for(const z of zs){
+    assert.ok(Math.abs(Math.hypot(z[16]-z[4],z[17]-z[5])-1050)<2);
+    assert.equal(z[6],key===crash?215:155);
+    assert.equal(!!(z[9]&256),key===crash);
+    const same=v=>v.from===z[0]&&v.axis[0]===z[16]&&v.axis[1]===z[17];
+    assert.ok(active(z[0]).some(same));
+    assert.ok(!active(z[1]).some(same));
+   }
+   if(key===crash)assert.equal(new Set(active(zs[0][0]).map(z=>z.axis.join(','))).size,4);
+  }else if(key===arrow){
+   index.p.overrides['skill:'+key]=true;
+   const [f]=b.flights;
+   assert.ok(f[20]&4096);
+   assert.equal(at(f[0]/1000).flights.length,1);
+   assert.equal(at((f[1]-1)/1000).flights.length,1);
+   assert.equal(at(f[1]/1000).flights.length,0);
+  }else if(key===orb){
+   index.p.overrides['skill:'+key]=true;
+   const [f]=b.flights,head=t=>at(t).flights[0].head;
+   assert.equal(f[15],6);assert.equal(f[17],2);
+   assert.equal(at(25.499).flights.length,0);
+   assert.equal(at(30.667).flights.length,0);
+   assert.ok(head(26)[0]>head(25.5)[0]);
+   assert.ok(head(30.55)[0]<head(30.2)[0]);
+   assert.deepEqual([...head(25.533)],[15490,15857]);
+  }else if(key===ship){
+   index.p.overrides['skill:'+key]=true;
+   const balls=b.flights.filter(f=>f[16]===1200);
+   assert.equal(balls.length,60);
+   const handles=new Set(balls.map(f=>f[9]));
+   const active=ms=>at(ms/1000).flights.filter(f=>handles.has(f.handle));
+   assert.equal(active(1328532).length,0);
+   assert.equal(active(1328533).length,10);
+   assert.equal(active(Math.max(...balls.map(f=>f[1]))).length,0);
+  }else if(key===immune){
+   const c=b.casts[0],z=b.regions.find(z=>z[9]&32768);
+   const mod='modifier_black_king_bar_immune';
+   assert.equal(c[2],-1);assert.equal(c[24],c[22]);assert.equal(z[3],c[5]);
+   assert.equal(b.names[z[25]],mod);
+   index.p.overrides['state:'+mod]=true;
+   const ms=z[0]+1800,s=at(ms/1000);
+   assert.ok(!s.badges.get(c[24])?.some(a=>a.key===mod));
+   assert.ok(s.areas.some(a=>a.replica===mod&&a.owner===c[5]));
+   assert.ok(!at(z[1]/1000).areas.some(a=>a.replica===mod));
+   for(const side of ['rad','dire'])assert.ok(!at(ms/1000,side).areas.some(a=>a.replica));
+  }else if(key===ward){
+   index.p.overrides['item:'+key]=true;
+   const [z]=b.regions,c=b.casts[z[2]],team=d.teams[c[2]]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
+   assert.equal(b.regions.length,1);
+   const placed=(ms,view)=>at(ms/1000,view).areas.filter(x=>x.key===key);
+   if(start<50000){
+    assert.ok(at(31.167).casts.some(x=>x.switchWard));
+    assert.equal(placed(31167).length,0);
+    assert.equal(placed(35599).length,0);
+    assert.equal(placed(35600)[0]?.unitKey,'npc_dota_sentry_wards');
+   }else assert.equal(placed(72133)[0]?.unitKey,'npc_dota_observer_wards');
+   assert.equal(placed(z[0],team)[0]?.owner,z[3]);
+   assert.equal(placed(z[0],enemy).length,0);
+   assert.equal(placed(z[1]).length,0);
+   index.p.layers.items=false;
+   assert.equal(placed(z[0]).length,0);
+  }else if([healer,sticky,mine,book,wolf].includes(key)){
+   index.p.overrides[(key===book?'item:':'skill:')+key]=true;
+   const active=ms=>at(ms/1000).areas.filter(z=>z.key===key&&z.unit);
+   const [c]=b.casts,units=active(b.regions[0][0]);
+   assert.equal(units.length,key===book?4:key===wolf?(c[10]&4?3:2):1);
+   assert.equal(new Set(units.map(z=>z.owner)).size,units.length);
+   if(key===book){
+    assert.equal(units.filter(z=>z.unitKey==='npc_dota_necronomicon_archer_3').length,2);
+    for(const [ms,n] of [[3143199,4],[3143200,3],[3144334,2],[3144800,1],[3145134,0]])assert.equal(active(ms).length,n);
+   }else if(key===wolf){
+    assert.ok(units.every(x=>x.unitKey===(c[10]&4?'npc_dota_lycan_wolf4':'npc_dota_lycan_wolf1')));
+   }else{
+    assert.equal(units[0].unitKey,({[healer]:'npc_dota_juggernaut_healing_ward',[sticky]:'npc_dota_techies_remote_mine',
+     [mine]:'npc_dota_techies_land_mine'})[key]);
+   }
+   for(const z of b.regions){
+    const find=ms=>active(ms).find(x=>x.owner===z[3]);
+    assert.equal(find(z[0]-1),undefined);
+    if(z[11].length){
+     const [ms,x,y]=z[11];
+     assert.deepEqual([...find(ms).point],[x,y]);
+    }
+    assert.equal(find(z[1]),undefined);
+   }
+  }else if(key===multi){
+   index.p.overrides['skill:'+key]=true;
+   assert.equal(b.flights.length,0);
+   assert.equal(at(203.032).channels.length,0);
+   assert.equal(at(203.033).channels[0]?.interrupted,true);
+   assert.equal(at(203.733).channels.length,0);
+  }else if(key===net){
+   index.p.overrides['skill:'+key]=true;
+   const [f]=b.flights,[z]=b.regions;
+   assert.ok(z[9]&65536);
+   const ms=start===497600?497667:2343934;
+   assert.equal(f[1],ms);
+   assert.equal(z[0],ms);
+   assert.equal(at(ms/1000).flights.length,0);
+   assert.equal(at((ms-1)/1000).flights.length,start===497600?0:1);
+   assert.equal(at(ms/1000).areas[0]?.radius,start===497600?275:339);
+   assert.equal(at((ms+275)/1000).areas.length,0);
+  }else if(key===phantom){
+   index.p.overrides['skill:'+key]=true;
+   const f=b.flights.find(r=>r[0]===1631600);
+   assert.ok(b.regions.some(z=>z[3]===f[7]&&z[1]===f[0]));
+   assert.notEqual(f[16],b.casts[f[6]][6]);
+   assert.equal(at(1631.6).flights.length,2);
+   assert.equal(at(1632.567).flights.length,1);
+   assert.equal(at(1632.867).flights.length,0);
+  }else if(key===jinada||key===frostArrow){
+   assert.deepEqual(b.actions.map(a=>a[5]),key===jinada?[start===511150?2:3]:[1,0]);
+   for(const a of b.actions){
+    const ms=a[0],team=d.teams[a[2]]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
+    const get=(offset,view='all')=>at((ms+offset)/1000,view).actions.find(v=>v.at===ms&&v.key===key);
+    index.p.overrides['skill:'+key]=true;
+    assert.equal(get(-1),undefined);
+    assert.equal(get(0)?.type,a[5]);
+    assert.equal(get(759,team)?.actor,a[2]);
+    assert.equal(get(760),undefined);
+    assert.equal(get(0,enemy),undefined);
+    assert.equal(get(0,team).target,undefined);
+    assert.equal(get(0,team).amount,undefined);
+    if(key===jinada)assert.ok(a[8]>0&&a[6]>=0&&a[2]!==a[6]);
+    index.p.overrides['skill:'+key]=false;
+    assert.equal(get(0),undefined);
+   }
+  }else if(key==='ember_spirit_fire_remnant'){
+   // The official end precedes a tick-based estimate. The last position
+   // must survive even when the previous packet's estimate is discarded.
+   const z=b.regions.find(r=>r[9]&16);
+   const endMs=Math.round(d.duration*1000);
+   assert.equal(z[1],endMs+1);
+   assert.deepEqual(z[11],[endMs,9838,10107,15]);
+   index.p.overrides['skill:'+key]=true;
+   const area=t=>at(t).areas.find(a=>a.key===key&&a.unit);
+   assert.deepEqual([...area(d.duration).point],[9838,10107]);
+   assert.equal(area((endMs+1)/1000),undefined);
+   assert.notDeepEqual([...area((endMs-1)/1000).point],[9838,10107]);
+  }else if(key===shot){
+   const [z]=b.regions;
+   assert.equal(d.heroNames[b.casts[0][2]],'rubick');
+   assert.ok(b.casts[0][10]&1);
+   assert.equal(z[6],491);assert.equal(z[20],z[21]);
+   const area=t=>at(t).areas.find(a=>a.key===key);
+   assert.equal(area((z[18]-1)/1000).radius,0);
+   assert.equal(area(z[18]/1000).radius,491);
+  }
+  const t=(start+end)/2000,first=snapshot(t);
+  for(const side of ['rad','dire','all']){
+   snapshot(end/1000,side);
+   snapshot(start/1000,side);
+  }
+  assert.equal(snapshot(t),first,'seek and visibility '+id);
+ }
+ console.log('PASS',cases.length,'saved DEM slices, including same-frame stops, return legs, autocast and Jinada visibility');
+}
+(async()=>{
+ if(process.argv[2]==='--extract')await extract(process.argv[3]);
+ test();
+})().catch(e=>{console.error(e);process.exitCode=1});

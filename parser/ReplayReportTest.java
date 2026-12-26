@@ -1,5 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Arrays;
 import java.util.Map;
@@ -8,6 +9,18 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
   public static void main(String[] args) {
+    // A late packet can correct the game clock backwards by several ticks.
+    // Keep the earlier positions, permit simultaneous waves and replace the
+    // future tail. The separate life clock uses pairs instead of quadruples.
+    var track = new ArrayList<>(Arrays.asList(90,8,9,5, 100,9,9,5, 100,10,9,5, 133,11,9,5, 166,12,9,5));
+    assert !BattleExport.trimAfter(track,4,166);
+    assert BattleExport.trimAfter(track,4,100);
+    assert track.equals(Arrays.asList(90,8,9,5, 100,9,9,5, 100,10,9,5));
+    var life = new ArrayList<>(Arrays.asList(40,1, 130,0));
+    assert BattleExport.trimAfter(life,2,109) && life.equals(Arrays.asList(40,1));
+    assert BattleExport.trimAfter(life,2,0) && life.isEmpty();
+    assert !BattleExport.trimAfter(life,2,0);
+
     var active = new HashMap<String,Integer>();
     for (String name : new String[] {
         "modifier_item_ultimate_scepter", "modifier_item_moon_shard",

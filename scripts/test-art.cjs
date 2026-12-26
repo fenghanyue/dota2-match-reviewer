@@ -59,12 +59,13 @@ async function resolve(catalog){
  assert.equal(actual.neutralIcons([null,null],true),'');
  assert.doesNotMatch(actual.neutralIcons([null,'enhancement_alert'],true),/空栏位/);
  assert.match(actual.img('item','recipe_bloodslinger'),/图纸（血腥投带）.*item-recipe\.webp/s);
- for(const mapBuild of ['dota_v7053','dota_v7054']){
+ for(const mapBuild of ['dota_v7053','dota_v7054','dota_v7055','dota_v7056','dota_v7057']){
   const map=art.replayMap({mapBuild},false);
   assert.equal(map.image,'assets/map.jpg');
   assert.deepEqual(Array.from(map.project(16648,16854)),[50,50]);
  }
  assert.equal(art.replayMap({id:'9165234123',patch:'7.42c'},false),null);
+ assert.equal(art.replayMap({mapBuild:'dota_v7058'},false),null);
  assert.equal(art.replayMap({mapBuild:'dota_v70540',patch:'7.42'},false),null);
  assert.equal(art.replayMap({mapBuild:'dota_v9999'},true),null);
  assert.equal(art.replayMap({},false),null);
@@ -79,6 +80,9 @@ async function resolve(catalog){
   'rune_shield':'runeShield','stunned':'stun','bashed':'bash','rooted':'root','teleporting':'teleport',
   'invisible':'cloak','knockback':'knockback','eul_cyclone':'cyclone','break':'break','ghost_state':'ethereal',
   'juggernaut_bladeform':'blade','juggernaut_bladeform_linger':'bladeLinger','fountain_aura_buff':'fountain',
+  'eimermole_miners':'minersAura','black_drake_magic_amplification':'drakeAura',
+  'ogre_seal_pup_disapproval':'sealAura','ancient_rock_golem_weakening':'golemAura',
+  'bounty_hunter_big_game_hunter_tracks':'hunterTracks',
   'windrunner_tailwind_counter':'tailwind','eimermole_miners_slam_slow':'miners','frogmen_arm_of_the_deep_stun':'frog',
   'ice_shaman_incendiary_bomb':'iceBomb','giant_wolf_intimidate':'intimidate','odobenus_blight_debuff':'blight',
   'ogre_seal_flop_slow':'sealFlop','radigull_eggstremism_slow':'egg','roshan_revengeroar':'roshanRoar',
