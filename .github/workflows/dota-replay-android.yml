@@ -47,6 +47,8 @@ jobs:
           JAVA_HOME="$JAVA_HOME_21_X64" bash android/test/run.sh
           node --check web/data.js
           node --check web/report.js
+          node --check web/report-player.js
+          node --check web/equipment.js
           node --check web/replay.js
           node --check web/library.js
           node scripts/test-replay-library-route.cjs
@@ -71,7 +73,7 @@ jobs:
           echo 'a665a26529b2c60fba5b8bc68f309c4847259df75782ab215aace33727504fe8  scripts/vendor/dota7.42-verified-icons-seed.zip' | sha256sum --check -
           python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
           python3 scripts/verify-assets.py
-          bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json
+          REPLAY_VERIFY_REPORT=1 bash parser/export-replay.sh "$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2" data/replay.json
           cp samples/9165034472-summary.json data/summary.json
           python3 parser/verify-sample.py data/replay.json
           runtime_jar="$RUNNER_TEMP/android-library-test-runtime.jar"
@@ -82,7 +84,10 @@ jobs:
           node scripts/test-status-visibility.cjs data/replay.json
           node scripts/test-library-ui.cjs
           node scripts/test-review.cjs data/replay.json
-          node scripts/test-report.cjs
+          node scripts/test-report.cjs data/replay.json
+          node scripts/test-talents.cjs data/replay.json
+          node scripts/test-skill-board.cjs data/replay.json
+          node scripts/test-equipment.cjs data/replay.json
           node scripts/test-replay-controls.cjs data/replay.json
           node scripts/test-mobile-layout.cjs data/replay.json
 

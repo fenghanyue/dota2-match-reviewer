@@ -1,4 +1,4 @@
-"""Validate the bundled match export and post-match records against match 9165034472."""
+"""Validate the test match export and post-match records against match 9165034472."""
 from collections import Counter
 import json
 import math
@@ -6,12 +6,12 @@ from pathlib import Path
 import re
 import sys
 
-# The same built-in raw replay must still be importable through Android.
+# The test match must still be importable through Android.
 root = Path(__file__).resolve().parents[1]
 android_limits = root / "android/src/io/github/fenghanyue/dotareplay/ReplaySource.java"
 limit_mib = int(re.search(r"MAX_REPLAY_JSON_MIB\s*=\s*(\d+);", android_limits.read_text())[1])
 actual = Path(sys.argv[1]).stat().st_size
-assert actual <= limit_mib * 1024 * 1024, f"Built-in replay export exceeds Android's {limit_mib} MiB import limit: {actual} bytes"
+assert actual <= limit_mib * 1024 * 1024, f"Test replay export exceeds Android's {limit_mib} MiB import limit: {actual} bytes"
 
 with open(sys.argv[1], encoding="utf-8") as source:
     replay = json.load(source)
@@ -25,6 +25,10 @@ ids = replay["steamIds"]
 assert len(ids) == len(set(ids)) == len(replay["heroNames"])
 assert all(isinstance(value, str) and re.fullmatch("[0-9]{17}", value)
            and 0 < int(value) - 76561197960265728 < 0xffffffff for value in ids)
+assert len(replay["playerNames"]) == 10
+assert all(isinstance(s, str) and s.strip() and len(s.encode("utf-16-le")) <= 256
+           and not re.search(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", s)
+           for s in replay["playerNames"])
 assert replay["teamTags"] == [None, None] and replay["leagueId"] is None
 assert replay["kda"] == [row[1:4] for row in replay["summary"]]
 print("OK player identities, team metadata and KDA")
@@ -35,6 +39,26 @@ assert all(a[0] < b[0] and a[1] <= b[1] for a, b in zip(frames, frames[1:]))
 assert all(a[0] <= b[0] and a[1] <= b[1] for a, b in zip(events, events[1:]))
 assert all(len(frame[2]) == 10 for frame in frames)
 assert all(hero is not None and all(x is not None for x in hero[:8]) for f in frames for hero in f[2])
+# The hero landing the kill is different from the hero picking up each Aegis.
+assert replay["objectives"] == [
+    [62252, 1843.7, "roshan", 2, 2],
+    [62610, 1855.667, "aegis", 4, "pickup"],
+    [85462, 2617.4, "roshan", 4, 2],
+    [85532, 2619.734, "aegis", 2, "pickup"],
+    [88192, 2708.4, "barracks", 7, "npc_dota_goodguys_melee_rax_mid"],
+    [88198, 2708.6, "barracks", 6, "npc_dota_goodguys_range_rax_mid"],
+]
+for tick, _, kind, slot, _ in replay["objectives"]:
+    if kind == "aegis":
+        possession = next(f[0] for f in frames if "aegis" in f[2][slot][8])
+        assert tick <= possession < tick + 15
+expected_buffs = [[["aghanims_shard", 1]] if i in (0, 4, 5, 8) else [] for i in range(10)]
+expected_buffs[6] = [["duel_damage", 290]]
+assert replay["permanentBuffs"] == expected_buffs
+assert "ultimate_scepter" in replay["summary"][4][12]  # carried, not consumed
+assert any(e[2] == "modifier_stack_event" and e[4:7] == [
+    "legion_commander", "modifier_legion_commander_duel_damage_boost", 290] for e in events)
+print("OK Roshan kills, Aegis pickups, barracks, Shards and Duel bonus")
 kill = next(x for x in events if x[0] == 19058 and x[2] == "death")
 assert kill[3:7] == ["zuus", "windrunner", "zuus_lightning_bolt", 154]
 assert abs(kill[1] - 403.9) < 0.05

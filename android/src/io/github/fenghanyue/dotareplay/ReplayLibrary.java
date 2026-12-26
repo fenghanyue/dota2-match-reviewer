@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** The replay file is authoritative; preferences are a rebuildable compact index. */
 final class ReplayLibrary {
@@ -40,7 +41,7 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=2;
+    private static final int NATIVE_REVISION=3;
     private static final int INDEX_VERSION=2;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");
@@ -74,7 +75,71 @@ final class ReplayLibrary {
         while(rows.length()<count)rows.put(JSONObject.NULL);
         return rows;
     }
-    // Only team tags can contain text outside the normal machine-token alphabet.
+    // Display names belong to the replay, not the preferences index. Preserve
+    // Unicode and punctuation, but refuse control characters and bidi overrides.
+    private static final Pattern NAME_CONTROLS=Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}\\u061c\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u206f\\ufeff]");
+    private static int playerNames(JsonReader j,Set<String> capabilities)throws IOException{
+        int count=0;
+        j.beginArray();
+        while(j.hasNext()){
+            if(count>=32)throw new IOException("too many players");
+            if(j.peek()==JsonToken.NULL)j.nextNull();
+            else{
+                if(j.peek()!=JsonToken.STRING)throw new IOException("invalid player name");
+                String text=j.nextString();
+                if(text.length()>128||text.trim().isEmpty()||NAME_CONTROLS.matcher(text).find())
+                    throw new IOException("invalid player name");
+                if(capabilities!=null)capabilities.add("name:"+count);
+            }
+            count++;
+        }
+        j.endArray();
+        return count;
+    }
+    // An outer array can be all null when the modifier table was unavailable.
+    // Protect each recorded benefit, allowing a corrected stack count.
+    private static void permanentCapabilities(JsonReader j,Set<String> caps)throws IOException{
+        j.beginArray();
+        for(int slot=0;j.hasNext();slot++){
+            if(slot>=32)throw new IOException("too many modifier rows");
+            if(j.peek()==JsonToken.NULL){j.nextNull();continue;}
+            j.beginArray();
+            for(int n=0;j.hasNext();n++){
+                if(n>=64)throw new IOException("too many permanent modifiers");
+                j.beginArray();
+                String key=j.nextString();
+                if(j.nextInt()>0&&safeToken(key))caps.add("permanentBuffs:"+slot+":"+key);
+                j.endArray();
+            }
+            j.endArray();
+        }
+        j.endArray();
+    }
+    // Preserve repeated kills and pickups. Avoid using the timestamp as an
+    // identity, so a more precise clock or a newly identified killer can win.
+    private static void countObjective(Set<String> caps,Map<String,Integer> counts,String key){
+        caps.add("objectives:"+key+":"+counts.merge(key,1,Integer::sum));
+    }
+    private static void objectiveCapabilities(JsonReader j,Set<String> caps)throws IOException{
+        Map<String,Integer> counts=new HashMap<>();
+        j.beginArray();
+        for(int index=0;j.hasNext();index++){
+            if(index>=2048)throw new IOException("too many objectives");
+            j.beginArray();
+            int tick=j.nextInt();double time=j.nextDouble();
+            String kind=j.nextString();
+            int slot=j.nextInt();
+            String detail=j.nextString();
+            j.endArray();
+            if(tick<0||time<0||!safeToken(kind)||!safeToken(detail))continue;
+            countObjective(caps,counts,kind);
+            if(slot>=0)countObjective(caps,counts,kind+":hero:"+slot);
+            if(kind.equals("barracks")||(kind.equals("roshan")&&!detail.equals("0"))||
+                    (kind.equals("aegis")&&detail.equals("pickup")))
+                countObjective(caps,counts,kind+":"+detail);
+        }
+        j.endArray();
+    }
     private static JSONArray tags(JsonReader j)throws IOException {
         if(j.peek()==JsonToken.NULL){j.nextNull();return nulls(2);}
         JSONArray tags=new JSONArray();
@@ -197,6 +262,7 @@ final class ReplayLibrary {
     static Entry prepare(File data,boolean nativeInput)throws IOException {
         Entry entry=new Entry();
         JSONArray ids=null,summary=new JSONArray(),kda=null;
+        int nameCount=-1;
         try(JsonReader j=new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(data),StandardCharsets.UTF_8),65536))){
             j.beginObject();
             while(j.hasNext()){
@@ -206,6 +272,9 @@ final class ReplayLibrary {
                     case "duration": {double v=j.nextDouble();if(!(v>0&&v<=86400))throw new IOException("invalid duration");put(entry.card,key,v);break;}
                     case "heroNames": put(entry.card,key,list(j,true));break;
                     case "steamIds": ids=accounts(j);break;
+                    case "playerNames": nameCount=playerNames(j,entry.capabilities);break;
+                    case "permanentBuffs": permanentCapabilities(j,entry.capabilities);break;
+                    case "objectives": objectiveCapabilities(j,entry.capabilities);break;
                     case "summary": summary=stats(j,true);break;
                     case "kda": if(j.peek()==JsonToken.NULL)j.nextNull();else kda=stats(j,false);break;
                     case "teamTags": put(entry.card,key,tags(j));break;
@@ -236,6 +305,7 @@ final class ReplayLibrary {
         if(!validId(entry.id)||!entry.card.has("duration")||!entry.card.has("heroNames")
             ||!entry.card.has("teams")||!entry.card.has("scores"))throw new IOException("missing replay summary");
         if(!entry.card.has("winner")) put(entry.card,"winner",JSONObject.NULL);
+        if(nameCount>=0&&nameCount!=entry.card.optJSONArray("heroNames").length())throw new IOException("player name count mismatch");
         indexPlayers(entry,ids,summary,kda);
         entry.nativeRevision=nativeInput?NATIVE_REVISION:0;
         return entry;
@@ -378,7 +448,7 @@ final class ReplayLibrary {
     }
 
     // Disk imports are data, not arbitrary WebView content. The exported format
-    // uses numeric fields and short machine identifiers, except separately checked team tags.
+    // uses numeric fields and short machine identifiers, except separately checked team tags and player names.
     private static void inspectValue(JsonReader j, int depth) throws IOException {
         if (depth > 16) throw new IOException("unexpected nesting");
         switch (j.peek()) {
@@ -438,6 +508,7 @@ final class ReplayLibrary {
                         if (n < 1) throw new IOException("missing hero");
                         break;
                     case "steamIds": accounts(j);break;
+                    case "playerNames": playerNames(j,null);break;
                     case "teamTags": tags(j);break;
                     case "leagueId": league(j);break;
                     case "kda": if(j.peek()==JsonToken.NULL)j.nextNull();else stats(j,false);break;
@@ -452,6 +523,8 @@ final class ReplayLibrary {
                         break;
                     case "purchases":
                     case "extraDamage":
+                    case "permanentBuffs":
+                    case "objectives":
                     case "skillUpgrades":
                     case "support":
                     case "killsByOpponent":

@@ -111,6 +111,15 @@ public final class ReplayLibraryTest {
             publish(lib,playerFixture(pending,complete),true,A);
             check(card(lib,A).getInt("leagueId")==42,"cannot lose tournament metadata");
             for(String invalid:List.of(
+                ",\"playerNames\":[\"solo\"]",
+                ",\"playerNames\":[7,null]",
+                ",\"playerNames\":[\"a\\nb\",null]",
+                ",\"playerNames\":[\"a\\u202eb\",null]",
+                ",\"playerNames\":[\"a\\u200bb\",null]",
+                ",\"playerNames\":[\"a\\u061cb\",null]",
+                ",\"playerNames\":[\"a\\u2028b\",null]",
+                ",\"playerNames\":[\"a\\ufeffb\",null]",
+                ",\"playerNames\":[\""+ "x".repeat(129)+"\",null]",
                 ",\"steamIds\":["+first+",null]",
                 ",\"steamIds\":[\""+first+"\",\""+first+"\"]",
                 ",\"steamIds\":[\""+first+"\"]",
@@ -122,13 +131,34 @@ public final class ReplayLibraryTest {
                 try{publish(lib,playerFixture(pending,invalid),true,A);throw new AssertionError("accepted invalid player metadata");}
                 catch(IOException expected){}
             }
-            String detail=complete+tournament+",\"purchases\":[[30,1,0,\"blink\"]],\"skillUpgrades\":[[60,2,1,\"hit\",1]],"
+            String additions=",\"playerNames\":[\"点 & <测试> 🎯\",null],\"permanentBuffs\":[[[\"moon_shard\",1]],[]],"
+                    +"\"objectives\":[[75,2.5,\"roshan\",0,2],[80,2.7,\"aegis\",1,\"pickup\"],[90,3,\"roshan\",0,2],"
+                    +"[600,20,\"barracks\",0,\"npc_dota_badguys_melee_rax_mid\"]]";
+            String detail=complete+tournament+additions+",\"purchases\":[[30,1,0,\"blink\"]],\"skillUpgrades\":[[60,2,1,\"hit\",1]],"
                     +"\"extraDamage\":[[90,3,0,1]],\"support\":[[0,0,0,0,0]],\"killsByOpponent\":[[0,7],[8,0]]";
             publish(lib,playerFixture(pending,detail),true,null);
             lib=new ReplayLibrary(dir,prefs());
+            File stored=new File(dir,"replay-library/"+A+".json");
+            String original=Files.readString(stored.toPath());
+            for(String reduced:List.of(
+                detail.replace("[[[\"moon_shard\",1]],[]]","[null,null]"),
+                detail.replace("[[[\"moon_shard\",1]],[]]","[[],[[\"moon_shard\",1]]]"),
+                detail.replace("moon_shard","aghanims_shard"),
+                detail.replace(",[90,3,\"roshan\",0,2]",""),
+                detail.replace("[80,2.7,\"aegis\",1,\"pickup\"],",""),
+                detail.replace("melee_rax_mid","range_rax_mid"),
+                detail.replace("pickup","held"),
+                detail.replace("\"roshan\",0,2","\"roshan\",-1,2"))){
+                check(!reduced.equals(detail),"changed downgrade fixture");
+                publish(lib,playerFixture(pending,reduced),true,A);
+                check(original.equals(Files.readString(stored.toPath())),"protect individual effects and objectives");
+            }
+            publish(lib,playerFixture(pending,detail.replace("[75,2.5,","[75,2.51,")),true,A);
+            check(Files.readString(stored.toPath()).contains("[75,2.51,"),"accept time correction");
             publish(lib,playerFixture(pending,complete+tournament),true,A);
             String saved=new JSONObject((String)preferences.get("meta:"+A)).getJSONArray("capabilities").toString();
-            for(String field:List.of("purchases","skillUpgrades","extraDamage","support","killsByOpponent"))
+            check(!card(lib,A).has("playerNames"),"keep player names out of the preference index");
+            for(String field:List.of("purchases","skillUpgrades","extraDamage","support","killsByOpponent","name:0","permanentBuffs","objectives"))
                 check(saved.contains(field),"reparse must keep "+field);
             check(card(lib,A).getDouble("resume")==31,"keep position after stats upgrade");
             check(lib.delete(A),"cleanup player fixture");

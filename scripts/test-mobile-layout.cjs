@@ -82,7 +82,15 @@ async function checkLayout() {
     visible(selector);
     const body = find('.reportBody');
     check(body.scrollWidth<=body.clientWidth+1,selector+' causes horizontal overflow');
-    if (i===3) controls('.chipbar button');
+    if (i===3) {
+      controls('.chipbar button:nth-child(-n+5)');
+      controls('.chipbar button:nth-child(n+6)');
+      for(const key of ['roshan','aegis','barracks']){
+        find('[data-a="filter:'+key+'"]').click();
+        if(find('.evt'))visible('.evt');
+      }
+      find('[data-a="filter:all"]').click();
+    }
     if (i===2) for(const mode of [0,1,2,3]){
       find('[data-a="mode:'+mode+'"]').click();
       visible('#trend');
@@ -105,7 +113,34 @@ async function checkLayout() {
     }
   }
 
+  find('[data-a="tab:2"]').click();
+  find('[data-a="mode:4"]').click();
+  controls('[data-a^="mode:"]');
+  visible('.eqHead');
+  const rail=find('.eqRail');
+  check(rail.querySelectorAll('.eqHero').length===10,'missing timeline rows');
+  const pinned=visible('.eqHero').left;
+  rail.scrollLeft=rail.scrollWidth;
+  check(Math.abs(visible('.eqHero').left-pinned)<1,'timeline heroes moved');
+  find('[data-a="eq:fit"]').click();
+  check(rail.scrollWidth<=rail.clientWidth+1,'full match does not fit');
+  find('.eqPoint').click(); visible('.eqJump');
+  find('[data-a="close"]').click();
+  find('[data-a="eq:in"]').click();
+  check(rail.scrollWidth>rail.clientWidth,'item zoom failed');
   find('[data-a="tab:1"]').click();
+  controls('[data-a^="board:"]');
+  find('[data-a="board:4"]').click();
+  visible('.routePoint');
+  const route=find('.skillRoute'),x=visible('.routeHero').left;
+  route.scrollLeft=route.scrollWidth;
+  check(Math.abs(visible('.routeHero').left-x)<1,'skill portraits moved');
+  find('[data-a="board:5"]').click();
+  visible('.talentTree');
+  check(frame.contentDocument.querySelectorAll('.talentTree').length===10,'missing talent trees');
+  find('[data-a="tree:5"]').click();
+  visible('#talents-5 .treeHead');
+  check(find('.reportBody').scrollWidth<=find('.reportBody').clientWidth+1,'board overflow');
   for (const id of [1,2,3]){
     find('[data-a="board:'+id+'"]').click();
     controls('.statChoices button',44,40);
@@ -159,7 +194,7 @@ function serve(replay) {
   const files = new Map([['/import/'+id+'/replay.json',replay]]);
   for (const file of ['index.html','replay.html','art.css','common.css','report.css','replay.css',
     'library.html','library.css','landscape.webp','library.js',
-    'data.js','common.js','report.js','report-player.js','report-player.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
+    'data.js','common.js','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
   const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',
     jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',png:'image/png',svg:'image/svg+xml'};
   return http.createServer((req,res) => {

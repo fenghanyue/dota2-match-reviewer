@@ -1,0 +1,51 @@
+package io.github.fenghanyue.dotareplay;
+
+import java.util.HashMap;
+import java.util.Map;
+import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
+
+/** Cases not covered by the ten heroes in the public test match. */
+public final class ReplayReportTest {
+  public static void main(String[] args) {
+    var active = new HashMap<String,Integer>();
+    for (String name : new String[] {
+        "modifier_item_ultimate_scepter", "modifier_item_moon_shard",
+        "modifier_item_aghanims_shard_wait_for_upgrade_selected",
+        "modifier_pudge_flesh_heap_block", "modifier_silencer_glaives_of_wisdom_buff",
+        "modifier_silencer_brain_drain_permanent_debuff", "modifier_legion_commander_duel"
+    }) ReplayExport.recordPermanent(active, name, 17);
+    ReplayExport.recordPermanent(active, "modifier_pudge_innate_graft_flesh", 0);
+    assert active.isEmpty();
+    ReplayExport.recordPermanent(active, "modifier_item_ultimate_scepter_consumed", 0);
+    assert active.remove("ultimate_scepter_2") == 1;
+    ReplayExport.recordPermanent(active, "modifier_item_ultimate_scepter_consumed_alchemist", 0);
+    ReplayExport.recordPermanent(active, "modifier_item_moon_shard_consumed", 0);
+    ReplayExport.recordPermanent(active, "modifier_item_aghanims_shard", 0);
+    ReplayExport.recordPermanent(active, "modifier_pudge_innate_graft_flesh", 7);
+    ReplayExport.recordPermanent(active, "modifier_silencer_brain_drain", 19);
+    ReplayExport.recordPermanent(active, "modifier_legion_commander_duel_damage_boost", 48);
+    assert active.equals(Map.of("ultimate_scepter_2",1, "moon_shard",1, "aghanims_shard",1,
+        "flesh_heap",7, "int_stolen",19, "duel_damage",48));
+
+    assert ReplayExport.playerName("\u2067\u202e\n ") == null;
+    assert "a".repeat(127).equals(ReplayExport.playerName("a".repeat(127) + "🙂"));
+    var parser = new ReplayExport("1", 2, 0, null, null, 0);
+    parser.teams[0] = 2; parser.heroNames[0] = "axe";
+    parser.teams[1] = 3; parser.heroNames[1] = "axe";
+    var game = CDotaGameInfo.newBuilder();
+    for (int side : new int[]{3, 2, 3}) {
+      game.addPlayerInfo(CDotaGameInfo.CPlayerInfo.newBuilder().setGameTeam(side)
+          .setHeroName("npc_dota_hero_axe").setPlayerName(side == 2 ? " 🪓<A>\n\u202e丁 " : "duplicate"));
+    }
+    parser.matchPlayers(game.build());
+    assert "🪓<A>丁".equals(parser.playerNames[0]);
+    assert parser.playerNames[1] == null;
+    assert parser.steamIds[0] == null;
+    for (String side : new String[]{"goodguys","badguys"})
+      for (String type : new String[]{"melee","range"})
+        for (String lane : new String[]{"top","mid","bot"})
+          assert ReplayExport.BARRACKS.matcher("npc_dota_"+side+"_"+type+"_rax_"+lane).matches();
+    assert !ReplayExport.BARRACKS.matcher("npc_dota_badguys_tower3_top").matches();
+    System.out.println("OK permanent modifier mappings, display names and barracks keys");
+  }
+}

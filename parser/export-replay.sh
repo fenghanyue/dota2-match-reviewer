@@ -35,6 +35,13 @@ case "$magic" in
   425a68*) bzip2 -dc "$input" >"$work/demo.dem"; demo="$work/demo.dem" ;;
   *) echo "Unrecognized replay magic: $magic" >&2; exit 2 ;;
 esac
-"$javac_bin" -proc:none -cp "$deps/*" -d "$work/classes" "$here/ReplayExport.java"
+sources=("$here/ReplayExport.java")
+if [[ "${REPLAY_VERIFY_REPORT:-0}" == 1 ]]; then
+  sources+=("$here/ReplayReportTest.java")
+fi
+"$javac_bin" -proc:none -cp "$deps/*" -d "$work/classes" "${sources[@]}"
+if [[ "${REPLAY_VERIFY_REPORT:-0}" == 1 ]]; then
+  "$java_bin" -ea -cp "$work/classes:$deps/*" io.github.fenghanyue.dotareplay.ReplayReportTest
+fi
 "$java_bin" -Xmx1g -Djava.io.tmpdir="$work" -cp "$work/classes:$deps/*" io.github.fenghanyue.dotareplay.ReplayExport "$demo" "$output"
 

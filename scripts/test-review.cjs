@@ -208,7 +208,21 @@ function bundledMatch(file) {
   assert.deepEqual(ticks(events('shield', 2)), [86446]);
   const buybacks=events('buyback'),gear=events('gear');
   assert.deepEqual(Array.from(buybacks,e=>e.target),[9,6,0,8,1]);
-  assert.equal(all.length, deaths.length + towers.length + shields.length + buybacks.length);
+  const objectives=all.filter(e=>e.objective);
+  assert.equal(all.length, deaths.length + towers.length + shields.length + buybacks.length+objectives.length);
+  if(Array.isArray(data.objectives)){
+    assert.deepEqual(ticks(events('roshan')),[62252,85462]);
+    assert.deepEqual(ticks(events('roshan',2)),[62252]);
+    assert.deepEqual(ticks(events('aegis')),[62610,85532]);
+    assert.deepEqual(ticks(events('aegis',4)),[62610]);
+    assert.deepEqual(ticks(events('barracks')),[88192,88198]);
+    assert.deepEqual(Array.from(events('barracks'),e=>e.caption),['天辉中路近战兵营被摧毁','天辉中路远程兵营被摧毁']);
+    assert.deepEqual(ticks(events('barracks',7)),[88192]);
+    assert.equal(objectives.length,6);
+  }
+  const old={...data,objectives:undefined};
+  assert.equal(review.filterEvents(old,{filter:'roshan'}).length,0);
+  assert.deepEqual(Array.from(review.filterEvents(old,{filter:'aegis'}),e=>e.actor),[4,2]);
   assert.ok(!all.some(e=>e[2]==='gear'));
   const firstBlink=gear.find(e=>e.target===4&&e[5]==='blink');
   assert.equal(firstBlink[1],860.133,'Dragon Knight first carries Blink, distinct from purchase time');

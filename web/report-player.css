@@ -38,6 +38,55 @@
 .buildStep time{width:43px;font-size:13px;color:var(--gold)}
 .buildStep .replay-art,.talent{width:35px;height:29px;border-radius:4px}
 .talent{background:#fdbe741b;color:var(--gold);display:grid;place-items:center;font-size:12px;flex:none}
+.talent.attr{color:#ffdd55;font-size:21px;line-height:1;font-weight:bold;background:#ffdf5915}
+.routeHint{font-size:12px;line-height:1.55;color:#b4c2d4;margin:9px 0}
+.skillRoute{--portrait:51px;--step:42px;--icon:30px;--row:47px;overflow-x:auto;overscroll-behavior-inline:contain;
+  scroll-snap-type:x mandatory;scroll-padding-left:var(--portrait);
+  border:1px solid var(--border);border-radius:9px;background:#151e29;container-type:inline-size}
+.routeGrid{min-width:100%;width:max-content}
+@container (min-width:290px){.routeGrid{--step:calc((100cqi - var(--portrait))/6)}}
+@container (min-width:330px){.routeGrid{--step:calc((100cqi - var(--portrait))/7)}}
+@container (min-width:380px){.routeGrid{--step:clamp(41px,calc((100cqi - var(--portrait))/8),46px)}}
+@media(max-height:860px){.skillRoute{--row:42px;--icon:26px}.routeHint{margin:5px 0}}
+.routeOrder,.routeRow{display:flex;align-items:stretch;text-align:center}
+.routeOrder{font-size:12px;line-height:26px;background:#202b39;color:var(--dim)}
+.routeOrder span,.routePoint{width:var(--step)}
+.routeOrder span{scroll-snap-align:start}
+.routeHero,.routeOrder b{width:var(--portrait);position:sticky;left:0;z-index:1;background:#202b39;box-shadow:2px 0 5px #0003}
+.routeHero{border-left:3px solid var(--team)}
+.routeHero .face{width:36px;height:32px}
+.routeRow{border-top:1px solid var(--border)}
+.routeRow.side0+.side1{border-top:4px solid var(--base)}
+.routeRow>small{margin:auto 12px}
+.routePoint{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;height:var(--row)}
+.routePoint time{font-size:11px;line-height:1;color:#b6c3d5}
+.routePoint .replay-art,.routePoint .talent,.routeIcon{position:relative;width:var(--icon);height:var(--icon);border-radius:4px}
+.routeIcon b{position:absolute;inset:auto 0 0 auto;padding:1px 3px;font:700 11px/1.1 Arial;color:white;
+  border-radius:4px 0;background:#0a1019e6}
+.routePoint .talent{font-size:11px;font-weight:650}
+.routePoint .attr{font-size:21px}
+.treePicker{display:flex;gap:3px;position:sticky;top:0;z-index:1;background:var(--base);padding-bottom:6px}
+.treePicker button{flex:1;min-width:0;min-height:42px}
+.treePicker .face{width:100%;height:clamp(30px,8.9vw,40px);border-bottom:2px solid var(--team)}
+.treePicker .side0+.side1{margin-left:4px}
+.talentTree{margin-bottom:12px;padding:0 9px 9px}
+.treeHead{width:100%;min-height:46px;gap:6px;color:var(--team)}
+.treeHead small{white-space:nowrap;gap:3px}
+.treeHead .ic{width:14px;height:14px}
+.talentTier{display:grid;grid-template-columns:minmax(0,1fr) 35px minmax(0,1fr);position:relative;text-align:center}
+.talentTier+.talentTier{margin-top:4px}
+.talentTier .num{margin:auto;font-size:13px;line-height:26px;min-width:28px;z-index:0;
+  border-radius:50%;border:1px solid #475469;background:#121a26;color:#cad7e6}
+.talentTier:not(:last-of-type):before{content:"";position:absolute;top:50%;height:calc(100% + 5px);
+  width:2px;background:#39475a;left:calc(50% - 1px)}
+.talentOption{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:48px;gap:3px;
+  padding:6px 5px;line-height:1.35;font-size:12px;border-radius:6px;overflow-wrap:anywhere;
+  color:#9dacbf;background:#0c152284;border:1px solid #ffffff0b}
+.talentPick{color:#ffdfad;background:linear-gradient(115deg,#49382b,#332a23);border-color:#e3ae6190;font-weight:600}
+.talentPick.later{background:#193439;border-color:#77d7c155;color:#8bd9ca}
+.talentPick time,.treeExtra time{font-size:11px;white-space:nowrap}
+.talentPick .ic{width:10px;height:10px;margin-right:3px}
+.treeExtra{width:100%;min-height:44px;border-top:1px solid var(--border);color:var(--gold);font-size:13px;overflow-wrap:anywhere;gap:8px}
 .buildStep .fill{font-size:13px;overflow-wrap:anywhere}
 .starting{min-height:40px;gap:5px}
 .starting small{margin-right:12px}

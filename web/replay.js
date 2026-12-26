@@ -465,7 +465,8 @@ function syncAnchor(){
  let text='附近事件';
  if(index>=0){
   const death=focus>=0&&anchor.target===focus;
-  const title=anchor[2]==='buyback'?'重看买活':anchor[2]==='gear'?'重看出装':isTower(anchor)?'重看推塔':
+  const title=anchor.objective?({aegis:'重看拿盾',barracks:'重看兵营',roshan:'重看肉山'})[anchor[2]]:
+   anchor[2]==='buyback'?'重看买活':anchor[2]==='gear'?'重看出装':isTower(anchor)?'重看推塔':
    anchor.aegis?'重看破盾':death?'重看阵亡':filter==='kill'?'重看击杀':'重看这波';
   text=title+'<time>'+fmt(anchor[1])+'</time>';
  }
@@ -491,9 +492,10 @@ function jumpEvent(step){
 function visibleNearby(e){
  if(Math.abs(e[1]-seekTime)>12)return false;
  const side=view==='rad'?1:2;
- return view==='all'||isTower(e)||e[2]==='death'||e[2]==='buyback'||!!((e[10]&(side<<2))&&(e[10]&side));
+ return view==='all'||e.objective||isTower(e)||e[2]==='death'||e[2]==='buyback'||!!((e[10]&(side<<2))&&(e[10]&side));
 }
 function eventTitle(e){
+ if(e.objective)return (e.actor>=0?name(data.heroNames[e.actor])+' ':e.team===2?'天辉':e.team===3?'夜魇':'')+e.caption;
  if(e[2]==='buyback')return name(e[4])+' 买活';
  if(isTower(e)){
   const match=/^npc_dota_(goodguys|badguys)_tower([1-4])(?:_(top|mid|bot))?$/.exec(e[4]);
@@ -510,13 +512,14 @@ function eventTitle(e){
 }
 function nearby(){
  stop();
- // Combine public deaths, towers and buybacks with only
+ // Combine public deaths, objectives and buybacks with only
  // casts confirmed visible to the currently selected side.
  nearbyRows=highlights.filter(visibleNearby).concat(feed.filter(e=>(e[2]==='ability'||e[2]==='item')&&visibleNearby(e))).sort((a,b)=>a[1]-b[1]);
  const rows=nearbyRows.map((e,i)=>{
   const h=heroIndex(e[3]),kind=e[2]==='item'?'item':e[2]==='ability'?'spell':null;
-  const art=kind?img(kind,e[5],'evIcon'):isTower(e)?icon('tower'):img('hero',e[4],'evIcon');
-  const active=(e.credit>=0?e.credit:h)===who||heroIndex(e[4])===who;
+  const art=e.objective?(e[2]==='aegis'?img('item','aegis','evIcon'):icon(e[2]==='roshan'?'target':'tower')):
+   kind?img(kind,e[5],'evIcon'):isTower(e)?icon('tower'):img('hero',e[4],'evIcon');
+  const active=e.objective?e.actor===who:(e.credit>=0?e.credit:h)===who||heroIndex(e[4])===who;
   return '<button class="nearEvt group '+(active?'involved':'')+'" data-a="event:'+i+'"><time>'+fmt(e[1])+'</time>'+art+'<span class="fill">'+esc(eventTitle(e))+'</span>'+icon('next')+'</button>';
  }).join('');
  review.show('附近事件 · '+fmt(seekTime),
@@ -533,7 +536,7 @@ function nearby(){
 function goNearby(i){
  const e=nearbyRows[i];
  if(!e||!visibleNearby(e))return;
- if(e[2]==='death'||e[2]==='buyback'||isTower(e)){
+ if(e.objective||e[2]==='death'||e[2]==='buyback'||isTower(e)){
   const inList=playlist.find(item=>item.eventId===e.eventId);
   if(!inList){
    playlist=highlights;focus=opponent=-1;filter='all';windowAt=null;
@@ -673,7 +676,7 @@ function reportLink(eventsTab){
  // time alone. After scrubbing far away, open the feed at the playhead.
  if(anchor&&(!eventsTab||Math.abs(anchor[1]-seekTime)<=12)){
   q.set('eventId',anchor.eventId);
-  if(eventsTab&&anchor[2]==='gear')q.set('filter','gear');
+  if(eventsTab&&(anchor[2]==='gear'||anchor.objective))q.set('filter',anchor[2]);
  }
  return q.toString()?url+(url.includes('?')?'&':'?')+q:url;
 }

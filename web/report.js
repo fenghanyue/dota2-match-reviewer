@@ -6,9 +6,10 @@ const {I, ico, btn, seg, teamIcon, row, show, closeSheet, toast} = Review;
 const $ = s => document.querySelector(s);
 const page = $('#page');
 const tabs = ['总览', '计分板', '图表', '事件', '明细'];
-const modes = ['团队净资产差', '团队经验差', '个人净资产', '英雄等级'];
+const modes = ['团队净资产差', '团队经验差', '个人净资产', '英雄等级', '装备时间线'];
 const sides = ['天辉', '夜魇'];
-const filters = [['all','关键'], ['kill','击杀'], ['death','阵亡'], ['tower','推塔'], ['shield','破盾'], ['buyback','买活'], ['gear','装备']];
+const filters = [['all','关键'], ['kill','击杀'], ['death','阵亡'], ['tower','推塔'], ['barracks','兵营'],
+ ['roshan','肉山'], ['aegis','拿盾'], ['shield','破盾'], ['buyback','买活'], ['gear','装备']];
 const valid = Number.isFinite;
 const num = v => valid(v) ? Math.round(v).toLocaleString('zh-CN') : '—';
 const money = v => valid(v) && v >= 1000 ? (v / 1000).toFixed(1) + 'k' : num(v);
@@ -19,7 +20,7 @@ const heroName = i => esc(name(players[i]?.hero));
 const kda = p => `<span class="kda">${num(p.k)}<i>/</i>${num(p.d)}<i>/</i>${num(p.a)}</span>`;
 const empty = text => `<p class="empty">${text}</p>`;
 const series = new Map();
-let profiles, breakdown, data, meta, players, scores, winner, duration, clips, resume, stateKey, mine=-1;
+let profiles, breakdown, equipment, data, meta, players, scores, winner, duration, clips, resume, stateKey, mine=-1;
 const state = {tab:0, board:0, metric:0, sort:false, mode:0, chosen:-1, opponent:-1, point:0, focus:-1, filter:'all'};
 
 function scoreBar() {
@@ -32,8 +33,9 @@ function scoreBar() {
   </div>`;
 }
 
-function person(i, level = false, color = false) {
-  return `<span class="person ${color ? side(players[i].side) : ''}">${face(i)}<span>${heroName(i)}</span>
+function person(i, level = false, color = false, showName=false) {
+  const nick=showName&&players[i].nickname;
+  return `<span class="person ${color ? side(players[i].side) : ''}">${face(i)}<span>${heroName(i)}${nick?'<bdi class="nick">'+esc(nick)+'</bdi>':''}</span>
     ${level ? '<small>Lv.'+num(players[i].level)+'</small>' : ''}</span>`;
 }
 
@@ -279,7 +281,13 @@ function eventRow(e, i) {
   const killer = e.credit >= 0 ? e.credit : e.actor;
   const who = (idx,raw) => idx >= 0 ? person(idx,false,true) : `<span class="evText muted">${actorName(raw)}</span>`;
   let content, label;
-  if (type === 'gear' || type === 'buyback') {
+  if(e.objective){
+    const team=e.team===2?'天辉':e.team===3?'夜魇':'';
+    const actor=e.actor>=0?person(e.actor,false,true):team?'<span class="'+side(e.team-2)+'">'+team+'</span>':'';
+    const icon=type==='aegis'?img('item','aegis','eventGear'):I(type==='barracks'?'tower':'target');
+    label=(e.actor>=0?heroName(e.actor):team)+e.caption;
+    content=actor+icon+'<span class="evText gold">'+esc(e.caption)+'</span>';
+  } else if (type === 'gear' || type === 'buyback') {
     const buy = type === 'buyback';
     label = heroName(victim)+(buy ? '买活' : '首次装备'+esc(item(e[5])));
     content = who(victim,target)+(buy ? '<span class="gold">'+I('history')+' 买活</span>'
@@ -318,13 +326,15 @@ function eventHeader() {
 }
 
 function eventContents() {
+  if(!Array.isArray(data.objectives)&&['roshan','aegis','barracks'].includes(state.filter)&&!currentEvents.length)
+    return empty('旧录像缺少这类事件，请在录像库点「…」重新解析原始录像。');
   if (!currentEvents.length) {
     return state.focus < 0 && state.filter === 'all'
       ? empty('本场暂无可回看的事件')
       : `<div class="empty">没有符合筛选条件的事件${btn('查看全部','resetEvents')}</div>`;
   }
   let group = -1;
-  const hint = {death:'阵亡前 10 秒', tower:'点事件看推塔', shield:'破盾前 10 秒', gear:'装备首次进入主栏', buyback:'点事件看买活'}[state.filter] || '击杀提前 10 秒';
+  const hint = {death:'阵亡前 10 秒', tower:'点事件看推塔', roshan:'肉山被击杀', aegis:'不朽盾归属', barracks:'兵营被摧毁', shield:'破盾前 10 秒', gear:'装备首次进入主栏', buyback:'点事件看买活'}[state.filter] || '击杀提前 10 秒';
   return currentEvents.map((e,i) => {
     const n = Math.floor(e[1]/600);
     const header = n === group ? '' : `<div class="evtTitle between"><time>${fmt(n*600)} – ${fmt(Math.min(duration,n*600+600))}</time>
@@ -334,15 +344,17 @@ function eventContents() {
   }).join('');
 }
 
-function render(tab = state.tab, scroll = 0) {
+function render(tab = state.tab, scroll = 0, saved=null) {
   state.tab = tab;
   const head = tab === 3 ? eventHeader() : '';
-  const model=tab===2?plot(state.mode):null;
+  const items=tab===2&&state.mode===4;
+  if(items)equipment??=EquipmentTimeline.create({data,players,duration,face,heroName});
+  const model=tab===2&&!items?plot(state.mode):null;
   let body;
   if (tab === 0) body = overview();
   if (tab === 1) body = profiles.board(state);
-  if (tab === 2) body = seg(['团队经济','团队经验','个人经济','个人等级'],state.mode,'mode') +
-    '<div id="chartDetail">'+chartDetails(model)+'</div>';
+  if (tab === 2) body = seg(['团队经济','团队经验','个人经济','个人等级','装备'],state.mode,'mode') +
+    '<div id="chartDetail">'+(items?equipment.html():chartDetails(model))+'</div>';
   if (tab === 3) body = eventContents();
   if (tab === 4) body = '<div id="breakdown">'+breakdown.render()+'</div>';
   const actions = resume
@@ -353,12 +365,14 @@ function render(tab = state.tab, scroll = 0) {
       ${scoreBar()}</header>
     <nav class="tabs" aria-label="战报">${[0,1,2,4,3].map(i => `<button data-a="tab:${i}" aria-current="${tab===i?'page':'false'}" class="${tab===i?'on':''}">${tabs[i]}</button>`).join('')}</nav>
     ${head}<div class="reportBody scroll">${body}</div><footer class="btm">${actions}</footer>`;
-  if (tab === 2) bindChart(model);
+  if(items)equipment.bind($('#chartDetail'),saved?.equipment);
+  if(model)bindChart(model);
+  if(saved&&tab===1&&state.board===4&&valid(saved.skillX)&&$('.skillRoute'))$('.skillRoute').scrollLeft=saved.skillX;
   $('.reportBody').scrollTop = scroll;
 }
 
 function options() {
-  const actions = row('list','查看全场事件','击杀、阵亡、推塔、破盾、买活与装备','resetEvents') +
+  const actions = row('list','查看全场事件','击杀、推塔、兵营、肉山、拿盾、破盾等','resetEvents') +
     row('info','战报数据说明','赛后统计与事件来源','statsInfo') +
     row('back','返回录像库','查看、导入或管理录像','home');
   show('比赛选项', `<p class="footnote">比赛 #${esc(data.id)}</p>` + actions);
@@ -367,7 +381,8 @@ function options() {
 function play(options,profile=null) {
   try {
     const scroll = $('.reportBody').scrollTop;
-    sessionStorage.setItem(stateKey, JSON.stringify({...state, scroll, selectedEvent, profile, detail:breakdown.snapshot()}));
+    sessionStorage.setItem(stateKey, JSON.stringify({...state, scroll, selectedEvent, profile, detail:breakdown.snapshot(),
+      skillX:$('.skillRoute')?.scrollLeft, equipment:equipment?.snapshot()}));
   } catch { /* Playback works without session storage. */ }
   Review.play(data, {...options, from:'report'});
 }
@@ -416,6 +431,10 @@ document.addEventListener('click', event => {
     case 'sortStats': state.sort=!state.sort; return render(1);
     case 'mode': state.mode = n; return render(2);
     case 'economy': state.mode = 0; return render(2);
+    case 'eq': return equipment.change(p);
+    case 'gearPoint': return equipment.open(n,Number(slot));
+    case 'tree': return profiles.jumpTree(n);
+    case 'learn': case 'watchItem': return play({h:n,t:Number(slot)});
     case 'player': return profiles.openPlayer(n);
     case 'profile': return profiles.openPlayer(n,Number(slot));
     case 'historyMode': return profiles.openPlayer(n,1,Number(slot));
@@ -451,7 +470,7 @@ function restoreReport() {
   } catch { /* Storage disabled or an older, invalid record. */ }
   const params = new URLSearchParams(location.search);
   if (params.get('tab') === 'events') {
-    const filter=params.get('filter')==='gear'?'gear':'all';
+    const filter=filters.some(([key])=>key===params.get('filter'))?params.get('filter'):'all';
     const all=Review.filterEvents(data,{filter});
     const exact=all.find(e=>e.eventId===params.get('eventId'));
     const t = Number(params.get('t'));
@@ -479,7 +498,7 @@ function restoreReport() {
   if (filters.some(([key]) => key === saved.filter)) state.filter = saved.filter;
   const requested=params.get('eventId');
   selectedEvent=requested??saved.selectedEvent;
-  render(state.tab,valid(saved.scroll) ? saved.scroll : 0);
+  render(state.tab,valid(saved.scroll) ? saved.scroll : 0,saved);
   const panel=saved.profile;
   if (validIndex(panel?.hero,players.length)&&[1,2].includes(panel.tab)) {
     profiles.openPlayer(panel.hero,panel.tab,panel.buy===1?1:0);

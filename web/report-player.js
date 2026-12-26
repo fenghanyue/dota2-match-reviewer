@@ -6,11 +6,14 @@ const list=a=>Array.isArray(a)?a:[];
 const valid=Number.isFinite;
 const itemKey=x=>Replay.safe(Array.isArray(x)?x[0]:x).replace(/^item_/,'');
 const supplies=['ward_observer','ward_sentry','smoke_of_deceit','dust'];
-const labels=['装备','经济','战斗','辅助'];
+const labels=['装备','经济','战斗','辅助','加点','天赋'];
 const panels=['概况','出装','加点','交手'];
 const metrics=[[],[['net','净资产'],['gpm','GPM'],['xpm','XPM'],['lh','正补']],
   [['damage','英雄伤害'],['towerDamage','塔伤'],['healing','治疗']],
-  [['supportGold','辅助支出'],['obs','插假眼'],['sen','插真眼'],['deward','排眼']]];
+  [['supportGold','辅助支出'],['obs','插假眼'],['sen','插真眼'],['deward','排眼']],[],[]];
+const attribute='special_bonus_attributes';
+const isTalent=k=>k.startsWith('special_bonus_')&&k!==attribute;
+const clock=t=>t<0?'赛前':fmt(t);
 function build(data,meta,duration){
   const final=data.frames.slice().reverse().find(f=>data.heroNames.every((_,i)=>f?.[2]?.[i]))?.[2]??data.frames.at(-1)?.[2];
   const rate=value=>valid(value)&&value>=0&&duration>0 ? Math.floor(value*60/duration) : null;
@@ -23,7 +26,9 @@ function build(data,meta,duration){
     const purchases=Array.isArray(data.purchases)?data.purchases.filter(e=>
       Array.isArray(e)&&e[2]===i&&typeof e[3]==='string'&&valid(e[1])&&e[1]<=duration
     ).map(e=>[e[1],itemKey(e[3])]).filter(e=>e[1]):null;
-    return {hero,side:team===3?1:0,level:m.level??s[0]??f[6],
+    const nick=data.playerNames?.[i];
+    const nickname=typeof nick==='string'?nick.slice(0,128).trim():'';
+    return {hero,nickname,side:team===3?1:0,level:m.level??s[0]??f[6],
       k:m.k??s[1]??f[12],d:m.d??s[2]??f[13],a:m.a??s[3]??f[14],net:m.net??s[4]??f[10],
       lh:m.lh??s[5]??f[15],dn:m.dn??s[6]??f[16],damage:m.damage??s[9],
       towerDamage:m.towerDamage??s[10],healing:m.healing??s[11],
@@ -44,6 +49,36 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     const pack=interactive&&items.length>6?`<div class="packline"><small>背包</small>${slots(items.slice(6),6)}</div>`:'';
     return main+pack+neutralIcons(neutral,interactive);
   };
+  function permanent(i,expanded=false){
+    const entries=data.permanentBuffs?.[i];
+    if(!Array.isArray(entries))return '';
+    const chips=[];
+    for(const pair of entries){
+      if(!Array.isArray(pair))continue;
+      const [k,v]=pair;
+      if(!Number.isInteger(v)||v<=0)continue;
+      let icon,label;
+      if(k==='aghanims_shard'){icon=img('item',k);label='魔晶'}
+      else if(k==='ultimate_scepter_2'){icon=img('item','ultimate_scepter');label='已吸收神杖'}
+      else if(k==='moon_shard'){icon=img('item',k);label='已消耗银月之晶'}
+      else if(k==='duel_damage'){
+        icon=img('spell','legion_commander_duel');label='决斗攻击力 +'+v;
+      }else if(k==='int_stolen'){
+        icon=Replay.asset('spell','silencer_brain_drain')?img('spell','silencer_brain_drain'):img('hero',players[i].hero);
+        label='窃取智力 +'+v;
+      }else if(k==='flesh_heap'){
+        icon=img('spell','pudge_innate_graft_flesh');label='腐肉堆积 '+v+' 层';
+        // The 7.42 feed gives 2 strength per stack and a ×1.5 talent.
+        if(key(players[i].hero)==='pudge'&&['dota_v7053','dota_v7054'].includes(data.mapBuild)&&
+           list(data.skillUpgrades).some(e=>e?.[2]===i)){
+          const bonus=upgrades(i).some(([,id])=>id==='special_bonus_unique_pudge_1');
+          label+=' · 力量 +'+v*(bonus?3:2);
+        }
+      }else continue;
+      chips.push('<span class="permanent">'+icon+label+'</span>');
+    }
+    return chips.length?'<div class="permanentList">'+(expanded?'<small>永久增益</small>':'')+chips.join('')+'</div>':'';
+  }
   function totals(n,field){
     const a=players.filter(p=>p.side===n).map(p=>p[field]);
     return a.length&&a.every(valid)?a.reduce((s,v)=>s+v,0):null;
@@ -54,10 +89,10 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     const limit=Math.max(1,...players.map(p=>valid(p[field])?p[field]:0));
     function player(i){
       const p=players[i],values=kda(p)+`<span class="num goldtext">${money(p.net)}</span>`;
-      if(overview)return `<button class="player ${i===mine?'myRow':''}" data-a="player:${i}">${person(i)}<span class="num muted">${num(p.level)}</span>${values}</button>`;
+      if(overview)return `<button class="player ${i===mine?'myRow':''}" data-a="player:${i}">${person(i,false,false,true)}<span class="num muted">${num(p.level)}</span>${values}</button>`;
       if(equip)return `<button class="boardline" data-a="player:${i}">
-        <div class="between">${person(i,true)}<span class="group">${values}</span></div>
-        <div class="gear">${gear(i)}<small>正反补 <span class="num">${hits(p)}</span></small>${I('next')}</div></button>`;
+        <div class="between">${person(i,true,false,true)}<span class="group">${values}</span></div>
+        <div class="gear">${gear(i)}<small>正反补 <span class="num">${hits(p)}</span></small>${I('next')}</div>${permanent(i)}</button>`;
       const bar=valid(p[field])?`<div class="statBar"><i style="width:${Math.max(0,p[field]/limit*100)}%"></i></div>`:'';
       const cells=board===1?metrics[board].filter(([k])=>k!==field).map(([k,label])=>
         k==='lh'?['正反补',hits(p)]:[label,num(p[k])])
@@ -78,10 +113,15 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
   }
   function board(state){
     const {board,metric,sort}=state;
+    const nav=seg(labels,board,'board');
+    if(board===4)return nav+skillBoard();
+    if(board===5)return nav+talentBoard();
     let tips='';
+    if(board===0&&(!Array.isArray(data.permanentBuffs)||!Array.isArray(data.playerNames)))
+      tips='旧录像缺少昵称或永久增益，可在录像库选择「…」重新解析。';
     if(board===1&&players.some(p=>p.derived))tips='GPM / XPM 由录像累计金币和经验按比赛时长估算。';
     if(board===3)tips=Array.isArray(data.purchases)?'图标为假眼、真眼、雾、粉的购买次数，开雾按实际使用统计。':'旧录像缺少购买记录，重新解析原始录像可补齐。';
-    return seg(labels,board,'board')+(board>0?`<div class="statChoices">
+    return nav+(board>0?`<div class="statChoices">
       ${metrics[board].map(([,label],j)=>`<button data-a="metric:${j}" aria-pressed="${j===metric}">${label}</button>`).join('')}
       <button aria-pressed="${sort}" data-a="sortStats" aria-label="队内按数值降序">${I('swap')}${sort?'降序':'默认'}</button></div>`:'')+
       (tips?`<p class="chartnote">${tips}</p>`:'')+tables(board,metric,sort);
@@ -91,7 +131,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     const rate=valid(total)&&total>0&&valid(p.k)&&valid(p.a)?Math.round(100*(p.k+p.a)/total)+'%':'—';
     const stats=[['正补 / 反补',hits(p)],[p.derived?'GPM / XPM · 录像估算':'GPM / XPM',num(p.gpm)+' / '+num(p.xpm)],
       ['英雄伤害',num(p.damage)],['建筑伤害',num(p.towerDamage)],['英雄治疗',num(p.healing)],['参战率',rate]];
-    return `<div class="itemlist">${gear(i,true)}</div>
+    return `<div class="itemlist">${gear(i,true)}</div>${permanent(i,true)}
       <div class="profileStats">${stats.map(([k,v])=>kv(k,v)).join('')}</div>
       <div class="detailsline">${btn('击杀 '+num(p.k)+' 次','kill:'+i,'cross')+btn('阵亡 '+num(p.d)+' 次','death:'+i,'history','primary')}</div>
       <div class="detailsline">${btn('个人走势','personal:'+i,'curve')+btn('伤害明细','damage:'+i,'board')}</div>`;
@@ -115,9 +155,10 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
   function upgrades(i){
     if(history.has(i))return history.get(i);
     const out=[];
-    if(Array.isArray(data.skillUpgrades)){
+    if(skillsRecorded){
       for(const e of data.skillUpgrades){
-        if(e?.[2]===i&&valid(e[1])&&typeof e[3]==='string'&&e[4]>0)out.push([e[1],e[3],e[4]]);
+        if(e?.[2]===i&&valid(e[1])&&typeof e[3]==='string'&&e[3]&&Number.isInteger(e[4])&&e[4]>0)
+          out.push([e[1],e[3],e[4]]);
       }
     }else{
       // Only count observed increases of the same continuously present skill.
@@ -127,7 +168,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       for(const [,t,rows] of data.frames){
         const current=new Map();
         for(const a of Replay.cooldownSlots(list(rows?.[i]?.[9]))){
-          if(!Array.isArray(a)||!valid(a[1])||!a[0])continue;
+          if(!Array.isArray(a)||!Number.isInteger(a[1])||typeof a[0]!=='string'||!a[0]||a[0].startsWith('special_bonus_'))continue;
           const [k,v]=a;
           if(previous.has(k)&&previous.get(k)===v-1&&v>(peak.get(k)??0)&&valid(t))out.push([t,k,v]);
           current.set(k,v);
@@ -136,21 +177,109 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
         previous=current;
       }
     }
+    out.sort((a,b)=>a[0]-b[0]);
     history.set(i,out);
     return out;
   }
   function point(i,t,icon,title,note){
-    const time=t<0?'赛前':fmt(t);
+    const time=clock(t);
     return `<button class="buildStep" data-a="at:${i}:${Math.max(0,t)}"><time>${time}</time>${icon}<span class="fill">${esc(title)}</span><small>${esc(note)}</small>${I('play')}</button>`;
   }
+  // One level can have a normal upgrade and a talent. Order the actions
+  // independently, and match talent branches by key, never by pick index.
+  const skillsRecorded=Array.isArray(data.skillUpgrades)&&data.skillUpgrades.length>0;
+  const catalog=typeof TalentData==='undefined'?null:TalentData;
+  const trees=new Map();
+  function talentInfo(i){
+    if(trees.has(i))return trees.get(i);
+    const picks=upgrades(i).filter(([,k])=>isTalent(k));
+    const tree=['dota_v7053','dota_v7054'].includes(data.mapBuild)?catalog?.tree(key(players[i].hero))||[]:[];
+    const branches=new Map();
+    for(const [level,left,right] of tree){
+      const pair=[left,right];
+      pair.forEach((choice,j)=>{
+        if(!choice?.key)return;
+        const index=picks.findIndex(([,k])=>k===choice.key);
+        const other=picks.findIndex(([,k])=>k===pair[1-j]?.key);
+        branches.set(choice.key,{...choice,level,side:j?'右':'左',t:picks[index]?.[0],later:other>=0&&other<index});
+      });
+    }
+    const extra=picks.filter(([,k])=>!branches.has(k));
+    const result={tree,branches,extra,picks};
+    trees.set(i,result);
+    return result;
+  }
+  function talentName(k,branch){
+    if(branch?.name)return branch.name;
+    const text=spell(k).replace(/[+-]?\{[^}]*\}[%秒s]?/g,'').trim();
+    return (text||'天赋')+'（数值未知）';
+  }
   function skillList(i){
-    const events=upgrades(i);
-    const hint=Array.isArray(data.skillUpgrades)?'按录像记录的升级时间排列，赛前记录从开局回看。':'旧录像只显示相邻快照中可确认的升级，不含天赋。重新解析可补齐。';
+    const events=upgrades(i),{branches}=talentInfo(i);
+    const hint=skillsRecorded?'按加点顺序排列，点一行回看。赛前记录从开局播放。':
+      '旧录像只显示相邻快照中可确认的升级，不含天赋。重新解析原始录像可补齐。';
     return `<p class="footnote">${hint}</p>`+(events.map(([t,k,v])=>{
-      const talent=k.startsWith('special_bonus_'),attr=k==='special_bonus_attributes';
-      const name=attr?'属性提升':spell(k).replace(/[+-]?\{[^}]*\}[%秒s]?/g,'').trim();
-      return point(i,t,talent?`<span class="talent">${attr?'＋':'天赋'}</span>`:img('spell',k),name||'天赋',talent&&!attr?'天赋':v+' 级');
+      if(isTalent(k)){
+        const b=branches.get(k);
+        return point(i,t,`<span class="talent">${b?b.level+b.side:'天赋'}</span>`,talentName(k,b),b?.later?'后补':'天赋');
+      }
+      const attr=k===attribute;
+      return point(i,t,attr?'<span class="talent attr">＋</span>':img('spell',k),attr?'属性提升':spell(k),v+' 级');
     }).join('')||'<p class="empty">没有可确认的升级记录</p>');
+  }
+  function routePoint(i,[t,k,v]){
+    const b=talentInfo(i).branches.get(k);
+    const name=isTalent(k)?talentName(k,b):(k===attribute?'属性提升':spell(k))+' '+v+' 级';
+    const icon=isTalent(k)?`<span class="talent">${b?b.level+b.side:'天赋'}</span>`:
+      `<span class="routeIcon">${k===attribute?'<span class="talent attr">＋</span>':img('spell',k)}<b>${v}</b></span>`;
+    return `<button class="routePoint" data-a="learn:${i}:${Math.max(0,t)}" aria-label="回看${heroName(i)} ${clock(t)} ${esc(name)}">${icon}<time>${clock(t)}</time></button>`;
+  }
+  function skillBoard(){
+    const count=Math.max(...players.map((_,i)=>upgrades(i).length));
+    const note=skillsRecorded?'左右滑动看加点，点图标回看。黄加号为属性点。':
+      '旧录像仅显示可确认的技能升级。重新解析原始录像可补齐天赋和属性。';
+    const heading=`<p class="routeHint">${note}</p>`;
+    if(!count)return heading+'<p class="empty">没有可确认的加点记录</p>';
+    const numbers=Array.from({length:count},(_,j)=>`<span>${j+1}</span>`).join('');
+    const rows=players.map((p,i)=>{
+      const events=upgrades(i);
+      return `<div class="routeRow side${p.side}${i===mine?' myRow':''}">
+        <button class="routeHero" data-a="profile:${i}:2" aria-label="查看${heroName(i)}加点详情">${face(i)}</button>
+        ${events.map(e=>routePoint(i,e)).join('')||'<small>无记录</small>'}</div>`;
+    }).join('');
+    return heading+`<div class="skillRoute" role="region" aria-label="全场加点顺序" tabindex="0">
+      <div class="routeGrid"><div class="routeOrder num"><b>顺序</b>${numbers}</div>${rows}</div></div>`;
+  }
+  function talentCard(p,i){
+    const {tree,branches,extra,picks}=talentInfo(i);
+    function option(choice){
+      const b=branches.get(choice?.key);
+      if(!b)return '<span class="talentOption">资料缺失</span>';
+      const label=esc(talentName(b.key,b));
+      if(!valid(b.t))return `<span class="talentOption">${label}</span>`;
+      return `<button class="talentOption talentPick${b.later?' later':''}" data-a="learn:${i}:${Math.max(0,b.t)}">
+        ${label}<time>${I('play')}${b.later?'后补 ':''}${clock(b.t)}</time></button>`;
+    }
+    const rows=tree.slice().reverse().map(([tier,left,right])=>
+      `<div class="talentTier">${option(left)}<b class="num">${tier}</b>${option(right)}</div>`).join('');
+    return `<section id="talents-${i}" class="talentTree panel side${p.side}">
+      <button class="treeHead between" data-a="profile:${i}:2">${person(i,true)}<small class="group">${picks.length} 次选择 ${I('next')}</small></button>
+      ${rows}
+      ${extra.length?'<p class="chartnote">以下天赋未确认左右分支</p>'+extra.map(([t,k])=>
+        `<button class="treeExtra between" data-a="learn:${i}:${Math.max(0,t)}">${esc(talentName(k))}<time>${clock(t)}</time></button>`).join(''):''}
+      ${!picks.length?'<p class="chartnote">未记录天赋选择</p>':''}</section>`;
+  }
+  function talentBoard(){
+    if(!skillsRecorded)return '<p class="empty">此录像缺少天赋记录，请重新解析原始录像。</p>';
+    const source=players.some((_,i)=>talentInfo(i).tree.length)?`天赋资料 ${esc(catalog.patch)}`:'此版本暂无天赋树资料';
+    const picker=players.map((p,i)=>`<button class="side${p.side}" data-a="tree:${i}" aria-label="定位${heroName(i)}天赋">${face(i)}</button>`).join('');
+    return `<p class="routeHint">${source} · 点头像定位，点已选天赋回看。</p><div class="treePicker">${picker}</div>`+players.map(talentCard).join('');
+  }
+  function jumpTree(i){
+    const card=document.getElementById('talents-'+i);
+    if(!card)return;
+    const body=card.closest('.reportBody'),picker=body.querySelector('.treePicker');
+    body.scrollTop+=card.getBoundingClientRect().top-body.getBoundingClientRect().top-picker.offsetHeight;
   }
   function timeline(i,buy){
     const purchases=players[i].purchases;
@@ -171,10 +300,10 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     const content=tab===0?summary(i):tab===1?seg(['首次进主栏','购买记录'],buy,'historyMode:'+i)+timeline(i,buy):
       tab===2?skillList(i):matchups(i);
     show(heroName(i)+(mine===i?'（我）':'')+' · '+esc(data.teamTags?.[p.side]||sides[p.side]),
-      `<div class="sheetplayer">${face(i)}<div>${kda(p)}<small>等级 ${num(p.level)}　净资产 ${num(p.net)}</small></div></div>
+      `<div class="sheetplayer">${face(i)}<div>${p.nickname?'<bdi class="fullNick">'+esc(p.nickname)+'</bdi>':''}${kda(p)}<small>等级 ${num(p.level)}　净资产 ${num(p.net)}</small></div></div>
       <div class="profileMenu">${seg(panels,tab,'profile:'+i)}</div>${content}`);
   }
-  return {tables,totals,openPlayer,board,snapshot:()=>profile};
+  return {tables,totals,openPlayer,board,jumpTree,snapshot:()=>profile};
 }
 return {create,build,metrics};
 })();

@@ -10,11 +10,16 @@ import skadistats.clarity.io.Util;
 import skadistats.clarity.model.*;
 import skadistats.clarity.processor.entities.*;
 import skadistats.clarity.processor.gameevents.OnCombatLogEntry;
+import skadistats.clarity.processor.reader.OnMessage;
 import skadistats.clarity.processor.reader.OnTickEnd;
 import skadistats.clarity.processor.runner.*;
 import skadistats.clarity.processor.stringtables.*;
 import skadistats.clarity.source.Source;
 import skadistats.clarity.source.MappedFileSource;
+import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.CDOTAModifierBuffTableEntry;
+import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENTRY_TYPE;
+import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.CDOTAUserMsg_ChatEvent;
+import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.DOTA_CHAT_MESSAGE;
 import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
 @UsesEntities @UsesStringTable("EntityNames")
@@ -23,6 +28,7 @@ public class ReplayExport {
  @Insert private StringTables tables;
  Entity resource,radiant,dire,rules;
  final String[] heroNames=new String[10];
+ final String[] playerNames=new String[10], steamIds=new String[10];
  final Object[] teams=new Object[10], summary=new Object[10];
  final int[] previousMask=new int[10], seenR=new int[10], seenD=new int[10];
  final Entity[] heroes=new Entity[10];
@@ -31,6 +37,9 @@ public class ReplayExport {
  final List<Object> events=new ArrayList<>(), towerSpec=new ArrayList<>(), fountainSpec=new ArrayList<>();
  final List<Object> pauses=new ArrayList<>(), scoreEvents=new ArrayList<>();
  final List<Object[]> purchases=new ArrayList<>(), extraDamage=new ArrayList<>(), skillUpgrades=new ArrayList<>();
+ final List<Object[]> objectives=new ArrayList<>();
+ final Object[] permanentBuffs=new Object[10];
+ private int aegisSlot=-1;
  final Object[] support=new Object[10];
  private final Integer[][] opponentKills=new Integer[10][10];
  private final Set<Integer> changedAbilities=new HashSet<>();
@@ -50,6 +59,8 @@ public class ReplayExport {
  boolean active;
  static final Pattern MAP_BUILD=Pattern.compile("(?:.*/)?(dota_v[0-9]{1,8})/dota/?");
  static final Pattern SAFE_NAME=Pattern.compile("[a-zA-Z0-9_]+");
+ static final Pattern BARRACKS=Pattern.compile("npc_dota_(goodguys|badguys)_(melee|range)_rax_(top|mid|bot)");
+ static final Pattern NAME_CONTROLS=Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}\\u061c\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u206f\\ufeff]");
  static final Map<String,String> EFFECT_ICONS=Map.of("modifier_legion_commander_intimidate_slow","legion_commander_overwhelming_odds","modifier_windrunner_windrun","windrunner_windrun","modifier_windrunner_shackle_shot","windrunner_shackleshot","modifier_axe_berserkers_call","axe_berserkers_call","modifier_item_black_king_bar_immune","black_king_bar");
  static final Set<String> BUFF=Set.of("modifier_windrunner_windrun","modifier_windrunner_tailwind_counter","modifier_item_black_king_bar_immune","modifier_fountain_aura_buff","modifier_tower_aura_bonus","modifier_rune_haste","modifier_rune_regen");
  static final Set<String> DEBUFF=Set.of("modifier_legion_commander_intimidate_slow","modifier_stunned","modifier_windrunner_shackle_shot","modifier_axe_berserkers_call","modifier_silence","modifier_bashed","modifier_rooted");
@@ -258,6 +269,57 @@ public class ReplayExport {
    respawnPrevious[slot]=seconds;
   }
  }
+ // Resolve only the modifier attached to the selected hero at match end.
+ // Copies on illusions, purchases, active inventory scepters and temporary
+ // intelligence changes cannot establish a permanent benefit.
+ static void recordPermanent(Map<String,Integer> result,String modifier,int stacks){
+  switch(modifier){
+   case "modifier_item_aghanims_shard" -> result.put("aghanims_shard",1);
+   case "modifier_item_ultimate_scepter_consumed", "modifier_item_ultimate_scepter_consumed_alchemist" ->
+    result.put("ultimate_scepter_2",1);
+   case "modifier_item_moon_shard_consumed" -> result.put("moon_shard",1);
+   case "modifier_legion_commander_duel_damage_boost" -> {if(stacks>0)result.put("duel_damage",stacks);}
+   case "modifier_pudge_innate_graft_flesh" -> {if(stacks>0)result.put("flesh_heap",stacks);}
+   case "modifier_silencer_brain_drain" -> {if(stacks>0)result.put("int_stolen",stacks);}
+  }
+ }
+ @UsesStringTable("ActiveModifiers")
+ public void readPermanentBuffs(){
+  StringTable mods=tables.forName("ActiveModifiers"),names=tables.forName("ModifierNames");
+  if(mods==null||names==null||mods.getEntryCount()==0)return;
+  Map<Integer,Map<String,Integer>> byHero=new HashMap<>();
+  for(Entity hero:heroes)if(hero!=null)byHero.put(hero.getHandle(),new TreeMap<>());
+  for(int j=0;j<mods.getEntryCount();j++){
+   var raw=mods.getValueByIndex(j);
+   if(raw==null||raw.isEmpty())continue;
+   CDOTAModifierBuffTableEntry entry;
+   try{entry=CDOTAModifierBuffTableEntry.parseFrom(raw);}
+   catch(IOException badRecord){return;} // Do not report a broken table as zero stacks.
+   if(entry.getEntryType()!=DOTA_MODIFIER_ENTRY_TYPE.DOTA_MODIFIER_ENTRY_TYPE_ACTIVE)continue;
+   Map<String,Integer> effects=byHero.get(entry.getParent());
+   int id=entry.getModifierClass();
+   if(effects==null||id<0||!names.hasIndex(id))continue;
+   String key=names.getNameByIndex(id);
+   if(key!=null)recordPermanent(effects,key,entry.getStackCount());
+  }
+  for(int i=0;i<heroes.length;i++)if(heroes[i]!=null){
+   List<Object[]> rows=new ArrayList<>();
+   byHero.get(heroes[i].getHandle()).forEach((key,value)->rows.add(a(key,value)));
+   permanentBuffs[i]=rows;
+  }
+ }
+ // The system pickup announcement uses the global player slot (0..9).
+ // Its tick is on the replay clock, not the timestamp of Roshan's death.
+ @OnMessage(CDOTAUserMsg_ChatEvent.class)
+ public void pickup(CDOTAUserMsg_ChatEvent e){
+  if(active&&e.getType()==DOTA_CHAT_MESSAGE.CHAT_MESSAGE_AEGIS&&e.hasPlayerid1()
+      &&e.getPlayerid1()>=0&&e.getPlayerid1()<heroes.length)aegisSlot=e.getPlayerid1();
+ }
+ private void objective(Object[] event)throws IOException{
+  if(objectives.size()>=2048)throw new SizeLimit();
+  objectives.add(event);
+ }
+ @UsesStringTable("ModifierNames")
  @OnTickEnd public void tick(Context ctx,boolean synthetic)throws IOException{
   int t=ctx.getTick();
   if(t>500000)throw new SizeLimit();
@@ -273,6 +335,10 @@ public class ReplayExport {
   previousTick=t;
   estimatedClock=Math.max(0,(t-startTick-pausedTicks)*tickMs/1000);
   if(gt1!=null&&gt1.doubleValue()>startTime){endTick=t;endTime=gt1.doubleValue();active=false;estimatedClock=endTime-startTime;}
+  if(aegisSlot>=0){
+   objective(a(t,Math.round(estimatedClock*1000)/1000d,"aegis",aegisSlot,"pickup"));
+   aegisSlot=-1;
+  }
   trackSkills(t);
   boolean update=frameCount==0||!active||t%15==0;
   int radScore=0,direScore=0,scorePlayers=0;
@@ -294,6 +360,7 @@ public class ReplayExport {
    }
    if(m!=previousMask[i])update=true;previousMask[i]=m;
   }
+  if(!active)readPermanentBuffs();
   if(scorePlayers==10 && (radScore!=previousRadScore || direScore!=previousDireScore)){
    scoreEvents.add(a(t,Math.round(estimatedClock*1000)/1000d,radScore,direScore));
    previousRadScore=radScore;previousDireScore=direScore;
@@ -341,6 +408,15 @@ public class ReplayExport {
   String type=e.getType().name().replace("DOTA_COMBATLOG_","").toLowerCase(Locale.ROOT);
   String attacking=keyCombat(e.hasAttackerName()?e.getAttackerName():null),target=keyCombat(e.hasTargetName()?e.getTargetName():null), effect=safe(e.hasInflictorName()?e.getInflictorName():null);
   boolean ht=e.isTargetHero()&&!e.isTargetIllusion(),ha=e.isAttackerHero()&&!e.isAttackerIllusion();
+  if(type.equals("death")&&target!=null){
+   boolean roshan=target.equals("npc_dota_roshan");
+   if(roshan||BARRACKS.matcher(target).matches()){
+    int team=e.getAttackerTeam();
+    objective(a(ctx.getTick(),e.getTimestamp(),roshan?"roshan":"barracks",
+      ha?attacking:null,roshan?(team==2||team==3?team:0):target));
+    return;
+   }
+  }
   // PURCHASE carries the buyer on target_name. Neither hero flag is set.
   // Its value is an item name index, not the amount paid, even for combines.
   if(type.equals("purchase")){
@@ -392,11 +468,16 @@ public class ReplayExport {
   if(obj instanceof Map<?,?>){out.write('{');boolean comma=false;for(var ent:((Map<?,?>)obj).entrySet()){if(comma)out.write(',');comma=true;json(ent.getKey().toString(),out);out.write(':');json(ent.getValue(),out);}out.write('}');return;}
   throw new IllegalArgumentException(obj.getClass().getName());
  }
+ static String playerName(String raw){
+  String s=NAME_CONTROLS.matcher(raw).replaceAll("").trim();
+  if(s.isEmpty())return null;
+  if(s.length()<=128)return s;
+  return s.substring(0,Character.isHighSurrogate(s.charAt(127))?127:128);
+ }
  // The file trailer and player-resource entities have independent ordering.
- // Require a unique match on both sides, and never export names or bot IDs.
- private String[] accountIds(CDotaGameInfo info){
-  String[] result=new String[heroNames.length];
-  int[] matches=new int[result.length];
+ // Require a unique team+hero match on both sides. Never export bot IDs.
+ void matchPlayers(CDotaGameInfo info){
+  int[] matches=new int[heroNames.length];
   Set<Long> seen=new HashSet<>(), duplicate=new HashSet<>();
   for(var player:info.getPlayerInfoList()){
    long account=player.getSteamid();
@@ -412,13 +493,13 @@ public class ReplayExport {
    }
    if(slot<0)continue;
    matches[slot]++;
+   playerNames[slot]=matches[slot]==1?playerName(player.getPlayerName()):null;
    // Public, individual desktop SteamID64, excluding zero and anonymous account IDs.
    long id32=account-76561197960265728L;
-   if(!player.getIsFakeClient()&&id32>0&&id32<0xffffffffL)result[slot]=Long.toString(account);
+   if(!player.getIsFakeClient()&&id32>0&&id32<0xffffffffL)steamIds[slot]=Long.toString(account);
   }
-  for(int i=0;i<result.length;i++)
-   if(matches[i]!=1||result[i]!=null&&duplicate.contains(Long.parseLong(result[i])))result[i]=null;
-  return result;
+  for(int i=0;i<steamIds.length;i++)
+   if(matches[i]!=1||steamIds[i]!=null&&duplicate.contains(Long.parseLong(steamIds[i])))steamIds[i]=null;
  }
  private static String teamTag(String tag){
   String s=tag.trim();
@@ -449,6 +530,16 @@ public class ReplayExport {
   return t<=endTime-startTime;
  }
  private void prepareReport(){
+  objectives.removeIf(row->{
+   if("aegis".equals(row[2]))return false; // already on the elapsed-time clock
+   double t=((Number)row[1]).doubleValue()-startTime;
+   if(t<0||t>endTime-startTime)return true;
+   row[1]=Math.round(t*1000)/1000d;
+   Integer actor=uniqueSlot(row[3]);
+   row[3]=actor==null?-1:actor;
+   return false;
+  });
+  objectives.sort(Comparator.comparingDouble(row->(Double)row[1]));
   purchases.removeIf(row->!normalizeReportRow(row)||row[2]==null);
   extraDamage.removeIf(row->{
    row[3]=uniqueSlot(row[3]);
@@ -477,7 +568,9 @@ public class ReplayExport {
   prepareReport();
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("respawnEvents",respawnEvents);res.put("summary",summary);
-  res.put("steamIds",accountIds(info));res.put("kda",kda());
+  matchPlayers(info);
+  res.put("steamIds",steamIds);res.put("kda",kda());
+  res.put("playerNames",playerNames);res.put("permanentBuffs",permanentBuffs);res.put("objectives",objectives);
   res.put("purchases",purchases);res.put("extraDamage",extraDamage);
   res.put("skillUpgrades",skillUpgrades);res.put("support",support);
   if(validKillMatrix())res.put("killsByOpponent",opponentKills);

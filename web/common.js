@@ -133,7 +133,7 @@ function state(d,o){
   v:['rad','dire','all'].includes(o.v)?o.v:preferredView(d),
   from:o.from==='library'?'library':'report',
   tick:finite(o.tick)?o.tick:null,eventId:typeof o.eventId==='string'?o.eventId:null,
-  filter:['death','kill','tower','shield','buyback','gear'].includes(o.filter)?o.filter:'all',
+  filter:['death','kill','tower','shield','buyback','gear','roshan','aegis','barracks'].includes(o.filter)?o.filter:'all',
   focus:resolve(d,o.focus,o.focusHero),opponent:resolve(d,o.opponent,o.opponentHero),
   windowAt:finite(o.windowAt)?o.windowAt:null
  };
@@ -213,6 +213,50 @@ function milestone(d,tick,t,kind,h,gear){
  e.actor=e.credit=-1;e.target=h;e.aegis=false;
  return e;
 }
+function barracksName(key){
+ const match=/^npc_dota_(goodguys|badguys)_(melee|range)_rax_(top|mid|bot)$/.exec(key);
+ if(!match)return null;
+ return (match[1]==='goodguys'?'天辉':'夜魇')+({top:'上路',mid:'中路',bot:'下路'})[match[3]]+
+   (match[2]==='melee'?'近战':'远程')+'兵营';
+}
+function objectiveEvents(d,out){
+ const raw=Array.isArray(d.objectives)?d.objectives:[];
+ const seen=new Set();
+ function append(tick,t,kind,slotId,detail){
+  if(!Number.isInteger(tick)||!finite(t)||t<0||t>d.duration||!['roshan','aegis','barracks'].includes(kind))return;
+  const h=slot(d,slotId)?slotId:-1;
+  if(kind==='aegis'&&h<0)return;
+  const e=milestone(d,tick,t,kind,h,null);
+  const rax=kind==='barracks'&&barracksName(detail);
+  if(kind==='barracks'&&!rax)return;
+  if(rax)e.eventId+='-'+detail;
+  if(seen.has(e.eventId))return;
+  seen.add(e.eventId);
+  e.objective=true;e.actor=h;e.target=-1;
+  e.team=kind==='roshan'&&[2,3].includes(detail)?detail:null;
+  e.caption=rax?rax+'被摧毁':kind==='aegis'?(detail==='pickup'?'拿到不朽盾':'首次持有不朽盾'):
+   h>=0||e.team?'击杀肉山':'肉山被击杀';
+  out.push(e);
+ }
+ for(const row of raw){
+  if(Array.isArray(row))append(row[0],row[1],row[2],row[3],row[4]);
+ }
+ // For old exports a first inventory observation is all we can prove.
+ // Never infer Roshan's death or a second pickup from a resurrection.
+ if(!Array.isArray(d.objectives)){
+  const held=new Set();
+  for(const [tick,t,heroes] of d.frames||[]){
+   for(let h=0;h<d.heroNames.length;h++){
+    const items=heroes?.[h]?.[8];
+    if(held.has(h)||!Array.isArray(items))continue;
+    if(items.some(v=>['aegis','item_aegis'].includes(Array.isArray(v)?v[0]:v))){
+     held.add(h);
+     if(t>0)append(tick,t,'aegis',h,'held');
+    }
+   }
+  }
+ }
+}
 function events(d){
  if(eventCache.has(d))return eventCache.get(d);
  const names=d.heroNames.map(Replay.key),out=[],scores=new Set(),awards=new Map();
@@ -283,6 +327,7 @@ function events(d){
   buybacks.add(e.eventId);
  }
  inventoryEvents(d,out);
+ objectiveEvents(d,out);
  out.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
  eventCache.set(d,out);return out;
 }
@@ -294,6 +339,7 @@ function filterEvents(d,{filter='all',focus=-1,opponent=-1,windowAt=null}={}){
     (e.credit===opponent&&e.target===focus)))return false;
   if(filter==='gear'||filter==='buyback')return e[2]===filter&&(all||e.target===focus);
   if(e[2]==='gear')return false;
+  if(['roshan','aegis','barracks'].includes(filter))return e[2]===filter&&(all||e.actor===focus);
   if(filter==='tower')return e[2]==='tower'&&(all||e.actor===focus);
   if(filter==='shield')return e.aegis&&(all||e.target===focus);
   if(filter==='death')return e[2]==='death'&&!e.aegis&&(all||e.target===focus);

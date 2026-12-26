@@ -50,7 +50,7 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
       return {ok:true,json:async()=>url.endsWith('summary.json') ? extra : data};
     }
   });
-  for (const src of ['data','common','report-player','breakdown']) vm.runInContext(script(src),ctx);
+  for (const src of ['data','common','talents','equipment','report-player','breakdown']) vm.runInContext(script(src),ctx);
   const review = vm.runInContext('Review',ctx);
   if (clip) review.toggleClip(data,clip);
   if (resume) review.save(data,resume);
@@ -77,6 +77,25 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   assert.match(local.node('#sheet').innerHTML,/返回录像库/);
   assert.doesNotMatch(local.node('#sheet').innerHTML,/内置|示例|导出原始录像/);
   assert.deepEqual(local.calls,['assets/catalog.json','/import/'+d.id+'/replay.json']);
+  const roster={...d,mapBuild:'dota_v7054',playerNames:['<img src=x> & 🎯'],
+    permanentBuffs:[[['aghanims_shard',1],['ultimate_scepter_2',1],['moon_shard',1]],[],[],[],[],[],
+      [['flesh_heap',12]],[['int_stolen',21]],[['duel_damage',80],['unexpected',1]]],
+    skillUpgrades:[[100,3,6,'pudge_meat_hook',1],[120,4,6,'special_bonus_unique_pudge_1',1]]};
+  const decorated=await setup(roster,query);
+  assert.match(decorated.html(),/&lt;img src=x&gt; &amp; 🎯/);
+  decorated.click('board:0');
+  assert.doesNotMatch(decorated.html(),/<img src=x>|unexpected/);
+  for(const label of ['魔晶','已吸收神杖','已消耗银月之晶','窃取智力 +21','决斗攻击力 +80','腐肉堆积 12 层 · 力量 +36'])
+    assert.ok(decorated.html().includes(label),label);
+  decorated.click('player:0');
+  assert.match(decorated.node('#sheet').innerHTML,/永久增益/);
+  const noTalent=await setup({...roster,skillUpgrades:roster.skillUpgrades.slice(0,1)},query);
+  noTalent.click('board:0');
+  assert.match(noTalent.html(),/力量 \+24/);
+  const unverified=await setup({...roster,mapBuild:'unknown'},query);
+  unverified.click('board:0');
+  assert.match(unverified.html(),/腐肉堆积 12 层/);
+  assert.doesNotMatch(unverified.html(),/力量 \+/);
   const tagged = await setup({...d,teamTags:['Alpha','Beta & co.']},query);
   assert.match(tagged.html(),/Beta &amp; co[.]/);
   const r = await setup(d,query,{sessionStorage,clip:{title:'<img src=x>',h:2,t:41,v:'rad'},resume:{t:37,h:1,v:'dire'}});
@@ -207,6 +226,20 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
         assert.equal(p.xpm,ref.xpm);
       }
       const sheet=()=>s.node('#sheet').innerHTML;
+      s.click('board:0');
+      if(data.permanentBuffs){
+        assert.equal((s.html().match(/class="permanent"/g)||[]).length,5);
+        assert.ok(s.html().includes('决斗攻击力 +290'));
+        assert.equal(players.filter(p=>p.nickname).length,10);
+        for(const [filter,h,t] of [['roshan',2,1843.7],['aegis',4,1855.667],['barracks',7,2708.4]]){
+          s.click('filter:'+filter);
+          assert.ok(s.html().includes('共 2 条'));
+          s.click('event:0');
+          assert.equal(s.query().get('filter'),filter);
+          assert.equal(s.query().get('h'),String(h));
+          assert.equal(s.query().get('t'),String(t));
+        }
+      }else assert.ok(s.html().includes('重新解析'));
       s.click('board:3');
       assert.match(s.html(),/开雾 2/);
       s.click('sortStats');
@@ -223,6 +256,8 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
       s.click('profile:2:2');
       assert.match(sheet(),/赛前/);
       assert.match(sheet(),/属性提升/);
+      assert.match(sheet(),/\+40% 剑舞吸血/);
+      assert.doesNotMatch(sheet(),/\{s:/);
       s.click('profile:2:3');
       assert.match(sheet(),/次数取自赛后结算/);
       s.click('duel:2:5');
