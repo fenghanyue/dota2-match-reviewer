@@ -96,7 +96,11 @@ public class BattleDevice extends Instrumentation {
         report("validate "+output.length());
         // Both jobs print the bytes they actually read. Cross-check the
         // APK parser against the desktop exporter, including event order.
-        report("replay sha256 "+digest(output));
+        String actual=digest(output),expected=arguments.getString("sha256");
+        report("replay sha256 "+actual);
+        if(expected!=null&&!actual.equals(expected)){
+            throw new IOException("Desktop replay "+expected+" differs from Android replay "+actual);
+        }
         ReplayLibrary.validate(output);
         report("index");
         ReplayLibrary.Entry entry=ReplayLibrary.prepare(output,raw);

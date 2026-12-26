@@ -14,10 +14,14 @@ bt=${ANDROID_BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}
 platform=${ANDROID_PLATFORM_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}
 name=io.github.fenghanyue.dotareplay
 mkdir -p "$stage/classes" "$stage/assets" "$stage/dex"
-stored=()
+args=()
 if [[ $fixture =~ ^stored:([1-9][0-9]{0,18})$ ]]; then
-  stored=(-e stored "${BASH_REMATCH[1]}")
+  args=(-e stored "${BASH_REMATCH[1]}")
 else
+  if [[ -n ${BATTLE_EXPECTED_SHA256:-} ]]; then
+    [[ $BATTLE_EXPECTED_SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo 'Invalid BATTLE_EXPECTED_SHA256'; exit 2; }
+    args=(-e sha256 "$BATTLE_EXPECTED_SHA256")
+  fi
   cp "$fixture" "$stage/assets/fixture.dat"
 fi
 cat >"$stage/AndroidManifest.xml" <<XML
@@ -41,6 +45,6 @@ legacy=false
 if [[ "${2:-}" == --legacy ]]; then legacy=true; fi
 seconds=${BATTLE_START_SECONDS:-2476}
 [[ $seconds =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid BATTLE_START_SECONDS'; exit 2; }
-adb shell am instrument -w -e importOnly "${BATTLE_IMPORT_ONLY:-false}" -e seconds "$seconds" "${stored[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.BattleDevice" | tee "$stage/device.log"
+adb shell am instrument -w -e importOnly "${BATTLE_IMPORT_ONLY:-false}" -e seconds "$seconds" "${args[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.BattleDevice" | tee "$stage/device.log"
 adb logcat -d -s ReplayTest:I | tail -30
 grep -q 'result=PASS' "$stage/device.log"

@@ -83,9 +83,9 @@ for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
   CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json"
-  if [[ $mode == webview ]]; then
-    REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/$id.new.json"
-  fi
+  # Compare the APK's native output to the desktop export before indexing.
+  # A valid replay can still be missing effects if callbacks run out of order.
+  REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/$id.new.json"
 done
 test -s "$work/9165034472.json"
 kill -0 "$emulator_pid"
@@ -100,7 +100,7 @@ adb shell dumpsys webviewupdate | sed -n '1,10p'
 adb logcat -T 1 -s ReplayTest:I AndroidRuntime:E libc:F &
 log_pid=$!
 exercise() {
-  local variant=$1 demo id input build
+  local variant=$1 demo id input build desktop digest
   local options=()
   if [[ $variant == old ]]; then options=(--legacy); fi
   adb install --no-incremental --no-streaming -r "$work/$variant.apk"
@@ -125,12 +125,12 @@ exercise() {
       echo "Old JSON exceeds Android's 64 MiB import limit"
       continue
     fi
+    desktop="$work/$id.new.json"
+    if [[ $variant == old ]]; then desktop="$work/$id.json"; fi
     input=$demo
-    if [[ $mode == webview ]]; then
-      input="$work/$id.new.json"
-      if [[ $variant == old ]]; then input="$work/$id.json"; fi
-    fi
-    bash android/test/run-battle-device.sh "$input" "${options[@]}"
+    if [[ $mode == webview ]]; then input=$desktop; fi
+    digest=$(sha256sum < "$desktop")
+    BATTLE_EXPECTED_SHA256=${digest%% *} bash android/test/run-battle-device.sh "$input" "${options[@]}"
   done
 }
 if [[ $mode == import ]]; then export BATTLE_IMPORT_ONLY=true; fi
