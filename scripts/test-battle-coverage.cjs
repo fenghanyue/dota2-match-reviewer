@@ -27,7 +27,8 @@ const diagnostics=report('unassigned'),groups=report('groups'),blind=report('bli
 assert.equal([...manifest.values()].filter(r=>r.group==='targeted').length,30);
 assert.equal([...manifest.values()].filter(r=>r.group==='validation').length,5);
 assert.equal(manifest.get('9168899849').group,'validation');
-assert.equal(manifest.size,111);
+assert.equal([...manifest.values()].filter(r=>r.group==='terminal').length,5);
+assert.equal(manifest.size,121);
 assert.equal(ids.size,manifest.size);
 assert.equal(vision.size,ids.size);
 assert.equal(new Set([...manifest.values()].map(r=>r.sha256)).size,manifest.size);
@@ -62,7 +63,23 @@ for(const g of groups){
 }
 const reference=by(groups,'分组').get('reference'),independent=by(groups,'分组').get('blind');
 assert.deepEqual(['局数','英雄数','技能日志','物品日志','伤害日志'].map(k=>+reference[k]),[19,115,34926,22398,188109]);
-assert.equal(+independent.局数,5);
+assert.equal(+independent.局数,10);
+// Retain the first measurements before the late end-of-game log fix.
+// The five rechecked fixtures are excluded from the final holdout.
+const second=read(path.join(dir,'../round-2.tsv'));
+assert.equal(second.length,5);
+assert.equal(sum(second,'已配对'),22455);
+assert.equal(sum(second,'未配对'),1);
+for(const prev of second){
+ const current=ids.get(prev.比赛);
+ assert.equal(current.分组,'terminal');
+ for(const col of ['构建','基础帧','技能日志','物品日志','伤害日志'])assert.equal(prev[col],current[col]);
+ if(prev.比赛==='9166828402'){
+  assert.equal(+prev.未配对,1);
+  assert.equal(+current.未配对,0);
+  assert.equal(+current.已配对,+prev.已配对+1);
+ }
+}
 function compare(rows,group){
  assert.equal(sum(rows,'阵容日志'),+group.技能日志 + +group.物品日志);
  for(const [field,metric] of [['已配对','配对'],['未配对日志','未配对'],['额外选中主体','额外'],['总段','飞行段'],
