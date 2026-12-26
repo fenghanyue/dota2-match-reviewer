@@ -100,7 +100,7 @@ public class BattleDevice extends Instrumentation {
         long limit=SystemClock.elapsedRealtime()+240000;
         while(!"true".equals(js("location.pathname==='/library.html'&&document.readyState==='complete'"))){
             if(SystemClock.elapsedRealtime()>limit)throw new IOException("library startup timeout");
-            SystemClock.sleep(500);
+            SystemClock.sleep(100);
         }
         report("library ready");
         long load=SystemClock.elapsedRealtime();
@@ -108,7 +108,7 @@ public class BattleDevice extends Instrumentation {
         long deadline=load+1200000;
         while(!"true".equals(js("!!document.querySelector('#roster button')"))){
             if(SystemClock.elapsedRealtime()>deadline)throw new IOException("load failure "+js("document.querySelector('#card')?.textContent"));
-            SystemClock.sleep(500);
+            SystemClock.sleep(100);
         }
         report("ready in "+(SystemClock.elapsedRealtime()-load)+"ms "+
             js("[innerWidth,innerHeight,devicePixelRatio,document.querySelectorAll('#roster button').length]"));
@@ -128,7 +128,31 @@ public class BattleDevice extends Instrumentation {
                 "return 'PASS '+all+' seek(ms)='+drag+' frame(ms)='+frame})()");
         report(result);
         if(!result.startsWith("\"PASS"))throw new IOException(result);
+        checkPlayback(window);
         runOnMainSync(activity::finish);
+    }
+    // Count updates of the real play loop separately from fixed 30 Hz steps.
+    // Only time player work plus layout within each update, excluding waits.
+    private void checkPlayback(double window)throws Exception{
+        String started=js("(()=>{stop();seek(Math.max(0,Math.min("+window+",endTime()-6)));"+
+                "const draw=seek,start=seekTime,cost=[];window.testRun=null;"+
+                "seek=(...args)=>{const t=performance.now();draw(...args);void document.body.offsetWidth;"+
+                "cost.push(performance.now()-t)};play();"+
+                "setTimeout(()=>{stop();seek=draw;cost.sort((a,b)=>a-b);"+
+                "const q=p=>cost[Math.floor((cost.length-1)*p)]?.toFixed(2);"+
+                "window.testRun=cost.length&&seekTime>start?"+
+                "'PASS updates='+cost.length+' median(ms)='+q(.5)+' p95(ms)='+q(.95):'FAIL playback';"+
+                "},6000);return true})()");
+        if(!"true".equals(started))throw new IOException("Could not start playback");
+        long deadline=SystemClock.elapsedRealtime()+120000;
+        SystemClock.sleep(6000);
+        String result;
+        while("null".equals(result=js("window.testRun"))){
+            if(SystemClock.elapsedRealtime()>deadline)throw new IOException("Playback timeout");
+            SystemClock.sleep(100);
+        }
+        report(result);
+        if(!result.startsWith("\"PASS"))throw new IOException(result);
     }
     @Override public void onStart(){
         Bundle results=new Bundle();

@@ -2,6 +2,8 @@
 # Manual branch verification on a disposable Linux runner. Neither the release
 # key nor a production package is used. Keep all test fixtures on the runner.
 set -euo pipefail
+mode=${1:?Expected webview or import}
+[[ $mode == webview || $mode == import ]] || exit 2
 : "${RUNNER_TEMP:?}" "${ANDROID_HOME:?}" "${BASELINE_COMMIT:?}"
 export JAVA_HOME="${JAVA_HOME_21_X64:?}"
 tools=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
@@ -12,8 +14,12 @@ export ANDROID_AVD_HOME="$work/avds" ANDROID_SERIAL=emulator-5562
 export CLARITY_DEPS_DIR="$work/deps"
 mkdir -p "$ANDROID_AVD_HOME" "$work/dem" "$work/old"
 cleanup() {
+  if (( $? != 0 )); then
+    tail -50 "$work/emulator.log" 2>/dev/null || true
+  fi
+  if [[ -n ${log_pid:-} ]]; then kill "$log_pid" 2>/dev/null || true; fi
   if [[ -n ${emulator_pid:-} ]]; then
-    adb emu kill || true
+    timeout 20 adb emu kill || kill "$emulator_pid" 2>/dev/null || true
     wait "$emulator_pid" || true
   fi
   rm -rf "$work"
@@ -27,12 +33,12 @@ hw.lcd.width=590
 hw.lcd.height=1278
 hw.lcd.density=240
 hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader_indirect
+hw.gpu.mode=swiftshader
 vm.heapSize=512
 CONF
 adb start-server
 emulator -avd replay -port 5562 -accel on -no-audio -no-window -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
+  -feature -Vulkan -gpu swiftshader -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
 emulator_pid=$!
 
 curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$work/seed.apk"
@@ -66,6 +72,9 @@ for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
   CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json"
+  if [[ $mode == webview ]]; then
+    REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/$id.new.json"
+  fi
 done
 test -s "$work/9165034472.json"
 if ! timeout 240 adb wait-for-device; then tail -60 "$work/emulator.log"; exit 1; fi
@@ -75,9 +84,13 @@ for ((i=0; i<120; ++i)); do
 done
 [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]
 adb shell dumpsys webviewupdate | sed -n '1,10p'
+adb logcat -T 1 -s ReplayTest:I AndroidRuntime:E libc:F &
+log_pid=$!
 exercise() {
-  local variant=$1 demo id
-  adb install -r "$work/$variant.apk"
+  local variant=$1 demo id input
+  local options=()
+  if [[ $variant == old ]]; then options=(--legacy); fi
+  adb install --no-incremental --no-streaming -r "$work/$variant.apk"
   for demo in "$work/dem/"*.dem.bz2; do
     id=$(basename "$demo"); id=${id%%_*}
     case "$id" in
@@ -85,16 +98,17 @@ exercise() {
       9168079939) export BATTLE_START_SECONDS=1972.1 ;;
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
     esac
-    echo "Testing $variant $id"
+    echo "Testing $mode $variant $id"
     if [[ $variant == old && $(stat -c %s "$work/$id.json") -gt 67108864 ]]; then
       echo "Old JSON exceeds Android's 64 MiB import limit"
       continue
     fi
-    if [[ $variant == old ]]; then
-      bash android/test/run-battle-device.sh "$work/$id.json" --legacy
-    else
-      bash android/test/run-battle-device.sh "$demo"
+    input=$demo
+    if [[ $mode == webview ]]; then
+      input="$work/$id.new.json"
+      if [[ $variant == old ]]; then input="$work/$id.json"; fi
     fi
+    bash android/test/run-battle-device.sh "$input" "${options[@]}"
   done
 }
 exercise old

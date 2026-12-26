@@ -25,7 +25,11 @@ jobs:
     # Manual checks on a test branch use an ephemeral signing key.
     if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !inputs.publish
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [webview, import]
     permissions:
       contents: read
     steps:
@@ -39,7 +43,7 @@ jobs:
             sudo chgrp "$(id -g)" /dev/kvm
             sudo chmod g+rw /dev/kvm
           fi
-          bash android/ci/test_webview.sh
+          bash android/ci/test_webview.sh "${{ matrix.mode }}"
 
   build:
     if: github.ref == 'refs/heads/main'
