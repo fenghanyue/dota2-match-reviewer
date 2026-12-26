@@ -38,13 +38,13 @@ cat >> "$ANDROID_AVD_HOME/replay.avd/config.ini" <<'CONF'
 hw.lcd.width=590
 hw.lcd.height=1278
 hw.lcd.density=240
-hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader_indirect
+hw.gpu.enabled=no
+hw.gpu.mode=off
 vm.heapSize=512
 CONF
 adb start-server
 emulator -avd replay -port 5562 -accel on -no-audio -no-window -no-boot-anim -no-snapshot \
-  -feature -Vulkan -gpu swiftshader_indirect -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
+  -feature -Vulkan -gpu off -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
 emulator_pid=$!
 
 curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$work/seed.apk"
@@ -89,6 +89,9 @@ for ((i=0; i<120; ++i)); do
   sleep 2
 done
 [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]
+# Use guest rendering to avoid host SwiftShader crashes during canvas
+# compositing. Record the effective renderer rather than assuming one.
+adb shell dumpsys SurfaceFlinger | sed -n '/GLES:/p'
 adb shell dumpsys webviewupdate | sed -n '1,10p'
 adb logcat -T 1 -s ReplayTest:I AndroidRuntime:E libc:F &
 log_pid=$!
