@@ -38,13 +38,18 @@ cat >> "$ANDROID_AVD_HOME/replay.avd/config.ini" <<'CONF'
 hw.lcd.width=590
 hw.lcd.height=1278
 hw.lcd.density=240
-hw.gpu.enabled=no
-hw.gpu.mode=off
+hw.gpu.enabled=yes
+hw.gpu.mode=host
 vm.heapSize=512
 CONF
 adb start-server
-emulator -avd replay -port 5562 -accel on -no-audio -no-window -no-boot-anim -no-snapshot \
-  -feature -Vulkan -gpu off -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
+# A virtual display and Mesa keep the software OpenGL driver identical
+# between installs. Headless mode silently falls back to host SwiftShader.
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+command -v xvfb-run
+xvfb-run -a -s '-screen 0 1280x1600x24' emulator -avd replay -port 5562 -accel on \
+  -no-audio -no-boot-anim -no-snapshot -feature -Vulkan -gpu host -memory 3072 -cores 2 \
+  -no-metrics >"$work/emulator.log" 2>&1 &
 emulator_pid=$!
 
 curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$work/seed.apk"
@@ -83,14 +88,13 @@ for demo in "$work/dem/"*.dem.bz2; do
   fi
 done
 test -s "$work/9165034472.json"
-if ! timeout 240 adb wait-for-device; then tail -60 "$work/emulator.log"; exit 1; fi
+kill -0 "$emulator_pid"
+timeout 240 adb wait-for-device
 for ((i=0; i<120; ++i)); do
   if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
   sleep 2
 done
 [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]
-# Use guest rendering to avoid host SwiftShader crashes during canvas
-# compositing. Record the effective renderer rather than assuming one.
 adb shell dumpsys SurfaceFlinger | sed -n '/GLES:/p'
 adb shell dumpsys webviewupdate | sed -n '1,10p'
 adb logcat -T 1 -s ReplayTest:I AndroidRuntime:E libc:F &
@@ -129,5 +133,12 @@ exercise() {
     bash android/test/run-battle-device.sh "$input" "${options[@]}"
   done
 }
+if [[ $mode == import ]]; then export BATTLE_IMPORT_ONLY=true; fi
 exercise old
 exercise new
+if [[ $mode == import ]]; then
+  # Confirm cold-start playback of the locally parsed match even after
+  # subsequent imports have replaced the active library selection.
+  echo 'Opening the original match again after import'
+  BATTLE_IMPORT_ONLY=false BATTLE_START_SECONDS=2476 bash android/test/run-battle-device.sh stored:9165034472
+fi

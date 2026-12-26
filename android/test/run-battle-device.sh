@@ -41,6 +41,6 @@ legacy=false
 if [[ "${2:-}" == --legacy ]]; then legacy=true; fi
 seconds=${BATTLE_START_SECONDS:-2476}
 [[ $seconds =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid BATTLE_START_SECONDS'; exit 2; }
-adb shell am instrument -w -e seconds "$seconds" "${stored[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.BattleDevice" | tee "$stage/device.log"
+adb shell am instrument -w -e importOnly "${BATTLE_IMPORT_ONLY:-false}" -e seconds "$seconds" "${stored[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.BattleDevice" | tee "$stage/device.log"
 adb logcat -d -s ReplayTest:I | tail -30
 grep -q 'result=PASS' "$stage/device.log"

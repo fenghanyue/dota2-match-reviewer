@@ -59,7 +59,9 @@ public class BattleDevice extends Instrumentation {
         String id=arguments.getString("stored");
         if(id==null||id.isEmpty())id=installFixture(app,library,legacy);
         else if(!ReplayLibrary.validId(id)||!library.contains(id))throw new IOException("Unknown test fixture");
-        exerciseWebView(app,id,legacy);
+        // The import job can verify all three files before restarting the
+        // app. The next instrumentation process opens the persisted entry.
+        if(!"true".equals(arguments.getString("importOnly")))exerciseWebView(app,id,legacy);
     }
     private String installFixture(Context app,ReplayLibrary library,boolean legacy)throws Exception{
         File dir=app.getCacheDir(),payload=new File(dir,"fixture.dat"),output=new File(dir,"fixture.json");
