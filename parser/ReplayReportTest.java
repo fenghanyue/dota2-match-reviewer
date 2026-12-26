@@ -8,7 +8,12 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
-  public static void main(String[] args) {
+  public static void main(String[] args) throws NoSuchMethodException {
+    // Listener ties previously made identical DEMs lose areas on Android.
+    var tick=ReplayExport.class.getMethod("tick",skadistats.clarity.processor.runner.Context.class,boolean.class);
+    var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
+    assert order!=null && order.value()>0;
+
     // A late packet can correct the game clock backwards by several ticks.
     // Keep the earlier positions, permit simultaneous waves and replace the
     // future tail. The separate life clock uses pairs instead of quadruples.

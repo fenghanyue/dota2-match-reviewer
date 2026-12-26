@@ -12,6 +12,9 @@ import android.view.ViewGroup;
 import android.webkit.WebView;
 import java.io.*;
 import java.lang.reflect.Proxy;
+import java.math.BigInteger;
+import java.security.MessageDigest;
+import java.util.Locale;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -63,6 +66,15 @@ public class BattleDevice extends Instrumentation {
         // app. The next instrumentation process opens the persisted entry.
         if(!"true".equals(arguments.getString("importOnly")))exerciseWebView(app,id,legacy);
     }
+    private static String digest(File output)throws Exception{
+        MessageDigest sha=MessageDigest.getInstance("SHA-256");
+        try(InputStream in=new FileInputStream(output)){
+            byte[] buffer=new byte[65536];
+            int n;
+            while((n=in.read(buffer))!=-1)sha.update(buffer,0,n);
+        }
+        return String.format(Locale.ROOT,"%064x",new BigInteger(1,sha.digest()));
+    }
     private String installFixture(Context app,ReplayLibrary library,boolean legacy)throws Exception{
         File dir=app.getCacheDir(),payload=new File(dir,"fixture.dat"),output=new File(dir,"fixture.json");
         boolean raw="true".equals(arguments.getString("raw"));
@@ -82,6 +94,9 @@ public class BattleDevice extends Instrumentation {
             try{parse(payload,output);}finally{payload.delete();}
         }
         report("validate "+output.length());
+        // Both jobs print the bytes they actually read. Cross-check the
+        // APK parser against the desktop exporter, including event order.
+        report("replay sha256 "+digest(output));
         ReplayLibrary.validate(output);
         report("index");
         ReplayLibrary.Entry entry=ReplayLibrary.prepare(output,raw);

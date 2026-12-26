@@ -6,6 +6,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 import skadistats.clarity.Clarity;
 import skadistats.clarity.event.Insert;
+import skadistats.clarity.event.Order;
 import skadistats.clarity.io.Util;
 import skadistats.clarity.model.*;
 import skadistats.clarity.processor.entities.*;
@@ -504,6 +505,10 @@ public class ReplayExport {
   objectives.add(event);
  }
  @UsesStringTable("ModifierNames")
+ // Clarity 5.1 flushes combat entries at OnTickEnd order 0. Tied
+ // listeners can run in opposite orders on ART and the desktop JVM.
+ // Bind casts, modifiers and newly created effects in the same packet.
+ @Order(1)
  @OnTickEnd public void tick(Context ctx,boolean synthetic)throws IOException{
   int t=ctx.getTick();
   if(t>500000)throw new SizeLimit();
