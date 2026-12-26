@@ -26,19 +26,25 @@ cleanup() {
 }
 trap cleanup EXIT
 image='system-images;android-34;default;x86_64'
-sdkmanager 'emulator' 'platforms;android-35' 'build-tools;35.0.0' "$image"
+sdkmanager 'platforms;android-35' 'build-tools;35.0.0' "$image"
+# Pin Android Emulator 36.2.12 from developer.android.com/studio/emulator_archive.
+# 37.3.10 intermittently crashes the host process during software rendering.
+curl -fsSL --retry 3 https://dl.google.com/android/repository/emulator-linux_x64-14214601.zip -o "$work/emulator.zip"
+echo "55e7ce272dd27413855c81b4629c107a1553d07a2f77fa55a6049fdca22f4221  $work/emulator.zip" | sha256sum -c -
+unzip -q "$work/emulator.zip" -d "$work"
+export PATH="$work/emulator:$PATH"
 echo no | avdmanager create avd --name replay --package "$image"
 cat >> "$ANDROID_AVD_HOME/replay.avd/config.ini" <<'CONF'
 hw.lcd.width=590
 hw.lcd.height=1278
 hw.lcd.density=240
 hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader
+hw.gpu.mode=swiftshader_indirect
 vm.heapSize=512
 CONF
 adb start-server
 emulator -avd replay -port 5562 -accel on -no-audio -no-window -no-boot-anim -no-snapshot \
-  -feature -Vulkan -gpu swiftshader -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
+  -feature -Vulkan -gpu swiftshader_indirect -memory 3072 -cores 2 -no-metrics >"$work/emulator.log" 2>&1 &
 emulator_pid=$!
 
 curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.0/Dota2-Replay-v0.1.0.apk" -o "$work/seed.apk"
@@ -87,7 +93,7 @@ adb shell dumpsys webviewupdate | sed -n '1,10p'
 adb logcat -T 1 -s ReplayTest:I AndroidRuntime:E libc:F &
 log_pid=$!
 exercise() {
-  local variant=$1 demo id input
+  local variant=$1 demo id input build
   local options=()
   if [[ $variant == old ]]; then options=(--legacy); fi
   adb install --no-incremental --no-streaming -r "$work/$variant.apk"
@@ -99,6 +105,15 @@ exercise() {
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
     esac
     echo "Testing $mode $variant $id"
+    if [[ $mode == import && $variant == old ]]; then
+      # v0.6.6's native importer supports 7053 and 7054 only. Keep the
+      # desktop JSON comparison for the other builds in the WebView job.
+      build=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mapBuild"])' "$work/$id.json")
+      if [[ $build != dota_v7053 && $build != dota_v7054 ]]; then
+        echo "v0.6.6 raw import unsupported for $build"
+        continue
+      fi
+    fi
     if [[ $variant == old && $(stat -c %s "$work/$id.json") -gt 67108864 ]]; then
       echo "Old JSON exceeds Android's 64 MiB import limit"
       continue
