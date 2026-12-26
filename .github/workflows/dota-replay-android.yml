@@ -43,6 +43,10 @@ jobs:
             sudo chgrp "$(id -g)" /dev/kvm
             sudo chmod g+rw /dev/kvm
           fi
+          # The emulator window runs under Xvfb with software OpenGL.
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends libpulse0 libxcb-cursor0 \
+            libxkbcommon-x11-0 libxkbfile1 libnss3 libgl1-mesa-dri libasound2t64
           bash android/ci/test_webview.sh "${{ matrix.mode }}"
 
   build:
