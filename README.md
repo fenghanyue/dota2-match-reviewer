@@ -1,56 +1,169 @@
 # Dota 2 录像复盘器
 
-竖屏安卓离线工具。打开录像看十人局势，切换天辉、夜魇和全图视角判断这波该不该打。也可直接查看战报，选中一次击杀回看动手前十秒。原选人推荐项目保留在 Git 历史中。
+在安卓手机上竖屏复盘 Dota 2 比赛，导入一次就能离线回看。点战报里的一次阵亡，录像会跳到十秒前。切换天辉、夜魇和全图视角看双方站位，再对照技能冷却、控制和伤害记录，弄清楚这波团是怎么打起来的。
 
-## 录像库与复盘
+**[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
-首次打开或删除最后一场录像后，首页显示「添加你的第一场录像」。Android 14 及以上可在 Dota 2 个人资料的近期战绩里打开比赛详情，找到比赛 ID，输入后下载并自动解析。已有录像文件也可以直接导入。Android 8–13 请优先导入电脑解析好的复盘 JSON，下载的原始录像可保存到手机，再用电脑解析。
+<p align="center">
+  <a href="docs/images/roster.jpg"><img src="docs/images/roster.jpg" width="32%" alt="30:47，地图下方同时显示十名英雄的血量、魔法和装备"></a>
+  <a href="docs/images/focus.jpg"><img src="docs/images/focus.jpg" width="32%" alt="点选主宰，放大地图并查看技能、装备和控制状态"></a>
+  <a href="docs/images/recap.jpg"><img src="docs/images/recap.jpg" width="32%" alt="30:49 主宰阵亡，按伤害来源展开前十秒的战斗记录"></a>
+  <br>
+  <em>从左到右依次为十人局势、主宰的技能与状态、阵亡前十秒的伤害明细。点击图片可放大。</em>
+</p>
 
-首次导入会打开暂停在 00:00 的录像。[本地录像库](docs/replay-library.md)每场都有录像和战报两个入口，点卡片主体回到上次使用的页面。顶部可随时切换，录像保留播放时间和视角，战报保留阅读位置。按英雄名、常用别名、比赛 ID 或战队标签查找。列表上方可直接切换「全部」「我的比赛」「赛事录像」，右侧可调整排序。
+图中是 v0.6.6 的复盘界面，比赛 `9165034472` 使用旧版解析器导出的数据。旧数据缺少大招、神杖和魔晶随时间变化的记录，图中相应位置显示「?」。用当前版本重新解析原始录像可以补齐。
 
-录像默认显示天辉和夜魇各五人。点地图头像或英雄行查看技能、物品冷却、背包、中立装备和状态，点地图空白处或「全局局势」返回。大招绿灯表示就绪或已学被动，暗蓝灯表示就绪但魔法不足，灭灯表示冷却中或未学习。血蓝条右侧上方是神杖，下方是魔晶。祈求者的两项升级分别标明冰、雷或火。
+## 导入录像
 
-阵营视角下，敌人离开视野后显示最后一次露头的时间、等级、装备和神杖、魔晶状态。再次看见才更新。敌方大招和物品冷却只在全图可见。问号表示当前视角受限或缺少记录。旧录像可从比赛卡片的「…」重新解析，补齐按时间变化的状态。
+安装包支持 **Android 8.0 及以上**，首次打开时录像库为空。地图和图标随应用安装，导入后可以离线看录像和战报。
 
-在「设置」里输入 Steam ID 或 Dota 2 好友 ID，多个账号用逗号分隔。本机只在唯一匹配时标出自己的英雄。点卡片「… → 我玩的英雄」可为旧录像手动指定，清除标记后恢复按账号识别。重新解析原始文件可补齐缺失的账号、战队标签和赛事编号。切换复盘视角不会改动身份。
+| 手头有什么 | 在手机上怎么做 |
+| --- | --- |
+| 比赛 ID 或官方录像直链 | Android 14 及以上选「通过比赛 ID 下载」，下载后自动解析。比赛 ID 可以在 Dota 2 客户端的「个人资料 → 近期战绩 → 比赛详情」里找到。 |
+| 本地录像文件 | Android 14 及以上选「导入原始录像」，支持 `.dem`、`.dem.bz2` 和 `.zst`。 |
+| 本项目导出的 JSON | 所有支持的安卓版本都可以选「导入复盘数据」。Android 8–13 用户可以先「下载并保存原始录像」，在电脑上解析后再导入。 |
 
-战报分为总览、计分板、图表、明细和事件。点英雄查看出装、加点和与对手的交手记录。「图表 → 装备」和「计分板 → 加点」按比赛时间对齐十人，每屏约 14 分钟，每 3 分钟一格。左右滑动查看，点叠放的图标可展开相邻记录。装备区分购买或合成时间和首次进入主栏时间。加点页的黄加号表示属性点，点天赋查看两侧效果和实际选择时间。后补的另一侧单独标记。
+<details>
+<summary>在电脑上解析录像，以及文件大小和地图版本限制</summary>
 
-个人经济和等级图默认展示全场英雄，拖动时间线可以看当时的排名，点「看这波」进入复盘。「明细」支持按对手和时段查看伤害，点阵亡记录可看阵亡前十秒的受伤和控制，再跳回录像。筛选英雄的阵亡或击杀后点进复盘，前后切换保留筛选条件。播放页可放大 30 秒时间段、查看附近事件。点收藏图标为当前时刻命名，回到「收藏片段」即可跳回相同时间与视角。删除库内录像同时清除这局的收藏与进度。
+准备 JDK 21 或更高版本、`curl`、`shasum`，以及录像所需的 `zstd` 或 `bzip2`。在仓库根目录运行下面的命令，首次运行会下载并校验依赖。将生成的 `replay.json` 传到手机即可导入。
 
-## 基础功能
+```sh
+bash parser/export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
+```
 
-- 地图和图标随应用离线安装。已导入的录像和战报保存在本机，断网后仍可复盘。
-- 战报可对比团队净资产、经验以及个人净资产、等级和出装。计分板分为装备、经济、战斗、辅助、加点和天赋。总览和装备页显示玩家昵称，装备页和个人概况列出永久增益与成长。
-- 复盘支持时间轴、已导出状态逐帧、倍速、塔状态和阵营视角。视野之外显示最后可见时的装备、等级和时间。
-- 增益／减益用图标展示；点开看状态与实际施加者。能确认技能才显示来源技能；能确认结束才给精确倒计时。
-- 这是 2D 数据复盘。阵营模式按录像的单位可见性过滤，不计算地图迷雾覆盖或单个玩家的镜头。
-- 支持按比赛 ID 或官方录像直链下载原始录像，也可导入[桌面解析器](parser/README.md)导出的复盘 JSON。Android 14 及以上支持本机解析 DEM、bzip2 或 Zstandard 压缩录像，目前验证了 Source 2 地图构建 `dota_v7053` 和 `dota_v7054`。下载或导入的原始录像及解压后的文件均限 512 MiB，复盘 JSON 限 64 MiB。
+解析器根据文件头识别压缩格式。手机端的原始文件和解压后的录像各限 512 MiB，复盘 JSON 限 64 MiB。当前已验证的 Source 2 地图构建为 `dota_v7053` 和 `dota_v7054`。详见[桌面解析器说明](parser/README.md)。
 
-## 构建
+</details>
 
-1. 运行 `python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip` 准备离线图标与 7.42 地图。详见[离线图标目录](docs/offline-icon-catalog.md)。
-2. 按[安卓构建说明](android/README.md)设置 Android SDK Platform 35、Build Tools 35 和签名，再执行 `bash android/build-apk.sh web dist/Dota2-Replay.apk`。构建无需提供比赛录像。
-3. 运行 `python3 scripts/verify-assets.py --apk dist/Dota2-Replay.apk` 校验安装包内的网页和离线资源，检查是否混入录像数据。
+首次导入后，录像暂停在 `00:00`。想看某一波团，直接切到顶部的「战报」找事件。下次打开录像库，点比赛卡片可回到上次看的页面。
 
-## 回归测试
+## 复盘一波肉山团
 
-样例局 `9165034472` 仅供测试。用[桌面解析器](parser/README.md)生成 `data/replay.json` 后，运行 `python3 parser/verify-sample.py data/replay.json` 和 `node scripts/test-review.cjs data/replay.json` 核对数据、事件与计分板。运行 `node scripts/test-library-ui.cjs`、`node scripts/test-report.cjs`、`node scripts/test-breakdown.cjs data/replay.json`、`node scripts/test-replay-controls.cjs data/replay.json` 检查各页交互。准备图标和 Chrome 后可用 `node scripts/test-mobile-layout.cjs data/replay.json` 检查竖屏布局。
+**天辉打掉了肉山，为什么几秒后主宰（剑圣）就死了？** 在这场比赛的「战报 → 事件」里，把「全部英雄」切到主宰，筛选「阵亡」。在 9 条记录里找到第 6 条 `30:49`，点「分析」，再点「从 30:39 回看」。
 
-运行 `node scripts/test-gear-row.cjs data/replay.json`、`node scripts/test-equipment.cjs data/replay.json`、`node scripts/test-skill-board.cjs data/replay.json` 和 `node scripts/test-talents.cjs data/replay.json` 检查出装、技能、属性点与天赋选择。[7.42 天赋表生成脚本](scripts/build-talents.py)按固定摘要核对 Valve 的中文英雄数据，应用离线读取内置天赋表。
+### 虚空假面什么时候露头？
 
-复盘 JSON 可能包含玩家昵称和 Steam ID。原始录像、派生全量数据和签名密钥都不放进 Git。签名密钥需要沿用，才能覆盖更新。
+点时间轴下方的「±15 秒」，把进度拖到主宰击杀肉山的 **30:43.7**。点地图左上角切到「天辉视角」，再点地图右下角的放大镜。天辉五人聚在一起，视野里没有夜魇英雄。保持暂停，切到「全图」再放大一次，就能看到右侧的虚空假面、狙击手和暗影恶魔。
+
+<p align="center">
+  <a href="docs/images/map-rad.jpg"><img src="docs/images/map-rad.jpg" width="48%" alt="30:43.7 天辉视角，肉山附近只能看到聚在一起的五名队友"></a>
+  <a href="docs/images/map-all.jpg"><img src="docs/images/map-all.jpg" width="48%" alt="同一时刻的全图视角，虚空假面、狙击手和暗影恶魔在天辉右侧"></a>
+  <br>
+  <em>同一时刻、同一片地图。左图为天辉视角，右图为全图视角。</em>
+</p>
+
+从虚空假面再次露头，到他用时间结界罩住天辉五个人，只隔了 **2 秒**。录像在 `30:43.867` 记录到虚空重新进入天辉视野，战斗日志在 `30:45.867` 记录到五人同时受控。切回天辉视角，用 0.25 倍速慢放，或逐帧查看录像导出的状态。
+
+阵营视角按录像记录的单位可见性显示英雄。敌人消失后，列表保留他最后一次露头的时间、等级和装备。想看敌方大招和物品冷却，切回全图。这里展示的是二维地图上的阵营视野，无法还原单个玩家的镜头或战争迷雾的边界。
+
+### 谁对主宰造成的伤害最多？
+
+`30:47.5` 时主宰还有 1,323 / 1,840 点生命值，`30:49` 虚空假面完成击杀。翻开阵亡分析，主宰在最后十秒内一共承受 **2,625 点伤害**。其中宙斯打了 **1,375 点（52.4%）**，虚空假面打了 913 点，肉山和狙击手分别打了 233 点和 104 点。
+
+在「承受伤害」里点宙斯，可以展开各个技能的伤害。往下看「伤害、控制与减益」，点 `30:44.1` 雷击旁的「看这波」，就能回到雷击命中的那一刻。想连看主宰的几次阵亡，点「从 30:39 回看」，再用 `6/9` 两侧的箭头切换。
+
+### 主宰阵亡后，谁的经济排第一？
+
+在「战报 → 图表 → 个人经济」里拖动时间线。左图 `30:47`，主宰的净资产比狙击手（火枪）高 792。右图 `30:55`，龙骑士拿到不朽之守护，狙击手已经反超主宰 551。点排名里的英雄可以高亮他的曲线，点「看这波」就能跟着他回看。
+
+<p align="center">
+  <a href="docs/images/economy.jpg"><img src="docs/images/economy.jpg" width="39%" alt="30:47 主宰净资产 17,841，狙击手 17,049，主宰领先 792"></a>
+  <a href="docs/images/overtake.jpg"><img src="docs/images/overtake.jpg" width="39%" alt="30:55 狙击手净资产 18,079，主宰 17,528，狙击手领先 551"></a>
+  <br>
+  <em>左图为主宰阵亡前，右图为龙骑士拿盾时。两张图都选中了主宰。</em>
+</p>
+
+## 对比出装和加点
+
+**龙骑士 13:17 买了跳刀，什么时候才进主栏？** 在「战报 → 图表 → 装备」中点龙骑士的闪烁匕首。出装记录显示，直到 `14:20` 跳刀才第一次进入主栏，距购买约 63 秒。两个时间旁边都有「看这波」，可以分别回看当时的站位和装备栏。
+
+<p align="center">
+  <a href="docs/images/blink-sheet.jpg"><img src="docs/images/blink-sheet.jpg" width="46%" alt="龙骑士的闪烁匕首，13:17 购买，14:20 首次进入主栏"></a>
+</p>
+
+想对比双方的出装和加点节奏，可以左右滑动下面两条时间线。每屏约 14 分钟，每格 3 分钟。点叠放的图标展开相邻记录。加点页的黄色加号代表属性点，点天赋可以对照两侧效果和实际选择时间。
+
+<p align="center">
+  <a href="docs/images/items.jpg"><img src="docs/images/items.jpg" width="39%" alt="图表里的十人装备时间线，按购买或合成时间排列"></a>
+  <a href="docs/images/abilities.jpg"><img src="docs/images/abilities.jpg" width="39%" alt="计分板里的十人加点时间线，展示技能等级、天赋和属性点"></a>
+  <br>
+  <em>左图为「图表 → 装备」，右图为「计分板 → 加点」。</em>
+</p>
+
+## 常用操作
+
+| 想看什么 | 操作 |
+| --- | --- |
+| 某个英雄当时能用什么技能 | 在录像里点地图头像或英雄行，查看技能、主栏、背包、中立装备和状态。点状态看施加者和已知的剩余时间，点地图空白处回到十人局势。 |
+| 大招是否可用 | 绿灯表示就绪或已学被动，暗蓝表示就绪但魔法不足，灭灯表示未学或冷却中。血蓝条右侧上方是神杖，下方是魔晶。 |
+| 谁插了眼，谁排了眼 | 打开「战报 → 计分板 → 辅助」，对比十人的辅助支出、插眼和排眼数。点英雄查看个人数据和交手记录。 |
+| 某一段时间里谁打了谁 | 在「战报 → 明细」选择英雄和时段，切换「造成伤害」或「承受伤害」，再选对手查看单次攻击、技能和物品伤害。 |
+| 何时推塔、破路、拿盾或买活 | 在「战报 → 事件」按类型筛选。播放时点右下角「事件」，查看当前时刻附近的记录。 |
+| 下次接着看这波团 | 点录像右上角的收藏图标并命名。在「收藏片段」打开它，会恢复当时的时间和视角。 |
+
+<details>
+<summary>在录像库查找比赛、标记自己的英雄和更新旧数据</summary>
+
+按英雄名、常用别名、比赛 ID 或战队标签搜索，或切换「我的比赛」「赛事录像」。在「设置」里输入 Steam ID 或 Dota 2 好友 ID，多个账号用逗号分隔。只有唯一匹配时才会自动标记自己，也可以在比赛卡片的「… → 我玩的英雄」里手动指定。
+
+Android 14 及以上可在比赛卡片的「…」里选择「用本地文件重新解析」或「重新下载并解析」。Android 8–13 可重新导入新版桌面解析器生成的同场 JSON。成功更新会沿用进度和收藏。删除库内比赛会同时清除这局的进度和收藏，系统目录里另存的原始录像仍然保留。详见[本地录像库](docs/replay-library.md)。
+
+</details>
+
+## 构建与测试
+
+[产品设计](docs/REPLAY_PRD.md) · [安卓构建](android/README.md) · [桌面解析器](parser/README.md) · [离线图标目录](docs/offline-icon-catalog.md) · [自动发布](android/ci/README.md)
+
+<details>
+<summary>从源码构建安卓安装包</summary>
+
+准备 Python 3、`zip`、`unzip`、JDK 21 或更高版本、Android SDK Platform 35 和 Build Tools 35.0.0。在仓库根目录运行以下命令，按本机路径替换 `ANDROID_HOME`。构建不需要提供比赛录像。
+
+```sh
+export ANDROID_HOME=/path/to/Android/sdk
+python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
+bash android/build-apk.sh web dist/Dota2-Replay.apk
+python3 scripts/verify-assets.py --apk dist/Dota2-Replay.apk
+```
+
+本地默认生成未签名的 APK。需要签名时，设置 `REPLAY_KEYSTORE` 和 `REPLAY_STORE_PASSWORD_FILE`，覆盖安装需沿用同一签名证书。复盘 JSON 可能包含玩家昵称和 Steam ID，请将原始录像、全量导出数据、签名密钥和密码保存在仓库之外。
+
+推送到 `main` 会触发 [GitHub Actions](.github/workflows/dota-replay-android.yml) 测试、打包和签名。仅当 `android/AndroidManifest.xml` 的版本名和版本代码都高于历史发布版本，且目标标签尚不存在时，才会创建新版本。手动运行默认只构建。
+
+</details>
+
+<details>
+<summary>用测试局 9165034472 核对解析结果、战报和复盘交互</summary>
+
+用当前桌面解析器将该局原始录像导出到 `data/replay.json`。准备好 Python 3 和 Node.js 后，在仓库根目录执行以下命令。最后一项竖屏布局测试还需要 Chrome 和离线图标。
+
+```sh
+python3 parser/verify-sample.py data/replay.json
+node scripts/test-library-ui.cjs
+node scripts/test-report.cjs
+for check in review breakdown replay-controls gear-row equipment skill-board talents
+do
+  node "scripts/test-${check}.cjs" data/replay.json || exit 1
+done
+node scripts/test-mobile-layout.cjs data/replay.json
+```
+
+[样例结算摘要](samples/9165034472-summary.json)用于对照赛后数据。[天赋表生成脚本](scripts/build-talents.py)按固定摘要核对 Valve 的 7.42 中文英雄数据，应用离线读取内置天赋表。
+
+</details>
 
 ## 数据与资源
 
-录像实体、战斗日志由 [Clarity](https://github.com/skadistats/clarity) 读取，样例结算字段与 [OpenDota](https://www.opendota.com/) 核对。地图来自 [gem-dota 的 7.42 地图资料](https://github.com/whanyu1212/gem-dota/tree/main/assets/maps)，坐标使用其公开的 7.42 底图标定。Dota 2 地图、英雄和物品图标归 Valve 或相应权利方所有。本项目与 Valve 无关；代码与游戏素材并非同一授权。
+[Clarity](https://github.com/skadistats/clarity) 读取录像实体和战斗日志，样例结算字段与 [OpenDota](https://www.opendota.com/) 核对。7.42 地图和坐标标定来自 [gem-dota](https://github.com/whanyu1212/gem-dota/tree/main/assets/maps)。Dota 2 地图、英雄和物品图标归 Valve 或相应权利方所有，游戏素材的授权独立于项目代码。本项目与 Valve 无关。
 
-[产品设计](docs/REPLAY_PRD.md) · [GitHub Releases](https://github.com/fenghanyue/dota2-match-reviewer/releases)
+## 版本记录
 
-## 自动构建和发布
+[全部发布版本](https://github.com/fenghanyue/dota2-match-reviewer/releases) · 原选人推荐项目保留在 Git 历史中。
 
-推送到 `main` 后 Actions 验证示例、打包并签名。仅当 `android/AndroidManifest.xml` 的版本名和版本代码均高于上次发布，而且标签尚不存在时才发布；手动运行默认只构建。详见 [CI 说明](android/ci/README.md)。
-
+<details>
+<summary>展开 v0.6.6 及更早版本的更新记录</summary>
 
 ### v0.6.6
 
@@ -99,13 +212,15 @@
 - 旧录像可继续播放。Android 14 及以上可从录像库卡片「…」选择「用本地文件重新解析」，或重新下载并解析以补齐新字段，保留进度和收藏。其他设备可导入新版桌面解析器导出的 JSON。
 - 导入录像的每分钟金币和经验使用累计值和实际时长估算。录像中的治疗值有时比 OpenDota 低，详见 [#29](https://github.com/fenghanyue/dota2-match-reviewer/issues/29)。
 
+### v0.3.1
+
+- 补齐 7.42 录像里常见的英雄、装备和技能的离线图标与中文名称，包括「贝格至友」。战报、计分板、事件和复盘共用同一份资源。
+- 找不到原图的实有装备或技能仍能看名字、点详情、看冷却；与空栏位和状态未知分开显示。地图底图版本识别和技能槽规则不在这次变更中。
+
 ### v0.3.0
 
 - 两条录像入口：打开本机原始录像，或填比赛 ID 下载并自动解析。下载与解析各有进度条，都可取消。
 - 文件支持 DEM、BZip2 和 Zstandard。保留原始文件保存和已解析 JSON 导入。
 - 安装要求 Android 8.0+，在手机上解析原始录像需要 Android 14+。目前支持 Source 2 地图构建 `dota_v7053`、`dota_v7054`。
 
-### v0.3.1
-
-- 补齐 7.42 录像里常见的英雄、装备和技能的离线图标与中文名称，包括「贝格至友」。战报、计分板、事件和复盘共用同一份资源。
-- 找不到原图的实有装备或技能仍能看名字、点详情、看冷却；与空栏位和状态未知分开显示。地图底图版本识别和技能槽规则不在这次变更中。
+</details>
