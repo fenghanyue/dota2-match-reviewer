@@ -235,7 +235,9 @@ function test(){
    index.p.overrides['skill:'+key]=true;
    const [f]=b.flights;
    assert.ok(f[20]&4096);
+   assert.deepEqual(f.slice(18,20),[115,115]);
    assert.equal(at(f[0]/1000).flights.length,1);
+   assert.deepEqual([...at(f[0]/1000).flights[0].cone.slice(2)],[115,115]);
    assert.equal(at((f[1]-1)/1000).flights.length,1);
    assert.equal(at(f[1]/1000).flights.length,0);
   }else if(key===orb){
@@ -365,6 +367,15 @@ function test(){
    assert.equal(shown.length,1);
    assert.equal(shown[0].actor,c[2]);
    assert.deepEqual([...shown[0].aim],[23242,21193]);
+   // There is a launch on the final tick, but no subsequent impact.
+   const [f]=b.flights;
+   assert.equal(b.flights.length,1);
+   assert.deepEqual([f[0],f[1],f[15]],[c[0],c[0]+1,5]);
+   assert.deepEqual([f[7],f[8],f[16]],[c[5],c[7],c[6]]);
+   assert.equal(at((c[0]-1)/1000).flights.length,0);
+   assert.equal(at(d.duration).flights.length,1);
+   assert.equal(at(d.duration).hits.length,0);
+   assert.equal(at((c[0]+1)/1000).flights.length,0);
   }else if(key==='ember_spirit_fire_remnant'){
    // The official end precedes a tick-based estimate. The last position
    // must survive even when the previous packet's estimate is discarded.
@@ -381,6 +392,8 @@ function test(){
    const [z]=b.regions;
    assert.equal(d.heroNames[b.casts[0][2]],'rubick');
    assert.ok(b.casts[0][10]&1);
+   assert.ok(z[9]&16384);
+   assert.equal(z[19],0);
    assert.equal(z[6],491);assert.equal(z[20],z[21]);
    const area=t=>at(t).areas.find(a=>a.key===key);
    assert.equal(area((z[18]-1)/1000).radius,0);
