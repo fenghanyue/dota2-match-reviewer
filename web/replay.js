@@ -9,7 +9,7 @@ const review=typeof Review==='undefined'?null:Review, icon=(k,fill)=>review?.I(k
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 let zoom=1,panX=0,panY=0,follow=true,localRange=null;
 let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,opponent=-1,windowAt=null;
-let clips=[],from='report',nearbyRows=[];
+let clips=[],detail=false,nearbyRows=[];
 const isTower=e=>e[2]==='tower'||e[2]==='tower_death';
 const heroIndex=k=>slots.get(key(k))??-1;
 const endTime=()=>valid(data.duration)?data.duration:frames.at(-1)[1];
@@ -127,10 +127,13 @@ const color=j=>teamOf(j)===2?'var(--rad)':'var(--dire)';
 const canDraw=(j,row)=>view==='all'||teamside(teamOf(j))===view||visible(row,view)===true;
 // The replay records the game's public whole-second timer. Do not interpolate guessed seconds.
 function respawnLabel(j,row,short=false){
- const entries=respawns[j]??[], q=entries[frameIndex(entries,seekTime)];
- const seconds=q&&q[1]<=seekTime?q[3]:null;
+ const entries=respawns[j]??[],frame=frames[idx];
+ let i=frameIndex(entries,seekTime);
+ // During a pause, stepping back one tick must not show a later death.
+ while(i>=0&&entries[i]?.[1]===frame[1]&&entries[i][0]>frame[0])i--;
+ const q=entries[i],seconds=q&&q[1]<=seekTime?q[3]:null;
  if(seconds>0)return short?String(seconds):'复活剩余 '+seconds+' 秒';
- if(q&&q[1]<=seekTime&&q[0]>frames[idx][0])return '';
+ if(q&&q[1]<=seekTime&&q[0]>frame[0])return '';
  // Health is private outside team vision. With legacy/no timer rows, use only permitted observations.
  if(row?.[2]===0&&canDraw(j,row))return '阵亡';
  return '';
@@ -203,28 +206,25 @@ function icons(values,group,showCooldown=true){
  if(group==='spell'&&Array.isArray(values)&&values.length===0)return '';
  if(!Array.isArray(values))
   return '<div class="slots"><span class="slot unknown-slot">'+emptyArt(group,'',true)+'</span><span class="lbl">状态未知</span></div>';
- const shown=group==='item'?values.filter(v=>Array.isArray(v)?v[0]:v):values;
- if(!shown.length)return '<div class="slots"><span class="lbl">无装备</span></div>';
- return '<div class="slots">'+shown.map(v=>{
+ if(!values.length)return '<div class="slots"><span class="lbl">无装备</span></div>';
+ return '<div class="slots">'+values.map(v=>{
  let [k,l,cd]=Array.isArray(v)?v:[v,null,null]; if(!k)return '<span class="slot empty" role="img" aria-label="空栏位"></span>';
  if(!showCooldown)cd=null;
  let label=group==='item'?item(k):spell(k);
  let desc=label+(valid(l)?' · '+l+' 级':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
- return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
+ const pips=group==='spell'&&Number.isInteger(l)&&l>0?'<span class="dots" aria-hidden="true">'+'<i></i>'.repeat(Math.min(l,8))+'</span>':'';
+ return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+pips+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
  }).join('')+'</div>';
 }
-function teleportSlot(value,cd){
- // Unknown (including old imports) is distinct from a recorded empty TP slot.
- if(!Array.isArray(value))return '';
- const [k,charges]=value;
- if(k!=='tpscroll')return value.length?'':'<div class="tp-gear"><div class="lbl">TP · 未携带</div></div>';
- const desc=item(k)+(Number.isInteger(charges)&&charges>=0?' · '+charges+' 张':'')+(valid(cd)&&cd>0?' · 冷却 '+cd.toFixed(1)+' 秒':'');
- return '<div class="tp-gear"><div class="lbl">TP</div><div class="slots"><button class="slot" type="button" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img('item',k)+(Number.isInteger(charges)&&charges>=0?'<span class="tp-count">'+charges+'</span>':'')+(valid(cd)&&cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button></div></div>';
-}
-function lastStackAt(stacks,time){
- let l=0,r=stacks.length;
- while(l<r){const m=(l+r)>>1;if(stacks[m][0]<=time)l=m+1;else r=m}
- return stacks[l-1];
+function lastChangeAt(track,time){
+ if(!Array.isArray(track)||!valid(time))return null;
+ let l=0,r=track.length;
+ while(l<r){
+  const m=(l+r)>>1;
+  if(!valid(track[m]?.[0]))return null;
+  if(track[m][0]<=time)l=m+1;else r=m;
+ }
+ return track[l-1];
 }
 // Local glyph: no standalone Valve artwork is present for the tower aura.
 const towerAuraGlyph='<svg class="tower-aura-glyph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#b6dcb8" d="M5 4h3v3h2V4h4v3h2V4h3v6l-2 2v6h2v2H5v-2h2v-6l-2-2z"/><path fill="#27483c" d="M10 13h4v5h-4z"/><path d="M3 22h18" stroke="#8fc39a" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -245,7 +245,7 @@ function statusIcons(j){
  const allowed=m=>(m&(k<<2))!==0&&(m&k)!==0;
  const entitled=view==='all'||teamside(teamOf(j))===view;
  let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask)))
-  .map(o=>({o,st:lastStackAt(o.stacks,seekTime)}))
+  .map(o=>({o,st:lastChangeAt(o.stacks,seekTime)}))
   // For an enemy the replay must also prove this count was observable.
   .filter(({o,st})=>entitled||(
    (!o.stackOnly||allowed(st?.[2]))&&
@@ -274,38 +274,63 @@ function clockAtTick(tick){
  if(!a)return NaN;
  return b&&b[0]>a[0]?a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(tick-a[0])/(b[0]-a[0]))):a[1];
 }
-function details(row){
- const h=data.heroNames[who], own=view==='all'||teamside(teamOf(who))===view;
- const vis=visible(row,view);
- const k=key(h), missing=!own&&vis!==true;
- let prior=missing?last[view]?.[who]?.[idx]??-1:idx;
- let shown=missing?(frames[prior]?.[2]?.[who]??null):row;
- let precise=missing?row?.[18]?.[view==='rad'?0:1]:null;
- if(precise&&Number.isFinite(precise[0])){
-  shown=(shown??[]).slice();shown[6]=precise[1];shown[8]=precise[2];shown[19]=precise[3];
+// Resolve fog of war once, for both the ten-player board and the selected hero.
+// Never pass the live enemy row through when outside vision. For older exports
+// fall back to the last visible sampled frame, not the final scoreboard.
+function observedHero(j,row){
+ const own=view==='all'||teamside(teamOf(j))===view;
+ const missing=!own&&visible(row,view)!==true;
+ const frame=frames[idx], prior=missing?frames[last[view]?.[j]?.[idx]]:frame;
+ let shown=prior?.[2]?.[j], tick=prior?.[0], at=prior?.[1];
+ if(missing){
+  const precise=row?.[18]?.[view==='rad'?0:1];
+  if(Array.isArray(precise)&&valid(precise[0])&&precise[0]<=frame[0]&&(!valid(tick)||precise[0]>=tick)){
+   tick=precise[0];at=clockAtTick(tick);
+   shown={6:precise[1],8:precise[2],19:precise[3]};
+  }
  }
- const hist=shown&&missing?'上次露头 '+fmt(precise?clockAtTick(precise[0]):frames[prior]?.[1])+' · 最后所见装备':vis===null?'视野状态未知':'尚无可见记录';
- const dead=respawnLabel(who,row);
- const effects=shown&&!missing?statusIcons(who):'';
- let body='<div class="herohead"><div class="group identity"><strong>'+esc(name(k))+'</strong>'+(shown?'<span class="lvl num">Lv.'+integer(shown[6])+'</span>':'')+'</div>'+
-   effects+'</div>';
- if(missing||!shown)body+='<p class="lastKnown">'+(!missing?'暂无该英雄的状态记录':hist)+(dead?' · '+dead:'')+'</p>';
- else body+=meters(shown[2],shown[3],shown[4],shown[5],dead);
- if(!shown)return body;
- // An enemy in vision still has private skill and equipment cooldowns.
  const cooldowns=new Map();
- if(own&&Array.isArray(shown[21]))for(const pair of shown[21]){
+ if(own&&Array.isArray(shown?.[21]))for(const pair of shown[21]){
   const [slot,tenths]=Array.isArray(pair)?pair:[];
   if(Number.isInteger(slot)&&Number.isInteger(tenths)&&tenths>0&&tenths<=36000)cooldowns.set(slot,tenths/10);
  }
- const equip=(slots,offset)=>Array.isArray(slots)?slots.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
+ // A pause can give distinct ticks the same game clock.
+ const signal=own&&shown?lastChangeAt(data.ultChanges?.[j],tick)?.[1]:null;
+ const upgrades=shown?lastChangeAt(data.aghChanges?.[j],tick):null;
+ const agh=Replay.aghPair(upgrades?.[1],upgrades?.[2],key(data.heroNames[j])==='invoker');
+ const hist=shown&&missing?'上次露头 '+fmt(at)+' · 最后所见装备':
+  !missing?'暂无该英雄的状态记录':visible(row,view)===null?'视野状态未知':'尚无可见记录';
+ return {shown,missing,own,at,hist,cooldowns,signal,agh};
+}
+function lamp(signal){
+ const [style,label]=signal==='ready'?['green','大招就绪']:
+  signal==='mana'?['blue','大招就绪，魔法不足']:
+  signal==='cooldown'?['off','大招冷却中']:
+  signal==='unlearned'?['off','未学习大招']:['unknown','大招状态未知'];
+ return `<span class="lamp ${style}" aria-label="${label}" title="${label}">${style==='unknown'?'?':''}</span>`;
+}
+function details(row){
+ const h=data.heroNames[who];
+ const {shown,missing,own,hist,cooldowns,signal,agh}=observedHero(who,row);
+ const dead=respawnLabel(who,row);
+ let body=`<div class="herohead"><div class="group identity">
+  <span class="facebox">${img('hero',h)}${lamp(signal)}</span>
+  <strong>${esc(name(h))}</strong>${shown?'<span class="lvl num">Lv.'+integer(shown[6])+'</span>':''}</div>
+  <button class="group" id="all" data-a="global">${icon('board')}全局局势</button></div>`;
+ if(missing||!shown)body+='<p class="lastKnown">'+hist+(dead?' · '+dead:'')+'</p>';
+ else body+=meters(shown[2],shown[3],shown[4],shown[5],dead);
+ if(!shown)return body;
+ const equip=(items,offset)=>Array.isArray(items)?items.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
+ const items=Array.isArray(shown[8])?shown[8]:null;
  body+='<div class="slotrow skills">'+(missing?'<small>此视角下看不到实时技能和状态</small>':'<small>技能</small>'+(icons(cooldownSlots(shown[9]),'spell',own)||'<small>暂无</small>'))+'</div>';
- body+='<div class="slotrow gear"><small>装备</small>'+icons(equip(shown[8]?.slice(0,6),0),'item',own)+
-     (own?teleportSlot(shown[20],cooldowns.get(15)):'')+neutralIcons(shown[19],true,[cooldowns.get(16),cooldowns.get(17)]);
- // A visible enemy unit does not establish visibility of its backpack.
- const backpack=own&&Array.isArray(shown[8])?equip(shown[8].slice(6,9),6).filter(Boolean):[];
- if(backpack.length)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(backpack,'item')+'</div>';
- return body+'</div>';
+ body+='<div class="slotrow gear"><small>装备</small>'+icons(equip(items?.slice(0,6),0),'item',own)+'</div>';
+ // Even when visible, an enemy's backpack and cooldowns remain private.
+ const bag=own&&items&&items.length>6?equip(items.slice(6,9),6):null;
+ body+='<div class="slotrow other">';
+ if(bag)body+='<div class="backpack-gear"><div class="lbl">背包</div>'+icons(bag,'item')+'</div>';
+ body+=neutralIcons(shown[19],true,[cooldowns.get(16),cooldowns.get(17)])+agh+'</div>';
+ if(!missing)body+=statusIcons(who)||'<div class="effects"></div>';
+ return body;
 }
 function score(){
  const q=data.scoreEvents;if(Array.isArray(q)&&q.length){const row=q[frameIndex(q,seekTime)];if(row&&row[1]<=seekTime)return row.slice(2,4)}
@@ -329,7 +354,7 @@ function spreadPins(points,w,h,size){
     const q=points[j],dx=p.u-q.u,dy=p.v-q.v,dist=Math.hypot(dx,dy);
     if(dist>=gap-.01)continue;
     const a=dist?dx/dist:Math.cos(i+j),b=dist?dy/dist:Math.sin(i+j);
-    const delta=gap-dist,share=p.i===who ? .14 : q.i===who ? .86 : .5;
+    const delta=gap-dist,share=detail&&p.i===who ? .14 : detail&&q.i===who ? .86 : .5;
     p.u+=a*delta*share;p.v+=b*delta*share;
     q.u-=a*delta*(1-share);q.v-=b*delta*(1-share);
     moved=true;
@@ -346,7 +371,7 @@ function renderMap(){
  if(!w||!h||!frames.length)return;
  const frame=frames[idx],rows=frame[2]??[],target=rows[who],size=clamp(w*.078,21,30);
  if(zoom===1){panX=panY=0}
- else if(follow&&target&&canDraw(who,target)&&target[2]>0&&valid(target[0])&&valid(target[1])){
+ else if(detail&&follow&&target&&canDraw(who,target)&&target[2]>0&&valid(target[0])&&valid(target[1])){
   const [x,y]=pos(target[0],target[1]);
   panX=.5-x*zoom/100;panY=.5-y*zoom/100;
  }
@@ -366,7 +391,7 @@ function renderMap(){
  const lines=points.filter(p=>Math.hypot(p.u-p.x,p.v-p.y)>size/2).map(p=>
   '<g style="color:'+color(p.i)+'"><path d="M'+p.x+' '+p.y+'L'+p.u+' '+p.v+'" stroke="currentColor" stroke-width="1.4"/><circle cx="'+p.x+'" cy="'+p.y+'" r="2.3" fill="currentColor"/></g>'
  ).join('');
- const pins=points.map(p=>'<button class="marker '+(p.i===who?'chosen':'')+'" data-pick="'+p.i+'" aria-label="选择'+esc(name(data.heroNames[p.i]))+'" style="--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u+'px;top:'+p.v+'px">'+Replay.minimapIcon(data.heroNames[p.i])+'</button>');
+ const pins=points.map(p=>'<button class="marker '+(detail&&p.i===who?'chosen':'')+'" data-pick="'+p.i+'" aria-label="选择'+esc(name(data.heroNames[p.i]))+'" style="--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u+'px;top:'+p.v+'px">'+Replay.minimapIcon(data.heroNames[p.i])+'</button>');
  setMarkup('#dots',fixed+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>'+pins.join(''));
 }
 function setZoom(z){
@@ -379,30 +404,57 @@ function setZoom(z){
 }
 function bindMap(){
  const m=$('.map');
- let origin;
+ let origin,dragged=false;
  $('#zoomMap').onclick=()=>setZoom(zoom===1?2.6:1);
  m.onpointerdown=e=>{
+  dragged=false;
   if(zoom===1||e.target.closest('button')||!e.isPrimary)return;
   origin=[e.clientX,e.clientY,panX,panY];
   m.setPointerCapture(e.pointerId);
  };
  m.onpointermove=e=>{
   if(!origin||!e.isPrimary||zoom===1)return;
-  follow=false;
+  if(!dragged&&Math.hypot(e.clientX-origin[0],e.clientY-origin[1])<4)return;
+  dragged=true;follow=false;
   panX=origin[2]+(e.clientX-origin[0])/m.clientWidth;
   panY=origin[3]+(e.clientY-origin[1])/m.clientHeight;
   renderMap();
  };
+ m.onclick=e=>{if(detail&&!dragged&&!e.target.closest('button'))selectHero(null)};
  m.onpointerup=m.onpointercancel=m.onlostpointercapture=()=>{origin=null};
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(renderMap).observe(m);
  else if(typeof window!=='undefined')window.addEventListener('resize',renderMap);
 }
+function vitals({shown,missing,at}){
+ if(missing||!shown)return '<span class="unknownbar">'+(shown?fmt(at):'未知')+'</span>';
+ const bar=(v,max)=>'<span><i style="width:'+(valid(v)&&max>0?clamp(v/max*100,0,100):0)+'%"></i></span>';
+ return '<span class="vitals">'+bar(shown[2],shown[3])+bar(shown[4],shown[5])+'</span>';
+}
+function rosterUnit(j,row,dead=respawnLabel(j,row,true)){
+ const h=data.heroNames[j], state=observedHero(j,row);
+ const {shown,missing,hist,cooldowns,signal,agh}=state;
+ const level=integer(shown?.[6]);
+ const items=Array.isArray(shown?.[8])?shown[8]:null;
+ const kit=Array.from({length:6},(_,i)=>{
+  const k=items?.[i],cd=k&&cooldowns.get(i);
+  const art=k?img('item',k):items?'':emptyArt('item','',true);
+  return `<span class="piece${cd?' cooling':''}">${art}${cd?'<em>'+Math.ceil(cd)+'</em>':''}</span>`;
+ }).join('');
+ const label=[name(h),level+' 级',missing?hist:'',dead?respawnLabel(j,row):''].filter(Boolean).join(' · ');
+ return `<button class="unit${missing?' lastSeen':''}" data-pick="${j}" aria-label="${esc(label)}">
+  <span class="heroBrief"><span class="portrait${key(h)==='razor'?' razor':''}${dead?' dead':''}">${img('hero',h)}${dead?'<em>'+dead+'</em>':''}<b>${level}</b>${lamp(signal)}</span>
+  ${vitals(state)}${agh}</span><span class="kit">${kit}</span></button>`;
+}
 function renderRoster(rows){
- setMarkup('#roster',data.heroNames.map((h,j)=>{
-  const badge=respawnLabel(j,rows[j],true),hidden=!canDraw(j,rows[j]);
-  const note=respawnLabel(j,rows[j])||(hidden?'视野外':'');
-  return (j===5?'<span></span>':'')+'<button class="'+(who===j?'chosen ':'')+(badge?'dead':hidden?'unseen':'')+'" data-pick="'+j+'" aria-pressed="'+(who===j)+'" aria-label="'+esc(name(h)+(note?' · '+note:''))+'" style="--team:'+color(j)+'">'+img('hero',h)+(badge||hidden?'<b aria-hidden="true">'+(badge||'？')+'</b>':'')+'</button>';
- }).join(''));
+ // The playhead advances faster than the sampled frames. Public respawn
+ // timers can change between samples, but the rest of the board cannot.
+ const board=$('#roster'),dead=data.heroNames.map((_,j)=>respawnLabel(j,rows[j],true));
+ const timers=dead.join(',');
+ if(board.rows===rows&&board.view===view&&board.timers===timers)return;
+ board.rows=rows;board.view=view;board.timers=timers;
+ const teams=[[],[]];
+ data.heroNames.forEach((_,j)=>teams[teamOf(j)===2?0:1].push(rosterUnit(j,rows[j],dead[j])));
+ setMarkup('#roster',teams.map((team,i)=>`<section class="camp side${i}" aria-label="${i?'夜魇':'天辉'}">${team.join('')}</section>`).join(''));
 }
 function setMarkup(selector,html){
  // Keep touch targets and horizontal scroll positions stable between samples.
@@ -414,12 +466,12 @@ function renderCard(row){
  // Restore the scroll position while stepping through this hero's replay.
  // When following another hero, always start at their main inventory.
  const card=$('#card'),same=card.hero===who&&card.view===view;
- const offset=same&&$('#card .effects')?.scrollLeft,gear=same&&$('#card .gear')?.scrollLeft,spells=same&&$('#card .skills')?.scrollLeft;
+ const paths=['#card .effects','#card .gear','#card .skills','#card .other'];
+ const offsets=same?paths.map(path=>$(path)?.scrollLeft):[];
  setMarkup('#card',details(row));
  card.hero=who;card.view=view;
- if(offset&&$('#card .effects'))$('#card .effects').scrollLeft=offset;
- if(gear&&$('#card .gear'))$('#card .gear').scrollLeft=gear;
- if(spells&&$('#card .skills'))$('#card .skills').scrollLeft=spells;
+ if(!same)card.scrollTop=0;
+ offsets.forEach((x,i)=>{if(x&&$(paths[i]))$(paths[i]).scrollLeft=x});
 }
 function showInfo(button){
  stop();
@@ -444,7 +496,7 @@ function restoreContext(state){
  const hasHero=h=>Number.isInteger(h)&&h>=0&&h<data.heroNames.length;
  who=hasHero(state.h)?state.h:0;
  view=['all','rad','dire'].includes(state.v)?state.v:'all';
- from=state.from==='library'?'library':'report';
+ detail=state.detail===true;
  filter=state.filter||'all';focus=hasHero(state.focus)?state.focus:-1;
  opponent=hasHero(state.opponent)?state.opponent:-1;
  windowAt=valid(state.windowAt)?state.windowAt:null;
@@ -470,6 +522,8 @@ function syncAnchor(){
    anchor.aegis?'重看破盾':death?'重看阵亡':filter==='kill'?'重看击杀':'重看这波';
   text=title+'<time>'+fmt(anchor[1])+'</time>';
  }
+ $('#jump').hidden=index<0;
+ $('#skip').hidden=index<0;
  setMarkup('#jump',icon(index>=0?'history':'list')+text);
  setMarkup('#skip',index<0?'':'<button data-a="jump:-1" aria-label="上一条事件" '+(index===0?'disabled':'')+'>'+icon('back')+'</button><span class="num">'+(index+1)+'/'+list.length+'</span><button data-a="jump:1" aria-label="下一条事件" '+(index+1===list.length?'disabled':'')+'>'+icon('next')+'</button>');
 }
@@ -556,14 +610,14 @@ function syncRange(){
  const [lo,hi]=rangeBounds(),range=$('#seek'),toggle=$('#rangeToggle');
  range.min=lo;range.max=hi;range.value=seekTime;
  const marks=highlights.filter(e=>e[2]==='death'&&!e.aegis&&e[1]>=lo&&e[1]<=hi&&
-  (localRange||heroIndex(e[4])===who||(e.credit??heroIndex(e[3]))===who));
+  (!detail||localRange||heroIndex(e[4])===who||(e.credit??heroIndex(e[3]))===who));
  const ticks=localRange?Array.from({length:7},(_,i)=>'<i class="tick" style="left:'+i*100/6+'%"></i>').join(''):'';
  setMarkup('#markings',marks.map(e=>'<i style="--team:'+color(heroIndex(e[4]))+';left:'+(e[1]-lo)/Math.max(.001,hi-lo)*100+'%"></i>').join('')+ticks);
  toggle.innerHTML=icon(localRange?'zoomout':'zoom')+(localRange?'全场':'±15 秒');
  toggle.classList.toggle('on',!!localRange);toggle.setAttribute?.('aria-pressed',!!localRange);
  setText('#timeline',localRange?fmt(lo)+' – '+fmt(hi):'全场 '+fmt(hi));
 }
-const bookmarked=()=>clips.some(c=>review.sameClip(c,{h:who,v:view,t:seekTime}));
+const bookmarked=()=>clips.some(c=>review.sameClip(c,{h:who,v:view,t:seekTime,detail}));
 function syncBookmark(){
  const saved=bookmarked();
  const b=$('#bookmark');
@@ -575,12 +629,13 @@ function bookmark(){
  stop();
  if(bookmarked()){toggleClip('');return}
  const hero=esc(name(data.heroNames[who]));
- review.show('收藏当前片段','<div class="sheetplayer">'+img('hero',data.heroNames[who],'face')+'<div><strong>'+hero+'</strong><small>'+sideName[view]+'视角 · '+prettyTime(seekTime)+'</small></div></div>'+
-  '<input class="field" id="clipName" maxlength="25" value="'+hero+' · '+fmt(seekTime)+'" aria-label="片段标题">'+review.btn('保存到录像库','saveClip','bookmark','primary wide'));
+ const title=detail?hero:'全局局势';
+ review.show('收藏当前片段','<div class="sheetplayer">'+(detail?img('hero',data.heroNames[who],'face'):'')+'<div><strong>'+title+'</strong><small>'+sideName[view]+'视角 · '+prettyTime(seekTime)+'</small></div></div>'+
+  '<input class="field" id="clipName" maxlength="25" value="'+title+' · '+fmt(seekTime)+'" aria-label="片段标题">'+review.btn('保存到录像库','saveClip','bookmark','primary wide'));
 }
 function toggleClip(title){
  try{
-  const saved=review.toggleClip(data,{t:seekTime,h:who,v:view,title:title||name(data.heroNames[who])+' · '+fmt(seekTime)});
+  const saved=review.toggleClip(data,{t:seekTime,h:who,v:view,detail,title:title||(detail?name(data.heroNames[who]):'全局局势')+' · '+fmt(seekTime)});
   clips=review.clips(data);syncBookmark();
   review.closeSheet();review.toast(saved?'已收藏，可在录像库查看':'已取消收藏');
  }catch(err){review.toast(err.message||'收藏保存失败')}
@@ -592,7 +647,7 @@ function persistResume(force=false){
  if(!review||!resumeReady||!valid(seekTime))return;
  const now=Date.now();
  if(!force&&now-resumeLastAt<resumeInterval)return;
- const state={t:seekTime,h:who,v:view,tick:anchor?.[0]??null,eventId:anchor?.eventId??null,filter,focus,opponent,windowAt};
+ const state={t:seekTime,h:who,v:view,detail,tick:anchor?.[0]??null,eventId:anchor?.eventId??null,filter,focus,opponent,windowAt};
  const signature=JSON.stringify(state);
  if(signature===lastSaved)return;
  resumeLastAt=now;
@@ -607,7 +662,9 @@ function render(){
  range.value=seekTime;range.setAttribute?.('aria-valuetext',prettyTime(seekTime));
  const pct=clamp((seekTime-lo)/Math.max(.001,hi-lo)*100,0,100)+'%';
  $('.track').style?.setProperty('--time',pct);
- syncBookmark();renderMap();renderRoster(row);renderCard(row[who]);
+ syncBookmark();renderMap();
+ $('#roster').hidden=detail;$('#card').hidden=!detail;
+ if(detail)renderCard(row[who]);else renderRoster(row);
 }
 function seek(at,index){
  if(!valid(at))return;
@@ -624,6 +681,7 @@ function stop(){
  timer=null;
  $('#play').innerHTML=icon('play');$('#play').setAttribute?.('aria-label','播放');
 }
+let pressed=null;
 function play(){
  if(timer!==null){stop();persistResume(true);return}
  if(seekTime>=endTime())seek(0);
@@ -631,7 +689,7 @@ function play(){
  let lastFrame=start;
  $('#play').innerHTML=icon('pause');$('#play').setAttribute('aria-label','暂停');
  function tick(now){
-  if(now-lastFrame>=80){
+  if(pressed===null&&now-lastFrame>=80){
    lastFrame=now;seek(base+(now-start)/1000*speed);
    if(seekTime>=endTime()){stop();persistResume(true);return}
   }
@@ -644,45 +702,56 @@ function frameStep(delta){
  const i=clamp(idx+delta,0,frames.length-1);
  seek(frames[i][1],i);
 }
+function selectHero(j){
+ detail=j!==null;
+ if(detail){who=j;follow=true}
+ syncRange();render();persistResume(true);
+}
+function viewMenu(){
+ stop();
+ review.show('录像视角',['rad','all','dire'].map(side=>review.row(side===view?'check':'eye',
+  side==='all'?'全图':sideName[side]+'视角',
+  side==='all'?'显示双方实时状态':'敌人离开视野后保留最后所见装备与等级','view:'+side)).join(''));
+}
 function setView(side){
+ if(!['rad','dire','all'].includes(side))return;
+ if(view!==side){
+  // Purge the inactive panel as well when leaving full vision.
+  setMarkup(detail?'#roster':'#card','');
+  $('#roster').rows=null;
+ }
  view=side;
- $$('[data-view]').forEach(b=>{
-  b.classList.toggle('on',b.dataset.view===view);
-  b.setAttribute('aria-pressed',b.dataset.view===view);
- });
+ $('#vision').innerHTML=icon('eye')+(view==='all'?'全图':sideName[view]+'视角')+icon('down');
  setZoom(1);syncAnchor();render();persistResume(true);
 }
 function options(){
  stop();
  const {row}=review;
- review.show('复盘选项',row('report','查看赛后战报','比赛 #'+esc(data.id),'report')+
-  row('list','查看全场事件','击杀、阵亡、买活、推塔、不朽盾和出装','goEvents')+
+ review.show('复盘选项',row('list','查看全场事件','击杀、阵亡、买活、推塔、不朽盾和出装','goEvents')+
   row('history','从头复盘','回到 00:00','first')+
   row('info','操作与数据说明','时间轴、地图和阵营视角','help'));
 }
 function help(){
- review.show('复盘操作','<p class="footnote">时间轴短线标出所选英雄参与的击杀与阵亡，颜色对应阵亡方。点 ±15 秒放大当前片段，此时显示双方全部阵亡。逐帧按录像导出的状态步进。</p>'+
-  '<p class="footnote">地图头像挤在一起时，引线指向实际位置。放大后可拖动地图，点头像重新跟随英雄。</p>'+
-  '<p class="footnote">左右滑动装备栏可查看中立装备、附魔和背包。点装备或技能图标可查看详情。</p>'+
-  '<p class="footnote">阵营视角按单位可见记录显示敌方英雄，敌人消失后只保留上次露头的已知装备与等级。切到全图可查看敌人技能和装备冷却。点击状态图标可查看来源和已记录的剩余时间。</p>');
+ review.show('复盘操作','<p class="footnote">点地图头像或英雄行看技能、背包和状态，点地图空白处或「全局局势」返回。大招绿灯表示就绪或已学被动，蓝灯表示魔法不足，熄灭表示未学或冷却中。</p>'+
+  '<p class="footnote">血蓝条右侧上方是神杖，下方是魔晶。物品上的数字是剩余冷却秒数。问号表示视角受限或缺少记录，旧录像可从录像库重新解析原始文件。</p>'+
+  '<p class="footnote">点地图左上角切视角。敌人消失后只显示上次露头的已知装备、等级和时间。敌方冷却仅全图可见。地图头像靠近时，引线指向实际位置。放大后可拖动地图。</p>'+
+  '<p class="footnote">时间轴标出阵亡，颜色对应阵亡方。查看英雄时仅标出其相关击杀和阵亡。点 ±15 秒放大当前片段并显示双方全部阵亡。逐帧按录像导出的状态步进。</p>');
 }
 function reportLink(eventsTab){
  const url=Replay.backUrl||'index.html',q=new URLSearchParams();
- if(eventsTab){
-  q.set('tab','events');
-  q.set('t',seekTime);
- }
+ if(!eventsTab)return url;
+ q.set('tab','events');q.set('t',seekTime);
  // A ten-second lead-in or a same-tick double kill cannot be located from
  // time alone. After scrubbing far away, open the feed at the playhead.
- if(anchor&&(!eventsTab||Math.abs(anchor[1]-seekTime)<=12)){
+ if(anchor&&Math.abs(anchor[1]-seekTime)<=12){
   q.set('eventId',anchor.eventId);
-  if(eventsTab&&(anchor[2]==='gear'||anchor.objective))q.set('filter',anchor[2]);
+  if(anchor[2]==='gear'||anchor.objective)q.set('filter',anchor[2]);
  }
  return q.toString()?url+(url.includes('?')?'&':'?')+q:url;
 }
 function leave(){
  stop();persistResume(true);
- const url=from==='library'?'library.html':reportLink(false);
+ const url='library.html';
  if(review)review.back(url);else location.href=url;
 }
 function gotoReport(eventsTab){
@@ -693,10 +762,7 @@ function handleClick(event){
  const button=event.target.closest('button');
  if(!button||button.disabled)return;
  const {pick,label,a}=button.dataset;
- if(pick!=null){
-  who=Number(pick);follow=true;
-  syncRange();render();persistResume(true);return;
- }
+ if(pick!=null){selectHero(Number(pick));return}
  if(label){showInfo(button);return}
  if(!a||a==='close')return;
  const [action,param]=a.split(':'),n=Number(param);
@@ -708,20 +774,27 @@ function handleClick(event){
   case 'goto':seek(n);break;
   case 'event':goNearby(n);break;
   case 'rate':speed=n;setText('#speed',speed+'×');break;
-  case 'report':gotoReport(false);break;
+  case 'global':selectHero(null);break;
+  case 'view':setView(param);break;
   case 'goEvents':gotoReport(true);break;
   case 'first':
-   anchor=null;filter='all';focus=opponent=-1;windowAt=null;playlist=highlights;localRange=null;
+   detail=false;anchor=null;filter='all';focus=opponent=-1;windowAt=null;playlist=highlights;localRange=null;
    syncAnchor();syncRange();seek(0);persistResume(true);break;
  }
 }
 function bindControls(){
  bindMap();
- // Prevent an advancing frame from replacing the pressed icon before click.
- $('#card').onpointerdown=e=>{if(e.target.closest('button'))stop()};
- $('#dots').onpointerdown=e=>{if(e.target.closest('button'))stop()};
+ // Keep the pressed element alive until click. The playhead catches up on
+ // release; switching between the board and a hero never pauses playback.
+ for(const id of ['#card','#dots','#roster']){
+  $(id).onpointerdown=e=>{if(e.target.closest('button'))pressed=e.pointerId};
+ }
+ const release=e=>{if(e.pointerId===pressed)pressed=null};
+ document.addEventListener?.('pointerup',release);
+ document.addEventListener?.('pointercancel',release);
  document.addEventListener?.('click',handleClick);
- $$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+ $('#vision').onclick=viewMenu;
+ $('[data-mode="report"]').onclick=()=>gotoReport(false);
  $('#seek').oninput=e=>{stop();seek(Number(e.target.value))};
  $('#seek').onchange=()=>persistResume(true);
  $('#play').onclick=play;
@@ -778,9 +851,12 @@ function loadMap(){
   const t=state?.t??Number(new URLSearchParams(location.search).get('t'));
   loadMap();bindControls();
   syncAnchor();syncRange();seek(valid(t)?t:0);setView(view);
+  review?.rememberMode?.(data,'replay');
   resumeReady=true;persistResume(true);
  }catch(e){
-  if(typeof document!=='undefined')$('#card').textContent=e.message;
+  if(typeof document!=='undefined'){
+   $('#card').hidden=false;$('#roster').hidden=true;$('#card').textContent=e.message;
+  }
   if(typeof console!=='undefined')console.error('录像读取失败',e);
  }
 })();

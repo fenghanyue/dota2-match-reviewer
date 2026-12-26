@@ -98,7 +98,7 @@ final class ReplayDownload {
         String hint=expectedId==null ? "在 Dota 2 个人资料的近期战绩中打开比赛详情，查看比赛 ID。\n\n" : "";
         AlertDialog.Builder menu=new AlertDialog.Builder(activity).setTitle("下载比赛录像")
             .setMessage(hint+(openReplay==null ? "当前系统仅支持下载并保存原始录像。复盘请导入已解析的 JSON 文件。"
-                : "默认在下载完成后自动解析并打开战报。"))
+                : "默认在下载完成后自动解析并打开录像。"))
             .setView(body).setNegativeButton("取消",null).setPositiveButton("开始下载",null);
         if(ready!=null&&expectedId==null) menu.setNeutralButton("保存上次录像",(d,n)->chooseSave());
         dialog=menu.create();

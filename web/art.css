@@ -38,3 +38,33 @@
 .slot .skill-rush-art { color:#ffc89c; background:#512e29; }
 .slot .skill-rush-art .skill-rush-symbol { width:17px; height:17px; position:absolute; top:1px; left:50%; transform:translateX(-50%); }
 .slot .skill-rush-art .art-caption { position:absolute; bottom:1px; height:auto; font-size:6px; letter-spacing:-.4px; padding:0; white-space:nowrap; }
+
+/* An equipped/consumed Scepter and an activated Shard are independent. */
+.aghLight{display:grid;place-items:center;position:relative;min-width:0;min-height:0}
+.aghLight svg{display:block;width:100%;height:100%;overflow:visible}
+.aghLight .silver{fill:#60748a;stroke:#354451;stroke-width:.7px}
+.aghLight .gem{fill:#222f40;stroke:#687788;stroke-width:1.35px;stroke-linejoin:round}
+.aghLight .glint{fill:#5e7084}
+.aghLight .shine{fill:#47596d}
+.aghLight .facet{fill:#323e51}
+.aghLight .core{fill:#2b394b}
+.aghLight .ridge{stroke:#8594a5}
+.aghLight.on svg{filter:drop-shadow(0 0 2.4px #007dffe6) drop-shadow(0 0 3.2px #357aff80)}
+.aghLight.on .silver{fill:#618dc8;stroke:#102455}
+.aghLight.on .gem{fill:#3251ee;stroke:#689cff}
+.aghLight.on .glint{fill:#b2faff}
+.aghLight.on .shine{fill:#298dff}
+.aghLight.on .core{fill:#10ceff}
+.aghLight.on .facet{fill:#3e84ff}
+.aghLight.on .ridge{stroke:#bddfff}
+.gearAgh .aghLight,.aghDetail .aghLight{aspect-ratio:1}
+.agh-pair{display:grid;grid-template-rows:62fr 33fr;gap:1px;height:var(--unit-height);min-width:0;pointer-events:none}
+.agh-pair.missing{display:grid;place-items:center;grid-template-rows:auto;color:var(--dim);font:600 13px Arial}
+.agh-pair.invoker{grid-template-rows:repeat(2,minmax(0,1fr))}
+.agh-pair.invoker .aghLight{display:flex;justify-content:center;align-items:center}
+.agh-pair.invoker svg{min-width:0;flex:1}
+.agh-pair b{font-size:9px;line-height:1;font-weight:700;color:#d8e0e8}
+.agh-pair .uncertain{position:absolute;inset:0;text-align:center;line-height:1;background:#111a24de}
+.agh-pair .quas{color:#85e6ff}
+.agh-pair .wex{color:#ebb1ff}
+.agh-pair .exort{color:#ff9a69}

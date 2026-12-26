@@ -65,6 +65,38 @@ assert replay["aghanimUpgrades"] == [
 assert [e[0] for e in events if e[2:6] == ["modifier_add", "invoker", "sniper", "modifier_invoker_emp_pull"]] == [82568, 83246]
 assert [i for i, row in enumerate(replay["summary"]) if "ultimate_scepter" in row[12][:6]] == [3, 4, 7, 8, 9]
 print("OK five equipped Scepters, four Shards and Invoker Wex EMP pulls")
+
+# Use changes at or before the relevant tick. A team can lose vision between frames.
+def state_at(changes, tick):
+    return next(row[1:] for row in reversed(changes) if row[0] <= tick)
+
+
+agh = replay["aghChanges"]
+ult = replay["ultChanges"]
+assert len(agh) == len(ult) == 10
+for changes in agh + ult:
+    assert changes[0][0] == replay["startTick"] and changes[-1][0] <= replay["endTick"]
+    assert all(a[0] < b[0] and a[1:] != b[1:] for a, b in zip(changes, changes[1:]))
+assert all(row[0][1:] == ["none", "none"] for row in agh)
+assert [row[-1][1:] for row in agh] == replay["aghanimUpgrades"]
+assert agh[0][1:] == [[79452, "none", "wex"]]
+assert agh[9][1:] == [[47986, "active", "none"], [84176, "none", "none"], [84824, "active", "none"]]
+for tick, slot, side, seen, now in [
+    (79455, 0, 1, ["none", "none"], ["none", "wex"]),
+    (39330, 7, 0, ["none", "none"], ["active", "none"]),
+    (84180, 9, 0, ["active", "none"], ["none", "none"]),
+]:
+    hero = next(f[2][slot] for f in frames if f[0] == tick)
+    assert state_at(agh[slot], hero[18][side][0]) == seen
+    assert state_at(agh[slot], tick) == now
+assert all(state in {"ready", "unlearned", "mana", "cooldown"} for rows in ult for _, state in rows)
+assert ult[2][:5] == [[6940, "unlearned"], [21300, "ready"], [22058, "cooldown"],
+                      [25665, "ready"], [25860, "mana"]]
+# Techies has zero charges even though the short cast cooldown has ended.
+assert ["techies_land_mines", 1, 0] in next(f[2][3][9] for f in frames if f[0] == 22470)
+assert state_at(ult[3], 22470) == ["cooldown"]
+print("OK sparse ultimate states and both teams' last-visible Scepter and Shard changes")
+
 assert any(e[2] == "modifier_stack_event" and e[4:7] == [
     "legion_commander", "modifier_legion_commander_duel_damage_boost", 290] for e in events)
 print("OK Roshan kills, Aegis pickups, barracks, Shards and Duel bonus")

@@ -117,6 +117,7 @@ async function test() {
     assert.deepEqual(ids(),[]);
   }
   guide();
+  assert.match(records(),/添加后打开录像/);
   assert.deepEqual(requests,['assets/catalog.json']);
   assert.match(records(),/primary wide" data-a="download"[\s\S]*近期战绩/);
   for (const key of ['download','local','json'])click(key);
@@ -137,6 +138,16 @@ async function test() {
   click('retry');
   for (const id of ['addEntry','banner','controls','storage'])assert.equal(el(id).hidden,false,id);
   assert.deepEqual(ids(),[mine.id,pro.id,watch.id,league.id]);
+  for(const body of [content('banner'),records()]){
+    assert.ok(body.includes('data-a="open:'+mine.id+'"'));
+    assert.ok(body.includes('data-a="resume:'+mine.id+'"'));
+    assert.ok(body.includes('data-a="report:'+mine.id+'"'));
+    assert.match(body,/看录像[\s\S]*看战报/);
+  }
+  click('open:'+watch.id);
+  assert.match(location.href,/^replay\.html\?t=0&/);
+  click('report:'+watch.id);
+  assert.equal(location.href,'index.html?source=import&matchId='+watch.id);
   assert.equal(review.clips(watch).length,0);
   assert.doesNotMatch(records(),/内置|第一场录像/);
   click('add');click('local');
@@ -195,6 +206,13 @@ async function test() {
   review.toggleClip(watch,{t:225.5,h:1,v:'dire',title:'河道团战'});
   ctx.emit('pageshow',{persisted:true});
   assert.match(content('banner'),/上次复盘[\s\S]*04:30/);
+  assert.match(records(),/继续 04:30/);
+  review.rememberMode(watch,'report');
+  ctx.sessionStorage.setItem('report:import:'+watch.id,'{"tab":2}');
+  click('open:'+watch.id);
+  assert.equal(location.href,'index.html?source=import&matchId='+watch.id);
+  click('resume:'+watch.id);
+  assert.match(location.href,/^replay\.html\?t=270&/);
   click('tab:1');
   assert.equal(el('banner').hidden,true);
   assert.match(records(),/全图视角/);
@@ -230,6 +248,8 @@ async function test() {
   assert.ok(!ids().includes(watch.id));
   assert.equal(review.me(watch),-1);
   assert.equal(review.progress(watch),null);
+  assert.equal(review.lastMode(watch),'replay');
+  assert.equal(ctx.sessionStorage.getItem('report:import:'+watch.id),null);
   assert.equal(review.clips(watch).length,0);
   assert.equal(review.me(mine),0);
   assert.match(el('storage').textContent,/3 场.*3\.0 MB/);

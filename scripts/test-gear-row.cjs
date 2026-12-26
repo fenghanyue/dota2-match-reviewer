@@ -26,6 +26,15 @@ function sample({hero='axe',staff=6,buffs=[],state}={}){
     permanentBuffs:[buffs],aghanimUpgrades:state?[state]:undefined};
 }
 const lamp=(key,status)=>new RegExp('class="aghLight '+status+'" data-kind="'+key+'"','g');
+// Both pages use the same two glyphs. Missing observations must not look like
+// known inactive upgrades, including when only one track was recorded.
+const pair=Replay.aghPair('active','none');
+assert.match(pair,lamp('scepter','on'));
+assert.match(pair,lamp('shard','off'));
+assert.equal((pair.match(/<svg /g)||[]).length,2);
+assert.match(Replay.aghPair(null,'active'),lamp('scepter','unknown'));
+assert.match(Replay.aghPair(),/神杖和魔晶状态未知/);
+assert.doesNotMatch(Replay.aghPair(),/aghLight off/);
 const old=render(sample());
 assert.doesNotMatch(old.gear,/正反补|class="permanent"/);
 assert.match(old.economy,/正反补/);
@@ -51,6 +60,12 @@ assert.match(retained.info(0),/魔晶已生效 · 分系未记录/);
 assert.match(render(sample({hero,staff:5,state:['none','none']})).gear,lamp('scepter','off'));
 for(const [a,b,staff,shard] of [['quas','wex','冰','雷'],['wex','exort','雷','火'],['exort','quas','火','冰']]){
   const p=render(sample({hero,staff:5,state:[a,b]}));
+  const lights=Replay.aghPair(a,b,true);
+  for(const glyph of [Replay.aghLight(false,a,true),Replay.aghLight(true,b,true)]){
+    assert.ok(lights.includes(glyph));
+    assert.ok(p.gear.includes(glyph));
+    assert.ok(p.info(0).includes(glyph));
+  }
   assert.match(p.gear,new RegExp('class="'+a+'">'+staff+'<'));
   assert.match(p.gear,new RegExp('class="'+b+'">'+shard+'<'));
   assert.ok(p.info(0).includes('神杖已生效 · '+staff+'系'));

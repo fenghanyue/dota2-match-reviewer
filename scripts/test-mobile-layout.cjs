@@ -53,32 +53,89 @@ async function checkLayout() {
       right=r.right;
     }
   }
+  function fits(selector) {
+    const elements=frame.contentDocument.querySelectorAll(selector);
+    check(elements.length,'Missing '+selector);
+    for(const el of elements) check(el.scrollWidth<=el.clientWidth+1,'Horizontal overflow in '+(el.id||el.className));
+  }
+  function roster() {
+    stack('.viewer .top','.viewer .score','.map','#roster','.ctrl');
+    const board=find('#roster');
+    check(find('#card').hidden && board.querySelectorAll('.unit').length===10,'Missing global hero rows');
+    check(board.querySelectorAll('.piece').length===60,'Expected six inventory slots per hero');
+    for(const unit of board.querySelectorAll('.unit')) {
+      check(unit.querySelectorAll('.piece').length===6 && unit.querySelector('.lamp') &&
+        (unit.querySelectorAll('.aghLight').length===2 || unit.querySelector('.agh-pair.missing')),
+        'Incomplete hero row '+unit.dataset.pick);
+    }
+    fits('.viewer,#roster,.camp,.unit,.heroBrief,.kit,.ctrl,.toolbar');
+  }
 
   await ready('.welcome');
   stack('.titleRow','.welcome','.imports');
   for(const key of ['download','local','json']) controls('[data-a="'+key+'"]',44,44);
   for(const id of ['controls','addEntry','storage','banner'])check(find('#'+id).hidden,id+' visible before import');
   find('[data-a="local"]').click();
+  await ready('#roster .unit');
+  roster();
+  check(find('#clock').textContent==='00:00' && find('#play').getAttribute('aria-label')==='播放','Import must start paused at zero');
+  check(find('[data-mode="replay"][aria-current="page"]'),'Replay mode not selected');
+  controls('.modes button');
+  controls('#vision');
+  for(const [side,label] of [['rad','天辉视角'],['dire','夜魇视角'],['all','全图']]){
+    find('#vision').click();
+    const option='[data-a="view:'+side+'"]';
+    find('#sheet').getAnimations().forEach(animation=>animation.finish());
+    controls(option);
+    find(option).click();
+    check(find('#mask').hidden && find('#vision').textContent.includes(label),'View did not switch to '+side);
+    roster();
+    if(side==='all')check(!find('#roster .lastSeen'),'Full map still uses last seen states');
+    else {
+      const enemy=find(side==='rad'?'.camp.side1':'.camp.side0');
+      check(enemy.querySelectorAll('.lamp.unknown').length===5 && !enemy.querySelector('.piece.cooling'),
+        'Enemy cooldown leaked in '+side+' view');
+    }
+  }
+  const initialMap=visible('.map');
+  for(const selector of ['.unit .portrait','#dots .marker']){
+    find(selector).click();
+    stack('.viewer .top','.viewer .score','.map','#card','.ctrl');
+    check(find('#roster').hidden && find('#card .skills'),'Missing hero details');
+    fits('.viewer,#card,.herohead');
+    controls('#all');
+    check(Math.abs(visible('.map').height-initialMap.height)<1,'Detail panel resized map');
+    find('#all').click();
+    roster();
+  }
+  find('#forward').click();
+  find('#back').click();
   await ready('.record .mainlink');
   check(!find('.welcome'),'Onboarding still visible after import');
   stack('.titleRow','.resume','#controls','.record');
   controls('#tabs button');
   controls('#categories button');
   controls('.titleRow button');
+  controls('.resume .matchActions button');
+  controls('.record .matchActions button');
+  check(find('.record .matchActions').textContent.includes('继续 00:05'),'Library lost replay time');
+  fits('.matchActions,.matchActions button,.record,.resume');
   check(find('.rosters').querySelectorAll('.pick').length===10, 'Library roster incomplete');
   find('[data-a="settings"]').click();
   visible('#steam');
   find('[data-a="close"]').click();
-  find('.record .mainlink').click();
+  find('.record [data-a^="report:"]').click();
   await ready('.tabs button');
   check(frame.contentWindow.innerWidth===360 && frame.contentWindow.innerHeight===800,'Wrong viewport');
+  check(find('[data-mode="report"][aria-current="page"]')&&!find('.btm'),'Report must be a peer of replay');
   const panels = ['.miniGraph','.boardline','#trend','.evt','#breakdown .seg'];
   for (const [i,selector] of panels.entries()) {
     result.textContent = 'Checking '+selector;
     find('[data-a="tab:'+i+'"]').click();
-    stack('.reportHead','.tabs',...(i===3?['.evtHead']:[]),'.reportBody','.btm');
+    stack('.reportHead','.tabs',...(i===3?['.evtHead']:[]),'.reportBody');
+    check(!!find('.scoreBanner.compact')===(i!==0),'Incorrect score layout');
+    controls('.modes button');
     controls('.tabs button');
-    controls('.btm button');
     visible(selector);
     const body = find('.reportBody');
     check(body.scrollWidth<=body.clientWidth+1,selector+' causes horizontal overflow');
@@ -174,9 +231,10 @@ async function checkLayout() {
   find('[data-a="tab:3"]').click();
   // Exercise real navigation and load the full controls for a selected event.
   find('.evt').click();
-  await ready('#roster [data-pick]');
-  stack('.viewer .top','#views','.map','#roster','#card','.ctrl');
-  stack('.controlHead','.scrub','.toolbar');
+  await ready('#jump:not([hidden])');
+  if(!find('#card').hidden)find('#all').click();
+  roster();
+  stack('.controlHead','.scrub','.trackCaption','.toolbar');
   controls('.toolbar button');
   const map = visible('.map');
   check(map.width>200 && map.height>200, 'Map collapsed');
@@ -197,15 +255,16 @@ function serve(replay) {
   const web = path.resolve(__dirname,'../web');
   const {id,heroNames,teams,kda,scores,winner,duration} = JSON.parse(fs.readFileSync(replay,'utf8'));
   const card = JSON.stringify({id,heroNames,teams,kda,scores,winner,duration}).replace(/</g,'\\u003c');
-  // Simulate returning to the library after the native picker imported this replay.
+  // Match MainActivity.openImportedReplay and keep the mock library on navigation.
   const bridge = `<script>
-    const matches=[];
+    const matches=JSON.parse(sessionStorage.getItem('test.matches')||'[]');
     window.DotaAndroid={
       replayLibrary:()=>JSON.stringify({matches,totalBytes:0}),
       canImportReplay:()=>true, canImportOriginalReplay:()=>true, downloadReplay(){},
       importOriginalReplay(){
         matches.push(${card});
-        window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+        sessionStorage.setItem('test.matches',JSON.stringify(matches));
+        location.href='replay.html?source=import&matchId='+matches[0].id+'&resume=1';
       }
     };
   </script>`;

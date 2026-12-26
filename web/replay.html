@@ -14,40 +14,45 @@
     <section class="viewer" aria-label="录像复盘">
       <header class="top">
         <button id="back" class="ico" data-icon="back" aria-label="返回">‹</button>
-        <div class="group score">
-          <span class="rad" id="radiant" aria-label="天辉"></span><b class="rad" id="rs">—</b>
-          <time id="clock">00:00</time>
-          <b class="dire" id="ds">—</b><span class="dire" id="dire" aria-label="夜魇"></span>
-        </div>
+        <nav class="modes" aria-label="比赛页面">
+          <button data-mode="replay" aria-current="page">录像</button>
+          <button data-mode="report">战报</button>
+        </nav>
         <div class="group">
           <button class="ico" id="bookmark" aria-label="收藏当前片段" data-icon="bookmark"></button>
           <button class="ico" id="more" aria-label="更多播放选项" data-icon="more"></button>
         </div>
       </header>
-      <nav id="views" class="seg" aria-label="视角">
-        <button data-view="rad">天辉视角</button><button data-view="all" class="on">全图</button><button data-view="dire">夜魇视角</button>
-      </nav>
+      <div class="score">
+        <span class="rad"><span id="radiant"></span>天辉<b id="rs">—</b></span>
+        <time id="clock">00:00</time>
+        <span class="dire"><span id="dire"></span>夜魇<b id="ds">—</b></span>
+      </div>
       <div class="mapwrap">
         <div class="map">
           <div class="mapLayer"><img class="map-bg" alt="" hidden></div>
           <div id="dots"></div>
+          <button id="vision" aria-haspopup="dialog">全图</button>
           <span id="mapNote"></span>
           <button class="ico" data-icon="zoom" id="zoomMap" aria-label="放大地图"></button>
         </div>
       </div>
-      <div class="roster" id="roster" aria-label="英雄选择"></div>
+      <div class="roster" id="roster" aria-label="全局局势" hidden></div>
       <section class="heroCard" id="card" aria-label="英雄状态">正在读取录像…</section>
       <footer class="ctrl">
         <div class="controlHead">
-          <button class="group gold" id="jump"></button>
+          <button class="group gold" id="jump" hidden></button>
           <div class="group muted" id="skip"></div>
-          <button class="chip" id="rangeToggle"></button>
         </div>
         <div class="scrub">
           <div class="track"><div id="markings"></div><span class="progress"></span><b class="thumb"></b></div>
           <input id="seek" step="any" type="range" aria-label="比赛时间轴">
         </div>
-        <div class="between trackCaption"><time class="gold" id="decimal"></time><span id="timeline"></span></div>
+        <div class="between trackCaption">
+          <time class="gold" id="decimal"></time>
+          <button class="chip" id="rangeToggle"></button>
+          <span id="timeline"></span>
+        </div>
         <div class="toolbar">
           <button class="speed" id="speed" aria-label="播放倍速">1×</button>
           <button class="ico" id="prev" data-icon="prevframe" aria-label="前一帧"></button>

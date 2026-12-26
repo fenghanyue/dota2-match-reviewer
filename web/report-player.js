@@ -41,11 +41,8 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
   const history=new Map();
   let profile=null;
   const hits=p=>num(p.lh)+' / '+num(p.dn);
-  const orbs=new Map([['quas','冰'],['wex','雷'],['exort','火']]);
   function aghanim(i,shard,expanded){
     const p=players[i],invoker=key(p.hero)==='invoker';
-    const kind=shard?'shard':'scepter',name=shard?'魔晶':'神杖';
-    const icon=shard?'aghanims_shard':'ultimate_scepter';
     const buffs=data.permanentBuffs?.[i];
     const consumed=list(buffs).some(e=>Array.isArray(e)&&e[0]===(shard?'aghanims_shard':'ultimate_scepter_2')&&e[1]===1);
     let state=list(data.aghanimUpgrades?.[i])[shard?1:0];
@@ -53,18 +50,10 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     // Scepter. Invoker must activate his upgrade separately.
     if(state==null){
       if(consumed)state='active';
-      else if(!shard&&p.items.slice(0,6).includes(icon))state=invoker?null:'active';
+      else if(!shard&&p.items.slice(0,6).includes('ultimate_scepter'))state=invoker?null:'active';
       else if(Array.isArray(buffs)&&(shard||p.items.length>=6))state='none';
     }
-    const element=invoker&&orbs.get(state);
-    const status=(element||state==='active')?'on':state==='none'?'off':'unknown';
-    const mark=element||(status==='unknown'||(invoker&&status==='on')?'?':'');
-    let label=name+(status==='unknown'?'状态未知':status==='off'?'未生效':'已生效');
-    if(!shard&&consumed&&status==='on')label='已吸收神杖';
-    if(invoker&&status==='on')label+=element?' · '+element+'系':' · 分系未记录';
-    const lamp=`<span class="aghLight ${status}" data-kind="${kind}">${img('item',icon,'',label)}`+
-      (mark?`<b aria-hidden="true" class="${element?state:'uncertain'}">${mark}</b>`:'')+'</span>';
-    return expanded?`<span class="aghDetail ${status}">${lamp}${label}</span>`:lamp;
+    return Replay.aghLight(shard,state,invoker,consumed,expanded);
   }
   const gear=(i,interactive=false)=>{
     const {items,neutral}=players[i];

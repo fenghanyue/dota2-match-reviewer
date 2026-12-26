@@ -63,7 +63,11 @@ async function load(data,search,android) {
   assert.match(node('#skip').innerHTML,/1\/2/);
   assert.match(node('#dots').innerHTML,/data-pick="0"/);
   assert.doesNotMatch(node('#dots').innerHTML,/data-pick="1"/);
-  read('who=1;render()');
+  assert.equal(node('#card').hidden,true);
+  assert.equal(node('#roster').hidden,false);
+  assert.match(node('#roster').innerHTML,/item-boots/);
+  assert.doesNotMatch(node('#roster').innerHTML,/black_king_bar/);
+  read('selectHero(1)');
   assert.match(node('#card').innerHTML,/上次露头 00:00/);
   assert.match(node('#card').innerHTML,/item-boots/);
   assert.doesNotMatch(node('#card').innerHTML,/black_king_bar/);
@@ -112,7 +116,7 @@ async function load(data,search,android) {
   const replay=structuredClone(testData);
   replay.frames[0][2][1][9]=[['sniper_assassinate',1,33.1]];
   replay.respawnEvents=[[711,23.7,1,0,'buyback']];
-  const gear=await load(replay,'?t=10&h=1&v=all&filter=gear&eventId=gear-300-1-black_king_bar');
+  const gear=await load(replay,'?t=10&h=1&v=all&detail=1&filter=gear&eventId=gear-300-1-black_king_bar');
   assert.match(gear.node('#jump').innerHTML,/重看出装/);
   gear.read("setView('rad')");
   assert.doesNotMatch(gear.node('#jump').innerHTML,/重看出装|00:10/);
@@ -147,25 +151,98 @@ async function load(data,search,android) {
   battle.read('gotoReport(true)');
   assert.equal(url().get('eventId'),'600-1');
   assert.equal(url().get('tab'),'events');
+  assert.equal(battle.read('reportLink(false)'),'index.html');
   battle.click('back');
-  assert.equal(url().get('eventId'),'600-1');
+  assert.equal(battle.read('location.href'),'library.html');
   battle.read('seek(50);gotoReport(true)');
   assert.equal(url().get('eventId'),null);
   assert.equal(url().get('t'),'50');
   console.log('PASS same-tick IDs, opponent, gear, buyback and enemy cooldown visibility');
 
+  // A precise last observation may be newer than the previous displayed
+  // frame. Do not let later ticks, final upgrades or a new view leak into it.
+  const sample=structuredClone(testData);
+  sample.aghanimUpgrades=[['active','active'],['active','active']];
+  const legacy=await load(sample,'?t=10&v=all');
+  assert.match(legacy.node('#roster').innerHTML,/神杖和魔晶状态未知/);
+  assert.doesNotMatch(legacy.node('#roster').innerHTML,/神杖已生效|魔晶已生效/);
+  sample.aghChanges=[[],[[0,'none','none'],[250,'active','none'],[301,'active','active']]];
+  sample.ultChanges=[[],[[0,'unlearned'],[300,'ready'],[301,'mana'],[450,'cooldown']]];
+  for(const [tick,,rows] of sample.frames){
+    const row=rows[1];
+    if(tick===0)row[7]=14;
+    if(tick>=300){
+      row[6]=7;
+      row[18]=[[250,5,['magic_wand']],null];
+      row[21]=[[0,570]];
+    }
+    if(tick>=450)row[7]=15;
+  }
+  const fog=await load(sample,'?t=0&v=rad');
+  const unit=()=>fog.read('rosterUnit(1,frames[idx][2][1])');
+  assert.match(unit(),/尚无可见记录/);
+  assert.doesNotMatch(unit(),/item-boots|已生效|<b>2<\/b>/);
+  fog.read("setView('dire')");
+  assert.match(unit(),/lamp off.*未学习大招/);
+  fog.read("seek(10);setView('rad')");
+  assert.match(unit(),/<b>5<\/b>/);
+  assert.match(unit(),/item-magic_wand/);
+  assert.match(unit(),/神杖已生效/);
+  assert.doesNotMatch(unit(),/魔晶已生效|black_king_bar|cooling|lamp blue/);
+  fog.read("setView('all')");
+  assert.match(unit(),/lamp blue/);
+  assert.match(unit(),/魔晶已生效/);
+  assert.match(unit(),/item-black_king_bar/);
+  assert.match(unit(),/<em>57<\/em>/);
+  fog.click('prev');
+  assert.match(unit(),/lamp green/);
+  assert.doesNotMatch(unit(),/魔晶已生效/);
+  fog.read("seek(15);setView('rad')");
+  assert.match(unit(),/<b>7<\/b>/);
+  assert.match(unit(),/魔晶已生效/);
+  assert.match(unit(),/item-black_king_bar/);
+  assert.doesNotMatch(unit(),/cooling|大招冷却中/);
+  fog.read("setView('all')");
+  assert.match(unit(),/lamp off.*大招冷却中/);
+  console.log('PASS unseen enemies, precise observation, duplicate clock, four ultimate states, enemy cooldowns, legacy data');
+
   if(process.argv[2]){
     const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
     assert.equal(data.id,'9165034472');
-    const real=await load(data,'?source=import&matchId='+data.id+'&t=1847.5&h=2&v=all&filter=death&focus=2&tick=62416',{});
+    const real=await load(data,'?source=import&matchId='+data.id+'&t=1847.5&h=2&v=all&detail=1&filter=death&focus=2&tick=62416',{});
     assert.match(real.node('#skip').innerHTML,/6\/9/);
     assert.match(real.node('#jump').innerHTML,/重看阵亡.*30:49/);
     assert.equal(real.node('#rs').textContent,35);assert.equal(real.node('#ds').textContent,32);
     assert.match(real.node('#card').innerHTML,/1323 \/ 1840/);
     real.click('jump');assert.equal(real.read('seekTime'),1839.167);
     assert.equal(real.read('playlist.some(e=>e.aegis)'),false);
+    assert.equal(real.read('reportLink(false)'),'index.html?source=import&matchId=9165034472');
     real.click('back');
-    assert.match(real.read('location.href'),/^index\.html\?source=import&matchId=9165034472&/);
+    assert.equal(real.read('location.href'),'library.html');
+    // Real out-of-vision upgrades and reappearances in both directions.
+    for(const [side,j,tick,seen,before,after] of [
+      ['rad',8,8640,8822,/<b>1<\/b>/,/item-ward_sentry/],
+      ['dire',1,19665,20070,/<b>4<\/b>/,/item-boots_of_elves/],
+      ['rad',7,39330,40018,/神杖未生效/,/神杖已生效/],
+      ['dire',0,79455,80512,/魔晶未生效/,/魔晶已生效 · 雷系/]
+    ]){
+      const at=t=>real.read('seek(frames.find(f=>f[0]==='+t+')[1])');
+      const row=()=>real.node('#roster').innerHTML.split('data-pick="'+j+'"')[1].split('</button>')[0];
+      real.read("selectHero(null);setView('"+side+"')");
+      at(tick);
+      assert.match(row(),before);assert.doesNotMatch(row(),after);
+      if(j===8||j===1)assert.match(row(),j===8?/1 级/:/4 级/);
+      real.read('selectHero('+j+')');
+      assert.match(real.node('#card').innerHTML,/上次露头/);
+      assert.doesNotMatch(real.node('#card').innerHTML,after);
+      real.read("setView('all')");
+      assert.match(real.node('#card').innerHTML,after);
+      real.read("selectHero(null);setView('"+side+"')");
+      at(seen);assert.match(row(),after);
+      if(j===8||j===1)assert.match(row(),j===8?/2 级/:/5 级/);
+      at(tick);assert.match(row(),before);assert.doesNotMatch(row(),after);
+    }
+    console.log('PASS #9165034472 both sides freeze inventory, level, Scepter and Wex Shard until reacquired');
     console.log('PASS #9165034472 Juggernaut 6/9 at 30:47.5, selected death 30:49.167');
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -6,14 +6,14 @@ const element=selector=>{if(!elements.has(selector))elements.set(selector,{class
 const makeHero=(cd,mask=15)=>[8000,8000,1,1,1,1,1,mask,[null,'blink',null,null,null,null,null,'black_king_bar',null],[],null,null,0,0,0,0,0,null,null,['pogo_stick','enhancement_alert'],['tpscroll',2],cd];
 const context=vm.createContext({URLSearchParams,clearInterval,location:{search:'?source=import'},document:{querySelector:element,querySelectorAll:()=>[]},
 fetch:async resource=>({ok:resource==='/import/replay.json',json:async()=>({id:'fixture',duration:2,heroNames:['sniper'],teams:[3],frames:[[0,0,[makeHero([[1,33],[7,245],[15,799],[16,341]])],[]],[15,.5,[makeHero([[1,28],[7,240],[15,794],[16,336]])],[]],[30,1,[makeHero([])],[]],[45,1.5,[makeHero(undefined,4)],[]]]})})});
-const render=(view,at)=>{vm.runInContext(`view=${JSON.stringify(view)};seek(${at});`,context);return element('#card').innerHTML};
+const render=(view,at)=>{vm.runInContext(`detail=true;view=${JSON.stringify(view)};seek(${at});`,context);return element('#card').innerHTML};
 const has=(html,key,time)=>new RegExp('src="assets/item-'+key+'\\.png"(?:(?!</button>)[^])*</span>(?:(?!</button>)[^])*?<em>'+time.replace('.','\\.')+'</em></button>').test(html);
 (async()=>{
  vm.runInContext(files[0],context);
  await vm.runInContext(files[1],context);
  let html=render('all',0);
- for(const [key,cd] of [['blink','3.3'],['black_king_bar','24.5'],['tpscroll','79.9'],['pogo_stick','34.1']])assert(has(html,key,cd),key);
- assert.match(html,/tp-count">2/);assert.equal((html.match(/<em>/g)||[]).length,4);
+ for(const [key,cd] of [['blink','3.3'],['black_king_bar','24.5'],['pogo_stick','34.1']])assert(has(html,key,cd),key);
+ assert.doesNotMatch(html,/tp-count|tpscroll|79\.9/);assert.equal((html.match(/<em>/g)||[]).length,3);
  element('#next').onclick();assert(has(element('#card').innerHTML,'blink','2.8'));
  element('#prev').onclick();assert(has(element('#card').innerHTML,'blink','3.3'));
  assert.doesNotMatch(render('all',1),/<em>/);
@@ -23,8 +23,8 @@ const has=(html,key,time)=>new RegExp('src="assets/item-'+key+'\\.png"(?:(?!</bu
   context.recording=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
   vm.runInContext("data=recording;frames=data.frames;events=[];packState();",context);
   const frames=context.recording.frames;
-  const tracks=[['main',slot=>slot<6],['backpack',slot=>slot>=6&&slot<9],['TP',slot=>slot===15],['neutral',slot=>slot===16||slot===17]];
-  const keyAt=(r,slot)=>slot===15?r[20]?.[0]:slot===16||slot===17?r[19]?.[slot-16]:r[8]?.[slot];
+  const tracks=[['main',slot=>slot<6],['backpack',slot=>slot>=6&&slot<9],['neutral',slot=>slot===16||slot===17]];
+  const keyAt=(r,slot)=>slot===16||slot===17?r[19]?.[slot-16]:r[8]?.[slot];
   const coverage=[];
   for(const [type,pick] of tracks){
    let found=false,reset=null,timeout=null;
@@ -58,7 +58,7 @@ const has=(html,key,time)=>new RegExp('src="assets/item-'+key+'\\.png"(?:(?!</bu
      if(earlier>0&&earlier<=5&&!later&&!timeout)timeout={j,key,from:frames[i-1][1],at:frames[i][1],earlier,later};
     }
    }
-   if(type==='main'||type==='TP')assert(reset&&timeout,type+' real starts and resets need coverage');
+   if(type==='main')assert(reset&&timeout,type+' real starts and resets need coverage');
    for(const period of [reset,timeout])if(period?.j!==undefined){
     const {j,key,from,at,earlier,later}=period;vm.runInContext(`who=${j}`,context);
     if(earlier)assert(has(render('all',from),key,(earlier/10).toFixed(1)),key+' before expiry');
@@ -71,5 +71,5 @@ const has=(html,key,time)=>new RegExp('src="assets/item-'+key+'\\.png"(?:(?!</bu
   }
   console.log('Real DEM #'+context.recording.id+' cooldown frame pairs:',coverage);
  }
- console.log('Actual replay page: item/TP cooldown overlays, ready/unknown, seek and enemy privacy passed.');
+ console.log('Actual replay page: item cooldown overlays, ready/unknown, seek and enemy privacy passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});

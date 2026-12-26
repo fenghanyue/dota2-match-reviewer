@@ -120,6 +120,12 @@ public final class ReplayLibraryTest {
                 ",\"aghanimUpgrades\":[[null,null],[1,\"active\"]]",
                 ",\"aghanimUpgrades\":[[null,null],[\"other\",\"active\"]]",
                 ",\"aghanimUpgrades\":[[\"wex\",null],[null,null]]",
+                ",\"aghChanges\":[[[1,\"wex\",null]],[]]",
+                ",\"aghChanges\":[[],[[1,null,\"bad\"]]]",
+                ",\"aghChanges\":[[]]",
+                ",\"ultChanges\":[[[1,\"unknown\"]],[]]",
+                ",\"ultChanges\":[[[5,\"ready\"],[4,null]],[]]",
+                ",\"ultChanges\":[[[5,\"mana\",null]],[]]",
                 ",\"playerNames\":[\"solo\"]",
                 ",\"playerNames\":[7,null]",
                 ",\"playerNames\":[\"a\\nb\",null]",
@@ -188,7 +194,15 @@ public final class ReplayLibraryTest {
             publish(lib,playerFixture(pending,corrected),true,A);
             check(Files.readString(stored.toPath()).contains(corrected),"allow a more accurate orb assignment");
             check(card(lib,A).getDouble("resume")==31&&!card(lib,A).has("aghanimUpgrades"),"retain resume and compact card");
-            check(new JSONObject((String)preferences.get("meta:"+A)).getInt("nativeRevision")>=4,"native revision upgraded");
+            String replayTracks=corrected+",\"aghChanges\":[[[0,\"none\",null]],[[2,\"quas\",\"wex\"]]]"
+                +",\"ultChanges\":[[[0,null],[30,\"ready\"]],[[2,\"mana\"],[12,\"cooldown\"]]]";
+            publish(lib,playerFixture(pending,replayTracks),true,null);
+            check(Files.readString(stored.toPath()).contains(replayTracks),"upgrade cached replay with time-based changes");
+            lib=new ReplayLibrary(dir,prefs());
+            publish(lib,playerFixture(pending,corrected),true,A);
+            check(Files.readString(stored.toPath()).contains(replayTracks),"keep timelines when importing old JSON");
+            check(card(lib,A).getDouble("resume")==31&&!card(lib,A).has("aghChanges"),"retain resume without indexing full tracks");
+            check(new JSONObject((String)preferences.get("meta:"+A)).getInt("nativeRevision")>=5,"native revision upgraded");
             check(lib.delete(A),"cleanup player fixture");
         }finally{
             pending.delete();new File(dir,"replay-library").delete();dir.delete();preferences.clear();

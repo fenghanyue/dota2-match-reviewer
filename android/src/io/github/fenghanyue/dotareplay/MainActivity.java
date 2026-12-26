@@ -241,7 +241,7 @@ public final class MainActivity extends Activity {
 
     void openImportedReplay(String id) {
         if (!isDestroyed() && web != null && ReplayLibrary.validId(id))
-            web.loadUrl(ORIGIN + "/index.html?source=import&matchId="+id);
+            web.loadUrl(ORIGIN + "/replay.html?source=import&matchId="+id+"&resume=1");
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {

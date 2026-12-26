@@ -41,7 +41,7 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=4;
+    private static final int NATIVE_REVISION=5;
     private static final int INDEX_VERSION=2;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");
@@ -115,6 +115,68 @@ final class ReplayLibrary {
         }
         j.endArray();
     }
+    private static String upgradeState(JsonReader j)throws IOException{
+        if(j.peek()==JsonToken.NULL){j.nextNull();return null;}
+        if(j.peek()!=JsonToken.STRING)throw new IOException("invalid upgrade state");
+        String state=j.nextString();
+        switch(state){
+            case "none": case "active": case "quas": case "wex": case "exort": return state;
+            default: throw new IOException("unknown upgrade state");
+        }
+    }
+    // Stream sparse change records. Only retain which heroes have usable
+    // observations, since heroNames can occur after the tracks in the JSON.
+    private static int[] changes(JsonReader j,boolean agh)throws IOException{
+        if(j.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("expected hero tracks");
+        int[] flags=new int[32];
+        int slot=0;
+        j.beginArray();
+        while(j.hasNext()){
+            if(slot>=flags.length||j.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("invalid hero track");
+            j.beginArray();
+            int last=-1;
+            while(j.hasNext()){
+                if(j.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("expected change record");
+                j.beginArray();
+                if(j.peek()!=JsonToken.NUMBER)throw new IOException("expected change tick");
+                int tick=j.nextInt();
+                if(tick<=last)throw new IOException("unordered change ticks");
+                last=tick;
+                if(agh){
+                    for(int item=0;item<2;item++){
+                        String value=upgradeState(j);
+                        if(value==null)continue;
+                        flags[slot]|=1<<item;
+                        if(!value.equals("active")&&!value.equals("none"))flags[slot]|=4<<item;
+                    }
+                }else if(j.peek()==JsonToken.NULL)j.nextNull();
+                else{
+                    if(j.peek()!=JsonToken.STRING)throw new IOException("invalid ultimate state");
+                    switch(j.nextString()){
+                        case "ready": case "mana": case "cooldown": case "unlearned": flags[slot]=1;break;
+                        default: throw new IOException("unknown ultimate state");
+                    }
+                }
+                if(j.hasNext())throw new IOException("too many fields in change record");
+                j.endArray();
+            }
+            j.endArray();
+            slot++;
+        }
+        j.endArray();
+        return java.util.Arrays.copyOf(flags,slot);
+    }
+    private static void indexChanges(Entry entry,String key,int[] flags)throws IOException{
+        if(flags==null)return;
+        JSONArray heroes=entry.card.optJSONArray("heroNames");
+        if(flags.length!=heroes.length())throw new IOException("hero track count mismatch");
+        for(int slot=0;slot<flags.length;slot++){
+            String hero=heroes.optString(slot);
+            if((flags[slot]&12)!=0&&!hero.equals("invoker")&&!hero.equals("npc_dota_hero_invoker"))
+                throw new IOException("orb track on another hero");
+            for(int bit=1;bit<=8;bit<<=1)if((flags[slot]&bit)!=0)entry.capabilities.add(key+":"+slot+":"+bit);
+        }
+    }
     private static ArrayList<String[]> aghanimUpgrades(JsonReader j)throws IOException{
         ArrayList<String[]> rows=new ArrayList<>();
         if(j.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("invalid upgrade list");
@@ -124,13 +186,7 @@ final class ReplayLibrary {
             j.beginArray();
             String[] pair=new String[2]; // Scepter, Shard
             for(int i=0;i<pair.length;i++){
-                if(j.peek()==JsonToken.NULL){j.nextNull();continue;}
-                if(j.peek()!=JsonToken.STRING)throw new IOException("invalid upgrade state");
-                pair[i]=j.nextString();
-                switch(pair[i]){
-                    case "none": case "active": case "quas": case "wex": case "exort": break;
-                    default: throw new IOException("unknown upgrade state");
-                }
+                pair[i]=upgradeState(j);
             }
             if(j.hasNext())throw new IOException("too many upgrade states");
             j.endArray();
@@ -309,6 +365,7 @@ final class ReplayLibrary {
         Entry entry=new Entry();
         JSONArray ids=null,summary=new JSONArray(),kda=null;
         ArrayList<String[]> upgrades=null;
+        int[] aghTracks=null,ultTracks=null;
         int nameCount=-1;
         try(JsonReader j=new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(data),StandardCharsets.UTF_8),65536))){
             j.beginObject();
@@ -321,6 +378,8 @@ final class ReplayLibrary {
                     case "steamIds": ids=accounts(j);break;
                     case "playerNames": nameCount=playerNames(j,entry.capabilities);break;
                     case "permanentBuffs": permanentCapabilities(j,entry.capabilities);break;
+                    case "aghChanges": aghTracks=changes(j,true);break;
+                    case "ultChanges": ultTracks=changes(j,false);break;
                     case "aghanimUpgrades": upgrades=aghanimUpgrades(j);break;
                     case "objectives": objectiveCapabilities(j,entry.capabilities);break;
                     case "summary": summary=stats(j,true);break;
@@ -356,6 +415,8 @@ final class ReplayLibrary {
         if(nameCount>=0&&nameCount!=entry.card.optJSONArray("heroNames").length())throw new IOException("player name count mismatch");
         indexPlayers(entry,ids,summary,kda);
         if(upgrades!=null)indexUpgrades(entry,upgrades);
+        indexChanges(entry,"aghChanges",aghTracks);
+        indexChanges(entry,"ultChanges",ultTracks);
         entry.nativeRevision=nativeInput?NATIVE_REVISION:0;
         return entry;
     }
@@ -559,6 +620,8 @@ final class ReplayLibrary {
                     case "steamIds": accounts(j);break;
                     case "playerNames": playerNames(j,null);break;
                     case "aghanimUpgrades": aghanimUpgrades(j);break;
+                    case "aghChanges": changes(j,true);break;
+                    case "ultChanges": changes(j,false);break;
                     case "teamTags": tags(j);break;
                     case "leagueId": league(j);break;
                     case "kda": if(j.peek()==JsonToken.NULL)j.nextNull();else stats(j,false);break;

@@ -152,15 +152,155 @@ public class ReplayExport {
   }
   return cooldowns;
  }
- List<Object> abilities(Entity e){
+ // 7.42 Valve herodata, all 128 responses verified against skills-coverage-7.42.json.
+ // Type 1 denotes an ultimate. Only behavior == 2 (pure passive) ignores cooldown.
+ // The name whitelist prevents a moved spell or placeholder from being called an ultimate.
+ static final Set<String> PASSIVE_ULTIMATES=Set.of(
+  "bristleback_warpath","drow_ranger_marksmanship","enchantress_untouchable",
+  "meepo_divided_we_stand","ogre_magi_multicast","phantom_assassin_coup_de_grace",
+  "phantom_lancer_juxtapose","riki_backstab","tiny_grow");
+ static final Set<String> ACTIVE_ULTIMATES=Set.of(
+  "abaddon_borrowed_time","abyssal_underlord_dark_portal","alchemist_chemical_rage",
+  "ancient_apparition_ice_blast","antimage_mana_void","arc_warden_tempest_double",
+  "axe_culling_blade","bane_fiends_grip","batrider_flaming_lasso",
+  "beastmaster_primal_roar","bex_howling_mass","bex_engorge",
+  "bloodseeker_rupture","bounty_hunter_track","brewmaster_primal_split",
+  "broodmother_spawn_spiderlings","centaur_stampede","chaos_knight_phantasm",
+  "chen_hand_of_god","clinkz_wind_walk","crystal_maiden_freezing_field",
+  "dark_seer_wall_of_replica","dark_willow_bedlam","dark_willow_terrorize",
+  "dawnbreaker_solar_guardian","dazzle_nothl_projection","death_prophet_exorcism",
+  "disruptor_static_storm","doom_bringer_doom","dragon_knight_elder_dragon_form",
+  "earth_spirit_magnetize","earthshaker_echo_slam","elder_titan_earth_splitter",
+  "ember_spirit_fire_remnant","enigma_black_hole","faceless_void_chronosphere",
+  "furion_wrath_of_nature","grimstroke_soul_chain","gyrocopter_call_down",
+  "hoodwink_sharpshooter","huskar_life_break","invoker_invoke",
+  "jakiro_macropyre","juggernaut_omni_slash","keeper_of_the_light_spirit_form",
+  "kez_raptor_dance","kez_ravens_veil","kunkka_ghostship",
+  "largo_amphibian_rhapsody","legion_commander_duel","leshrac_pulse_nova",
+  "lich_chain_frost","life_stealer_infest","lina_laguna_blade",
+  "lion_finger_of_death","lone_druid_true_form","luna_eclipse",
+  "lycan_shapeshift","magnataur_reverse_polarity","marci_unleash",
+  "mars_arena_of_blood","medusa_stone_gaze","mirana_invis",
+  "monkey_king_wukongs_command","morphling_replicate","muerta_pierce_the_veil",
+  "naga_siren_song_of_the_siren","necrolyte_reapers_scythe","nevermore_requiem",
+  "night_stalker_darkness","nyx_assassin_vendetta","obsidian_destroyer_sanity_eclipse",
+  "omniknight_guardian_angel","oracle_false_promise","pangolier_gyroshell",
+  "phoenix_supernova","primal_beast_pulverize","puck_dream_coil",
+  "pudge_dismember","pugna_life_drain","queenofpain_sonic_wave",
+  "rattletrap_hookshot","razor_eye_of_the_storm","ringmaster_wheel",
+  "rubick_spell_steal","sandking_epicenter","shadow_demon_demonic_purge",
+  "shadow_shaman_mass_serpent_ward","shredder_chakram","silencer_global_silence",
+  "skeleton_king_reincarnation","skywrath_mage_mystic_flare","slardar_amplify_damage",
+  "slark_shadow_dance","snapfire_mortimer_kisses","sniper_assassinate",
+  "spectre_haunt","spirit_breaker_nether_strike","storm_spirit_ball_lightning",
+  "sven_gods_strength","techies_land_mines","templar_assassin_psionic_trap",
+  "terrorblade_sunder","tidehunter_ravage","tinker_rearm",
+  "treant_overgrowth","troll_warlord_battle_trance","tusk_walrus_punch",
+  "undying_flesh_golem","ursa_enrage","vengefulspirit_nether_swap",
+  "venomancer_noxious_plague","viper_viper_strike","visage_summon_familiars",
+  "void_spirit_astral_step","warlock_rain_of_chaos","weaver_time_lapse",
+  "windrunner_focusfire","winter_wyvern_winters_curse","wisp_relocate",
+  "witch_doctor_death_ward","zuus_thundergods_wrath");
+
+ private static List<List<Object[]>> changeLog(){
+  List<List<Object[]>> result=new ArrayList<>();
+  for(int i=0;i<10;i++)result.add(new ArrayList<>());
+  return result;
+ }
+ private final List<List<Object[]>> aghChanges=changeLog(),ultChanges=changeLog();
+ private void trackUltimate(int slot,int tick,String state)throws IOException{
+  List<Object[]> log=ultChanges.get(slot);
+  if(!log.isEmpty()&&Objects.equals(log.get(log.size()-1)[1],state))return;
+  if(log.size()>=8192)throw new SizeLimit();
+  log.add(a(tick,state));
+ }
+
+ // Index the active modifier table itself. A table index can be cleared or
+ // reused; a parent handle can have both equipped and consumed modifiers.
+ // Copy no buff state from split units or illusions to the selected hero.
+ private final Map<Integer,Integer> scepterOwners=new HashMap<>(),shardOwners=new HashMap<>();
+ private final Set<Integer> unreadableMods=new HashSet<>();
+ private boolean upgradesAvailable;
+ @OnStringTableClear public void clearUpgrades(){
+  scepterOwners.clear();shardOwners.clear();unreadableMods.clear();upgradesAvailable=false;
+ }
+ @OnStringTableEntry("ActiveModifiers")
+ public void upgradeEntry(StringTable table,int index,String name,skadistats.clarity.protobuf.ByteString raw){
+  scepterOwners.remove(index);
+  shardOwners.remove(index);
+  unreadableMods.remove(index);
+  if(raw==null||raw.isEmpty())return;
+  CDOTAModifierBuffTableEntry entry;
+  try{entry=CDOTAModifierBuffTableEntry.parseFrom(raw);}
+  catch(IOException broken){unreadableMods.add(index);return;}
+  if(entry.getEntryType()!=DOTA_MODIFIER_ENTRY_TYPE.DOTA_MODIFIER_ENTRY_TYPE_ACTIVE)return;
+  StringTable names=tables.forName("ModifierNames");
+  int id=entry.getModifierClass();
+  if(names==null||id<0||!names.hasIndex(id))return;
+  String key=names.getNameByIndex(id);
+  if(key==null)return;
+  upgradesAvailable=true;
+  switch(key){
+   case "modifier_item_ultimate_scepter", "modifier_item_ultimate_scepter_consumed",
+        "modifier_item_ultimate_scepter_consumed_alchemist" -> scepterOwners.put(index,entry.getParent());
+   case "modifier_item_aghanims_shard" -> shardOwners.put(index,entry.getParent());
+  }
+ }
+ private void trackUpgrades(int slot,int tick,Entity hero)throws IOException{
+  String scepter=null,shard=null;
+  if(hero!=null&&heroNames[slot]!=null&&upgradesAvailable&&unreadableMods.isEmpty()){
+   boolean invoker=heroNames[slot].equals("invoker");
+   int handle=hero.getHandle();
+   scepter=aghanim(scepterOwners.containsValue(handle),invoker,invoker?n(hero,"m_nScepterUpgradeID"):null);
+   shard=aghanim(shardOwners.containsValue(handle),invoker,invoker?n(hero,"m_nShardUpgradeID"):null);
+  }
+  List<Object[]> log=aghChanges.get(slot);
+  Object[] prev=log.isEmpty()?null:log.get(log.size()-1);
+  if(prev!=null&&Objects.equals(prev[1],scepter)&&Objects.equals(prev[2],shard))return;
+  if(log.size()>=8192)throw new SizeLimit();
+  log.add(a(tick,scepter,shard));
+ }
+
+ static String ultimateState(String key,Number level,Number cd,boolean indefinite,Number charges,
+                             Number restore,Number mana,Number cost){
+  if(key==null||(!ACTIVE_ULTIMATES.contains(key)&&!PASSIVE_ULTIMATES.contains(key)))return null;
+  if(level==null||level.intValue()<0)return null;
+  if(level.intValue()==0)return "unlearned";
+  if(PASSIVE_ULTIMATES.contains(key))return "ready";
+  // A charge-based ability can have zero normal cooldown while recharging.
+  if(indefinite||(integer(charges,-1)==0&&real(restore,0)>0))return "cooldown";
+  if(cd==null||!Float.isFinite(cd.floatValue()))return null;
+  if(cd.floatValue()>0)return "cooldown";
+  if(cost==null||cost.intValue()<0)return null;
+  if(cost.intValue()==0)return "ready";
+  if(mana==null||!Float.isFinite(mana.floatValue()))return null;
+  return mana.floatValue()<cost.intValue()?"mana":"ready";
+ }
+
+ List<Object> abilities(Entity e,int slot,int tick)throws IOException{
+  Entity ultimate=null;
+  String ultimateKey=null;
+  String hero=heroNames[slot];
+  String prefix="sand_king".equals(hero)?"sandking_":hero+"_";
   List<Object> result=new ArrayList<>();
   for(int j=0;j<24;j++){
     Entity a=reference(e,"m_vecAbilities."+SHORT[j]); String key=entityKey(a,"ability");
     if(key==null||key.startsWith("special_bonus")||key.startsWith("generic_hidden")||Boolean.TRUE.equals(p(a,"m_bHidden")))continue;
     if(!key.startsWith("ability_")&&!key.equals("attribute_bonus")){
+      // Prefer the dedicated button when two ultimates are exposed (Dark Willow).
+      // A stolen ultimate on another button must not replace Spell Steal.
+      if((ultimate==null||j==5)&&key.startsWith(prefix)
+           &&(ACTIVE_ULTIMATES.contains(key)||PASSIVE_ULTIMATES.contains(key))){
+       ultimate=a;
+       ultimateKey=key;
+      }
       skillKeys.add(key);result.add(a(key,n(a,"m_iLevel"),n(a,"m_fCooldown")));
     }
   }
+  String state=ultimate==null?null:ultimateState(ultimateKey,n(ultimate,"m_iLevel"),n(ultimate,"m_fCooldown"),
+    Boolean.TRUE.equals(p(ultimate,"m_bInIndefiniteCooldown")),n(ultimate,"m_nAbilityCurrentCharges"),
+    n(ultimate,"m_fAbilityChargeRestoreTimeRemaining"),n(e,"m_flMana"),n(ultimate,"m_iManaCost"));
+  trackUltimate(slot,tick,state);
   return result;
  }
  // Track upgrades on the ability entity itself. Existing entities change slots
@@ -373,8 +513,10 @@ public class ReplayExport {
   int[] groupOffset=new int[4];
   for(int i=0;i<10;i++){
    Entity e=reference(resource,"m_vecPlayerTeamData."+SHORT[i]+".m_hSelectedHero");
-   heroes[i]=e;if(e==null)continue;
-   if(heroNames[i]==null)heroNames[i]=entityKey(e,"hero");
+   heroes[i]=e;
+   if(e!=null&&heroNames[i]==null)heroNames[i]=entityKey(e,"hero");
+   trackUpgrades(i,t,e);
+   if(e==null)continue;
    int team=integer(n(e,"m_iTeamNum"),0);if(team<2||team>3)continue;teams[i]=team;
    String playerPre="m_vecPlayerTeamData."+SHORT[i]+".";
    trackRespawn(i,t,playerPre);
@@ -397,7 +539,10 @@ public class ReplayExport {
   if(!update)return;
   List<Object> rows=new ArrayList<>(10);
   for(int i=0;i<10;i++){
-   Entity e=heroes[i]; int team=integer(teams[i],0);if(e==null||team<2||team>3){rows.add(null);continue;}
+   Entity e=heroes[i]; int team=integer(teams[i],0);if(e==null||team<2||team>3){
+    trackUltimate(i,t,null);
+    rows.add(null);continue;
+   }
    String pre="m_vecPlayerTeamData."+SHORT[i]+".";Entity data=td(team);
    String teamPre="m_vecDataTeam."+SHORT[groupOffset[team]++] +".";
    Object[] inventory=inventory(e), neutral=neutralEquipment(e);
@@ -405,7 +550,7 @@ public class ReplayExport {
    Number earnedXp=xp;
    if(xp==null)xp=n(e,"m_iCurrentXP");
    Number k=n(resource,pre+"m_iKills"),d=n(resource,pre+"m_iDeaths"),as=n(resource,pre+"m_iAssists"),lvl=n(e,"m_iCurrentLevel");
-   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral,teleport(e),itemCooldowns(e)));
+   rows.add(a(coord(e,"X"),coord(e,"Y"),n(e,"m_iHealth"),n(e,"m_iMaxHealth"),n(e,"m_flMana"),n(e,"m_flMaxMana"),lvl,previousMask[i],inventory,abilities(e,i,t),net,xp,k,d,as,lh,dn,a(seenR[i],seenD[i]),a((previousMask[i]&5)==4?lastSeen[i][0]:null,(previousMask[i]&10)==8?lastSeen[i][1]:null),neutral,teleport(e),itemCooldowns(e)));
    Number gold=n(data,teamPre+"m_iTotalEarnedGold");
    summary[i]=a(lvl,k,d,as,net,lh,dn,gold,earnedXp,n(data,teamPre+"m_flHeroDamage"),n(data,teamPre+"m_flTowerDamage"),n(data,teamPre+"m_fHealing"),inventory,neutral);
    if(!active)finalTeamStats(i,e,data,teamPre);
@@ -599,7 +744,11 @@ public class ReplayExport {
   matchPlayers(info);
   res.put("steamIds",steamIds);res.put("kda",kda());
   res.put("playerNames",playerNames);res.put("permanentBuffs",permanentBuffs);res.put("objectives",objectives);
-  if(hasSupportedMap(mapBuild))res.put("aghanimUpgrades",aghanimUpgrades);
+  if(hasSupportedMap(mapBuild)){
+   res.put("aghanimUpgrades",aghanimUpgrades);
+   res.put("aghChanges",aghChanges);
+   res.put("ultChanges",ultChanges);
+  }
   res.put("purchases",purchases);res.put("extraDamage",extraDamage);
   res.put("skillUpgrades",skillUpgrades);res.put("support",support);
   if(validKillMatrix())res.put("killsByOpponent",opponentKills);

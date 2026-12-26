@@ -6,19 +6,18 @@ const element=selector=>{if(!elements.has(selector))elements.set(selector,{class
 const makeHero=(tp,mask=15)=>[8000,8000,1,1,1,1,1,mask,['boots',null,null,null,null,null],[],null,null,0,0,0,0,0,null,null,null,tp];
 const context=vm.createContext({URLSearchParams,clearInterval,location:{search:'?source=import'},document:{querySelector:element,querySelectorAll:()=>[]},
 fetch:async resource=>({ok:resource==='/import/replay.json',json:async()=>({id:'fixture',duration:2,heroNames:['sniper'],teams:[3],frames:[[0,0,[makeHero(['tpscroll',3])],[]],[15,.5,[makeHero(['tpscroll',2])],[]],[30,1,[makeHero([])],[]],[45,1.5,[makeHero(undefined)],[]]]})})});
-function render(view,at){vm.runInContext(`view=${JSON.stringify(view)};seek(${at});`,context);return element('#card').innerHTML}
-function tp(html){return html.split('class="tp-gear"')[1]?.split('id="hint"')[0]}
+function checkPanels(view,at){
+ for(const detail of [false,true]){
+  vm.runInContext(`detail=${detail};view=${JSON.stringify(view)};seek(${at});`,context);
+  const html=element(detail?'#card':'#roster').innerHTML;
+  assert.match(html,detail?/herohead/:/class="kit"/);
+  assert.doesNotMatch(html,/tp-gear|tp-count|item-tpscroll/);
+ }
+}
 (async()=>{
  vm.runInContext(files[0],context);
  await vm.runInContext(files[1],context);
- let html=render('all',0);
- assert.match(tp(html),/item-tpscroll\.png/);assert.match(tp(html),/tp-count">3/);
- assert.doesNotMatch(html.split('class="tp-gear"')[0],/item-tpscroll\.png/);
- element('#next').onclick();assert.match(tp(element('#card').innerHTML),/tp-count">2/);
- element('#prev').onclick();assert.match(tp(element('#card').innerHTML),/tp-count">3/);
- assert.match(tp(render('all',1)),/未携带/);assert.doesNotMatch(tp(render('all',1)),/class="slot"/);
- assert.equal(tp(render('all',1.5)),undefined);
- assert.equal(tp(render('rad',.5)),undefined);
+ for(const view of ['all','rad','dire'])for(const t of [0,.5,1,1.5])checkPanels(view,t);
  if(process.argv[2]){
   context.recording=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
   const frames=context.recording.frames;
@@ -30,13 +29,11 @@ function tp(html){return html.split('class="tp-gear"')[1]?.split('id="hint"')[0]
   vm.runInContext("data=recording;frames=data.frames;events=[];packState();",context);
   for(const pair of [uses,depleted,obtained]){
    vm.runInContext(`who=${pair.j}`,context);
-   const a=tp(render('all',pair.prev)), b=tp(render('all',pair.at));
-   if(pair.before.length)assert.match(a,new RegExp('tp-count">'+pair.before[1]));else assert.match(a,/未携带/);
-   if(pair.after.length)assert.match(b,new RegExp('tp-count">'+pair.after[1]));else assert.match(b,/未携带/);
-   const opposing=context.recording.teams[pair.j]===2?'dire':'rad';
-   assert.equal(tp(render(opposing,pair.at)),undefined);
+   checkPanels('all',pair.prev);
+   checkPanels('all',pair.at);
+   checkPanels(context.recording.teams[pair.j]===2?'dire':'rad',pair.at);
   }
   console.log('Real DEM #'+context.recording.id+' TP use, depletion, acquisition:',uses,depleted,obtained);
  }
- console.log('Replay page: dedicated TP, charges, empty versus legacy unknown, and team privacy passed.');
+ console.log('Replay page: TP data retained in export, hidden on both panels for all views.');
 })().catch(e=>{console.error(e);process.exitCode=1});

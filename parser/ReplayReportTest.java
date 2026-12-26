@@ -43,6 +43,26 @@ public final class ReplayReportTest {
     assert Arrays.equals(ReplayExport.upgrades("invoker",active,false,null,77), new String[]{"active","active"});
     System.out.println("OK equipped and consumed Scepters, independent Invoker elements and inactive upgrades");
 
+    for (String passive : ReplayExport.PASSIVE_ULTIMATES) {
+      assert "unlearned".equals(ReplayExport.ultimateState(passive,0,0,false,0,0,0,0));
+      assert "ready".equals(ReplayExport.ultimateState(passive,1,8,true,0,10,0,100));
+    }
+    assert ReplayExport.PASSIVE_ULTIMATES.contains("phantom_assassin_coup_de_grace");
+    String ultimate = "axe_culling_blade";
+    assert "unlearned".equals(ReplayExport.ultimateState(ultimate,0,0,false,null,null,100,75));
+    assert "cooldown".equals(ReplayExport.ultimateState(ultimate,1,0.1,false,null,null,74,75));
+    assert "cooldown".equals(ReplayExport.ultimateState(ultimate,1,0,true,null,null,75,75));
+    assert "mana".equals(ReplayExport.ultimateState(ultimate,1,0,false,null,null,74.9,75));
+    assert "ready".equals(ReplayExport.ultimateState(ultimate,1,0,false,null,null,75,75));
+    assert "ready".equals(ReplayExport.ultimateState("invoker_invoke",1,0,false,null,null,null,0));
+    assert "cooldown".equals(ReplayExport.ultimateState("techies_land_mines",1,0,false,0,7,200,100));
+    assert "ready".equals(ReplayExport.ultimateState("techies_land_mines",1,0,false,1,7,200,100));
+    assert ReplayExport.ultimateState(ultimate,1,null,false,null,null,100,75)==null;
+    assert ReplayExport.ultimateState(ultimate,1,0,false,null,null,null,75)==null;
+    assert ReplayExport.ultimateState(ultimate,1,0,false,null,null,100,null)==null;
+    assert ReplayExport.ultimateState("axe_battle_hunger",1,0,false,null,null,100,50)==null;
+    System.out.println("OK ultimate ranks, passives, mana, charge restoration and missing data");
+
     assert ReplayExport.playerName("\u2067\u202e\n ") == null;
     assert "a".repeat(127).equals(ReplayExport.playerName("a".repeat(127) + "🙂"));
     var parser = new ReplayExport("1", 2, 0, null, null, 0);

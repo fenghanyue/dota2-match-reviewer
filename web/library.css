@@ -27,8 +27,8 @@
 .resume.teamBanner{background-image:linear-gradient(#0c142435,#0a1521ad 48%,#0a1422bf),url(landscape.webp)}
 .badge,.matchId{border-radius:6px;background:#08111dcf;min-height:26px;padding:0 8px;font-size:12px;font-weight:600}
 .badge{color:var(--gold)}.badge b{border-left:1px solid #fff4;color:var(--ink);padding-left:8px}
-.matchId{color:#e5ebf4;display:flex;align-items:center;gap:3px}
-.badge .ic,.matchId .ic,.bottom .ic,.clock .ic,.sort .ic,.clip .ic{width:16px;height:16px}
+.matchId{color:#e5ebf4;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.badge .ic,.matchId .ic,.clock .ic,.sort .ic,.clip .ic{width:16px;height:16px}
 .heroBody{width:100%;height:101px;display:flex;align-items:center;text-shadow:0 2px 5px #040a0f}
 .personal{gap:13px;width:100%;padding-left:3px}
 .personal .portrait{width:77px;height:67px;border:2px solid #131b25;outline:1px solid var(--gold);border-radius:9px}
@@ -46,8 +46,9 @@
 .score{display:flex;align-items:center;gap:10px;font-size:20px;line-height:1;justify-content:center}
 .score i{font-style:normal;font-weight:500;font-size:.8em;color:var(--dim)}
 .duel .score{font-size:clamp(23px,8.5cqi,34px)}
-.foot{padding:0 2px}.foot .btn{min-height:37px}.foot .num{color:#d1d9e3;word-spacing:.18em}
-.foot strong{color:white;font-size:16px}
+.matchActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.matchActions .btn{min-height:39px;padding:0 6px;gap:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.resume .matchActions .btn{color:var(--gold);background:#192331eb;border:1px solid #f2c58666}
 .bar{background:#ffffff3a;height:3px;position:absolute;bottom:0;left:14px;right:14px}
 .bar span{background:var(--gold);height:100%;border-radius:2px}
 #controls{position:sticky;top:0;z-index:3;background:var(--base);padding-top:15px}
@@ -77,14 +78,11 @@
 .roster{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .pick{height:clamp(28px,9.4cqi,48px);width:100%;border-radius:4px;border-bottom:2px solid var(--team)}
 .pick.mine{outline:2px solid var(--gold);z-index:1}
-.bottom{min-height:45px;gap:4px}
-.bottom .muted{min-width:0;min-height:40px;font-size:12px;white-space:nowrap;gap:9px;flex:1}
-.bottom small{padding-left:9px;border-left:1px solid var(--border);overflow:hidden;text-overflow:ellipsis}
-.reportlink{color:#ced9e7;font-size:13px;min-height:40px;gap:3px}
-.continue{min-height:31px;font-size:13px;color:var(--gold);background:#393029;border:1px solid #f2c58628;border-radius:6px;padding:0 9px;gap:5px}
-.continue:after{content:'';position:absolute;right:12px;height:41px;width:100px}
+.recordMeta{font-size:12px;min-height:30px}
+.record .matchActions{margin-bottom:10px}
 .clip{padding:11px 4px 11px 11px;gap:3px}.clip .fill{gap:10px}
 .thumb{width:59px;height:43px;border-radius:6px}.clip small,.clip b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boardThumb{display:grid;place-items:center;background:#202f3f;color:var(--gold);flex:none}.boardThumb .ic{width:23px;height:23px}
 .clip small{margin-top:2px}.clip small:last-child{font:11px Arial;color:var(--mut)}.clip .num{gap:3px;font-size:13px}
 .empty,#storage{font-size:13px;text-align:center;color:var(--dim);padding:26px 8px}
 #storage{color:var(--mut);padding:18px 0 2px;font-size:12px}
@@ -94,14 +92,16 @@
 .picks .face{width:100%;height:36px;margin-bottom:4px}
 .picks span{font-size:11px}.picks [aria-pressed=true]{box-shadow:0 0 0 1px var(--gold);color:var(--gold)}
 @media(max-width:370px){
+ .matchId .ic{display:none}
  .titleRow h1{font-size:21px;gap:6px}.titleRow>div{gap:1px}.titleRow .settings{padding:0 8px}
  .line .group{font-size:13px;gap:3px}.line>:last-child{padding-right:30px}.record{padding:0 9px}
  .score{gap:7px}.resume{padding-left:10px;padding-right:10px}.personal .portrait{width:66px;height:62px}
  #tabs{gap:13px}#tabs button{font-size:14px}#tabs small{margin-left:4px;font-size:12px}
  #tabs .sort{font-size:12px;gap:2px}.line .teamTag .crest{display:none}
 }
+@media(max-width:345px){.badge .ic{display:none}}
 @media(max-width:330px){
- .add{padding:0 8px}.titleRow .settings .ic,.line .clock .ic,.badge .ic{display:none}
+ .add{padding:0 8px}.titleRow .settings .ic,.line .clock .ic{display:none}
  .line .group{font-size:12px}.line .score{font-size:18px}.personal h2{font-size:18px}
  .line .group .crest{width:14px}#tabs{gap:10px}.record>.ico{right:0}.line>:last-child{padding-right:32px}
 }

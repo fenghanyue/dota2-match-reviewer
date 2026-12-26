@@ -60,6 +60,10 @@
   $('banner').innerHTML=banner();
   render();
  }
+ function matchActions(m){
+  const label=m.last?.t>0?'继续 '+fmt(m.last.t):'看录像';
+  return `<div class="matchActions">${btn(label,'resume:'+m.id,'play')}${btn('看战报','report:'+m.id,'report')}</div>`;
+ }
  function banner(){
   const prev=matches.filter(m=>m.last).sort((a,b)=>b.last.updatedAt-a.last.updatedAt)[0];
   const m=prev||matches[0];
@@ -80,10 +84,9 @@
   const frac=p&&m.duration>0?Math.min(1,p.t/m.duration):0;
   return `<section class="resume ${i<0?'teamBanner':''}">
    <div class="between"><span class="group badge">${I(p?'history':'screen')}${title}<b>${m.category}</b></span>
-    <button class="matchId num" data-a="report:${m.id}">#${m.id} ${I('next')}</button></div>
-   <button class="heroBody" data-a="report:${m.id}" aria-label="查看比赛 ${m.id} 的战报">${body}</button>
-   <div class="between foot">${btn(p?'继续复盘':'开始复盘','resume:'+m.id,'play','primary')}
-    <span class="num">${p?'<strong>'+fmt(p.t)+'</strong> / ':''}${fmt(m.duration)}</span></div>
+    <button class="matchId num" data-a="open:${m.id}">#${m.id} · ${fmt(m.duration)} ${I('next')}</button></div>
+   <button class="heroBody" data-a="open:${m.id}" aria-label="打开比赛 ${m.id}">${body}</button>
+   ${matchActions(m)}
    <div class="bar"><span style="width:${100*frac}%"></span></div>
   </section>`;
  }
@@ -91,7 +94,7 @@
   return `<span class="roster side${j}">${m.heroNames.map((h,i)=>side(m,i)===j?face(m,i,'pick'+(i===m.mine?' mine':'')):'').join('')}</span>`;
  }
  function record(m){
-  const id=m.id,i=m.mine,p=m.last;
+  const id=m.id,i=m.mine;
   const label=j=>`<span class="teamTag group ${m.winner===j+2?tone(j):''}">${teamIcon(j)}<b>${team(m,j)}</b></span>`;
   const duel=i<0&&m.tagged;
   const left=duel?label(0):i>=0?`<span class="group side${side(m,i)}">${teamIcon(side(m,i))}<b>${hero(m,i)}</b>${win(m)}</span>`:
@@ -99,19 +102,17 @@
   const right=duel?label(1):`<span class="group clock">${I('clock')}${fmt(m.duration)}</span>`;
   const meta=duel?(m.league?'赛事 · ':'')+fmt(m.duration):date(m.importedAt);
   return `<article class="panel record">
-   <button class="mainlink" data-a="report:${id}" aria-label="查看比赛 ${m.id} 的战报">
+   <button class="mainlink" data-a="open:${id}" aria-label="打开比赛 ${m.id}">
     <span class="line">${left}${score(m)}${right}</span>
     <span class="rosters">${roster(m,0)}<small>VS</small>${roster(m,1)}</span>
+    <span class="between muted recordMeta"><span class="num">#${m.id}</span><small>${meta}</small></span>
    </button>${ico('more','menu:'+id,'比赛操作')}
-   <div class="between bottom">
-    <button class="group muted" data-a="report:${id}"><span class="num">#${m.id}</span><small>${meta}</small></button>
-    ${p?btn('继续 '+fmt(p.t),'resume:'+id,'play','continue'):'<button class="group reportlink" data-a="report:'+id+'">赛后战报'+I('next')+'</button>'}
-   </div></article>`;
+   ${matchActions(m)}</article>`;
  }
  function clip({m,c},i){
   return `<article class="panel group clip">
-   <button class="group fill" data-a="clip:${i}">${face(m,c.h,'thumb')}
-    <span class="fill"><b>${esc(c.title)}</b><small>${Review.viewLabel(c.v)} · ${hero(m,c.h)}</small><small>#${m.id}</small></span>
+   <button class="group fill" data-a="clip:${i}">${c.detail?face(m,c.h,'thumb'):'<span class="thumb boardThumb">'+I('board')+'</span>'}
+    <span class="fill"><b>${esc(c.title)}</b><small>${Review.viewLabel(c.v)} · ${c.detail?hero(m,c.h):'全局局势'}</small><small>#${m.id}</small></span>
     <span class="group gold num">${I('play')}${fmt(c.t)}</span></button>
    ${ico('more','clipmenu:'+i,'片段操作')}</article>`;
  }
@@ -128,7 +129,7 @@
   const [primary,...others]=importOptions();
   if(!primary)return '<p class="empty">请在安卓版中添加你的第一场录像。</p>';
   const canParse=!!D?.canImportOriginalReplay?.();
-  const hint=canParse?'导入后自动打开战报，点选事件回看比赛。':
+  const hint=canParse?'添加后打开录像，点顶部「战报」查看赛后数据。':
    '请先在电脑上解析录像，再导入 JSON 文件。';
   return `<section class="welcome panel" aria-labelledby="welcomeTitle">
    <h2 id="welcomeTitle">添加你的第一场录像</h2>
@@ -188,7 +189,7 @@
   const k=m.id;
   let html=`<p class="footnote">${m.category} · ${result(m)} · ${fmt(m.duration)} · ${bytes(m.bytes)}</p>`;
   html+=row('report','赛后战报','总览、计分板、图表、明细与事件','report:'+k);
-  if(m.last)html+=row('history','继续复盘',fmt(m.last.t)+' · '+hero(m,m.last.h),'resume:'+k);
+  if(m.last)html+=row('history','继续复盘',fmt(m.last.t)+' · '+(m.last.detail?hero(m,m.last.h):'全局局势'),'resume:'+k);
   html+=row('start','从头复盘','00:00','start:'+k);
   html+=row('target','我玩的英雄',m.mine>=0?hero(m,m.mine):'手动标记这场比赛','identify:'+k);
   if(D?.canImportOriginalReplay?.()&&D.startLibraryReparse){
@@ -229,6 +230,7 @@
    case 'menu':return menu(m);
    case 'identify':return identify(m);
    case 'mark':Review.mark(m,Number(arg));closeSheet();refresh();return;
+   case 'open':return action((Review.lastMode(m)==='report'?'report:':'resume:')+k);
    case 'report':remember();location.href=R.reportUrl(m.id);return;
    case 'start':return play(m,{t:0});
    case 'resume':return play(m,m.last||{t:0});

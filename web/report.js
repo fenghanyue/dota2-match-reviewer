@@ -20,13 +20,13 @@ const heroName = i => esc(name(players[i]?.hero));
 const kda = p => `<span class="kda">${num(p.k)}<i>/</i>${num(p.d)}<i>/</i>${num(p.a)}</span>`;
 const empty = text => `<p class="empty">${text}</p>`;
 const series = new Map();
-let profiles, breakdown, equipment, data, meta, players, scores, winner, duration, clips, resume, stateKey, mine=-1;
+let profiles, breakdown, equipment, data, meta, players, scores, winner, duration, clips, stateKey, mine=-1;
 const state = {tab:0, board:0, metric:0, sort:false, mode:0, chosen:-1, opponent:-1, point:0, focus:-1, filter:'all'};
 
 function scoreBar() {
   const win = winner === 2 || winner === 3 ? winner - 2 : -1;
   const team = n => `<span>${teamIcon(n)}<b>${esc(data.teamTags?.[n] || sides[n])}</b></span>`;
-  return `<div class="scoreBanner between">
+  return `<div class="scoreBanner between${state.tab===0?'':' compact'}">
     <div class="teamname rad">${team(0)}<b class="score">${num(scores[0])}</b></div>
     <div class="result"><b class="${win < 0 ? 'muted' : side(win)}">${win < 0 ? '胜负未知' : sides[win]+'胜利'}</b><time>${fmt(duration)}</time></div>
     <div class="teamname dire"><b class="score">${num(scores[1])}</b>${team(1)}</div>
@@ -162,7 +162,7 @@ const lead=v=>v===0?'双方持平':sides[+(v<0)]+'领先 '+num(Math.abs(v));
 function overview(){
   const points=curve(0),last=points.at(-1)?.[1];
   const links=clips.map((clip,i)=>`<button class="evt" data-a="clip:${i}"><time>${fmt(clip.t)}</time>
-    ${face(clip.h)}<span class="fill">${esc(clip.title)}</span><small>${Review.viewLabel(clip.v)}</small>${I('play')}</button>`).join('');
+    ${clip.detail?face(clip.h):I('board')}<span class="fill">${esc(clip.title)}</span><small>${Review.viewLabel(clip.v)}</small>${I('play')}</button>`).join('');
   const me=players[mine];
   const mineCard=me?`<button class="myGame" data-a="player:${mine}">${face(mine)}
     <span class="fill"><strong>${heroName(mine)} · 我</strong><small>净资产 ${num(me.net)}　伤害 ${num(me.damage)}</small></span>
@@ -360,14 +360,14 @@ function render(tab = state.tab, scroll = 0, saved=null) {
     '<div id="chartDetail">'+(items?equipment.html():chartDetails(model))+'</div>';
   if (tab === 3) body = eventContents();
   if (tab === 4) body = '<div id="breakdown">'+breakdown.render()+'</div>';
-  const actions = resume
-    ? btn('从头复盘','start','start') + btn('继续复盘 <time>'+fmt(resume.t)+'</time>','resume','play','primary')
-    : btn('从头复盘','start','play','primary');
   page.innerHTML = `<header class="reportHead"><div class="top">${ico('back','home','返回录像库')}
-      <div class="group"><h2>赛后战报</h2><span class="num">#${esc(data.id)}</span></div>${ico('more','manage','比赛选项')}</div>
+      <nav class="modes" aria-label="比赛 #${esc(data.id)}">
+        <button data-mode="replay" data-a="replay">录像</button>
+        <button data-mode="report" aria-current="page">战报</button>
+      </nav>${ico('more','manage','比赛选项')}</div>
       ${scoreBar()}</header>
     <nav class="tabs" aria-label="战报">${[0,1,2,4,3].map(i => `<button data-a="tab:${i}" aria-current="${tab===i?'page':'false'}" class="${tab===i?'on':''}">${tabs[i]}</button>`).join('')}</nav>
-    ${head}<div class="reportBody scroll">${body}</div><footer class="btm">${actions}</footer>`;
+    ${head}<div class="reportBody scroll">${body}</div>`;
   if(items)equipment.bind($('#chartDetail'),saved?.equipment);
   if(model)bindChart(model);
   if(tab===1&&state.board===4)profiles.bindSkills($('.reportBody'),saved?.skillPosition);
@@ -381,13 +381,19 @@ function options() {
   show('比赛选项', `<p class="footnote">比赛 #${esc(data.id)}</p>` + actions);
 }
 
-function play(options,profile=null) {
+function rememberReport(profile=null) {
   try {
     const scroll = $('.reportBody').scrollTop;
-    sessionStorage.setItem(stateKey, JSON.stringify({...state, scroll, selectedEvent, profile, detail:breakdown.snapshot(),
+    // Only remember where to read. Playback time belongs to the replay.
+    const {point,...view} = state;
+    sessionStorage.setItem(stateKey, JSON.stringify({...view, scroll, selectedEvent, profile, detail:breakdown.snapshot(),
       skillPosition:profiles.skillPosition(), equipment:equipment?.snapshot()}));
   } catch { /* Playback works without session storage. */ }
-  Review.play(data, {...options, from:'report'});
+}
+
+function play(options,profile=null) {
+  rememberReport(profile);
+  Review.play(data, {detail:Number.isInteger(options.h), ...options, from:'report'});
 }
 
 function enterEvent(e) {
@@ -407,7 +413,10 @@ function events(filter='all',focus=-1,opponent=-1) {
   render(3);
 }
 
-const home = () => Review.back('library.html');
+function home() {
+  if (stateKey) rememberReport();
+  Review.back('library.html');
+}
 Review.onBack(home);
 document.addEventListener('click', event => {
   const neutral = event.target.closest('.itemlist [data-label]');
@@ -460,8 +469,7 @@ document.addEventListener('click', event => {
     case 'resetEvents': return events();
     case 'event': return enterEvent(currentEvents[n]);
     case 'goto': return play({t:state.point,h:state.mode >= 2 && state.chosen >= 0 ? state.chosen : undefined});
-    case 'start': return play({t:0});
-    case 'resume': return play(resume);
+    case 'replay': return play(Review.progress(data) ?? {t:0});
     case 'clip': return play(clips[n]);
   }
 });
@@ -499,7 +507,6 @@ function restoreReport() {
   if (saved.chosen===-1||validIndex(saved.chosen,players.length)) state.chosen = saved.chosen;
   if (validIndex(saved.focus,players.length)) state.focus = saved.focus;
   if(state.focus>=0&&validIndex(saved.opponent,players.length))state.opponent=saved.opponent;
-  if (valid(saved.point)) state.point = saved.point;
   if (filters.some(([key]) => key === saved.filter)) state.filter = saved.filter;
   const requested=params.get('eventId');
   selectedEvent=requested??saved.selectedEvent;
@@ -510,11 +517,6 @@ function restoreReport() {
     if (valid(panel.scroll)) $('#sheet').scrollTop=panel.scroll;
   }
   if(requested&&requested!==saved.selectedEvent) $('.evt.hlt')?.scrollIntoView({block:'center'});
-}
-
-function refreshProgress() {
-  clips = Review.clips(data);
-  resume = Review.progress(data);
 }
 
 async function init() {
@@ -531,20 +533,21 @@ async function init() {
   players = ReportPlayers.build(data,meta,duration);
   const map = Replay.replayMap(data, source === 'data');
   if (map) page.style.setProperty('--map', 'url('+map.image+')');
-  refreshProgress();
+  clips = Review.clips(data);
   stateKey = 'report:'+source+':'+data.id;
   mine = Review.me(data);
   profiles=ReportPlayers.create({data,players,scores,mine,person,heroName,face,kda,money,num,side,sides});
   breakdown=Breakdown.create({data,players,mine,face,heroName,num,play});
   state.chosen = mine;
-  state.point = resume?.t ?? duration;
-  selectedEvent = resume?.eventId ?? null;
+  state.point = duration;
   restoreReport();
+  Review.rememberMode(data,'report');
   window.addEventListener('pageshow', e => {
     if (!e.persisted) return;
     try { sessionStorage.removeItem(stateKey); } catch {}
-    refreshProgress();
-    render(state.tab,$('.reportBody').scrollTop);
+    Review.rememberMode(data,'report');
+    clips = Review.clips(data);
+    if (state.tab===0) render(state.tab,$('.reportBody').scrollTop);
   });
 }
 

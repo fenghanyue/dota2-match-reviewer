@@ -94,6 +94,10 @@ function setAccounts(values){
 // Keep the existing import keys. A user's own copy may have the same match
 // ID as the removed demo, whose local history used a separate namespace.
 const idOf=d=>(Replay.source==='data'&&Array.isArray(d.frames)?'review.data.':'review.import.')+d.id+'.';
+const lastMode=d=>read(idOf(d)+'mode')==='report'?'report':'replay';
+function rememberMode(d,mode){
+ try{write(idOf(d)+'mode',mode)}catch{} // Navigation also works when storage is full.
+}
 const slot=(d,h)=>Number.isInteger(h)&&h>=0&&h<d.heroNames.length;
 const keyAt=(d,h)=>slot(d,h)?Replay.key(d.heroNames[h]):'';
 function resolve(d,h,key){
@@ -132,6 +136,7 @@ function state(d,o){
   h:hero>=0?hero:Math.max(0,me(d)),
   v:['rad','dire','all'].includes(o.v)?o.v:preferredView(d),
   from:o.from==='library'?'library':'report',
+  detail:o.detail===true,
   tick:finite(o.tick)?o.tick:null,eventId:typeof o.eventId==='string'?o.eventId:null,
   filter:['death','kill','tower','shield','buyback','gear','roshan','aegis','barracks'].includes(o.filter)?o.filter:'all',
   focus:resolve(d,o.focus,o.focusHero),opponent:resolve(d,o.opponent,o.opponentHero),
@@ -154,9 +159,10 @@ function progress(d){
  return card?.resume>0?{...state(d,{t:card.resume}),updatedAt:0}:null;
 }
 function clips(d){
- return read(idOf(d)+'clips',[]).map(p=>({...p,...state(d,p)}));
+ // Bookmarks created before the roster existed always targeted a hero.
+ return read(idOf(d)+'clips',[]).map(p=>({...p,...state(d,{detail:true,...p})}));
 }
-const sameClip=(clip,{h,v,t})=>clip.h===h&&clip.v===v&&Math.abs(clip.t-t)<.5;
+const sameClip=(clip,{h,v,t,detail})=>clip.detail===detail&&(!detail||clip.h===h)&&clip.v===v&&Math.abs(clip.t-t)<.5;
 function toggleClip(d,o){
  const p=state(d,o),list=clips(d);
  const i=list.findIndex(c=>sameClip(c,p));
@@ -166,19 +172,23 @@ function toggleClip(d,o){
  return i<0;
 }
 function forget(d){
- for(const k of ['self','position','clips'])localStorage.removeItem(idOf(d)+k);
+ for(const k of ['self','position','clips','mode'])localStorage.removeItem(idOf(d)+k);
+ try{sessionStorage.removeItem('report:import:'+d.id)}catch{}
 }
 function play(d,o={}){
  const p=state(d,o);
  const url=Array.isArray(d.frames)?Replay.url(p.t):Replay.libraryReplayUrl(String(d.id),p.t);
  const q=new URLSearchParams();
  for(const k of ['h','v','from','tick','eventId','filter','focus','opponent','windowAt'])if(p[k]!=null)q.set(k,p[k]);
+ if(p.detail)q.set('detail','1');
  location.href=url+'&'+q;
 }
 function start(d){
  const q=new URLSearchParams(location.search);
+ // The Android importer also handles duplicate imports and reparses.
+ if(q.get('resume')==='1'&&!q.has('t'))return progress(d)??state(d,{});
  const n=k=>q.has(k)?Number(q.get(k)):null;
- return state(d,{t:n('t'),h:n('h'),v:q.get('v'),from:q.get('from'),tick:n('tick'),eventId:q.get('eventId'),
+ return state(d,{t:n('t'),h:n('h'),v:q.get('v'),from:q.get('from'),detail:q.get('detail')==='1',tick:n('tick'),eventId:q.get('eventId'),
    filter:q.get('filter'),focus:n('focus'),opponent:n('opponent'),windowAt:n('windowAt')});
 }
 
@@ -348,5 +358,5 @@ function filterEvents(d,{filter='all',focus=-1,opponent=-1,windowAt=null}={}){
  });
 }
 return {I,logo,teamIcon,ico,btn,row,kv,seg,show,closeSheet,toast,onBack,back,account,accounts,setAccounts,
- me,mark,save,progress,clips,sameClip,viewLabel,toggleClip,forget,play,start,events,filterEvents};
+ me,mark,lastMode,rememberMode,save,progress,clips,sameClip,viewLabel,toggleClip,forget,play,start,events,filterEvents};
 })();
