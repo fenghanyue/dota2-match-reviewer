@@ -10,7 +10,7 @@
 
 在「设置」里输入 Steam ID 或 Dota 2 好友 ID，多个账号用逗号分隔。本机只在唯一匹配时标出自己的英雄。点卡片「… → 我玩的英雄」可为旧录像手动指定，清除标记后恢复按账号识别。重新解析原始文件可补齐缺失的账号、战队标签和赛事编号。切换复盘视角不会改动身份。
 
-战报分为总览、计分板、图表、明细和事件。点英雄查看出装、加点和与对手的交手记录。在「图表 → 装备」横滑或双指缩放，用同一条时间轴对照十人的出装。点带数字的图标可展开相邻记录，分别回看购买或合成、首次进主栏的时刻。「计分板 → 加点」按实际加点顺序排列，黄色加号表示属性点。「天赋」可查看每层左右两项和选取时间，后补的另一侧有单独标记。
+战报分为总览、计分板、图表、明细和事件。点英雄查看出装、加点和与对手的交手记录。「图表 → 装备」和「计分板 → 加点」按比赛时间对齐十人，每屏约 14 分钟，每 3 分钟一格。左右滑动查看，点叠放的图标可展开相邻记录。装备区分购买或合成时间和首次进入主栏时间。加点页的黄加号表示属性点，点天赋查看两侧效果和实际选择时间。后补的另一侧单独标记。
 
 个人经济和等级图默认展示全场英雄，拖动时间线可以看当时的排名，点「看这波」进入复盘。「明细」支持按对手和时段查看伤害，点阵亡记录可看阵亡前十秒的受伤和控制，再跳回录像。筛选英雄的阵亡或击杀后点进复盘，前后切换保留筛选条件。播放页可放大 30 秒时间段、查看附近事件。点收藏图标为当前时刻命名，回到「收藏片段」即可跳回相同时间与视角。删除库内录像同时清除这局的收藏与进度。
 
@@ -33,7 +33,7 @@
 
 样例局 `9165034472` 仅供测试。用[桌面解析器](parser/README.md)生成 `data/replay.json` 后，运行 `python3 parser/verify-sample.py data/replay.json` 和 `node scripts/test-review.cjs data/replay.json` 核对数据、事件与计分板。运行 `node scripts/test-library-ui.cjs`、`node scripts/test-report.cjs`、`node scripts/test-breakdown.cjs data/replay.json`、`node scripts/test-replay-controls.cjs data/replay.json` 检查各页交互。准备图标和 Chrome 后可用 `node scripts/test-mobile-layout.cjs data/replay.json` 检查竖屏布局。
 
-运行 `node scripts/test-equipment.cjs data/replay.json`、`node scripts/test-skill-board.cjs data/replay.json` 和 `node scripts/test-talents.cjs data/replay.json` 检查出装、技能、属性点与天赋选择。[7.42 天赋表生成脚本](scripts/build-talents.py)按固定摘要核对 Valve 的中文英雄数据，应用离线读取内置天赋表。
+运行 `node scripts/test-gear-row.cjs data/replay.json`、`node scripts/test-equipment.cjs data/replay.json`、`node scripts/test-skill-board.cjs data/replay.json` 和 `node scripts/test-talents.cjs data/replay.json` 检查出装、技能、属性点与天赋选择。[7.42 天赋表生成脚本](scripts/build-talents.py)按固定摘要核对 Valve 的中文英雄数据，应用离线读取内置天赋表。
 
 复盘 JSON 可能包含玩家昵称和 Steam ID。原始录像、派生全量数据和签名密钥都不放进 Git。签名密钥需要沿用，才能覆盖更新。
 
@@ -47,6 +47,13 @@
 
 推送到 `main` 后 Actions 验证示例、打包并签名。仅当 `android/AndroidManifest.xml` 的版本名和版本代码均高于上次发布，而且标签尚不存在时才发布；手动运行默认只构建。详见 [CI 说明](android/ci/README.md)。
 
+
+### v0.6.5
+
+- 计分板装备页把主栏、背包、中立装备、附魔、神杖和魔晶放在同一行。正反补可在经济页或英雄概况中查看。修复本人头像金框被裁切的问题。
+- 神杖与魔晶按结算时的生效状态点亮。祈求者的两项升级分别显示冰、雷、火。旧记录缺少分系时可在录像库重新解析原始录像。
+- 出装和加点使用相同的固定时间刻度。相邻装备改用叠放图标，取消缩放。加点按时间排列，同一时段的多次升级分行或合并显示。
+- 点天赋查看实际选择、另一个选项、数值和学习时间。出装、加点和伤害明细仅在点「看这波」后进入地图。战斗和地图目标事件保留快速复盘入口。
 
 ### v0.6.4
 

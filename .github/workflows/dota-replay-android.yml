@@ -88,6 +88,7 @@ jobs:
           node scripts/test-talents.cjs data/replay.json
           node scripts/test-skill-board.cjs data/replay.json
           node scripts/test-equipment.cjs data/replay.json
+          node scripts/test-gear-row.cjs data/replay.json
           node scripts/test-replay-controls.cjs data/replay.json
           node scripts/test-mobile-layout.cjs data/replay.json
 

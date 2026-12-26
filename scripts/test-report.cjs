@@ -228,7 +228,10 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
       const sheet=()=>s.node('#sheet').innerHTML;
       s.click('board:0');
       if(data.permanentBuffs){
-        assert.equal((s.html().match(/class="permanent"/g)||[]).length,5);
+        assert.equal((s.html().match(/class="permanent"/g)||[]).length,1);
+        assert.equal((s.html().match(/class="aghLight on" data-kind="shard"/g)||[]).length,4);
+        assert.equal((s.html().match(/class="aghLight on" data-kind="scepter"/g)||[]).length,5);
+        assert.ok(!s.html().includes('正反补'));
         assert.ok(s.html().includes('决斗攻击力 +290'));
         assert.equal(players.filter(p=>p.nickname).length,10);
         for(const [filter,h,t] of [['roshan',2,1843.7],['aegis',4,1855.667],['barracks',7,2708.4]]){
@@ -258,6 +261,18 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
       assert.match(sheet(),/属性提升/);
       assert.match(sheet(),/\+40% 剑舞吸血/);
       assert.doesNotMatch(sheet(),/\{s:/);
+      s.click('board:5');
+      const before=s.location.href;
+      const talentRow=data.skillUpgrades.filter(e=>e[2]===2).findIndex(e=>e[3]==='special_bonus_unique_juggernaut_3');
+      s.click('learn:2:'+talentRow);
+      assert.equal(s.location.href,before);
+      assert.match(sheet(),/10 级天赋 · 左侧 · 已选/);
+      assert.match(sheet(),/剑心效果获得间隔/);
+      assert.match(sheet(),/治疗守卫冷却/);
+      assert.match(sheet(),/watchSkill:2:850.067/);
+      s.click('watchSkill:2:850.067');
+      assert.equal(s.query().get('t'),'850.067');
+      assert.equal(s.query().get('h'),'2');
       s.click('profile:2:3');
       assert.match(sheet(),/次数取自赛后结算/);
       s.click('duel:2:5');

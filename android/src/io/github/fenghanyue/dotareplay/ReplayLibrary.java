@@ -41,7 +41,7 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=3;
+    private static final int NATIVE_REVISION=4;
     private static final int INDEX_VERSION=2;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");
@@ -114,6 +114,52 @@ final class ReplayLibrary {
             j.endArray();
         }
         j.endArray();
+    }
+    private static ArrayList<String[]> aghanimUpgrades(JsonReader j)throws IOException{
+        ArrayList<String[]> rows=new ArrayList<>();
+        if(j.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("invalid upgrade list");
+        j.beginArray();
+        while(j.hasNext()){
+            if(rows.size()>=32||j.peek()!=JsonToken.BEGIN_ARRAY)throw new IOException("invalid upgrade row");
+            j.beginArray();
+            String[] pair=new String[2]; // Scepter, Shard
+            for(int i=0;i<pair.length;i++){
+                if(j.peek()==JsonToken.NULL){j.nextNull();continue;}
+                if(j.peek()!=JsonToken.STRING)throw new IOException("invalid upgrade state");
+                pair[i]=j.nextString();
+                switch(pair[i]){
+                    case "none": case "active": case "quas": case "wex": case "exort": break;
+                    default: throw new IOException("unknown upgrade state");
+                }
+            }
+            if(j.hasNext())throw new IOException("too many upgrade states");
+            j.endArray();
+            rows.add(pair);
+        }
+        j.endArray();
+        return rows;
+    }
+    // Track the precision of each item separately. A newly identified orb
+    // can replace a generic activation, and a reparse can correct the orb.
+    private static void indexUpgrades(Entry e,ArrayList<String[]> rows)throws IOException{
+        JSONArray heroes=e.card.optJSONArray("heroNames");
+        if(rows.size()!=heroes.length())throw new IOException("upgrade count mismatch");
+        for(int slot=0;slot<rows.size();slot++){
+            String[] pair=rows.get(slot);
+            for(int item=0;item<pair.length;item++){
+                String state=pair[item];
+                if(state==null)continue;
+                String key="aghanim:"+slot+":"+item;
+                e.capabilities.add(key);
+                if(state.equals("none"))continue;
+                e.capabilities.add(key+":active");
+                if(state.equals("active"))continue;
+                String hero=heroes.optString(slot);
+                if(!hero.equals("invoker")&&!hero.equals("npc_dota_hero_invoker"))
+                    throw new IOException("orb upgrade on another hero");
+                e.capabilities.add(key+":orb");
+            }
+        }
     }
     // Preserve repeated kills and pickups. Avoid using the timestamp as an
     // identity, so a more precise clock or a newly identified killer can win.
@@ -262,6 +308,7 @@ final class ReplayLibrary {
     static Entry prepare(File data,boolean nativeInput)throws IOException {
         Entry entry=new Entry();
         JSONArray ids=null,summary=new JSONArray(),kda=null;
+        ArrayList<String[]> upgrades=null;
         int nameCount=-1;
         try(JsonReader j=new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(data),StandardCharsets.UTF_8),65536))){
             j.beginObject();
@@ -274,6 +321,7 @@ final class ReplayLibrary {
                     case "steamIds": ids=accounts(j);break;
                     case "playerNames": nameCount=playerNames(j,entry.capabilities);break;
                     case "permanentBuffs": permanentCapabilities(j,entry.capabilities);break;
+                    case "aghanimUpgrades": upgrades=aghanimUpgrades(j);break;
                     case "objectives": objectiveCapabilities(j,entry.capabilities);break;
                     case "summary": summary=stats(j,true);break;
                     case "kda": if(j.peek()==JsonToken.NULL)j.nextNull();else kda=stats(j,false);break;
@@ -307,6 +355,7 @@ final class ReplayLibrary {
         if(!entry.card.has("winner")) put(entry.card,"winner",JSONObject.NULL);
         if(nameCount>=0&&nameCount!=entry.card.optJSONArray("heroNames").length())throw new IOException("player name count mismatch");
         indexPlayers(entry,ids,summary,kda);
+        if(upgrades!=null)indexUpgrades(entry,upgrades);
         entry.nativeRevision=nativeInput?NATIVE_REVISION:0;
         return entry;
     }
@@ -509,6 +558,7 @@ final class ReplayLibrary {
                         break;
                     case "steamIds": accounts(j);break;
                     case "playerNames": playerNames(j,null);break;
+                    case "aghanimUpgrades": aghanimUpgrades(j);break;
                     case "teamTags": tags(j);break;
                     case "leagueId": league(j);break;
                     case "kda": if(j.peek()==JsonToken.NULL)j.nextNull();else stats(j,false);break;

@@ -69,7 +69,7 @@ public final class ReplayLibraryTest {
         return card(lib,id).getJSONArray("scores").getInt(1);
     }
     private static File playerFixture(File pending,String fields)throws IOException{
-        String value="{\"schema\":1,\"id\":\""+A+"\",\"duration\":125.5,\"heroNames\":[\"axe\",\"bex\"],"+
+        String value="{\"schema\":1,\"id\":\""+A+"\",\"duration\":125.5,\"heroNames\":[\"axe\",\"invoker\"],"+
             "\"teams\":[2,3],\"scores\":[7,8],\"frames\":[[1,0,[[2,3]]]],\"events\":[],"+
             "\"summary\":[[20,7,8,5,14000],[12,null,7,3]]"+fields+"}";
         Files.writeString(pending.toPath(),value);
@@ -90,6 +90,7 @@ public final class ReplayLibraryTest {
             check(old.getJSONArray("teamTags").isNull(1)&&old.isNull("leagueId"),"legacy tournament unknown");
             check(old.getJSONArray("kda").toString().equals("[[7,8,5],null]"),"derive complete KDA only");
             JSONObject cached=new JSONObject((String)preferences.get("meta:"+A));
+            cached.put("nativeRevision",3);
             cached.remove("indexVersion");
             for(String key:List.of("kda","steamIds","teamTags","leagueId"))cached.getJSONObject("card").remove(key);
             preferences.put("meta:"+A,cached.toString());
@@ -111,6 +112,14 @@ public final class ReplayLibraryTest {
             publish(lib,playerFixture(pending,complete),true,A);
             check(card(lib,A).getInt("leagueId")==42,"cannot lose tournament metadata");
             for(String invalid:List.of(
+                ",\"aghanimUpgrades\":null",
+                ",\"aghanimUpgrades\":[[null,null]]",
+                ",\"aghanimUpgrades\":[null,[\"none\",\"active\"]]",
+                ",\"aghanimUpgrades\":[[null,null],[\"none\"]]",
+                ",\"aghanimUpgrades\":[[null,null],[null,null,null]]",
+                ",\"aghanimUpgrades\":[[null,null],[1,\"active\"]]",
+                ",\"aghanimUpgrades\":[[null,null],[\"other\",\"active\"]]",
+                ",\"aghanimUpgrades\":[[\"wex\",null],[null,null]]",
                 ",\"playerNames\":[\"solo\"]",
                 ",\"playerNames\":[7,null]",
                 ",\"playerNames\":[\"a\\nb\",null]",
@@ -161,6 +170,25 @@ public final class ReplayLibraryTest {
             for(String field:List.of("purchases","skillUpgrades","extraDamage","support","killsByOpponent","name:0","permanentBuffs","objectives"))
                 check(saved.contains(field),"reparse must keep "+field);
             check(card(lib,A).getDouble("resume")==31,"keep position after stats upgrade");
+            String prefix=detail+",\"aghanimUpgrades\":[[\"active\",\"none\"],";
+            String generic=prefix+"[\"active\",null]]";
+            publish(lib,playerFixture(pending,generic),true,null);
+            check(Files.readString(stored.toPath()).contains(generic),"new upgrade data replaces legacy data");
+            String orbs=prefix+"[\"exort\",\"wex\"]]";
+            publish(lib,playerFixture(pending,orbs),true,null);
+            String precise=Files.readString(stored.toPath());
+            check(precise.contains(orbs),"identify each Invoker upgrade separately");
+            lib=new ReplayLibrary(dir,prefs());
+            for(String reduced:List.of(detail,generic,prefix+"[\"active\",\"wex\"]]",prefix+"[\"exort\",\"active\"]]",
+                    prefix+"[null,\"wex\"]]",orbs.replace("\"active\"","\"none\""))){
+                publish(lib,playerFixture(pending,reduced),true,A);
+                check(precise.equals(Files.readString(stored.toPath())),"keep known upgrades after restart");
+            }
+            String corrected=prefix+"[\"quas\",\"wex\"]]";
+            publish(lib,playerFixture(pending,corrected),true,A);
+            check(Files.readString(stored.toPath()).contains(corrected),"allow a more accurate orb assignment");
+            check(card(lib,A).getDouble("resume")==31&&!card(lib,A).has("aghanimUpgrades"),"retain resume and compact card");
+            check(new JSONObject((String)preferences.get("meta:"+A)).getInt("nativeRevision")>=4,"native revision upgraded");
             check(lib.delete(A),"cleanup player fixture");
         }finally{
             pending.delete();new File(dir,"replay-library").delete();dir.delete();preferences.clear();

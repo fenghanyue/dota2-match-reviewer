@@ -56,6 +56,15 @@ expected_buffs = [[["aghanims_shard", 1]] if i in (0, 4, 5, 8) else [] for i in 
 expected_buffs[6] = [["duel_damage", 290]]
 assert replay["permanentBuffs"] == expected_buffs
 assert "ultimate_scepter" in replay["summary"][4][12]  # carried, not consumed
+# Invoker selects Wex at tick 79452. Two later EMP pulls independently
+# verify the selection. Four Shards and five held Scepters are active.
+assert replay["aghanimUpgrades"] == [
+    ["none", "wex"], ["none", "none"], ["none", "none"], ["active", "none"], ["active", "active"],
+    ["none", "active"], ["none", "none"], ["active", "none"], ["active", "active"], ["active", "none"]
+]
+assert [e[0] for e in events if e[2:6] == ["modifier_add", "invoker", "sniper", "modifier_invoker_emp_pull"]] == [82568, 83246]
+assert [i for i, row in enumerate(replay["summary"]) if "ultimate_scepter" in row[12][:6]] == [3, 4, 7, 8, 9]
+print("OK five equipped Scepters, four Shards and Invoker Wex EMP pulls")
 assert any(e[2] == "modifier_stack_event" and e[4:7] == [
     "legion_commander", "modifier_legion_commander_duel_damage_boost", 290] for e in events)
 print("OK Roshan kills, Aegis pickups, barracks, Shards and Duel bonus")

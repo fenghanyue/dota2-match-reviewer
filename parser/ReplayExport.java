@@ -39,6 +39,7 @@ public class ReplayExport {
  final List<Object[]> purchases=new ArrayList<>(), extraDamage=new ArrayList<>(), skillUpgrades=new ArrayList<>();
  final List<Object[]> objectives=new ArrayList<>();
  final Object[] permanentBuffs=new Object[10];
+ final String[][] aghanimUpgrades=new String[10][2];
  private int aegisSlot=-1;
  final Object[] support=new Object[10];
  private final Integer[][] opponentKills=new Integer[10][10];
@@ -283,11 +284,33 @@ public class ReplayExport {
    case "modifier_silencer_brain_drain" -> {if(stacks>0)result.put("int_stolen",stacks);}
   }
  }
+ // Invoker retains his selection when he sells the Scepter. Only an active
+ // benefit can light either indicator. In 7.42 each upgrade ID comes from
+ // the corresponding ability definitions in heroes/npc_dota_hero_invoker.txt.
+ private static String aghanim(boolean active,boolean invoker,Number choice){
+  if(!active)return "none";
+  if(!invoker||choice==null)return "active";
+  return switch(choice.intValue()){
+   case 0 -> "none"; // item waiting for the player to select an upgrade
+   case 1 -> "quas";
+   case 2 -> "wex";
+   case 3 -> "exort";
+   default -> "active"; // don't guess the element for an unrecognized ID
+  };
+ }
+ static String[] upgrades(String hero,Map<String,Integer> effects,boolean equipped,Number scepter,Number shard){
+  boolean invoker="invoker".equals(hero);
+  return new String[]{
+   aghanim(equipped||effects.containsKey("ultimate_scepter_2"),invoker,scepter),
+   aghanim(effects.containsKey("aghanims_shard"),invoker,shard)
+  };
+ }
  @UsesStringTable("ActiveModifiers")
  public void readPermanentBuffs(){
   StringTable mods=tables.forName("ActiveModifiers"),names=tables.forName("ModifierNames");
   if(mods==null||names==null||mods.getEntryCount()==0)return;
   Map<Integer,Map<String,Integer>> byHero=new HashMap<>();
+  Set<Integer> equippedScepters=new HashSet<>();
   for(Entity hero:heroes)if(hero!=null)byHero.put(hero.getHandle(),new TreeMap<>());
   for(int j=0;j<mods.getEntryCount();j++){
    var raw=mods.getValueByIndex(j);
@@ -300,12 +323,17 @@ public class ReplayExport {
    int id=entry.getModifierClass();
    if(effects==null||id<0||!names.hasIndex(id))continue;
    String key=names.getNameByIndex(id);
+   if("modifier_item_ultimate_scepter".equals(key))equippedScepters.add(entry.getParent());
    if(key!=null)recordPermanent(effects,key,entry.getStackCount());
   }
   for(int i=0;i<heroes.length;i++)if(heroes[i]!=null){
+   Entity hero=heroes[i];
+   Map<String,Integer> effects=byHero.get(hero.getHandle());
    List<Object[]> rows=new ArrayList<>();
-   byHero.get(heroes[i].getHandle()).forEach((key,value)->rows.add(a(key,value)));
+   effects.forEach((key,value)->rows.add(a(key,value)));
    permanentBuffs[i]=rows;
+   aghanimUpgrades[i]=upgrades(heroNames[i],effects,equippedScepters.contains(hero.getHandle()),
+     n(hero,"m_nScepterUpgradeID"),n(hero,"m_nShardUpgradeID"));
   }
  }
  // The system pickup announcement uses the global player slot (0..9).
@@ -571,6 +599,7 @@ public class ReplayExport {
   matchPlayers(info);
   res.put("steamIds",steamIds);res.put("kda",kda());
   res.put("playerNames",playerNames);res.put("permanentBuffs",permanentBuffs);res.put("objectives",objectives);
+  if(hasSupportedMap(mapBuild))res.put("aghanimUpgrades",aghanimUpgrades);
   res.put("purchases",purchases);res.put("extraDamage",extraDamage);
   res.put("skillUpgrades",skillUpgrades);res.put("support",support);
   if(validKillMatrix())res.put("killsByOpponent",opponentKills);

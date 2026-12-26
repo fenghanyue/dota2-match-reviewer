@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const ctx=vm.createContext({location:{search:''},URLSearchParams,fetch:async()=>({
   ok:true,json:async()=>JSON.parse(read('scripts/catalog-7.42.json'))
 })});
-for(const name of ['data','common','talents'])vm.runInContext(read('web/'+name+'.js'),ctx);
+for(const name of ['data','common','talents','equipment'])vm.runInContext(read('web/'+name+'.js'),ctx);
 const {Replay,Review,TalentData}=vm.runInContext('({Replay,Review,TalentData})',ctx);
 let sheet='';
 Review.show=(_,html)=>{sheet=html};
@@ -18,7 +18,16 @@ function pages(data){
   const face=i=>Replay.img('hero',players[i].hero,'face');
   const profile=ReportPlayers.create({data,players,sides:['天辉','夜魇'],heroName,face,
     person:i=>face(i)+heroName(i),money:String,num:String,kda:()=>''});
-  return {routes:profile.board({board:4}),trees:profile.board({board:5}),
+  const html=profile.board({board:4});
+  const rail={clientWidth:361,scrollLeft:0,innerHTML:''},axis={};
+  profile.bindSkills({querySelector:s=>s==='.eqRail'?rail:axis});
+  const allRows=()=>Array.from(rail.innerHTML.matchAll(/data-a="skillGroup:(\d+):(\d+)"/g),m=>{
+    sheet='';
+    profile.skillGroup(+m[1],+m[2]);
+    return sheet;
+  }).join('');
+  return {routes:html+rail.innerHTML,axis:axis.innerHTML,allRows,trees:profile.board({board:5}),
+    inspect:(i,j)=>{sheet='';profile.learn(i,j);return sheet},
     detail:i=>{profile.openPlayer(i,2);return sheet}};
 }
 async function test(){
@@ -29,17 +38,23 @@ async function test(){
   const data={mapBuild:'dota_v7054',heroNames:['juggernaut'],duration:1800,frames:[[1,0,[[]]]],
     skillUpgrades:[[0,-30,0,'juggernaut_blade_fury',1],[2,500,0,'special_bonus_attributes',1],
       [4,1500,0,left.key,1],[3,500,0,right.key,1],[5,1600,0,'special_bonus_unknown',1]]};
-  const {routes,trees,detail}=pages(data);
-  assert.match(routes,/data-a="learn:0:0"[^>]*赛前/);
+  const {routes,trees,detail,axis,allRows,inspect}=pages(data);
+  assert.match(routes,/data-a="skillGroup:0:0"[^>]*赛前/);
+  assert.match(axis,/0′.*3′.*6′.*9′.*12′/);
   assert.match(routes,/class="talent attr">＋/);
-  assert.match(routes,/顺序/);
-  assert.equal((routes.match(/data-a="learn:0:500"/g)||[]).length,2);
+  assert.doesNotMatch(routes,/顺序|点图标回看/);
+  assert.equal((allRows().match(/data-a="watchSkill:0:500"/g)||[]).length,2);
+  assert.match(inspect(0,1),/属性提升/);
+  assert.match(inspect(0,2),/10 级天赋 · 右侧 · 已选/);
+  assert.ok(inspect(0,2).includes(Replay.esc(right.name)));
+  assert.ok(inspect(0,2).includes(Replay.esc(left.name)));
+  assert.match(inspect(0,3),/10 级天赋 · 左侧 · 后补/);
   assert.ok(routes.indexOf('10右')<routes.indexOf('10左'));
   assert.equal((trees.match(/class="talentTier"/g)||[]).length,4);
-  assert.match(trees,/talentPick later" data-a="learn:0:1500"/);
-  assert.match(trees,/talentPick" data-a="learn:0:500"/);
+  assert.match(trees,/talentPick later" data-a="learn:0:3"/);
+  assert.match(trees,/talentPick" data-a="learn:0:2"/);
   assert.match(trees,/未确认左右分支/);
-  assert.match(trees,/learn:0:1600/);
+  assert.match(trees,/learn:0:4/);
   assert.ok(trees.includes(Replay.esc(left.name))&&trees.includes(Replay.esc(right.name)));
   assert.ok(detail(0).includes(Replay.esc(left.name)));
   assert.match(detail(0),/后补/);
@@ -55,8 +70,8 @@ async function test(){
     frame(0,[['juggernaut_blade_fury',1],[left.key,0]]),
     frame(1,[['juggernaut_blade_fury',2],[left.key,1],['juggernaut_healing_ward',1]])]});
   assert.match(old.routes,/重新解析/);
-  assert.equal((old.routes.match(/class="routePoint"/g)||[]).length,1);
-  assert.match(old.routes,/learn:0:1/);
+  assert.equal((old.routes.match(/class="routePoint /g)||[]).length,1);
+  assert.match(old.allRows(),/watchSkill:0:1/);
   assert.match(old.trees,/重新解析/);
   assert.doesNotMatch(old.trees,/talentPick|talentOption/);
   const file=process.argv[2]||path.join(__dirname,'../data/replay.json');
@@ -64,9 +79,13 @@ async function test(){
     const replay=JSON.parse(fs.readFileSync(file,'utf8'));
     if(String(replay.id)==='9165034472'){
       const real=pages(replay);
-      assert.equal((real.routes.match(/class="routeHero"/g)||[]).length,10);
-      assert.equal((real.routes.match(/class="routePoint"/g)||[]).length,265);
-      assert.equal((real.routes.match(/class="talent attr"/g)||[]).length,63);
+      assert.equal((real.routes.match(/class="eqHero"/g)||[]).length,10);
+      const records=real.allRows();
+      assert.equal((records.match(/class="eqDetail learnDetail"/g)||[]).length,265);
+      assert.equal((records.match(/class="talent attr"/g)||[]).length,63);
+      assert.equal((records.match(/class="otherTalent"/g)||[]).length,43);
+      const times=Array.from(records.matchAll(/data-a="watchSkill:(\d+):([.\d]+)"/g),m=>m[1]+':'+m[2]).sort();
+      assert.deepEqual(times,replay.skillUpgrades.map(([,time,h])=>h+':'+Math.max(0,time)).sort());
       assert.equal((real.trees.match(/class="talentTier"/g)||[]).length,40);
       assert.equal((real.trees.match(/class="talentOption talentPick/g)||[]).length,43);
       assert.equal((real.trees.match(/talentPick later/g)||[]).length,6);

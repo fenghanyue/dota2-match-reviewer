@@ -41,13 +41,46 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
   const history=new Map();
   let profile=null;
   const hits=p=>num(p.lh)+' / '+num(p.dn);
+  const orbs=new Map([['quas','冰'],['wex','雷'],['exort','火']]);
+  function aghanim(i,shard,expanded){
+    const p=players[i],invoker=key(p.hero)==='invoker';
+    const kind=shard?'shard':'scepter',name=shard?'魔晶':'神杖';
+    const icon=shard?'aghanims_shard':'ultimate_scepter';
+    const buffs=data.permanentBuffs?.[i];
+    const consumed=list(buffs).some(e=>Array.isArray(e)&&e[0]===(shard?'aghanims_shard':'ultimate_scepter_2')&&e[1]===1);
+    let state=list(data.aghanimUpgrades?.[i])[shard?1:0];
+    // Old exports can establish consumption or an ordinary main-slot
+    // Scepter. Invoker must activate his upgrade separately.
+    if(state==null){
+      if(consumed)state='active';
+      else if(!shard&&p.items.slice(0,6).includes(icon))state=invoker?null:'active';
+      else if(Array.isArray(buffs)&&(shard||p.items.length>=6))state='none';
+    }
+    const element=invoker&&orbs.get(state);
+    const status=(element||state==='active')?'on':state==='none'?'off':'unknown';
+    const mark=element||(status==='unknown'||(invoker&&status==='on')?'?':'');
+    let label=name+(status==='unknown'?'状态未知':status==='off'?'未生效':'已生效');
+    if(!shard&&consumed&&status==='on')label='已吸收神杖';
+    if(invoker&&status==='on')label+=element?' · '+element+'系':' · 分系未记录';
+    const lamp=`<span class="aghLight ${status}" data-kind="${kind}">${img('item',icon,'',label)}`+
+      (mark?`<b aria-hidden="true" class="${element?state:'uncertain'}">${mark}</b>`:'')+'</span>';
+    return expanded?`<span class="aghDetail ${status}">${lamp}${label}</span>`:lamp;
+  }
   const gear=(i,interactive=false)=>{
     const {items,neutral}=players[i];
-    const slots=(a,offset)=>a.map((k,j)=>interactive&&k
+    if(!interactive){
+      const group=(offset,count)=>Array.from({length:count},(_,n)=>offset+n<items.length?
+        img('item',items[offset+n]):emptyArt('item','',true)).join('');
+      return `<span class="gearMain" role="group" aria-label="主栏">${group(0,6)}</span>
+        <span class="gearBag" role="group" aria-label="背包">${group(6,3)}</span>
+        ${neutralIcons(neutral)||'<span class="neutral-inline"></span>'}
+        <span class="gearAgh">${aghanim(i,false,false)}${aghanim(i,true,false)}</span>`;
+    }
+    const slots=(a,offset)=>a.map((k,j)=>k
       ?`<button data-a="item:${i}:${offset+j}" aria-label="${esc(item(k))}">${img('item',k)}</button>`:img('item',k)).join('');
     const main=slots(items.slice(0,6),0)||emptyArt('item','',true);
-    const pack=interactive&&items.length>6?`<div class="packline"><small>背包</small>${slots(items.slice(6),6)}</div>`:'';
-    return main+pack+neutralIcons(neutral,interactive);
+    const pack=items.length>6?`<div class="packline"><small>背包</small>${slots(items.slice(6),6)}</div>`:'';
+    return main+pack+neutralIcons(neutral,true);
   };
   function permanent(i,expanded=false){
     const entries=data.permanentBuffs?.[i];
@@ -58,9 +91,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       const [k,v]=pair;
       if(!Number.isInteger(v)||v<=0)continue;
       let icon,label;
-      if(k==='aghanims_shard'){icon=img('item',k);label='魔晶'}
-      else if(k==='ultimate_scepter_2'){icon=img('item','ultimate_scepter');label='已吸收神杖'}
-      else if(k==='moon_shard'){icon=img('item',k);label='已消耗银月之晶'}
+      if(k==='moon_shard'){icon=img('item',k);label='已消耗银月之晶'}
       else if(k==='duel_damage'){
         icon=img('spell','legion_commander_duel');label='决斗攻击力 +'+v;
       }else if(k==='int_stolen'){
@@ -92,7 +123,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       if(overview)return `<button class="player ${i===mine?'myRow':''}" data-a="player:${i}">${person(i,false,false,true)}<span class="num muted">${num(p.level)}</span>${values}</button>`;
       if(equip)return `<button class="boardline" data-a="player:${i}">
         <div class="between">${person(i,true,false,true)}<span class="group">${values}</span></div>
-        <div class="gear">${gear(i)}<small>正反补 <span class="num">${hits(p)}</span></small>${I('next')}</div>${permanent(i)}</button>`;
+        <div class="gear">${gear(i)}</div>${permanent(i)}</button>`;
       const bar=valid(p[field])?`<div class="statBar"><i style="width:${Math.max(0,p[field]/limit*100)}%"></i></div>`:'';
       const cells=board===1?metrics[board].filter(([k])=>k!==field).map(([k,label])=>
         k==='lh'?['正反补',hits(p)]:[label,num(p[k])])
@@ -119,6 +150,8 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     let tips='';
     if(board===0&&(!Array.isArray(data.permanentBuffs)||!Array.isArray(data.playerNames)))
       tips='旧录像缺少昵称或永久增益，可在录像库选择「…」重新解析。';
+    else if(board===0&&!Array.isArray(data.aghanimUpgrades)&&players.some(p=>key(p.hero)==='invoker'))
+      tips='旧录像缺少祈求者的神杖、魔晶分系，可在录像库选择「…」重新解析。';
     if(board===1&&players.some(p=>p.derived))tips='GPM / XPM 由录像累计金币和经验按比赛时长估算。';
     if(board===3)tips=Array.isArray(data.purchases)?'图标为假眼、真眼、雾、粉的购买次数，开雾按实际使用统计。':'旧录像缺少购买记录，重新解析原始录像可补齐。';
     return nav+(board>0?`<div class="statChoices">
@@ -131,7 +164,8 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     const rate=valid(total)&&total>0&&valid(p.k)&&valid(p.a)?Math.round(100*(p.k+p.a)/total)+'%':'—';
     const stats=[['正补 / 反补',hits(p)],[p.derived?'GPM / XPM · 录像估算':'GPM / XPM',num(p.gpm)+' / '+num(p.xpm)],
       ['英雄伤害',num(p.damage)],['建筑伤害',num(p.towerDamage)],['英雄治疗',num(p.healing)],['参战率',rate]];
-    return `<div class="itemlist">${gear(i,true)}</div>${permanent(i,true)}
+    return `<div class="itemlist">${gear(i,true)}</div>
+      <div class="aghDetails">${aghanim(i,false,true)}${aghanim(i,true,true)}</div>${permanent(i,true)}
       <div class="profileStats">${stats.map(([k,v])=>kv(k,v)).join('')}</div>
       <div class="detailsline">${btn('击杀 '+num(p.k)+' 次','kill:'+i,'cross')+btn('阵亡 '+num(p.d)+' 次','death:'+i,'history','primary')}</div>
       <div class="detailsline">${btn('个人走势','personal:'+i,'curve')+btn('伤害明细','damage:'+i,'board')}</div>`;
@@ -181,9 +215,10 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     history.set(i,out);
     return out;
   }
-  function point(i,t,icon,title,note){
-    const time=clock(t);
-    return `<button class="buildStep" data-a="at:${i}:${Math.max(0,t)}"><time>${time}</time>${icon}<span class="fill">${esc(title)}</span><small>${esc(note)}</small>${I('play')}</button>`;
+  function point(i,t,icon,title,note,more=''){
+    const label=`<time>${clock(t)}</time>${icon}<span class="fill">${esc(title)}</span><small>${esc(note)}</small>`;
+    const desc=more?`<details><summary class="group">${label}${I('down')}</summary>${more}</details>`:`<div class="group">${label}</div>`;
+    return `<div class="buildStep">${desc}${btn('看这波','at:'+i+':'+Math.max(0,t),'','eqJump')}</div>`;
   }
   // One level can have a normal upgrade and a talent. Order the actions
   // independently, and match talent branches by key, never by pick index.
@@ -201,7 +236,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
         if(!choice?.key)return;
         const index=picks.findIndex(([,k])=>k===choice.key);
         const other=picks.findIndex(([,k])=>k===pair[1-j]?.key);
-        branches.set(choice.key,{...choice,level,side:j?'右':'左',t:picks[index]?.[0],later:other>=0&&other<index});
+        branches.set(choice.key,{...choice,level,other:pair[1-j],side:j?'右':'左',t:picks[index]?.[0],later:other>=0&&other<index});
       });
     }
     const extra=picks.filter(([,k])=>!branches.has(k));
@@ -214,42 +249,86 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     const text=spell(k).replace(/[+-]?\{[^}]*\}[%秒s]?/g,'').trim();
     return (text||'天赋')+'（数值未知）';
   }
+  function otherOption(i,b){
+    if(!b?.other)return '';
+    const other=talentInfo(i).branches.get(b.other.key);
+    if(!other)return '';
+    const status=valid(other.t)?(other.later?'后补 ':'已选 ')+clock(other.t):'未选';
+    return `<p class="otherTalent">${other.side}侧 · ${esc(other.name)} <small>${status}</small></p>`;
+  }
+  function skill(i,[t,k,v]){
+    const b=talentInfo(i).branches.get(k);
+    const talent=isTalent(k),attr=k===attribute;
+    const title=talent?talentName(k,b):attr?'属性提升':spell(k);
+    const note=talent?(b?.later?'后补':'天赋'):v+' 级';
+    const icon=talent?`<span class="talent">${b?b.level+b.side:'天赋'}</span>`:
+      attr?'<span class="talent attr">＋</span>':img('spell',k);
+    return {t,k,v,b,title,note,icon,talent,attr};
+  }
   function skillList(i){
-    const events=upgrades(i),{branches}=talentInfo(i);
-    const hint=skillsRecorded?'按加点顺序排列，点一行回看。赛前记录从开局播放。':
-      '旧录像只显示相邻快照中可确认的升级，不含天赋。重新解析原始录像可补齐。';
-    return `<p class="footnote">${hint}</p>`+(events.map(([t,k,v])=>{
-      if(isTalent(k)){
-        const b=branches.get(k);
-        return point(i,t,`<span class="talent">${b?b.level+b.side:'天赋'}</span>`,talentName(k,b),b?.later?'后补':'天赋');
-      }
-      const attr=k===attribute;
-      return point(i,t,attr?'<span class="talent attr">＋</span>':img('spell',k),attr?'属性提升':spell(k),v+' 级');
+    const hint=skillsRecorded?'按学习时间排列，点天赋查看另一侧。':
+      '旧录像只显示可确认的升级。重新解析原始录像可补齐天赋和属性点。';
+    return `<p class="footnote">${hint}</p>`+(upgrades(i).map(event=>{
+      const s=skill(i,event);
+      return point(i,s.t,s.icon,s.title,s.note,otherOption(i,s.b));
     }).join('')||'<p class="empty">没有可确认的升级记录</p>');
   }
-  function routePoint(i,[t,k,v]){
-    const b=talentInfo(i).branches.get(k);
-    const name=isTalent(k)?talentName(k,b):(k===attribute?'属性提升':spell(k))+' '+v+' 级';
-    const icon=isTalent(k)?`<span class="talent">${b?b.level+b.side:'天赋'}</span>`:
-      `<span class="routeIcon">${k===attribute?'<span class="talent attr">＋</span>':img('spell',k)}<b>${v}</b></span>`;
-    return `<button class="routePoint" data-a="learn:${i}:${Math.max(0,t)}" aria-label="回看${heroName(i)} ${clock(t)} ${esc(name)}">${icon}<time>${clock(t)}</time></button>`;
+  function showSkills(i,rows){
+    if(!rows?.length)return;
+    const body=rows.map(({t,title,icon,note,b})=>{
+      const label=b?`${b.level} 级天赋 · ${b.side}侧${b.later?' · 后补':' · 已选'}`:note;
+      return `<section class="eqDetail learnDetail">
+        <div class="group">${icon}<div><small>${label}</small><b>${esc(title)}</b></div></div>
+        ${otherOption(i,b)}
+        <div class="between eqWhen"><span>学习时间 <time>${clock(t)}</time></span>
+        ${btn('看这波','watchSkill:'+i+':'+Math.max(0,t),'play','eqJump')}</div>
+      </section>`;
+    }).join('');
+    show(heroName(i)+' · '+(rows.length===1&&rows[0].talent?'天赋选择':'加点记录'),body);
+  }
+  // Use two lanes before stacking. Equal timestamps retain separate records,
+  // including multiple attribute points and a talent learned in the same tick.
+  let route;
+  const clusters=[];
+  function skillPoints(i,scale,pad){
+    const groups=clusters[i]=[];
+    for(const event of upgrades(i)){
+      const s=skill(i,event),x=Math.round(Math.max(0,s.t)*scale);
+      const last=groups.at(-1);
+      if(groups.length>1&&x-groups.at(-2).x<30){
+        last.items.push(s);
+        if(s.talent&&!last.cover.talent){last.cover=s;last.x=x}
+      }else{
+        const close=last&&x-last.x<30;
+        if(close&&!last.lane)last.lane=1;
+        groups.push({x,items:[s],cover:s,lane:close?3-last.lane:0});
+      }
+    }
+    return groups.map(({x,items,cover:s,lane},j)=>{
+      const many=items.length>1;
+      const hint=items.map(v=>clock(v.t)+' '+v.title+' '+v.note).join('，');
+      const art=s.talent?s.icon:`<span class="routeIcon">${s.icon}<b>${s.v}</b></span>`;
+      return `<button class="routePoint lane${lane}${many?' stacked':''}" style="left:${pad+x}px"
+        data-a="skillGroup:${i}:${j}" aria-label="${heroName(i)} ${esc(hint)}">${art}</button>`;
+    }).join('');
   }
   function skillBoard(){
-    const count=Math.max(...players.map((_,i)=>upgrades(i).length));
-    const note=skillsRecorded?'左右滑动看加点，点图标回看。黄加号为属性点。':
-      '旧录像仅显示可确认的技能升级。重新解析原始录像可补齐天赋和属性。';
+    const note=skillsRecorded?'点图标查看加点详情，黄加号为属性点。':'旧录像仅显示可确认的技能升级。重新解析原始录像可补齐天赋和属性。';
     const heading=`<p class="routeHint">${note}</p>`;
-    if(!count)return heading+'<p class="empty">没有可确认的加点记录</p>';
-    const numbers=Array.from({length:count},(_,j)=>`<span>${j+1}</span>`).join('');
-    const rows=players.map((p,i)=>{
-      const events=upgrades(i);
-      return `<div class="routeRow side${p.side}${i===mine?' myRow':''}">
-        <button class="routeHero" data-a="profile:${i}:2" aria-label="查看${heroName(i)}加点详情">${face(i)}</button>
-        ${events.map(e=>routePoint(i,e)).join('')||'<small>无记录</small>'}</div>`;
-    }).join('');
-    return heading+`<div class="skillRoute" role="region" aria-label="全场加点顺序" tabindex="0">
-      <div class="routeGrid"><div class="routeOrder num"><b>顺序</b>${numbers}</div>${rows}</div></div>`;
+    if(!players.some((_,i)=>upgrades(i).length))return heading+'<p class="empty">没有可确认的加点记录</p>';
+    route??=EquipmentTimeline.clock({players,duration:data.duration,face,heroName,skills:true,points:skillPoints});
+    return heading+'<div class="equipment skillRoute">'+route.html()+'</div>';
   }
+  function learn(i,index){
+    const event=upgrades(i)[index];
+    if(event)showSkills(i,[skill(i,event)]);
+  }
+  function skillGroup(i,index){
+    const group=clusters[i]?.[index];
+    if(group)showSkills(i,[group.cover,...group.items.filter(s=>s!==group.cover)]);
+  }
+  function bindSkills(root,position){route?.bind(root,position)}
+  const skillPosition=()=>route?.position();
   function talentCard(p,i){
     const {tree,branches,extra,picks}=talentInfo(i);
     function option(choice){
@@ -257,23 +336,24 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       if(!b)return '<span class="talentOption">资料缺失</span>';
       const label=esc(talentName(b.key,b));
       if(!valid(b.t))return `<span class="talentOption">${label}</span>`;
-      return `<button class="talentOption talentPick${b.later?' later':''}" data-a="learn:${i}:${Math.max(0,b.t)}">
-        ${label}<time>${I('play')}${b.later?'后补 ':''}${clock(b.t)}</time></button>`;
+      const index=upgrades(i).findIndex(([,k])=>k===b.key);
+      return `<button class="talentOption talentPick${b.later?' later':''}" data-a="learn:${i}:${index}">
+        ${label}<time>${b.later?'后补 ':'已选 '}${clock(b.t)}</time></button>`;
     }
     const rows=tree.slice().reverse().map(([tier,left,right])=>
       `<div class="talentTier">${option(left)}<b class="num">${tier}</b>${option(right)}</div>`).join('');
     return `<section id="talents-${i}" class="talentTree panel side${p.side}">
       <button class="treeHead between" data-a="profile:${i}:2">${person(i,true)}<small class="group">${picks.length} 次选择 ${I('next')}</small></button>
       ${rows}
-      ${extra.length?'<p class="chartnote">以下天赋未确认左右分支</p>'+extra.map(([t,k])=>
-        `<button class="treeExtra between" data-a="learn:${i}:${Math.max(0,t)}">${esc(talentName(k))}<time>${clock(t)}</time></button>`).join(''):''}
+      ${extra.length?'<p class="chartnote">以下天赋未确认左右分支</p>'+extra.map(event=>
+        `<button class="treeExtra between" data-a="learn:${i}:${upgrades(i).indexOf(event)}">${esc(talentName(event[1]))}<time>${clock(event[0])}</time></button>`).join(''):''}
       ${!picks.length?'<p class="chartnote">未记录天赋选择</p>':''}</section>`;
   }
   function talentBoard(){
     if(!skillsRecorded)return '<p class="empty">此录像缺少天赋记录，请重新解析原始录像。</p>';
     const source=players.some((_,i)=>talentInfo(i).tree.length)?`天赋资料 ${esc(catalog.patch)}`:'此版本暂无天赋树资料';
     const picker=players.map((p,i)=>`<button class="side${p.side}" data-a="tree:${i}" aria-label="定位${heroName(i)}天赋">${face(i)}</button>`).join('');
-    return `<p class="routeHint">${source} · 点头像定位，点已选天赋回看。</p><div class="treePicker">${picker}</div>`+players.map(talentCard).join('');
+    return `<p class="routeHint">${source} · 点头像定位，点已选天赋查看效果。</p><div class="treePicker">${picker}</div>`+players.map(talentCard).join('');
   }
   function jumpTree(i){
     const card=document.getElementById('talents-'+i);
@@ -290,7 +370,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     }
     const first=list(data.frames[0]?.[2]?.[i]?.[8]).slice(0,6).map(itemKey).filter(Boolean);
     const gear=Review.filterEvents(data,{filter:'gear',focus:i});
-    return `<p class="footnote">每种装备首次进入主栏的录像时刻，点一行直接回看。</p>`+
+    return `<p class="footnote">按装备首次进入主栏的时间排列。</p>`+
       (first.length?`<div class="starting"><small>开局</small>${first.map(k=>img('item',k)).join('')}</div>`:'')+
       (gear.map(e=>point(i,e[1],img('item',e[5]),item(e[5]),'')).join('')||'<p class="empty">没有后续装备记录</p>');
   }
@@ -303,7 +383,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       `<div class="sheetplayer">${face(i)}<div>${p.nickname?'<bdi class="fullNick">'+esc(p.nickname)+'</bdi>':''}${kda(p)}<small>等级 ${num(p.level)}　净资产 ${num(p.net)}</small></div></div>
       <div class="profileMenu">${seg(panels,tab,'profile:'+i)}</div>${content}`);
   }
-  return {tables,totals,openPlayer,board,jumpTree,snapshot:()=>profile};
+  return {tables,totals,openPlayer,board,jumpTree,learn,skillGroup,bindSkills,skillPosition,snapshot:()=>profile};
 }
 return {create,build,metrics};
 })();

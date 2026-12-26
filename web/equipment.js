@@ -15,7 +15,6 @@ const EquipmentTimeline = (()=>{
  const hidden=k=>k.startsWith('recipe_')||supplies.has(k);
  const priority=k=>hidden(k)?0:component.has(k)?1:2;
  const time=t=>t<0?'赛前':fmt(t);
- const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
  function collect(data,players){
   const first=players.map(()=>new Map());
   for(const {target:h,1:t,5:k} of Review.filterEvents(data,{filter:'gear'}))first[h]?.set(k,t);
@@ -58,137 +57,107 @@ const EquipmentTimeline = (()=>{
   }
   return groups;
  }
+ // Both timelines use the same fixed 14-minute window, including on
+ // short games. Keep the left edge in match seconds when width changes.
+ function clock({players,duration,face,heroName,skills=false,points}){
+  const end=Math.max(1,duration),pad=22,gutter=50;
+  const order=players.map((_,i)=>i).sort((a,b)=>players[a].side-players[b].side);
+  let rail,axis,observer,scale,seconds=0;
+  const title=skills?'加点':'出装';
+  const html=()=>`<div class="eqHead"><small>分钟</small><div class="eqAxis"></div></div>
+   <div class="eqRail" tabindex="0" aria-label="十人${title}时间线"></div>`;
+  function draw(){
+   if(!rail?.clientWidth)return;
+   scale=Math.max(1,rail.clientWidth-gutter-pad)/840;
+   const width=Math.max(1,Math.round(end*scale));
+   let ticks='';
+   for(let t=0;t*scale<=width-38;t+=180){
+    ticks+=`<span style="left:${pad+t*scale}px">${t/60}′</span>`;
+   }
+   axis.innerHTML=`<div style="width:${width+2*pad}px">${ticks}<span style="left:${width+pad}px">${fmt(end)}</span></div>`;
+   rail.innerHTML=`<div class="eqTracks" style="width:${width+2*pad+gutter}px;--tick:${180*scale}px">`+
+    order.map((h,i)=>{
+     const side=players[h].side;
+     const nextTeam=i&&side!==players[order[i-1]].side;
+     return `<div class="eqTrack side${side}${nextTeam?' newTeam':''}">
+      <button class="eqHero" data-a="profile:${h}:${skills?2:1}" aria-label="${heroName(h)}${title}">${face(h)}</button>
+      <div class="eqLine">${points(h,scale,pad)}</div></div>`;
+    }).join('')+'</div>';
+   rail.scrollLeft=seconds*scale;
+   sync();
+  }
+  function sync(){
+   axis.scrollLeft=rail.scrollLeft;
+   seconds=rail.scrollLeft/scale;
+  }
+  function bind(root,position){
+   observer?.disconnect();
+   rail=root.querySelector('.eqRail');
+   if(!rail)return;
+   axis=root.querySelector('.eqAxis');
+   if(Number.isFinite(position))seconds=position;
+   const current=rail;
+   current.onscroll=()=>{if(rail===current&&rail.isConnected&&scale)sync()};
+   draw();
+   if(typeof ResizeObserver==='function'){
+    let width=current.clientWidth;
+    observer=new ResizeObserver(()=>{
+     if(rail!==current)return;
+     if(!current.isConnected){observer.disconnect();return}
+     if(current.clientWidth&&width!==current.clientWidth){width=current.clientWidth;draw()}
+    });
+    observer.observe(current);
+   }
+  }
+  return {html,bind,draw,position:()=>rail?.isConnected&&scale?rail.scrollLeft/scale:seconds};
+ }
  function create({data,players,duration,face,heroName}){
   const rows=collect(data,players);
   const hasLog=players.some(p=>p.purchases?.length);
-  const order=players.map((_,i)=>i).sort((a,b)=>players[a].side-players[b].side);
-  const end=Math.max(1,duration);
-  const gutter=50,pad=22;
-  let all=false,zoom=null,left=0,host,rail,axis,groups,resize;
+  const groups=[];
+  const track=clock({players,duration,face,heroName,points});
+  let all=false,toggle;
   function html(){
    return `<div class="equipment">
     <div class="between eqHeader"><h3>装备时间线</h3>
      <button class="group eqAll" data-a="eq:all" aria-pressed="${all}">${I('check')}含消耗品与配方</button>
     </div>
-    <div class="between eqTools">
-      <small>${hasLog?'按购买或合成时间排列':'旧录像仅显示首次进主栏'}</small>
-      <div class="group">${[['out','缩小','zoomout'],['fit','全场'],['in','放大','zoom']].map(([cmd,label,icon])=>
-       `<button data-a="eq:${cmd}" aria-label="${label}">${icon?I(icon):label}</button>`).join('')}</div>
-    </div>
-    <div class="eqHead"><small>分钟</small><div class="eqAxis"></div></div>
-    <div class="eqRail" tabindex="0" aria-label="十人出装时间线"></div>
-    <p class="eqNote">左右滑动查看全场，双指缩放。数字表示相邻的多条记录，点图标看时间或回放。${hasLog?'':'重新解析原始录像可补齐购买记录。'}</p>
+    <p class="routeHint">${hasLog?'按购买或合成时间排列':'旧录像仅显示首次进主栏'}，点叠放图标查看该时段的所有装备。</p>
+    ${track.html()}
+    ${hasLog?'':'<p class="routeHint">重新解析原始录像可补齐购买记录。</p>'}
    </div>`;
   }
+  function points(h,scale,pad){
+   groups[h]=arrange(rows[h],scale,all);
+   return groups[h].map(({x,cover,items},j)=>{
+    const another=items.find(r=>r!==cover);
+    const hint=another?'，共 '+items.length+' 条记录':'';
+    return `<button class="eqPoint${another?' stacked':''}" style="left:${pad+x}px" data-a="gearPoint:${h}:${j}"
+     aria-label="${heroName(h)} ${time(cover.t)} ${esc(item(cover.k))}${hint}">${another?img('item',another.k,'behind'):''}${img('item',cover.k)}</button>`;
+   }).join('');
+  }
   function bind(root,snapshot){
-   resize?.disconnect();
-   host=root.querySelector('.equipment');
-   rail=host.querySelector('.eqRail');
-   axis=host.querySelector('.eqAxis');
-   if(!rail?.clientWidth)return;
-   if(snapshot){
-    if(Number.isFinite(snapshot.zoom))zoom=snapshot.zoom;
-    if(Number.isFinite(snapshot.left))left=snapshot.left;
-    all=snapshot.all===true;
-   }
-   const sync=()=>{left=rail.scrollLeft;axis.scrollLeft=left};
-   rail.onscroll=sync;
-   draw(zoom??end/840);
-   if(typeof ResizeObserver==='function'){
-    let width=rail.clientWidth;
-    resize=new ResizeObserver(()=>{
-     if(!rail.isConnected){resize.disconnect();return}
-     if(rail.clientWidth&&width!==rail.clientWidth){
-      const ratio=(rail.clientWidth-gutter-2*pad)/Math.max(1,width-gutter-2*pad);
-      width=rail.clientWidth;
-      left*=ratio;
-      draw(zoom);
-     }
-    });
-    resize.observe(rail);
-   }
-   // Native one-finger scrolling on both axes; two fingers zoom around their midpoint.
-   let pinch=null,pending=0;
-   const gap=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
-   rail.addEventListener('touchstart',e=>{
-    if(e.touches.length!==2)return;
-    const [a,b]=e.touches;
-    pinch={x:(a.clientX+b.clientX)/2-rail.getBoundingClientRect().left-gutter-pad,
-     gap:Math.max(1,gap(e.touches)),zoom,left:rail.scrollLeft};
-   },{passive:true});
-   rail.addEventListener('touchmove',e=>{
-    if(!pinch||e.touches.length!==2)return;
-    if(e.cancelable)e.preventDefault();
-    const initial=pinch;
-    initial.target=initial.zoom*gap(e.touches)/initial.gap;
-    cancelAnimationFrame(pending);
-    pending=requestAnimationFrame(()=>{
-     if(pinch===initial&&rail.isConnected)draw(initial.target,initial,true);
-    });
-   },{passive:false});
-   const finishPinch=()=>{
-    cancelAnimationFrame(pending);
-    if(pinch?.target!=null&&rail.isConnected)draw(pinch.target,pinch);
-    pinch=null;
-   };
-   rail.addEventListener('touchend',finishPinch);
-   rail.addEventListener('touchcancel',finishPinch);
+   toggle=root.querySelector('.eqAll');
+   if(snapshot)all=snapshot.all===true;
+   toggle.setAttribute('aria-pressed',String(all));
+   track.bind(root,snapshot?.position);
   }
-  function draw(request,pivot,preview=false){
-   const visible=Math.max(1,rail.clientWidth-gutter-2*pad);
-   const max=Math.min(150,Math.max(4,end/120));
-   zoom=clamp(request,1,max);
-   const width=Math.round(visible*zoom),scale=width/end;
-   if(pivot)left=(pivot.left+pivot.x)*zoom/pivot.zoom-pivot.x;
-   const step=[15,30,60,120,180,300,600,900,1800,3600,7200,14400,28800].find(t=>t*scale>=44)||86400;
-   let ticks='';
-   for(let t=0;t<end&&t*scale<=width-42;t+=step){
-    const label=t%60===0?(t/60)+'′':fmt(t);
-    ticks+='<span style="left:'+(pad+t*scale)+'px">'+label+'</span>';
-   }
-   axis.innerHTML=`<div style="width:${width+2*pad}px">${ticks}<span style="left:${width+pad}px">${fmt(end)}</span></div>`;
-   // Keep both original touch targets attached while fingers are down.
-   // Replacing a point mid-gesture cuts off touchmove and touchend on Android.
-   if(!preview)renderTracks(scale);
-   const style=rail.firstElementChild.style;
-   style.width=(width+2*pad+gutter)+'px';
-   style.setProperty('--span',width+'px');
-   style.setProperty('--tick',step*scale+'px');
-   rail.scrollLeft=left;axis.scrollLeft=left=rail.scrollLeft;
-   host.querySelector('.eqAll').setAttribute('aria-pressed',String(all));
-   host.querySelector('[data-a="eq:out"]').disabled=zoom<=1;
-   host.querySelector('[data-a="eq:in"]').disabled=zoom>=max;
-  }
-  function renderTracks(scale){
-   groups=rows.map(row=>arrange(row,scale,all));
-   rail.innerHTML='<div class="eqTracks">'+
-    order.map((h,i)=>{
-     const side=players[h].side;
-     const nextTeam=i&&side!==players[order[i-1]].side;
-     return `<div class="eqTrack side${side}${nextTeam?' newTeam':''}">
-      <button class="eqHero" data-a="profile:${h}:1" aria-label="${heroName(h)}出装">${face(h)}</button>
-      <div class="eqLine">${groups[h].map(({cover,items},j)=>{
-       const count=items.length;
-       return `<button class="eqPoint" style="left:calc(${pad}px + var(--span) * ${Math.max(0,cover.t)/end})" data-a="gearPoint:${h}:${j}"
-        aria-label="${heroName(h)} ${time(cover.t)} ${esc(item(cover.k))}${count>1?'等 '+count+' 条':''}">${img('item',cover.k)}${count>1?'<b>'+count+'</b>':''}</button>`;
-      }).join('')}</div></div>`;
-    }).join('')+'</div>';
-  }
-  function change(cmd){
-   if(cmd==='all'){all=!all;draw(zoom);return}
-   const x=(rail.clientWidth-gutter-2*pad)/2;
-   draw(cmd==='fit'?1:cmd==='in'?zoom*1.6:zoom/1.6,{x,left:rail.scrollLeft,zoom});
+  function change(){
+   all=!all;
+   toggle.setAttribute('aria-pressed',String(all));
+   track.draw();
   }
   function open(h,j){
-   const group=groups?.[h]?.[j];
+   const group=groups[h]?.[j];
    if(!group)return;
-   const jump=(label,t)=>btn(label+' <time>'+time(t)+'</time>','watchItem:'+h+':'+Math.max(0,t),'play','eqJump');
-   show(heroName(h)+' · 装备时间线',group.items.map(({k,t,kind,main})=>
-    `<div class="eqDetail"><div class="group">${img('item',k)}<b>${esc(item(k))}</b></div>
-     <div class="group">${jump(kind,t)}
-     ${kind==='购买 / 合成'?(main!=null?jump('首次进主栏',main):'<small>无对应主栏记录</small>'):''}</div></div>`).join(''));
+   const line=(label,t)=>`<div class="between eqWhen"><span>${label} <time>${time(t)}</time></span>${btn('看这波','watchItem:'+h+':'+Math.max(0,t),'play','eqJump')}</div>`;
+   show(heroName(h)+' · 出装记录'+(group.items.length>1?'（'+group.items.length+' 条）':''),
+    group.items.map(({k,t,kind,main})=>
+     `<div class="eqDetail"><div class="group">${img('item',k)}<b>${esc(item(k))}</b></div>
+      ${line(kind,t)}
+      ${kind==='购买 / 合成'?(main!=null?line('首次进主栏',main):'<small>无对应主栏记录</small>'):''}</div>`).join(''));
   }
-  return {html,bind,change,open,snapshot:()=>({left:rail?.scrollLeft??left,zoom,all})};
+  return {html,bind,change,open,snapshot:()=>({position:track.position(),all})};
  }
- return {create,collect,arrange};
+ return {create,clock,collect,arrange};
 })();

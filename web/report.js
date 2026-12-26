@@ -308,6 +308,9 @@ function eventRow(e, i) {
     label = (killer >= 0 ? heroName(killer) : actorName(attacker))+'击杀'+esc(name(target));
   }
   const selected = selectedEvent != null && e.eventId === selectedEvent;
+  if(type==='gear')return `<div class="eventLine"><div class="evt ${selected?'hlt':''}">
+    <time>${fmt(t)}</time>${content}<span class="fill"></span>
+    <button class="analyze" data-a="event:${i}" aria-label="看这波 ${fmt(t)} ${label}">看这波</button></div></div>`;
   const detail = type==='death' && !e.aegis && victim>=0;
   return `<div class="eventLine"><button class="evt ${selected ? 'hlt' : ''}" data-a="event:${i}" aria-label="${fmt(t)} ${label}">
     <time>${fmt(t)}</time>${content}<span class="fill"></span>${I('next')}</button>
@@ -318,7 +321,7 @@ function eventHeader() {
   const {filter,focus,opponent} = state;
   currentEvents = Review.filterEvents(data, {filter,focus,opponent});
   const summary = opponent >= 0 ? `<button data-a="unpair" class="group sub gold">对 ${heroName(opponent)} ${I('close')}</button>`
-    : `<span class="sub muted">共 ${currentEvents.length} 条 · 点事件回看</span>`;
+    : `<span class="sub muted">共 ${currentEvents.length} 条${filter==='gear'?'':' · 点事件回看'}</span>`;
   return `<div class="evtHead"><div class="sectionhead">
     <button class="group" data-a="pick:event">${focus < 0 ? I('filter')+'全部英雄' : person(focus)} ${I('down')}</button>${summary}</div>
     <div class="chipbar">${filters.map(([k,n]) => `<button class="chip ${filter===k?'on':''}" aria-pressed="${filter===k}" data-a="filter:${k}">${n}</button>`).join('')}</div>
@@ -367,7 +370,7 @@ function render(tab = state.tab, scroll = 0, saved=null) {
     ${head}<div class="reportBody scroll">${body}</div><footer class="btm">${actions}</footer>`;
   if(items)equipment.bind($('#chartDetail'),saved?.equipment);
   if(model)bindChart(model);
-  if(saved&&tab===1&&state.board===4&&valid(saved.skillX)&&$('.skillRoute'))$('.skillRoute').scrollLeft=saved.skillX;
+  if(tab===1&&state.board===4)profiles.bindSkills($('.reportBody'),saved?.skillPosition);
   $('.reportBody').scrollTop = scroll;
 }
 
@@ -382,7 +385,7 @@ function play(options,profile=null) {
   try {
     const scroll = $('.reportBody').scrollTop;
     sessionStorage.setItem(stateKey, JSON.stringify({...state, scroll, selectedEvent, profile, detail:breakdown.snapshot(),
-      skillX:$('.skillRoute')?.scrollLeft, equipment:equipment?.snapshot()}));
+      skillPosition:profiles.skillPosition(), equipment:equipment?.snapshot()}));
   } catch { /* Playback works without session storage. */ }
   Review.play(data, {...options, from:'report'});
 }
@@ -434,7 +437,9 @@ document.addEventListener('click', event => {
     case 'eq': return equipment.change(p);
     case 'gearPoint': return equipment.open(n,Number(slot));
     case 'tree': return profiles.jumpTree(n);
-    case 'learn': case 'watchItem': return play({h:n,t:Number(slot)});
+    case 'learn': return profiles.learn(n,Number(slot));
+    case 'skillGroup': return profiles.skillGroup(n,Number(slot));
+    case 'watchSkill': case 'watchItem': return play({h:n,t:Number(slot)});
     case 'player': return profiles.openPlayer(n);
     case 'profile': return profiles.openPlayer(n,Number(slot));
     case 'historyMode': return profiles.openPlayer(n,1,Number(slot));

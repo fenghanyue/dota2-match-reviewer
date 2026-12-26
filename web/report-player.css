@@ -34,37 +34,43 @@
 .versus>:first-child{text-align:left}
 .versus.muted{min-height:33px}
 .versus .ic,.buildStep .ic{width:15px;height:15px;color:var(--dim)}
-.buildStep{width:100%;min-height:49px;text-align:left;gap:10px;border-bottom:1px solid var(--border)}
+.buildStep{width:100%;min-height:52px;text-align:left;gap:6px;border-bottom:1px solid var(--border)}
+.buildStep>details,.buildStep>.group{flex:1;min-width:0}
+.buildStep summary{list-style:none;cursor:pointer;min-height:48px}
+.buildStep summary::-webkit-details-marker{display:none}
+.buildStep details[open] summary>.ic{transform:rotate(180deg)}
+.buildStep>.eqJump{padding:0 8px;flex:none}
+.buildStep .group{gap:6px}
+.buildStep small,.buildStep time{flex:none}
+.buildStep small{font-size:11px}
+.buildStep .group>.ic{width:12px}
+.buildStep .otherTalent{margin:0 0 8px 49px}
 .buildStep time{width:43px;font-size:13px;color:var(--gold)}
 .buildStep .replay-art,.talent{width:35px;height:29px;border-radius:4px}
 .talent{background:#fdbe741b;color:var(--gold);display:grid;place-items:center;font-size:12px;flex:none}
 .talent.attr{color:#ffdd55;font-size:21px;line-height:1;font-weight:bold;background:#ffdf5915}
 .routeHint{font-size:12px;line-height:1.55;color:#b4c2d4;margin:9px 0}
-.skillRoute{--portrait:51px;--step:42px;--icon:30px;--row:47px;overflow-x:auto;overscroll-behavior-inline:contain;
-  scroll-snap-type:x mandatory;scroll-padding-left:var(--portrait);
-  border:1px solid var(--border);border-radius:9px;background:#151e29;container-type:inline-size}
-.routeGrid{min-width:100%;width:max-content}
-@container (min-width:290px){.routeGrid{--step:calc((100cqi - var(--portrait))/6)}}
-@container (min-width:330px){.routeGrid{--step:calc((100cqi - var(--portrait))/7)}}
-@container (min-width:380px){.routeGrid{--step:clamp(41px,calc((100cqi - var(--portrait))/8),46px)}}
-@media(max-height:860px){.skillRoute{--row:42px;--icon:26px}.routeHint{margin:5px 0}}
-.routeOrder,.routeRow{display:flex;align-items:stretch;text-align:center}
-.routeOrder{font-size:12px;line-height:26px;background:#202b39;color:var(--dim)}
-.routeOrder span,.routePoint{width:var(--step)}
-.routeOrder span{scroll-snap-align:start}
-.routeHero,.routeOrder b{width:var(--portrait);position:sticky;left:0;z-index:1;background:#202b39;box-shadow:2px 0 5px #0003}
-.routeHero{border-left:3px solid var(--team)}
-.routeHero .face{width:36px;height:32px}
-.routeRow{border-top:1px solid var(--border)}
-.routeRow.side0+.side1{border-top:4px solid var(--base)}
-.routeRow>small{margin:auto 12px}
-.routePoint{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;height:var(--row)}
-.routePoint time{font-size:11px;line-height:1;color:#b6c3d5}
-.routePoint .replay-art,.routePoint .talent,.routeIcon{position:relative;width:var(--icon);height:var(--icon);border-radius:4px}
-.routeIcon b{position:absolute;inset:auto 0 0 auto;padding:1px 3px;font:700 11px/1.1 Arial;color:white;
-  border-radius:4px 0;background:#0a1019e6}
-.routePoint .talent{font-size:11px;font-weight:650}
-.routePoint .attr{font-size:21px}
+.skillRoute.equipment{--rh:clamp(48px,calc(10vh - 38px),54px);--size:clamp(22px,calc(var(--rh)/2 - 2px),24px)}
+.skillRoute .eqLine:before{opacity:.35}
+.routePoint{position:absolute;display:grid;place-items:center;text-align:center;height:calc((var(--rh) - 2px)/2);width:30px;margin-left:-15px;top:50%;transform:translateY(-50%)}
+.routePoint.lane1{top:25%}
+.routePoint.lane2{top:75%}
+.routePoint .replay-art,.routePoint .talent,.routeIcon{position:relative;width:var(--size);height:var(--size);border-radius:4px}
+.routeIcon b{position:absolute;inset:auto 0 0 auto;padding:1px 3px;font:700 10px/1.1 Arial;color:white;border-radius:4px 0;background:#0a1019e6}
+.routePoint>.talent{width:29px;font-size:11px;font-weight:650;background:#42362c;box-shadow:inset 0 0 0 1px #d2aa6c80}
+.routePoint .attr{font-size:19px}
+.routePoint.stacked:before{content:'';position:absolute;top:0;right:0;width:21px;height:20px;background:#253340;border-radius:4px;box-shadow:0 0 0 1px #e3b672}
+.routePoint.stacked>*{transform:translate(-2px,1px) scale(.86)}
+.learnDetail .group{gap:12px}
+.learnDetail .group b{display:block;font-size:16px;line-height:1.5;margin-top:4px}
+.learnDetail .group small{color:var(--gold);font-size:12px}
+.learnDetail .replay-art,.learnDetail .talent{width:38px;height:38px}
+.otherTalent{color:#b2bfd1;line-height:1.6;margin-top:10px;font-size:13px}
+.otherTalent small{margin-left:4px}
+@media(max-width:360px){
+ .buildStep .group{gap:4px}
+ .buildStep>.eqJump{padding:0 6px}
+}
 .treePicker{display:flex;gap:3px;position:sticky;top:0;z-index:1;background:var(--base);padding-bottom:6px}
 .treePicker button{flex:1;min-width:0;min-height:42px}
 .treePicker .face{width:100%;height:clamp(30px,8.9vw,40px);border-bottom:2px solid var(--team)}
@@ -87,7 +93,7 @@
 .talentPick time,.treeExtra time{font-size:11px;white-space:nowrap}
 .talentPick .ic{width:10px;height:10px;margin-right:3px}
 .treeExtra{width:100%;min-height:44px;border-top:1px solid var(--border);color:var(--gold);font-size:13px;overflow-wrap:anywhere;gap:8px}
-.buildStep .fill{font-size:13px;overflow-wrap:anywhere}
+.buildStep .fill{font-size:clamp(12px,3.4vw,13px);overflow-wrap:anywhere}
 .starting{min-height:40px;gap:5px}
 .starting small{margin-right:12px}
 @media(max-width:380px){

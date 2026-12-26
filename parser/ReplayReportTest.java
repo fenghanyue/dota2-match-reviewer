@@ -1,6 +1,7 @@
 package io.github.fenghanyue.dotareplay;
 
 import java.util.HashMap;
+import java.util.Arrays;
 import java.util.Map;
 import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
@@ -26,6 +27,21 @@ public final class ReplayReportTest {
     ReplayExport.recordPermanent(active, "modifier_legion_commander_duel_damage_boost", 48);
     assert active.equals(Map.of("ultimate_scepter_2",1, "moon_shard",1, "aghanims_shard",1,
         "flesh_heap",7, "int_stolen",19, "duel_damage",48));
+
+    // Ordinary heroes have ID 0 even with active upgrades. An Alchemist
+    // gift/consumed Scepter can be active with no item in the main slots.
+    assert Arrays.equals(ReplayExport.upgrades("axe",active,false,0,0), new String[]{"active","active"});
+    assert Arrays.equals(ReplayExport.upgrades("axe",Map.of(),true,0,0), new String[]{"active","none"});
+    assert Arrays.equals(ReplayExport.upgrades("axe",Map.of(),false,1,2), new String[]{"none","none"});
+    // Invoker's two independent choices, pending activation and sold Scepter.
+    String[] orbs={"none","quas","wex","exort"};
+    for(int s=0;s<orbs.length;s++)for(int m=0;m<orbs.length;m++)
+      assert Arrays.equals(ReplayExport.upgrades("invoker",active,false,s,m), new String[]{orbs[s],orbs[m]});
+    assert Arrays.equals(ReplayExport.upgrades("invoker",Map.of("aghanims_shard",1),false,3,2),
+        new String[]{"none","wex"});
+    assert Arrays.equals(ReplayExport.upgrades("invoker",Map.of(),true,1,0), new String[]{"quas","none"});
+    assert Arrays.equals(ReplayExport.upgrades("invoker",active,false,null,77), new String[]{"active","active"});
+    System.out.println("OK equipped and consumed Scepters, independent Invoker elements and inactive upgrades");
 
     assert ReplayExport.playerName("\u2067\u202e\n ") == null;
     assert "a".repeat(127).equals(ReplayExport.playerName("a".repeat(127) + "🙂"));

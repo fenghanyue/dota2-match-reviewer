@@ -150,8 +150,9 @@ const Breakdown = (() => {
         (page+1<pages ? btn('下一页','bd:skill:'+i+':'+(page+1),'next') : '<span></span>')+'</div>';
       const rows = hits.slice(page*size,(page+1)*size).map(h => {
         const other = state.mode ? h.from : h.to;
-        return '<button class="bdTime" '+(h.t<0?'disabled':'data-a="bd:seek:'+h.t+'"')+'><time>'+clock(h.t)+'</time>'+
-          face(other)+name(other)+'<b class="num">'+num(h.amount)+'</b>'+(h.t<0?'<small>赛前</small>':I('play'))+'</button>';
+        return '<div class="bdTime"><time>'+clock(h.t)+'</time>'+
+          face(other)+name(other)+'<b class="num">'+num(h.amount)+'</b>'+
+          (h.t<0?'<small>赛前</small>':btn('看这波','bd:seek:'+h.t,'','eqJump'))+'</div>';
       }).join('');
       show(cause(hits[0]).title+' · '+num(amount),tip(heroName(state.hero)+(state.mode?'受到':'造成')+
         '的伤害 · '+dates(state.period)+' · '+num(hits.length)+' 条')+nav+rows);
@@ -217,10 +218,10 @@ const Breakdown = (() => {
           measure(icon,actor(hits[0]),amount,sum,I('down'))+'</summary>'+skills+'</details>';
       }).join('');
       const timeline = rows.concat(controls(victim,inside)).sort(byTime).map(h =>
-        '<button class="bdTime" data-a="bd:moment:'+h.t+'"><time>'+clock(h.t)+'</time>'+
+        '<div class="bdTime"><time>'+clock(h.t)+'</time>'+
         (validSlot(h.from)?face(h.from):I('target'))+'<span class="bdName"><small>'+actor(h)+'</small>'+
         (h.control || cause(source(h)).title)+'</span>'+(h.control?'<small class="gold">状态</small>':'<b class="num">'+num(h.amount)+'</b>')+
-        I('play')+'</button>'
+        btn('看这波','bd:moment:'+h.t,'','eqJump')+'</div>'
       ).join('');
       const span = clock(previous?.[1]??start)+' – '+clock(end);
       const action = btn('从 '+fmt(start)+' 回看','bd:replay','play','primary');
@@ -229,7 +230,7 @@ const Breakdown = (() => {
         heading('承受伤害 · '+(rows.length?num(sum):'—'),'<small>点开看来源</small>')+
         (sources ? '<div class="panel bdPanel">'+sources+'</div>' : tip('这段录像缺少伤害记录。'))+
         (previous?tip('只统计上次阵亡或破盾之后的记录。'):'')+
-        (timeline ? heading('伤害、控制与减益','<small>点记录回看</small>')+timeline:'')+
+        (timeline ? heading('伤害、控制与减益','')+timeline:'')+
         tip('按录像记录汇总，包含非英雄伤害。控制与减益按施加时刻列出。'));
     }
 

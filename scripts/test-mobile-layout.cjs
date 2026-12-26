@@ -122,46 +122,42 @@ async function checkLayout() {
   const pinned=visible('.eqHero').left;
   rail.scrollLeft=rail.scrollWidth;
   check(Math.abs(visible('.eqHero').left-pinned)<1,'timeline heroes moved');
-  find('[data-a="eq:fit"]').click();
-  check(rail.scrollWidth<=rail.clientWidth+1,'full match does not fit');
-  // Deliver both moves to the icon originally touched, as Android does.
-  // Step through one animation frame and release before the next one.
-  const point=find('.eqPoint'),win=frame.contentWindow;
-  const touch=(type,distance)=>{
-    const event=new win.Event(type,{bubbles:true,cancelable:true});
-    event.touches=distance?[180-distance,180+distance].map(clientX=>({clientX,clientY:400})):[];
-    point.dispatchEvent(event);
-  };
-  const nextFrame=win.requestAnimationFrame;
-  let pending;
-  try{
-    win.requestAnimationFrame=f=>{pending=f;return 0};
-    touch('touchstart',25);
-    touch('touchmove',50);
-    pending();
-    const firstWidth=rail.scrollWidth;
-    check(point.isConnected&&firstWidth>rail.clientWidth,'pinch lost the original touch target');
-    touch('touchmove',80);
-    touch('touchend',0);
-    check(rail.scrollWidth>firstWidth,'pinch dropped the final movement');
-  }finally{win.requestAnimationFrame=nextFrame}
-  find('[data-a="eq:fit"]').click();
-  find('.eqPoint').click(); visible('.eqJump');
+  check(!find('[data-a="eq:fit"],[data-a="eq:in"],[data-a="eq:out"]'),'zoom controls still visible');
+  const width=rail.scrollWidth;
+  const labels=()=>Array.from(find('.eqAxis').querySelectorAll('span')).slice(0,5).map(e=>e.textContent).join(' ');
+  check(labels()==='0′ 3′ 6′ 9′ 12′','equipment clock ticks');
+  rail.scrollLeft=0;
+  const pile=find('.eqPoint.stacked');
+  check(pile.querySelectorAll('.replay-art').length===2&&!pile.querySelector('b'),'stack artwork');
+  pile.click();
+  check(find('.eqJump').textContent.includes('看这波')&&find('.eqDetail+.eqDetail'),'equipment tap should open records');
   find('[data-a="close"]').click();
-  find('[data-a="eq:in"]').click();
-  check(rail.scrollWidth>rail.clientWidth,'item zoom failed');
+  find('[data-a="eq:all"]').click();
+  check(rail.scrollWidth===width,'toggling consumables shifted the clock');
   find('[data-a="tab:1"]').click();
   controls('[data-a^="board:"]');
+  find('[data-a="board:0"]').click();
+  const gear=find('.gear');
+  check(gear.querySelectorAll('.gearBag .replay-art').length===3,'missing backpack slots');
+  check(gear.querySelectorAll('.aghLight').length===2&&!gear.textContent.includes('正反补'),'missing upgrades');
+  check(gear.scrollWidth<=gear.clientWidth+1,'inventory overflow');
   find('[data-a="board:4"]').click();
   visible('.routePoint');
-  const route=find('.skillRoute'),x=visible('.routeHero').left;
+  const route=find('.skillRoute .eqRail'),x=visible('.eqHero').left;
+  check(route.scrollWidth===width&&labels()==='0′ 3′ 6′ 9′ 12′','skill clock differs from equipment');
   route.scrollLeft=route.scrollWidth;
-  check(Math.abs(visible('.routeHero').left-x)<1,'skill portraits moved');
+  check(Math.abs(visible('.eqHero').left-x)<1,'skill portraits moved');
+  find('.routePoint>.talent:not(.attr)').click();
+  check(find('#sheet .otherTalent')&&find('#sheet .eqJump'),'missing selected or alternate talent');
+  find('[data-a="close"]').click();
   find('[data-a="board:5"]').click();
   visible('.talentTree');
   check(frame.contentDocument.querySelectorAll('.talentTree').length===10,'missing talent trees');
   find('[data-a="tree:5"]').click();
   visible('#talents-5 .treeHead');
+  find('#talents-5 .talentPick.later').click();
+  check(find('#sheet .learnDetail').textContent.includes('后补'),'later talent details missing');
+  find('[data-a="close"]').click();
   check(find('.reportBody').scrollWidth<=find('.reportBody').clientWidth+1,'board overflow');
   for (const id of [1,2,3]){
     find('[data-a="board:'+id+'"]').click();
