@@ -741,7 +741,7 @@ function bindControls(){
  document.addEventListener?.('visibilitychange',()=>{if(document.hidden){stop();persistResume(true)}});
 }
 function loadMap(){
- const selectedMap=Replay.replayMap(data,source!=='import');
+ const selectedMap=Replay.replayMap(data,source==='data');
  const image=$('.map-bg');
  const schematic=reason=>{
   image.hidden=true;$('.map').classList.add('unmapped');setText('#mapNote',reason+' · 坐标示意');
@@ -765,7 +765,9 @@ function loadMap(){
     $('#dire').innerHTML=review.teamIcon(1);
    }
   }
-  data=await Replay.get();frames=data.frames;events=data.events??[];
+  data=await Replay.get();
+  if(!data)return;
+  frames=data.frames;events=data.events??[];
   if(!data.heroNames.length)throw new Error('这场录像没有可显示的英雄');
   packState();
   const state=review?.start(data);

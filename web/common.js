@@ -91,8 +91,9 @@ function setAccounts(values){
  if(list.some(s=>!account(s)))throw Error('请输入有效的 17 位 Steam ID 或数字好友 ID');
  write(settingsKey,list);
 }
-const builtIn=d=>Replay.source!=='import'&&(Array.isArray(d.frames)||d.builtin===true);
-const idOf=d=>('review.'+(builtIn(d)?'sample.':'import.')+d.id+'.');
+// Keep the existing import keys. A user's own copy may have the same match
+// ID as the removed demo, whose local history used a separate namespace.
+const idOf=d=>(Replay.source==='data'&&Array.isArray(d.frames)?'review.data.':'review.import.')+d.id+'.';
 const slot=(d,h)=>Number.isInteger(h)&&h>=0&&h<d.heroNames.length;
 const keyAt=(d,h)=>slot(d,h)?Replay.key(d.heroNames[h]):'';
 function resolve(d,h,key){
@@ -139,7 +140,7 @@ function state(d,o){
 }
 function save(d,o){
  const p=state(d,o);
- if(!builtIn(d))globalThis.DotaAndroid?.saveReplayPosition?.(String(d.id),p.t);
+ globalThis.DotaAndroid?.saveReplayPosition?.(String(d.id),p.t);
  write(idOf(d)+'position',{...p,hero:keyAt(d,p.h),focusHero:keyAt(d,p.focus),opponentHero:keyAt(d,p.opponent),updatedAt:Date.now()});
 }
 function progress(d){
@@ -147,7 +148,7 @@ function progress(d){
  if(p&&finite(p.t))return {...state(d,p),updatedAt:p.updatedAt||0};
  // Earlier versions kept only seconds in the Android library.
  let card=d;
- if(!builtIn(d)&&d.resume==null){
+ if(d.resume==null&&globalThis.DotaAndroid?.replayLibrary){
   try{card=JSON.parse(globalThis.DotaAndroid.replayLibrary()).matches.find(m=>String(d.id)===m.id)}catch{}
  }
  return card?.resume>0?{...state(d,{t:card.resume}),updatedAt:0}:null;
@@ -169,7 +170,7 @@ function forget(d){
 }
 function play(d,o={}){
  const p=state(d,o);
- const url=Array.isArray(d.frames)?Replay.url(p.t):builtIn(d)?'replay.html?t='+p.t:Replay.libraryReplayUrl(String(d.id),p.t);
+ const url=Array.isArray(d.frames)?Replay.url(p.t):Replay.libraryReplayUrl(String(d.id),p.t);
  const q=new URLSearchParams();
  for(const k of ['h','v','from','tick','eventId','filter','focus','opponent','windowAt'])if(p[k]!=null)q.set(k,p[k]);
  location.href=url+'&'+q;

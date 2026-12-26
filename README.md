@@ -4,7 +4,9 @@
 
 ## 录像库与复盘
 
-打开应用先进入录像库。点「添加录像」下载或导入比赛，点卡片看战报，点「继续」恢复该局的时间、选中英雄和阵营视角。按英雄名、常用别名、比赛 ID 或战队标签查找。列表上方可直接切换「全部」「我的比赛」「赛事录像」，右侧可调整排序。
+首次打开或删除最后一场录像后，首页显示「添加你的第一场录像」。Android 14 及以上可在 Dota 2 个人资料的近期战绩里打开比赛详情，找到比赛 ID，输入后下载并自动解析。已有录像文件也可以直接导入。Android 8–13 请优先导入电脑解析好的复盘 JSON，下载的原始录像可保存到手机，再用电脑解析。
+
+导入成功后直接进入赛后战报。下次打开应用会看到[本地录像库](docs/replay-library.md)。点「添加录像」继续添加比赛，点卡片看战报，点「继续」恢复该局的时间、选中英雄和阵营视角。按英雄名、常用别名、比赛 ID 或战队标签查找。列表上方可直接切换「全部」「我的比赛」「赛事录像」，右侧可调整排序。
 
 在「设置」里输入 Steam ID 或 Dota 2 好友 ID，多个账号用逗号分隔。本机只在唯一匹配时标出自己的英雄。点卡片「… → 我玩的英雄」可为旧录像手动指定，清除标记后恢复按账号识别。重新解析原始文件可补齐缺失的账号、战队标签和赛事编号。切换复盘视角不会改动身份。
 
@@ -12,19 +14,22 @@
 
 ## 基础功能
 
-- 内置示例局 9165034472，附带原始压缩录像，可通过系统文件选择器导出。录像、战报和贴图全部在安装包内。
+- 地图和图标随应用离线安装。已导入的录像和战报保存在本机，断网后仍可复盘。
 - 战报可对比团队净资产、经验以及多名英雄的净资产与等级走势。计分板按装备、经济、战斗、辅助分类，可按指标在队内排序。
 - 复盘支持时间轴、已导出状态逐帧、倍速、塔状态和阵营视角。视野之外显示最后可见时的装备、等级和时间。
 - 增益／减益用图标展示；点开看状态与实际施加者。能确认技能才显示来源技能；能确认结束才给精确倒计时。
 - 这是 2D 数据复盘。阵营模式按录像的单位可见性过滤，不计算地图迷雾覆盖或单个玩家的镜头。
-- Android 8.0+；Android 8–13 支持下载/导出和导入复盘 JSON。Android 14+ 可离线打开本地原始录像（DEM、bzip2 或 Zstandard 压缩文件），也能导入桌面解析器导出的复盘 JSON。联网后可按比赛 ID 或官方录像直链下载原始录像，完成后自动解析；也能选择只保存原始文件。手机端原始录像解析目前验证了 Source 2 地图构建 dota_v7053 和 dota_v7054，其他构建会提示暂不支持。
+- 支持按比赛 ID 或官方录像直链下载原始录像，也可导入[桌面解析器](parser/README.md)导出的复盘 JSON。Android 14 及以上支持本机解析 DEM、bzip2 或 Zstandard 压缩录像，目前验证了 Source 2 地图构建 `dota_v7053` 和 `dota_v7054`。下载或导入的原始录像及解压后的文件均限 512 MiB，复盘 JSON 限 64 MiB。
 
 ## 构建
 
-1. 准备自己的原始录像文件，运行 [parser/export-replay.sh](parser/README.md) 生成 `data/replay.json`。首版打包脚本预置示例文件名；复制压缩包时保留原始字节。示例局的额外结算字段可用 `samples/9165034472-summary.json`，只适用于该局。
-2. 先安装 `Pillow==11.3.0`，再运行 `python3 scripts/fetch-assets.py` 准备离线图标与 7.42 地图。生成的游戏图片不纳入源码；运行时不访问图片 CDN。详见[离线图标目录](docs/offline-icon-catalog.md)。其他版本未知时显示坐标示意图。
-3. 按 [安卓构建说明](android/README.md) 设置 Android SDK Platform 35、Build Tools 35 和独立签名，再执行 `android/build-apk.sh web data 原始录像路径 dist/Dota2-Replay.apk`。
-4. `python3 parser/verify-sample.py data/replay.json` 检查内置样例，`node scripts/test-review.cjs data/replay.json` 核对事件与计分板。运行 `node scripts/test-library-ui.cjs`、`node scripts/test-report.cjs`、`node scripts/test-breakdown.cjs data/replay.json`、`node scripts/test-replay-controls.cjs data/replay.json` 检查各页交互。准备图标和 Chrome 后可用 `node scripts/test-mobile-layout.cjs data/replay.json` 检查竖屏布局。
+1. 运行 `python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip` 准备离线图标与 7.42 地图。详见[离线图标目录](docs/offline-icon-catalog.md)。
+2. 按[安卓构建说明](android/README.md)设置 Android SDK Platform 35、Build Tools 35 和签名，再执行 `bash android/build-apk.sh web dist/Dota2-Replay.apk`。构建无需提供比赛录像。
+3. 运行 `python3 scripts/verify-assets.py --apk dist/Dota2-Replay.apk` 校验安装包内的网页和离线资源，检查是否混入录像数据。
+
+## 回归测试
+
+样例局 `9165034472` 仅供测试。用[桌面解析器](parser/README.md)生成 `data/replay.json` 后，运行 `python3 parser/verify-sample.py data/replay.json` 和 `node scripts/test-review.cjs data/replay.json` 核对数据、事件与计分板。运行 `node scripts/test-library-ui.cjs`、`node scripts/test-report.cjs`、`node scripts/test-breakdown.cjs data/replay.json`、`node scripts/test-replay-controls.cjs data/replay.json` 检查各页交互。准备图标和 Chrome 后可用 `node scripts/test-mobile-layout.cjs data/replay.json` 检查竖屏布局。
 
 原始录像、派生全量数据和签名密钥都不放进 Git。签名密钥需要沿用，才能覆盖更新。
 
@@ -38,6 +43,11 @@
 
 推送到 `main` 后 Actions 验证示例、打包并签名。仅当 `android/AndroidManifest.xml` 的版本名和版本代码均高于上次发布，而且标签尚不存在时才发布；手动运行默认只构建。详见 [CI 说明](android/ci/README.md)。
 
+
+### v0.6.2
+
+- 移除安装包中的示例录像、示例战报和对应导出入口。覆盖安装保留自己导入的比赛、进度和收藏。
+- 录像库为空时显示「添加你的第一场录像」，根据系统版本推荐下载或导入方式。导入成功后直接进入该局战报。
 
 ### v0.6.1
 

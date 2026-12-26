@@ -136,6 +136,22 @@ public final class ReplayLibraryTest {
             pending.delete();new File(dir,"replay-library").delete();dir.delete();preferences.clear();
         }
     }
+    private static void directoryRetry()throws Exception{
+        File dir=Files.createTempDirectory("library-retry").toFile(),folder=new File(dir,"replay-library");
+        try{
+            check(folder.createNewFile(),"obstruct library directory");
+            ReplayLibrary lib=new ReplayLibrary(dir,prefs());
+            lib.warm();
+            JSONObject failure=decoded(lib);
+            check(failure.has("error")&&!failure.has("matches"),"unavailable directory is not an empty library");
+            check(folder.delete(),"remove obstruction");
+            JSONObject empty=decoded(lib);
+            check(!empty.has("error")&&empty.getJSONArray("matches").length()==0&&empty.getLong("totalBytes")==0,
+                "retry on the same instance opens an empty library");
+        }finally{
+            folder.delete();dir.delete();preferences.clear();
+        }
+    }
     private static void realFixtures(String[] paths)throws Exception{
         File dir=Files.createTempDirectory("library14-real").toFile();
         try{
@@ -170,6 +186,7 @@ public final class ReplayLibraryTest {
         }
     }
     public static void main(String[] args)throws Exception{
+        directoryRetry();
         if(args.length>0)realFixtures(args);
         playerMetadata();
         File dir=Files.createTempDirectory("library14").toFile(), stage=new File(dir,"incoming");

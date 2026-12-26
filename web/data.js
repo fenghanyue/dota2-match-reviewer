@@ -1,9 +1,11 @@
 const routeParams=new URLSearchParams(location.search);
-const pathSource=routeParams.get('source')==='import'?'import':'data';
+// Desktop previews can serve a fixture under /data. Android has only the
+// user's library, even if WebView restores an old link to the removed demo.
+const pathSource=routeParams.get('source')==='import'?'import':globalThis.DotaAndroid?'library':'data';
 const matchId=routeParams.get('matchId');
 const validMatchId=id=>typeof id==='string'&&/^[1-9][0-9]{0,18}$/.test(id);
 const importedQuery=id=>'source=import'+(id===null||id===undefined?'':'&matchId='+encodeURIComponent(id));
-const reportUrl=id=>id===null||id===undefined?'index.html':'index.html?'+importedQuery(id);
+const reportUrl=id=>validMatchId(id)?'index.html?'+importedQuery(id):'library.html';
 const libraryReplayUrl=(id,t)=>'replay.html?t='+encodeURIComponent(t)+'&'+importedQuery(id);
 
 const Replay=(()=>{
@@ -20,6 +22,10 @@ const Replay=(()=>{
   }).catch(()=>{ /* Older bundles and offline browsing can use packaged legacy paths. */ });
  }
  function get(){
+  if(pathSource==='library'){
+   location.replace('library.html');
+   return Promise.resolve(null);
+  }
   if(matchId!==null&&(pathSource!=='import'||!validMatchId(matchId)))return Promise.reject(Error('比赛 ID 无效'));
   const path=pathSource==='import'&&matchId!==null?'import/'+matchId:pathSource;
   return pending??=Promise.all([loadCatalog(),fetch('/'+path+'/replay.json').then(r=>{if(!r.ok)throw Error('录像数据读取失败（'+r.status+'）');return r.json()})]).then(([,replay])=>{
@@ -399,9 +405,9 @@ const Replay=(()=>{
  // established schematic coordinates if the replay build has no known map.
  const dota742=Object.freeze({image:'assets/map.jpg',label:'7.42 底图',
   project:(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100]});
- function replayMap(replay,bundled){
+ function replayMap(replay,preview){
   const build=replay?.mapBuild;
-  if(build==='dota_v7053'||build==='dota_v7054'||(bundled&&build==null))return dota742;
+  if(build==='dota_v7053'||build==='dota_v7054'||(preview&&build==null))return dota742;
   return null;
  }
  const schematicPosition=dota742.project;

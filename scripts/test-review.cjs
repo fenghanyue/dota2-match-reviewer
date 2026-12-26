@@ -39,18 +39,26 @@ function identityAndStorage() {
     assert.equal(review.account(invalid), null);
   }
   const match = {
-    id:'9165034472', duration:1200, builtin:false,
+    id:'9165034472', duration:1200,
     heroNames:['axe','invoker','windrunner'], teams:[2,2,3],
     steamIds:[steam(100000000), null, steam(100000001)]
   };
-  const sample = {...match, builtin:true};
+  // Upgrade with both a former demo and a real import of the same match.
+  const retired='review.sample.'+match.id+'.';
+  localStorage.setItem(retired+'self',JSON.stringify({h:1,key:'invoker'}));
+  localStorage.setItem(retired+'position',JSON.stringify({t:155,h:0,v:'rad'}));
+  localStorage.setItem(retired+'clips',JSON.stringify([{h:1,t:23,v:'all',title:'旧示例'}]));
   const old = {...match, id:'9165234123', steamIds:undefined};
   assert.equal(review.me(match), -1);
+  assert.equal(review.progress(match),null);
+  assert.equal(review.clips(match).length,0);
   review.setAccounts([steam(100000000), '100000001']);
   assert.equal(review.me(match), -1, 'two configured accounts in one match require selection');
   review.mark(match, 1);
   assert.equal(review.me(match), 1);
-  assert.equal(review.me(sample), -1, 'manual selection stays on the selected copy');
+  const imported=openView({search:'?source=import&matchId='+match.id});
+  const fullMatch={...match,frames:[[0,0,[]]]};
+  assert.equal(imported.me(fullMatch),1,'library selection reaches imported replay');
   review.mark(match, -1);
   review.setAccounts(['100000001']);
   assert.throws(() => review.setAccounts(['-1']));
@@ -64,10 +72,11 @@ function identityAndStorage() {
   assert.equal(review.start({...old,id:'42'}).v,'all','unidentified games use full-map view');
   const clip = {t:405, h:2, v:'dire', title:'高地进场'};
   review.save(match, {t:413,h:2,v:'dire',filter:'death',focus:2,opponent:0,windowAt:404});
-  review.save(sample, {t:155,h:0,v:'rad'});
-  assert.deepEqual(nativeWrites, [[match.id,413]], 'built-in playback never touches the imported native record');
+  assert.deepEqual(nativeWrites, [[match.id,413]]);
   assert.equal(review.toggleClip(match, clip), true);
-  assert.equal(review.clips(sample).length, 0);
+  assert.equal(imported.clips(fullMatch)[0].title,clip.title);
+  assert.equal(imported.progress(fullMatch).t,413);
+  assert.equal(JSON.parse(localStorage.getItem('review.import.'+match.id+'.position')).t,413);
 
   review = openView();
   assert.equal(review.me(match), 2);
@@ -80,7 +89,6 @@ function identityAndStorage() {
   assert.equal(position.focus, 2);
   assert.equal(position.windowAt, 404);
   assert.equal(position.opponent, 0);
-  assert.equal(review.progress(sample).t, 155);
   const reordered = {...match, heroNames:[...match.heroNames].reverse(), steamIds:[...match.steamIds].reverse()};
   assert.equal(review.progress(reordered).h, 0, 'follow the saved hero if slots are reordered');
   assert.equal(review.progress(reordered).focus, 0);
@@ -103,7 +111,7 @@ function identityAndStorage() {
   assert.equal(review.me(match), 2, 'deleting one replay keeps account preferences');
   assert.equal(review.clips(match).length, 0);
   assert.equal(review.progress(match)?.t ?? 0, 0);
-  assert.equal(review.progress(sample).t, 155, 'built-in and imported copies have independent history');
+  assert.equal(imported.progress(fullMatch),null);
   const route = {search:''};
   const selection = {t:393.9,h:0,v:'rad',from:'report',tick:19058,eventId:'19058:0',filter:'death',focus:0,opponent:2,windowAt:403.9};
   openView(route).play(match, selection);

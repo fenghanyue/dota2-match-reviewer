@@ -108,7 +108,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           apk="dist/Dota2-Replay-v$VERSION.apk"
           original="$RUNNER_TEMP/dota-sample/9165034472_787299860.dem.bz2"
-          bash android/build-apk.sh web data "$original" "$apk"
+          bash android/build-apk.sh web "$apk"
           "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/dota-apk-certificate.txt"
           grep -Fxq 'Number of signers: 1' "$RUNNER_TEMP/dota-apk-certificate.txt"
           grep -Fxq "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" "$RUNNER_TEMP/dota-apk-certificate.txt"
@@ -122,18 +122,6 @@ jobs:
           fi
           unzip -tq "$apk"
           python3 scripts/verify-assets.py --apk "$apk" --replay data/replay.json
-          cmp "$original" <(unzip -p "$apk" assets/raw/9165034472_787299860.dem.bz2)
-          python3 - "$apk" <<'PY'
-          import json, sys, zipfile
-          with open('data/replay.json', encoding='utf-8') as f:
-              expected = json.load(f)
-          del expected['steamIds']
-          with zipfile.ZipFile(sys.argv[1]) as apk:
-              assert json.loads(apk.read('assets/data/replay.json')) == expected
-              card = json.loads(apk.read('assets/data/sample-card.json'))
-              assert 'steamIds' not in card and 'frames' not in card
-              assert card['id'] == expected['id'] and card['kda'] == expected['kda']
-          PY
           (cd dist && sha256sum "Dota2-Replay-v$VERSION.apk" > SHA256SUMS)
           export APK="$apk" RAW_ORIGINAL="$original"
           python3 - <<'PY'
@@ -157,7 +145,7 @@ jobs:
               "apk_sha256":sha(os.environ["APK"]),
               "signer_certificate_sha256":os.environ["EXPECTED_CERT"],
               "baseline_commit":os.environ["BASELINE_COMMIT"],
-              "sample_replay_sha256":sha(os.environ["RAW_ORIGINAL"]),
+              "test_replay_sha256":sha(os.environ["RAW_ORIGINAL"]),
           }
           Path("dist/build-provenance.json").write_text(json.dumps(data,indent=2)+"\n")
           PY
@@ -237,4 +225,3 @@ jobs:
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,url \
             --jq 'if .isDraft then error("Release still draft") else .url end'
-

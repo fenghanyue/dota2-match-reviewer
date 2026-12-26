@@ -54,7 +54,13 @@ async function checkLayout() {
     }
   }
 
+  await ready('.welcome');
+  stack('.titleRow','.welcome','.imports');
+  for(const key of ['download','local','json']) controls('[data-a="'+key+'"]',44,44);
+  for(const id of ['controls','addEntry','storage','banner'])check(find('#'+id).hidden,id+' visible before import');
+  find('[data-a="local"]').click();
   await ready('.record .mainlink');
+  check(!find('.welcome'),'Onboarding still visible after import');
   stack('.titleRow','.resume','#controls','.record');
   controls('#tabs button');
   controls('#categories button');
@@ -129,7 +135,7 @@ async function checkLayout() {
   visible('#rangeToggle');
   visible('#play');
   visible('#events');
-  result.textContent = 'Library, report ×5 and replay at 360×800. Map '+Math.round(map.width)+'×'+Math.round(map.height)+
+  result.textContent = 'First import, library, report ×5 and replay at 360×800. Map '+Math.round(map.width)+'×'+Math.round(map.height)+
     ', toolbar bottom '+Math.round(visible('.toolbar').bottom)+'px.';
   result.id = 'passed';
 }
@@ -137,11 +143,20 @@ async function checkLayout() {
 function serve(replay) {
   const web = path.resolve(__dirname,'../web');
   const {id,heroNames,teams,kda,scores,winner,duration} = JSON.parse(fs.readFileSync(replay,'utf8'));
-  const card = JSON.stringify({id,heroNames,teams,kda,scores,winner,duration});
-  const files = new Map([
-    ['/data/replay.json',replay],
-    ['/data/summary.json',path.join(path.dirname(replay),'summary.json')]
-  ]);
+  const card = JSON.stringify({id,heroNames,teams,kda,scores,winner,duration}).replace(/</g,'\\u003c');
+  // Simulate returning to the library after the native picker imported this replay.
+  const bridge = `<script>
+    const matches=[];
+    window.DotaAndroid={
+      replayLibrary:()=>JSON.stringify({matches,totalBytes:0}),
+      canImportReplay:()=>true, canImportOriginalReplay:()=>true, downloadReplay(){},
+      importOriginalReplay(){
+        matches.push(${card});
+        window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      }
+    };
+  </script>`;
+  const files = new Map([['/import/'+id+'/replay.json',replay]]);
   for (const file of ['index.html','replay.html','art.css','common.css','report.css','replay.css',
     'library.html','library.css','landscape.webp','library.js',
     'data.js','common.js','report.js','report-player.js','report-player.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
@@ -150,7 +165,10 @@ function serve(replay) {
   return http.createServer((req,res) => {
     const url = req.url.split('?')[0];
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'");
-    if (url==='/data/sample-card.json') return res.writeHead(200,{'Content-Type':'application/json'}).end(card);
+    if (url==='/library.html') {
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end(fs.readFileSync(files.get(url),'utf8').replace('<script src="data.js">',s=>bridge+s));
+    }
     if (url==='/') {
       res.setHeader('Content-Type','text/html; charset=utf-8');
       return res.end(`<!doctype html><meta charset="utf-8">

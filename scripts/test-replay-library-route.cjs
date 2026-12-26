@@ -5,11 +5,11 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../web/data.js'), 'utf8');
 const id = '9165234123';
 
-function setup(search, bodyId=id, status=200) {
+function setup(search, bodyId=id, status=200, android=true) {
  const calls = [];
  const replay = {id:bodyId,frames:[[1,0,[]]],heroNames:[]};
  const ctx = vm.createContext({
-  URLSearchParams,location:{search},
+  URLSearchParams,location:{search,replace(url){this.href=url}},DotaAndroid:android?{}:undefined,
   fetch:async(url)=>{
    calls.push(url);
    return url.startsWith('/assets')||url.startsWith('assets')
@@ -18,7 +18,7 @@ function setup(search, bodyId=id, status=200) {
   },
  });
  vm.runInContext(source,ctx);
- return {R:vm.runInContext('Replay',ctx),calls};
+ return {R:vm.runInContext('Replay',ctx),calls,location:ctx.location};
 }
 
 (async()=>{
@@ -34,12 +34,19 @@ function setup(search, bodyId=id, status=200) {
  assert.equal(legacy.calls.at(-1),'/import/replay.json');
  assert.equal(legacy.R.backUrl,'index.html?source=import');
 
- const sample=setup('');
- await sample.R.get();
- assert.equal(sample.calls.at(-1),'/data/replay.json');
- assert.equal(sample.R.url(3),'replay.html?t=3');
+ for(const search of ['', '?t=13&h=2', '?tab=events', '?source=data', '?matchId='+id]){
+  const stale=setup(search);
+  assert.equal(await stale.R.get(),null);
+  assert.equal(stale.location.href,'library.html');
+  assert.deepEqual(stale.calls,[],'retired Android route must not fetch a replay');
+ }
+ assert.equal(selected.R.reportUrl(null),'library.html');
+ const preview=setup('',id,200,false);
+ await preview.R.get();
+ assert.equal(preview.calls.at(-1),'/data/replay.json');
+ assert.equal(preview.R.url(3),'replay.html?t=3');
 
- for(const search of ['?source=import&matchId=','?source=import&matchId=0','?source=import&matchId=0123','?source=import&matchId=12345678901234567890','?source=import&matchId=../','?matchId='+id]){
+ for(const search of ['?source=import&matchId=','?source=import&matchId=0','?source=import&matchId=0123','?source=import&matchId=12345678901234567890','?source=import&matchId=../']){
   const bad=setup(search);
   await assert.rejects(bad.R.get(),/比赛 ID 无效/);
   assert.equal(bad.calls.length,0);
@@ -53,5 +60,5 @@ function setup(search, bodyId=id, status=200) {
  const wrong=setup('?source=import&matchId='+id,'9165034472');
  await assert.rejects(wrong.R.get(),/与所选比赛不一致/);
 
- console.log('Replay library: exact route, legacy import, built-in, invalid ID, missing ID, and mismatched replay passed.');
+ console.log('Replay library: exact import, legacy import, retired routes, desktop preview, invalid and missing IDs passed.');
 })().catch(error=>{console.error(error);process.exitCode=1});

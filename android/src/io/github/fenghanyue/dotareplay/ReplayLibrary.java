@@ -274,10 +274,14 @@ final class ReplayLibrary {
     }
     synchronized void warm(){
         if(loaded)return;
-        if(!folder.isDirectory()&&!folder.mkdirs())return;
+        File[] files;
+        try{
+            if(!folder.isDirectory()&&!folder.mkdirs())return;
+            files=folder.listFiles();
+        }catch(SecurityException denied){return;}
+        if(files==null)return; // Retry on the next request instead of caching an empty library.
         loaded=true;
-        File[] files=folder.listFiles();
-        if(files!=null)for(File f:files){
+        for(File f:files){
             String name=f.getName();
             if(!name.endsWith(".json")||!f.isFile())continue;
             String id=name.substring(0,name.length()-5);
@@ -316,6 +320,7 @@ final class ReplayLibrary {
     }
     synchronized String describe(){
         warm();
+        if(!loaded)return "{\"error\":\"library_unavailable\"}";
         long bytes=0;JSONArray cards=new JSONArray();JSONObject root=new JSONObject();
         for(Entry e:ordered()){
             bytes+=e.card.optLong("bytes");

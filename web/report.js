@@ -358,16 +358,10 @@ function render(tab = state.tab, scroll = 0) {
 }
 
 function options() {
-  const android = globalThis.DotaAndroid;
-  let actions = row('list','查看全场事件','击杀、阵亡、推塔、破盾、买活与装备','resetEvents') +
-    row('info','战报数据说明','赛后统计与事件来源','statsInfo');
-  if (source !== 'import' && android?.exportOriginalReplay) actions += row('download','导出原始录像','','export');
-  actions += row('back','返回录像库','查看、导入或管理录像','home');
-  if (!android?.replayLibrary) {
-    if (source === 'import') actions += row('report','打开内置录像','','sample');
-    else if (android?.hasImportedReplay?.()) actions += row('report','打开上次导入','','imported');
-  }
-  show('比赛选项', `<p class="footnote">${source==='import'?'已导入':'内置录像'} · #${esc(data.id)}</p>` + actions);
+  const actions = row('list','查看全场事件','击杀、阵亡、推塔、破盾、买活与装备','resetEvents') +
+    row('info','战报数据说明','赛后统计与事件来源','statsInfo') +
+    row('back','返回录像库','查看、导入或管理录像','home');
+  show('比赛选项', `<p class="footnote">比赛 #${esc(data.id)}</p>` + actions);
 }
 
 function play(options,profile=null) {
@@ -413,12 +407,9 @@ document.addEventListener('click', event => {
     case 'retry': return location.reload();
     case 'manage': return options();
     case 'statsInfo': return show('战报数据说明',
-      `<p class="footnote">${meta.players ? '内置录像由对应比赛的结算数据补充。' : '数据来自本场录像。'}缺少的统计显示为 —。导入录像的治疗值来自录像结算字段，可能漏计治疗守卫等来源。GPM 和 XPM 分别指每分钟金币和经验。录像估算按累计值除以精确比赛分钟数向下取整。</p>
+      `<p class="footnote">${meta.players ? '已补充对应比赛的结算数据。' : '数据来自本场录像。'}缺少的统计显示为 —。导入录像的治疗值来自录像结算字段，可能漏计治疗守卫等来源。GPM 和 XPM 分别指每分钟金币和经验。录像估算按累计值除以精确比赛分钟数向下取整。</p>
       <p class="footnote">团队曲线显示天辉减夜魇的差值。个人曲线按所选时刻的数值降序排列，同级时按累计经验排序。</p>
       <p class="footnote">事件按录像日志整理。部分召唤物或其他单位的击杀无法确认归属，英雄筛选结果可能与赛后计分板不同。</p>`);
-    case 'export': return globalThis.DotaAndroid.exportOriginalReplay();
-    case 'sample': location.href = 'index.html'; return;
-    case 'imported': location.href = 'index.html?source=import'; return;
     case 'tab': return render(n);
     case 'board': state.board=n; state.metric=0; return render(1);
     case 'metric': state.metric=n; return render(1);
@@ -504,16 +495,17 @@ function refreshProgress() {
 
 async function init() {
   data = await Replay.get();
+  if (!data) return;
   if (!data.heroNames.length) throw Error('录像没有英雄数据');
   duration = valid(data.duration) ? data.duration : data.frames.at(-1)?.[1];
   if (!valid(duration) || duration < 0) throw Error('录像时长无效');
-  const extra = source === 'import' ? null : await fetch('/data/summary.json')
-    .then(r => r.ok ? r.json() : null).catch(() => null);
+  const extra = source === 'data' ? await fetch('/data/summary.json')
+    .then(r => r.ok ? r.json() : null).catch(() => null) : null;
   meta = extra?.matchId != null && String(extra.matchId) === String(data.id) ? extra : {};
   scores = meta.scores ?? data.scores ?? [];
   winner = meta.winner ?? data.winner;
   players = ReportPlayers.build(data,meta,duration);
-  const map = Replay.replayMap(data, source !== 'import');
+  const map = Replay.replayMap(data, source === 'data');
   if (map) page.style.setProperty('--map', 'url('+map.image+')');
   refreshProgress();
   stateKey = 'report:'+source+':'+data.id;

@@ -6,6 +6,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebBackForwardList;
+import android.webkit.WebHistoryItem;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -26,9 +28,8 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     static final String ORIGIN = "https://dota-replay.local";
-    static final String RAW_NAME = "9165034472_787299860.dem.bz2";
     static final long JSON_LIMIT = ReplaySource.MAX_REPLAY_JSON_BYTES;
-    private static final int IMPORT_REPLAY = 71, EXPORT_ORIGINAL = 72;
+    private static final int IMPORT_REPLAY = 71;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private WebView web;
     private ReplayDownload downloads;
@@ -61,7 +62,18 @@ public final class MainActivity extends Activity {
         downloads = new ReplayDownload(this,io,state,
             supportsRawImport() ? (raw,id) -> importer.start(null,raw,id) : null);
         setContentView(web);
-        if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/library.html");
+        WebBackForwardList history = state == null ? null : web.restoreState(state);
+        WebHistoryItem current = history == null ? null : history.getCurrentItem();
+        if (current == null || !restorable(current.getUrl())) web.loadUrl(ORIGIN + "/library.html");
+    }
+
+    // Older versions could restore the bundled report/player after an update.
+    // An imported copy of that same match still has source=import and is valid.
+    private static boolean restorable(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        return page(uri) && ("/library.html".equals(uri.getPath()) || "/".equals(uri.getPath())
+            || "import".equals(uri.getQueryParameter("source")));
     }
 
     private static boolean owns(Uri uri) {
@@ -135,9 +147,6 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> { if (!chooserOpen && !importer.busy() && !isFinishing() && !isDestroyed()) downloads.open(); });
         }
         @JavascriptInterface public boolean canImportReplay() { return true; } // Parsed JSON; not raw DEM.
-        @JavascriptInterface public boolean hasImportedReplay() {
-            return library.latest()!=null;
-        }
         @JavascriptInterface public String replayLibrary() { return library.describe(); }
         @JavascriptInterface public boolean deleteLibraryReplay(String id) { return library.delete(id); }
         @JavascriptInterface public void saveReplayPosition(String id,double seconds) { library.savePosition(id,seconds); }
@@ -159,10 +168,6 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void importReplay() {
             runOnUiThread(() -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json"), IMPORT_REPLAY));
-        }
-        @JavascriptInterface public void exportOriginalReplay() {
-            runOnUiThread(() -> pick(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, RAW_NAME), EXPORT_ORIGINAL));
         }
     }
 
@@ -190,8 +195,7 @@ public final class MainActivity extends Activity {
         if (request == IMPORT_REPLAY) {
             tell("正在检查离线复盘 JSON…");
             io.execute(() -> importJson(uri));
-        } else if (request == EXPORT_ORIGINAL) io.execute(() -> exportRaw(uri));
-        else if (request == ReplayImport.PICK_DEMO) importer.start(uri,null,requested);
+        } else if (request == ReplayImport.PICK_DEMO) importer.start(uri,null,requested);
     }
 
     void tell(String text) {
@@ -210,14 +214,6 @@ public final class MainActivity extends Activity {
             if (total > max) throw new IOException("file too large");
             out.write(buffer,0,n);
         }
-    }
-
-    private void exportRaw(Uri dest) {
-        try (InputStream in = getAssets().open("raw/" + RAW_NAME);
-             OutputStream out = getContentResolver().openOutputStream(dest, "w")) {
-            copy(in,out,128L * 1024 * 1024);
-        } catch (IOException | RuntimeException e) { tell("原始录像导出失败"); return; }
-        tell("已导出原始录像");
     }
 
     private void importJson(Uri input) {

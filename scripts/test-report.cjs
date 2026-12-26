@@ -21,7 +21,7 @@ function fixture() {
     ]};
 }
 
-async function setup(data, search, {sessionStorage=storage(), extra, resume, clip}={}) {
+async function setup(data, search, {sessionStorage=storage(), extra, resume, clip, android}={}) {
   const nodes = new Map(), clicks = [], calls = [];
   function node(selector) {
     if (!nodes.has(selector)) nodes.set(selector, {
@@ -37,13 +37,13 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
     });
     return nodes.get(selector);
   }
-  const location = {search};
+  const location = {search,replace(url){this.href=url}};
   const document = {
     querySelector:node,getElementById:id=>node('#'+id),
     addEventListener(type,fn) { if (type === 'click') clicks.push(fn); }
   };
   const ctx = vm.createContext({
-    document,window:{addEventListener(){}},location,URLSearchParams,sessionStorage,localStorage:storage(),
+    document,window:{addEventListener(){}},location,URLSearchParams,sessionStorage,localStorage:storage(),DotaAndroid:android,
     fetch:async url=>{
       calls.push(url);
       if (url.endsWith('catalog.json')) return {ok:false};
@@ -69,6 +69,14 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
 (async () => {
   const d = fixture(), query = '?source=import&matchId='+d.id;
   const sessionStorage = storage();
+  const stale=await setup(d,'',{android:{}});
+  assert.equal(stale.location.href,'library.html');
+  assert.deepEqual(stale.calls,[]);
+  const local=await setup(d,query,{android:{}});
+  local.click('manage');
+  assert.match(local.node('#sheet').innerHTML,/返回录像库/);
+  assert.doesNotMatch(local.node('#sheet').innerHTML,/内置|示例|导出原始录像/);
+  assert.deepEqual(local.calls,['assets/catalog.json','/import/'+d.id+'/replay.json']);
   const tagged = await setup({...d,teamTags:['Alpha','Beta & co.']},query);
   assert.match(tagged.html(),/Beta &amp; co[.]/);
   const r = await setup(d,query,{sessionStorage,clip:{title:'<img src=x>',h:2,t:41,v:'rad'},resume:{t:37,h:1,v:'dire'}});

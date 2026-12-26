@@ -25,7 +25,7 @@ const testData = {
   scoreEvents:[[0,0,0,0],[600,20,0,1],[630,21,1,1],[1500,50,1,2]]
 };
 
-async function load(data,search) {
+async function load(data,search,android) {
   const storage = new Map(), nodes = new Map(), errors = [];
   function node(key) {
     if (!nodes.has(key)) nodes.set(key, {
@@ -36,13 +36,13 @@ async function load(data,search) {
     return nodes.get(key);
   }
   const ctx = vm.createContext({
-    URLSearchParams,location:{search,replace(url){this.href=url}},console:{warn:console.warn,error:(...args)=>errors.push(args)},
+    URLSearchParams,location:{search,replace(url){this.href=url}},DotaAndroid:android,console:{warn:console.warn,error:(...args)=>errors.push(args)},
     setTimeout:()=>0,clearTimeout(){},
     document:{
       querySelector:node,querySelectorAll:()=>[],getElementById:id=>node('#'+id),addEventListener(){}
     },
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
-    fetch:async file=>({ok:file==='/data/replay.json',json:async()=>data})
+    fetch:async file=>({ok:file===(android?'/import/'+data.id+'/replay.json':'/data/replay.json'),json:async()=>data})
   });
   for(const source of sources)await source.runInContext(ctx);
   assert.deepEqual(errors,[]);
@@ -55,6 +55,9 @@ async function load(data,search) {
 }
 
 (async()=>{
+  const stale=await load(testData,'?t=10&h=1',{});
+  assert.equal(stale.read('location.href'),'library.html');
+  assert.equal(stale.read('data'),null,'stale replay never starts or writes progress');
   const {read,node,click}=await load(testData,'?t=10&h=0&v=rad&filter=death&focus=0&tick=600');
   assert.equal(read('Review.progress(data).t'),10,'position saved immediately on open');
   assert.match(node('#skip').innerHTML,/1\/2/);
@@ -154,13 +157,15 @@ async function load(data,search) {
   if(process.argv[2]){
     const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
     assert.equal(data.id,'9165034472');
-    const real=await load(data,'?t=1847.5&h=2&v=all&filter=death&focus=2&tick=62416');
+    const real=await load(data,'?source=import&matchId='+data.id+'&t=1847.5&h=2&v=all&filter=death&focus=2&tick=62416',{});
     assert.match(real.node('#skip').innerHTML,/6\/9/);
     assert.match(real.node('#jump').innerHTML,/重看阵亡.*30:49/);
     assert.equal(real.node('#rs').textContent,35);assert.equal(real.node('#ds').textContent,32);
     assert.match(real.node('#card').innerHTML,/1323 \/ 1840/);
     real.click('jump');assert.equal(real.read('seekTime'),1839.167);
     assert.equal(real.read('playlist.some(e=>e.aegis)'),false);
+    real.click('back');
+    assert.match(real.read('location.href'),/^index\.html\?source=import&matchId=9165034472&/);
     console.log('PASS #9165034472 Juggernaut 6/9 at 30:47.5, selected death 30:49.167');
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

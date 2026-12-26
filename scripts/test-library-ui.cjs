@@ -40,7 +40,7 @@ function documentMock() {
   return {...target(), getElementById:id => nodes.get(id)};
 }
 const basic = {
-  builtin:false, teams:[2,3], winner:2, scores:[25,15], bytes:1048576,
+  teams:[2,3], winner:2, scores:[25,15], bytes:1048576,
   duration:1800, resume:0, teamTags:[null,null], leagueId:null
 };
 const mine = {...basic, id:'9100000001', importedAt:400, heroNames:['juggernaut','axe'],
@@ -49,24 +49,24 @@ const pro = {...basic, id:'9100000002', importedAt:300, heroNames:['invoker','zu
   leagueId:125, teamTags:['Team.A','Team.B'], duration:3300};
 const watch = {...basic, id:'9100000003', importedAt:200, heroNames:['sniper','lich'], winner:3};
 const league = {...basic, id:'9100000004', importedAt:100, heroNames:['bex','tiny'], leagueId:128};
-const sample = {...watch, builtin:true, importedAt:0};
 
 async function test() {
   const document = documentMock(), el = document.getElementById;
-  const matches = [mine,pro,watch,league];
-  const deletions = [];
-  let canDelete = false;
+  const matches = [], imports = [], requests = [], deletions = [];
+  let canDelete = false, canParse = true, readFailure = false;
   const location = {search:''};
   const ctx = vm.createContext({
     ...target(), document, location, URLSearchParams, localStorage:storage(), sessionStorage:storage(),
     setTimeout:()=>1, clearTimeout(){},
     fetch:async url => {
-      const data = {'assets/catalog.json':catalog, 'data/sample-card.json':sample}[url];
-      assert.ok(data, 'unexpected library request: ' + url);
-      return {ok:true, json:async()=>data};
+      requests.push(url);
+      return {ok:true, json:async()=>catalog};
     },
     DotaAndroid:{
-      replayLibrary:()=>JSON.stringify({matches,totalBytes:matches.length*basic.bytes}),
+      replayLibrary:()=>JSON.stringify(readFailure?{error:'unavailable'}:{matches,totalBytes:matches.length*basic.bytes}),
+      canImportOriginalReplay:()=>canParse, canImportReplay:()=>true,
+      downloadReplay:()=>imports.push('download'), importOriginalReplay:()=>imports.push('local'),
+      importReplay:()=>imports.push('json'),
       deleteLibraryReplay(id) {
         deletions.push(id);
         const index = matches.findIndex(m => m.id === id);
@@ -81,6 +81,8 @@ async function test() {
   run('data');
   run('common');
   const review = vm.runInContext('Review',ctx);
+  ctx.localStorage.setItem('review.sample.'+watch.id+'.clips',JSON.stringify([{title:'旧内置片段',t:42,h:0,v:'all'}]));
+  ctx.sessionStorage.setItem('review.library',JSON.stringify({query:'Lich',tab:1,filter:2,y:420}));
   run('library');
   await new Promise(resolve => setImmediate(resolve));
   const content = id => el(id).innerHTML;
@@ -106,14 +108,43 @@ async function test() {
     assert.ok(content('sheet').includes(label), 'expected '+label);
     click('close');
   }
-  assert.deepEqual(ids(),[mine.id,pro.id,watch.id,league.id,'sample']);
+  const refresh = () => ctx.emit('pageshow',{persisted:true});
+  function guide() {
+    assert.match(records(),/添加你的第一场录像/);
+    for(const id of ['addEntry','banner','controls','storage'])assert.equal(el(id).hidden,true,id);
+    assert.equal(el('search').value,'');
+    assert.equal(el('lib').scrollTop,0);
+    assert.deepEqual(ids(),[]);
+  }
+  guide();
+  assert.deepEqual(requests,['assets/catalog.json']);
+  assert.match(records(),/primary wide" data-a="download"[\s\S]*近期战绩/);
+  for (const key of ['download','local','json'])click(key);
+  assert.deepEqual(imports,['download','local','json']);
+  assert.equal(ctx.reviewBack(),false);
+  canParse=false;
+  refresh();guide();
+  assert.match(records(),/primary wide" data-a="json"/);
+  assert.doesNotMatch(records(),/data-a="local"/);
+  assert.match(records(),/仅保存文件/);
+  canParse=true;
+  readFailure=true;
+  refresh();
+  assert.match(records(),/读取录像库失败/);
+  assert.doesNotMatch(records(),/第一场录像/);
+  readFailure=false;
+  matches.push(mine,pro,watch,league);
+  click('retry');
+  for (const id of ['addEntry','banner','controls','storage'])assert.equal(el(id).hidden,false,id);
+  assert.deepEqual(ids(),[mine.id,pro.id,watch.id,league.id]);
+  assert.equal(review.clips(watch).length,0);
+  assert.doesNotMatch(records(),/内置|第一场录像/);
+  click('add');click('local');
+  assert.equal(imports.length,4);
   assert.match(el('storage').textContent,/4 场.*4\.0 MB/);
   category(watch.id,'观战录像');
   category(pro.id,'职业比赛');
   category(league.id,'赛事录像');
-  click('menu:sample');
-  assert.doesNotMatch(content('sheet'),/data-a="delete:/);
-  click('close');
 
   assert.match(content('categories'),/全部[\s\S]*我的比赛[\s\S]*赛事录像/);
   click('filter:1');
@@ -121,6 +152,7 @@ async function test() {
   assert.match(records(),/设置 Steam ID/);
   click('filter:0');
   click('settings');
+  assert.doesNotMatch(content('sheet'),/导出内置|data-a="export"/);
   el('steam').value = 'abc';
   click('save');
   assert.equal(el('mask').hidden,false);
@@ -139,6 +171,7 @@ async function test() {
   assert.deepEqual(ids(),[pro.id]);
   search('不存在的战队');
   assert.match(records(),/没有找到/);
+  assert.doesNotMatch(records(),/第一场录像/);
   click('reset');
   assert.equal(el('banner').hidden,false);
   click('filter:1');
@@ -155,11 +188,10 @@ async function test() {
   assert.equal(ids()[0],pro.id);
   click('menu:'+watch.id); click('identify:'+watch.id); click('mark:'+watch.id+':1');
   assert.equal(review.me(watch),1);
-  assert.equal(review.me(sample),-1);
   category(watch.id,'我的比赛');
 
   review.save(watch,{t:270,h:1,v:'dire'});
-  review.toggleClip(sample,{t:120,h:0,v:'all',title:'示例片段'});
+  review.toggleClip(pro,{t:120,h:0,v:'all',title:'决赛片段'});
   review.toggleClip(watch,{t:225.5,h:1,v:'dire',title:'河道团战'});
   ctx.emit('pageshow',{persisted:true});
   assert.match(content('banner'),/上次复盘[\s\S]*04:30/);
@@ -170,7 +202,7 @@ async function test() {
   click('sort'); click('order:1');
   assert.deepEqual(Array.from(records().matchAll(/data-a="clip:(\d+)"/g),m=>m[1]),sorted.reverse());
   search('河道');
-  assert.doesNotMatch(records(),/示例片段/);
+  assert.doesNotMatch(records(),/决赛片段/);
   assert.match(records(),/河道团战[\s\S]*夜魇视角/);
   click(records().match(/data-a="(clip:\d+)"/)[1]);
   const url = new URL(location.href,'https://dota-replay.local/');
@@ -195,7 +227,7 @@ async function test() {
   canDelete = true;
   click('confirm:'+watch.id);
   assert.deepEqual(deletions,[watch.id,watch.id]);
-  assert.ok(!ids().includes(watch.id) && ids().includes('sample'));
+  assert.ok(!ids().includes(watch.id));
   assert.equal(review.me(watch),-1);
   assert.equal(review.progress(watch),null);
   assert.equal(review.clips(watch).length,0);
@@ -203,11 +235,23 @@ async function test() {
   assert.match(el('storage').textContent,/3 场.*3\.0 MB/);
   click('tab:1');
   assert.doesNotMatch(records(),/河道团战/);
-  assert.match(records(),/示例片段/);
+  assert.match(records(),/决赛片段/);
   const index = records().match(/data-a="clipmenu:(\d+)"/)[1];
   click('clipmenu:'+index); click('remove:'+index);
-  assert.equal(review.clips(sample).length,0);
+  assert.equal(review.clips(pro).length,0);
   assert.match(records(),/复盘时点收藏图标/);
-  console.log('PASS library categories, account settings, aliases, filters, clip navigation and confirmed deletion');
+  click('tab:0');
+  for(const match of [pro,league,mine]){
+    search(match.id);
+    click('menu:'+match.id);click('delete:'+match.id);click('confirm:'+match.id);
+    if(matches.length)assert.doesNotMatch(records(),/第一场录像/);
+  }
+  guide();
+  matches.push(pro);
+  refresh();
+  assert.deepEqual(ids(),[pro.id]);
+  assert.equal(el('controls').hidden,false);
+  assert.deepEqual(requests,['assets/catalog.json']);
+  console.log('PASS first import, legacy Android, retry, categories, settings, filters, clips and deleting the last match');
 }
 test().catch(error => {console.error(error);process.exitCode = 1;});

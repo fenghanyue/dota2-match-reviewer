@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify packed offline art paths, checksums and the bundled replay coverage."""
+"""Check offline artwork and ensure the application ships without replay data."""
 import argparse
 from hashlib import sha256
 import json
@@ -12,6 +12,16 @@ P = Path(__file__).resolve().parent
 ROOT = P.parent
 ASSETS = ROOT / 'web' / 'assets'
 FETCH = runpy.run_path(str(P / 'fetch-assets.py'))
+
+def check_runtime_assets(names, artwork):
+    allowed = {'assets/assets/' + name for name in artwork}
+    allowed.update({'assets/assets/catalog.json', 'assets/assets/empty.svg', 'assets/landscape.webp'})
+    for name in names:
+        if not name.startswith('assets/') or name.endswith('/') or name in allowed:
+            continue
+        path = Path(name)
+        if path.parent != Path('assets') or path.suffix not in {'.html', '.css', '.js'}:
+            raise ValueError(f'Unexpected APK asset (replays must stay outside the app): {name}')
 
 def check_item_coverage(catalog):
     lock = json.loads((P / 'items-coverage-7.42.json').read_text())
@@ -45,7 +55,7 @@ def check_item_coverage(catalog):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, help='Verify inside the final APK, not just the staging directory')
-    parser.add_argument('--replay', type=Path, help='Also check that all hero, item and ability keys have known names')
+    parser.add_argument('--replay', type=Path, help='Check hero, item and ability names against an external test replay')
     opts = parser.parse_args()
     source = (P / 'catalog-7.42.json').read_bytes()
     catalog = json.loads(source)
@@ -63,6 +73,9 @@ def main():
             return z.read(entry)
         return (ASSETS / name).read_bytes()
     try:
+        if z:
+            check_runtime_assets(z.namelist(), icons.keys() | legacy.keys() | minimap.keys())
+            print('Only viewer files and offline artwork in APK assets')
         if source != read('catalog.json'):
             raise ValueError('Packed icon catalog differs from the pinned metadata snapshot')
         prefix = 'assets/assets/minimap/'

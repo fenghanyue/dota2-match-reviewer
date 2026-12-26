@@ -87,7 +87,7 @@ final class ReplayDownload {
         EditText input=new EditText(activity);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("例如 9165034472");
+        input.setHint("比赛 ID 或官方录像直链");
         input.setText(expectedId==null?lastInput:expectedId);
         if(expectedId!=null)input.setEnabled(false);
         LinearLayout body=body(); body.addView(input);
@@ -95,9 +95,10 @@ final class ReplayDownload {
         saveOnly.setText("只下载并保存原始文件");
         saveOnly.setChecked(expectedId==null&&lastSaveOnly);
         if(openReplay!=null&&expectedId==null) body.addView(saveOnly);
+        String hint=expectedId==null ? "在 Dota 2 个人资料的近期战绩中打开比赛详情，查看比赛 ID。\n\n" : "";
         AlertDialog.Builder menu=new AlertDialog.Builder(activity).setTitle("下载比赛录像")
-            .setMessage(openReplay==null ? "输入比赛 ID 或官方录像直链，下载后保存原始文件。"
-                : "输入比赛 ID 或官方录像直链，下载完成后会自动解析。")
+            .setMessage(hint+(openReplay==null ? "当前系统仅支持下载并保存原始录像。复盘请导入已解析的 JSON 文件。"
+                : "默认在下载完成后自动解析并打开战报。"))
             .setView(body).setNegativeButton("取消",null).setPositiveButton("开始下载",null);
         if(ready!=null&&expectedId==null) menu.setNeutralButton("保存上次录像",(d,n)->chooseSave());
         dialog=menu.create();
