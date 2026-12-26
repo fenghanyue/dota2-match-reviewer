@@ -260,12 +260,19 @@ public final class BattleExport {
     private final List<Log> logs=new ArrayList<>();
     private record OpeningCast(double stamp,Log event) {}
     private final List<OpeningCast> opening=new ArrayList<>();
+    // Clarity can dispatch the final combat log after the game-clock
+    // listener has already processed OnTickEnd. Keep the packet's actual
+    // clock boundary as well as its tick. Later packets are postgame.
+    static boolean closingLog(int tick,int endTick,double stamp,double endTime) {
+        return endTick>=0 && tick==endTick && stamp<=endTime;
+    }
     void combat(int t,CombatLogEntry e,String type,String actor,String target,String k,
                 boolean realActor,boolean realTarget) throws IOException {
         boolean cast=type.equals("ability")||type.equals("item")||type.equals("ability_trigger");
         // OnCombatLogEntry may run before the first OnTickEnd that sees
         // game start. Hold one packet, then classify on the real horn.
-        if (!game.active && (game.startTick>=0 || !cast || !realActor)) return;
+        boolean closing=!game.active && closingLog(t,game.endTick,e.getTimestamp(),game.endTime);
+        if (!game.active && !closing && (game.startTick>=0 || !cast || !realActor)) return;
         if (game.active && rules.enabled(BattleRules.JINADA) && e.hasValue()) {
             if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 && transfers.size()<128)
                 transfers.add(new Transfer(logTime(e),slot(target),e.getValue()));
@@ -282,7 +289,7 @@ public final class BattleExport {
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
         if (!death && !damage && !expiry && !relay && !(cast && k!=null)) return;
-        int time=game.active?logTime(e):0;
+        int time=game.active||closing?logTime(e):0;
         if (time<0) return;
         int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)
               |(e.hasVisibleDire()?8+(e.isVisibleDire()?2:0):0);
@@ -295,8 +302,12 @@ public final class BattleExport {
         String owner=damage && e.hasDamageSourceName()?keyCombat(e.getDamageSourceName()):null;
         Log log=new Log(time,t,type,actor,target,k,e.getAbilityLevel(),vis,flags,realActor,realTarget,
             e.getValue(),e.hasDamageCategory()?e.getDamageCategory():-1,owner);
-        if (game.active) logs.add(log);
-        else {
+        if (game.active || closing) {
+            logs.add(log);
+            // There is no next live tick. Resolve against the final entity
+            // handles before the next packet can replace or delete them.
+            if (closing) recordLogs();
+        } else {
             if (!opening.isEmpty() && opening.get(0).event.tick!=t) opening.clear();
             if (opening.size()>=8192) throw new SizeLimit();
             opening.add(new OpeningCast(e.getTimestamp(),log));

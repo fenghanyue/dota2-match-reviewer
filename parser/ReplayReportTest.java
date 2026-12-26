@@ -21,6 +21,13 @@ public final class ReplayReportTest {
     assert BattleExport.trimAfter(life,2,0) && life.isEmpty();
     assert !BattleExport.trimAfter(life,2,0);
 
+    // The clock listener can run before the combat-log listener.
+    assert BattleExport.closingLog(72,72,20.4,20.4);
+    assert BattleExport.closingLog(72,72,20.37,20.4);
+    assert !BattleExport.closingLog(72,72,20.4001,20.4);
+    assert !BattleExport.closingLog(73,72,20.4,20.4);
+    assert !BattleExport.closingLog(-1,-1,0,0);
+
     var active = new HashMap<String,Integer>();
     for (String name : new String[] {
         "modifier_item_ultimate_scepter", "modifier_item_moon_shard",

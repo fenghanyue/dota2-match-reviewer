@@ -49,7 +49,8 @@ const cases=[
  ['9167069905',3128700,3145200,book],
  ['9167647966',28300,29100,wolf],
  ['9167647966',944900,945500,wolf],
- ['9168899849',2497700,2497900,'ember_spirit_fire_remnant']
+ ['9168899849',2497700,2497900,'ember_spirit_fire_remnant'],
+ ['9166828402',3079600,3079667,'item_harpoon']
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -348,6 +349,22 @@ function test(){
     index.p.overrides['skill:'+key]=false;
     assert.equal(get(0),undefined);
    }
+  }else if(key==='item_harpoon'){
+   // Both the end clock and the cast arrived on this packet. Keep the
+   // item, actual caster and target, without moving it one tick earlier.
+   const [c]=b.casts;
+   assert.equal(b.casts.length,1);
+   assert.equal(c[0],Math.round(d.duration*1000));
+   assert.equal(c[8],100670);
+   assert.deepEqual([d.heroNames[c[2]],d.heroNames[c[3]]],['magnataur','invoker']);
+   assert.deepEqual([c[5],c[6],c[7]],[11404760,2246927,312748]);
+   index.p.overrides['item:'+key]=true;
+   const aimed=t=>at(t).casts.filter(a=>a.key===key);
+   assert.equal(aimed((c[0]-1)/1000).length,0);
+   const shown=aimed(d.duration);
+   assert.equal(shown.length,1);
+   assert.equal(shown[0].actor,c[2]);
+   assert.deepEqual([...shown[0].aim],[23242,21193]);
   }else if(key==='ember_spirit_fire_remnant'){
    // The official end precedes a tick-based estimate. The last position
    // must survive even when the previous packet's estimate is discarded.
