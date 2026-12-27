@@ -1,7 +1,8 @@
 """Join independent DEM checks and the two measure-battle reports.
 
 Run with WORK and an output directory. WORK contains main/ and units/ reports,
-proof/, shots/, echoes/, objects/, connections/, orders/ and blocks/ results and clock/ comparisons to v0.7.0.
+proof/, shots/, echoes/, objects/, connections/, orders/, strikes/ and blocks/
+results and clock/ comparisons to v0.7.0.
 See docs/battle/full-map/README.md for the reproducible commands.
 """
 import argparse
@@ -18,10 +19,14 @@ OBJECTS = {'undying_tombstone', 'broodmother_spin_web', 'elder_titan_ancestral_s
            'snapfire_firesnap_cookie'}
 BOUNCES = {'arc_warden_spark_wraith', 'storm_spirit_overload', 'witch_doctor_maledict'}
 FALCON = 'kez_falcon_rush'
+STRIKE = 'monkey_king_boundless_strike'
+STRIKE_COLUMNS = ('到达帧 施法者 偷取 魔晶 指令帧 施放毫秒 落棍毫秒 点击距离 点击方向偏差度 '
+                  '之前同向指令帧 之前偏差度 实测长度 特效半宽 显示半宽 两端最大偏差 起点朝向差度 '
+                  '接触特效 中心超出半宽 最多超出')
 CONNECTIONS = {'spirit_breaker_charge_of_darkness', 'huskar_life_break', 'wisp_tether'}
 ORDER_FIELDS = ('total', 'point', 'unit', 'other', 'missing', 'raw', 'bound', 'self')
 ORDER_COLUMNS = '施放行 点地候选 单位候选 其他指令 缺指令 原始指令核对 单位指令与日志同名 其中自己'
-EFFECTS = OBJECTS | BOUNCES | CONNECTIONS | {FALCON, 'item_power_treads', 'item_phase_boots', 'item_sphere',
+EFFECTS = OBJECTS | BOUNCES | CONNECTIONS | {FALCON, STRIKE, 'item_power_treads', 'item_phase_boots', 'item_sphere',
                               'luna_moon_glaive', 'hoodwink_acorn_shot'}
 
 
@@ -123,7 +128,7 @@ def generate(work, out):
     old = index(read(BASE / 'matches.tsv'))
     previous = {(r['比赛'], r['内部名']): r for r in read(BASE / 'map.tsv')}
     units, games, shots, bounces, items, objects, gaps = [], [], [], [], [], [], []
-    echoes, connections, blocks, aim, delayed = [], [], [], [], []
+    echoes, connections, blocks, aim, delayed, strikes = [], [], [], [], [], []
     usage = {}
     for cohort, manifest in [('main', 'samples'), ('units', 'units')]:
         report = work / cohort
@@ -141,6 +146,18 @@ def generate(work, out):
                 raise ValueError(f'{mid} inconsistent cast modes for {k}')
             row['分组'] = entries[mid]['group']
             aim.append(row)
+            if k == STRIKE:
+                facts = test(work / 'strikes', mid)
+                if len(facts) != int(row['施放']) or row['施放'] != row['点地候选']:
+                    raise ValueError(f'{mid} strike or order count mismatch')
+                for fact in facts:
+                    strikes.append([mid, *fact])
+                    info = dict(zip(STRIKE_COLUMNS.split(), fact, strict=True))
+                    if (float(info['点击方向偏差度']) > 1 and not info['之前同向指令帧']
+                            and float(info['起点朝向差度']) > 1):
+                        gaps.append([mid, k, info['到达帧'], info['施放毫秒'], info['施法者'],
+                                     '落棍特效方向与起点朝向及点击均有出入',
+                                     f"点击偏差 {info['点击方向偏差度']}°，起点朝向偏差 {info['起点朝向差度']}°"])
         if not (matches.keys() == entries.keys() == vision.keys() == tp.keys()):
             raise ValueError(f'{cohort} incomplete match, vision or teleport report')
         if (cohort == 'main' and matches.keys() != old.keys()) or (cohort == 'units' and old.keys() & matches.keys()):
@@ -328,6 +345,7 @@ def generate(work, out):
     write(out, 'mixed', f'内部名 名称 定义点地 定义单位 神杖 魔晶 {ORDER_COLUMNS} 点地举例 单位举例',
           mixed_orders(usage, inventory))
     write(out, 'delayed', '比赛 内部名 指令帧 到达帧 毫秒 相隔帧 施法者 技能编号 指令序号 指令类型 单位目标', delayed)
+    write(out, 'strikes', '比赛 ' + STRIKE_COLUMNS, strikes)
     write(out, 'units', '比赛 分组 构建 时长秒 轨迹字节 近战 远程 旗兵 攻城车 普通野怪 远古 肉山 魔方 轨迹点 跳变 '
           '取样时刻 单位核对 同帧更新 缺少 多出 身份差异 血条差异 更新帧最大距离 全样本最大距离 距离超8 最大差毫秒 最大差句柄', units)
     write(out, 'matches', '比赛 原字节 现字节 基础帧 校时帧 校时事件 最大校正毫秒 原追踪未识别 现追踪未识别 '
