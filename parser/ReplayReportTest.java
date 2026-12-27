@@ -70,6 +70,12 @@ public final class ReplayReportTest {
     assert rules.talentFlight("witchdoctor_maledict_projectile",1200,java.util.List.of())==null;
     assert rules.talentFlight("witchdoctor_maledict_aoe",1200,learned)==null;
     assert new BattleRules("unknown").talentFlight("stormspirit_base_attack",1400,learned)==null;
+    assert rules.falconParticle("kez_sai_afterimage_tracking",71000,71000);
+    assert !rules.falconParticle("kez_sai_afterimage_buff",71000,71000);
+    assert !rules.falconParticle("kez_sai_afterimage_tracking",71000,71000+16384);
+    assert !rules.falconParticle("kez_sai_afterimage_tracking",0,0);
+    assert !rules.falconParticle("kez_sai_afterimage_tracking",16777215,16777215);
+    assert !new BattleRules("unknown").falconParticle("kez_sai_afterimage_tracking",71000,71000);
     assert !BattleRules.mapObject("undying_tombstone","npc_dota_unit_undying_zombie","modifier_undying_tombstone_zombie_modifier");
     assert !BattleRules.mapObject("broodmother_spin_web","npc_dota_broodmother_spiderling","modifier_broodmother_spin_web");
     assert "undying_tombstone".equals(rules.summon("npc_dota_unit_undying_tombstone","npc_dota_unit_tombstone4"));

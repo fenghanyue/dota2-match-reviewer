@@ -22,7 +22,8 @@ final class BattleRules {
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
         SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
-        SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict";
+        SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
+        FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;
@@ -120,6 +121,11 @@ final class BattleRules {
     static boolean impact(String key) {
         return key.equals("invoker_sun_strike") || key.equals("pugna_nether_blast") ||
             key.equals("lina_light_strike_array") || key.equals("leshrac_split_earth");
+    }
+    // The anonymous launch carries a position. The companion particle
+    // independently binds CP7 to its owner and CP4 to that same position.
+    boolean falconParticle(String name,int owner,int binding) {
+        return AFTERIMAGE.equals(name) && owner>0 && owner<16777215 && owner==binding && enabled(FALCON);
     }
     // These location-based bounces have no caster or ability handle. An
     // attack by Storm Spirit uses the same art and is handled separately.

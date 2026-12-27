@@ -971,7 +971,9 @@ public final class BattleExport {
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
             int i=cp.getControlPoint();
-            if (i==0) {
+            // The afterimage requires CP4 and CP7. CP0 must neither
+            // supply a missing value nor overwrite either one.
+            if (i==0 && !BattleRules.AFTERIMAGE.equals(p.name)) {
                 p.origin=world(v.getX(),v.getY());p.startZ=v.getZ();
                 if (cp.hasOrientation() && p.name.startsWith("invoker_glacierwall")) {
                     var q=cp.getOrientation();
@@ -983,6 +985,7 @@ public final class BattleExport {
                     p.name.equals("hoodwink_bushwhack_projectile"))) p.speed=v.getX();
             if (i==1) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
             if (i==3) p.axis=world(v.getX(),v.getY());
+            if (i==4 && BattleRules.AFTERIMAGE.equals(p.name)) p.origin=world(v.getX(),v.getY());
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && p.name.equals("enigma_blackhole_target")) p.origin=world(v.getX(),v.getY());
             if (i==BattleRules.radiusPoint(p.name)) {
@@ -991,7 +994,8 @@ public final class BattleExport {
         } else if (m.hasUpdateParticleEnt()) {
             var cp=m.getUpdateParticleEnt();
             if (cp.getControlPoint()==1) p.victim=cp.getEntityHandle();
-            if (cp.getControlPoint()==0) {
+            if (cp.getControlPoint()==7 && BattleRules.AFTERIMAGE.equals(p.name)) p.binding=cp.getEntityHandle();
+            if (cp.getControlPoint()==0 && !BattleRules.AFTERIMAGE.equals(p.name)) {
                 p.binding=cp.getEntityHandle();
                 if (cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
@@ -1488,6 +1492,30 @@ public final class BattleExport {
         }
         return null;
     }
+    private static boolean anonymousEcho(Launch l) {
+        return !l.attack && l.origin!=null && l.source==0 && l.ability==0 && l.speed==2000 && l.resource.isEmpty();
+    }
+    private Cast falconEcho(Launch l) {
+        // updateObjects has advanced newly created particles to age one.
+        // Use the full coordinates, not the rounded map point. Two
+        // launches at the same target can start less than a unit apart.
+        Particle echo=null;
+        for (Particle p:particles.values()) {
+            if (p.age!=1 || !rules.falconParticle(p.name,p.owner,p.binding) || !l.origin.equals(p.origin)) continue;
+            if (echo!=null) return null;
+            echo=p;
+        }
+        if (echo==null) return null;
+        for (Launch other:launches)
+            if (other!=l && anonymousEcho(other) && other.origin.equals(echo.origin)) return null;
+        Cast found=null;
+        for (Cast c:recent) {
+            if (c.source!=echo.owner || !BattleRules.FALCON.equals(c.key) || c.time>now) continue;
+            if (found!=null) return null;
+            found=c;
+        }
+        return found;
+    }
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
@@ -1512,6 +1540,8 @@ public final class BattleExport {
                 // The talent identifies the effect, not a particular
                 // active cast or the hero who owned the previous target.
                 k=bounce;
+            } else if (anonymousEcho(l)) {
+                c=falconEcho(l);
             } else if (BattleRules.PHANTOM.equals(k) && rules.enabled(k)) {
                 // A surviving Phantom returns from its own entity to its
                 // caster. It does not launch again from the hero.
