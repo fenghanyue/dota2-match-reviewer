@@ -13,7 +13,8 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
 
 /** Compare nearby unit and ground orders with a real linear launch.
  * Pass the packet tick, source, ability and target handles from a cast.
- * Only the test reader knows the selected tick. No order is a hit. */
+ * Only the test reader knows the selected tick. Pass --orders instead of
+ * a tick to emit every selected unit's inputs, including moves and stops. */
 @UsesEntities
 public final class AimAudit {
     @Insert private Entities entities;
@@ -32,6 +33,15 @@ public final class AimAudit {
     @OnMessage(CDOTAUserMsg_SpectatorPlayerUnitOrders.class)
     public void order(Context ctx,CDOTAUserMsg_SpectatorPlayerUnitOrders o) {
         int t=ctx.getTick();
+        if(tick<0){
+            for(int i=0;i<o.getUnitsCount();i++){
+                int actor=handle(o.getUnits(i));
+                if(actor!=0)System.out.println(t+" "+actor+" "+handle(o.getAbilityId())+" "+o.getOrderType()
+                    +" "+handle(o.getTargetIndex())+" "+o.getUnitsCount()+" "+(o.getQueue()?1:0)
+                    +" "+(o.hasPosition()?1:0)+" "+o.getSequenceNumber());
+            }
+            return;
+        }
         if(t<tick-90||t>tick||!o.hasAbilityId()||handle(o.getAbilityId())!=ability)return;
         boolean selected=false;
         for(int i=0;i<o.getUnitsCount();i++)if(handle(o.getUnits(i))==source)selected=true;
@@ -65,8 +75,9 @@ public final class AimAudit {
         }
     }
     public static void main(String[] args)throws Exception {
-        var reader=new AimAudit(Integer.parseInt(args[1]),Integer.parseInt(args[2]),
-            Integer.parseInt(args[3]),Integer.parseInt(args[4]));
+        var reader=args.length==2 && args[1].equals("--orders") ? new AimAudit(-1,0,0,0)
+            : new AimAudit(Integer.parseInt(args[1]),Integer.parseInt(args[2]),
+                Integer.parseInt(args[3]),Integer.parseInt(args[4]));
         try(var file=new MappedFileSource(args[0])){new SimpleRunner(file).runWith(reader);}
     }
 }

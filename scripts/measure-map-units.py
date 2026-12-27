@@ -93,7 +93,7 @@ def generate(work, out):
     old = index(read(BASE / 'matches.tsv'))
     previous = {(r['比赛'], r['内部名']): r for r in read(BASE / 'map.tsv')}
     units, games, shots, bounces, items, objects, gaps = [], [], [], [], [], [], []
-    echoes, connections, blocks, aim = [], [], [], []
+    echoes, connections, blocks, aim, delayed = [], [], [], [], []
     for cohort, manifest in [('main', 'samples'), ('units', 'units')]:
         report = work / cohort
         entries = index(read(FIXTURES / (manifest + '.csv')), 'id')
@@ -113,6 +113,8 @@ def generate(work, out):
             raise ValueError('Check for reuse of validation matches')
         for mid in sorted(matches):
             d = test(work / 'proof', mid)
+            for order in test(work / 'orders', mid):
+                delayed.append([mid, *order])
             a, v, before = matches[mid], vision[mid], old.get(mid, {})
             r, f, b, bear = (d[k] for k in ('raw', 'targets', 'boots', 'bears'))
             if int(a['字节']) != d['size'] or d['size'] > 67108864 or a['构建'] != d['build']:
@@ -276,6 +278,7 @@ def generate(work, out):
             effects.append([name, inventory[name]['名称'], cohort, *(fields[name][c] for c in columns.split())])
     out.mkdir(parents=True, exist_ok=True)
     write(out, 'aim', ' '.join(aim[0]), [list(row.values()) for row in aim])
+    write(out, 'delayed', '比赛 内部名 指令帧 到达帧 毫秒 相隔帧 施法者 技能编号 指令序号 指令类型 单位目标', delayed)
     write(out, 'units', '比赛 分组 构建 时长秒 轨迹字节 近战 远程 旗兵 攻城车 普通野怪 远古 肉山 魔方 轨迹点 跳变 '
           '取样时刻 单位核对 同帧更新 缺少 多出 身份差异 血条差异 更新帧最大距离 全样本最大距离 距离超8 最大差毫秒 最大差句柄', units)
     write(out, 'matches', '比赛 原字节 现字节 基础帧 校时帧 校时事件 最大校正毫秒 原追踪未识别 现追踪未识别 '

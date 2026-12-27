@@ -284,6 +284,28 @@ async function testAim(browser){
   await page.locator('.map').screenshot({path:path.join(out,'lion-'+name+'.png')});
  }
  await page.close();
+ // One ground order caught two heroes. Neither victim was selected.
+ const mk=await openPlayer(browser,path.resolve(samples,'9168341861.json'));
+ await mk.goto(origin+'/replay.html?t=104.4');
+ await mk.waitForSelector('#roster button',{timeout:90000});
+ const strike=await mk.evaluate(()=>{
+  stop();setView('all');
+  const key='monkey_king_boundless_strike',at=104.4;
+  battle.p.overrides['skill:'+key]=true;
+  seek(at);
+  const scene=battle.at(at,view),cast=scene.casts.find(c=>c.key===key);
+  const hits=scene.hits.filter(h=>h.key===key),row=data.battle.casts[cast.cast];
+  const points=[cast.point,...hits.map(h=>h.point)];
+  const center=i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2;
+  setZoom(10);const [u,v]=pos(center(0),center(1));
+  manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+  if(points.some(p=>project(...p).some(x=>x<0||x>100)))throw Error('Off-screen strike');
+  return [row[0],row[11],row[3],cast.aim,hits.map(h=>data.heroNames[h.target]).sort()];
+ });
+ assert.deepEqual(strike,[104233,5,-1,null,['slark','spirit_breaker']]);
+ await mk.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+ await mk.locator('.map').screenshot({path:path.join(out,'monkey-king-point.png')});
+ await mk.close();
 }
 async function testBlocks(browser){
  const {id,time}=require('./test-battle-blocks.cjs');
@@ -440,7 +462,7 @@ async function main(){
    assert.ok(samples,'node scripts/capture-battle.cjs --aim out-dir exported-samples-dir');
    await testAim(browser);
    assert.deepEqual(errors,[]);
-   console.log('PASS Earth Spike unit target, ground cast, three simultaneous paths and rewind');
+   console.log('PASS Earth Spike single and triple launches, rewind and one ground strike hitting two heroes');
    return;
   }
   if(file==='--blocks'){
