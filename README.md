@@ -4,7 +4,7 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
-**试用团战地图**　这项功能从 v0.6.7 发布后的主分支开始提供。登录 GitHub，打开[主分支构建记录](https://github.com/fenghanyue/dota2-match-reviewer/actions/workflows/dota-replay-android.yml?query=branch%3Amain)，选择包含这项改动的成功构建，下载页面底部的安装包压缩文件。解压、安装后，用原始录像[重新解析同一局](docs/BATTLE_REPLAY.md)。
+**v0.7.0 新增团战回放**　放大地图，慢放查看技能范围、弹道、物品使用和受控状态。旧录像可继续播放，重新解析同一局即可补齐战斗图层。[看 20 秒实录](docs/images/issue31/battle-30m38.mp4) · [查看使用说明](docs/BATTLE_REPLAY.md)
 
 **本次团战回放测试范围**　Android 14 模拟器已通过安装、导入和离线回放测试。Android 15 及以上预计兼容，待实测。Android 14 以下未做整机测试。
 
@@ -177,6 +177,13 @@ node scripts/test-mobile-layout.cjs data/replay.json
 ## 版本记录
 
 [全部发布版本](https://github.com/fenghanyue/dota2-match-reviewer/releases) · 原选人推荐项目保留在 Git 历史中。
+
+### v0.7.0
+
+- 录像地图新增技能范围、弹道、物品和受控四个图层。双指缩放、单指拖动，按技能、道具或状态筛选，选择会保存在本机。
+- 切换天辉、夜魇和全图视角，按当时的视野查看团战。击杀肉山、拿盾、破盾和买活等公开事件在三个视角下同步显示。
+- 支持地图构建 `dota_v7053` 至 `dota_v7057`。手机改用紧凑格式，[同样的 133 局](docs/BATTLE_REPLAY.md#开销和兼容)复盘文件总体积比 v0.6.6 缩小 60.6%。首次解析需要更长时间。
+- 更新后可在录像库点比赛卡片的「…」重新解析，沿用进度和收藏。也可以用新版桌面解析器导出同一局，再导入手机。
 
 <details>
 <summary>展开 v0.6.7 及更早版本的更新记录</summary>
