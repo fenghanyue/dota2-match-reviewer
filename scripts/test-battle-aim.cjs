@@ -86,13 +86,15 @@ function test([id,tick,key,order,target,count,victims=[],earlier],d){
 // AimAudit --orders includes commands the spell matching code never keeps.
 function checkOrders(d,raw){
  const b=d.battle,late=b.casts.filter(c=>c[15]>=0&&c[8]-c[15]>90);
- const bySource=new Map(late.map(c=>[c[5],[]]));
+ const bySource=new Map(late.map(c=>[c[5],[]])),inputs=new Set(),units=new Set();
  for(const line of raw.trim().split('\n')){
   const row=line.split(' ').map(Number);
   assert.ok(row.length===9&&row.every(Number.isSafeInteger),d.id+' malformed order');
   bySource.get(row[1])?.push(row);
+  if(row[3]===5||row[3]===6)inputs.add(row.slice(0,4).join('/'));
+  if(row[3]===6)units.add(row.slice(0,5).join('/'));
  }
- return late.map(c=>{
+ const delayed=late.map(c=>{
   const key=b.names[c[1]],label=d.id+' '+key+' '+c[8];
   const orders=bySource.get(c[5]),i=orders.findLastIndex(row=>row[0]<=c[8]);
   assert.ok(i>=0&&c[8]-c[15]<=120&&c[2]>=0&&!key.startsWith('item_'),label);
@@ -101,6 +103,30 @@ function checkOrders(d,raw){
   assert.ok(type===5&&point===1||type===6&&target>0&&target===c[7]&&c[16]===3,label);
   return [key,tick,c[8],c[0],c[8]-tick,actor,ability,seq,type,type===6?target:''];
  });
+ // Upgrades can change the available orders. Count what happened at
+ // cast time, including all other modes and casts without a candidate.
+ const usage=new Map();
+ for(const c of b.casts){
+  const key=b.names[c[1]],bits=c[10]&6,group=key+'/'+bits;
+  if(!usage.has(group))usage.set(group,{key,bits,total:0,point:0,unit:0,other:0,missing:0,raw:0,bound:0,self:0});
+  const r=usage.get(group);
+  r.total++;
+  if(c[11]!==5&&c[11]!==6){
+   if(c[11]===0)r.missing++;else r.other++;
+   continue;
+  }
+  if(inputs.has([c[15],c[5],c[6],c[11]].join('/')))r.raw++;
+  if(c[11]===5){
+   r.point++;r.firstPoint??=c[8];
+  }else{
+   r.unit++;r.firstUnit??=c[8];
+   if(c[16]===3&&units.has([c[15],c[5],c[6],c[11],c[7]].join('/'))){
+    r.bound++;
+    if(c[7]===c[5])r.self++;
+   }
+  }
+ }
+ return {delayed,usage:[...usage.values()]};
 }
 const [flag,folder,ordersFile]=process.argv.slice(2);
 if(flag==='--orders'){

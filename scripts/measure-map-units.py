@@ -1,7 +1,7 @@
 """Join independent DEM checks and the two measure-battle reports.
 
 Run with WORK and an output directory. WORK contains main/ and units/ reports,
-proof/, shots/, echoes/, objects/, connections/ and blocks/ results and clock/ comparisons to v0.7.0.
+proof/, shots/, echoes/, objects/, connections/, orders/ and blocks/ results and clock/ comparisons to v0.7.0.
 See docs/battle/full-map/README.md for the reproducible commands.
 """
 import argparse
@@ -19,6 +19,8 @@ OBJECTS = {'undying_tombstone', 'broodmother_spin_web', 'elder_titan_ancestral_s
 BOUNCES = {'arc_warden_spark_wraith', 'storm_spirit_overload', 'witch_doctor_maledict'}
 FALCON = 'kez_falcon_rush'
 CONNECTIONS = {'spirit_breaker_charge_of_darkness', 'huskar_life_break', 'wisp_tether'}
+ORDER_FIELDS = ('total', 'point', 'unit', 'other', 'missing', 'raw', 'bound', 'self')
+ORDER_COLUMNS = '施放行 点地候选 单位候选 其他指令 缺指令 原始指令核对 单位指令与日志同名 其中自己'
 EFFECTS = OBJECTS | BOUNCES | CONNECTIONS | {FALCON, 'item_power_treads', 'item_phase_boots', 'item_sphere',
                               'luna_moon_glaive', 'hoodwink_acorn_shot'}
 
@@ -89,11 +91,40 @@ def write(folder, name, columns, rows):
     print(name, len(rows))
 
 
+def mixed_orders(usage, inventory):
+    """Count both order types across matches, then split by upgrades at cast time."""
+    behavior = json.loads((ROOT / 'scripts/battle-behavior-7.42.json').read_text())
+    groups, examples = {}, {}
+    seen = {'point': set(), 'unit': set()}
+    for mid, rows in usage.items():
+        for row in rows:
+            k, bits = row['key'], row['bits']
+            groups.setdefault((k, bits), Counter()).update({f: row[f] for f in ORDER_FIELDS})
+            for mode, name in [('point', 'firstPoint'), ('unit', 'firstUnit')]:
+                if row[mode]:
+                    seen[mode].add(k)
+                    examples.setdefault((k, bits, mode), f"{mid}@{row[name]}")
+
+    result = []
+    for (k, bits), counts in sorted(groups.items()):
+        if k not in seen['point'] or k not in seen['unit']:
+            continue
+        # For example, Keen Conveyance has orders in the DEM but no entry
+        # in the base behavior table. Keep the definition columns unknown.
+        flags = int(behavior[k][0]) if k in behavior else None
+        modes = ['—' if flags is None else int(bool(flags & bit)) for bit in (16, 8)]
+        result.append([k, inventory[k]['名称'], *modes,
+                       int(bool(bits & 2)), int(bool(bits & 4)), *(counts[f] for f in ORDER_FIELDS),
+                       examples.get((k, bits, 'point'), '—'), examples.get((k, bits, 'unit'), '—')])
+    return result
+
+
 def generate(work, out):
     old = index(read(BASE / 'matches.tsv'))
     previous = {(r['比赛'], r['内部名']): r for r in read(BASE / 'map.tsv')}
     units, games, shots, bounces, items, objects, gaps = [], [], [], [], [], [], []
     echoes, connections, blocks, aim, delayed = [], [], [], [], []
+    usage = {}
     for cohort, manifest in [('main', 'samples'), ('units', 'units')]:
         report = work / cohort
         entries = index(read(FIXTURES / (manifest + '.csv')), 'id')
@@ -101,6 +132,9 @@ def generate(work, out):
         vision = index(read(report / 'vision.tsv'))
         tp = index(read(report / 'teleports.tsv'))
         checks = {(r['比赛'], r['内部名']): r for r in read(report / 'map.tsv')}
+        cast_totals = Counter()
+        for (mid, _), row in checks.items():
+            cast_totals[mid] += int(row['施放'])
         for row in read(report / 'aim.tsv'):
             mid, k = row['比赛'], row['内部名']
             if mid not in entries or checks[mid, k]['施放'] != row['施放']:
@@ -113,7 +147,20 @@ def generate(work, out):
             raise ValueError('Check for reuse of validation matches')
         for mid in sorted(matches):
             d = test(work / 'proof', mid)
-            for order in test(work / 'orders', mid):
+            inputs = test(work / 'orders', mid)
+            usage[mid] = inputs['usage']
+            totals, per_key = Counter(), Counter()
+            for row in usage[mid]:
+                if (row['total'] != row['point'] + row['unit'] + row['other'] + row['missing']
+                        or row['raw'] != row['point'] + row['unit']
+                        or not 0 <= row['self'] <= row['bound'] <= row['unit']):
+                    raise ValueError(f"{mid} unmatched orders for {row['key']} with upgrade flags {row['bits']}")
+                totals.update({field: row[field] for field in ORDER_FIELDS})
+                per_key[row['key']] += row['total']
+            if totals['total'] != cast_totals[mid] or any(
+                    int(checks[mid, k]['施放']) != total for k, total in per_key.items()):
+                raise ValueError(f'{mid} inconsistent cast totals by upgrade')
+            for order in inputs['delayed']:
                 delayed.append([mid, *order])
             a, v, before = matches[mid], vision[mid], old.get(mid, {})
             r, f, b, bear = (d[k] for k in ('raw', 'targets', 'boots', 'bears'))
@@ -135,7 +182,7 @@ def generate(work, out):
                           a['技能日志'], a['物品日志'], a['已配对'], a['未配对'], a['额外'],
                           v['采样时刻'], v['公开标记检查'], v['隐藏头像检查'],
                           v['来源遮盖'], tp[mid]['施放'], tp[mid]['有引导'], tp[mid]['起点差超过70毫秒'],
-                          tp[mid]['终点差超过70毫秒'], d['digest']])
+                          tp[mid]['终点差超过70毫秒'], *(totals[field] for field in ORDER_FIELDS), d['digest']])
             q = test(work / 'shots', mid)
             if q['errors'] or q['maxPosition'] > 1 or q['maxTime'] > 70:
                 raise ValueError(f'{mid} projectile origin, clock or pairing mismatch')
@@ -278,12 +325,15 @@ def generate(work, out):
             effects.append([name, inventory[name]['名称'], cohort, *(fields[name][c] for c in columns.split())])
     out.mkdir(parents=True, exist_ok=True)
     write(out, 'aim', ' '.join(aim[0]), [list(row.values()) for row in aim])
+    write(out, 'mixed', f'内部名 名称 定义点地 定义单位 神杖 魔晶 {ORDER_COLUMNS} 点地举例 单位举例',
+          mixed_orders(usage, inventory))
     write(out, 'delayed', '比赛 内部名 指令帧 到达帧 毫秒 相隔帧 施法者 技能编号 指令序号 指令类型 单位目标', delayed)
     write(out, 'units', '比赛 分组 构建 时长秒 轨迹字节 近战 远程 旗兵 攻城车 普通野怪 远古 肉山 魔方 轨迹点 跳变 '
           '取样时刻 单位核对 同帧更新 缺少 多出 身份差异 血条差异 更新帧最大距离 全样本最大距离 距离超8 最大差毫秒 最大差句柄', units)
     write(out, 'matches', '比赛 原字节 现字节 基础帧 校时帧 校时事件 最大校正毫秒 原追踪未识别 现追踪未识别 '
           '技能目标 普攻目标 中途失效 其他目标 月刃 月刃追踪兵野 爆栗出击 爆栗追踪兵野 技能日志 物品日志 已配对 未配对 额外 '
-          '视野时刻 公开标记检查 隐藏头像检查 来源遮盖 回城使用 有引导 起点差超70毫秒 终点差超70毫秒 紧凑文件SHA256', games)
+          '视野时刻 公开标记检查 隐藏头像检查 来源遮盖 回城使用 有引导 起点差超70毫秒 终点差超70毫秒 '
+          f'{ORDER_COLUMNS} 紧凑文件SHA256', games)
     write(out, 'projectiles', '比赛 兵野发射 普攻配对 技能配对 移动消息 发射未配对 另有曲线 最大时间差毫秒 最大起点距离 '
           '估算抵达 躲避 目标消失或超时 对应伤害 终场截断 月刃发射 爆栗发射 月刃伤害日志 爆栗伤害日志 '
           '对应资源 未配对次数和首发毫秒', shots)
