@@ -207,6 +207,28 @@ assert.equal(sum(map,'施放'),sum(fields,'全部实例'));
 assert.equal(sum(map,'图标候选'),sum(fields,'可显示施放'));
 assert.equal(sum(map,'有时长飞行')+sum(map,'零时长飞行'),sum(fields,'总段'));
 assert.equal(sum(map,'专项符合'),sum(fields,'专项符合'));
+const scroll=by(report('teleports'),'比赛');
+assert.equal(scroll.size,ids.size);
+const tpByMatch=by(map.filter(r=>r.内部名==='item_tpscroll'),'比赛');
+for(const [id,r] of scroll){
+ assert.ok(ids.has(id));
+ const check=tpByMatch.get(id);
+ for(const [col,k] of [['施放','施放'],['有引导','引导'],['有位移','位移']])
+  assert.equal(+r[col],Number(check?.[k]||0),id+' TP '+k);
+ for(const [a,b] of [['施放','有引导'],['有引导','唯一状态'],['唯一状态','双边移除'],['双边移除','终点差超过70毫秒'],
+  ['唯一状态','起点差超过70毫秒'],['有引导','有标准时长'],['有标准时长','仅按施放算提前'],['仅按施放算提前','核对状态后提前'],
+  ['仅按施放算提前','其中有位移'],['有位移','其中有位移'],['有引导','有目的地'],
+  ['有目的地','有位移'],['有位移','提前但有位移'],['核对状态后提前','提前但有位移'],['有位移','落点差大于1']])
+  assert.ok(+r[a]>=+r[b]&&+r[b]>=0,id+' TP '+b);
+ assert.equal(!!r.首次缺引导毫秒,+r.施放>+r.有引导,id+' missing TP');
+ assert.equal(!!r.首次提前结束毫秒,+r.核对状态后提前>0,id+' early TP');
+ assert.equal(!!r.首次位移毫秒,+r.有位移>0,id+' completed TP');
+}
+assert.equal(sum([...scroll.values()],'提前但有位移'),0);
+assert.equal(+scroll.get('9168919860').其中有位移,4);
+assert.equal(+scroll.get('9166749868').其中有位移,14);
+const demo=scroll.get('9165034472');
+assert.deepEqual([demo.施放,demo.有引导,demo.首次提前结束毫秒,demo.有位移],['93','93','1700833','87']);
 // Keep the original discrepancies. Each must have an independent replay
 // check at its first position, both sides of the cast boundary and its end.
 const early=report('area-times'),byArea=new Set(),gaps=new Map();

@@ -320,6 +320,19 @@ const BattleIndex=(()=>{
   // illusion or creep. Compare the first direct launch from this exact
   // caster and ability. Keep the original order and every flight intact.
   const firstLaunch=new Map();
+  function endedEarly([from,end,id,normal,handle]){
+   const c=b.casts[id],k=castKey(c),tolerance=k==='windrunner_powershot'?30:80;
+   if(end-from>=normal-tolerance)return false;
+   if(k!=='item_tpscroll')return true;
+   // TP's cast log can trail the actual channel. Never reveal its
+   // destination before the cast. At the end, require the same hero
+   // and scroll to have cut short their modifier's duration as well.
+   if(!slot(c[2])||!(c[5]>0&&c[5]<16777215&&handle>0&&handle<16777215&&handle===c[6]))return false;
+   const links=correspondence.get(c[2]+':modifier_teleporting')||[];
+   const same=links.filter(l=>l[6]===c[5]&&l[11]===handle&&l[10]===normal&&
+    l[0]<=end&&Math.abs(l[0]-from)<=200);
+   return same.length===1&&end-same[0][0]<normal-tolerance;
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
@@ -339,8 +352,7 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&(r[9]&2048))index.add('impact',r,r[0],r[0]+275);
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
    if(kind==='channels'&&r[3]>0&&(end>r[0]||r[7]===-1&&end===r[0])){
-    const tolerance=castKey(b.casts[r[2]])==='windrunner_powershot'?30:80;
-    if(end-r[0]<r[3]-tolerance)index.add('interrupted',r,end,end+700);
+    if(endedEarly(r))index.add('interrupted',r,end,end+700);
    }
   }
   function at(seconds,side){

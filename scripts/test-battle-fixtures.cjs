@@ -9,7 +9,7 @@ const {load}=require('./test-battle.cjs');
 const file=path.join(__dirname,'fixtures/battle/scenes.json');
 const hole='enigma_black_hole',rain='abyssal_underlord_firestorm',cask='witch_doctor_paralyzing_cask',
       bolt='sven_storm_bolt',shackle='windrunner_shackleshot',shot='sniper_shrapnel';
-const jump='item_blink',rock='brewmaster_earth_hurl_boulder',wall='dark_seer_wall_of_replica';
+const jump='item_blink',scroll='item_tpscroll',rock='brewmaster_earth_hurl_boulder',wall='dark_seer_wall_of_replica';
 const frost='invoker_ice_wall',crash='pangolier_shield_crash',slash='pangolier_swashbuckle',arrow='mirana_arrow';
 const orb='puck_illusory_orb',ship='kunkka_ghostship',immune='item_black_king_bar';
 const multi='drow_ranger_multishot',frostArrow='drow_ranger_frost_arrows',jinada='bounty_hunter_jinada';
@@ -71,7 +71,10 @@ const cases=[
  ['9165841397',946599,947276,avalanche],
  ['9165841397',1257099,1257609,avalanche],
  ['9165841397',569132,569409,nova],
- ['9165841397',1677832,1678143,nova]
+ ['9165841397',1677832,1678143,nova],
+ ['9166189874',3085700,3086300,jump],
+ ['9168919860',2919550,2923100,scroll],
+ ['9165034472',1700780,1702300,scroll]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -176,7 +179,8 @@ async function extract(dir){
    d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json')));
    assert.equal(String(d.id),id);
    const model=load(d);
-   if(id==='9168919860'){
+   if(id==='9166189874')assert.equal(d.battle.diagnostics.blinkNoMotion,1);
+   if(id==='9168919860'&&k===chrono){
     const rows=checkDelayedAreas(d,model);
     assert.equal(rows.length,52);
     assert.equal(rows.filter(r=>r[10]===99).length,4);
@@ -290,6 +294,47 @@ function test(){
     assert.deepEqual([...region.point],xs.slice(j+1,j+3));
     assert.equal(region.radius,xs[j+3]);
    }
+  }else if(key===scroll){
+   const [h]=b.channels,[c]=b.casts;
+   assert.equal(b.casts.length,1);
+   const link=b.links.find(l=>b.names[l[2]]==='modifier_teleporting'&&l[6]===c[5]&&l[11]===h[4]);
+   assert.ok(link);
+   assert.equal(h[4],c[6]);
+   assert.equal(at((h[0]-1)/1000).channels.length,0);
+   assert.deepEqual([...at(h[0]/1000).channels[0].dest],h.slice(5,7));
+   assert.ok(!at((h[1]-1)/1000).channels[0].interrupted);
+   assert.equal(at((h[1]-1)/1000).moves.length,0);
+   const enemy=d.teams[c[2]]===2?'dire':'rad';
+   assert.ok(!at(h[0]/1000,enemy).channels.some(a=>a.dest));
+   const endScene=at(h[1]/1000);
+   if(id==='9168919860'){
+    assert.deepEqual([link[0],h[0],h[1],h[3]],[2919600,2919700,2922600,3000]);
+    assert.equal(endScene.channels.length,0,'completed TP was labelled early');
+    assert.deepEqual([...endScene.moves[0].dest],b.moves[0].slice(6,8));
+    assert.equal(at(h[1]/1000,enemy).moves.length,0);
+   }else{
+    assert.ok(endScene.channels[0].interrupted);
+    assert.equal(endScene.moves.length,0);
+    // A different hero or scroll, duplicate links or a later status
+    // cannot identify this channel.
+    for(const modify of [l=>l[6]++,l=>l[11]++,l=>l[0]=h[1]+1,l=>l[10]++,(_,rows)=>rows.push([...link])]){
+     const copy=JSON.parse(JSON.stringify(d)),rows=copy.battle.links;
+     modify(rows[b.links.indexOf(link)],rows);
+     assert.equal(load(copy).at(h[1]/1000).channels.length,0);
+    }
+   }
+  }else if(key===jump&&id==='9166189874'){
+   // Identical pre- and post-blink coordinates. Keep the successful
+   // item use without drawing its cursor position as a movement.
+   const [cast]=b.casts;
+   assert.equal(b.casts.length,1);
+   assert.equal(d.heroNames[cast[2]],'sand_king');
+   assert.equal(cast[0],3085800);
+   assert.deepEqual(cast.slice(13,15),[11925,18221]);
+   assert.equal(b.moves.length,0);
+   assert.equal(at(3085.799).casts.length,0);
+   assert.ok(at(3085.8).casts.some(x=>x.key===jump&&x.actor===cast[2]&&x.item));
+   for(const t of [3085.8,3085.867,3086.3])assert.equal(at(t).moves.length,0);
   }else if(key===jump){
    const [cast]=b.casts,[move]=b.moves;
    assert.equal(d.heroNames[cast[24]],'meepo');
