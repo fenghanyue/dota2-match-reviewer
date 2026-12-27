@@ -136,6 +136,9 @@ public final class BattleCreeps {
     }
     Map<String,Object> finish(int duration) throws IOException {
         for (Unit u:units.values()) u.stop(duration+1);
+        // Entity callbacks continue during postgame, after the last tick().
+        // A deletion then leaves the final in-game track only in this queue.
+        for (Unit u:dirty) u.stop(duration+1);
         tracks.removeIf(row->row.get(4)<=row.get(5));
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("version",1);result.put("names",names.keySet());result.put("tracks",tracks);

@@ -36,6 +36,19 @@ function checkTracks(d,model){
   if(!life.some(a=>a[4]===from))assert.equal(lookup(from-1,h),undefined);
   if(!life.some(a=>a[5]===end))assert.equal(lookup(end,h),undefined);
  }
+ if(d.id==='9166522960'){
+  // These three fragments are alive at the ancient's fall but removed
+  // by the server during postgame. Their whole lifetimes must survive.
+  const end=Math.round(d.duration*1000);
+  for(const handle of [5178598,13191108,11635167]){
+   for(const t of [2306000,end]){
+    const fragment=lookup(t,handle);
+    assert.equal(fragment?.key,'npc_dota_neutral_mud_golem_split',handle+' at '+t);
+    assert.equal(fragment.team,4);
+   }
+   assert.equal(lookup(end+1,handle),undefined);
+  }
+ }
  if(d.id==='9165034472'){
   const at=t=>index.unitsAt(t);
   const wave=at(0).filter(u=>u.kind<4);
