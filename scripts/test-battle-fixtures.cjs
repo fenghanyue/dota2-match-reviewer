@@ -16,6 +16,7 @@ const net='hoodwink_bushwhack',phantom='grimstroke_ink_creature';
 const ward='item_ward_dispenser',book='item_demonicon',healer='juggernaut_healing_ward';
 const mine='techies_land_mines',sticky='techies_sticky_bomb',wolf='lycan_summon_wolves';
 const chrono='faceless_void_chronosphere';
+const snare='broodmother_sticky_snare',hands='zuus_lightning_hands';
 const cases=[
  ['9166999993',1030600,1031300,hole],
  ['9169518298',620350,624750,hole],
@@ -57,7 +58,13 @@ const cases=[
  ['9166909862',1826700,1827100,bolt],
  ['9166909862',1996200,1997100,bolt],
  ['9166909862',2024000,2024500,bolt],
- ['9166909862',2791700,2792100,bolt]
+ ['9166909862',2791700,2792100,bolt],
+ ['9165539324',4688580,4732650,snare],
+ ['9165539324',4760450,4768100,snare],
+ ['9169239061',3528120,3544300,snare],
+ ['9169239061',4672900,4706900,snare],
+ ['9170099995',1349600,1351700,hands],
+ ['9170099995',1647400,1652900,hands]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -403,8 +410,57 @@ function test(){
    assert.equal(at(1631.6).flights.length,2);
    assert.equal(at(1632.567).flights.length,1);
    assert.equal(at(1632.867).flights.length,0);
-  }else if(key===jinada||key===frostArrow){
-   assert.deepEqual(b.actions.map(a=>a[5]),key===jinada?[start===511150?2:3]:[1,0]);
+  }else if(key===snare){
+   const lines=(ms,view='all')=>at(ms/1000,view).areas.filter(a=>a.thread&&a.axis);
+   for(const [i,c] of b.casts.entries()){
+    const team=d.teams[c[2]]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
+    const pair=b.regions.filter(r=>r[2]===i);
+    assert.equal(pair.length,2);
+    const main=pair.find(r=>r[9]&512),second=pair.find(r=>r[9]&256);
+    const line=(ms,side)=>lines(ms,side).find(a=>a.cast===i);
+    assert.ok(main&&second&&main[3]!==second[3]&&main[15]!==second[15]);
+    assert.ok(pair.every(p=>p[19]>=0&&p[19]<1000));
+    assert.ok(Math.hypot(main[16]-second[4],main[17]-second[5])<1);
+    assert.equal(line(main[14]-1),undefined);
+    assert.equal(line(main[14],team)?.warning,true);
+    assert.equal(line(main[10]-1)?.warning,true);
+    assert.equal(line(main[10])?.warning,false);
+    assert.deepEqual([...line(main[10]).axis],main.slice(16,18));
+    assert.equal(line(main[1]-1)?.warning,false);
+    assert.equal(line(main[1]),undefined);
+    for(const t of [main[14],main[10],main[1]-1])
+     assert.equal(at(t/1000,enemy).areas.filter(z=>z.key===key).length,0);
+    index.p.layers.areas=false;
+    assert.equal(line(main[10]),undefined);
+    index.p.layers.areas=true;
+   }
+   if(start===4688580){
+    // The auxiliary endpoint retires four seconds before the real trap.
+    assert.equal(lines(4703534).length,2);
+    assert.equal(lines(4707533).length,2);
+    assert.equal(lines(4707534).length,1);
+   }
+   if(start===4760450){
+    const targets=ms=>[...at(ms/1000).badges.values()].filter(xs=>xs.some(s=>s.skill===key)).length;
+    assert.equal(targets(4762499),0);
+    assert.equal(targets(4762500),1);
+    assert.equal(targets(4765067),2);
+    index.p.overrides['skill:'+key]=false;
+    assert.equal(lines(4765067).length,0);
+    assert.equal(targets(4765067),2);
+    index.p.overrides['skill:'+key]=true;
+    assert.equal(targets(4765500),1);
+    assert.equal(lines(4766534).length,0);
+    assert.equal(targets(4766534),1);
+    assert.equal(targets(4768067),0);
+   }
+  }else if(key===jinada||key===frostArrow||key===hands){
+   const expected=key===hands?Array(start===1349600?1:5).fill(2):key===jinada?[start===511150?2:3]:[1,0];
+   assert.deepEqual(b.actions.map(a=>a[5]),expected);
+   if(key===hands){
+    assert.equal(b.casts.length,0);
+    assert.ok(b.actions.every(a=>a[6]>=0&&a[2]!==a[6]&&a[8]===0));
+   }
    for(const a of b.actions){
     const ms=a[0],team=d.teams[a[2]]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
     const get=(offset,view='all')=>at((ms+offset)/1000,view).actions.find(v=>v.at===ms&&v.key===key);
@@ -482,7 +538,7 @@ function test(){
   }
   assert.equal(snapshot(t),first,'seek and visibility '+id);
  }
- console.log('PASS',cases.length,'saved DEM slices, including same-frame stops, return legs, autocast and Jinada visibility');
+ console.log('PASS',cases.length,'saved DEM slices, including same-frame stops, return legs, trap anchors, autocast and passive triggers');
 }
 (async()=>{
  if(process.argv[2]==='--extract')await extract(process.argv[3]);

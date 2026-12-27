@@ -28,7 +28,9 @@ assert.equal([...manifest.values()].filter(r=>r.group==='targeted').length,30);
 assert.equal([...manifest.values()].filter(r=>r.group==='validation').length,5);
 assert.equal(manifest.get('9168899849').group,'validation');
 assert.equal([...manifest.values()].filter(r=>r.group==='terminal').length,5);
-assert.equal(manifest.size,121);
+assert.equal([...manifest.values()].filter(r=>r.group==='rare').length,2);
+assert.equal([...manifest.values()].filter(r=>r.group==='confirmation').length,5);
+assert.equal(manifest.size,128);
 assert.equal(ids.size,manifest.size);
 assert.equal(vision.size,ids.size);
 assert.equal(new Set([...manifest.values()].map(r=>r.sha256)).size,manifest.size);
@@ -88,13 +90,14 @@ function compare(rows,group){
  for(const r of rows){
   assert.equal(+r.阵容日志,+r.已配对 + +r.未配对日志,r.内部名);
   assert.equal(+r.伤害落点,+r.英雄落点 + +r.非英雄落点,r.内部名);
-  assert.equal(+r.独立开关与触发,+r.自动开 + +r.自动关 + +r.普攻转移 + +r.飞镖转移,r.内部名);
+  assert.equal(+r.独立开关与触发,+r.自动开 + +r.自动关 + +r.普攻转移 + +r.飞镖转移 + +r.普攻引雷,r.内部名);
   assert.ok(+r.有区域实例<=+r.全部实例&&+r.有尺寸实例<=+r.有区域实例,r.内部名);
   assert.ok(+r.其中已知所属英雄<=+r.非选中主体&&+r.未归属段<=+r.总段,r.内部名);
   assert.ok(+r.中心交叉数>=+r['中心偏差≥1']&&+r.尺寸对照数>=+r.尺寸不符,r.内部名);
  }
 }
 compare(blind,independent);
+compare(report('confirmation'),by(groups,'分组').get('confirmation'));
 compare(fields,Object.fromEntries(Object.keys(reference).map(k=>[k,sum(groups,k)])));
 const historic=report('comparison');
 assert.equal(base.size,602);
@@ -127,7 +130,7 @@ for(const k of [...Object.keys(meta),...Object.keys(cat.abilities),...Object.key
  assert.ok(entries.has(k),k);
 for(const r of forms){
  assert.ok(entries.has(r.内部名)&&r.变体或条件&&r.来源);
- assert.ok(+r.盲测<=+r.实例);
+ assert.ok(+r.盲测 + +r.复核<=+r.实例);
  assert.ok(+r.施放专项符合<=+r.施放专项数&&+r.施放专项数<=+r.实例);
  if(r.结论==='已验证'){
   assert.equal(+r.施放专项符合,+r.实例);
@@ -153,7 +156,7 @@ for(const row of timing){
  assert.ok(+row.起点双向唯一<=+row.日志时段&&+row.双边移除<=+row.有日志移除&&+row.双边移除<=+row.有实体移除);
  assert.ok(+row.起点差最大毫秒<=70&&+row.双边移除<=+row.起点双向唯一&&+row.移除差超过70毫秒<=+row.双边移除,row.状态);
 }
-for(const group of ['开发','盲测'])assert.ok(timing.some(x=>x.分组===group&&+x.双边移除>0));
+for(const group of ['开发','盲测','复核'])assert.ok(timing.some(x=>x.分组===group&&+x.双边移除>0));
 const map=report('map');
 const targetKinds=['仅日志目标','日志与指令同名','仅弹道目标'];
 const mappedTargets=r=>targetKinds.reduce((n,k)=>n+Number(r[k]),0);

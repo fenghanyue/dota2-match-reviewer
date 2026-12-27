@@ -206,9 +206,19 @@ const BattleView=(()=>{
    ctx.lineCap='round';ctx.lineJoin='round';
    const unitGroups=new Set();
    for(const z of scene.areas){
+    // The second anchor is already drawn on the primary trap.
+    if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
     if(z.axis){
      const end=px(z.axis);
+     if(z.thread){
+      const ink='#bcf9ca';
+      path([[x,y],end],'#101c24',3.5);
+      path([[x,y],end],ink,1.8,z.warning?[4,4]:[]);
+      for(const [u,v] of [[x,y],end])circle(u,v,3,'#182b25',ink,1.4);
+      if(zoom>=2.1)label(k,[(x+end[0])/2,(y+end[1])/2],5,-.65,art(k),z.warning?'预警':title(k),ink);
+      continue;
+     }
      if(r>0)band([x,y],end,r,r,z.shape===2?'#a0e8ff':tint,z.shape===2,z.warning,z.formation);
      else path([[x,y],end],'#ccacff',2.5);
      if(zoom>=2.1)label(k,end,5,-.65,art(k));

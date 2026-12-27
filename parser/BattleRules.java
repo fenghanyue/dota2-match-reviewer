@@ -17,11 +17,12 @@ final class BattleRules {
         WHIP="ringmaster_tame_the_beasts", REPLICA="dark_seer_wall_of_replica",
         ORB="puck_illusory_orb", SHIP="kunkka_ghostship", SEEKER="necrolyte_death_seeker",
         MARCH="tinker_march_of_the_machines", TURRET="tinker_deploy_turrets", NET="naga_siren_ensnare",
+        HANDS="zuus_lightning_hands", ARC="zuus_arc_lightning", SNARE="broodmother_sticky_snare",
         JINADA="bounty_hunter_jinada", SHURIKEN="bounty_hunter_shuriken_toss",
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
-    static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536;
+    static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;
     static final int ENTITY=1, PARTICLE=2, SIZE=4, SPECIAL=8, SUMMON=16, FOLLOW=32, WARNING=64, WAVE=128;
     private final boolean known;
@@ -376,7 +377,7 @@ final class BattleRules {
         if (!enabled(k)) return 0;
         return switch (k) {
             case "disruptor_kinetic_field", "mars_arena_of_blood", "monkey_king_wukongs_command" -> RING;
-            case WALL, REPLICA -> BARRIER;
+            case WALL, REPLICA, SNARE -> BARRIER;
             case SLASH -> BAND;
             case FIRE -> CONE;
             default -> 0;

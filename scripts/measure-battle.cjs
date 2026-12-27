@@ -49,7 +49,7 @@ function entry(k,type=tag(k)){
 function form(row,name){
  if(!variants.has(row.k))variants.set(row.k,new Map());
  const forms=variants.get(row.k);
- if(!forms.has(name))forms.set(name,{total:0,blind:0,point:0,flight:0,unit:0,checked:0,passed:0,sample:''});
+ if(!forms.has(name))forms.set(name,{total:0,blind:0,confirmation:0,point:0,flight:0,unit:0,checked:0,passed:0,sample:''});
  return forms.get(name);
 }
 function register(){
@@ -196,6 +196,15 @@ function inspect(file,full){
   if(a[5]<2){
    inc(s,a[5]?'autoOn':'autoOff');
    assert.ok(a[6]===-1&&a[8]===0);
+  }else if(k==='zuus_lightning_hands'){
+   inc(s,'lightning');
+   assert.ok(a[5]===2&&a[6]>=0&&a[6]!==a[2]&&a[8]===0);
+   const [ms,,actor,,,,target,tick]=a;
+   assert.ok(b.hits.some(h=>h[0]===ms&&h[7]===tick&&h[2]===actor&&h[3]===target&&
+    b.names[h[1]]==='zuus_arc_lightning'&&(h[12]&512)));
+   assert.ok(d.events.some(e=>e[0]===tick&&e[2]==='damage'&&e[3]===d.heroNames[actor]&&
+    e[4]===d.heroNames[target]&&e[5]===null&&e[6]>0&&Math.round(e[1]*1000)===ms));
+   assert.ok(!b.casts.some(c=>c[8]===tick&&c[2]===actor&&b.names[c[1]]==='zuus_arc_lightning'));
   }else{
    inc(s,a[5]===2?'strike':'shuriken');
    assert.ok(a[6]>=0&&a[8]>0&&a[2]!==a[6]);
@@ -320,7 +329,7 @@ function inspect(file,full){
   if(z[9]&32)f.add('following');
   if(z[9]&2048)inc(s,'instant');
   if(z[9]&4096)inc(s,'clipped');
-  if(z[24]>=0&&!(z[9]&(16|32|512))){
+  if(z[24]>=0&&!(z[9]&(16|32|512|131072))){
    inc(s,'orderedPoints');inc(s,'clickDistance',z[24]);
    if(z[24]>=1000)inc(s,'offsetPoints');
   }
@@ -423,7 +432,8 @@ function inspect(file,full){
   if(combo.length>=2)tags.push('组合/'+combo.join('+'));
   for(const t of unique(tags)){
    const v=form(definition,t);
-   v.total++;if(blind)v.blind++;if(!v.sample)v.sample=when(id,c[0]/1000);
+   v.total++;if(blind)v.blind++;if(group==='confirmation')v.confirmation++;
+   if(!v.sample)v.sample=when(id,c[0]/1000);
    if(tested[i])v.checked++;
    if(tested[i]===2)v.passed++;
    if(c[7]>0&&c[16]>0)v.unit++;
@@ -447,8 +457,8 @@ function inspect(file,full){
   if(!row.event&&evidence.has(k))row.event=when(id,evidence.get(k));
   const worst=Math.max(r.worst||0,row.stats.worst||0);
   row.stats=totals([row.stats,r]);row.stats.worst=worst;
-  if(ref||blind){
-   const category=ref?'reference':'blind';
+  if(ref||blind||group==='confirmation'){
+   const category=group;
    if(!byKey.has(category))byKey.set(category,new Map());
    const m=byKey.get(category);
    const previous=m.get(k)||{},next=totals([previous,r]);
@@ -511,7 +521,7 @@ function assessment(row){
   if(s.badRadius)follow.push('半径修正');
   if(s.states>s.removed||s.states&&!s.removed)follow.push('独立移除');
   if(s.otherUnit)follow.push('子单位或复制来源');
-  if(!s.instances)follow.push('被动或异名触发');
+  if(!s.instances)follow.push(s.lightning?'非英雄目标、弹跳与关闭开关':'被动或异名触发');
   return [1,follow.length?follow.join('、'):'逐形态核对目标、生命周期与可见性'];
  }
  if(row.games.size)return [3,'仅出现名称、装备、学习或未绑定日志'];
@@ -529,7 +539,7 @@ const columns=[
  ['hits','伤害落点'],['heroHits','英雄落点'],['relayHits','非英雄落点'],['boundHits','唯一弹道配对'],['applications','状态添加'],['states','已识别状态'],
  ['affectedPairs','已绑定施放与受影响英雄对'],['controlledPairs','结界黑洞与受控英雄对'],['unknownActor','另有未定位主体'],
  ['launchCP','位移起点粒子'],['otherMoves','非选中主体位移'],['attribute','切换属性'],['clipped','终局截断'],['clippedFlights','弹道终局截断'],
- ['independent','独立开关与触发'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],
+ ['independent','独立开关与触发'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['lightning','普攻引雷'],
  ['instant','瞬时位置'],['orderedPoints','可对照末次点击'],['offsetPoints','与末次点击差≥1'],
  ['orderedMoves','可对照位移'],['offsetMoves','与点击差>100的位移'],
  ['intervals','有效时段'],['removed','有移除'],['purged','驱散'],['damage','伤害日志'],['bought','购买'],['held','持有局数']
@@ -541,7 +551,7 @@ const metrics=(k,s)=>[k,...columns.map(([key])=>s[key]||0),s.pairs?(s.distance/s
 const addReason=(s,t,n)=>n?s.push(t+'×'+n):null;
 function observed(s){
  const facts=[];
- for(const [k,t] of [['paired','施放'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['locatedCasts','可显示'],['mechanismMatched','专项'],['unitOwner','所属英雄'],['passive','触发'],['unit','目标'],['point','区域'],['particleSize','粒子尺寸'],
+ for(const [k,t] of [['paired','施放'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['lightning','普攻引雷'],['locatedCasts','可显示'],['mechanismMatched','专项'],['unitOwner','所属英雄'],['passive','触发'],['unit','目标'],['point','区域'],['particleSize','粒子尺寸'],
    ['flight','飞行'],['channeled','引导'],['moved','位移'],['attribute','属性'],['controlledPairs','受控配对'],['hits','命中点'],['intervals','状态'],['removed','移除'],['learned','学习']])
   addReason(facts,t,s[k]);
  return facts.join(' ');
@@ -577,7 +587,7 @@ function generate(dir,full){
    const base=!name.includes('/')&&!['神杖','魔晶','幻象','非选中单位','充能'].includes(name);
    const passed=state===0&&base&&f.passed===f.total&&f.total>0;
    const conclusion=f.total?(passed?0:1):name.includes('facet')?3:2;
-   forms.push([k,name,row.forms.has(name)?'版本定义':'实录组合',f.total,f.blind,f.unit,f.point,f.flight,
+   forms.push([k,name,row.forms.has(name)?'版本定义':'实录组合',f.total,f.blind,f.confirmation,f.unit,f.point,f.flight,
     f.checked,f.passed,f.sample,status[conclusion]]);
   }
  }
@@ -592,10 +602,12 @@ function generate(dir,full){
  files.set('evidence.tsv',table(['比赛','构建','内部名','验证项','示例毫秒','实测','期望','结论'],proofs));
  files.set('inventory.tsv',table(['内部名','类型','名称','所属英雄','来源','实录构建','预期表现','规则','局数','举例','已核字段','未配对日志','额外选中主体','结论','理由或待查'],index));
  files.set('identity.tsv',table(['类型','内部名','编号','定义摘要','别名'],identity));
- files.set('forms.tsv',table(['内部名','变体或条件','来源','实例','盲测','目标句柄','区域','弹道','施放专项数','施放专项符合','举例','结论'],forms));
+ files.set('forms.tsv',table(['内部名','变体或条件','来源','实例','盲测','复核','目标句柄','区域','弹道','施放专项数','施放专项符合','举例','结论'],forms));
  files.set('fields.tsv',table(labels,fields));
- const blind=byKey.get('blind')||new Map();
- files.set('blind.tsv',table(labels,sorted(blind).map(k=>metrics(k,blind.get(k)))));
+ for(const group of ['blind','confirmation']){
+  const subset=byKey.get(group)||new Map();
+  files.set(group+'.tsv',table(labels,sorted(subset).map(k=>metrics(k,subset.get(k)))));
+ }
  files.set('comparison.tsv',table(['内部名','掩码','原日志','现日志','配对','未配对','额外','原目标名','现目标句柄','原候选位置','现区域','原半径候选','现粒子尺寸','原追踪','现追踪','原直线','现直线'],archives));
  files.set('unmatched.tsv',table(['比赛','内部名','到达帧','时间毫秒','原因'],[...outliers.values()]));
  files.set('matches.tsv',table(['比赛','分组','构建','时长秒','字节','基础帧','技能日志','物品日志','伤害日志','已配对','未配对','额外','非选中主体','触发','有区域实例','有尺寸实例','飞行段','伤害落点','状态时段','有移除','地标一致','越界存活点','异常天赋','直线未识别','追踪未识别','来源未知'],samples));

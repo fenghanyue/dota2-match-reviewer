@@ -353,8 +353,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='action'){
-     // An autocast order or gold transfer is private even if its owner
-     // happens to be in enemy vision. Neither establishes a public target.
+     // Keep autocast and passive triggers private, even if the hero is visible.
      const key=cfg(r[1]),actor=r[2];
      if(!allowedKey(key)||side!=='all'&&!same(actor,side))continue;
      const point=hero(actor,t,side);
@@ -432,8 +431,8 @@ const BattleIndex=(()=>{
     }else if(kind==='regions'){
      if((!replica&&!p.layers.areas)||t<r[14]||k==='zuus_thundergods_wrath')continue;
      const unitKey=r[9]&16?cfg(r[25]):null;
-     // A ward's entity mask alone cannot establish enemy true sight.
-     if(side!=='all'&&k.startsWith('item_ward_')&&!same(actor,side))continue;
+     // An entity mask alone cannot establish enemy true sight.
+     if(side!=='all'&&!same(actor,side)&&(k.startsWith('item_ward_')||k==='broodmother_sticky_snare'))continue;
      const change=last(r[11],t,4);
      const mask=change<0?r[8]:r[11][change+3];
      if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
@@ -445,7 +444,7 @@ const BattleIndex=(()=>{
      const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)?0:r[6];
      if(!point.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius,replica,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
-      axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),
+      axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-from)/1000,normal:r[7],from});
     }else if(kind==='cast'){

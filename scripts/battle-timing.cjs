@@ -85,7 +85,7 @@ function compareStatuses(d,model){
 }
 function mergeStatuses(dest,group,d,model){
  for(const [k,r] of compareStatuses(d,model)){
-  const id=(group==='blind'?'盲测':'开发')+'/'+k;
+  const id=(group==='blind'?'盲测':group==='confirmation'?'复核':'开发')+'/'+k;
   const at=t=>d.id+'@'+t;
   if(!dest.has(id))dest.set(id,{name:id.split('/')[0],ability:r.ability,kind:r.kind,sample:at(r.time)});
   const x=dest.get(id);

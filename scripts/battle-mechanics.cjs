@@ -82,6 +82,7 @@ const signatures={
  puck_illusory_orb:'直线速度与射程或逐包曲线与销毁',
  grimstroke_ink_creature:'幻影实体与成功返回的追踪弹',
  hoodwink_bushwhack:'发射方向、销毁时刻、落地粒子与尺寸',
+ broodmother_sticky_snare:'两端、矢量、预警与生效粒子、独立寿命',
  [hammer]:'引导边界、打断或落点和尺寸',
  [slash]:'位移与每次实测刺击方向、长度和宽度',
  [shrapnel]:'落点、粒子尺寸与预警时序',
@@ -231,6 +232,17 @@ function auditMap(d,model,group,out,tested){
      if(at>=t&&at<u[1]&&!point(visible(at)?.point,changes[j+1],changes[j+2]))return '单位轨迹';
     }else if(!point(visible(t).point,u[4],u[5]))return '单位坐标';
    }
+   return;
+  }
+  if(k==='broodmother_sticky_snare'){
+   const a=areas.find(v=>v[9]&512),b=areas.find(v=>v[9]&256);
+   if(areas.length!==2||!a||!b||a[3]===b[3]||a[15]===b[15]||a[22]!==b[22])return '网线锚点';
+   if(!(c[10]&2)||areas.some(v=>(v[9]&131075)!==131075||v[19]<0||v[19]>=1000||v[9]&4096)||
+      Math.hypot(a[16]-b[4],a[17]-b[5])>=1||Math.hypot(a[16]-a[4],a[17]-a[5])>901)return '网线矢量';
+   if(Math.abs(a[10]-a[22]-2000)>100||a[10]>=a[1])return '网线生效粒子';
+   const line=ms=>scene(ms).areas.find(r=>r.cast===i&&r.thread&&!r.secondary&&point(r.axis,a[16],a[17]));
+   if(line(a[14]-1)||!line(a[14])?.warning||!line(a[10]-1)?.warning||line(a[10])?.warning!==false||
+      line(a[1]-1)?.warning!==false||line(a[1]))return '网线显示时段';
    return;
   }
   if(k==='grimstroke_ink_creature'){

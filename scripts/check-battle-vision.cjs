@@ -104,6 +104,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    for(const c of s.cards)assert.ok(c.count<=s.badges.size,d.id+' inferred group size');
    for(const z of s.areas){
     assert.ok(!z.replica,d.id+' clone in team view');
+    if(z.key==='broodmother_sticky_snare'||z.key.startsWith('item_ward_'))
+     assert.equal(d.teams[z.actor],team,d.id+' concealed object at '+t);
     assert.ok(all.areas.some(a=>a.cast===z.cast&&a.owner===z.owner&&a.from===z.from&&a.radius===z.radius&&
      a.point[0]===z.point[0]&&a.point[1]===z.point[1]),d.id+' unknown area at '+t);
    }

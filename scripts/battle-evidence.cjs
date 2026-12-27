@@ -30,6 +30,23 @@ function checkFields(d,model){
  };
  const count=(k,n)=>field(k,'施放数',casts(k).length,n);
  const unique=rows=>new Set(rows).size;
+ if(id==='9165539324'||id==='9169239061'){
+  const k='broodmother_sticky_snare',n=id==='9165539324'?3:4,ends=regions(k);
+  count(k,n);
+  field(k,'两端分别与状态矢量相差小于 1',unique(ends.filter(r=>(r[9]&131072)&&r[19]>=0&&r[19]<1000).map(r=>r[3])),2*n);
+  field(k,'主端预警和实测生效时刻',ends.filter(r=>(r[9]&512)&&(r[9]&64)&&
+   Math.abs(r[10]-r[22]-2000)<100&&r[10]<r[1]).length,n);
+  const roots=b.links.filter(l=>b.names[l[8]]===k&&b.names[l[2]]==='modifier_broodmother_sticky_snare_root');
+  field(k,'各受控英雄独立添加和移除',roots.filter(l=>l[1]>=0&&l[9]>l[0]).length,4,roots[0]?.[0]);
+ }
+ if(id==='9170099995'){
+  const k='zuus_lightning_hands',rows=actions(k);
+  field(k,'普攻和首道弧形闪电同目标、同毫秒',rows.filter(a=>a[5]===2&&a[8]===0&&
+   hits('zuus_arc_lightning').some(h=>h[2]===a[2]&&h[3]===a[6]&&h[0]===a[0]&&h[7]===a[7]&&(h[12]&512))).length,14,1350867);
+  assert.equal(casts(k).length,0);
+  assert.ok(casts('zuus_arc_lightning').some(c=>c[0]===1349633));
+  assert.ok(!rows.some(a=>a[0]===1349633));
+ }
  if(id==='9165034472'||id==='9165679289'){
   const n=id==='9165034472'?9:8;
   count(sphere,n);

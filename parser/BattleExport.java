@@ -214,6 +214,36 @@ public final class BattleExport {
     private record Strike(int time,int source,int target,int type) {}
     private final List<Transfer> transfers=new ArrayList<>();
     private final List<Strike> strikes=new ArrayList<>();
+    // A normal cast and a Shard proc both deal Arc Lightning damage. Only
+    // attribute a proc when the first bolt is bound to the two real heroes
+    // of a simultaneous attack. Bounces and hand casts keep their own facts.
+    private void lightningHands(int tick) throws IOException {
+        if (strikes.isEmpty() || !rules.enabled(BattleRules.HANDS)) return;
+        for (Log l:logs) {
+            if (!BattleRules.ARC.equals(l.name) || !l.type.equals("damage") || (l.flags&512)==0 ||
+                    !l.realActor || !l.realTarget || l.tick!=tick) continue;
+            int j=slot(l.actor),victim=slot(l.target);
+            if (j<0 || victim<0 || j==victim) continue;
+            int source=handle(game.heroes[j]),target=handle(game.heroes[victim]);
+            if (!good(source) || !good(target) || !game.hasUpgrade(source,false)) continue;
+            int attacks=0,bolts=0,events=0;
+            for (Strike strike:strikes) if (strike.type==2 && strike.time==l.time &&
+                    strike.source==j && strike.target==victim) attacks++;
+            if (attacks!=1) continue;
+            for (Log event:logs) if (BattleRules.ARC.equals(event.name) && l.actor.equals(event.actor)) events++;
+            if (events!=1) continue;
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && p.binding==source &&
+                    p.victim==target && p.name.equals("zuus_arc_lightning_head")) bolts++;
+            if (bolts!=1) continue;
+            Entity button=findButton(game.heroes[j],BattleRules.HANDS);
+            if (button==null || integer(n(button,"m_iLevel"),0)<=0) continue;
+            for (Modifier m:modifiers.values()) if (m.parent==source && m.caster==source &&
+                    m.ability==handle(button) && m.name.equals("modifier_zuus_lightning_hands")) {
+                add(actions,l.time,key(BattleRules.HANDS),j,source,m.ability,2,victim,tick,0);
+                break;
+            }
+        }
+    }
     private void actions(int tick) throws IOException {
         for (var order:autoOrders.entrySet()) {
             int handle=order.getKey(),source=order.getValue(),j=slot(source);
@@ -273,8 +303,9 @@ public final class BattleExport {
         // game start. Hold one packet, then classify on the real horn.
         boolean closing=!game.active && closingLog(t,game.endTick,e.getTimestamp(),game.endTime);
         if (!game.active && !closing && (game.startTick>=0 || !cast || !realActor)) return;
-        if (game.active && rules.enabled(BattleRules.JINADA) && e.hasValue()) {
-            if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 && transfers.size()<128)
+        if (game.active && e.hasValue()) {
+            if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 &&
+                    transfers.size()<128 && rules.enabled(BattleRules.JINADA))
                 transfers.add(new Transfer(logTime(e),slot(target),e.getValue()));
             if (type.equals("damage") && realActor && realTarget && e.getValue()>0 && strikes.size()<1024) {
                 int kind=k==null && e.hasDamageCategory() && e.getDamageCategory()==1?2:
@@ -537,6 +568,7 @@ public final class BattleExport {
     private record Modifier(int serial,int parent,int caster,int ability,int aura,String name,
                             int level,int duration,boolean isAura) {}
     private final Map<Integer,Modifier> modifiers=new HashMap<>();
+    private final Map<Integer,Point[]> snareVectors=new HashMap<>();
     private final Map<Integer,Object[]> heroEffects=new HashMap<>();
     private final List<Modifier> pendingMods=new ArrayList<>();
     private final Set<Integer> endedMods=new HashSet<>(),deleted=new HashSet<>();
@@ -560,6 +592,13 @@ public final class BattleExport {
         if (!game.active) return;
         Modifier old=modifiers.get(id);
         if (old!=null && entry!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent()) return;
+        if (entry!=null && "modifier_broodmother_sticky_snare".equals(k) && rules.enabled(BattleRules.SNARE)
+                && entry.hasVStart() && entry.hasVEnd()) {
+            var a=entry.getVStart();
+            var b=entry.getVEnd();
+            Point start=world(a.getX(),a.getY()),end=world(b.getX(),b.getY());
+            if (start!=null && end!=null) snareVectors.put(entry.getSerialNum(),new Point[]{start,end});
+        }
         if (entry!=null && "modifier_teleporting".equals(k) && entry.hasVEnd()) {
             var v=entry.getVEnd();
             tpEnds.put(entry.getAbility(),new Teleport(world(v.getX(),v.getY()),millis(entry.getDuration()),entry.getSerialNum()));
@@ -576,7 +615,7 @@ public final class BattleExport {
         pendingMods.add(mod);
     }
     void reset() {
-        modifiers.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
+        modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
         active.clear();cloneBuffs.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
         if (game.active) note("tableReset");
@@ -626,6 +665,7 @@ public final class BattleExport {
         // control point. Compare CP0 to a thinker or an earlier launch CP1.
         int residual=-1,expected,bindingName=-1;
         float measured;
+        int peer,threadParticle=-1;
         Point axisEnd;
         Point center;
         final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
@@ -825,7 +865,7 @@ public final class BattleExport {
         final int caster,owner;
         Point origin,end,axis;
         float rx,ry,rz,width,startZ,endZ,ux,uy,speed;
-        int binding,age;
+        int binding,victim,age;
         boolean dirty=true,used;
         Curve curve;
         Shot shot;
@@ -890,6 +930,7 @@ public final class BattleExport {
             }
         } else if (m.hasUpdateParticleEnt()) {
             var cp=m.getUpdateParticleEnt();
+            if (cp.getControlPoint()==1) p.victim=cp.getEntityHandle();
             if (cp.getControlPoint()==0) {
                 p.binding=cp.getEntityHandle();
                 if (cp.hasFallbackPosition()) {
@@ -945,6 +986,37 @@ public final class BattleExport {
         z.radius=width;
         if (skill.equals(BattleRules.SLASH)) {z.expected=width;z.measured=p.width;}
         particleAreas.put(id,z);
+        p.used=true;
+    }
+    // Both particle fallback positions can point at the same anchor.
+    // Validate the independent modifier vector against both handles. The
+    // far anchor may retire before the primary thinker and active trap.
+    private void snare(int id,Particle p,boolean warning) {
+        if (!rules.enabled(BattleRules.SNARE) || !good(p.caster) || p.caster!=p.binding ||
+                !good(p.victim) || p.binding==p.victim) return;
+        Area a=active.get(p.binding),b=active.get(p.victim);
+        if (a==null || !a.cast.key.equals(BattleRules.SNARE) || (a.cast.flags&2)==0) return;
+        if (warning) {
+            Point[] v=snareVectors.get(a.serial);
+            if (v==null || b==null || b.cast!=a.cast || b.packetStart!=a.packetStart ||
+                    a.packetStart!=now || !v[0].near(a.center) || !v[1].near(b.center) ||
+                    v[0].distance(v[1])<1 || v[0].distance(v[1])>901) return;
+            a.axisEnd=b.center;
+            a.peer=b.parent;
+            a.residual=Math.round(v[0].distance(a.center)*1000);
+            b.residual=Math.round(v[1].distance(b.center)*1000);
+            a.observed=b.observed=Math.max(a.from,now);
+            a.activated=Integer.MAX_VALUE;
+            int flags=BattleRules.PARTICLE|BattleRules.THREAD|BattleRules.SPECIAL;
+            a.evidence|=flags|BattleRules.VECTOR|BattleRules.WARNING;
+            b.evidence|=flags|BattleRules.SECONDARY;
+        } else {
+            // CP2 gives the thread length, never a radius. Wait for the
+            // actual activation packet, even after the nominal two seconds.
+            if (a.peer!=p.victim || p.width!=900 || a.activated!=Integer.MAX_VALUE) return;
+            a.activated=now;
+            a.threadParticle=id;
+        }
         p.used=true;
     }
     private void glacier(Particle p,boolean marker) {
@@ -1040,6 +1112,11 @@ public final class BattleExport {
             0,at,0,0,0,at,-1,measured,expected,now,now,cast.clickError(p.origin));
     }
     private void particleStart(int id,Particle p) throws IOException {
+        if (p.name.equals("broodmother_scepter_sticky_snare_telegraph") ||
+                p.name.equals("broodmother_scepter_sticky_snare")) {
+            snare(id,p,p.name.endsWith("_telegraph"));
+            return;
+        }
         if (p.name.equals("hoodwink_bushwhack_projectile") && rules.enabled(BattleRules.BUSH)) {
             if (p.shot==null && p.origin!=null && p.end!=null && p.origin.distance(p.end)>1 &&
                     good(p.caster) && p.speed==1200) {
@@ -1726,12 +1803,13 @@ public final class BattleExport {
         for (Iterator<Area> it=active.values().iterator();it.hasNext();) {
             Area z=it.next();
             if ((z.serial!=0 && endedMods.contains(z.serial)) || deleted.contains(z.parent)
+                    || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
                     || (z.serial==0 && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
                 z.finish(now);it.remove();
             }
         }
         endMotions();
-        pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
+        snareVectors.clear();pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
     }
     void tick(int t,int pickedUp) throws IOException {
         now=millis(game.estimatedClock);
@@ -1753,6 +1831,7 @@ public final class BattleExport {
             Point p=position(game.heroes[pickedUp]);
             add(globals,now,5,pickedUp,x(p),y(p),t);
         }
+        lightningHands(t);
         recordLogs();
         actions(t);
         updateChannels();
