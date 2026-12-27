@@ -23,7 +23,8 @@ final class BattleRules {
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
         SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
         SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
-        FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking";
+        FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
+        CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;
@@ -36,6 +37,21 @@ final class BattleRules {
         disabled=new HashSet<>(Arrays.asList(System.getProperty("replay.disableRules","").split(",")));
     }
     boolean enabled(String key) {return known && !disabled.contains("*") && !disabled.contains(key);}
+    static String connectionSource(String modifier) {
+        return switch (modifier) {
+            case "modifier_spirit_breaker_charge_of_darkness" -> CHARGE;
+            case "modifier_huskar_life_break_charge" -> BREAK;
+            case "modifier_wisp_tether" -> TETHER;
+            default -> null;
+        };
+    }
+    static boolean connectionTarget(String key,String modifier) {
+        return switch (key) {
+            case CHARGE -> modifier.equals("modifier_spirit_breaker_charge_of_darkness_vision");
+            case TETHER -> modifier.equals("modifier_wisp_tether_haste");
+            default -> false;
+        };
+    }
     static String normal(String key) {
         return key.replace("item_","").replace("_","").replace("zuus","zeus")
             .replace("abyssalunderlord","underlord");

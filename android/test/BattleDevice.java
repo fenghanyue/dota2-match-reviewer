@@ -152,7 +152,46 @@ public class BattleDevice extends Instrumentation {
         if(!result.startsWith("\"PASS"))throw new IOException(result);
         if(!legacy)checkMapUnits();
         checkPlayback(window);
+        if(!legacy)checkConnections();
         runOnMainSync(activity::finish);
+    }
+    // These short DEM extracts live only in the instrumentation APK.
+    // Use the installed player's own decoder after timing the full match.
+    private void checkConnections()throws Exception{
+        ByteArrayOutputStream fixture=new ByteArrayOutputStream();
+        try(InputStream in=getContext().getAssets().open("connections.json")){
+            byte[] bytes=new byte[8192];
+            int n;
+            while((n=in.read(bytes))!=-1)fixture.write(bytes,0,n);
+        }
+        String result=js("""
+            (raw=>{
+              const cases=JSON.parse(raw),checks=[
+                ['spirit_breaker_charge_of_darkness',573600,13535363,575933],
+                ['huskar_life_break',1297800,6914843,1298133],
+                ['wisp_tether',1312720,6261393,1319467]
+              ];
+              if(cases.length!==checks.length)return 'FAIL fixture count';
+              for(const [i,[skill,t,handle,end]] of checks.entries()){
+                const d=cases[i].replay,m=BattleIndex.create(d,[],[],[]);
+                const team=d.teams[d.battle.casts[0][2]]===2?'rad':'dire';
+                BattleIndex.select(m.p,'skill','all');
+                const lines=(ms,side='all')=>m.at(ms/1000,side).connections;
+                const [a]=lines(t);
+                if(a?.key!==skill||a.handle!==handle||lines(t).length!==1)return 'FAIL '+skill;
+                if(lines(end).length||lines(t,team)[0]?.handle!==handle||
+                   lines(t,team==='rad'?'dire':'rad').length)return 'FAIL visibility '+skill;
+                const unit=m.unitsAt(t).find(u=>u.handle===handle);
+                if(!unit||unit.x!==a.dest[0]||unit.y!==a.dest[1])return 'FAIL endpoint '+skill;
+                if(i===0&&lines(t-1).some(r=>r.handle===handle))return 'FAIL early charge';
+                m.p.layers[unit.kind<4?'lanes':'neutrals']=false;
+                if(lines(t).length)return 'FAIL hidden unit '+skill;
+              }
+              return 'PASS connections '+cases.length;
+            })(
+            """+org.json.JSONObject.quote(fixture.toString("UTF-8"))+")");
+        report(result);
+        if(!result.startsWith("\"PASS connections"))throw new IOException(result);
     }
     private void checkMapUnits()throws Exception{
         String result=js("""

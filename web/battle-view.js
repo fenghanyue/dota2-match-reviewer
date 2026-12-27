@@ -154,7 +154,7 @@ const BattleView=(()=>{
    const px=([x,y])=>{const [u,v]=project(x,y);return [u*w/100,v*h/100]};
    const unit=Math.abs(px([1000,0])[0]-px([0,0])[0])/1000;
    const inView=([x,y],r=0)=>x>=-r&&x<=w+r&&y>=-r&&y<=h+r;
-   const markups=[],occupied=[],requests=[];
+   const markups=[],occupied=[],requests=[],guides=[];
    const reserve=(x,y,bw,bh)=>occupied.push([x,y,bw,bh]);
    const free=(x,y,bw,bh)=>x>=3&&x+bw<=w-3&&y>=3&&y+bh<=h-3&&
     !occupied.some(([a,b,c,d])=>x<a+c+2&&x+bw+2>a&&y<b+d+2&&y+bh+2>b);
@@ -366,6 +366,23 @@ const BattleView=(()=>{
      if(zoom>=2.1)label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
     }
    }
+   for(const c of scene.connections){
+    const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether';
+    if(!inView(a,12)&&!inView(b,12))continue;
+    const tint=rope?'#71eeff':'#ffbd64',r=c.target<0?clamp(unit*58,5,8):size/2+3;
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    if(length>r+size/2){
+     const point=d=>[a[0]+dx*d/length,a[1]+dy*d/length];
+     const start=point(size/2),end=point(length-r);
+     path([start,end],'#081529a8',3.5);
+     if(rope)path([start,end],tint,1.7);
+     else arrow(start,end,tint,1.5,true);
+    }
+    circle(...b,r,null,tint,1.6);
+    guides.push({a,b,r});
+    if(!scene.casts.some(z=>z.cast===c.cast))
+     label(c.key,a,6,-1.1,art(c.key),zoom>=2?title(c.key):'',tint,c.cast);
+   }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest);
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
@@ -502,6 +519,18 @@ const BattleView=(()=>{
     label(g.g,a&&inView(a)?a:[w/2,1],1,Math.PI/2,pic,text,'#ffe5af');
    }
    if(!model.enhanced&&zoom===1)place('battleLegacy',7,h-25,'重新解析原始录像可看战斗效果');
+   // Leave the ring and connecting line clear of skill labels. Sample
+   // from a visible end so even a cross-map charge costs one screenful.
+   for(const {a,b,r} of guides){
+    reserve(b[0]-r,b[1]-r,2*r,2*r);
+    const [start,end]=inView(a,12)?[a,b]:[b,a];
+    const dx=end[0]-start[0],dy=end[1]-start[1],length=Math.hypot(dx,dy);
+    for(let d=0;d<length;d+=10){
+     const pt=[start[0]+dx*d/length,start[1]+dy*d/length];
+     if(!inView(pt,12))break;
+     reserve(pt[0]-5,pt[1]-5,10,10);
+    }
+   }
    const placed=new Set(),named=new Set();
    for(const {k,at,priority,tilt,icon,text,tint,cast} of requests.sort((a,b)=>a.priority-b.priority)){
     const token=k+':'+Math.round(at[0])+':'+Math.round(at[1]);

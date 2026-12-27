@@ -17,7 +17,8 @@ const BattleIndex=(()=>{
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall abyssal_underlord_firestorm '+
-  'witch_doctor_paralyzing_cask lion_impale mirana_arrow sven_storm_bolt').split(' '));
+  'witch_doctor_paralyzing_cask lion_impale mirana_arrow sven_storm_bolt '+
+  'spirit_breaker_charge_of_darkness wisp_tether').split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
@@ -141,9 +142,12 @@ const BattleIndex=(()=>{
     bins.get(i).push(unit);
    }
   }
-  return (t,layers,flights)=>{
+  return (t,layers,flights,connection)=>{
    const result=[];
    for(const u of bins.get(Math.floor(t/span))||[]){
+    // A connection names a particular lifetime of a creep, just like a
+    // projectile does. Do not reacquire it after conversion or respawn.
+    if(connection&&(connection[3]!==u.handle||connection[0]<u.from))continue;
     if(t<u.from||t>=u.end||!(u.kind<4?layers.lanes:layers.neutrals))continue;
     const {handle,key,kind,team,path}=u,i=last(path,t,4);
     let x=path[i+1],y=path[i+2];
@@ -194,9 +198,9 @@ const BattleIndex=(()=>{
  function validate(raw,players){
   const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
   const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
-   hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8]};
+   hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8],connections:[10,10]};
   for(const field of ['names','paths','life',...Object.keys(widths)]){
-   if((field==='actions'||field==='shields'||field==='innates')&&raw[field]===undefined)continue;
+   if((field==='actions'||field==='shields'||field==='innates'||field==='connections')&&raw[field]===undefined)continue;
    if(!Array.isArray(raw[field]))fail(field);
   }
   if(raw.names.length>16384||raw.names.some(k=>!validKey(k)))fail('names');
@@ -234,6 +238,13 @@ const BattleIndex=(()=>{
     }else if(field==='casts'||field==='hits'){
      if(!ref(r[1],raw.names))fail(field,i);
      if(field==='hits'&&r[13]!=null&&r[13]!==-1&&!ref(r[13],raw.casts))fail(field,i);
+    }else if(field==='connections'){
+     const c=raw.casts[r[2]],k=raw.names[c?.[1]];
+     if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[0]>=r[1]||!ref(r[2],raw.casts)||r[0]<c[0]||
+        !ref(c[2],raw.life)||r[3]<=0||r[3]>=16777215||r[3]===c[5]||r[4]===c[2]||
+        r[4]!==-1&&!ref(r[4],raw.life)||r[5]<=0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
+        (k==='huskar_life_break'?r[6]!==0||!r[8]:r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'))
+      fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
      if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
@@ -404,6 +415,11 @@ const BattleIndex=(()=>{
   // illusion or creep. Compare the first direct launch from this exact
   // caster and ability. Keep the original order and every flight intact.
   const firstLaunch=new Map();
+  const firstConnection=new Map();
+  for(const r of b?.connections||[]){
+   index.add('connections',r,r[0],r[1]);
+   if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
+  }
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
    const c=b.casts[id],k=castKey(c),tolerance=k==='windrunner_powershot'?30:80;
    if(source===-3||end-from>=normal-tolerance)return false;
@@ -441,7 +457,7 @@ const BattleIndex=(()=>{
    }
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],actions:[],areas:[],flights:[],moves:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
    const items=new Set(),controls=new Map();
    let shownTreads;
    for(const ev of index.at(t)){
@@ -553,7 +569,8 @@ const BattleIndex=(()=>{
      if(item)items.add(actor+':'+k);
      const aimAt=c[19]??from;
      let aim=null;
-     if(t>=aimAt&&actor!==target){
+     const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
+     if(t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0){
@@ -577,6 +594,20 @@ const BattleIndex=(()=>{
        shownTreads.set(id,current);
       }
      }
+    }else if(kind==='connections'){
+     // Unit locations are global. A hero's pursuit or tether still
+     // belongs to that hero's side and requires a live, visible endpoint.
+     if(side!=='all'&&!same(actor,side))continue;
+     const origin=hero(actor,t,side),recipient=r[4];
+     if(!origin)continue;
+     let dest;
+     if(slot(recipient)){
+      if(known(recipient,from,side))dest=hero(recipient,t,side);
+     }else{
+      const u=creeps?.(t,p.layers,null,r)[0];
+      if(u)dest=[u.x,u.y];
+     }
+     if(dest)out.connections.push({key:k,cast:r[2],actor,target:recipient,handle:r[3],origin,dest,from});
     }else if(kind==='moves'){
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!same(r[3],side)||!same(actor,side)))continue;

@@ -73,7 +73,9 @@ const spawned={
 const many=new Set(['item_demonicon','invoker_forge_spirit','lycan_summon_wolves','warlock_rain_of_chaos',
  'rattletrap_power_cogs','furion_force_of_nature','beastmaster_summon_raptor','enigma_demonic_conversion',
  'visage_summon_familiars','venomancer_plague_ward']);
+const connections=new Set(['spirit_breaker_charge_of_darkness','wisp_tether','huskar_life_break']);
 const signatures={
+ ...Object.fromEntries([...connections].map(k=>[k,'自身状态、每段目标和连线起止'])),
  ...Object.fromEntries(Object.keys(spawned).map(k=>[k,k==='item_ward_dispenser'?'切换或放置，守卫类型与显示时段':'生成单位名、句柄、位置与独立区间'])),
  ...Object.fromEntries([...blink].map(k=>[k,'实际移动起点与终点'])),
  ...Object.fromEntries([...zones].map(k=>[k,'位置、粒子尺寸与实测时刻'])),
@@ -205,10 +207,30 @@ function auditMap(d,model,group,out,tested){
      !scene(h[1]).channels.some(x=>x.cast===i&&!x.interrupted))r.counts[10]++;
   else{fail(r,h[0],'引导边界');cells[i].errors.push('引导边界')}
  }
+ const segments=new Map();
+ for(const r of b.connections||[]){
+  if(!segments.has(r[2]))segments.set(r[2],[]);
+  segments.get(r[2]).push(r);
+ }
  function check(i,c,k){
   const {areas,channels,moves,flights,errors}=cells[i],z=areas[0];
   if(errors.length)return errors[0];
   if(!c[5]||!c[6])return '缺少行为实体';
+  if(connections.has(k)){
+   const parts=segments.get(i);
+   if(!parts)return '缺少持续连线';
+   if(c[8]!==parts[0][7]||c[7]>0&&c[7]!==parts[0][3])return '首段目标或起始帧';
+   for(const [j,a] of parts.entries()){
+    if(a[9])return '终场截断';
+    if(!a[5]||a[5]!==parts[0][5]||!a[6]&&!a[8])return '缺少连线依据';
+    if(j&&parts[j-1][1]>a[0])return '目标重叠';
+    const active=t=>scene(t).connections.filter(v=>v.cast===i&&v.from===a[0]);
+    if(active(a[0]-1).length||active(a[1]).length)return '连线边界';
+    const mid=active(Math.floor((a[0]+a[1]-1)/2));
+    if(mid.length!==1||mid[0].handle!==a[3])return '连线目标不可见';
+   }
+   return;
+  }
   if(Object.hasOwn(spawned,k)){
    if(k==='item_ward_dispenser'&&c[11]===9){
     if(areas.length||!scene(c[0]).casts.some(x=>x.cast===i&&x.switchWard))return '切换与放置冲突';

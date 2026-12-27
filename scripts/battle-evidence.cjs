@@ -337,8 +337,10 @@ function checkFields(d,model){
   field(k,'落地半径和发射时的加成',regions(k).filter(z=>z[6]>0&&z[6]===z[20]&&z[6]===z[21]).length,n);
   if(id==='9166189909'){
    field(k,'近距离同帧发射并落地',flights(k).filter(f=>f[0]===f[1]).length,1,497667);
-   field(k,'偷取后按发射时的加成计算',regions(k).filter(z=>z[0]===2343934&&z[6]===339&&
-    (b.casts[z[2]][10]&1)).length,1,2342767);
+   // Particle 20692 starts at tick 77718 and ends at 77752. The server
+   // counts 677 paused ticks since tick 6758, one more than the old clock.
+   field(k,'偷取后按发射时的加成计算',regions(k).filter(z=>z[0]===2343900&&z[6]===339&&
+    (b.casts[z[2]][10]&1)&&flights(k).some(f=>f[6]===z[2]&&f[0]===2342767&&f[1]===z[0])).length,1,2342767);
    const blast='winter_wyvern_splinter_blast';
    count(blast,112);
    field(blast,'碎裂冲击首段速度',flights(blast).filter(f=>f[6]>=0&&f[12]===1200).length,112);
@@ -357,7 +359,12 @@ function checkFields(d,model){
   const rs=regions(shell).filter(z=>b.casts[z[2]][10]&1);
   field(shell,'拉比克偷取后实际半径',rs.filter(z=>z[6]>0&&z[6]===z[20]&&z[20]===z[21]).length,stolen[id],rs[0]?.[0]);
   assert.equal(regions(shell).length,casts(shell).length,'duplicate charge or missing area');
-  if(id==='9169799958')assert.equal(rs.find(r=>r[0]===651133)?.[6],491);
+  if(id==='9169799958'){
+   // The four pauses end before tick 30106. The corrected thinker
+   // creation is within one tick of the cast, so use its log time.
+   const first=rs.find(r=>b.casts[r[2]][8]===30106);
+   assert.deepEqual([first?.[0],first?.[3],first?.[6],first?.[10]],[651033,11291114,491,652267]);
+  }
  }
  return rows;
 }

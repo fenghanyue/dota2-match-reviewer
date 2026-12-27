@@ -347,7 +347,7 @@ public final class BattleExport {
     }
 
     private record Cast(int id,int time,int tick,String key,int slot,int source,int ability,
-                        int target,int level,int mask,int flags,Point origin,int radius,Point click) {
+                        int target,int level,int mask,int flags,Point origin,int radius,Point click,String targetName) {
         // Distance from the most recent click is a diagnostic only. Never
         // use this value to move the effect, the caster, or the target.
         int clickError(Point result) {
@@ -515,7 +515,7 @@ public final class BattleExport {
         if (normal>0 && rules.enabled(l.name)) normal+=BattleCatalog.radiusBonus(l.name,talents.get(source));
         Point start=position(unit);
         Cast c=new Cast(casts.size(),time,l.tick,l.name,actor,source,ability,targetHandle,
-            l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null);
+            l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null,l.target);
         recent.addLast(c);
         if (good(ability)) byAbility.put(ability,c);
         int controller=integer(n(unit,"m_iPlayerID"),-1);
@@ -619,6 +619,7 @@ public final class BattleExport {
     }
     void reset() {
         innates.reset();
+        connecting.clear();movementMarkers.clear();
         removedThinkers.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
@@ -1516,6 +1517,91 @@ public final class BattleExport {
         }
         return found;
     }
+    // Charge and Tether identify both actors with modifiers. The status
+    // called "charge_of_darkness_target" is on Spirit Breaker himself.
+    // Only the vision modifier identifies the unit he actually pursues.
+    private final Map<Integer,Connection> connecting=new LinkedHashMap<>();
+    private final List<Object[]> connections=new ArrayList<>();
+    private final Set<Launch> movementMarkers=new HashSet<>();
+    private final class Connection {
+        final Cast cast;
+        final int serial;
+        int target,recipient,started,tick,targetSlot,marker;
+        Connection(Cast c,int serial) {cast=c;this.serial=serial;}
+        void close(int end,boolean clipped) throws IOException {
+            if (target!=0 && end>started)
+                add(connections,started,end,cast.id,target,targetSlot,serial,recipient,tick,marker,clipped?1:0);
+            target=0;
+        }
+        void attach(int t,int handle,int status) throws IOException {
+            // A new target can arrive a packet before the previous one's
+            // modifier is removed. Retire the old leg at the switch.
+            close(now,false);
+            target=handle;recipient=status;tick=t;targetSlot=slot(handle);
+            started=Math.max(now,cast.time);marker=0;
+        }
+        boolean matches(Launch l) {
+            if (l.attack || l.source!=0 || l.ability!=0 || !l.resource.isEmpty() || l.origin==null
+                    || l.id<=0 || l.target==cast.source || target!=0 && target!=l.target) return false;
+            if (cast.key.equals(BattleRules.BREAK)) {
+                Entity victim=entity(l.target);
+                if (l.speed!=1200 || victim==null || (good(cast.target) ? cast.target!=l.target :
+                        !BattleRules.sameUnit(cast.targetName,definition(victim)) &&
+                        !BattleRules.targetMatches(cast.targetName,game.unitName(victim),integer(n(victim,"m_iTeamNum"),0))))
+                    return false;
+            } else if (target==0 || cast.key.equals(BattleRules.TETHER) && l.speed!=1000) return false;
+            Point p=position(entity(cast.source));
+            return p!=null && p.distance(l.origin)<=64;
+        }
+    }
+    private void updateConnections(int tick) throws IOException {
+        for (var it=connecting.values().iterator();it.hasNext();) {
+            Connection s=it.next();
+            if (endedMods.contains(s.serial) || deleted.contains(s.cast.source)) {
+                s.close(now,false);it.remove();
+            } else if (s.target!=0 && (endedMods.contains(s.recipient) || deleted.contains(s.target))) {
+                s.close(now,false);
+            }
+        }
+        // The two table entries can be delivered in either order.
+        for (Modifier m:pendingMods) {
+            if (m.caster!=m.parent || endedMods.contains(m.serial)) continue;
+            String key=BattleRules.connectionSource(m.name);
+            if (key==null || !rules.enabled(key)) continue;
+            Cast c=byAbility.get(m.ability);
+            if (c==null || !c.key.equals(key) || c.slot<0 || c.source!=m.caster || c.tick!=tick) continue;
+            Connection old=connecting.put(c.ability,new Connection(c,m.serial));
+            if (old!=null) old.close(now,false);
+        }
+        if (connecting.isEmpty()) return;
+        for (Modifier m:pendingMods) {
+            Connection s=connecting.get(m.ability);
+            if (s==null || m.caster!=s.cast.source || m.caster==m.parent || endedMods.contains(m.serial)
+                    || !BattleRules.connectionTarget(s.cast.key,m.name)) continue;
+            s.attach(tick,m.parent,m.serial);
+        }
+        // These anonymous position launches guide hero movement. Life
+        // Break has no target modifier at takeoff, so additionally require
+        // one unique same-packet marker matching the cast and charge.
+        for (Connection s:connecting.values()) {
+            boolean leap=s.cast.key.equals(BattleRules.BREAK);
+            if ((leap?s.cast.tick:s.tick)!=tick) continue;
+            Launch found=null;
+            for (Launch l:launches) if (s.matches(l)) {
+                if (found!=null) {found=null;break;}
+                found=l;
+            }
+            if (found==null) continue;
+            boolean shared=false;
+            for (Connection other:connecting.values()) if (other!=s &&
+                    (other.cast.tick==tick || other.tick==tick) && other.matches(found)) {shared=true;break;}
+            if (shared) continue;
+            if (leap) s.attach(tick,found.target,0);
+            s.marker=found.id;
+            movementMarkers.add(found);
+        }
+    }
+
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
@@ -1628,7 +1714,8 @@ public final class BattleExport {
     }
     private void updateFlights() throws IOException {
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
-        for (Launch l:launches) startTracking(l);
+        for (Launch l:launches) if (!movementMarkers.contains(l)) startTracking(l);
+        movementMarkers.clear();
         for (Linear l:starts) startLine(l);
         for (int h:stops) {
             Object[] row=linear.remove(h);
@@ -1882,6 +1969,7 @@ public final class BattleExport {
         logs.clear();
     }
     private void updateObjects(int tick) throws IOException {
+        updateConnections(tick);
         for (int serial:endedMods) {
             Object[] link=heroEffects.remove(serial);
             if (link!=null) link[9]=now;
@@ -2117,6 +2205,8 @@ public final class BattleExport {
         }
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!passives.isEmpty()) out.put("innates",passives);
+        for (Connection s:connecting.values()) s.close(now+1,true);
+        if (!connections.isEmpty()) out.put("connections",connections);
         out.put("casts",casts);out.put("regions",regions);out.put("flights",flights);
         if (!actions.isEmpty()) out.put("actions",actions);
         out.put("moves",moves);out.put("channels",channels);out.put("links",links);

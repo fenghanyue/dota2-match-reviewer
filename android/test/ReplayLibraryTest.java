@@ -276,6 +276,19 @@ public final class ReplayLibraryTest {
             }
             check(Files.readString(stored.toPath()).equals(mapped)&&card(lib,A).getDouble("resume")==40,
                     "failed public unit import preserves existing data and resume");
+            String connection="[100,500,0,321,-1,202,203,44,1054,0]";
+            String tether=mapped.replace("\"names\":[],\"casts\":[]",
+                    "\"names\":[\"wisp_tether\"],\"casts\":[[100,0,0,-1,15,66,77,321,44,1,0,6,0,12000,13000,42]],"+
+                    "\"connections\":["+connection+"]");
+            Files.writeString(file.toPath(),tether);
+            ReplayLibrary.validate(file);
+            for(String bad:List.of(connection.replace("500","100"),connection.replace(",0,321",",1,321"),
+                    connection.replace("-1","1"),connection.replace("321","16777215"),connection.replace("44","1.5"),
+                    connection.replace(",0]",",2]"),connection.replace(",1054,0]",",0]"))){
+                Files.writeString(file.toPath(),tether.replace(connection,bad));
+                try{publish(lib,file,true,A);throw new AssertionError("accepted invalid connection "+bad);}
+                catch(IOException expected){}
+            }
             for(String bad:List.of(
                     versioned.replace("frameDeltas\":1","frameDeltas\":2"),
                     versioned.replace("\"frameDeltas\":1,",""),

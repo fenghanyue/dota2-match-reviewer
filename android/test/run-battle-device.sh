@@ -14,6 +14,7 @@ bt=${ANDROID_BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}
 platform=${ANDROID_PLATFORM_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}
 name=io.github.fenghanyue.dotareplay
 mkdir -p "$stage/classes" "$stage/assets" "$stage/dex"
+cp "$root/../scripts/fixtures/battle/connections.json" "$stage/assets/connections.json"
 args=()
 if [[ $fixture =~ ^stored:([1-9][0-9]{0,18})$ ]]; then
   args=(-e stored "${BASH_REMATCH[1]}")
