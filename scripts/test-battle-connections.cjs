@@ -238,4 +238,4 @@ if(require.main===module){
   console.log('PASS',d.id,JSON.stringify(check(d,fs.readFileSync(mods,'utf8'),fs.readFileSync(shots,'utf8'))));
  }
 }
-module.exports={check,scenes};
+module.exports={check,scenes,cutPath};

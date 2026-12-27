@@ -245,7 +245,44 @@ public final class BattleExport {
             }
         }
     }
+    // Roshan shares Linken's particle. Require a ready item entering
+    // cooldown, equipped by the protected hero, in the very same packet.
+    private static final String SPHERE_CLASS="CDOTA_Item_Sphere";
+    private final Set<Integer> readySpheres=new HashSet<>(),spentSpheres=new HashSet<>();
+    private final Set<Integer> sphereEffects=new LinkedHashSet<>();
+    @OnEntityUpdated(classPattern=SPHERE_CLASS)
+    public void sphereChanged(Entity e,FieldPath[] paths,int count) {
+        int id=e.getHandle();
+        float cd=real(n(e,"m_fCooldown"),-1);
+        if (cd==0) readySpheres.add(id);
+        else if (readySpheres.remove(id) && cd>0 && game.active) spentSpheres.add(id);
+    }
+    private boolean sphereOnHero(int owner,int item) {
+        for (Modifier m:modifiers.values())
+            if (m.parent==owner && m.caster==owner && m.ability==item && "modifier_item_sphere".equals(m.name))
+                return true;
+        return false;
+    }
+    private void blocks(int tick) throws IOException {
+        for (int owner:sphereEffects) {
+            int j=slot(owner),chosen=0;
+            if (j<0 || spentSpheres.isEmpty()) continue;
+            for (int i=0;i<6;i++) {
+                Entity item=game.reference(game.heroes[j],"m_hItems."+SHORT[i]);
+                int id=handle(item);
+                if (!spentSpheres.contains(id) || !(real(n(item,"m_fCooldown"),-1)>0)
+                        || !BattleRules.SPHERE.equals(spell(item)) || !sphereOnHero(owner,id)) continue;
+                Cast cast=byAbility.get(id);
+                if (cast!=null && cast.tick==tick) continue;
+                if (chosen!=0) {chosen=0;break;}
+                chosen=id;
+            }
+            if (chosen!=0) add(actions,now,key(BattleRules.SPHERE),j,owner,chosen,2,-1,tick,0);
+        }
+        sphereEffects.clear();spentSpheres.clear();
+    }
     private void actions(int tick) throws IOException {
+        blocks(tick);
         for (var order:autoOrders.entrySet()) {
             int handle=order.getKey(),source=order.getValue(),j=slot(source);
             if (j<0 || !autoChanges.contains(handle)) continue;
@@ -619,6 +656,7 @@ public final class BattleExport {
     }
     void reset() {
         innates.reset();
+        readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         connecting.clear();movementMarkers.clear();
         removedThinkers.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
@@ -629,6 +667,7 @@ public final class BattleExport {
     @OnEntityCreated
     public void created(Entity e) {
         String type=name(e);
+        if (type.equals(SPHERE_CLASS) && real(n(e,"m_fCooldown"),-1)==0) readySpheres.add(e.getHandle());
         // A bear summoned before the horn can keep the same handle for
         // the match. Track its identity now, without inventing a cast.
         if (type.equals("CDOTA_Unit_SpiritBear")) bears.add(e.getHandle());
@@ -639,6 +678,7 @@ public final class BattleExport {
     }
     @OnEntityDeleted
     public void deleted(Entity e) {
+        if (SPHERE_CLASS.equals(name(e))) readySpheres.remove(e.getHandle());
         if (game.active) {
             deleted.add(e.getHandle());
             // A Spark Wraith disappears in the packet launching its shot.
@@ -962,6 +1002,8 @@ public final class BattleExport {
             if (res.isEmpty() || particles.size()>=4096) return;
             if (res.equals("dropped_aegis") && good(cr.getEntityHandle())) groundShields.add(cr.getEntityHandle());
             int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
+            if (res.equals("immunity_sphere") && good(owner) && rules.enabled(BattleRules.SPHERE))
+                sphereEffects.add(owner);
             particles.put(id,new Particle(res,good(source)?source:owner,owner));
         }
         Particle p=particles.get(id);

@@ -152,18 +152,21 @@ public class BattleDevice extends Instrumentation {
         if(!result.startsWith("\"PASS"))throw new IOException(result);
         if(!legacy)checkMapUnits();
         checkPlayback(window);
-        if(!legacy)checkConnections();
+        if(!legacy){checkConnections();checkBlocks();}
         runOnMainSync(activity::finish);
     }
     // These short DEM extracts live only in the instrumentation APK.
     // Use the installed player's own decoder after timing the full match.
-    private void checkConnections()throws Exception{
+    private String fixture(String file)throws IOException{
         ByteArrayOutputStream fixture=new ByteArrayOutputStream();
-        try(InputStream in=getContext().getAssets().open("connections.json")){
+        try(InputStream in=getContext().getAssets().open(file)){
             byte[] bytes=new byte[8192];
             int n;
             while((n=in.read(bytes))!=-1)fixture.write(bytes,0,n);
         }
+        return org.json.JSONObject.quote(fixture.toString("UTF-8"));
+    }
+    private void checkConnections()throws Exception{
         String result=js("""
             (raw=>{
               const cases=JSON.parse(raw),checks=[
@@ -189,9 +192,25 @@ public class BattleDevice extends Instrumentation {
               }
               return 'PASS connections '+cases.length;
             })(
-            """+org.json.JSONObject.quote(fixture.toString("UTF-8"))+")");
+            """+fixture("connections.json")+")");
         report(result);
         if(!result.startsWith("\"PASS connections"))throw new IOException(result);
+    }
+    private void checkBlocks()throws Exception{
+        String result=js("""
+            (raw=>{
+              const d=JSON.parse(raw).replay,m=BattleIndex.create(d,[],[],[]);
+              const count=(t,side='all')=>m.at(t/1000,side).actions.filter(a=>a.key==='item_sphere'&&a.type===2).length;
+              if(count(2749133)||count(2749134)!==1||count(2749893)!==1||count(2749894))return 'FAIL block interval';
+              if(count(2749200,'dire')||count(2749200,'rad')!==1)return 'FAIL block privacy';
+              if(m.at(2749.2,'all').connections.length)return 'FAIL blocked charge';
+              m.p.layers.items=false;
+              if(count(2749200))return 'FAIL hidden item';
+              return 'PASS Linken block';
+            })(
+            """+fixture("blocks.json")+")");
+        report(result);
+        if(!result.startsWith("\"PASS Linken block"))throw new IOException(result);
     }
     private void checkMapUnits()throws Exception{
         String result=js("""

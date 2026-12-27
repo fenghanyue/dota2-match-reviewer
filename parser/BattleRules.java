@@ -24,7 +24,8 @@ final class BattleRules {
         SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
         SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
         FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
-        CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether";
+        CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether",
+        SPHERE="item_sphere";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;

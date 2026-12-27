@@ -406,8 +406,9 @@ const BattleView=(()=>{
    for(const action of scene.actions){
     const pin=points.find(q=>q.i===action.actor),k=action.key;
     const a=pin?[pin.u,pin.v]:px(action.point);
-    const note=['自动关','自动开','触发','飞镖触发'][action.type];
-    label(k,a,7,-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
+    const block=k==='item_sphere'&&action.type===2;
+    const note=block?'抵挡':['自动关','自动开','触发','飞镖触发'][action.type];
+    label(k,a,block?2:7,block?1.95:-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
    }
    const trails=[];
    for(const f of scene.flights){
