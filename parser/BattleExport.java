@@ -187,11 +187,26 @@ public final class BattleExport {
 
     private record Order(int tick,int source,int ability,String key,int type,int target,Point point,int sequence) {}
     private final Deque<Order> orders=new ArrayDeque<>();
+    // When a hero has to walk into range, the cast log can arrive more
+    // than three seconds later. Retain one uninterrupted direct order.
+    private static final int ORDER_TICKS=90;
+    private final Order[] pendingAim=new Order[10];
+    static boolean lateAim(int age,int type,boolean point,int target,int confirmed) {
+        if (age<=ORDER_TICKS || age>120) return false;
+        return type==5 ? point && confirmed==0 : type==6 && good(confirmed) && target==confirmed;
+    }
     private final Map<Integer,Integer> autoOrders=new LinkedHashMap<>();
     private final Set<Integer> autoChanges=new HashSet<>();
     @OnMessage(CDOTAUserMsg_SpectatorPlayerUnitOrders.class)
     public void order(Context ctx,CDOTAUserMsg_SpectatorPlayerUnitOrders o) {
-        if (!game.active || o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=30) || !o.hasAbilityId()) return;
+        if (!game.active) return;
+        // A move, stop, attack or queued order also invalidates the hint.
+        if (o.getUnitsCount()>64) Arrays.fill(pendingAim,null);
+        else for (int i=0;i<o.getUnitsCount();i++) {
+            int j=slot(handle(index(o.getUnits(i))));
+            if (j>=0) pendingAim[j]=null;
+        }
+        if (o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=30) || !o.hasAbilityId()) return;
         Entity a=index(o.getAbilityId());
         String k=spell(a);
         if (k==null) return;
@@ -204,8 +219,12 @@ public final class BattleExport {
                 continue;
             }
             if (orders.size()>=4096) orders.removeFirst();
-            orders.addLast(new Order(ctx.getTick(),handle(source),handle(a),k,o.getOrderType(),
-                handle(index(o.getTargetIndex())),pos,o.getSequenceNumber()));
+            Order order=new Order(ctx.getTick(),handle(source),handle(a),k,o.getOrderType(),
+                handle(index(o.getTargetIndex())),pos,o.getSequenceNumber());
+            orders.addLast(order);
+            int j=slot(order.source);
+            if (j>=0 && o.getUnitsCount()==1 && !o.getQueue() && (order.type==5 || order.type==6)
+                    && !k.startsWith("item_")) pendingAim[j]=order;
         }
     }
 
@@ -504,7 +523,7 @@ public final class BattleExport {
         for (Iterator<Order> it=orders.descendingIterator();it.hasNext();) {
             Order o=it.next();
             if ((l.flags&256)!=0) break;
-            if (o.type==30 || !o.key.equals(l.name) || o.tick>l.tick || l.tick-o.tick>90
+            if (o.type==30 || !o.key.equals(l.name) || o.tick>l.tick || l.tick-o.tick>ORDER_TICKS
                 || consumedOrders.getOrDefault(o.source,-1)==o.sequence) continue;
             if (!l.realActor && slot(o.source)>=0) continue;
             if (o.source!=source) {
@@ -557,6 +576,19 @@ public final class BattleExport {
         if (good(ability)) byAbility.put(ability,c);
         int controller=integer(n(unit,"m_iPlayerID"),-1);
         Point at=position(entity(targetHandle));
+        // A delayed order can corroborate a known target or identify a
+        // ground command. Never use it to select a caster, target or path.
+        if (actor>=0 && (l.flags&256)==0) {
+            Order last=pendingAim[actor];
+            pendingAim[actor]=null;
+            if (order==null && last!=null && (l.flags&(32|128))==0 && last.source==source
+                    && good(ability) && last.ability==ability && last.key.equals(l.name)
+                    && last.sequence!=consumedOrders.getOrDefault(source,-1)
+                    && lateAim(l.tick-last.tick,last.type,last.point!=null,last.target,targetHandle)) {
+                order=last;
+                if (order.type==6) proof|=BattleRules.UNIT_ORDER;
+            }
+        }
         add(casts,time,key(l.name),actor,target,l.mask,source,ability,targetHandle,l.tick,l.level,
             flags,order==null?0:order.type,controller,x(start),y(start),order==null?-1:order.tick,
             proof,x(at),y(at),time);
@@ -656,6 +688,7 @@ public final class BattleExport {
     }
     void reset() {
         innates.reset();
+        Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         connecting.clear();movementMarkers.clear();
         removedThinkers.clear();
@@ -1050,7 +1083,7 @@ public final class BattleExport {
     private boolean confirmedPoint(Cast c,Point p) {
         if (p==null) return false;
         for (Order o:orders) if (o.type==5 && o.source==c.source && o.key.equals(c.key)
-                && o.tick<=c.tick && c.tick-o.tick<=90 && p.near(o.point)) return true;
+                && o.tick<=c.tick && c.tick-o.tick<=ORDER_TICKS && p.near(o.point)) return true;
         return false;
     }
     private void measuredAxis(int id,Particle p,String skill,Point end,int width,int length) {

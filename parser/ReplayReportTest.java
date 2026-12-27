@@ -64,6 +64,18 @@ public final class ReplayReportTest {
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",4,true)==5;
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Lane","npc_dota_creep_badguys_flagbearer_upgraded_mega",3,false)==2;
     System.out.println("OK pause counter, creep identity, motion compression, idle, health and teleport");
+    // Late point/unit evidence only. Never assign an unconfirmed handle.
+    assert BattleExport.lateAim(108,6,false,4802009,4802009);
+    assert BattleExport.lateAim(102,5,true,0,0);
+    assert BattleExport.lateAim(91,6,false,8405336,8405336);
+    assert BattleExport.lateAim(120,5,true,0,0);
+    assert !BattleExport.lateAim(90,5,true,0,0);
+    assert !BattleExport.lateAim(121,5,true,0,0);
+    assert !BattleExport.lateAim(108,6,false,4802009,0);
+    assert !BattleExport.lateAim(108,6,false,4802009,4802009+16384);
+    assert !BattleExport.lateAim(108,5,true,0,4802009);
+    assert !BattleExport.lateAim(108,5,false,0,0);
+    assert !BattleExport.lateAim(108,7,true,0,0);
     // Listener ties previously made identical DEMs lose areas on Android.
     var tick=ReplayExport.class.getMethod("tick",skadistats.clarity.processor.runner.Context.class,boolean.class);
     var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
