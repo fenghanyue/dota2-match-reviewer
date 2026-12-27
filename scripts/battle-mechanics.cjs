@@ -79,6 +79,7 @@ const signatures={
  ...Object.fromEntries([...zones].map(k=>[k,'位置、粒子尺寸与实测时刻'])),
  ...Object.fromEntries(Object.keys(tracking).map(k=>[k,directed.has(k)?'首目标、各段速度与终止依据':'各段目标、速度与终止依据'])),
  ...Object.fromEntries(Object.keys(lines).map(k=>[k,'弹道来源、速度与行程'])),
+ snapfire_firesnap_cookie:'本人起跳与落地，其他目标追踪段及英雄位移',
  puck_illusory_orb:'直线速度与射程或逐包曲线与销毁',
  grimstroke_ink_creature:'幻影实体与成功返回的追踪弹',
  hoodwink_bushwhack:'发射方向、销毁时刻、落地粒子与尺寸',
@@ -220,9 +221,11 @@ function auditMap(d,model,group,out,tested){
    if(k==='item_demonicon'&&(units.length!==4||spawned[k].some(v=>types.filter(s=>s==='npc_dota_'+v).length!==2)))
     return '冥灵书单位组合';
    if(k==='lycan_summon_wolves'&&(units.length!==((c[10]&4)?3:2)||new Set(types).size!==1))return '狼群数量或等级';
+   let clipped=false;
    for(const u of units){
     const type=b.names[u[25]];
-    if(!(u[9]&1)||!(u[3]>0)||u[9]&4096||!spawned[k].some(v=>type==='npc_dota_'+v))return '单位类型、截断或实体';
+    if(!(u[9]&1)||!(u[3]>0)||!spawned[k].some(v=>type==='npc_dota_'+v))return '单位类型或实体';
+    if(u[9]&4096)clipped=true;
     const t=Math.max(u[0],u[14]);
     const visible=ms=>scene(ms).areas.find(a=>a.cast===i&&a.owner===u[3]&&a.unitKey===type);
     if(!visible(t)||visible(t-1)||visible(u[1]))return '单位时段';
@@ -232,6 +235,7 @@ function auditMap(d,model,group,out,tested){
      if(at>=t&&at<u[1]&&!point(visible(at)?.point,changes[j+1],changes[j+2]))return '单位轨迹';
     }else if(!point(visible(t).point,u[4],u[5]))return '单位坐标';
    }
+   if(clipped)return '单位终局截断';
    return;
   }
   if(k==='broodmother_sticky_snare'){
@@ -264,6 +268,16 @@ function auditMap(d,model,group,out,tested){
    return;
   }
   if(Object.hasOwn(tracking,k)||Object.hasOwn(lines,k)){
+   if(k==='snapfire_firesnap_cookie'){
+    const self=c[5]===c[7]&&c[2]>=0&&c[2]===c[3];
+    if(self&&flights.length)return '自身额外弹道';
+    if(c[3]>=0){
+     const m=moves[0];
+     if(moves.length!==1||m[3]!==c[3]||m[0]<c[0]||m[0]>=m[1]||
+        m.slice(4,8).some(x=>x<=0)||Math.hypot(m[6]-m[4],m[7]-m[5])<1)return '饼干位移';
+     if(self)return;
+    }
+   }
    if((k==='drow_ranger_multishot'||k==='clinkz_burning_barrage')&&channels.length!==1)return '连射引导';
    if(!flights.length){
     if(k==='drow_ranger_multishot'&&channels.length===1&&channels[0][7]===-1&&
@@ -323,15 +337,22 @@ function auditMap(d,model,group,out,tested){
   }
   if(Object.hasOwn(buffs,k)){
    if(c[2]<0){
-    if(areas.length!==1||!(z[9]&32768)||z[3]!==c[5]||b.names[z[25]]!==buffs[k])return '分身身份';
-    if((z[9]&4096)||Math.abs(c[0]-z[0])>70||z[0]>=z[1])return '分身状态起止';
-    if(!scene(z[14]).areas.some(x=>x.cast===i&&x.owner===c[5]&&x.replica===buffs[k]))return '分身本人状态';
+    const bear=/^npc_dota_lone_druid_bear[1-4]?$/.test(b.names[c[23]]),who=bear?'熊灵':'分身';
+    if(bear&&d.heroNames[c[24]]!=='lone_druid')return '熊灵归属';
+    if(areas.length!==1||!(z[9]&32768)||z[3]!==c[5]||b.names[z[25]]!==buffs[k])return who+'身份';
+    if((z[9]&4096)||Math.abs(c[0]-z[0])>70||z[0]>=z[1])return who+'状态起止';
+    if(!scene(z[14]).areas.some(x=>x.cast===i&&x.owner===c[5]&&x.replica===buffs[k]&&x.bearer===who))
+     return who+'本人状态';
     return;
    }
    const ls=(links.get(k+'/'+c[6])||[]).filter(l=>l[6]===c[5]&&l[7]===c[5]&&Math.abs(l[0]-c[0])<=70);
    const xs=(status.get(k+'/'+c[2])||[]).filter(s=>Math.abs(Math.round(s.from*1000)-c[0])<=70);
    if(ls.length!==1||xs.length!==1)return '唯一来源或目标';
    const [l]=ls,[s]=xs;
+   // The replay stops while the self buff is still active. Keep the
+   // instance in the denominator and distinguish it from lost removals.
+   const end=Math.round(d.duration*1000);
+   if(l[9]<0&&!Number.isFinite(s.removed)&&l[0]<=end&&l[0]+l[10]>end)return '终场截断';
    if(l[9]<0||!Number.isFinite(s.removed))return '缺移除';
    if(Math.abs(l[0]-Math.round(s.from*1000))>70||Math.abs(l[9]-Math.round(s.removed*1000))>70||
       Math.abs(l[9]-Math.round(s.end*1000))>70)return '状态起止差';

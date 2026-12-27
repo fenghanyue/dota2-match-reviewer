@@ -80,35 +80,73 @@ function checkTargets(d,{index,run,at}){
   if(!life.has(r[0]))life.set(r[0],[]);
   life.get(r[0]).push(r);
  }
- let spells=0,attacks=0,ended=0,glaives=0,bounces=0,other=0;
+ let spells=0,attacks=0,ended=0,glaives=0,bounces=0,acorns=0,acornTargets=0,other=0;
  const b=d.battle;
  for(const f of b.flights){
   if(f[5]===2||f[0]>=f[1])continue;
   const t=Math.floor((f[0]+f[1])/2),handle=f[8];
   const bounce=f[5]===1&&b.names[f[2]]==='luna_moon_glaive';
+  const acorn=f[5]===1&&b.names[f[2]]==='hoodwink_acorn_shot';
   if(bounce)glaives++;
+  if(acorn)acorns++;
   const r=life.get(handle)?.find(x=>x[5]<=f[0]&&f[0]<x[4]);
   if(!r){other++;continue}
-  if(r[4]<=t){ended++;continue}
   const visible=at(t/1000).flights.filter(q=>q.handle===f[9]&&q.from===f[0]&&q.cast===f[6]);
   assert.equal(visible.length,1,d.id+' flight '+f[9]+' at '+t);
   assert.equal(visible[0].targetHandle,handle);
   const selected=index.unitsAt(t,visible).filter(u=>u.targeted);
+  if(r[4]<=t){assert.equal(selected.length,0);ended++;continue}
   assert.equal(selected.length,1);
   assert.equal(selected[0].handle,handle);
   if(bounce)bounces++;
+  if(acorn)acornTargets++;
   if(f[5]===1)spells++;else attacks++;
  }
  Object.assign(index.p,JSON.parse(saved));
- return {spells,attacks,ended,other,glaives,bounces};
+ return {spells,attacks,ended,other,glaives,bounces,acorns,acornTargets};
+}
+function checkBears(d,{index,run,at}){
+ const b=d.battle,api=run('BattleIndex'),saved=JSON.stringify(index.p);
+ for(const g of ['state','item'])api.select(index.p,g,'all');
+ let uses=0,attached=0;
+ const gaps=[];
+ for(const [i,c] of b.casts.entries()){
+  if(b.names[c[1]]!=='item_phase_boots'||!/^npc_dota_lone_druid_bear[1-4]?$/.test(b.names[c[23]]))continue;
+  uses++;
+  const zs=b.regions.filter(z=>z[2]===i&&(z[9]&32768));
+  if(!zs.length){gaps.push(c[0]);continue}
+  assert.equal(zs.length,1);
+  const [z]=zs;
+  assert.equal(c[2],-1);
+  assert.equal(d.heroNames[c[24]],'lone_druid');
+  assert.equal(z[3],c[5]);
+  assert.equal(b.names[z[25]],'modifier_item_phase_boots_active');
+  const shown=ms=>at(ms/1000).areas.filter(x=>x.cast===i);
+  if(z[14]>=z[1]){gaps.push(c[0]);continue}
+  for(const t of [z[14],z[1]-1]){
+   const areas=shown(t);
+   assert.equal(areas.length,1,d.id+' bear '+t);
+   assert.equal(areas[0].owner,c[5]);
+   assert.equal(areas[0].bearer,'熊灵');
+  }
+  assert.equal(shown(z[1]).length,0);
+  attached++;
+ }
+ Object.assign(index.p,JSON.parse(saved));
+ return {uses,attached,gaps};
 }
 function checkTreads(d,{index,run,at},file){
- const stats=new Map(),packets=new Map(),b=d.battle;
+ const stats=new Map(),packets=new Map(),raw=new Map(),b=d.battle;
+ const key=(tick,name)=>tick+'/'+name.replace(/^npc_dota_hero_/,'');
  let uses=0;
  for(const line of fs.readFileSync(file,'utf8').trim().split('\n')){
   if(!line)continue;
   const [field,tick,unit,item,...values]=line.split(' ');
-  if(field==='use'){uses++;continue}
+  if(field==='use'){
+   const k=key(tick,unit);
+   raw.set(k,(raw.get(k)||0)+1);
+   uses++;continue;
+  }
   assert.equal(field,'stat');
   const id=[tick,unit,item].join('/');
   assert.ok(!stats.has(id),d.id+' duplicate '+id);
@@ -120,6 +158,8 @@ function checkTreads(d,{index,run,at},file){
  const gaps=[];
  for(const [i,c] of b.casts.entries()){
   if(b.names[c[1]]!=='item_power_treads')continue;
+  const k=key(c[8],c[2]>=0?d.heroNames[c[2]]:b.names[c[23]]);
+  raw.set(k,(raw.get(k)||0)-1);
   const id=[c[8],c[5],c[6]].join('/');
   if(!packets.has(id))packets.set(id,[]);
   packets.get(id).push(i);events++;
@@ -153,10 +193,11 @@ function checkTreads(d,{index,run,at},file){
   }else gaps.push([id,l1!==l2?'等级变化':!rotation?'轮换':'血蓝上限',before,after,n,hp,mp]);
  }
  Object.assign(index.p,JSON.parse(saved));
- return {uses,events,packets:packets.size,multiple,rapid,observed,rotations,matched,netZero,shifted,gaps};
+ const unpaired=[...raw].filter(([,n])=>n);
+ return {uses,events,packets:packets.size,multiple,rapid,observed,rotations,matched,netZero,shifted,gaps,unpaired};
 }
 async function compare(d,index,file){
- let times=0,units=0,moving=0,missing=0,extra=0,identity=0,health=0,max=0,maxMoving=0,errors=[];
+ let times=0,units=0,moving=0,missing=0,extra=0,identity=0,health=0,max=0,maxMoving=0,over=0,worst,errors=[];
  const note=(...info)=>{if(errors.length<6)errors.push(info)};
  const lines=readline.createInterface({input:file==='-'?process.stdin:fs.createReadStream(file),crlfDelay:Infinity});
  for await(const line of lines){
@@ -175,7 +216,8 @@ async function compare(d,index,file){
    const pct=Math.max(1,Math.min(100,Math.round(Math.fround(Math.fround(+hp*100)/+total))));
    if(u.hp!==pct){health++;note('health',t,h,key,pct,u.hp)}
    const dist=Math.hypot(+x-u.x,+y-u.y);
-   max=Math.max(max,dist);
+   if(dist>max){max=dist;worst=[t,+h,key,+x,+y,+u.x.toFixed(2),+u.y.toFixed(2)]}
+   if(dist>8)over++;
    if(+changed){
     moving++;maxMoving=Math.max(maxMoving,dist);
     if(dist>8)note('moving',t,h,key,dist);
@@ -184,7 +226,7 @@ async function compare(d,index,file){
   extra+=mapped.size;
   if(mapped.size)note('extra',t,[...mapped.keys()].slice(0,5));
  }
- const result={times,units,moving,missing,extra,identity,health,max:+max.toFixed(3),maxMoving:+maxMoving.toFixed(3)};
+ const result={times,units,moving,missing,extra,identity,health,max:+max.toFixed(3),maxMoving:+maxMoving.toFixed(3),over,worst};
  if(errors.length)console.error(d.id,JSON.stringify({result,errors}));
  assert.ok(times>=Math.floor(d.duration)-1&&units>0&&moving>0);
  assert.deepEqual([missing,extra,identity,health],[0,0,0,0]);
@@ -193,12 +235,15 @@ async function compare(d,index,file){
 }
 async function main(){
  const [file,snapshots,boots]=process.argv.slice(2);
- const d=JSON.parse(fs.readFileSync(file,'utf8')),model=load(d);
+ const input=fs.readFileSync(file),d=JSON.parse(input),model=load(d);
  const proof=checkTracks(d,model);
+ proof.build=d.mapBuild;proof.duration=d.duration;proof.size=input.length;
+ proof.digest=require('node:crypto').createHash('sha256').update(input).digest('hex');
  proof.targets=checkTargets(d,model);
+ proof.bears=checkBears(d,model);
  if(snapshots)proof.raw=await compare(d,model.index,snapshots);
  if(boots)proof.boots=checkTreads(d,model,boots);
  console.log('PASS',d.id,JSON.stringify(proof));
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
-module.exports={checkTracks,compare,checkTargets,checkTreads};
+module.exports={checkTracks,compare,checkTargets,checkTreads,checkBears};

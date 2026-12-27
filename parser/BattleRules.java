@@ -20,7 +20,8 @@ final class BattleRules {
         HANDS="zuus_lightning_hands", ARC="zuus_arc_lightning", SNARE="broodmother_sticky_snare",
         JINADA="bounty_hunter_jinada", SHURIKEN="bounty_hunter_shuriken_toss",
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
-        RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command";
+        RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
+        SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;
@@ -171,6 +172,10 @@ final class BattleRules {
     static boolean mapObject(String ability,String unit,String modifier) {
         if (unit==null || ability==null || unit.startsWith("npc_dota_hero_")) return false;
         if ("npc_dota_thinker".equals(unit)) return true;
+        // Zombies and spiderlings can carry the same ability's modifiers.
+        // Require the actual summon definition for tombstones and webs.
+        if (ability.equals("undying_tombstone") || ability.equals("broodmother_spin_web")
+                || ability.equals(SPIRIT)) return false;
         return (sameCast(ability,modifier) || "modifier_kill".equals(modifier))
             && !unit.startsWith("npc_dota_creep_") && !unit.startsWith("npc_dota_neutral_")
             && !unit.equals("npc_dota_roshan") && !unit.equals("npc_dota_base_additive");
@@ -269,7 +274,7 @@ final class BattleRules {
             case "npc_dota_broodmother_web" -> "broodmother_spin_web";
             case "npc_dota_broodmother_sticky_web" -> "broodmother_sticky_snare";
             case "npc_dota_earth_spirit_stone" -> "earth_spirit_stone_caller";
-            case "npc_dota_elder_titan_ancestral_spirit" -> "elder_titan_ancestral_spirit";
+            case "npc_dota_elder_titan_ancestral_spirit" -> SPIRIT;
             case "npc_dota_ember_spirit_remnant" -> "ember_spirit_fire_remnant";
             case "npc_dota_lesser_eidolon", "npc_dota_eidolon", "npc_dota_greater_eidolon",
                  "npc_dota_dire_eidolon", "npc_dota_dire_eidolon2" -> "enigma_demonic_conversion";

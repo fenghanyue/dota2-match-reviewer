@@ -736,15 +736,22 @@ public final class BattleExport {
             add(regions,row);
         }
     }
-    private void modifierStart(Modifier m) throws IOException {
+    private void modifierStart(Modifier m,int tick) throws IOException {
         int j=slot(m.parent);
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
-            if (c!=null && c.source==m.caster && rules.enabled(c.key) && BattleRules.PUSH.contains(c.key)
-                    && !c.key.equals("item_tpscroll") && now-c.time<300 && !m.isAura
-                    && (c.target==m.parent || c.source==m.parent) && BattleRules.motion(m.name)) {
-                Point start=previous[j];
-                if (start!=null) forced.put(m.serial,new Motion(c,j,start,mask(game.heroes[j])));
+            if (c!=null && c.source==m.caster && !m.isAura && rules.enabled(c.key)) {
+                // Self-cast cookies hop directly. An ally first receives a
+                // projectile. Only the recipient's hop starts the movement.
+                boolean hop=BattleRules.COOKIE.equals(c.key) && c.target==m.parent
+                    && m.name.equals("modifier_snapfire_firesnap_cookie_short_hop")
+                    && now>=c.time-100 && now-c.time<2000;
+                boolean push=BattleRules.PUSH.contains(c.key) && !c.key.equals("item_tpscroll")
+                    && now-c.time<300 && (c.target==m.parent || c.source==m.parent)
+                    && BattleRules.motion(m.name);
+                if ((hop||push) && previous[j]!=null)
+                    forced.put(m.serial,new Motion(c,j,hop?Math.max(now,c.time):c.time,
+                        previous[j],mask(game.heroes[j])));
             }
             // The modifier's parent must be a selected hero. Do not count
             // illusions, wards, bears or the caster merely standing inside.
@@ -765,10 +772,39 @@ public final class BattleExport {
         // The caster speed aura has its own co-located parent. Only the
         // freeze aura's parent corresponds to the public boundary.
         if (m.name.equals("modifier_faceless_void_chronosphere_selfbuff")) return;
+        // The spirit can live for the entire match, hidden on its owner
+        // between uses. A return may be well outside the cast match window.
+        if (m.name.equals("modifier_elder_titan_ancestral_spirit_hidden")) {
+            Area spirit=active.get(m.parent);
+            if (spirit!=null && spirit.cast.key.equals(BattleRules.SPIRIT)
+                    && spirit.cast.source==m.caster && spirit.cast.ability==m.ability) {
+                active.remove(m.parent);
+                spirit.finish(now);
+            }
+            return;
+        }
         Entity parent=entity(m.parent);
         String unit=game.unitName(parent);
         Cast c=byAbility.get(m.ability);
         if (c==null || c.source!=m.caster || now-c.time>4500) return;
+        if (c.key.equals(BattleRules.SPIRIT)) {
+            // An active modifier, its exact cast and the spirit owner's
+            // handle also identify copies made by Morphling or Rubick.
+            String specific=definition(parent);
+            if (c.tick!=tick || !m.name.equals("modifier_elder_titan_ancestral_spirit")
+                    || !"npc_dota_elder_titan_ancestral_spirit".equals(specific)
+                    || !rules.enabled(c.key) || handle(game.reference(parent,"m_hOwnerEntity"))!=m.caster) return;
+            Area prior=active.get(m.parent);
+            if (prior!=null) {
+                if (prior.cast==c) return;
+                prior.finish(now);
+            }
+            Area spirit=new Area(c,m.parent,m.serial,Math.max(now,c.time),m.duration,position(parent),
+                BattleRules.ENTITY|BattleRules.SUMMON|BattleRules.SPECIAL);
+            spirit.bindingName=key(specific);
+            active.put(m.parent,spirit);
+            return;
+        }
         // A clone shares its roster name. Spirit Bear has its own name and
         // inventory. In both cases the carrier must own the self modifier.
         if (c.slot<0 && m.caster==m.parent && now-c.time<100 && rules.selfBuff(c.key,m.name)) {
@@ -858,6 +894,7 @@ public final class BattleExport {
         }
         boolean ward=BattleRules.ward(specific);
         String ability=rules.summon(unit,specific);
+        if (BattleRules.SPIRIT.equals(ability)) return; // starts on the active modifier
         if (!ward && ability==null) return;
         Entity owner=game.reference(e,"m_hOwnerEntity");
         if (owner==null && "npc_dota_lone_druid_bear".equals(unit)) {
@@ -1549,17 +1586,18 @@ public final class BattleExport {
         dodges.clear();launches.clear();starts.clear();stops.clear();
     }
 
-    private record Motion(Cast cast,int target,Point from,int visibility) {}
+    private record Motion(Cast cast,int target,int start,Point from,int visibility) {}
     private final Map<Integer,Motion> forced=new LinkedHashMap<>();
     private void endMotions() throws IOException {
         for (var it=forced.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             Motion m=entry.getValue();
-            if (!endedMods.contains(entry.getKey()) && now-m.cast.time<4000) continue;
+            if (!endedMods.contains(entry.getKey()) && now-m.start<4000) continue;
             it.remove();
             Point p=position(game.heroes[m.target]);
             if (p==null || m.from.distance(p)<1 || !endedMods.contains(entry.getKey())) continue;
-            add(moves,m.cast.time,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
+            if (BattleRules.COOKIE.equals(m.cast.key) && now<=m.start) continue;
+            add(moves,m.start,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
                 m.visibility & mask(game.heroes[m.target]));
         }
     }
@@ -1792,7 +1830,7 @@ public final class BattleExport {
             Object[] link=heroEffects.remove(serial);
             if (link!=null) link[9]=now;
         }
-        for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m);
+        for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         for (int id:newUnits) unitStart(id,tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         arrivals.clear();

@@ -115,9 +115,14 @@ async function checkLayout() {
   check(find('#battleCanvas')?.width>0&&find('.battleCard')?.textContent.includes('5 人受控'),'Missing battle stream');
   tap('#mapLayers');
   if(find('[data-layer="lanes"]')){
+    // Read a copy. Reading directly from the player can change its GPU
+    // rasterization mode between the initial and restored frames.
+    const copy=document.createElement('canvas'),reader=copy.getContext('2d',{willReadFrequently:true});
     const image=()=>{
       const c=find('#battleCanvas');
-      return c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      copy.width=c.width;copy.height=c.height;
+      reader.drawImage(c,0,0);
+      return reader.getImageData(0,0,copy.width,copy.height).data;
     };
     const lane='[data-layer="lanes"]',wild='[data-layer="neutrals"]';
     for(const side of ['rad','dire','all']){

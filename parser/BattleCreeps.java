@@ -166,8 +166,10 @@ public final class BattleCreeps {
             if (last<0) emit(t,x,y,hp,false);
             else {
                 if (x==lx&&y==ly&&hp==health) return;
-                // Resting units can move again after minutes of silence.
-                if (t-last>100&&prior>last&&(x!=lx||y!=ly)) {
+                // Movement normally updates every one or two 30 Hz ticks.
+                // Hold the last position through any longer pause, even
+                // after a health change just before movement resumes.
+                if (t-last>70&&prior>last&&(x!=lx||y!=ly)) {
                     flush();emit(prior,lx,ly,health,false);
                 }
                 boolean jump=Math.hypot(x-lx,y-ly)>Math.max(128,(t-Math.max(prior,last))*2.5);

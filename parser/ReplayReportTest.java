@@ -35,6 +35,12 @@ public final class ReplayReportTest {
     for (int i=0;i<=5;i++)clipped.sample(i*33-33,i*33,500,300,100-i);
     clipped.close(99);
     assert clipped.row.equals(Arrays.asList(12,0,4,4,99,0,500,300,100,33,0,0,99,33,0,0,98));
+    var rest=units.new Track(13,0,1,2);
+    rest.sample(0,0,500,300,100);
+    rest.sample(933,967,500,300,4);
+    rest.sample(1033,1066,519,318,4);
+    rest.close(1067);
+    assert rest.row.equals(Arrays.asList(13,0,1,2,1067,0,500,300,100,967,0,0,4,66,0,0,4,33,19,18,4));
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_lycan_wolf2",3,false)<0;
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",2,true)<0;
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",4,true)==5;
@@ -55,6 +61,10 @@ public final class ReplayReportTest {
     }
     assert rules.linear("luna_moon_glaive_impact")==null;
     assert "hoodwink_acorn_shot".equals(rules.linear("hoodwink_acorn_shot_tracking"));
+    assert !BattleRules.mapObject("undying_tombstone","npc_dota_unit_undying_zombie","modifier_undying_tombstone_zombie_modifier");
+    assert !BattleRules.mapObject("broodmother_spin_web","npc_dota_broodmother_spiderling","modifier_broodmother_spin_web");
+    assert "undying_tombstone".equals(rules.summon("npc_dota_unit_undying_tombstone","npc_dota_unit_tombstone4"));
+    assert "broodmother_spin_web".equals(rules.summon("npc_dota_broodmother_web","npc_dota_broodmother_web"));
     String avalanche="tiny_avalanche",nova="crystal_maiden_crystal_nova";
     int[] radius={325,340,355,370};
     float[] scale={234.00002f,244.8f,255.6f,266.40002f};
