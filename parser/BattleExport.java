@@ -573,6 +573,7 @@ public final class BattleExport {
     private final Map<Integer,Object[]> heroEffects=new HashMap<>();
     private final List<Modifier> pendingMods=new ArrayList<>();
     private final Set<Integer> endedMods=new HashSet<>(),deleted=new HashSet<>();
+    private final Map<Integer,Point> removedThinkers=new HashMap<>();
     private final Map<Integer,Area> active=new LinkedHashMap<>();
     private final Map<Integer,Area> particleAreas=new HashMap<>();
     private final Map<Integer,Area> cloneBuffs=new LinkedHashMap<>();
@@ -618,6 +619,7 @@ public final class BattleExport {
     }
     void reset() {
         innates.reset();
+        removedThinkers.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
         active.clear();cloneBuffs.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
@@ -636,7 +638,15 @@ public final class BattleExport {
     }
     @OnEntityDeleted
     public void deleted(Entity e) {
-        if (game.active) deleted.add(e.getHandle());
+        if (game.active) {
+            deleted.add(e.getHandle());
+            // A Spark Wraith disappears in the packet launching its shot.
+            // Capture the actual final point, indexed by the whole handle.
+            if ("npc_dota_thinker".equals(game.unitName(e))) {
+                Point point=position(e);
+                if (point!=null) removedThinkers.put(e.getHandle(),point);
+            }
+        }
         else {objectives.remove(e.getHandle());bears.remove(e.getHandle());}
     }
     @OnEntityUpdated(classPattern=".*(?:Ability|Item).*")
@@ -1481,12 +1491,28 @@ public final class BattleExport {
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
+        String k=spell(entity(l.ability));
+        boolean spark=!l.attack && p==null && BattleRules.SPARK.equals(k) && rules.enabled(k);
+        if (spark) p=removedThinkers.get(l.source);
         if (dest==null || p==null || position(dest)==null) {note("missingEndpoints");return;}
         int actor=slot(l.source),target=slot(l.target);
-        String k=spell(entity(l.ability));
         Cast c=null;
         if (!l.attack) {
-            if (BattleRules.PHANTOM.equals(k) && rules.enabled(k)) {
+            String bounce=l.origin!=null && l.source==0 && l.ability==0
+                ? rules.talentFlight(l.resource,l.speed,talents.values()) : null;
+            if (spark) {
+                // Multiple traps from the same hero may be active. Match
+                // the emitting thinker, never the most recent placement.
+                Area wraith=active.get(l.source);
+                if (wraith!=null && wraith.cast.key.equals(k) && wraith.cast.ability==l.ability) {
+                    c=wraith.cast;
+                    actor=c.slot;
+                }
+            } else if (bounce!=null) {
+                // The talent identifies the effect, not a particular
+                // active cast or the hero who owned the previous target.
+                k=bounce;
+            } else if (BattleRules.PHANTOM.equals(k) && rules.enabled(k)) {
                 // A surviving Phantom returns from its own entity to its
                 // caster. It does not launch again from the hero.
                 Area phantom=active.get(l.source);
@@ -1942,6 +1968,7 @@ public final class BattleExport {
         for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);}
         for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
         deleted.clear();
+        removedThinkers.clear();
     }
     void talent(int slot,String skill) {
         if (!skill.startsWith("special_bonus_")) return;

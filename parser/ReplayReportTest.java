@@ -61,6 +61,15 @@ public final class ReplayReportTest {
     }
     assert rules.linear("luna_moon_glaive_impact")==null;
     assert "hoodwink_acorn_shot".equals(rules.linear("hoodwink_acorn_shot_tracking"));
+    var learned=java.util.List.of(java.util.Set.of("special_bonus_unique_storm_spirit_7"),
+        java.util.Set.of("special_bonus_unique_witch_doctor_maledict_spread"));
+    assert "storm_spirit_overload".equals(rules.talentFlight("stormspirit_base_attack",1400,learned));
+    assert "witch_doctor_maledict".equals(rules.talentFlight("witchdoctor_maledict_projectile",1200,learned));
+    assert rules.talentFlight("stormspirit_base_attack",1400,java.util.List.of())==null;
+    assert rules.talentFlight("stormspirit_base_attack",1200,learned)==null;
+    assert rules.talentFlight("witchdoctor_maledict_projectile",1200,java.util.List.of())==null;
+    assert rules.talentFlight("witchdoctor_maledict_aoe",1200,learned)==null;
+    assert new BattleRules("unknown").talentFlight("stormspirit_base_attack",1400,learned)==null;
     assert !BattleRules.mapObject("undying_tombstone","npc_dota_unit_undying_zombie","modifier_undying_tombstone_zombie_modifier");
     assert !BattleRules.mapObject("broodmother_spin_web","npc_dota_broodmother_spiderling","modifier_broodmother_spin_web");
     assert "undying_tombstone".equals(rules.summon("npc_dota_unit_undying_tombstone","npc_dota_unit_tombstone4"));

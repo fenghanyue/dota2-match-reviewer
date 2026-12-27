@@ -21,7 +21,8 @@ final class BattleRules {
         JINADA="bounty_hunter_jinada", SHURIKEN="bounty_hunter_shuriken_toss",
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
-        SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie";
+        SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
+        SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;
@@ -119,6 +120,18 @@ final class BattleRules {
     static boolean impact(String key) {
         return key.equals("invoker_sun_strike") || key.equals("pugna_nether_blast") ||
             key.equals("lina_light_strike_array") || key.equals("leshrac_split_earth");
+    }
+    // These location-based bounces have no caster or ability handle. An
+    // attack by Storm Spirit uses the same art and is handled separately.
+    String talentFlight(String resource,int speed,Collection<Set<String>> talents) {
+        String key,required;
+        if (resource.equals("stormspirit_base_attack") && speed==1400) {
+            key=OVERLOAD;required="special_bonus_unique_storm_spirit_7";
+        } else if (resource.equals("witchdoctor_maledict_projectile") && speed==1200) {
+            key=MALEDICT;required="special_bonus_unique_witch_doctor_maledict_spread";
+        } else return null;
+        if (enabled(key)) for (Set<String> learned:talents) if (learned.contains(required)) return key;
+        return null;
     }
     String linear(String resource) {
         // The cosmetic skin changes the particle filename, not the projectile.
