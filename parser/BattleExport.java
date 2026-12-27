@@ -626,6 +626,9 @@ public final class BattleExport {
     @OnEntityCreated
     public void created(Entity e) {
         String type=name(e);
+        // A bear summoned before the horn can keep the same handle for
+        // the match. Track its identity now, without inventing a cast.
+        if (type.equals("CDOTA_Unit_SpiritBear")) bears.add(e.getHandle());
         if (type.contains("Roshan")||type.contains("Barracks")||type.endsWith("_Tower"))
             objectives.put(e.getHandle(),e);
         if (game.active && e.hasProperty("CBodyComponent.m_cellX") && e.hasProperty("m_hOwnerEntity"))
@@ -634,7 +637,7 @@ public final class BattleExport {
     @OnEntityDeleted
     public void deleted(Entity e) {
         if (game.active) deleted.add(e.getHandle());
-        else objectives.remove(e.getHandle());
+        else {objectives.remove(e.getHandle());bears.remove(e.getHandle());}
     }
     @OnEntityUpdated(classPattern=".*(?:Ability|Item).*")
     public void changed(Entity e,FieldPath[] paths,int count) {
@@ -766,11 +769,18 @@ public final class BattleExport {
         String unit=game.unitName(parent);
         Cast c=byAbility.get(m.ability);
         if (c==null || c.source!=m.caster || now-c.time>4500) return;
-        // Tempest Double and Meepo share a roster name with their owner.
-        // Keep the actual item's self effect on that specific moving unit.
+        // A clone shares its roster name. Spirit Bear has its own name and
+        // inventory. In both cases the carrier must own the self modifier.
         if (c.slot<0 && m.caster==m.parent && now-c.time<100 && rules.selfBuff(c.key,m.name)) {
             Object[] use=casts.get(c.id);
-            if ((int)use[22]<0 || !use[22].equals(use[24])) return;
+            int owner=(int)use[24];
+            boolean clone=owner>=0&&use[22].equals(owner);
+            // m_hOwnerEntity can point to the player controller. ownerSlot
+            // resolves that case using the unique team/player pair.
+            boolean spiritBear=owner>=0&&"lone_druid".equals(game.heroNames[owner])
+                &&"npc_dota_lone_druid_bear".equals(unit)&&bears.contains(m.parent)
+                &&ownerSlot(parent)==owner&&handle(findButton(parent,c.key))==m.ability;
+            if (!clone&&!spiritBear) return;
             Area z=new Area(c,m.parent,m.serial,Math.max(now,c.time),m.duration,position(parent),
                 BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.CLONE_BUFF);
             z.bindingName=key(m.name);

@@ -398,6 +398,8 @@ final class ReplayLibrary {
                     case "battle":
                         // validate() has checked the complete v1 stream before publication.
                         j.skipValue();entry.capabilities.add("battle:1");break;
+                    case "creeps":
+                        j.skipValue();entry.capabilities.add("creeps:1");break;
                     case "frames": frameCapabilities(j,entry.capabilities);break;
                     default:
                         if(j.peek()==JsonToken.BEGIN_ARRAY && (key.endsWith("Events")||key.equals("wards")||key.equals("fountains")
@@ -594,6 +596,7 @@ final class ReplayLibrary {
         Set<String> required = new HashSet<>();
         ReplayEncoding encoding=new ReplayEncoding();
         int players=0;
+        double duration=0;
         try (JsonReader j = new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8)))) {
             j.setLenient(false);
             j.beginObject();
@@ -609,7 +612,7 @@ final class ReplayLibrary {
                         break;
                     case "duration":
                         if (j.peek() != JsonToken.NUMBER) throw new IOException("invalid duration");
-                        double duration = j.nextDouble();
+                        duration = j.nextDouble();
                         if (!(duration > 0 && duration <= 24 * 60 * 60)) throw new IOException("invalid duration");
                         break;
                     case "heroNames":
@@ -635,6 +638,7 @@ final class ReplayLibrary {
                         if(ReplayEncoding.number(j,key)!=1)throw new IOException("unsupported frame encoding");
                         break;
                     case "battle": encoding.battle(j);break;
+                    case "creeps": encoding.creeps(j);break;
                     case "frames": encoding.frames(j);break;
                     case "purchases":
                     case "extraDamage":
@@ -655,7 +659,7 @@ final class ReplayLibrary {
                 }
             }
             j.endObject();
-            encoding.check(required.contains("frameDeltas"),players);
+            encoding.check(required.contains("frameDeltas"),players,duration);
             if (j.peek() != JsonToken.END_DOCUMENT || !required.contains("id")
                 || !required.contains("schema") || !required.contains("duration") || !required.contains("heroNames")
                 || !required.contains("teams") || !required.contains("frames")

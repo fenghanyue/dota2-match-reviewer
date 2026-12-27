@@ -8,7 +8,38 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
-  public static void main(String[] args) throws NoSuchMethodException {
+  public static void main(String[] args) throws Exception {
+    var clock = new ReplayExport("1", 2, 0, null, null, 0);
+    clock.startTick=clock.previousTick=100;
+    clock.updateClock(100,false,20);
+    clock.updateClock(130,false,20);
+    clock.updateClock(131,true,20);
+    clock.updateClock(331,true,20);
+    assert Math.round(clock.estimatedClock*1000)==1000;
+    clock.updateClock(332,false,223);
+    assert Math.round(clock.estimatedClock*1000)==1000; // resume never winds back
+    clock.updateClock(363,false,223);
+    assert Math.round(clock.estimatedClock*1000)==2000;
+    clock.updateClock(364,true,223);
+    clock.updateClock(394,false,252);
+    assert clock.pausedTicks==232&&clock.pauses.size()==2;
+    var units=new BattleCreeps();
+    var wave=units.new Track(10,0,0,2);
+    for(int i=0;i<=50;i++)wave.sample(i*33-33,i*33,500+i*10,300,100);
+    wave.sample(2970,3000,1100,300,75);
+    wave.sample(3000,3033,6000,500,50);
+    wave.close(3040);
+    assert wave.row.equals(Arrays.asList(10,0,0,2,3040,0,500,300,100,1650,500,0,100,
+        1320,0,0,100,30,100,0,75,-33,4900,200,50));
+    var clipped=units.new Track(12,0,4,4);
+    for (int i=0;i<=5;i++)clipped.sample(i*33-33,i*33,500,300,100-i);
+    clipped.close(99);
+    assert clipped.row.equals(Arrays.asList(12,0,4,4,99,0,500,300,100,33,0,0,99,33,0,0,98));
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_lycan_wolf2",3,false)<0;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",2,true)<0;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",4,true)==5;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Lane","npc_dota_creep_badguys_flagbearer_upgraded_mega",3,false)==2;
+    System.out.println("OK pause counter, creep identity, motion compression, idle, health and teleport");
     // Listener ties previously made identical DEMs lose areas on Android.
     var tick=ReplayExport.class.getMethod("tick",skadistats.clarity.processor.runner.Context.class,boolean.class);
     var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
@@ -17,6 +48,13 @@ public final class ReplayReportTest {
     // The size is checked separately from the visual scale. A Nova
     // particle also occurs with a smaller size on other effects.
     var rules=new BattleRules("dota_v7055");
+    for (String r:new String[]{"luna_glaive_bounce","luna_moon_glaive_bounce",
+        "luna_ti9_gold_moon_glaive_bounce","luna_ti9_moon_glaive_bounce"}) {
+      assert "luna_moon_glaive".equals(rules.linear(r));
+      assert new BattleRules("unknown").linear(r)==null;
+    }
+    assert rules.linear("luna_moon_glaive_impact")==null;
+    assert "hoodwink_acorn_shot".equals(rules.linear("hoodwink_acorn_shot_tracking"));
     String avalanche="tiny_avalanche",nova="crystal_maiden_crystal_nova";
     int[] radius={325,340,355,370};
     float[] scale={234.00002f,244.8f,255.6f,266.40002f};

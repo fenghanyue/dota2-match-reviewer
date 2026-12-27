@@ -3,7 +3,7 @@
 const BattleView=(()=>{
  'use strict';
  const {esc,img,name,spell,item}=Replay;
- const {layers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
+ const {layers,unitLayers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
@@ -52,7 +52,8 @@ const BattleView=(()=>{
   const persist=()=>{if(!BattleIndex.save(p))review.toast('设置仅在本次查看生效');render()};
   function quickOptions(){
    button.setAttribute('aria-expanded',String(!quick.hidden));
-   quick.innerHTML=Object.entries(layers).map(([k,t])=>'<button data-layer="'+k+'" aria-pressed="'+p.layers[k]+'">'+t+'</button>').join('')+
+   const options=model.hasCreeps?{...layers,...unitLayers}:layers;
+   quick.innerHTML=Object.entries(options).map(([k,t])=>'<button data-layer="'+k+'" aria-pressed="'+p.layers[k]+'">'+t+'</button>').join('')+
     '<button aria-label="地图事件设置" data-a="mapOptions">'+review.I('settings')+'</button>';
   }
   button.onclick=()=>{quick.hidden=!quick.hidden;quickOptions();render()};
@@ -101,8 +102,12 @@ const BattleView=(()=>{
    const toggle=(label,key,on)=>'<button class="battleToggle" data-switch="'+key+'" aria-pressed="'+on+'">'+label+'<i></i></button>';
    const tabs=Object.entries(groupKeys).map(([k,t])=>'<button data-group="'+k+'" aria-pressed="'+(k===group)+'">'+t+'</button>').join('');
    const controls=[['all','全选'],['none','清空'],...(group==='skill'?[['ultimate','仅大招']]:[]),['default','恢复推荐']];
-   const note=model.enhanced?'':'<p class="battleHelp">用原始录像重新解析，可查看范围、弹道、位移与受控标记。</p>';
+   const note=model.hasCreeps?'':'<p class="battleHelp">重新解析原始录像，可查看'+(model.enhanced?'':'范围、弹道、位移、受控标记、')+'兵线和野怪。</p>';
+   const units=group==='global'&&model.hasCreeps?
+    '<p class="battleHelp">三个视角共用兵线和野怪。圆点是小兵，方块是攻城车，金色菱形是野怪，双菱形是远古野怪。放大可看血量，白圈标出弹道追踪的目标。</p>'+
+    Object.entries(unitLayers).map(([key,label])=>toggle('显示'+label,key,p.layers[key])).join(''):'';
    review.show('地图事件',note+'<div class="mapPrefs"><div class="mapTabs">'+tabs+'</div>'+
+    units+
     toggle('显示'+groupKeys[group],'group',p[group])+
     (group==='skill'?toggle('普通攻击弹道','attacks',p.layers.attacks):'')+
     '<div class="mapModes">'+controls.map(([m,t])=>'<button data-mode="'+m+'">'+t+'</button>').join('')+'</div>'+
@@ -129,6 +134,7 @@ const BattleView=(()=>{
     if(d.mode)select(p,group,d.mode);
     if(d.switch==='group')p[group]=on;
     if(d.switch==='attacks')p.layers.attacks=on;
+    if(Object.hasOwn(unitLayers,d.switch)){p.layers[d.switch]=on;quickOptions()}
     if(d.category){
      p.categories[d.category]=on;
      for(const key of Object.keys(p.overrides))if(key.startsWith('state:')&&BattleIndex.category(key.slice(6),choices.flags.get(key.slice(6)))===d.category)
@@ -157,7 +163,7 @@ const BattleView=(()=>{
    });
    for(const {u,v} of points)reserve(u-size/2-1,v-size/2-4,size+6,size+10);
    reserve(0,0,109,39);reserve(w-81,0,81,40);
-   if(!quick.hidden)reserve(w-214,42,214,35);
+   if(!quick.hidden)reserve(quick.offsetLeft,quick.offsetTop,quick.offsetWidth,quick.offsetHeight);
    function path(coords,tint,width=1,dash=[]){
     ctx.beginPath();ctx.setLineDash(dash);
     ctx.moveTo(...coords[0]);for(let i=1;i<coords.length;i++)ctx.lineTo(...coords[i]);
@@ -205,6 +211,50 @@ const BattleView=(()=>{
     if(inView(at,8))requests.push({k,at,priority,tilt,icon,text,tint,cast});
    }
    ctx.lineCap='round';ctx.lineJoin='round';
+   // Keep units below casts, controls and hero pins. Project true positions,
+   // including pulls and stacked camps, through the same camera as the map.
+   const targets=[];
+   for(const creep of model.unitsAt(time,scene.flights)){
+    const [x,y]=px([creep.x,creep.y]);
+    if(!inView([x,y],14))continue;
+    const {kind,team,hp}=creep,wild=kind>=4,boss=kind>=6;
+    const tint=team===2?'#53f5b1':team===3?'#ff696c':kind===5?'#ffb351':'#ffda76';
+    const r=boss?clamp(unit*80,7.5,11):clamp(unit*42,wild?2.65:2.15,5)+(kind===5||kind===3?1:0);
+    const edge='#10161f';
+    if(creep.targeted)targets.push([x,y,r+2.5]);
+    if(boss){
+     circle(x,y,r,edge,tint,1.3);
+     ctx.fillStyle=tint;ctx.font='bold '+Math.round(r*1.35)+'px sans-serif';
+     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(kind===6?'肉':'魔',x,y);
+    }else if(wild){
+     ctx.beginPath();
+     ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
+     ctx.fillStyle=tint;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=.9;ctx.stroke();
+     if(kind===5){
+      path([[x,y-r*.5],[x+r*.5,y],[x,y+r*.5],[x-r*.5,y],[x,y-r*.5]],edge,1);
+     }
+    }else if(kind===3){
+     ctx.fillStyle=edge;ctx.fillRect(x-r-1,y-r*.75-1,r*2+2,r*1.5+2);
+     ctx.fillStyle=tint;ctx.fillRect(x-r,y-r*.75,r*2,r*1.5);
+     if(zoom>=2)path([[x-r*.52,y],[x+r*.52,y]],edge,1.4);
+    }else{
+     circle(x,y,r,tint,edge,1);
+     if(kind===1)circle(x,y,r*.45,edge);
+     if(kind===2){
+      path([[x,y-r*.5],[x,y-r*2.4],[x+r*1.3,y-r*1.9],[x,y-r*1.5]],edge,2.5);
+      path([[x,y-r*.5],[x,y-r*2.4],[x+r*1.3,y-r*1.9],[x,y-r*1.5]],tint,1.25);
+     }
+    }
+    if(zoom>=3||boss&&zoom>=1.8){
+     const width=boss?26:Math.round(r*2+4);
+     ctx.fillStyle=edge;ctx.fillRect(x-width/2-1,y+r+1,width+2,3.5);
+     ctx.fillStyle=tint;ctx.fillRect(x-width/2,y+r+2,Math.max(1,width*hp/100),1.5);
+    }
+   }
+   for(const [x,y,r] of targets){
+    circle(x,y,r,null,'#09141dc9',2.8);
+    circle(x,y,r,null,'#fff',1.2);
+   }
    const unitGroups=new Set();
    for(const z of scene.areas){
     // The second anchor is already drawn on the primary trap.
@@ -244,7 +294,7 @@ const BattleView=(()=>{
     }
     if(z.replica){
      circle(x,y,7,'#1f2633','#ffda8a',1.7);
-     if(!scene.casts.some(c=>c.cast===z.cast))label(k,[x,y],2,1.95,art(k),zoom>=2?'分身 · '+title(k):'');
+     if(!scene.casts.some(c=>c.cast===z.cast))label(k,[x,y],2,1.95,art(k),zoom>=2?z.bearer+' · '+title(k):'');
      continue;
     }
     if(z.unit){
@@ -322,6 +372,7 @@ const BattleView=(()=>{
     circle(...a,4,null,'#ffda8a',1.2);arrow(a,b,'#ffd282ad',1.3,true);circle(...b,4,'#ffda8a55','#ffda8a');
    }
    for(const c of scene.casts){
+    if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
@@ -332,7 +383,7 @@ const BattleView=(()=>{
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8?' · 开':c.toggle===16?' · 关':c.trigger?' · 触发':'';
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(unit?'分身 · ':'')+title(k)+suffix:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(c.bearer?c.bearer+' · ':'')+title(k)+suffix:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const action of scene.actions){
@@ -341,6 +392,7 @@ const BattleView=(()=>{
     const note=['自动关','自动开','触发','飞镖触发'][action.type];
     label(k,a,7,-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
    }
+   const trails=[];
    for(const f of scene.flights){
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
     if(f.cone){
@@ -354,11 +406,23 @@ const BattleView=(()=>{
      }
     }
     if(f.attack){path([a,b],tint+'88',.95);circle(...b,1.4,tint);continue}
-    ctx.save();ctx.shadowBlur=6;ctx.shadowColor=tint;
-    path([a,b],tint+'50',6);
-    arrow(a,b,tint,2.1);circle(...b,2.3,'#fff');ctx.restore();
-    if(zoom>=2)label(f.key,b,3,-.9);
+    if(f.key==='luna_moon_glaive'){
+     // Many bounces can share one target. Keep the paths thin enough
+     // to see the unit and the individual arrowheads under the label.
+     path([a,b],'#17254bd9',3.2);arrow(a,b,tint,1.35);circle(...b,1.5,'#fff');
+    }else{
+     ctx.save();ctx.shadowBlur=6;ctx.shadowColor=tint;
+     path([a,b],tint+'50',6);
+     arrow(a,b,tint,2.1);circle(...b,2.3,'#fff');ctx.restore();
+    }
+    if(zoom>=2&&inView(b,8)){
+     const group=trails.find(g=>g.key===f.key&&g.cast===f.cast&&g.actor===f.actor&&
+      Math.hypot(g.point[0]-b[0],g.point[1]-b[1])<=64);
+     if(group)group.count++;
+     else trails.push({key:f.key,cast:f.cast,actor:f.actor,point:b,count:1});
+    }
    }
+   for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
     const [x,y]=px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;

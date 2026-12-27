@@ -42,6 +42,7 @@ async function testClock(page){
    const s=battle.at(seekTime,view);
    return JSON.stringify([document.querySelector('#decimal').textContent,
     [...s.badges],s.cards,s.areas,s.moves,s.hits,s.flights,s.casts,s.channels,s.globals,
+    battle.unitsAt(Math.floor(seekTime*1000+.000001),s.flights),
     [...document.querySelectorAll('.mapState,.battleCard,.battleLabel')].map(x=>{
      const pin=x.closest('[data-pick]');
      return [pin?.dataset.pick,x.textContent,(pin||x).style.cssText].join('/');
@@ -129,6 +130,43 @@ async function openPlayer(browser,input){
   });
   return page;
 }
+async function testUnits(browser){
+ const page=await openPlayer(browser,path.resolve(samples,'9165559999.json'));
+ await page.goto(origin+'/replay.html?t=95');
+ await page.waitForSelector('#roster button',{timeout:90000});
+ const frame=async(name,t,x,y,z=7.5)=>{
+  const state=await page.evaluate(({name,t,x,y,z})=>{
+   stop();setView('all');
+   if(name==='glaives')battle.p.overrides['skill:luna_moon_glaive']=true;
+   if(name==='bear')battle.p.overrides['state:modifier_item_phase_boots_active']=true;
+   seek(t);setZoom(z);
+   if(z>1){
+    zoom=z;const [u,v]=pos(x,y);
+    manualCamera=true;follow=false;panX=.5-u/100*z;panY=.5-v/100*z;renderMap();
+   }
+   const scene=battle.at(t,view),ms=Math.round(t*1000);
+   const visible=battle.unitsAt(ms,scene.flights).filter(u=>project(u.x,u.y).every(v=>v>=0&&v<=100));
+   return {types:[...new Set(visible.map(u=>u.kind))],targeted:visible.filter(u=>u.targeted).length,
+    labels:Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent),
+    flights:scene.flights.filter(f=>f.key==='luna_moon_glaive').length};
+  },{name,t,x,y,z});
+  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await page.locator('.map').screenshot({path:path.join(out,'units-'+name+'.png')});
+  return state;
+ };
+ const map=await frame('world',95,0,0,1);
+ for(const kind of [0,1,4,5,6])assert.ok(map.types.includes(kind));
+ const siege=await frame('lane',1863.5,10208,21240);
+ for(const kind of [0,1,2,3])assert.ok(siege.types.includes(kind));
+ const pull=await frame('camp',441.5,21662,12675);
+ assert.ok(pull.types.includes(4)&&pull.types.includes(0));
+ const bounce=await frame('glaives',1408.683,17254,20550);
+ assert.ok(bounce.targeted>=2&&bounce.flights>=3);
+ assert.ok(bounce.labels.some(x=>/^月刃 ×[2-9]/.test(x)),JSON.stringify(bounce));
+ const spirit=await frame('bear',1072.567,16042,15842,8.5);
+ assert.ok(spirit.labels.some(x=>x.includes('熊灵')),JSON.stringify(spirit));
+ await page.close();
+}
 async function testInnates(browser){
  const page=await openPlayer(browser,path.resolve(samples,'9166189874.json'));
  await page.goto(origin+'/replay.html?t=105.4');
@@ -206,6 +244,13 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true});
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'battle-'));
  try{
+  if(file==='--units'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --units out-dir exported-samples-dir');
+   await testUnits(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS public units, siege wave, pull, simultaneous bounce targets and Spirit Bear');
+   return;
+  }
   if(file==='--innates'){
    assert.ok(samples,'node scripts/capture-battle.cjs --innates out-dir exported-samples-dir');
    await testInnates(browser);

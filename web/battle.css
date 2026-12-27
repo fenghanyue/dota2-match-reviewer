@@ -9,6 +9,7 @@
 #mapLayers[aria-expanded=true]{background:#315055;color:#9af3e4}
 #quickLayers{position:absolute;top:43px;right:6px;display:flex;gap:3px;z-index:5;padding:3px;background:#09131ff5;border:1px solid #d4dfeb40;border-radius:8px}
 #quickLayers[hidden],.mapCheck[hidden]{display:none}
+#quickLayers{max-width:calc(100% - 12px);flex-wrap:wrap;justify-content:flex-end}
 #quickLayers button{min-width:34px;height:29px;font-weight:600;color:#9aa8b9;font-size:12px;border-radius:5px;display:grid;place-items:center}
 #quickLayers .ic{width:16px;height:16px}
 #quickLayers [aria-pressed=true]{background:#223f45;color:#91f1dd}

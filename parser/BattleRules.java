@@ -122,7 +122,8 @@ final class BattleRules {
     String linear(String resource) {
         // The cosmetic skin changes the particle filename, not the projectile.
         if (resource.startsWith("witchdoctor_cask_") && enabled(CASK)) return CASK;
-        if ((resource.startsWith("luna_glaive_bounce") || resource.startsWith("luna_ti9_gold_moon_glaive_bounce"))
+        if ((resource.startsWith("luna_glaive_bounce") || resource.startsWith("luna_ti9_gold_moon_glaive_bounce")
+                || resource.equals("luna_moon_glaive_bounce") || resource.equals("luna_ti9_moon_glaive_bounce"))
                 && enabled("luna_moon_glaive")) return "luna_moon_glaive";
         String k=switch(resource) {
             case "mirana_spell_arrow","mirana_arrow" -> "mirana_arrow";
@@ -152,7 +153,7 @@ final class BattleRules {
             case "clinkz_searing_arrow_linear_proj" -> "clinkz_burning_barrage";
             case "frogmen_arm_of_the_deep_projectile" -> "frogmen_arm_of_the_deep";
             case "satyr_hellcaller" -> "satyr_hellcaller_shockwave";
-            case "rbck_arcana_acorn_shot_tracking" -> "hoodwink_acorn_shot";
+            case "hoodwink_acorn_shot_tracking", "rbck_arcana_acorn_shot_tracking" -> "hoodwink_acorn_shot";
             case "wyvern_splinter_blast", "wyvern_crownfall_immortal_splinter_blast" -> "winter_wyvern_splinter_blast";
             case "lich_chain_frost", "lich_ti8_chain_frost" -> "lich_chain_frost";
             case "witchdoctor_ward_attack" -> "witch_doctor_death_ward";

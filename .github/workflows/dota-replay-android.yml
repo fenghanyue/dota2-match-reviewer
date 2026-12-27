@@ -123,6 +123,7 @@ jobs:
           node scripts/test-gear-row.cjs data/replay.json
           node scripts/test-replay-controls.cjs data/replay.json
           node scripts/test-battle.cjs data/replay.json
+          node scripts/test-battle-units.cjs data/replay.json
           node scripts/test-mobile-layout.cjs data/replay.json
 
       - name: Build, sign and verify APK

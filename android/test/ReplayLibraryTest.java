@@ -251,6 +251,31 @@ public final class ReplayLibraryTest {
             Files.writeString(file.toPath(),versioned);
             publish(lib,file,false,null);
             check(score(lib,A)==9&&card(lib,A).getDouble("resume")==40,"new battle data upgrades legacy and preserves resume");
+            String lane="[321,0,0,2,1001,0,100,200,100,-300,200,-10,80]";
+            String mapped=versioned.substring(0,versioned.length()-1)+
+                    ",\"creeps\":{\"version\":1,\"tracks\":["+lane+"],\"names\":[\"npc_dota_creep_goodguys_melee\"]}}";
+            Files.writeString(file.toPath(),mapped);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("creeps:1"),"record public unit tracks");
+            publish(lib,file,false,null);
+            Files.writeString(file.toPath(),versioned);
+            publish(lib,file,true,A);
+            File stored=new File(dir,"replay-library/"+A+".json");
+            check(Files.readString(stored.toPath()).equals(mapped),"keep creep data across downgrade");
+            for(String bad:List.of(
+                    mapped.replace("\"creeps\":{\"version\":1","\"creeps\":{\"version\":2"),
+                    mapped.replace(lane,lane+","+lane),mapped.replace(lane,"[]"),
+                    mapped.replace("321,0,0,2","321,1,0,2"),mapped.replace("321,0,0,2","321,0,4,2"),
+                    mapped.replace("1001,0,100","128302,0,100"),mapped.replace("1001,0,100","300,0,100"),
+                    mapped.replace("-300,200","0,200"),mapped.replace("-300,200","-2147483648,200"),
+                    mapped.replace("-300,200","-300,32767"),mapped.replace("-10,80]","-10,0]"),
+                    mapped.replace("-10,80]","-10]"),mapped.replace("npc_dota_creep_goodguys_melee","<bad>"))){
+                Files.writeString(file.toPath(),bad);
+                try{publish(lib,file,true,A);throw new AssertionError("accepted malformed public units");}
+                catch(IOException expected){}
+            }
+            check(Files.readString(stored.toPath()).equals(mapped)&&card(lib,A).getDouble("resume")==40,
+                    "failed public unit import preserves existing data and resume");
             for(String bad:List.of(
                     versioned.replace("frameDeltas\":1","frameDeltas\":2"),
                     versioned.replace("\"frameDeltas\":1,",""),

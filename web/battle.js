@@ -8,6 +8,7 @@ const BattleIndex=(()=>{
  const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
  const globals=Object.keys(globalNames);
  const layers={areas:'范围',flights:'弹道',items:'物品',states:'受控'};
+ const unitLayers={lanes:'兵线',neutrals:'野怪'};
  const categories={control:'群体控制',stun:'眩晕与限制行动',silence:'沉默与缴械',root:'缠绕',buff:'关键增益',other:'其他效果'};
  const groupKeys={global:'全局事件',skill:'技能释放',item:'物品使用',state:'增益和减益'};
  const recommendedItems=new Set(('blink overwhelming_blink swift_blink arcane_blink force_staff hurricane_pike cyclone '+
@@ -33,7 +34,7 @@ const BattleIndex=(()=>{
   return 'other';
  }
  function defaults(){
-  return {layers:{areas:true,flights:true,items:true,states:true,attacks:false},global:true,skill:true,item:true,state:true,
+  return {layers:{areas:true,flights:true,items:true,states:true,attacks:false,lanes:true,neutrals:true},global:true,skill:true,item:true,state:true,
    globalMode:'default',skillMode:'default',itemMode:'default',stateMode:'default',overrides:{},categories:{}};
  }
  const storageKey='replay.map.v1';
@@ -108,6 +109,56 @@ const BattleIndex=(()=>{
    x+=(path[i+5]-x)*f;y+=(path[i+6]-y)*f;
   }
   return [x,y];
+ }
+ // Only lane creeps and wild neutral units are public in every view. Their
+ // tracks never participate in hero visibility or spell attribution.
+ function creepIndex(raw,duration){
+  const fail=()=>{throw Error('兵线或野怪数据损坏，请重新解析')};
+  if(raw.version!==1||!Array.isArray(raw.names)||!Array.isArray(raw.tracks)||raw.names.length>1024||
+     raw.names.some(k=>!validKey(k))||raw.tracks.length>50000||!finite(duration))fail();
+  const bins=new Map(),ends=new Map(),span=15000,limit=Math.round(duration*1000)+1;
+  let samples=0,refs=0;
+  for(const r of raw.tracks){
+   if(!Array.isArray(r)||r.length<9||(r.length-5)%4||(samples+=(r.length-5)/4)>1200000||
+      !r.every(Number.isSafeInteger))fail();
+   const [handle,index,kind,team,end,from]=r;
+   if(handle<=0||handle>=16777215||index<0||index>=raw.names.length||kind<0||kind>7||
+      (kind<4?team!==2&&team!==3:team!==4)||from<0||from>=end||end>limit||end>86400001||
+      from<(ends.get(handle)??0))fail();
+   ends.set(handle,end);
+   const path=new Int32Array(r.length-5);
+   let t=0,x=0,y=0;
+   for(let i=5;i<r.length;i+=4){
+    const dt=r[i],hp=r[i+3];
+    t+=Math.abs(dt);x+=r[i+1];y+=r[i+2];
+    if(t>=end||i>5&&dt===0||x<=0||x>=32768||y<=0||y>=32768||hp<1||hp>100)fail();
+    path[i-5]=t;path[i-4]=x;path[i-3]=y;path[i-2]=dt<0?-hp:hp;
+   }
+   const unit={handle,key:raw.names[index],kind,team,from,end,path};
+   for(let i=Math.floor(from/span);i<=Math.floor((end-1)/span);i++){
+    if(++refs>250000)fail();
+    if(!bins.has(i))bins.set(i,[]);
+    bins.get(i).push(unit);
+   }
+  }
+  return (t,layers,flights)=>{
+   const result=[];
+   for(const u of bins.get(Math.floor(t/span))||[]){
+    if(t<u.from||t>=u.end||!(u.kind<4?layers.lanes:layers.neutrals))continue;
+    const {handle,key,kind,team,path}=u,i=last(path,t,4);
+    let x=path[i+1],y=path[i+2];
+    // Health changes are steps. A negative next health marks a jump.
+    if(i+4<path.length&&path[i+7]>0){
+     const f=(t-path[i])/(path[i+4]-path[i]);
+     x+=(path[i+5]-x)*f;y+=(path[i+6]-y)*f;
+    }
+    // Only a visible projectile with the full handle can mark a target.
+    // A later lifetime of the same handle must never inherit its ring.
+    const targeted=flights?.some(f=>f.targetHandle===handle&&f.from>=u.from)??false;
+    result.push({handle,key,kind,team,x,y,hp:Math.abs(path[i+3]),targeted});
+   }
+   return result;
+  };
  }
  // Small immutable time buckets avoid replaying all casts after a drag.
  // Cap fan-out for long-lived wards and reject invalid interval endpoints.
@@ -200,10 +251,14 @@ const BattleIndex=(()=>{
   const b=enhanced?raw:null, frames=data.frames,index=new Intervals();
   const skills=new Map(),effects=new Map(),correspondence=new Map(),trackCache=new WeakMap();
   const p=preferences(), paths=b?.paths.map(decode);
+  const creeps=data.creeps==null?null:creepIndex(data.creeps,data.duration);
+  const unitsAt=(ms,flights)=>creeps?creeps(ms,p.layers,flights):[];
   if(enhanced&&paths.some(t=>!t))
    throw Error('英雄轨迹或存活时段损坏，请重新解析');
   const cfg=k=>Number.isInteger(k)?b?.names[k]:null;
   const castKey=c=>cfg(c?.[1]);
+  const bearer=c=>/^npc_dota_lone_druid_bear[1-4]?$/.test(cfg(c[23]))?'熊灵':
+    c[22]>=0&&c[22]===c[24]?'分身':'';
   const slot=j=>Number.isInteger(j)&&j>=0&&j<data.heroNames.length;
   const same=(j,side)=>slot(j)&&(data.teams?.[j]===(side==='rad'?2:3));
   const rowAt=(j,t)=>frames[Replay.frameIndex(frames,t/1000)]?.[2]?.[j];
@@ -332,9 +387,16 @@ const BattleIndex=(()=>{
    const pickup=b.shields.find(q=>q[1]===1&&q[0]>=r[0]);
    index.add('ground',r,r[0],Math.min(r[0]+1700,pickup?.[0]??Infinity));
   }
+  // A packet can contain several successful Power Treads uses and just
+  // one final m_iStat. Never label an earlier use with that later value.
+  const treadPackets=new Map(),treadPacket=c=>c[8]+':'+c[5]+':'+c[6];
   for(const [i,c] of (b?.casts||[]).entries()){
    if(!Array.isArray(c)||!castKey(c))continue;
    const at=c[0];
+   if(castKey(c)==='item_power_treads'&&c[6]>0){
+    const id=treadPacket(c),prev=treadPackets.get(id);
+    if(!prev||prev[0]<=at)treadPackets.set(id,c);
+   }
    index.add('cast',c,at,at+(castKey(c).startsWith('item_')?1450:760),i);
   }
   for(const a of b?.actions||[])index.add('action',a,a[0],a[0]+760);
@@ -381,6 +443,7 @@ const BattleIndex=(()=>{
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],actions:[],areas:[],flights:[],moves:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
    const items=new Set(),controls=new Map();
+   let shownTreads;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
     if(kind==='global'){
@@ -450,7 +513,8 @@ const BattleIndex=(()=>{
       const path=trackCache.get(r);
       head=sample(path,t);tail=sample(path,Math.max(from,t-(attack?95:180)));
      }
-     if(head&&tail&&head.every(finite)&&tail.every(finite))out.flights.push({key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9]});
+     if(head&&tail&&head.every(finite)&&tail.every(finite))out.flights.push({key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9],
+      from,targetHandle:r[5]!==2&&r[4]<0?r[8]:0});
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
@@ -478,7 +542,7 @@ const BattleIndex=(()=>{
      if((r[9]&1024)&&t>=r[18])continue;
      const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)?0:r[6];
      if(!point.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
-     out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius,replica,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
+     out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius,replica,bearer:replica?bearer(c):null,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
       axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-from)/1000,normal:r[7],from});
@@ -498,8 +562,21 @@ const BattleIndex=(()=>{
       }
      }
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
-     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,
-      toggle:c[10]&24,stat:c[20],charges:c[21],trigger:!!(c[10]&256),switchWard});
+     const treads=k==='item_power_treads'&&c[6]>0;
+     const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
+     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,bearer:item&&actor<0?bearer(c):'',
+      toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
+     if(treads){
+      // Keep every log event for review. Draw one label per actual item,
+      // selecting only among switches visible at the requested instant.
+      if(!shownTreads)shownTreads=new Map();
+      const id=c[5]+':'+c[6],current=out.casts.at(-1),prev=shownTreads.get(id);
+      if(prev&&(prev.at>from||prev.at===from&&prev.cast>extra))current.superseded=true;
+      else{
+       if(prev)prev.superseded=true;
+       shownTreads.set(id,current);
+      }
+     }
     }else if(kind==='moves'){
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!same(r[3],side)||!same(actor,side)))continue;
@@ -536,7 +613,7 @@ const BattleIndex=(()=>{
    });
    return missed===null?to:missed/1000;
   }
-  return {at,hero,alive,known,enhanced,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+  return {at,hero,alive,known,enhanced,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
- return {create,category,priority,generic,globals,globalNames,layers,categories,groupKeys,save,select,chosen,defaults,visible};
+ return {create,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,save,select,chosen,defaults,visible};
 })();

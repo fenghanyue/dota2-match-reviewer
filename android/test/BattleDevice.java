@@ -105,6 +105,7 @@ public class BattleDevice extends Instrumentation {
         report("index");
         ReplayLibrary.Entry entry=ReplayLibrary.prepare(output,raw);
         if(entry.capabilities.contains("battle:1")==legacy)throw new IOException("Unexpected battle capability");
+        if(entry.capabilities.contains("creeps:1")==legacy)throw new IOException("Unexpected map unit capability");
         ReplayLibrary.sync(output);
         library.publish(output,entry,entry.id);
         report("published "+entry.id);
@@ -149,8 +150,42 @@ public class BattleDevice extends Instrumentation {
                 "return 'PASS '+all+' seek(ms)='+drag+' frame(ms)='+frame})()");
         report(result);
         if(!result.startsWith("\"PASS"))throw new IOException(result);
+        if(!legacy)checkMapUnits();
         checkPlayback(window);
         runOnMainSync(activity::finish);
+    }
+    private void checkMapUnits()throws Exception{
+        String result=js("""
+            (()=>{
+              if(!battle.hasCreeps)return 'FAIL missing map units';
+              const menu=document.querySelector('#mapLayers');
+              const toggle=k=>document.querySelector('#quickLayers [data-layer='+k+']').click();
+              const canvas=document.querySelector('#battleCanvas');
+              const pixels=()=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+              const units=()=>battle.unitsAt(95000);
+              const baseline=JSON.stringify(units());
+              if(!units().some(u=>u.kind<4)||!units().some(u=>u.kind>=4))return 'FAIL empty layers';
+              menu.click();
+              for(const side of ['rad','dire','all']){
+                setView(side);seek(95);
+                if(JSON.stringify(units())!==baseline)return 'FAIL units in '+side;
+                const all=pixels();
+                toggle('lanes');
+                const neutral=pixels();
+                if(units().some(u=>u.kind<4)||all.every((v,i)=>v===neutral[i]))return 'FAIL lanes';
+                toggle('neutrals');
+                const off=pixels();
+                if(units().length||off.every((v,i)=>v===neutral[i]))return 'FAIL neutrals';
+                seek(20);seek(95);
+                toggle('neutrals');toggle('lanes');
+                if(JSON.stringify(units())!==baseline||pixels().some((v,i)=>v!==all[i]))return 'FAIL seek '+side;
+              }
+              menu.click();
+              return 'PASS map units='+units().length+' in three views';
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS"))throw new IOException(result);
     }
     // Count updates of the real play loop separately from fixed 30 Hz steps.
     // Only time player work plus layout within each update, excluding waits.
