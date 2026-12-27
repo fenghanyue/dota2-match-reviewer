@@ -1,0 +1,273 @@
+比赛	内部名	所属英雄	首次采到毫秒	英雄句柄	技能句柄	最高等级	隐藏	首次对应状态毫秒	本人状态	序号数	层数变化	首次变化毫秒	最大层数	首次层数变化
+9165034472	dragon_knight_dragon_blood	dragon_knight	0	13419968	[15189445]	1	0	0	modifier_dragon_knight_dragon_blood	1	0	-1	0	—
+9165034472	faceless_void_distortion_field	faceless_void	0	1033701	[16696810]	1	0	0	modifier_faceless_void_time_dilation_distortion_aura|modifier_faceless_void_time_dilation_distortion_aura_applicator	38	0	-1	0	—
+9165034472	invoker_invoke	invoker	0	5604640	[7669030]	1	0	-1		0	0	-1	0	—
+9165034472	juggernaut_bladeform	juggernaut	0	13419897	[1951101]	1	0	0	modifier_juggernaut_bladeform|modifier_juggernaut_bladeform_linger	190	1366	46600	12	modifier_juggernaut_bladeform#302 12→0
+9165034472	legion_commander_outfight_them	legion_commander	0	7094566	[14516522]	1	1	0	modifier_legion_commander_outfight_them|modifier_legion_commander_outfight_them_aura_marker|modifier_legion_commander_outfight_them_buff|modifier_legion_commander_outfight_them_stack	196	55	133667	3	modifier_legion_commander_outfight_them_buff#10866 1→2
+9165034472	shadow_demon_menace	shadow_demon	0	3457387	[8896882]	1	1	0	modifier_shadow_demon_menace	1	0	-1	0	—
+9165034472	sniper_keen_scope	sniper	0	13173064	[11206989]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9165034472	techies_mutually_assured_destruction	techies	0	2508187	[10241439]	1	1	0	modifier_techies_mutually_assured_destruction	1	0	-1	0	—
+9165034472	windrunner_tailwind	windrunner	0	12633420	[2032979]	1	1	0	modifier_windrunner_tailwind|modifier_windrunner_tailwind_counter|modifier_windrunner_tailwind_intrinsic	283	64	133400	3	modifier_windrunner_tailwind_counter#10924 1→2
+9165034472	zuus_static_field	zuus	0	12157327	[12976534]	1	1	0	modifier_zuus_static_field	1	0	-1	0	—
+9165679289	bounty_hunter_big_game_hunter	bounty_hunter	0	15237453	[15368530]	1	0	0	modifier_bounty_hunter_big_game_hunter	1	0	-1	0	—
+9165679289	death_prophet_witchcraft	death_prophet	0	2311580	[8258976]	1	1	0	modifier_death_prophet_witchcraft|modifier_death_prophet_witchcraft_spirit	552	0	-1	0	—
+9165679289	faceless_void_distortion_field	faceless_void	0	5653985	[8668646]	1	0	0	modifier_faceless_void_time_dilation_distortion_aura|modifier_faceless_void_time_dilation_distortion_aura_applicator	33	0	-1	0	—
+9165679289	furion_spirit_of_the_forest	furion	0	5997864	[10126637]	1	1	0	modifier_furion_spirit_of_the_forest	1	0	-1	0	—
+9165679289	hoodwink_mistwoods_wayfarer	hoodwink	0	9077032	[852272]	1	1	0	modifier_hoodwink_mistwoods_wayfarer_passive	1	664	6400	1	modifier_hoodwink_mistwoods_wayfarer_passive#356 1→0
+9165679289	kunkka_admirals_rum	kunkka	0	2524491	[15992143]	1	0	0	modifier_kunkka_admirals_rum|modifier_kunkka_ghost_ship_damage_absorb|modifier_kunkka_ghost_ship_damage_delay	46	0	-1	0	—
+9165679289	sniper_keen_scope	sniper	0	11567511	[16220572]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9165679289	spirit_breaker_bull_rush	spirit_breaker	0	8307060	[9208185]	1	1	0	modifier_spirit_breaker_bull_rush|modifier_spirit_breaker_bull_rush_intrinsic	265	385	101267	30	modifier_spirit_breaker_bull_rush_intrinsic#383 0→2
+9165679289	troll_warlord_switch_stance	troll_warlord	0	13338046	[3638719]	1	0	0	modifier_troll_warlord_melee|modifier_troll_warlord_switch_stance	53	0	-1	0	—
+9165679289	venomancer_poison_sting	venomancer	0	13223290	[4719998]	1	1	0	modifier_venomancer_poison_sting_applier	1	0	-1	0	—
+9166159915	abyssal_underlord_raid_boss	abyssal_underlord	0	7193880	[3147036]	1	1	0	modifier_abyssal_underlord_raid_boss|modifier_underlord_portal_buff	23	0	-1	0	—
+9166159915	drow_ranger_trueshot	drow_ranger	0	9012538	[10356031]	1	1	0	modifier_drow_ranger_marksmanship_aura_bonus|modifier_drow_ranger_trueshot	37	0	-1	0	—
+9166159915	enchantress_rabblerouser	enchantress	0	7521708	[6030771]	1	1	0	modifier_enchantress_rabblerouser_aura	1	0	-1	0	—
+9166159915	lich_death_charge	lich	0	14501222	[15598955]	1	0	-1		0	0	-1	0	—
+9166159915	mirana_celestial_quiver	mirana	0	8193488	[247252]	1	0	0	modifier_mirana_celestial_quiver	1	0	-1	0	—
+9166159915	naga_siren_eelskin	naga_siren	0	722418	[7292407]	1	0	0	modifier_naga_siren_eelskin	1	397	66600	7	modifier_naga_siren_eelskin#346 1→4
+9166159915	sandking_caustic_finale	sand_king	0	14434667	[5947759]	1	1	0	modifier_sand_king_caustic_finale	1	0	-1	0	—
+9166159915	spectre_desolate	spectre	0	12141961	[15861134]	1	1	0	modifier_spectre_desolate	1	0	-1	0	—
+9166159915	tusk_bitter_chill	tusk	0	8208676	[1196332]	1	1	0	modifier_tusk_tag_team_attack_slow_aura	1	0	-1	0	—
+9166159915	vengefulspirit_retribution	vengefulspirit	0	11469129	[1999181]	1	0	0	modifier_vengefulspirit_retribution	1	0	-1	0	—
+9166189874	alchemist_goblins_greed	alchemist	0	7030209	[4801990]	1	1	0	modifier_alchemist_goblins_greed|modifier_alchemist_scepter_bonus_damage	2	489	105400	28	modifier_alchemist_goblins_greed#331 2→4
+9166189874	drow_ranger_trueshot	drow_ranger	0	1131817	[15189294]	1	1	0	modifier_drow_ranger_marksmanship_aura_bonus|modifier_drow_ranger_trueshot	37	0	-1	0	—
+9166189874	enchantress_rabblerouser	enchantress	0	11044217	[4162944]	1	1	0	modifier_enchantress_rabblerouser_aura	1	0	-1	0	—
+9166189874	mars_dauntless	mars	0	3425765	[3343849]	1	1	0	modifier_mars_dauntless|modifier_mars_dauntless_effect	35	146	35400	3	modifier_mars_dauntless_effect#375 0→1
+9166189874	muerta_supernatural	muerta	0	1523995	[9797921]	1	1	0	modifier_muerta_supernatural	1	42	311333	12	modifier_muerta_supernatural#359 0→1
+9166189874	sandking_caustic_finale	sand_king	0	1557919	[12649891]	1	1	0	modifier_sand_king_caustic_finale	1	0	-1	0	—
+9166189874	sniper_keen_scope	sniper	0	2556222	[7045443]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9166189874	techies_mutually_assured_destruction	techies	0	6111621	[16089481]	1	1	0	modifier_techies_mutually_assured_destruction	1	0	-1	0	—
+9166189874	viper_predator	viper	0	13780310	[11289947]	1	0	0	modifier_viper_predator	1	0	-1	0	—
+9166189874	windrunner_tailwind	windrunner	0	1098081	[7045480]	1	1	0	modifier_windrunner_tailwind|modifier_windrunner_tailwind_counter|modifier_windrunner_tailwind_intrinsic	274	63	207733	3	modifier_windrunner_tailwind_counter#5900 1→2
+9166249949	dazzle_innate_weave	dazzle	0	14370156	[13272433]	1	1	95067	modifier_dazzle_innate_weave_armor_counter	60	26	1223867	3	modifier_dazzle_innate_weave_armor_counter#84459 1→2
+9166249949	faceless_void_distortion_field	faceless_void	0	10372416	[2491717]	1	0	0	modifier_faceless_void_time_dilation_distortion_aura|modifier_faceless_void_time_dilation_distortion_aura_applicator	58	0	-1	0	—
+9166249949	grimstroke_ink_trail	grimstroke	0	11551008	[6455590]	1	1	0	modifier_grimstroke_ink_trail	1	0	-1	0	—
+9166249949	huskar_blood_magic	huskar	0	3278110	[16155938]	1	0	0	modifier_huskar_blood_magic	1	0	-1	0	—
+9166249949	lich_death_charge	lich	0	12517737	[16253294]	1	0	-1		0	0	-1	0	—
+9166249949	lion_to_hell_and_back	lion	0	3769813	[165337]	1	0	0	modifier_lion_to_hell_and_back|modifier_lion_to_hell_and_back_buff|modifier_lion_to_hell_and_back_respawn_buff	38	0	-1	0	—
+9166249949	phantom_assassin_blur	phantom_assassin	0	5998071	[738810]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	130	0	-1	0	—
+9166249949	razor_unstable_current	razor	0	4867507	[15615415]	1	0	0	modifier_razor_unstable_current	1	0	-1	0	—
+9166249949	spirit_breaker_bull_rush	spirit_breaker	0	4212112	[2819477]	1	1	0	modifier_spirit_breaker_bull_rush|modifier_spirit_breaker_bull_rush_intrinsic	311	462	107800	32	modifier_spirit_breaker_bull_rush_intrinsic#310 0→8
+9166249949	tidehunter_leviathans_catch	tidehunter	0	7995715	[5292361]	1	1	0	modifier_tidehunter_leviathans_catch|modifier_tidehunter_leviathans_catch_counter|modifier_tidehunter_leviathans_catch_stacks	3	49	254000	32	modifier_tidehunter_leviathans_catch_stacks#7195 1→2
+9166249957	bane_ichor_of_nyctasha	bane	0	9586001	[2983255]	1	1	0	modifier_bane_ichor_of_nyctasha	1	0	-1	0	—
+9166249957	drow_ranger_trueshot	drow_ranger	0	198015	[11601284]	1	1	0	modifier_drow_ranger_marksmanship_aura_bonus|modifier_drow_ranger_trueshot	40	0	-1	0	—
+9166249957	kunkka_admirals_rum	kunkka	0	2688418	[7275942]	1	0	0	modifier_kunkka_admirals_rum|modifier_kunkka_ghost_ship_damage_absorb|modifier_kunkka_ghost_ship_damage_delay	92	0	-1	0	—
+9166249957	marci_special_delivery	marci	0	13551083	[4736495]	1	0	0	modifier_marci_special_delivery_aura	1	0	-1	0	—
+9166249957	phantom_assassin_blur	phantom_assassin	0	15466814	[15417665]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	93	0	-1	0	—
+9166249957	rubick_curiosity	rubick	0	9961896	[14238130]	1	1	0	modifier_rubick_curiosity|modifier_rubick_curiosity_from_heroes_tracker	2	380	2600	34	modifier_rubick_curiosity#392 2→0
+9166249957	slardar_seaborn_sentinel	slardar	0	6373766	[9765258]	1	0	0	modifier_slardar_seaborn_sentinel_passive|modifier_slardar_seaborn_sentinel_river	183	0	-1	0	—
+9166249957	techies_mutually_assured_destruction	techies	0	1459500	[9454896]	1	1	0	modifier_techies_mutually_assured_destruction	1	0	-1	0	—
+9166249957	undying_ceaseless_dirge	undying	0	1852870	[3720651]	1	0	0	modifier_undying_ceaseless_dirge|modifier_undying_ceaseless_dirge_buff	8	0	-1	0	—
+9166249957	winter_wyvern_eldwurms_edda	winter_wyvern	0	9666915	[3146087]	1	1	-1		0	0	-1	0	—
+9166249993	bristleback_prickly	bristleback	0	10585372	[9028898]	1	0	0	modifier_bristleback_prickly	1	0	-1	0	—
+9166249993	lina_slow_burn	lina	0	15909186	[8634695]	1	1	0	modifier_lina_slow_burn_intrinsic	1	0	-1	0	—
+9166249993	night_stalker_hunter_in_the_night	night_stalker	0	2868693	[14124505]	1	1	0	modifier_night_stalker_hunter_in_the_night	1	0	-1	0	—
+9166249993	phantom_assassin_blur	phantom_assassin	0	2409827	[7341414]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	89	0	-1	0	—
+9166249993	silencer_brain_drain	silencer	0	14500128	[14713124]	1	0	0	modifier_silencer_brain_drain	1	25	772000	35	modifier_silencer_brain_drain#363 0→2
+9166249993	slark_essence_shift	slark	0	5916151	[15091196]	1	1	0	modifier_slark_essence_shift|modifier_slark_essence_shift_buff|modifier_slark_essence_shift_permanent_buff	254	379	47200	43	modifier_slark_essence_shift#345 0→1
+9166249993	sniper_keen_scope	sniper	0	4523398	[14222731]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9166249993	undying_ceaseless_dirge	undying	0	12830130	[10126775]	1	0	0	modifier_undying_ceaseless_dirge|modifier_undying_ceaseless_dirge_buff	5	0	-1	0	—
+9166249993	warlock_eldritch_summoning	warlock	0	3834213	[14319977]	1	0	0	modifier_warlock_eldritch_summoning	1	0	-1	0	—
+9166249993	witch_doctor_gris_gris	witch_doctor	0	5752127	[7816516]	1	0	-1		0	0	-1	0	—
+9166249995	arc_warden_runic_infusion	arc_warden	0	16662803	[13254935]	1	1	0	modifier_arc_warden_runic_infusion	1	8	487133	8	modifier_arc_warden_runic_infusion#347 0→1
+9166249995	dazzle_innate_weave	dazzle	0	1312027	[8930592]	1	1	189800	modifier_dazzle_innate_weave_armor_counter	48	8	1113867	3	modifier_dazzle_innate_weave_armor_counter#32400 1→2
+9166249995	gyrocopter_afterburner	gyrocopter	0	6635897	[14926205]	1	1	0	modifier_gyrocopter_afterburner	1	1748	44200	51	modifier_gyrocopter_afterburner#386 0→1
+9166249995	hoodwink_mistwoods_wayfarer	hoodwink	0	13387230	[16090598]	1	1	0	modifier_hoodwink_mistwoods_wayfarer_passive	1	651	21867	1	modifier_hoodwink_mistwoods_wayfarer_passive#335 0→1
+9166249995	pudge_innate_graft_flesh	pudge	0	4063541	[14172473]	1	1	0	modifier_pudge_innate_graft_flesh	1	12	98800	12	modifier_pudge_innate_graft_flesh#363 0→1
+9166249995	rattletrap_armor_power	rattletrap	0	7226687	[13141318]	1	0	0	modifier_rattletrap_armor_power	1	0	-1	0	—
+9166249995	rubick_curiosity	rubick	0	2033040	[2753946]	1	1	0	modifier_rubick_curiosity|modifier_rubick_curiosity_from_heroes_tracker	2	262	43000	20	modifier_rubick_curiosity#309 0→2
+9166249995	void_spirit_intrinsic_edge	void_spirit	0	16171351	[180571]	1	1	0	modifier_void_spirit_intrinsic_edge	1	0	-1	0	—
+9166249995	weaver_threads_of_fate	weaver	0	10962363	[7390657]	1	1	0	modifier_weaver_threads_of_fate|modifier_weaver_threads_of_fate_buff_linger	39	89	53933	20	modifier_weaver_threads_of_fate#324 0→10
+9166249995	winter_wyvern_eldwurms_edda	winter_wyvern	0	2229613	[410993]	1	1	-1		0	0	-1	0	—
+9166399881	abyssal_underlord_raid_boss	abyssal_underlord	0	8701302	[11715962]	1	1	0	modifier_abyssal_underlord_raid_boss|modifier_underlord_portal_buff	9	0	-1	0	—
+9166399881	enchantress_rabblerouser	enchantress	0	3540430	[10257877]	1	1	0	modifier_enchantress_rabblerouser_aura	1	0	-1	0	—
+9166399881	juggernaut_bladeform	juggernaut	0	2983252	[11863384]	1	0	0	modifier_juggernaut_bladeform|modifier_juggernaut_bladeform_linger	165	1321	54067	12	modifier_juggernaut_bladeform#276 12→0
+9166399881	morphling_ebb_and_flow	morphling	0	12665142	[11665725]	1	1	0	modifier_morphling_ebb_and_flow_intrinsic	1	0	-1	0	—
+9166399881	nevermore_necromastery	nevermore	0	15565146	[11174241]	1	1	0	modifier_nevermore_necromastery	1	48	32400	20	modifier_nevermore_necromastery#363 0→1
+9166399881	primal_beast_colossal	primal_beast	0	886258	[12011001]	1	0	0	modifier_primal_beast_colossal	1	0	-1	0	—
+9166399881	ringmaster_dark_carnival_souvenirs	ringmaster	0	3917208	[2393512]	1	1	0	modifier_ringmaster_dark_carnival_souvenirs	1	0	-1	0	—
+9166399881	rubick_curiosity	rubick	0	11306281	[4588851]	1	1	0	modifier_rubick_curiosity|modifier_rubick_curiosity_from_heroes_tracker	2	234	32400	22	modifier_rubick_curiosity#267 0→2
+9166399881	shadow_shaman_fowl_play	shadow_shaman	0	950688	[2539940]	1	0	0	modifier_shadow_shaman_ally_voodoo_invuln|modifier_shadow_shaman_chicken_speed|modifier_shadow_shaman_fowl_play|modifier_shadow_shaman_fowl_play_damage_reduction|modifier_shadow_shaman_self_hex	33	0	-1	0	—
+9166399881	silencer_brain_drain	silencer	0	12222846	[11600258]	1	0	0	modifier_silencer_brain_drain	1	18	196800	26	modifier_silencer_brain_drain#375 0→1
+9166399965	antimage_persectur	antimage	0	9553310	[902562]	1	0	0	modifier_antimage_persectur	1	0	-1	0	—
+9166399965	centaur_horsepower	centaur	0	14812645	[8553964]	1	0	0	modifier_centaur_horsepower	1	0	-1	0	—
+9166399965	clinkz_infernal_shred	clinkz	0	15417645	[65844]	1	0	0	modifier_clinkz_infernal_shred	1	0	-1	0	—
+9166399965	dawnbreaker_break_of_dawn	dawnbreaker	0	7259471	[16303444]	1	1	0	modifier_dawnbreaker_break_of_dawn	1	0	-1	0	—
+9166399965	earthshaker_slugger	earthshaker	0	9143676	[3196289]	1	0	0	modifier_earthshaker_slugger_intrinsic	1	0	-1	0	—
+9166399965	keeper_of_the_light_bright_speed	keeper_of_the_light	0	16680384	[9356744]	1	0	0	modifier_keeper_of_the_light_bright_speed	1	0	-1	0	—
+9166399965	obsidian_destroyer_equilibrium	obsidian_destroyer	0	7062829	[4113713]	1	1	0	modifier_obsidian_destroyer_equilibrium	1	0	-1	0	—
+9166399965	omniknight_degen_aura	omniknight	0	1458513	[12894549]	1	1	0	modifier_omniknight_degen_aura	1	0	-1	0	—
+9166399965	shadow_shaman_fowl_play	shadow_shaman	0	6291862	[15597978]	1	0	0	modifier_shadow_shaman_ally_voodoo_invuln|modifier_shadow_shaman_chicken_speed|modifier_shadow_shaman_fowl_play|modifier_shadow_shaman_fowl_play_damage_reduction|modifier_shadow_shaman_self_hex	17	0	-1	0	—
+9166399965	sniper_keen_scope	sniper	0	7553395	[7356792]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9166599965	bex_madness	bex	0	12337488	[10027352]	1	1	0	modifier_bex_madness_intrinsic	1	0	-1	0	—
+9166599965	ember_spirit_immolation	ember_spirit	0	2524433	[10405142]	1	0	0	modifier_ember_spirit_immolation_aura	1	0	-1	0	—
+9166599965	juggernaut_bladeform	juggernaut	0	11158872	[15680860]	1	0	0	modifier_juggernaut_bladeform|modifier_juggernaut_bladeform_linger	286	2303	33667	12	modifier_juggernaut_bladeform#286 12→0
+9166599965	mirana_celestial_quiver	mirana	0	542191	[5785075]	1	0	0	modifier_mirana_celestial_quiver	1	0	-1	0	—
+9166599965	pudge_innate_graft_flesh	pudge	0	12223875	[5506439]	1	1	0	modifier_pudge_innate_graft_flesh	1	17	136000	17	modifier_pudge_innate_graft_flesh#306 0→1
+9166599965	rattletrap_armor_power	rattletrap	0	15910309	[12043692]	1	0	0	modifier_rattletrap_armor_power	1	0	-1	0	—
+9166599965	skywrath_mage_shield_of_the_scion	skywrath_mage	0	442670	[4342066]	1	1	0	modifier_skywrath_mage_shard|modifier_skywrath_mage_shard_bonus|modifier_skywrath_mage_shard_bonus_counter|modifier_skywrath_mage_shield_barrier	1033	2268	52667	92	modifier_skywrath_mage_shard_bonus_counter#1085 1→2
+9166599965	sniper_keen_scope	sniper	0	9045450	[10421711]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9166599965	spirit_breaker_bull_rush	spirit_breaker	0	14352651	[7717136]	1	1	0	modifier_spirit_breaker_bull_rush|modifier_spirit_breaker_bull_rush_intrinsic	288	456	52000	56	modifier_spirit_breaker_bull_rush_intrinsic#348 0→2
+9166599965	terrorblade_dark_unity	terrorblade	0	1574196	[11781435]	1	0	0	modifier_terrorblade_dark_unity_aura	1	0	-1	0	—
+9167099856	bounty_hunter_big_game_hunter	bounty_hunter	0	2524554	[1869199]	1	0	0	modifier_bounty_hunter_big_game_hunter	1	0	-1	0	—
+9167099856	kez_switch_weapons	kez	0	755167	[2901475]	1	0	0	modifier_kez_katana|modifier_kez_sai|modifier_kez_switch_weapons_flutter_katana|modifier_kez_switch_weapons_flutter_sai	77	0	-1	0	—
+9167099856	pangolier_fortune_favors_the_bold	pangolier	0	10700205	[5948853]	1	1	0	modifier_pangolier_fortune_favors_the_bold	1	0	-1	0	—
+9167099856	phantom_assassin_blur	phantom_assassin	0	7258512	[14958995]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	78	0	-1	0	—
+9167099856	pudge_innate_graft_flesh	pudge	0	8045892	[10667336]	1	1	0	modifier_pudge_innate_graft_flesh	1	14	291467	14	modifier_pudge_innate_graft_flesh#280 0→1
+9167099856	silencer_brain_drain	silencer	0	3195208	[3785036]	1	0	0	modifier_silencer_brain_drain	1	11	192067	15	modifier_silencer_brain_drain#361 0→2
+9167099856	slardar_seaborn_sentinel	slardar	0	3309930	[13648238]	1	0	0	modifier_slardar_seaborn_sentinel_passive|modifier_slardar_seaborn_sentinel_river	92	0	-1	0	—
+9167099856	templar_assassin_inner_peace	templar_assassin	0	16352544	[7750951]	1	0	0	modifier_templar_assassin_inner_peace_passive	1	7044	15000	100	modifier_templar_assassin_inner_peace_passive#267 0→2
+9167099856	windrunner_tailwind	windrunner	0	14878054	[492909]	1	1	0	modifier_windrunner_tailwind|modifier_windrunner_tailwind_counter|modifier_windrunner_tailwind_intrinsic	133	38	374067	3	modifier_windrunner_tailwind_counter#10618 1→2
+9167099856	witch_doctor_gris_gris	witch_doctor	0	1425700	[14319913]	1	0	-1		0	0	-1	0	—
+9167599923	abyssal_underlord_raid_boss	abyssal_underlord	0	14664040	[9470316]	1	1	0	modifier_abyssal_underlord_raid_boss|modifier_underlord_portal_buff	19	0	-1	0	—
+9167599923	broodmother_spiders_milk	broodmother	0	3605788	[11584801]	1	1	0	modifier_broodmother_spiders_milk|modifier_broodmother_spiders_milk_heal	221	0	-1	0	—
+9167599923	life_stealer_ghoul_frenzy	life_stealer	0	15713748	[7472600]	1	1	0	modifier_life_stealer_ghoul_frenzy	1	0	-1	0	—
+9167599923	lion_to_hell_and_back	lion	0	7880996	[5947688]	1	0	0	modifier_lion_to_hell_and_back|modifier_lion_to_hell_and_back_buff|modifier_lion_to_hell_and_back_respawn_buff	19	0	-1	0	—
+9167599923	magnataur_solid_core	magnataur	0	8602986	[12535151]	1	1	0	modifier_magnataur_solid_core	1	0	-1	0	—
+9167599923	omniknight_degen_aura	omniknight	0	7176518	[9126218]	1	1	0	modifier_omniknight_degen_aura	1	0	-1	0	—
+9167599923	puck_puckish	puck	0	3589553	[11699638]	1	0	0	modifier_puck_puckish	1	0	-1	0	—
+9167599923	sven_wrath_of_god	sven	0	1066303	[9045316]	1	1	0	modifier_sven_wrath_of_god	1	0	-1	0	—
+9167599923	windrunner_tailwind	windrunner	0	1492471	[2016766]	1	1	0	modifier_windrunner_tailwind|modifier_windrunner_tailwind_counter|modifier_windrunner_tailwind_intrinsic	249	64	428133	3	modifier_windrunner_tailwind_counter#12227 1→2
+9167599923	witch_doctor_gris_gris	witch_doctor	0	5080461	[6489490]	1	0	-1		0	0	-1	0	—
+9167659854	axe_one_man_army	axe	0	11387237	[1622378]	1	1	0	modifier_axe_one_man_army	60	0	-1	0	—
+9167659854	dark_willow_pixie_dust	dark_willow	0	12632384	[7176517]	1	0	0	modifier_dark_willow_pixie_dust	1	0	-1	0	—
+9167659854	lion_to_hell_and_back	lion	0	16598462	[12961218]	1	0	0	modifier_lion_to_hell_and_back|modifier_lion_to_hell_and_back_buff|modifier_lion_to_hell_and_back_respawn_buff	31	0	-1	0	—
+9167659854	necrolyte_sadist	necrolyte	0	14845337	[13305246]	1	1	0	modifier_necrolyte_sadist|modifier_necrolyte_sadist_counter	81	282	75267	10	modifier_necrolyte_sadist_counter#2309 1→2
+9167659854	phantom_assassin_blur	phantom_assassin	0	4343070	[9667873]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	81	0	-1	0	—
+9167659854	phantom_lancer_illusory_armaments	phantom_lancer	0	12730759	[5505419]	1	1	0	modifier_phantom_lancer_illusory_armaments	1	0	-1	0	—
+9167659854	rubick_curiosity	rubick	0	11404609	[14468427]	1	1	0	modifier_rubick_curiosity|modifier_rubick_curiosity_from_heroes_tracker	2	325	7200	22	modifier_rubick_curiosity#276 0→2
+9167659854	skeleton_king_vampiric_spirit	skeleton_king	0	4212192	[14894564]	1	0	0	modifier_skeleton_king_reincarnation_scepter|modifier_skeleton_king_reincarnation_scepter_active|modifier_skeleton_king_reincarnation_scepter_respawn_time|modifier_skeleton_king_vampiric_spirit_aura	33	0	-1	0	—
+9167659854	snapfire_boomstick	snapfire	0	9618805	[7406972]	1	1	0	modifier_snapfire_boomstick	1	0	-1	0	—
+9167659854	spirit_breaker_bull_rush	spirit_breaker	0	4374813	[16040226]	1	1	0	modifier_spirit_breaker_bull_rush|modifier_spirit_breaker_bull_rush_intrinsic	311	463	45267	46	modifier_spirit_breaker_bull_rush_intrinsic#340 0→8
+9167699873	dark_seer_aggrandize	dark_seer	0	8716699	[10486176]	1	1	0	modifier_dark_seer_aggrandize	1	0	-1	0	—
+9167699873	grimstroke_ink_trail	grimstroke	0	2901326	[14681428]	1	1	0	modifier_grimstroke_ink_trail	1	0	-1	0	—
+9167699873	juggernaut_bladeform	juggernaut	0	3015033	[1294717]	1	0	0	modifier_juggernaut_bladeform|modifier_juggernaut_bladeform_linger	177	1194	33733	12	modifier_juggernaut_bladeform#382 12→0
+9167699873	phoenix_dying_light	phoenix	0	1900846	[12960051]	1	1	0	modifier_phoenix_dying_light	1	0	-1	0	—
+9167699873	primal_beast_colossal	primal_beast	0	11781532	[12141987]	1	0	0	modifier_primal_beast_colossal	1	0	-1	0	—
+9167699873	pugna_oblivion_savant	pugna	0	3917286	[5522922]	1	1	0	modifier_pugna_oblivion_savant	1	14	523667	14	modifier_pugna_oblivion_savant#338 0→1
+9167699873	silencer_brain_drain	silencer	0	2803066	[6129022]	1	0	0	modifier_silencer_brain_drain	1	22	134333	35	modifier_silencer_brain_drain#301 0→1
+9167699873	snapfire_boomstick	snapfire	0	13534658	[4752841]	1	1	0	modifier_snapfire_boomstick	1	0	-1	0	—
+9167699873	sniper_keen_scope	sniper	0	4309332	[10699097]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9167699873	void_spirit_intrinsic_edge	void_spirit	0	6538540	[6898992]	1	1	0	modifier_void_spirit_intrinsic_edge	1	0	-1	0	—
+9167699957	bounty_hunter_big_game_hunter	bounty_hunter	0	7520657	[13418902]	1	0	0	modifier_bounty_hunter_big_game_hunter	1	0	-1	0	—
+9167699957	kunkka_admirals_rum	kunkka	0	1082749	[3179905]	1	0	0	modifier_kunkka_admirals_rum|modifier_kunkka_ghost_ship_damage_absorb|modifier_kunkka_ghost_ship_damage_delay	45	0	-1	0	—
+9167699957	monkey_king_mischief	monkey_king	0	2737604	[4244937]	1	1	516000	modifier_monkey_king_transform	10	0	-1	0	—
+9167699957	phantom_assassin_blur	phantom_assassin	0	8831412	[11895223]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	154	0	-1	0	—
+9167699957	pudge_innate_graft_flesh	pudge	0	12420396	[5866800]	1	1	0	modifier_pudge_innate_graft_flesh	1	32	98467	34	modifier_pudge_innate_graft_flesh#267 2→3
+9167699957	rubick_curiosity	rubick	0	12697886	[6488360]	1	1	0	modifier_rubick_curiosity|modifier_rubick_curiosity_from_heroes_tracker	2	251	170867	20	modifier_rubick_curiosity#342 0→2
+9167699957	shredder_exposure_therapy	shredder	0	6898027	[8044914]	1	1	0	modifier_shredder_exposure_therapy	1	0	-1	0	—
+9167699957	skywrath_mage_shield_of_the_scion	skywrath_mage	0	4587849	[9158989]	1	1	0	modifier_skywrath_mage_shard|modifier_skywrath_mage_shard_bonus|modifier_skywrath_mage_shard_bonus_counter|modifier_skywrath_mage_shield_barrier	561	1308	50333	101	modifier_skywrath_mage_shard_bonus_counter#1163 1→2
+9167699957	treant_natures_guise	treant	0	15828385	[9815462]	1	0	0	modifier_treant_natures_guise|modifier_treant_natures_guise_damage_cooldown|modifier_treant_natures_guise_invis|modifier_treant_natures_guise_tree_walking	93	965	2667	2	modifier_treant_natures_guise_tree_walking#340 1→2
+9167699957	witch_doctor_gris_gris	witch_doctor	0	722254	[5965139]	1	0	-1		0	0	-1	0	—
+9168299964	antimage_persectur	antimage	0	5424538	[656798]	1	0	0	modifier_antimage_persectur	1	0	-1	0	—
+9168299964	earthshaker_slugger	earthshaker	0	4654383	[2655540]	1	0	0	modifier_earthshaker_slugger_intrinsic	1	0	-1	0	—
+9168299964	hoodwink_mistwoods_wayfarer	hoodwink	0	4605301	[7832957]	1	1	0	modifier_hoodwink_mistwoods_wayfarer_passive	1	642	3267	1	modifier_hoodwink_mistwoods_wayfarer_passive#294 1→0
+9168299964	huskar_blood_magic	huskar	0	8012169	[16630157]	1	0	0	modifier_huskar_blood_magic	1	0	-1	0	—
+9168299964	kez_switch_weapons	kez	0	4571563	[6848943]	1	0	0	modifier_kez_katana|modifier_kez_sai|modifier_kez_switch_weapons_aghs|modifier_kez_switch_weapons_flutter_katana|modifier_kez_switch_weapons_flutter_sai	189	0	-1	0	—
+9168299964	lycan_pack_hunter	lycan	0	13386086	[16728427]	1	0	0	modifier_lycan_pack_hunter|modifier_lycan_pack_hunter_aura	28	0	-1	0	—
+9168299964	meepo_geomancy	meepo	0	14812497	[2360662]	1	1	0	modifier_meepo_geomancy	1	0	-1	0	—
+9168299964	ogre_magi_dumb_luck	ogre_magi	0	7848254	[11403588]	1	1	0	modifier_ogre_magi_dumb_luck	1	0	-1	0	—
+9168299964	wisp_equilibrium	wisp	0	7833031	[14091733]	1	1	0	modifier_wisp_equilibrium	1	0	-1	0	—
+9168299964	witch_doctor_gris_gris	witch_doctor	0	16762354	[9045495]	1	0	-1		0	0	-1	0	—
+9168599952	axe_one_man_army	axe	0	13239708	[16680353]	1	1	14867	modifier_axe_one_man_army	127	0	-1	0	—
+9168599952	chaos_knight_armageddon	chaos_knight	0	737624	[8012124]	1	1	0	modifier_chaos_knight_armageddon|modifier_chaos_knight_armageddon_charge|modifier_chaos_knight_armageddon_phantasms|modifier_chaos_knight_armageddon_windup	16	1723	2200	72	modifier_chaos_knight_armageddon#361 0→5
+9168599952	chaos_knight_armageddons_flank_end	chaos_knight	0	737624	[2998622]	1	1	-1		0	0	-1	0	—
+9168599952	clinkz_infernal_shred	clinkz	0	9848292	[5031403]	1	0	0	modifier_clinkz_infernal_shred	1	0	-1	0	—
+9168599952	oracle_prognosticate	oracle	0	16581927	[7701806]	1	0	0	modifier_oracle_prognosticate	1	0	-1	0	—
+9168599952	spectre_desolate	spectre	0	6095157	[11845946]	1	1	0	modifier_spectre_desolate	1	0	-1	0	—
+9168599952	ursa_maul	ursa	0	6194626	[13256134]	1	1	0	modifier_ursa_maul	1	0	-1	0	—
+9168599952	viper_predator	viper	0	16630173	[10043810]	1	0	0	modifier_viper_predator	1	0	-1	0	—
+9168599952	void_spirit_intrinsic_edge	void_spirit	0	12386683	[11420031]	1	1	0	modifier_void_spirit_intrinsic_edge	1	0	-1	0	—
+9168599952	warlock_eldritch_summoning	warlock	0	15385931	[10700111]	1	0	0	modifier_warlock_eldritch_summoning	1	0	-1	0	—
+9168599952	zuus_static_field	zuus	0	10847608	[1082751]	1	1	0	modifier_zuus_static_field	1	0	-1	0	—
+9168899993	arc_warden_runic_infusion	arc_warden	0	6161903	[12158451]	1	1	0	modifier_arc_warden_runic_infusion	1	2	1342067	2	modifier_arc_warden_runic_infusion#339 0→1
+9168899993	bex_madness	bex	0	7143721	[98609]	1	1	0	modifier_bex_madness_intrinsic	1	0	-1	0	—
+9168899993	earthshaker_slugger	earthshaker	0	4194638	[3883347]	1	0	0	modifier_earthshaker_slugger_intrinsic	1	0	-1	0	—
+9168899993	elder_titan_momentum	elder_titan	0	3212574	[8160551]	1	0	0	modifier_elder_titan_momentum	1	0	-1	0	—
+9168899993	juggernaut_bladeform	juggernaut	0	15991190	[10600858]	1	0	0	modifier_juggernaut_bladeform|modifier_juggernaut_bladeform_linger	263	1989	18067	12	modifier_juggernaut_bladeform#394 12→0
+9168899993	nevermore_necromastery	nevermore	0	12682611	[6161786]	1	1	0	modifier_nevermore_necromastery	1	82	54933	20	modifier_nevermore_necromastery#300 0→1
+9168899993	nyx_assassin_scarab_metabolism	nyx_assassin	0	4833650	[15794551]	1	1	0	modifier_nyx_assassin_scarab_metabolism|modifier_nyx_assassin_scarab_metabolism_tracker	82	0	-1	0	—
+9168899993	queenofpain_succubus	queenofpain	0	4261190	[5277002]	1	0	0	modifier_queenofpain_succubus	1	0	-1	0	—
+9168899993	tinker_eureka	tinker	0	99787	[5162450]	1	0	0	modifier_tinker_eureka	1	0	-1	0	—
+9168899993	tiny_insurmountable	tiny	0	5539239	[13125036]	1	1	0	modifier_tiny_insurmountable	1	0	-1	0	—
+9169039906	bex_madness	bex	0	12698006	[1294750]	1	1	0	modifier_bex_madness_intrinsic	1	0	-1	0	—
+9169039906	clinkz_infernal_shred	clinkz	0	16303395	[3360042]	1	0	0	modifier_clinkz_infernal_shred	1	0	-1	0	—
+9169039906	earth_spirit_stone_caller	earth_spirit	0	2311646	[9799138]	1	0	0	modifier_earth_spirit_stone_caller_innate	1	0	-1	0	—
+9169039906	grimstroke_ink_trail	grimstroke	0	9814315	[2687281]	1	1	0	modifier_grimstroke_ink_trail	1	0	-1	0	—
+9169039906	legion_commander_outfight_them	legion_commander	0	14091671	[12191131]	1	1	0	modifier_legion_commander_outfight_them|modifier_legion_commander_outfight_them_aura_marker|modifier_legion_commander_outfight_them_buff|modifier_legion_commander_outfight_them_stack	144	34	199800	3	modifier_legion_commander_outfight_them_buff#5486 1→2
+9169039906	slardar_seaborn_sentinel	slardar	0	3342670	[5046610]	1	0	0	modifier_slardar_seaborn_sentinel_passive|modifier_slardar_seaborn_sentinel_river	71	0	-1	0	—
+9169039906	templar_assassin_inner_peace	templar_assassin	0	13370739	[7193978]	1	0	0	modifier_templar_assassin_inner_peace_passive	1	5371	1133	100	modifier_templar_assassin_inner_peace_passive#296 0→2
+9169039906	tiny_insurmountable	tiny	0	15286642	[5751159]	1	1	0	modifier_tiny_insurmountable	1	0	-1	0	—
+9169039906	visage_silent_as_the_grave	visage	0	6587833	[3917246]	1	0	348733	modifier_visage_silent_as_the_grave|modifier_visage_silent_as_the_grave_bonus	38	0	-1	0	—
+9169039906	winter_wyvern_eldwurms_edda	winter_wyvern	0	5227847	[4343115]	1	1	-1		0	0	-1	0	—
+9169039960	abaddon_withering_mist	abaddon	0	12977484	[11928912]	1	1	0	modifier_abaddon_withering_mist	1	0	-1	0	—
+9169039960	brewmaster_liquid_courage	brewmaster	0	8930670	[12354930]	1	0	0	modifier_brewmaster_liquid_courage_passive	1	0	-1	0	—
+9169039960	chaos_knight_armageddon	chaos_knight	0	7455079	[10387819]	1	1	0	modifier_chaos_knight_armageddon|modifier_chaos_knight_armageddon_charge|modifier_chaos_knight_armageddon_phantasms|modifier_chaos_knight_armageddon_windup	22	1289	333	46	modifier_chaos_knight_armageddon#380 20→22
+9169039960	chaos_knight_armageddons_flank_end	chaos_knight	0	7455079	[14254445]	1	1	-1		0	0	-1	0	—
+9169039960	crystal_maiden_glacial_guard	crystal_maiden	0	11321667	[557384]	1	1	0	modifier_crystal_maiden_crystal_nova_barrier|modifier_crystal_maiden_glacial_guard_passive	63	0	-1	0	—
+9169039960	keeper_of_the_light_bright_speed	keeper_of_the_light	0	4702494	[12419366]	1	0	0	modifier_keeper_of_the_light_bright_speed	1	0	-1	0	—
+9169039960	lion_to_hell_and_back	lion	0	574760	[4015404]	1	0	0	modifier_lion_to_hell_and_back|modifier_lion_to_hell_and_back_buff|modifier_lion_to_hell_and_back_respawn_buff	21	0	-1	0	—
+9169039960	marci_special_delivery	marci	0	820624	[13616532]	1	0	0	modifier_marci_special_delivery_aura	1	0	-1	0	—
+9169039960	meepo_geomancy	meepo	0	2344417	[8504806]	1	1	0	modifier_meepo_geomancy	1	0	-1	0	—
+9169039960	oracle_prognosticate	oracle	0	3229106	[7390649]	1	0	0	modifier_oracle_prognosticate	1	0	-1	0	—
+9169039960	spirit_breaker_bull_rush	spirit_breaker	0	15565196	[9044369]	1	1	0	modifier_spirit_breaker_bull_rush|modifier_spirit_breaker_bull_rush_intrinsic	161	248	48000	40	modifier_spirit_breaker_bull_rush_intrinsic#399 0→8
+9169499955	bex_madness	bex	0	16580902	[11419950]	1	1	0	modifier_bex_madness_intrinsic	1	0	-1	0	—
+9169499955	crystal_maiden_glacial_guard	crystal_maiden	0	3016054	[16418171]	1	1	0	modifier_crystal_maiden_crystal_nova_barrier|modifier_crystal_maiden_glacial_guard_passive	90	0	-1	0	—
+9169499955	earthshaker_slugger	earthshaker	0	3360075	[10700112]	1	0	0	modifier_earthshaker_slugger_intrinsic	1	0	-1	0	—
+9169499955	hoodwink_mistwoods_wayfarer	hoodwink	0	7587110	[3474734]	1	1	0	modifier_hoodwink_mistwoods_wayfarer_passive	1	651	1000	1	modifier_hoodwink_mistwoods_wayfarer_passive#267 0→1
+9169499955	invoker_invoke	invoker	0	8814992	[9863574]	1	0	-1		0	0	-1	0	—
+9169499955	medusa_mana_shield	medusa	0	6193483	[9257296]	1	1	0	modifier_medusa_mana_shield	1	0	-1	0	—
+9169499955	meepo_geomancy	meepo	0	509374	[5359043]	1	1	0	modifier_meepo_geomancy	1	0	-1	0	—
+9169499955	omniknight_degen_aura	omniknight	0	9700836	[15533544]	1	1	0	modifier_omniknight_degen_aura	1	0	-1	0	—
+9169499955	silencer_brain_drain	silencer	0	16695662	[6439282]	1	0	0	modifier_silencer_brain_drain	1	28	409133	37	modifier_silencer_brain_drain#376 0→1
+9169499955	snapfire_boomstick	snapfire	0	2934170	[15254945]	1	1	0	modifier_snapfire_boomstick	1	0	-1	0	—
+9169518298	beastmaster_inner_beast	beastmaster	0	9618825	[2098573]	1	1	0	modifier_beastmaster_inner_beast|modifier_beastmaster_inner_beast_aura	26	0	-1	0	—
+9169518298	disruptor_electromagnetic_repulsion	disruptor	0	15090973	[4982050]	1	0	0	modifier_disruptor_electromagnetic_repulsion_passive	1	0	-1	0	—
+9169518298	enigma_event_horizon	enigma	0	5898629	[7537033]	1	1	0	modifier_enigma_event_horizon_aura	1	0	-1	0	—
+9169518298	kez_switch_weapons	kez	0	14534105	[11896285]	1	0	0	modifier_kez_katana|modifier_kez_switch_weapons_aghs|modifier_kez_switch_weapons_flutter_katana|modifier_kez_switch_weapons_flutter_sai	91	0	-1	0	—
+9169518298	lone_druid_spirit_bear	lone_druid	0	15304108	[5113264]	1	0	0	modifier_lone_druid_spirit_bear_self_item_restrictions	1	0	-1	0	—
+9169518298	sniper_keen_scope	sniper	0	10961248	[15270245]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9169518298	storm_spirit_galvanized	storm_spirit	0	2180418	[4179271]	1	0	0	modifier_storm_spirit_galvanized	1	25	100800	15	modifier_storm_spirit_galvanized#282 0→1
+9169518298	tusk_bitter_chill	tusk	0	8586596	[8897900]	1	1	0	modifier_tusk_tag_team_attack_slow_aura	1	0	-1	0	—
+9169518298	undying_ceaseless_dirge	undying	0	13566235	[8012064]	1	0	0	modifier_undying_ceaseless_dirge|modifier_undying_ceaseless_dirge_buff	3	0	-1	0	—
+9169518298	warlock_eldritch_summoning	warlock	0	15860030	[2572610]	1	0	0	modifier_warlock_eldritch_summoning	1	0	-1	0	—
+9169526277	ancient_apparition_bone_chill	ancient_apparition	0	10387880	[1638828]	1	1	0	modifier_ancient_apparition_bone_chill	1	0	-1	0	—
+9169526277	batrider_smoldering_resin	batrider	0	16041417	[15893966]	1	0	0	modifier_batrider_smoldering_resin	1	0	-1	0	—
+9169526277	leshrac_defilement	leshrac	0	8062339	[15893896]	1	0	0	modifier_leshrac_defilement	1	0	-1	0	—
+9169526277	marci_special_delivery	marci	0	14419436	[16418288]	1	0	0	modifier_marci_special_delivery_aura	1	0	-1	0	—
+9169526277	shadow_shaman_fowl_play	shadow_shaman	0	2376032	[4637028]	1	0	0	modifier_shadow_shaman_ally_voodoo_invuln|modifier_shadow_shaman_chicken_speed|modifier_shadow_shaman_fowl_play|modifier_shadow_shaman_fowl_play_damage_reduction|modifier_shadow_shaman_self_hex	49	0	-1	0	—
+9169526277	skeleton_king_vampiric_spirit	skeleton_king	0	1705302	[5735770]	1	0	0	modifier_skeleton_king_reincarnation_scepter|modifier_skeleton_king_reincarnation_scepter_active|modifier_skeleton_king_reincarnation_scepter_respawn_time|modifier_skeleton_king_vampiric_spirit_aura	39	0	-1	0	—
+9169526277	slark_essence_shift	slark	0	1705382	[16745899]	1	1	0	modifier_slark_essence_shift|modifier_slark_essence_shift_buff|modifier_slark_essence_shift_permanent_buff	211	306	11133	36	modifier_slark_essence_shift#316 2→1
+9169526277	tidehunter_leviathans_catch	tidehunter	0	12927365	[12173707]	1	1	0	modifier_tidehunter_leviathans_catch|modifier_tidehunter_leviathans_catch_counter|modifier_tidehunter_leviathans_catch_stacks	3	44	78667	29	modifier_tidehunter_leviathans_catch_stacks#2147 1→2
+9169526277	treant_natures_guise	treant	0	13894963	[8635704]	1	0	0	modifier_treant_natures_guise|modifier_treant_natures_guise_damage_cooldown|modifier_treant_natures_guise_invis|modifier_treant_natures_guise_tree_walking	66	885	19400	2	modifier_treant_natures_guise_tree_walking#916 1→2
+9169526277	troll_warlord_switch_stance	troll_warlord	0	6226237	[2670910]	1	0	0	modifier_troll_warlord_melee|modifier_troll_warlord_switch_stance	81	0	-1	0	—
+9169799833	arc_warden_runic_infusion	arc_warden	0	11453803	[165231]	1	1	0	modifier_arc_warden_runic_infusion	1	4	1099667	4	modifier_arc_warden_runic_infusion#294 0→1
+9169799833	chen_zealot	chen	0	10470727	[623947]	1	0	0	modifier_chen_zealot_aura	1	0	-1	0	—
+9169799833	ember_spirit_immolation	ember_spirit	0	1279456	[1164773]	1	0	0	modifier_ember_spirit_immolation_aura	1	0	-1	0	—
+9169799833	luna_lunar_blessing	luna	0	1164581	[6997289]	1	1	0	modifier_luna_lunar_blessing|modifier_luna_lunar_blessing_aura	42	0	-1	0	—
+9169799833	magnataur_solid_core	magnataur	0	14779789	[1525138]	1	1	0	modifier_magnataur_solid_core	1	0	-1	0	—
+9169799833	mirana_celestial_quiver	mirana	0	4686144	[9191748]	1	0	0	modifier_mirana_celestial_quiver	1	0	-1	0	—
+9169799833	riki_innate_backstab	riki	0	15057324	[13091248]	1	1	0	modifier_innate_riki_backstab	1	0	-1	0	—
+9169799833	skeleton_king_vampiric_spirit	skeleton_king	0	754022	[16712042]	1	0	0	modifier_skeleton_king_reincarnation_scepter|modifier_skeleton_king_reincarnation_scepter_active|modifier_skeleton_king_reincarnation_scepter_respawn_time|modifier_skeleton_king_vampiric_spirit_aura	29	0	-1	0	—
+9169799833	techies_mutually_assured_destruction	techies	0	14190011	[8226239]	1	1	0	modifier_techies_mutually_assured_destruction	1	0	-1	0	—
+9169799833	witch_doctor_gris_gris	witch_doctor	0	1098120	[1835405]	1	0	-1		0	0	-1	0	—
+9169799958	drow_ranger_trueshot	drow_ranger	0	246064	[2818357]	1	1	0	modifier_drow_ranger_marksmanship_aura_bonus|modifier_drow_ranger_trueshot	32	0	-1	0	—
+9169799958	largo_encore	largo	0	10355996	[7210272]	1	1	0	modifier_largo_encore	1	0	-1	0	—
+9169799958	lich_death_charge	lich	0	1343912	[1524141]	1	0	-1		0	0	-1	0	—
+9169799958	magnataur_solid_core	magnataur	0	11371857	[3114326]	1	1	0	modifier_magnataur_solid_core	1	0	-1	0	—
+9169799958	monkey_king_mischief	monkey_king	0	6620569	[8996254]	1	1	0	modifier_monkey_king_transform	3	0	-1	0	—
+9169799958	omniknight_degen_aura	omniknight	0	9799162	[2377214]	1	1	0	modifier_omniknight_degen_aura	1	0	-1	0	—
+9169799958	rubick_curiosity	rubick	0	2883924	[2228574]	1	1	0	modifier_rubick_curiosity|modifier_rubick_curiosity_from_heroes_tracker	2	214	66133	20	modifier_rubick_curiosity#364 0→2
+9169799958	sniper_keen_scope	sniper	0	14943679	[2459076]	1	1	0	modifier_sniper_keen_scope	1	0	-1	0	—
+9169799958	techies_mutually_assured_destruction	techies	0	6979967	[14713219]	1	1	0	modifier_techies_mutually_assured_destruction	1	0	-1	0	—
+9169799958	undying_ceaseless_dirge	undying	0	12289396	[14075257]	1	0	0	modifier_undying_ceaseless_dirge|modifier_undying_ceaseless_dirge_buff	5	0	-1	0	—
+9170099995	bloodseeker_sanguivore	bloodseeker	0	1263030	[3556794]	1	1	0	modifier_bloodseeker_sanguivore	1	0	-1	0	—
+9170099995	doom_bringer_lvl_pain	doom_bringer	0	12484985	[10764672]	1	1	0	modifier_doom_bringer_lvl_pain	1	0	-1	0	—
+9170099995	earthshaker_slugger	earthshaker	0	13665601	[9209158]	1	0	0	modifier_earthshaker_slugger_intrinsic	1	0	-1	0	—
+9170099995	faceless_void_distortion_field	faceless_void	0	15205744	[4048245]	1	0	0	modifier_faceless_void_time_dilation_distortion_aura|modifier_faceless_void_time_dilation_distortion_aura_applicator	22	0	-1	0	—
+9170099995	furion_spirit_of_the_forest	furion	0	10028435	[5408152]	1	1	0	modifier_furion_spirit_of_the_forest	1	0	-1	0	—
+9170099995	jakiro_double_trouble	jakiro	0	2031958	[7405915]	1	0	0	modifier_jakiro_double_trouble	1	0	-1	0	—
+9170099995	phantom_assassin_blur	phantom_assassin	0	307	[1032502]	1	0	0	modifier_phantom_assassin_blur|modifier_phantom_assassin_blur_active|modifier_phantom_assassin_blur_revealed|modifier_phantom_assassin_blurred	21	0	-1	0	—
+9170099995	vengefulspirit_retribution	vengefulspirit	0	968189	[6799637]	1	0	0	modifier_vengefulspirit_retribution	1	0	-1	0	—
+9170099995	weaver_threads_of_fate	weaver	0	8242462	[8373540]	1	1	0	modifier_weaver_threads_of_fate|modifier_weaver_threads_of_fate_buff_linger	18	43	1333	20	modifier_weaver_threads_of_fate#267 10→0
+9170099995	zuus_static_field	zuus	0	2590168	[5604831]	1	1	0	modifier_zuus_static_field	1	0	-1	0	—

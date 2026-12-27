@@ -1,0 +1,603 @@
+内部名	掩码	原日志	现日志	配对	未配对	额外	原目标名	现目标句柄	原候选位置	现区域	原半径候选	现粒子尺寸	原追踪	现追踪	原直线	现直线
+abaddon_aphotic_shield	8	188	188	188	0	0	188	188		0		0	0	0	0	0
+abaddon_borrowed_time	4	1	1	1	0	0	0	0		0		0	0	0	0	0
+abaddon_death_coil	8	129	129	129	0	0	129	127		0		0	129	129	0	0
+ability_capture		93	93	93	0	0		0		0		0		0		0
+ability_lamp_use		601	601	601	0	0		0		0		0		0		0
+abyssal_underlord_dark_portal	16	26	26	26	0	0	0	0		26		0	0	0	0	0
+abyssal_underlord_firestorm	48	277	277	277	0	0	50	50	277	277	0	277	0	0	0	0
+abyssal_underlord_pit_of_malice	48	92	92	92	0	0	0	0	92	92	0	92	0	0	0	0
+abyssal_underlord_portal_warp		46	46	46	0	0		0		0		0		0		0
+alchemist_acid_spray	48	78	78	78	0	0	0	0	78	78	78	78	0	0	0	0
+alchemist_chemical_rage	4	20	20	20	0	0	0	0		0		0	0	0	0	0
+alchemist_unstable_concoction	4	29	29	29	0	0	0	0		0		0	0	0	0	0
+alchemist_unstable_concoction_throw		20	20	20	0	0		20		0		0		20		0
+ancient_apparition_cold_feet	8	23	23	23	0	0	23	23		0		0	0	0	0	0
+ancient_apparition_ice_blast	48	13	13	13	0	0	0	0	0	0	0	0	0	0	13	13
+ancient_apparition_ice_blast_release		13	13	13	0	0		0		0		0		0		0
+ancient_apparition_ice_vortex	48	86	86	86	0	0	0	0	86	86	0	86	0	0	0	0
+antimage_blink	16	260	260	260	0	0	0	0		0		0	0	0	0	0
+antimage_counterspell	4	30	30	30	0	0	0	13		0		0	0	0	0	0
+antimage_mana_void	40	6	6	6	0	0	6	6		0		0	0	0	0	0
+arc_warden_flux	8	27	27	27	0	0	27	27		0		0	0	0	0	0
+arc_warden_magnetic_field	48	40	40	40	0	0	0	0	26	32	19	32	0	0	0	0
+arc_warden_spark_wraith	48	115	115	115	0	0	0	0	98	112	54	111	0	0	0	0
+arc_warden_tempest_double	16	22	22	22	0	0	0	0		0		0	0	0	0	0
+axe_battle_hunger	8	11	11	11	0	0	11	11		0		0	0	0	0	0
+axe_berserkers_call	4	44	44	44	0	0	0	0		0		0	0	0	0	0
+axe_culling_blade	8	3	3	3	0	0	3	3		0		0	0	0	0	0
+batrider_firefly	4	37	37	37	0	0	0	0		0		0	0	0	0	0
+batrider_flamebreak	48	38	38	38	0	0	0	0	0	0	0	0	0	0	38	38
+batrider_flaming_lasso	8	8	8	8	0	0	8	8		0		0	0	0	0	0
+batrider_sticky_napalm	48	155	155	155	0	0	0	0	155	155	155	155	0	0	0	0
+beastmaster_primal_roar	8	33	33	33	0	0	33	33		0		0	0	0	0	0
+beastmaster_summon_raptor	4	129	129	129	0	0	0	0		129		0	0	0	0	0
+beastmaster_summon_razorback	4	140	140	140	0	0	0	0		140		0	0	0	0	0
+beastmaster_summon_thunderhide	4	30	30	30	0	0	0	0		30		0	0	0	0	0
+beastmaster_wild_axes	16	249	249	249	0	0	0	0		0		0	0	0	0	0
+bex_cosmic_horrors	48	262	262	262	0	0	0	0	245	257	0	245	0	0	0	0
+bex_eldritch_grasp	40	77	77	77	0	0	77	77		0		0	0	0	0	0
+bex_engorge	4	35	35	35	0	0	0	0		0		0	0	0	0	0
+bex_howling_mass	4	51	51	51	0	0	0	0		0		0	0	0	0	0
+bex_shriek	48	200	200	200	0	0	0	0	0	0	0	0	0	0	0	0
+bex_shriek_stop		12	12	12	0	0		0		0		0		0		0
+bex_tendril	48	7	7	7	0	0	0	0	6	0	0	0	0	0	0	0
+bounty_hunter_shuriken_toss	8	36	36	36	0	0	36	36		0		0	36	36	0	0
+bounty_hunter_track	8	40	40	40	0	0	40	40		0		0	0	0	0	0
+bounty_hunter_wind_walk	4	37	37	37	0	0	0	0		0		0	0	0	0	0
+brewmaster_cinder_brew	48	115	115	115	0	0	0	0	115	115	115	115	0	0	0	0
+brewmaster_drunken_brawler	4	157	157	157	0	0	0	0		0		0	0	0	0	0
+brewmaster_primal_split	4	17	17	17	0	0	0	0		17		0	0	0	0	0
+brewmaster_thunder_clap	4	77	77	77	0	0	0	0		0		0	0	0	0	0
+bristleback_quill_spray	4	254	254	254	0	0	0	0		0		0	0	0	0	0
+bristleback_viscous_nasal_goo	8	67	67	67	0	0	67	67		0		0	67	67	0	0
+broodmother_insatiable_hunger	4	33	33	33	0	0	0	0		0		0	0	0	0	0
+broodmother_spawn_spiderlings	8	146	146	146	0	0	146	146		110		0	146	146	0	0
+broodmother_spin_web	48	157	157	157	0	0	0	0	0	157	0	0	0	0	0	0
+chaos_knight_armageddon	16	5	5	5	0	0	0	0		0		0	0	0	0	0
+chaos_knight_chaos_bolt	8	25	25	25	0	0	25	25		0		0	25	25	0	0
+chaos_knight_phantasm	4	11	11	11	0	0	0	0		0		0	0	0	0	0
+chaos_knight_reality_rift	8	25	25	25	0	0	25	25		0		0	0	0	0	0
+chen_divine_favor	8	19	19	19	0	0	19	19		0		0	0	0	0	0
+chen_hand_of_god	4	10	10	10	0	0	0	0		0		0	0	0	0	0
+chen_holy_persuasion	8	33	33	33	0	0	33	33		0		0	0	0	0	0
+chen_penitence	8	56	56	56	0	0	56	56		1		0	56	56	0	0
+chen_zealot	4	26	26	26	0	0	0	0		3		0	0	0	0	0
+clinkz_burning_barrage	16	1	1	1	0	0	0	0		0		0	0	0	0	1
+clinkz_death_pact	8	25	25	25	0	0	25	25		0		0	0	0	0	0
+clinkz_strafe	4	27	27	27	0	0	0	0		27		0	0	0	0	0
+clinkz_wind_walk	4	34	34	34	0	0	0	0		0		0	0	0	0	0
+crystal_maiden_crystal_clone	16	2	2	2	0	0	0	0		0		0	0	0	0	0
+crystal_maiden_crystal_nova	48	64	64	64	0	0	0	0	64	64	0	64	0	0	0	0
+crystal_maiden_freezing_field	4	12	12	12	0	0	0	0		0		0	0	0	0	0
+crystal_maiden_frostbite	8	90	90	90	0	0	90	90		0		0	0	0	0	0
+dark_seer_ion_shell	8	97	97	97	0	0	97	97		0		0	0	0	0	0
+dark_seer_surge	8	69	69	69	0	0	64	64		0		0	0	0	0	0
+dark_seer_vacuum	48	14	14	14	0	0	0	0	14	14	3	14	0	0	0	0
+dark_seer_wall_of_replica	16	9	9	9	0	0	0	0		9		0	0	0	0	0
+dark_willow_bedlam	4	15	15	15	0	0	0	0		0		0	0	0	0	0
+dark_willow_bramble_maze	48	53	53	53	0	0	0	0	53	53	0	53	0	0	0	0
+dark_willow_cursed_crown	8	30	30	30	0	0	30	30		0		0	0	0	0	0
+dark_willow_shadow_realm	4	47	47	47	0	0	0	0		0		0	0	0	0	0
+dark_willow_terrorize	48	11	11	11	0	0	0	0	11	0	0	0	0	0	0	0
+dawnbreaker_celestial_hammer	16	72	72	72	0	0	0	0		56		0	0	0	0	0
+dawnbreaker_converge		61	61	61	0	0		0		0		0		0		0
+dawnbreaker_fire_wreath	16	54	54	54	0	0	0	0		0		0	0	0	0	0
+dawnbreaker_solar_guardian	16	9	9	9	0	0	0	0		9		0	0	0	0	0
+dazzle_nothl_projection	16	10	10	10	0	0	0	0		0		0	0	0	0	0
+dazzle_nothl_projection_end		6	6	6	0	0		0		0		0		0		0
+dazzle_poison_touch	8	36	36	36	0	0	36	36		0		0	27	27	0	0
+dazzle_shadow_wave	8	38	38	38	0	0	38	38		0		0	0	0	0	0
+dazzle_shallow_grave	8	12	12	12	0	0	12	12		0		0	0	0	0	0
+death_prophet_carrion_swarm	24	84	84	84	0	0	62	62		0		0	0	0	0	0
+death_prophet_exorcism	4	6	6	6	0	0	0	0		0		0	0	0	0	0
+death_prophet_silence	48	12	12	12	0	0	0	0	12	12	5	12	0	0	0	0
+death_prophet_spirit_siphon	8	18	18	18	0	0	18	18		0		0	0	0	0	0
+disruptor_glimpse	8	18	18	18	0	0	18	36		0		0	0	0	0	0
+disruptor_kinetic_field	48	14	14	14	0	0	0	0	14	14	0	14	0	0	0	0
+disruptor_static_storm	48	7	7	7	0	0	0	0	7	7	0	7	0	0	0	0
+disruptor_thunder_strike	8	21	21	21	0	0	21	21		0		0	0	0	0	0
+doom_bringer_devour	8	3	3	3	0	0	3	3		0		0	0	0	0	0
+doom_bringer_doom	8	6	6	6	0	0	6	6		0		0	0	0	0	0
+doom_bringer_scorched_earth	4	34	34	34	0	0	0	0		0		0	0	0	0	0
+drow_ranger_multishot	16	105	105	105	0	0	0	0		0		0	0	0	0	105
+drow_ranger_wave_of_silence	16	43	43	43	0	0	0	0		0		0	0	0	0	43
+earth_spirit_boulder_smash	24	113	113	113	0	0	46	46		0		0	0	0	0	0
+earth_spirit_geomagnetic_grip	24	39	39	39	0	0	5	5		0		0	0	0	0	0
+earth_spirit_magnetize	4	18	18	18	0	0	0	0		0		0	0	0	0	0
+earth_spirit_rolling_boulder	16	160	160	160	0	0	0	0		0		0	0	0	0	0
+earth_spirit_stone_caller	16	183	183	183	0	0	0	0		172		0	0	0	0	0
+earthshaker_echo_slam	4	26	26	26	0	0	0	0		0		0	0	0	0	0
+earthshaker_enchant_totem	4	488	488	488	0	0	5	5		0		0	0	0	0	0
+earthshaker_fissure	16	161	161	161	0	0	0	0		62		0	0	0	0	0
+ember_spirit_activate_fire_remnant	16	30	30	30	0	0	0	30		0		0	30	30	0	0
+ember_spirit_fire_remnant	16	38	38	38	0	0	0	0		38		0	0	0	38	38
+ember_spirit_flame_guard	4	31	31	31	0	0	0	0		0		0	0	0	0	0
+ember_spirit_searing_chains	4	55	55	55	0	0	0	0		0		0	0	0	0	0
+ember_spirit_sleight_of_fist	48	78	78	78	0	0	0	0	78	78	78	78	0	0	0	0
+enchantress_enchant	8	27	27	27	0	0	27	27		0		0	0	0	0	0
+enchantress_little_friends	40	8	8	8	0	0	8	8		0		0	0	0	0	0
+enchantress_natures_attendants	4	53	53	53	0	0	0	0		0		0	0	0	0	0
+enigma_black_hole	48	10	10	10	0	0	0	0	10	10	0	0	0	0	0	0
+enigma_demonic_conversion	16	78	78	78	0	0	0	0		78		0	0	0	0	0
+enigma_malefice	8	24	24	24	0	0	24	24		0		0	0	0	0	0
+enigma_midnight_pulse	48	34	34	34	0	0	0	0	34	34	34	34	0	0	0	0
+faceless_void_chronosphere	48	8	8	8	0	0	0	0	8	8	8	8	0	0	0	0
+faceless_void_time_dilation	4	16	16	16	0	0	0	0		0		0	0	0	0	0
+faceless_void_time_walk	16	69	69	69	0	0	0	0		0		0	0	0	0	0
+furion_force_of_nature	48	29	29	29	0	0	0	0	0	29	0	0	0	0	0	0
+furion_sprout	24	27	27	27	0	0	25	25		0		0	0	0	0	0
+furion_teleportation	48	14	14	14	0	0	0	0	0	0	0	0	0	0	0	0
+furion_wrath_of_nature	24	12	12	12	0	0	0	0		12		0	0	0	0	0
+giant_wolf_intimidate		13	13	13	0	0		0		0		0		0		0
+grimstroke_dark_artistry	16	8	8	8	0	0	0	0		0		0	0	0	0	0
+grimstroke_ink_creature	8	26	26	26	0	0	26	26		26		0	0	13	0	0
+grimstroke_soul_chain	40	5	5	5	0	0	5	5		0		0	0	0	0	0
+grimstroke_spirit_walk	8	19	19	19	0	0	19	19		0		0	0	0	0	0
+hoodwink_acorn_shot	24	145	145	145	0	0	57	57		88		0	0	141	88	88
+hoodwink_bushwhack	48	150	150	150	0	0	0	0	5	128	5	128	0	0	0	128
+hoodwink_hunters_boomerang	24	4	4	4	0	0	3	3		0		0	0	0	0	0
+hoodwink_scurry	4	127	127	127	0	0	0	0		0		0	0	0	0	0
+hoodwink_sharpshooter	16	47	47	47	0	0	0	0		0		0	0	0	0	43
+hoodwink_sharpshooter_release		46	46	46	0	0		0		0		0		0		0
+huskar_inner_fire	4	26	26	26	0	0	0	0		0		0	0	0	0	0
+huskar_life_break	8	11	11	11	0	0	11	11		0		0	0	0	0	0
+invoker_alacrity	8	44	44	44	0	0	44	44		0		0	0	0	0	0
+invoker_chaos_meteor	16	36	36	36	0	0	0	0		0		0	0	0	0	35
+invoker_cold_snap	8	57	57	57	0	0	57	57		0		0	0	0	0	0
+invoker_deafening_blast	16	19	19	19	0	0	0	0		0		0	0	0	19	19
+invoker_emp	48	16	16	16	0	0	0	0	16	16	11	16	0	0	0	0
+invoker_exort	4	3059	3059	3059	0	0	0	0		0		0	0	0	0	0
+invoker_forge_spirit	4	59	59	59	0	0	0	0		59		0	0	0	0	0
+invoker_ghost_walk	4	28	28	28	0	0	0	0		0		0	0	0	0	0
+invoker_ice_wall	4	51	51	51	0	0	0	0		51		0	0	0	0	0
+invoker_invoke	4	623	623	623	0	0	0	0		0		0	0	0	0	0
+invoker_quas	4	1948	1948	1948	0	0	0	0		0		0	0	0	0	0
+invoker_sun_strike	48	42	42	42	0	0	0	0	42	42	38	42	0	0	0	0
+invoker_tornado	16	36	36	36	0	0	0	0		0		0	0	0	36	36
+invoker_wex	4	1445	1445	1445	0	0	0	0		0		0	0	0	0	0
+item_abyssal_blade		10	10	10	0	0	10	10		0		0		0		0
+item_ancient_janggo		57	57	57	0	0	0	0		0		0		0		0
+item_arcane_boots		686	686	686	0	0	0	0		0		0		0		0
+item_armlet		425	425	425	0	0	0	0		0		0		0		0
+item_ash_legion_shield		40	40	40	0	0	0	0		0		0		0		0
+item_berserkers_sabatons		125	125	125	0	0	0	0		0		0		0		0
+item_bfury		46	46	46	0	0	0	0		0		0		0		0
+item_black_king_bar		132	132	132	0	0	0	0		0		0		0		0
+item_blade_mail		54	54	54	0	0	0	0		0		0		0		0
+item_blink		1638	1638	1638	0	0	0	0		0		0		0		0
+item_blood_grenade		104	104	104	0	0	0	0		0		0		0		0
+item_bloodslinger		127	127	127	0	0	0	0		0		0		0		0
+item_bloodstone		4	4	4	0	0	0	0		0		0		0		0
+item_bloodthorn		18	18	18	0	0	18	18		0		0		0		0
+item_boots_of_bearing		25	25	25	0	0	0	0		0		0		0		0
+item_bottle		1413	1413	1413	0	0	6	6		0		0		0		0
+item_branches		78	78	78	0	0	0	0		0		0		0		0
+item_brick		6	6	6	0	0	6	6		0		0		6		0
+item_clarity		230	230	230	0	0	230	230		0		0		0		0
+item_crimson_guard		9	9	9	0	0	0	0		0		0		0		0
+item_crippling_crossbow		13	13	13	0	0	13	13		0		0		13		0
+item_cyclone		55	55	55	0	0	55	55		0		0		0		0
+item_dagon		2	2	2	0	0	2	2		0		0		0		0
+item_dagon_2		2	2	2	0	0	2	2		0		0		0		0
+item_dagon_3		3	3	3	0	0	3	3		0		0		0		0
+item_dagon_4		2	2	2	0	0	2	2		0		0		0		0
+item_dagon_5		6	6	6	0	0	6	6		0		0		0		0
+item_diffusal_blade		75	75	75	0	0	75	75		0		0		0		0
+item_disperser		9	9	9	0	0	9	9		0		0		0		0
+item_dust		67	67	67	0	0	0	0		33		33		0		0
+item_enchanted_mango		67	67	67	0	0	10	10		0		0		0		0
+item_essence_distiller		12	12	12	0	0	4	4		8		0		0		0
+item_ethereal_blade		7	7	7	0	0	7	7		0		0		7		0
+item_faerie_fire		65	65	65	0	0	0	0		0		0		0		0
+item_famango		233	233	233	0	0	13	13		0		0		0		0
+item_flask		43	43	43	0	0	43	43		0		0		0		0
+item_foragers_health		2	2	2	0	0	2	2		0		0		0		0
+item_foragers_mana		1	1	1	0	0	0	0		0		0		0		0
+item_foragers_stats		1	1	1	0	0	0	0		0		0		0		0
+item_force_staff		125	125	125	0	0	125	125		0		0		0		0
+item_furion_gold_bag		2	2	2	0	0	0	0		0		0		0		0
+item_ghost		14	14	14	0	0	0	0		0		0		0		0
+item_glimmer_cape		78	78	78	0	0	78	78		0		0		0		0
+item_great_famango		28	28	28	0	0	3	3		0		0		0		0
+item_greater_famango		2	2	2	0	0	1	1		0		0		0		0
+item_guardian_greaves		34	34	34	0	0	0	0		0		0		0		0
+item_gungir		22	22	22	0	0	0	14		0		0		22		0
+item_hand_of_midas		164	164	164	0	0	164	163		0		0		0		0
+item_harpoon		57	57	57	0	0	28	32		0		0		30		0
+item_heavens_halberd		2	2	2	0	0	2	2		0		0		0		0
+item_helm_of_the_dominator		10	10	10	0	0	10	10		0		0		0		0
+item_holy_locket		5	5	5	0	0	5	5		0		0		0		0
+item_horn_of_battle_greater		6	6	6	0	0	0	0		0		0		0		0
+item_hurricane_pike		20	20	20	0	0	20	20		0		0		0		0
+item_idol_of_screeauk		6	6	6	0	0	0	0		0		0		0		0
+item_invis_sword		80	80	80	0	0	0	0		0		0		0		0
+item_jidi_pollen_bag		9	9	9	0	0	0	0		0		0		0		0
+item_kobold_cup		37	37	37	0	0	0	0		0		0		0		0
+item_lotus_orb		5	5	5	0	0	5	8		0		0		0		0
+item_madstone_bundle		1388	1388	1388	0	0	6	2		0		0		0		0
+item_magic_stick		320	320	320	0	0	0	0		0		0		0		0
+item_magic_wand		1235	1235	1235	0	0	0	0		0		0		0		0
+item_mana_draught		143	143	143	0	0	1	1		0		0		0		0
+item_manta		180	180	180	0	0	0	0		0		0		0		0
+item_mask_of_madness		224	224	224	0	0	0	0		0		0		0		0
+item_mekansm		41	41	41	0	0	0	0		0		0		0		0
+item_metamorphic_mandible		28	28	28	0	0	0	0		0		0		0		0
+item_meteor_hammer		19	19	19	0	0	0	0		19		19		0		0
+item_mjollnir		41	41	41	0	0	41	41		0		0		0		0
+item_nullifier		5	5	5	0	0	5	5		0		0		5		0
+item_orchid		49	49	49	0	0	49	49		0		0		0		0
+item_phase_boots		3407	3407	3407	0	0	0	0		0		0		0		0
+item_pipe		10	10	10	0	0	0	0		0		0		0		0
+item_pogo_stick		173	173	173	0	0	0	0		0		0		0		0
+item_polliwog_charm		60	60	60	0	0	60	60		0		0		0		0
+item_power_treads		2369	2369	2369	0	0	0	0		0		0		0		0
+item_psychic_headband		39	39	39	0	0	39	39		0		0		0		0
+item_quelling_blade		370	370	370	0	0	0	0		0		0		0		0
+item_radiance		3	3	3	0	0	0	0		0		0		0		0
+item_red_ledger		4	4	4	0	0	0	0		0		0		0		0
+item_refresher		6	6	6	0	0	0	0		0		0		0		0
+item_rod_of_atos		107	107	107	0	0	107	107		0		0		107		0
+item_roshans_banner		2	2	2	0	0	0	0		0		0		0		0
+item_satanic		1	1	1	0	0	0	0		0		0		0		0
+item_seeds_of_serenity		41	41	41	0	0	0	0		41		41		0		0
+item_shadow_amulet		6	6	6	0	0	6	6		0		0		0		0
+item_sheepstick		4	4	4	0	0	4	4		0		0		0		0
+item_shivas_guard		27	27	27	0	0	0	0		0		0		0		0
+item_silver_edge		19	19	19	0	0	0	0		0		0		0		0
+item_smoke_of_deceit		162	162	162	0	0	0	0		0		0		0		0
+item_soul_ring		436	436	436	0	0	0	0		0		0		0		0
+item_sphere		1	1	1	0	0	1	1		0		0		0		0
+item_spirit_vessel		129	129	129	0	0	129	129		0		0		0		0
+item_stonefeather_satchel		5	5	5	0	0	0	0		0		0		0		0
+item_tango		748	748	748	0	0	47	47		0		0		0		0
+item_tango_single		47	47	47	0	0	0	0		0		0		0		0
+item_tidehunter_fish		20	20	20	0	0	1	1		0		0		0		0
+item_tpscroll		1592	1592	1592	0	0	0	0		0		0		0		0
+item_ultimate_scepter		1	1	1	0	0	1	1		0		0		0		0
+item_urn_of_shadows		85	85	85	0	0	85	85		0		0		0		0
+item_veil_of_discord		17	17	17	0	0	0	0		0		0		0		0
+item_ward_dispenser		1486	1486	1486	0	0	0	0		860		0		0		0
+item_ward_observer		252	252	252	0	0	2	2		250		0		0		0
+item_ward_sentry		498	498	498	0	0	5	5		488		0		0		0
+jakiro_dual_breath	24	43	43	43	0	0	28	28		0		0	0	0	0	0
+jakiro_ice_path	16	26	26	26	0	0	0	0		0		0	0	0	0	0
+jakiro_macropyre	16	10	10	10	0	0	0	0		0		0	0	0	0	0
+keeper_of_the_light_blinding_light	48	33	33	33	0	0	0	0	0	0	0	0	0	0	0	0
+keeper_of_the_light_chakra_magic	8	58	58	58	0	0	58	58		0		0	0	0	0	0
+keeper_of_the_light_illuminate	16	102	102	102	0	0	0	0		26		0	0	0	0	0
+keeper_of_the_light_illuminate_end		3	3	3	0	0		0		0		0		0		0
+keeper_of_the_light_radiant_bind	8	16	16	16	0	0	16	16		0		0	0	0	0	0
+keeper_of_the_light_spirit_form	4	11	11	11	0	0	0	0		0		0	0	0	0	0
+kez_echo_slash	4	63	63	63	0	0	0	0		0		0	0	0	0	0
+kez_falcon_rush	4	4	4	4	0	0	0	0		0		0	0	0	0	0
+kez_grappling_claw	8	18	18	18	0	0	7	7		0		0	7	7	0	0
+kez_raptor_dance	36	2	2	2	0	0	0	0		0		0	0	0	0	0
+kez_ravens_veil	4	11	11	11	0	0	0	0		0		0	0	0	0	0
+kez_shodo_sai	16	5	5	5	0	0	0	0		0		0	0	0	0	0
+kez_shodo_sai_parry_cancel		2	2	2	0	0		0		0		0		0		0
+kez_switch_weapons	4	64	64	64	0	0	0	0		0		0	0	0	0	0
+kez_talon_toss	40	5	5	5	0	0	5	5		0		0	5	5	0	0
+kunkka_ghostship	16	8	8	8	0	0	0	0		0		0	0	0	8	8
+kunkka_torrent	48	29	29	29	0	0	0	0	29	29	0	0	0	0	0	0
+kunkka_x_marks_the_spot	8	22	22	22	0	0	22	22		0		0	0	0	0	0
+legion_commander_duel	8	12	12	12	0	0	12	12		0		0	0	0	0	0
+legion_commander_overwhelming_odds	36	31	31	31	0	0	0	0		0		0	0	0	0	0
+legion_commander_press_the_attack	8	25	25	25	0	0	25	25		0		0	0	0	0	0
+leshrac_diabolic_edict	4	32	32	32	0	0	0	0		0		0	0	0	0	0
+leshrac_greater_lightning_storm	4	2	2	2	0	0	0	0		0		0	0	0	0	0
+leshrac_lightning_storm	8	70	70	70	0	0	70	70		0		0	0	0	0	0
+leshrac_pulse_nova	4	169	169	169	0	0	0	0		0		0	0	0	0	0
+leshrac_split_earth	48	28	28	28	0	0	0	0	28	28	2	2	0	0	0	0
+lich_chain_frost	8	23	23	23	0	0	23	23		0		0	0	23	0	0
+lich_death_charge	8	38	38	38	0	0	38	38		0		0	0	0	0	0
+lich_frost_nova	40	153	153	153	0	0	153	153		0		0	0	0	0	0
+lich_frost_shield	8	90	90	90	0	0	90	90		0		0	0	0	0	0
+lich_ice_spire	48	21	21	21	0	0	0	0	0	21	0	19	0	0	0	0
+lich_sinister_gaze	8	57	57	57	0	0	57	57		0		0	0	0	0	0
+life_stealer_consume		12	12	12	0	0		0		0		0		0		0
+life_stealer_infest	8	24	24	24	0	0	24	24		0		0	0	0	0	0
+life_stealer_open_wounds	8	62	62	62	0	0	62	62		0		0	0	0	0	0
+life_stealer_rage	4	60	60	60	0	0	0	0		0		0	0	0	0	0
+lion_finger_of_death	40	56	56	56	0	0	56	56		0		0	0	0	0	0
+lion_impale	24	228	228	228	0	0	112	112		0		0	0	0	228	228
+lion_mana_drain	8	163	163	163	0	0	163	162		0		0	0	0	0	0
+lion_voodoo	8	114	114	114	0	0	114	114		0		0	0	0	0	0
+lone_druid_entangle	48	22	22	22	0	0	0	0	22	22	0	22	0	0	0	0
+lone_druid_savage_roar	4	8	8	8	0	0	0	0		0		0	0	0	0	0
+lone_druid_spirit_bear	4	9	9	9	0	0	0	0		9		0	0	0	0	0
+lone_druid_true_form	4	8	8	8	0	0	0	0		0		0	0	0	0	0
+luna_eclipse	4	13	13	13	0	0	0	0		0		0	0	0	0	0
+luna_lucent_beam	8	72	72	72	0	0	72	72		0		0	0	0	0	0
+luna_lunar_orbit	4	16	16	16	0	0	0	0		0		0	0	0	0	0
+lycan_howl	4	73	73	73	0	0	0	0		0		0	0	0	0	0
+lycan_shapeshift	4	10	10	10	0	0	0	0		0		0	0	0	0	0
+lycan_summon_wolves	4	48	48	48	0	0	0	0		48		0	0	0	0	0
+magnataur_empower	8	58	58	58	0	0	58	58		0		0	0	0	0	0
+magnataur_horn_toss	4	18	18	18	0	0	0	0		0		0	0	0	0	0
+magnataur_reverse_polarity	4	14	14	14	0	0	0	0		0		0	0	0	0	0
+magnataur_shockwave	24	141	141	141	0	0	87	84		0		0	0	0	141	141
+magnataur_skewer	16	59	59	59	0	0	0	0		0		0	0	0	0	0
+marci_bodyguard	8	14	14	14	0	0	14	14		0		0	0	0	0	0
+marci_companion_run	8	105	105	105	0	0	105	105		0		0	105	105	0	0
+marci_grapple	8	62	62	62	0	0	62	62		0		0	0	0	0	0
+marci_special_delivery	4	11	11	11	0	0	0	0		0		0	0	0	0	0
+marci_unleash	4	23	23	23	0	0	0	0		0		0	0	0	0	0
+mars_arena_of_blood	48	14	14	14	0	0	0	0	14	14	0	14	0	0	0	0
+mars_bulwark	16	4	4	4	0	0	0	0		0		0	0	0	0	0
+mars_gods_rebuke	16	48	48	48	0	0	0	0		0		0	0	0	0	0
+mars_spear	16	40	40	40	0	0	0	0		0		0	0	0	40	40
+meepo_earthbind	48	27	27	27	0	0	0	0	0	0	0	0	0	0	0	0
+meepo_poof	24	142	142	142	0	0	51	51		0		0	0	0	0	0
+mirana_arrow	16	174	174	174	0	0	0	0		0		0	0	0	173	174
+mirana_invis	4	27	27	27	0	0	0	0		0		0	0	0	0	0
+mirana_leap	4	114	114	114	0	0	0	0		0		0	0	0	0	0
+mirana_starfall	4	118	118	118	0	0	0	0		0		0	0	0	0	0
+monkey_king_boundless_strike	16	188	188	188	0	0	0	0		0		0	0	0	0	0
+monkey_king_mischief	4	29	29	29	0	0	0	0		0		0	0	0	0	0
+monkey_king_primal_spring		76	76	76	0	0		0		76		0		0		0
+monkey_king_primal_spring_early		20	20	20	0	0		0		0		0		0		0
+monkey_king_transfiguration	16	5	5	5	0	0	0	0		0		0	0	0	0	0
+monkey_king_tree_dance	8	608	608	608	0	0	0	0		0		0	0	0	0	0
+monkey_king_untransform		4	4	4	0	0		0		0		0		0		0
+monkey_king_wukongs_command	48	23	23	23	0	0	0	0	19	19	0	19	0	0	0	0
+morphling_adaptive_strike_agi	8	47	47	47	0	0	47	47		0		0	47	47	0	0
+morphling_morph_agi	4	81	81	81	0	0	0	0		0		0	0	0	0	0
+morphling_morph_replicate		26	26	26	0	0		0		0		0		0		0
+morphling_morph_str	4	52	52	52	0	0	0	0		0		0	0	0	0	0
+morphling_replicate	8	9	9	9	0	0	9	9		0		0	0	0	0	0
+morphling_waveform	16	62	62	62	0	0	0	0		0		0	0	0	61	62
+muerta_dead_shot	8	74	74	74	0	0	24	24		0		0	24	24	56	74
+muerta_gunslinger	4	4	4	4	0	0	0	0		0		0	0	0	0	0
+muerta_pierce_the_veil	4	6	6	6	0	0	0	0		0		0	0	0	0	0
+muerta_the_calling	48	16	16	16	0	0	0	0	16	16	0	0	0	0	0	0
+naga_siren_ensnare	8	25	25	25	0	0	25	25		0		0	25	25	0	0
+naga_siren_mirror_image	4	68	68	68	0	0	0	0		0		0	0	0	0	0
+naga_siren_reel_in		1	1	1	0	0		0		0		0		0		0
+naga_siren_song_of_the_siren	4	6	6	6	0	0	0	0		0		0	0	0	0	0
+naga_siren_song_of_the_siren_cancel		2	2	2	0	0		0		0		0		0		0
+necrolyte_death_pulse	4	113	113	113	0	0	0	0		0		0	113	113	0	0
+necrolyte_death_seeker	8	28	28	28	0	0	28	28		0		0	0	27	27	28
+necrolyte_ghost_shroud	4	8	8	8	0	0	0	0		0		0	0	0	0	0
+necrolyte_reapers_scythe	8	12	12	12	0	0	12	12		0		0	0	0	0	0
+nevermore_frenzy	4	27	27	27	0	0	0	0		0		0	0	0	0	0
+nevermore_requiem	4	20	20	20	0	0	0	0		7		0	0	0	0	0
+nevermore_shadowraze1	4	113	113	113	0	0	0	0		0		0	0	0	0	0
+nevermore_shadowraze2		179	179	179	0	0		0		0		0		0		0
+nevermore_shadowraze3		167	167	167	0	0		0		0		0		0		0
+night_stalker_crippling_fear	4	29	29	29	0	0	0	0		0		0	0	0	0	0
+night_stalker_darkness	4	7	7	7	0	0	0	0		0		0	0	0	0	0
+night_stalker_midnight_feast	0	15	15	15	0	0	15	15		0		0	0	0	0	0
+night_stalker_void	8	33	33	33	0	0	33	33		0		0	0	0	0	0
+nyx_assassin_impale	16	53	53	53	0	0	0	0		0		0	0	0	53	53
+nyx_assassin_jolt	40	49	49	49	0	0	49	49		0		0	0	0	0	0
+nyx_assassin_spiked_carapace	4	44	44	44	0	0	0	0		0		0	0	0	0	0
+nyx_assassin_vendetta	4	21	21	21	0	0	0	0		0		0	0	0	0	0
+obsidian_destroyer_astral_imprisonment	40	46	46	46	0	0	46	45		0		0	0	0	0	0
+obsidian_destroyer_objurgation	4	21	21	21	0	0	0	0		0		0	0	0	0	0
+obsidian_destroyer_sanity_eclipse	48	6	6	6	0	0	0	0	6	0	0	0	0	0	0	0
+ogre_magi_bloodlust	8	102	102	102	0	0	102	102		0		0	0	0	0	0
+ogre_magi_fireblast	8	95	95	95	0	0	95	95		0		0	0	0	0	0
+ogre_magi_ignite	40	153	153	153	0	0	153	153		0		0	153	153	0	0
+ogre_magi_smash	8	15	15	15	0	0	15	15		0		0	0	0	0	0
+ogre_magi_unrefined_fireblast	8	4	4	4	0	0	4	4		0		0	0	0	0	0
+omniknight_guardian_angel	4	6	6	6	0	0	0	0		0		0	0	0	0	0
+omniknight_martyr	8	19	19	19	0	0	19	19		0		0	0	0	0	0
+omniknight_purification	40	52	52	52	0	0	52	52		0		0	0	0	0	0
+oracle_false_promise	8	18	18	18	0	0	18	18		0		0	0	0	0	0
+oracle_fates_edict	8	53	53	53	0	0	53	53		0		0	0	0	0	0
+oracle_fortunes_end	40	160	160	160	0	0	160	160		0		0	0	160	0	0
+oracle_purifying_flames	8	195	195	195	0	0	195	195		0		0	0	0	0	0
+phantom_assassin_blur	4	20	20	20	0	0	0	0		0		0	0	0	0	0
+phantom_assassin_phantom_strike	8	81	81	81	0	0	81	81		0		0	0	0	0	0
+phantom_assassin_stifling_dagger	8	119	119	119	0	0	119	119		0		0	119	119	0	0
+phantom_lancer_doppelwalk	48	36	36	36	0	0	0	0	0	0	0	0	0	0	0	0
+phantom_lancer_phantom_edge	4	26	26	26	0	0	0	0		0		0	0	0	0	0
+phantom_lancer_spirit_lance	8	49	49	49	0	0	49	49		0		0	49	49	0	0
+plus_guild_banner		2	2	2	0	0		0		0		0		0		0
+plus_high_five		76	76	76	0	0		0		0		0		0		0
+primal_beast_onslaught	16	38	38	38	0	0	0	0		0		0	0	0	0	0
+primal_beast_onslaught_release		27	27	27	0	0		0		0		0		0		0
+primal_beast_pulverize	40	16	16	16	0	0	16	16		0		0	0	0	0	0
+primal_beast_trample	4	52	52	52	0	0	0	0		0		0	0	0	0	0
+primal_beast_uproar	4	17	17	17	0	0	0	0		0		0	0	0	0	0
+puck_dream_coil	48	22	22	22	0	0	0	0	22	22	0	0	0	0	0	0
+puck_ethereal_jaunt		106	106	106	0	0		0		0		0		0		0
+puck_illusory_orb	16	248	248	248	0	0	0	0		0		0	0	138	110	110
+puck_phase_shift	4	139	139	139	0	0	0	0		0		0	0	0	0	0
+puck_waning_rift	48	106	106	106	0	0	0	0	1	106	0	106	0	0	0	0
+pudge_dismember	8	56	56	56	0	0	56	56		0		0	0	0	0	0
+pudge_flesh_heap	4	68	68	68	0	0	0	0		0		0	0	0	0	0
+pudge_meat_hook	16	117	117	117	0	0	0	0		0		0	0	0	0	0
+pudge_rot	4	450	450	450	0	0	0	0		0		0	0	0	0	0
+pugna_decrepify	8	23	23	23	0	0	23	23		0		0	0	0	0	0
+pugna_life_drain	8	37	37	37	0	0	37	37		0		0	0	0	0	0
+pugna_nether_blast	48	67	67	67	0	0	0	0	67	67	67	67	0	0	0	0
+pugna_nether_ward	16	16	16	16	0	0	0	0		16		0	0	0	0	0
+queenofpain_blink	16	63	63	63	0	0	0	0		0		0	0	0	0	0
+queenofpain_scream_of_pain	4	78	78	78	0	0	0	15		0		0	77	77	0	0
+queenofpain_shadow_strike	8	26	26	26	0	0	26	26		0		0	26	26	0	0
+queenofpain_sonic_wave	16	8	8	8	0	0	0	0		0		0	0	0	0	8
+rattletrap_battery_assault	4	34	34	34	0	0	0	0		0		0	0	0	0	0
+rattletrap_hookshot	16	14	14	14	0	0	0	0		0		0	0	0	0	0
+rattletrap_jetpack	4	4	4	4	0	0	0	0		0		0	0	0	0	0
+rattletrap_power_cogs	4	24	24	24	0	0	0	0		24		0	0	0	0	0
+rattletrap_rocket_flare	48	32	32	32	0	0	0	0	30	5	0	0	0	0	0	0
+razor_eye_of_the_storm	4	9	9	9	0	0	0	0		0		0	0	0	0	0
+razor_plasma_field	4	71	71	71	0	0	0	0		71		0	0	0	0	0
+razor_static_link	8	12	12	12	0	0	12	12		0		0	0	0	0	0
+riki_blink_strike	8	73	73	73	0	0	73	73		0		0	0	0	0	0
+riki_smoke_screen	48	29	29	29	0	0	0	0	29	29	0	29	0	0	0	0
+riki_tricks_of_the_trade	48	51	51	51	0	0	0	0	51	39	0	39	0	0	0	0
+ringmaster_funhouse_mirror	4	13	13	13	0	0	0	0		0		0	0	0	0	0
+ringmaster_impalement	16	227	227	227	0	0	0	0		0		0	0	0	0	227
+ringmaster_strongman_tonic	8	15	15	15	0	0	15	15		0		0	15	15	0	0
+ringmaster_summon_unicycle	4	14	14	14	0	0	0	0		0		0	0	0	0	0
+ringmaster_tame_the_beasts	48	158	158	158	0	0	0	0	158	158	0	150	0	0	0	0
+ringmaster_tame_the_beasts_crack		25	25	25	0	0		0		0		0		0		0
+ringmaster_the_box	8	33	33	33	0	0	33	33		0		0	0	0	0	0
+ringmaster_wheel	48	34	34	34	0	0	0	0	0	34	0	0	0	0	34	34
+ringmaster_whoopee_cushion	4	13	13	13	0	0	0	0		13		0	0	0	0	0
+rubick_fade_bolt	8	77	77	77	0	0	77	77		0		0	0	0	0	0
+rubick_spell_steal	8	29	29	29	0	0	29	29		0		0	0	0	0	0
+rubick_telekinesis	8	77	77	77	0	0	77	77		0		0	0	0	0	0
+rubick_telekinesis_land		82	82	82	0	0		0		0		0		0		0
+rubick_telekinesis_land_self		11	11	11	0	0		0		0		0		0		0
+sandking_burrowstrike	16	178	178	178	0	0	0	0		0		0	0	0	0	0
+sandking_epicenter	4	20	20	20	0	0	0	0		0		0	0	0	0	0
+sandking_sand_storm	4	154	154	154	0	0	0	0		1		0	0	0	0	0
+sandking_scorpion_strike	48	223	223	223	0	0	0	0	223	223	223	223	0	0	0	0
+satyr_soulstealer_mana_burn		1	1	1	0	0		1		0		0		0		0
+seasonal_dark_carnival_balloon		10	10	10	0	0		7		0		0		0		0
+seasonal_dark_carnival_firework		12	12	12	0	0		0		0		0		0		0
+seasonal_dark_carnival_pie		12	12	12	0	0		12		0		0		0		0
+shadow_demon_demonic_purge	8	9	9	9	0	0	9	9		0		0	0	0	0	0
+shadow_demon_disruption	8	37	37	37	0	0	37	37		0		0	0	0	0	0
+shadow_demon_disseminate	40	21	21	21	0	0	21	21		0		0	0	0	0	0
+shadow_demon_shadow_poison	48	29	29	29	0	0	0	0	0	0	0	0	0	0	29	29
+shadow_demon_shadow_poison_release		6	6	6	0	0		0		0		0		0		0
+shadow_shaman_ether_shock	8	118	118	118	0	0	118	117		0		0	0	0	0	0
+shadow_shaman_mass_serpent_ward	48	40	40	40	0	0	0	0	0	40	0	0	0	0	0	0
+shadow_shaman_shackles	8	112	112	112	0	0	112	112		0		0	0	0	0	0
+shadow_shaman_urnaconda	48	13	13	13	0	0	0	0	0	0	0	0	0	0	0	0
+shadow_shaman_voodoo	8	88	88	88	0	0	88	88		0		0	0	0	0	0
+shredder_chakram	48	65	65	65	0	0	0	0	45	45	45	45	0	0	65	65
+shredder_return_chakram		77	77	77	0	0		0		0		0		0		0
+shredder_timber_chain	16	20	20	20	0	0	0	0		0		0	0	0	0	0
+shredder_whirling_death	4	82	82	82	0	0	0	0		0		0	0	0	0	0
+silencer_curse_of_the_silent	48	45	45	45	0	0	0	0	45	45	45	45	0	0	0	0
+silencer_global_silence	4	9	9	9	0	0	0	0		0		0	0	0	0	0
+silencer_last_word	8	31	31	31	0	0	31	31		0		0	0	0	0	0
+skeleton_king_bone_guard	4	31	31	31	0	0	0	0		0		0	0	0	0	0
+skeleton_king_hellfire_blast	8	38	38	38	0	0	38	38		0		0	38	38	0	0
+skywrath_mage_ancient_seal	8	61	61	61	0	0	61	61		0		0	0	0	0	0
+skywrath_mage_arcane_bolt	8	231	231	231	0	0	231	231		0		0	231	231	0	0
+skywrath_mage_concussive_shot	4	109	109	109	0	0	0	103		0		0	107	107	0	0
+skywrath_mage_mystic_flare	48	33	33	33	0	0	0	0	33	33	0	33	0	0	0	0
+slardar_amplify_damage	8	77	77	77	0	0	77	77		72		0	0	0	0	0
+slardar_slithereen_crush	4	115	115	115	0	0	0	0		115		0	0	0	0	0
+slardar_sprint	4	68	68	68	0	0	0	0		0		0	0	0	0	0
+slark_dark_pact	4	189	189	189	0	0	0	0		0		0	0	0	0	0
+slark_pounce	4	83	83	83	0	0	0	0		0		0	0	0	0	0
+slark_shadow_dance	4	25	25	25	0	0	0	0		0		0	0	0	0	0
+snapfire_firesnap_cookie	8	38	38	38	0	0	38	38		0		0	16	16	0	0
+snapfire_lil_shredder	4	15	15	15	0	0	0	0		0		0	0	0	0	0
+snapfire_mortimer_kisses	48	8	8	8	0	0	0	0	7	0	0	0	0	0	0	0
+snapfire_scatterblast	16	54	54	54	0	0	0	0		0		0	0	0	0	54
+sniper_assassinate	8	29	29	29	0	0	29	29		0		0	29	29	0	0
+sniper_shrapnel	48	87	87	87	0	0	0	0	87	87	87	87	0	0	0	0
+sniper_take_aim	4	22	22	22	0	0	0	0		0		0	0	0	0	0
+spectre_haunt	4	8	8	8	0	0	0	0		0		0	0	0	0	0
+spectre_reality		8	8	8	0	0		8		0		0		8		0
+spectre_shadow_step	40	22	22	22	0	0	22	22		0		0	0	0	0	0
+spectre_spectral_dagger	24	40	40	40	0	0	26	26		0		0	26	26	14	14
+spirit_breaker_bulldoze	4	60	60	60	0	0	0	0		0		0	0	0	0	0
+spirit_breaker_charge_of_darkness	8	100	100	100	0	0	100	100		0		0	0	0	0	0
+spirit_breaker_nether_strike	8	22	22	22	0	0	22	22		0		0	0	0	0	0
+storm_spirit_ball_lightning	16	73	73	73	0	0	11	11		0		0	0	0	0	0
+storm_spirit_electric_vortex	8	5	5	5	0	0	5	5		0		0	0	0	0	0
+storm_spirit_static_remnant	4	132	132	132	0	0	0	0		132		0	0	0	0	0
+sven_gods_strength	4	22	22	22	0	0	0	0		0		0	0	0	0	0
+sven_storm_bolt	40	56	56	56	0	0	56	56		0		0	56	56	0	0
+sven_warcry	4	59	59	59	0	0	0	0		0		0	0	0	0	0
+techies_land_mines	48	83	83	83	0	0	0	0	64	83	0	0	0	0	0	0
+techies_minefield_sign	48	1	1	1	0	0	0	0	0	1	0	0	0	0	0	0
+techies_reactive_tazer	8	41	41	41	0	0	41	41		0		0	0	0	0	0
+techies_reactive_tazer_stop		8	8	8	0	0		0		0		0		0		0
+techies_sticky_bomb	48	32	32	32	0	0	0	0	0	32	0	0	0	0	0	0
+techies_suicide	48	24	24	24	0	0	0	0	1	0	0	0	0	0	0	0
+templar_assassin_meld	4	95	95	95	0	0	0	0		0		0	0	87	0	0
+templar_assassin_psionic_trap	16	24	24	24	0	0	0	0		24		0	0	0	0	0
+templar_assassin_refraction	4	23	23	23	0	0	0	0		0		0	0	0	0	0
+templar_assassin_trap		9	9	9	0	0		0		0		0		0		0
+terrorblade_conjure_image	4	122	122	122	0	0	0	0		0		0	0	0	0	0
+terrorblade_demon_zeal	4	21	21	21	0	0	0	0		0		0	0	0	0	0
+terrorblade_metamorphosis	4	13	13	13	0	0	0	0		0		0	0	0	0	0
+terrorblade_reflection	48	14	14	14	0	0	0	0	0	0	0	0	0	0	0	0
+terrorblade_sunder	8	5	5	5	0	0	5	5		0		0	0	0	0	0
+tidehunter_anchor_smash	4	130	130	130	0	0	0	0		0		0	0	0	0	0
+tidehunter_dead_in_the_water	8	8	8	8	0	0	8	8		8		0	8	8	0	0
+tidehunter_gush	8	45	45	45	0	0	35	35		0		0	32	32	13	13
+tidehunter_kraken_shell	4	2	2	2	0	0	0	0		0		0	0	0	0	0
+tidehunter_ravage	4	7	7	7	0	0	0	0		0		0	0	0	0	0
+tinker_deploy_turrets	48	13	13	13	0	0	0	0	13	13	0	13	0	0	0	9
+tinker_keen_teleport		70	70	70	0	0		4		0		0		0		0
+tinker_laser	8	49	49	49	0	0	49	49		0		0	49	49	0	0
+tinker_march_of_the_machines	48	104	104	104	0	0	0	0	104	104	0	0	0	0	0	104
+tinker_rearm	4	159	159	159	0	0	0	0		0		0	0	0	0	0
+tiny_avalanche	48	204	204	204	0	0	0	0	204	204	0	204	0	0	204	204
+tiny_toss	40	149	149	149	0	0	149	149		0		0	0	0	0	0
+tiny_toss_tree	24	116	116	116	0	0	95	95		0		0	95	95	0	0
+tiny_tree_channel	48	11	11	11	0	0	0	0	11	0	0	0	0	0	0	11
+tiny_tree_grab	8	183	183	183	0	0	0	0		0		0	0	0	0	0
+troll_warlord_battle_trance	0	9	9	9	0	0	0	0		0		0	0	0	0	0
+troll_warlord_switch_stance	4	103	103	103	0	0	0	0		0		0	0	0	0	0
+troll_warlord_whirling_axes_melee	4	36	36	36	0	0	0	0		0		0	0	0	0	0
+troll_warlord_whirling_axes_ranged	24	21	21	21	0	0	16	16		0		0	0	0	0	21
+tusk_ice_shards	16	88	88	88	0	0	0	0		0		0	0	0	88	88
+tusk_launch_snowball		111	111	111	0	0		0		0		0		0		0
+tusk_snowball	8	112	112	112	0	0	112	112		0		0	0	112	0	0
+tusk_tag_team	4	82	82	82	0	0	0	0		0		0	0	0	0	0
+tusk_walrus_kick	8	5	5	5	0	0	5	5		0		0	0	0	0	0
+tusk_walrus_punch	8	76	76	76	0	0	0	0		0		0	0	0	0	0
+twin_gate_portal_warp		68	68	68	0	0		0		0		0		0		0
+undying_bite	8	1	1	1	0	0	0	0		0		0	0	0	0	0
+undying_decay	48	195	195	195	0	0	0	0	195	195	195	195	0	0	0	0
+undying_flesh_golem	4	18	18	18	0	0	0	0		0		0	0	0	0	0
+undying_soul_rip	8	44	44	44	0	0	44	44		0		0	0	0	0	0
+undying_tombstone	16	19	19	19	0	0	0	0		19		0	0	0	0	0
+ursa_earthshock	4	34	34	34	0	0	0	0		0		0	0	0	0	0
+ursa_enrage	4	7	7	7	0	0	0	0		0		0	0	0	0	0
+ursa_overpower	4	96	96	96	0	0	0	0		0		0	0	0	0	0
+vengefulspirit_magic_missile	8	63	63	63	0	0	63	63		0		0	63	63	0	0
+vengefulspirit_nether_swap	8	24	24	24	0	0	24	24		0		0	0	0	0	0
+vengefulspirit_wave_of_terror	16	100	100	100	0	0	0	0		0		0	0	0	0	100
+venomancer_noxious_plague	8	10	10	10	0	0	10	10		0		0	10	10	0	0
+venomancer_plague_ward	16	136	136	136	0	0	0	0		136		0	0	0	0	0
+venomancer_snakebite	8	10	10	10	0	0	10	10		0		0	0	0	0	0
+venomancer_venomous_gale	48	26	26	26	0	0	0	0	0	0	0	0	0	0	26	26
+viper_nethertoxin	48	52	52	52	0	0	0	0	52	52	51	52	0	0	52	52
+viper_nose_dive	48	5	5	5	0	0	0	0	1	0	0	0	0	0	0	0
+viper_viper_strike	8	13	13	13	0	0	13	13		0		0	13	13	0	0
+visage_grave_chill	8	81	81	81	0	0	81	79		0		0	0	0	0	0
+visage_gravekeepers_cloak	0	5	5	5	0	0	0	0		0		0	0	0	0	0
+visage_silent_as_the_grave	4	27	27	27	0	0	0	0		0		0	0	0	0	0
+visage_soul_assumption	8	92	92	92	0	0	92	92		0		0	92	92	0	0
+visage_stone_form_self_cast		100	100	100	0	0		0		0		0		0		0
+visage_summon_familiars	4	13	13	13	0	0	0	0		13		0	0	0	0	0
+void_spirit_aether_remnant	16	73	73	73	0	0	0	0		73		0	0	0	73	73
+void_spirit_astral_step	16	96	96	96	0	0	0	0		0		0	0	0	0	0
+void_spirit_dissimilate	4	43	43	43	0	0	0	0		0		0	0	0	0	0
+void_spirit_resonant_pulse	4	108	108	108	0	0	0	0		0		0	0	0	0	0
+warlock_fatal_bonds	8	26	26	26	0	0	26	26		0		0	0	0	0	0
+warlock_rain_of_chaos	48	6	6	6	0	0	0	0	6	6	6	1	0	0	0	0
+warlock_shadow_word	8	20	20	20	0	0	20	20		0		0	0	0	0	0
+warlock_upheaval	48	5	5	5	0	0	0	0	5	5	5	5	0	0	0	0
+weaver_shukuchi	4	179	179	179	0	0	0	0		0		0	0	0	0	0
+weaver_the_swarm	16	21	21	21	0	0	0	0		0		0	0	0	0	21
+weaver_time_lapse	4	5	5	5	0	0	0	0		0		0	0	0	0	0
+windrunner_focusfire	8	30	30	30	0	0	30	30		0		0	0	0	0	0
+windrunner_powershot	16	113	113	113	0	0	0	0		0		0	0	0	0	113
+windrunner_shackleshot	8	44	44	44	0	0	44	44		0		0	44	44	0	0
+windrunner_windrun	4	116	116	116	0	0	0	0		0		0	0	0	0	0
+winter_wyvern_arctic_burn	4	54	54	54	0	0	0	0		0		0	0	0	0	0
+winter_wyvern_cold_embrace	8	45	45	45	0	0	45	45		0		0	0	0	0	0
+winter_wyvern_splinter_blast	40	82	82	82	0	0	82	82		0		0	82	82	0	0
+winter_wyvern_winters_curse	40	13	13	13	0	0	13	13		0		0	0	0	0	0
+wisp_overcharge	4	49	49	49	0	0	0	0		0		0	0	0	0	0
+wisp_relocate	16	8	8	8	0	0	0	0		8		0	0	0	0	0
+wisp_spirits	4	15	15	15	0	0	0	0		0		0	0	0	0	0
+wisp_spirits_in	0	3	3	3	0	0	0	0		0		0	0	0	0	0
+wisp_spirits_out	0	9	9	9	0	0	0	0		0		0	0	0	0	0
+wisp_tether	8	57	57	57	0	0	57	57		0		0	0	0	0	0
+wisp_tether_break		5	5	5	0	0		0		0		0		0		0
+witch_doctor_death_ward	16	10	10	10	0	0	0	0		10		0	0	0	0	0
+witch_doctor_maledict	48	26	26	26	0	0	0	0	26	26	26	26	0	0	0	0
+witch_doctor_paralyzing_cask	8	27	27	27	0	0	27	27		0		0	0	27	0	0
+witch_doctor_voodoo_restoration	4	7	7	7	0	0	0	0		0		0	0	0	0	0
+witch_doctor_voodoo_switcheroo	4	1	1	1	0	0	0	0		0		0	0	0	0	0
+zuus_arc_lightning	8	101	101	101	0	0	101	100		0		0	0	0	0	0
+zuus_cloud	48	11	11	11	0	0	0	0	0	11	0	11	0	0	0	0
+zuus_heavenly_jump	4	23	23	23	0	0	0	0		0		0	0	0	0	0
+zuus_lightning_bolt	24	72	72	72	0	0	43	43		70		0	0	0	0	0
+zuus_thundergods_wrath	4	12	12	12	0	0	0	0		12		0	0	0	0	0

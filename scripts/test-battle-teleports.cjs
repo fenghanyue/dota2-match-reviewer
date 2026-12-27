@@ -6,7 +6,7 @@ const {load}=require('./test-battle.cjs');
 const key='item_tpscroll',modifier='modifier_teleporting';
 const header=['比赛','施放','有引导','唯一状态','起点差超过70毫秒','双边移除','终点差超过70毫秒','有标准时长',
  '有目的地','仅按施放算提前','其中有位移','核对状态后提前','有位移','提前但有位移','落点差大于1','最大落点差','最长引导毫秒','首次缺引导毫秒','首次提前结束毫秒','首次位移毫秒',
- '同帧补回','补回有位移','最大补回时差毫秒','首次补回施放毫秒','终场仍在引导','首次终场截断施放毫秒'];
+ '同帧补回','补回有位移','最大补回时差毫秒','首次补回施放毫秒','首次终场截断施放毫秒','终场仍在引导'];
 function measure(d){
  const {at,index,run}=load(d),b=d.battle,api=run('BattleIndex');
  api.select(index.p,'item','all');
@@ -128,7 +128,7 @@ function measure(d){
    assert.equal(!!move(scene(end,side)),!!m&&d.teams[c[2]]===team,msg+' team arrival');
  }
  return [d.id,uses.length,channels.size,matched,late,ended,endLate,normal,placed,shortByCast,shortWithMove,early,moves.size,both,offset,
-  moves.size?max.toFixed(3):'',longest,missingAt??'',earlyAt??'',moveAt??'',recovered,recoveredMoves,maxDelay,recoveredAt??'',clipped,clippedAt??''];
+  moves.size?max.toFixed(3):'',longest,missingAt??'',earlyAt??'',moveAt??'',recovered,recoveredMoves,maxDelay,recoveredAt??'',clippedAt??'',clipped];
 }
 async function main(out,...paths){
  if(!out||!paths.length)throw Error('Usage: node scripts/test-battle-teleports.cjs out.tsv export-dir ...');

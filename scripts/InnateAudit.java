@@ -29,7 +29,7 @@ public final class InnateAudit {
         final Set<Integer> handles=new TreeSet<>(),serials=new TreeSet<>();
         final Set<String> states=new TreeSet<>();
         final Map<String,Integer> stacks=new HashMap<>();
-        String example="";
+        String example="—";
         int slot,index;
         int first=-1,level=-1,hidden=-1,unit=-1,linked=-1,changes=0,changed=-1,peak=0;
     }

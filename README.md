@@ -4,6 +4,10 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**试用团战地图**　这项功能从 v0.6.7 发布后的主分支开始提供。登录 GitHub，打开[主分支构建记录](https://github.com/fenghanyue/dota2-match-reviewer/actions/workflows/dota-replay-android.yml?query=branch%3Amain)，选择包含这项改动的成功构建，下载页面底部的安装包压缩文件。解压、安装后，用原始录像[重新解析同一局](docs/BATTLE_REPLAY.md)。
+
+**本次团战回放测试范围**　Android 14 模拟器已通过安装、导入和离线回放测试。Android 15 及以上预计兼容，待实测。Android 14 以下未做整机测试。
+
 <p align="center">
   <a href="docs/images/roster.jpg"><img src="docs/images/roster.jpg" width="32%" alt="30:47，地图下方同时显示十名英雄的血量、魔法和装备"></a>
   <a href="docs/images/focus.jpg"><img src="docs/images/focus.jpg" width="32%" alt="点选主宰，放大地图并查看技能、装备和控制状态"></a>
@@ -33,7 +37,7 @@
 bash parser/export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
 ```
 
-解析器根据文件头识别压缩格式。手机端的原始文件和解压后的录像各限 512 MiB，复盘 JSON 限 64 MiB。当前已验证的 Source 2 地图构建为 `dota_v7053` 和 `dota_v7054`。详见[桌面解析器说明](parser/README.md)。
+解析器根据文件头识别压缩格式。手机端的原始文件和解压后的录像各限 512 MiB，复盘 JSON 限 64 MiB。已验证 Source 2 地图构建 `dota_v7053` 至 `dota_v7057`。导出给新版手机时可在命令前加 `REPLAY_COMPACT=1`，相邻帧只存变化的字段。详见[桌面解析器说明](parser/README.md)。
 
 </details>
 
@@ -43,9 +47,17 @@ bash parser/export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
 
 **天辉打掉了肉山，为什么几秒后主宰（剑圣）就死了？** 在这场比赛的「战报 → 事件」里，把「全部英雄」切到主宰，筛选「阵亡」。在 9 条记录里找到第 6 条 `30:49`，点「分析」，再点「从 30:39 回看」。
 
+### 新版地图怎么看团战？
+
+用新版解析器重新导入这场原始录像。在「全图」下用双指放大肉山坑，单指拖动地图。慢放到 **30:48.565** 附近，紫色范围里有五个带冻结角标的天辉头像。继续播放，注意角标和下方受控人数何时变化。点地图右上角的缩小镜还原取景。
+
+[查看对照帧](docs/images/issue31/battle-30m48.png) · [播放 20 秒实录](docs/images/issue31/battle-30m38.mp4) · [核查各个技能、物品与实测限制](docs/BATTLE_REPLAY.md)
+
+地图右上角可分别开关范围、弹道、物品和受控。点「… → 地图事件」还可以单选技能、道具或状态。关掉时间结界，保留受控，就能逐个看谁还动不了。偏好保存在本机，切换视角后继续生效。部分弹道只有全图观察者记录，切到阵营视角会隐藏。
+
 ### 虚空假面什么时候露头？
 
-点时间轴下方的「±15 秒」，把进度拖到主宰击杀肉山的 **30:43.7**。点地图左上角切到「天辉视角」，再点地图右下角的放大镜。天辉五人聚在一起，视野里没有夜魇英雄。保持暂停，切到「全图」再放大一次，就能看到右侧的虚空假面、狙击手和暗影恶魔。
+点时间轴下方的「±15 秒」，把进度拖到主宰击杀肉山的 **30:43.7**。点地图左上角切到「天辉视角」，再点地图右上角的放大镜。天辉五人聚在一起，视野里没有夜魇英雄。保持暂停，切到「全图」再放大一次，就能看到右侧的虚空假面、狙击手和暗影恶魔。
 
 <p align="center">
   <a href="docs/images/map-rad.jpg"><img src="docs/images/map-rad.jpg" width="48%" alt="30:43.7 天辉视角，肉山附近只能看到聚在一起的五名队友"></a>
@@ -147,6 +159,10 @@ for check in review breakdown replay-controls gear-row equipment skill-board tal
 do
   node "scripts/test-${check}.cjs" data/replay.json || exit 1
 done
+node scripts/test-battle.cjs data/replay.json
+node scripts/test-battle-fixtures.cjs
+node scripts/test-battle-coverage.cjs
+node scripts/test-frame-deltas.cjs
 node scripts/test-mobile-layout.cjs data/replay.json
 ```
 
