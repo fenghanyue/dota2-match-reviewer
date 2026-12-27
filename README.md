@@ -66,7 +66,7 @@ bash parser/export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
 
 ### 主宰阵亡后，谁的经济排第一？
 
-在「战报 → 图表 → 个人经济」里拖动时间线。左图 `30:47`，主宰的净资产比狙击手（火枪）高 792。右图 `30:55`，龙骑士拿到不朽之守护，狙击手已经反超主宰 551。点排名里的英雄可以高亮他的曲线，点「看这波」就能跟着他回看。
+在「战报 → 图表 → 个人经济」里拖动时间线。左图 `30:47`，主宰的净资产比狙击手（火枪）高 792。右图 `30:55`，龙骑士拿到不朽之守护，狙击手已经反超主宰 551。点排名里的英雄可以高亮他的曲线，点「看录像」就能跟着他回看。
 
 <p align="center">
   <a href="docs/images/economy.jpg"><img src="docs/images/economy.jpg" width="39%" alt="30:47 主宰净资产 17,841，狙击手 17,049，主宰领先 792"></a>
@@ -163,7 +163,12 @@ node scripts/test-mobile-layout.cjs data/replay.json
 [全部发布版本](https://github.com/fenghanyue/dota2-match-reviewer/releases) · 原选人推荐项目保留在 Git 历史中。
 
 <details>
-<summary>展开 v0.6.6 及更早版本的更新记录</summary>
+<summary>展开 v0.6.7 及更早版本的更新记录</summary>
+
+### v0.6.7
+
+- 个人经济和个人等级榜移除「距第一」列。天辉英雄名用绿色，夜魇用红色。净资产和等级统一用白色，头像左侧的短线对应曲线颜色。
+- 图表上的「看这波」改为「看录像」。拖动时间轴查看实时排名，选中英雄后可从对应时刻跟随回看。
 
 ### v0.6.6
 
