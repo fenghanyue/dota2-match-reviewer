@@ -181,6 +181,8 @@ def generate(work, out):
                     gaps.append([mid, FALCON, tick, ms, particle, reason, ''])
             expected = {k for k in CONNECTIONS if (mid, k) in checks and int(checks[mid, k]['施放'])}
             links = test(work / 'connections', mid) if expected else {}
+            shield = test(work / 'blocks', mid)
+            same_tick = {(t, owner, key) for t, _, owner, key, _ in shield['near']}
             if set(links) != expected or sum(t['unitMarkers'] for t in links.values()) != q['connections']:
                 raise ValueError(f'{mid} connection keys or creep movement packets differ')
             for k, t in sorted(links.items()):
@@ -193,10 +195,11 @@ def generate(work, out):
                                     t['shown'], len(t['unseen']), t['checks'], t['slow'], current['专项符合'],
                                     current['待查次数和首次毫秒']])
                 for tick, ms, handle, reason in t['misses']:
+                    if (tick, handle, k) in same_tick:
+                        reason += '，同帧目标的林肯法球触发自身抵挡'
                     gaps.append([mid, k, tick, ms, handle, '缺少持续连线', reason])
                 for tick, ms, handle, unit in t['unseen']:
                     gaps.append([mid, k, tick, ms, handle, '连线取样时端点不可见', unit])
-            shield = test(work / 'blocks', mid)
             if (shield['particles'] != shield['heroes'] + shield['roshan'] + shield['others']
                     or shield['others'] != len(shield['nonRoster'])
                     or shield['heroes'] != shield['triggered'] + len(shield['unmatched'])

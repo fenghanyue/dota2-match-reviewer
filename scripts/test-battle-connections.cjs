@@ -52,7 +52,14 @@ function check(d,log,packets){
   const segments=tracked.filter(r=>r[2]===i).sort((a,b)=>a[0]-b[0]);
   if(own.length===1)row.bound++;
   if(!segments.length){
-   row.misses.push([c[8],c[0],c[7],own.length?'有自身状态，缺唯一目标或有效时长':'同帧自身状态数 '+own.length]);
+   let reason=own.length?'有自身状态，缺唯一目标或有效时长':'同帧自身状态数 '+own.length;
+   if(k===charge&&c[3]>=0&&c[2]>=0&&c[7]>0&&c.slice(13,15).every(x=>x>0)&&
+      c.slice(17,19).every(x=>x>0)&&b.hits.some(h=>h[0]===c[0]&&h[2]===c[2]&&h[3]===c[3]&&
+       b.names[h[1]]==='spirit_breaker_greater_bash')){
+    const distance=Math.hypot(c[13]-c[17],c[14]-c[18]);
+    reason+='，同一毫秒对该目标有巨力重击，施放距离约 '+Math.round(distance);
+   }
+   row.misses.push([c[8],c[0],c[7],reason]);
    continue;
   }
   assert.equal(own.length,1,d.id+' '+k+' source '+c[8]);
@@ -68,18 +75,23 @@ function check(d,log,packets){
     assert.ok(segments[j-1][1]<=from,label);
     if(segments[j-1][3]!==handle)row.retargets++;
    }
-   let target=owner;
+   let target=owner,targetUnit='—';
    if(k===leap){
     assert.equal(tick,owner.tick,label);
     assert.equal(recipient,0);
     assert.ok(marker>0,label);
     if(c[7]>0)assert.equal(handle,c[7],label);
-    if(states.some(s=>s.key==='modifier_huskar_life_break_slow'&&ref(s)&&s.parent===handle&&
-       s.ms>=from&&Math.abs(s.ms-end)<=100))row.slow++;
+    // The charge state tracks Huskar himself. Only the matching slow
+    // identifies the recipient's unit type, e.g. a Tombstone zombie.
+    const slows=states.filter(s=>s.key==='modifier_huskar_life_break_slow'&&ref(s)&&s.parent===handle&&
+       s.ms>=from&&Math.abs(s.ms-end)<=100);
+    if(slows.length)row.slow++;
+    if(slows.length===1)targetUnit=slows[0].unit;
    }else{
     const matches=states.filter(s=>ref(s)&&s.key===targets[k]&&s.parent===handle&&s.tick===tick&&s.serial===recipient);
     assert.equal(matches.length,1,label);
     target=matches[0];
+    targetUnit=target.unit;
    }
    assert.equal(from,Math.max(c[0],target.ms),label);
    const next=segments[j+1]?.[0]??Infinity;
@@ -123,7 +135,7 @@ function check(d,log,packets){
      index.p.layers[layer]=true;
     }
    }
-   if(seen)row.shown++;else row.unseen.push([tick,from,handle,target.unit]);
+   if(seen)row.shown++;else row.unseen.push([tick,from,handle,targetUnit]);
    for(const t of [end,from-1])if(t>=0)
     assert.ok(current(t,i).every(q=>q.from!==from),label+' stale segment');
    const pref='skill:'+k;

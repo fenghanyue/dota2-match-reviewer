@@ -37,7 +37,14 @@ function check(d,lines){
     const flight=b.flights.find(f=>f[6]===i&&f[8]===c[7]);
     const channel=flight&&b.channels.find(h=>b.casts[h[2]]?.[5]===c[7]&&h[0]<=flight[1]&&flight[1]<h[1]);
     const hop=facts.some(f=>source(f)&&f.parent===c[7]&&f.type==='hop'&&f.tick>=c[8]&&f.ms<c[0]+2000);
-    gap(hop?'有起跳未见位移':channel?'未见起跳，弹道结束时目标正在引导 '+b.names[b.casts[channel[2]][1]]:'未见英雄起跳');
+    // The cookie itself can still be travelling when its recipient dies.
+    // Keep this separate from a hero dying after a confirmed jump.
+    const death=flight&&b.globals.find(g=>g[1]===0&&g[2]===c[3]&&g[0]>=flight[0]&&g[0]<flight[1]&&
+     d.events.some(e=>e[0]===g[5]&&e[2]==='death'&&e[4]===d.heroNames[c[3]]));
+    if(hop)gap('有起跳未见位移');
+    else if(death)gap('未见起跳，目标在饼干飞行途中阵亡');
+    else if(channel)gap('未见起跳，弹道结束时目标正在引导 '+b.names[b.casts[channel[2]][1]]);
+    else gap('未见英雄起跳');
     continue;
    }
    row.shown++;
