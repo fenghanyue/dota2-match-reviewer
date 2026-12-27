@@ -198,6 +198,7 @@ def generate(work, out):
                     gaps.append([mid, k, tick, ms, handle, '连线取样时端点不可见', unit])
             shield = test(work / 'blocks', mid)
             if (shield['particles'] != shield['heroes'] + shield['roshan'] + shield['others']
+                    or shield['others'] != len(shield['nonRoster'])
                     or shield['heroes'] != shield['triggered'] + len(shield['unmatched'])
                     or shield['eligible'] != shield['manual'] + shield['triggered'] + len(shield['unused'])
                     or shield['triggered'] != shield['shown'] + len(shield['unshown'])):
@@ -206,6 +207,8 @@ def generate(work, out):
                            shield['changes'], shield['eligible'], shield['manual'], shield['activations'],
                            shield['triggered'], shield['shown'], shield['charges'], shield['leaps'],
                            len(shield['unmatched']), len(shield['unused']), len(shield['unshown'])])
+            for tick, ms, owner, unit in shield['nonRoster']:
+                gaps.append([mid, 'item_sphere', tick, ms, owner, '非阵容单位的抵挡特效', unit])
             for tick, ms, owner, hero, count in shield['unmatched']:
                 gaps.append([mid, 'item_sphere', tick, ms, owner, '抵挡特效缺少唯一自身物品', f'{hero} 候选{count}'])
             for tick, ms, owner, item in shield['unused']:

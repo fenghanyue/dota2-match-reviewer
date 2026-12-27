@@ -26,11 +26,15 @@ function verify(d,records){
  const actions=(b.actions||[]).filter(a=>b.names[a[1]]===key);
  const stats={particles:fx.length,roshan:0,others:0,heroes:0,activations:active.length,changes:cooldowns.length,
   eligible:eligible.length,manual:eligible.length-equipped.length,triggered:0,shown:0,charges:0,leaps:0,
-  unmatched:[],unshown:[],unused:[],near:[]};
+  unmatched:[],unshown:[],unused:[],near:[],nonRoster:[]};
  const matched=new Set(),used=new Set();
  for(const f of fx){
   if(f.j<0){
-   if(f.unit==='npc_dota_roshan')stats.roshan++;else stats.others++;
+   if(f.unit==='npc_dota_roshan')stats.roshan++;
+   else{
+    stats.others++;
+    stats.nonRoster.push([f.tick,f.ms,f.owner,f.unit]);
+   }
    continue;
   }
   stats.heroes++;
