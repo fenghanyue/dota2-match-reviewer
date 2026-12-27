@@ -14,6 +14,26 @@ public final class ReplayReportTest {
     var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
     assert order!=null && order.value()>0;
 
+    // The size is checked separately from the visual scale. A Nova
+    // particle also occurs with a smaller size on other effects.
+    var rules=new BattleRules("dota_v7055");
+    String avalanche="tiny_avalanche",nova="crystal_maiden_crystal_nova";
+    int[] radius={325,340,355,370};
+    float[] scale={234.00002f,244.8f,255.6f,266.40002f};
+    for (int i=0;i<radius.length;i++) {
+      float x=scale[i];
+      String name=avalanche+"_lvl"+(4-i);
+      assert rules.size(avalanche,name,radius[i],x,x,x)==radius[i];
+      assert rules.size(avalanche,name,radius[(i+1)%4],x,x,x)==0;
+      assert rules.size(avalanche,name,radius[i],x,0,0)==0;
+      assert rules.size(avalanche,avalanche+"_other",radius[i],x,x,x)==0;
+    }
+    assert rules.size(nova,"maiden_crystal_nova",425,425,2,1000)==425;
+    assert rules.size(nova,"maiden_crystal_nova",425,250,2,1000)==0;
+    assert rules.size(nova,"maiden_crystal_nova",425,425,1,1000)==0;
+    assert rules.size(nova,"maiden_crystal_nova",425,425,2,999)==0;
+    assert new BattleRules("unknown").size(nova,"maiden_crystal_nova",425,425,2,1000)==0;
+
     // A late packet can correct the game clock backwards by several ticks.
     // Keep the earlier positions, permit simultaneous waves and replace the
     // future tail. The separate life clock uses pairs instead of quadruples.

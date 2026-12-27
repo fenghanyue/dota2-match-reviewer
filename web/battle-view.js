@@ -13,7 +13,8 @@ const BattleView=(()=>{
   zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
- const color=k=>k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
+ const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen';
+ const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k.startsWith('item_')?'#ffcf79':'#99e9e6';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
@@ -200,8 +201,8 @@ const BattleView=(()=>{
      path([offset(mid,-start*.7),offset(mid,start*.7)],'#e1f9fece',1.5);
     }
    }
-   function label(k,at,priority,tilt,icon='',text=title(k),tint=color(k)){
-    if(inView(at,8))requests.push({k,at,priority,tilt,icon,text,tint});
+   function label(k,at,priority,tilt,icon='',text=title(k),tint=color(k),cast=null){
+    if(inView(at,8))requests.push({k,at,priority,tilt,icon,text,tint,cast});
    }
    ctx.lineCap='round';ctx.lineJoin='round';
    const unitGroups=new Set();
@@ -216,25 +217,29 @@ const BattleView=(()=>{
       path([[x,y],end],'#101c24',3.5);
       path([[x,y],end],ink,1.8,z.warning?[4,4]:[]);
       for(const [u,v] of [[x,y],end])circle(u,v,3,'#182b25',ink,1.4);
-      if(zoom>=2.1)label(k,[(x+end[0])/2,(y+end[1])/2],5,-.65,art(k),z.warning?'预警':title(k),ink);
+      if(zoom>=2.1)label(k,[(x+end[0])/2,(y+end[1])/2],5,-.65,art(k),z.warning?'预警':title(k),ink,z.warning?null:z.cast);
       continue;
      }
      if(r>0)band([x,y],end,r,r,z.shape===2?'#a0e8ff':tint,z.shape===2,z.warning,z.formation);
      else path([[x,y],end],'#ccacff',2.5);
-     if(zoom>=2.1)label(k,end,5,-.65,art(k));
+     if(zoom>=2.1)label(k,end,5,-.65,art(k),title(k),tint,z.cast);
      continue;
     }
     if(!inView([x,y],r+3))continue;
     if(z.impact){
-     ctx.save();ctx.globalAlpha=1-z.phase;
+     ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
      if(r>0){
-      circle(x,y,r,tint+'36',tint,1.8);
+      circle(x,y,r,tint+'36',tint,1.8,k===avalanche?[7,2]:[]);
       circle(x,y,r*(.45+.55*z.phase),null,tint,1.2);
+      if(k===nova&&r>18)for(let j=0;j<12;j++){
+       const a=j*tau/12,u=Math.cos(a),v=Math.sin(a);
+       path([[x+(r-4)*u,y+(r-4)*v],[x+r*u,y+r*v]],tint,1.4);
+      }
      }else{
       path([[x-4,y],[x+4,y]],tint,2);path([[x,y-4],[x,y+4]],tint,2);
      }
      ctx.restore();
-     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),title(k));
+     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),title(k),tint,z.cast);
      continue;
     }
     if(z.replica){
@@ -264,7 +269,7 @@ const BattleView=(()=>{
     }
     if(!z.radius){
      circle(x,y,4,tint+'88',tint,1.2);
-     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),z.warning?'预警':title(k));
+     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),z.warning?'预警':title(k),tint,z.warning?null:z.cast);
      continue;
     }
     if(k===chrono||k===hole){
@@ -300,7 +305,7 @@ const BattleView=(()=>{
      }
     }else{
      const band=z.shape===1;
-     circle(x,y,r,band?null:tint+(z.warning?'0b':'20'),tint,z.warning?1:1.4,z.warning?[2,5]:[6,4]);
+     circle(x,y,r,band?null:tint+(z.warning?'0b':'20'),tint,z.warning?1:1.4,z.warning?[2,5]:k===smoke?[3,4]:[6,4]);
      if(band&&r>4)circle(x,y,r-4,null,tint+'aa',1);
      if(k===shrapnel&&!z.warning)for(let j=0;j<18;j++){
       const a=2.4*j,l=r*.84*Math.sqrt(j/18),t=(j*.37+z.phase*1.8)%1;
@@ -308,7 +313,7 @@ const BattleView=(()=>{
       path([[bx+2,by-6+t*7],[bx,by+t*7]],'#ffd28d77',.9);circle(bx,by+t*7,.9,'#ffda97');
      }
      const a=k===cloud?-.62:-.55;
-     if(zoom>=2.1)label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k));
+     if(zoom>=2.1)label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
     }
    }
    for(const m of scene.moves){
@@ -321,13 +326,14 @@ const BattleView=(()=>{
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
-    if(scene.flights.some(f=>f.key===k&&f.actor===c.actor))continue;
+    if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8?' · 开':c.toggle===16?' · 关':c.trigger?' · 触发':'';
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(unit?'分身 · ':'')+title(k)+suffix:'');
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(unit?'分身 · ':'')+title(k)+suffix:'',
+     color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const action of scene.actions){
     const pin=points.find(q=>q.i===action.actor),k=action.key;
@@ -431,12 +437,15 @@ const BattleView=(()=>{
     label(g.g,a&&inView(a)?a:[w/2,1],1,Math.PI/2,pic,text,'#ffe5af');
    }
    if(!model.enhanced&&zoom===1)place('battleLegacy',7,h-25,'重新解析原始录像可看战斗效果');
-   const placed=new Set();
-   for(const {k,at,priority,tilt,icon,text,tint} of requests.sort((a,b)=>a.priority-b.priority)){
+   const placed=new Set(),named=new Set();
+   for(const {k,at,priority,tilt,icon,text,tint,cast} of requests.sort((a,b)=>a.priority-b.priority)){
     const token=k+':'+Math.round(at[0])+':'+Math.round(at[1]);
     if(placed.has(token)&&priority>1)continue;
     let done=false;
-    for(const caption of icon&&text&&priority>1?[text,'']:[text]){
+    // When an effect already has a caption, retain the icon at its
+    // caster. Separate casts of the same spell still get their own labels.
+    const compact=cast!=null&&named.has(cast)&&icon;
+    for(const caption of compact?['']:icon&&text&&priority>1?[text,'']:[text]){
      const s=Array.from(caption).slice(0,10).join('');
      ctx.font='bold 11px sans-serif';
      const bw=Math.ceil(ctx.measureText(s).width)+(icon?21:0)+(s?13:3),bh=icon?23:20;
@@ -450,6 +459,7 @@ const BattleView=(()=>{
        if(priority!==1||at[1]!==1)path([at,b],tint+'b8',.95);
        reserve(x,y,bw,bh);
        place('battleLabel',x,y,icon+esc(s),'--accent:'+tint+';height:'+bh+'px;width:'+bw+'px');
+       if(cast!=null&&s)named.add(cast);
        placed.add(token);done=true;break;
       }
       if(done)break;

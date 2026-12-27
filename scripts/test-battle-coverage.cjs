@@ -30,7 +30,8 @@ assert.equal(manifest.get('9168899849').group,'validation');
 assert.equal([...manifest.values()].filter(r=>r.group==='terminal').length,5);
 assert.equal([...manifest.values()].filter(r=>r.group==='rare').length,2);
 assert.equal([...manifest.values()].filter(r=>r.group==='confirmation').length,5);
-assert.equal(manifest.size,128);
+assert.equal([...manifest.values()].filter(r=>r.group==='radius').length,5);
+assert.equal(manifest.size,133);
 assert.equal(ids.size,manifest.size);
 assert.equal(vision.size,ids.size);
 assert.equal(new Set([...manifest.values()].map(r=>r.sha256)).size,manifest.size);
@@ -97,7 +98,31 @@ function compare(rows,group){
  }
 }
 compare(blind,independent);
-compare(report('confirmation'),by(groups,'分组').get('confirmation'));
+const confirmation=report('confirmation'),radius=report('radius');
+compare(confirmation,by(groups,'分组').get('confirmation'));
+compare(radius,by(groups,'分组').get('radius'));
+// Keep the first holdout measurements separate from the updated player.
+// Only inferred sizing and the independent Zeus trigger should differ.
+const previous=read(path.join(dir,'../rounds-3-4.tsv'));
+assert.equal(previous.length,3);
+const later={blind:by(blind,'内部名'),confirmation:by(confirmation,'内部名')};
+for(const prev of previous){
+ const cur=later[prev.分组].get(prev.内部名);
+ for(const k of ['全部实例','可显示施放','专项目标','有区域实例','总段','未归属段','伤害落点','有效时段'])
+  assert.equal(cur[k],prev[k],prev.内部名+' '+k);
+ if(prev.内部名==='zuus_lightning_hands'){
+  assert.ok(+cur.普攻引雷>0);
+  assert.equal(+cur.独立开关与触发,+prev.独立开关与触发 + +cur.普攻引雷);
+ }else{
+  assert.ok(+cur.有粒子尺寸实例>+prev.有粒子尺寸实例);
+  assert.ok(+cur.专项符合>+prev.专项符合);
+ }
+}
+const pairedHeroes=by(radius,'内部名');
+for(const k of ['tiny_avalanche','crystal_maiden_crystal_nova']){
+ const r=pairedHeroes.get(k);
+ assert.ok(+r.已配对>0&&+r.有粒子尺寸实例>0&&+r.专项符合>0,k+' independent radius check');
+}
 compare(fields,Object.fromEntries(Object.keys(reference).map(k=>[k,sum(groups,k)])));
 const historic=report('comparison');
 assert.equal(base.size,602);
@@ -130,7 +155,7 @@ for(const k of [...Object.keys(meta),...Object.keys(cat.abilities),...Object.key
  assert.ok(entries.has(k),k);
 for(const r of forms){
  assert.ok(entries.has(r.内部名)&&r.变体或条件&&r.来源);
- assert.ok(+r.盲测 + +r.复核<=+r.实例);
+ assert.ok(+r.盲测 + +r.复核 + +r.半径复测<=+r.实例);
  assert.ok(+r.施放专项符合<=+r.施放专项数&&+r.施放专项数<=+r.实例);
  if(r.结论==='已验证'){
   assert.equal(+r.施放专项符合,+r.实例);
@@ -156,7 +181,7 @@ for(const row of timing){
  assert.ok(+row.起点双向唯一<=+row.日志时段&&+row.双边移除<=+row.有日志移除&&+row.双边移除<=+row.有实体移除);
  assert.ok(+row.起点差最大毫秒<=70&&+row.双边移除<=+row.起点双向唯一&&+row.移除差超过70毫秒<=+row.双边移除,row.状态);
 }
-for(const group of ['开发','盲测','复核'])assert.ok(timing.some(x=>x.分组===group&&+x.双边移除>0));
+for(const group of ['开发','盲测','复核','半径复测'])assert.ok(timing.some(x=>x.分组===group&&+x.双边移除>0));
 const map=report('map');
 const targetKinds=['仅日志目标','日志与指令同名','仅弹道目标'];
 const mappedTargets=r=>targetKinds.reduce((n,k)=>n+Number(r[k]),0);
@@ -182,11 +207,21 @@ assert.equal(sum(map,'施放'),sum(fields,'全部实例'));
 assert.equal(sum(map,'图标候选'),sum(fields,'可显示施放'));
 assert.equal(sum(map,'有时长飞行')+sum(map,'零时长飞行'),sum(fields,'总段'));
 assert.equal(sum(map,'专项符合'),sum(fields,'专项符合'));
-// The 52 earlier entity times are checked against their later combat-log
-// timestamps in test-battle-fixtures.cjs. Flag any new unexplained gap.
-const delayed=map.filter(r=>r.区域!==r.按时可查区域);
-assert.ok(delayed.every(r=>r.比赛==='9168919860'));
-assert.ok(sum(delayed,'区域')-sum(delayed,'按时可查区域')<=52);
+// Keep the original discrepancies. Each must have an independent replay
+// check at its first position, both sides of the cast boundary and its end.
+const early=report('area-times'),byArea=new Set(),gaps=new Map();
+for(const r of map)if(r.区域!==r.按时可查区域)gaps.set(r.比赛+'/'+r.内部名,+r.区域 - +r.按时可查区域);
+for(const r of early){
+ const id=r.比赛+'/'+r.区域号,key=r.比赛+'/'+r.内部名;
+ assert.ok(!byArea.has(id)&&gaps.get(key)>0,id+' unexpected region');
+ byArea.add(id);
+ gaps.set(key,gaps.get(key)-1);
+ assert.equal(+r.首次可定位,Math.max(+r.区域开始,+r.位置观测),id);
+ assert.equal(+r.相差毫秒,+r.施放毫秒 - +r.首次可定位,id);
+ assert.ok(+r.相差毫秒>0&&+r.结束毫秒>+r.施放毫秒,id);
+ assert.deepEqual([r.定位时可见,r.施放前一毫秒可见,r.施放时可见,r.结束时可见],['0','0','1','0'],id);
+}
+for(const [key,n] of gaps)assert.equal(n,0,key+' unexplained difference at first observed position');
 const summons=report('summons');
 assert.equal(sum(summons,'实体时段'),sum(fields,'召唤物'));
 for(const r of summons){
@@ -205,5 +240,13 @@ for(const r of [...report('rules'),...report('oneoff')]){
  assert.equal(+r.启用 - +r.停用,+r.差额);
  assert.notEqual(r.字段,'施放');
 }
-assert.ok(report('oneoff').some(r=>r.内部名==='sniper_shrapnel'&&r.字段==='预警'&&+r.启用===55&&+r.停用===0));
+const individual=report('oneoff');
+for(const [k,field,count] of [
+ ['sniper_shrapnel','预警',55],['zuus_lightning_hands','独立触发',40],['broodmother_sticky_snare','矢量',7],
+ ['broodmother_sticky_snare','预警',7],['tiny_avalanche','尺寸',33],['crystal_maiden_crystal_nova','尺寸',29]
+]){
+ const rows=individual.filter(r=>r.内部名===k&&r.字段===field);
+ assert.equal(sum(rows,'停用'),0,k+' '+field);
+ assert.equal(sum(rows,'启用'),count,k+' '+field);
+}
 console.log('PASS',ids.size,'matches,',heroes.size,'heroes,',entries.size,'other entries,',forms.length,'forms,',proof.length,'field checks');

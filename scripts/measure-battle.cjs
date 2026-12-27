@@ -49,7 +49,7 @@ function entry(k,type=tag(k)){
 function form(row,name){
  if(!variants.has(row.k))variants.set(row.k,new Map());
  const forms=variants.get(row.k);
- if(!forms.has(name))forms.set(name,{total:0,blind:0,confirmation:0,point:0,flight:0,unit:0,checked:0,passed:0,sample:''});
+ if(!forms.has(name))forms.set(name,{total:0,blind:0,confirmation:0,radiusTest:0,point:0,flight:0,unit:0,checked:0,passed:0,sample:''});
  return forms.get(name);
 }
 function register(){
@@ -432,7 +432,7 @@ function inspect(file,full){
   if(combo.length>=2)tags.push('组合/'+combo.join('+'));
   for(const t of unique(tags)){
    const v=form(definition,t);
-   v.total++;if(blind)v.blind++;if(group==='confirmation')v.confirmation++;
+   v.total++;if(blind)v.blind++;if(group==='confirmation')v.confirmation++;if(group==='radius')v.radiusTest++;
    if(!v.sample)v.sample=when(id,c[0]/1000);
    if(tested[i])v.checked++;
    if(tested[i]===2)v.passed++;
@@ -457,7 +457,7 @@ function inspect(file,full){
   if(!row.event&&evidence.has(k))row.event=when(id,evidence.get(k));
   const worst=Math.max(r.worst||0,row.stats.worst||0);
   row.stats=totals([row.stats,r]);row.stats.worst=worst;
-  if(ref||blind||group==='confirmation'){
+  if(ref||blind||group==='confirmation'||group==='radius'){
    const category=group;
    if(!byKey.has(category))byKey.set(category,new Map());
    const m=byKey.get(category);
@@ -587,7 +587,7 @@ function generate(dir,full){
    const base=!name.includes('/')&&!['神杖','魔晶','幻象','非选中单位','充能'].includes(name);
    const passed=state===0&&base&&f.passed===f.total&&f.total>0;
    const conclusion=f.total?(passed?0:1):name.includes('facet')?3:2;
-   forms.push([k,name,row.forms.has(name)?'版本定义':'实录组合',f.total,f.blind,f.confirmation,f.unit,f.point,f.flight,
+   forms.push([k,name,row.forms.has(name)?'版本定义':'实录组合',f.total,f.blind,f.confirmation,f.radiusTest,f.unit,f.point,f.flight,
     f.checked,f.passed,f.sample,status[conclusion]]);
   }
  }
@@ -602,9 +602,9 @@ function generate(dir,full){
  files.set('evidence.tsv',table(['比赛','构建','内部名','验证项','示例毫秒','实测','期望','结论'],proofs));
  files.set('inventory.tsv',table(['内部名','类型','名称','所属英雄','来源','实录构建','预期表现','规则','局数','举例','已核字段','未配对日志','额外选中主体','结论','理由或待查'],index));
  files.set('identity.tsv',table(['类型','内部名','编号','定义摘要','别名'],identity));
- files.set('forms.tsv',table(['内部名','变体或条件','来源','实例','盲测','复核','目标句柄','区域','弹道','施放专项数','施放专项符合','举例','结论'],forms));
+ files.set('forms.tsv',table(['内部名','变体或条件','来源','实例','盲测','复核','半径复测','目标句柄','区域','弹道','施放专项数','施放专项符合','举例','结论'],forms));
  files.set('fields.tsv',table(labels,fields));
- for(const group of ['blind','confirmation']){
+ for(const group of ['blind','confirmation','radius']){
   const subset=byKey.get(group)||new Map();
   files.set(group+'.tsv',table(labels,sorted(subset).map(k=>metrics(k,subset.get(k)))));
  }

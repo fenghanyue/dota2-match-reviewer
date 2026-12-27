@@ -2,6 +2,7 @@
 // original game clock, handles and evidence. Drop names of people, unrelated
 // casts, inventories, scoreboards, and high-frequency hero paths.
 // node scripts/test-battle-fixtures.cjs [--extract dir-with-<match>.json]
+// node scripts/test-battle-fixtures.cjs --extract-areas report-dir dev-dir blind-dir
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {load}=require('./test-battle.cjs');
@@ -15,7 +16,7 @@ const multi='drow_ranger_multishot',frostArrow='drow_ranger_frost_arrows',jinada
 const net='hoodwink_bushwhack',phantom='grimstroke_ink_creature';
 const ward='item_ward_dispenser',book='item_demonicon',healer='juggernaut_healing_ward';
 const mine='techies_land_mines',sticky='techies_sticky_bomb',wolf='lycan_summon_wolves';
-const chrono='faceless_void_chronosphere';
+const chrono='faceless_void_chronosphere',avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova';
 const snare='broodmother_sticky_snare',hands='zuus_lightning_hands';
 const cases=[
  ['9166999993',1030600,1031300,hole],
@@ -64,7 +65,13 @@ const cases=[
  ['9169239061',3528120,3544300,snare],
  ['9169239061',4672900,4706900,snare],
  ['9170099995',1349600,1351700,hands],
- ['9170099995',1647400,1652900,hands]
+ ['9170099995',1647400,1652900,hands],
+ ['9165841397',87099,87676,avalanche],
+ ['9165841397',347532,348076,avalanche],
+ ['9165841397',946599,947276,avalanche],
+ ['9165841397',1257099,1257609,avalanche],
+ ['9165841397',569132,569409,nova],
+ ['9165841397',1677832,1678143,nova]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -121,21 +128,45 @@ function windowOf(d,start,end,key){
 // Follow up the raw entity-onset discrepancies in map.tsv, keeping the
 // original denominator. The entity clock can lead the combat log.
 function checkDelayedAreas(d,{index,run}){
- const api=run('BattleIndex'),b=d.battle,delays=[];
+ const api=run('BattleIndex'),b=d.battle,rows=[];
  for(const group of ['skill','item','state'])api.select(index.p,group,'all');
- for(const z of b.regions){
-  const cast=b.casts[z[2]],first=Math.max(z[0],z[14]);
-  if((z[9]&2048)||b.names[cast[1]]==='zuus_thundergods_wrath'||cast[0]<=first)continue;
+ for(const [id,z] of b.regions.entries()){
+  const cast=b.casts[z[2]],key=b.names[cast[1]],first=Math.max(z[0],z[14]);
+  if((z[9]&2048)||key==='zuus_thundergods_wrath'||cast[0]<=first)continue;
   const visible=ms=>index.at(ms/1000,'all').areas.some(r=>
-   !r.impact&&r.cast===z[2]&&r.owner===z[3]&&r.from===z[0]&&r.shape===z[13]);
-  assert.ok(!visible(first)&&!visible(cast[0]-1),'region precedes its log');
-  assert.ok(visible(cast[0])&&!visible(z[1]),'late log or stale region');
-  delays.push(cast[0]-first);
+   !r.impact&&r.cast===z[2]&&r.owner===z[3]&&r.from===z[0]&&r.shape===z[13]&&
+   (!(z[9]&512)||r.axis?.[0]===z[16]&&r.axis?.[1]===z[17]&&r.point[0]===z[4]&&r.point[1]===z[5]));
+  const seen=[first,cast[0]-1,cast[0],z[1]].map(t=>Number(visible(t)));
+  assert.ok(cast[0]<z[1],d.id+' '+key+' ended before its log');
+  assert.deepEqual(seen,[0,0,1,0],d.id+' '+key+' region '+id+' at log '+cast[0]);
+  rows.push([d.id,key,id,z[2],cast[8],z[0],z[14],first,cast[0],z[1],cast[0]-first,...seen]);
  }
- assert.equal(delays.length,52);
- assert.equal(delays.filter(x=>x===99).length,4);
- assert.equal(delays.filter(x=>x===100).length,48);
- console.log('PASS',d.id,delays.length,'areas waiting for the cast timestamp');
+ console.log('PASS',d.id,rows.length,'areas waiting for the cast timestamp');
+ return rows;
+}
+async function extractAreas(report,dirs){
+ const [head,...data]=fs.readFileSync(path.join(report,'map.tsv'),'utf8').trimEnd().split('\n');
+ const keys=head.split('\t'),wanted=new Map();
+ const count=keys.indexOf('区域'),shown=keys.indexOf('按时可查区域');
+ assert.ok(keys[0]==='比赛'&&count>0&&shown>0);
+ for(const line of data){
+  const cells=line.split('\t'),gap=Number(cells[count])-Number(cells[shown]);
+  if(gap>0)wanted.set(cells[0],(wanted.get(cells[0])||0)+gap);
+ }
+ const rows=[['比赛','内部名','区域号','施放号','到达帧','区域开始','位置观测','首次可定位','施放毫秒','结束毫秒',
+  '相差毫秒','定位时可见','施放前一毫秒可见','施放时可见','结束时可见']];
+ for(const [id,n] of wanted){
+  assert.match(id,/^\d+$/);
+  const paths=dirs.map(dir=>path.join(dir,id+'.json')).filter(file=>fs.existsSync(file));
+  assert.equal(paths.length,1,'expected one export for '+id);
+  const d=JSON.parse(fs.readFileSync(paths[0]));
+  assert.equal(String(d.id),id);
+  const results=checkDelayedAreas(d,load(d));
+  assert.equal(results.length,n,id+' unexplained difference at first observed position');
+  rows.push(...results);
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ fs.writeFileSync(path.join(report,'area-times.tsv'),rows.map(r=>r.join('\t')).join('\n')+'\n');
 }
 async function extract(dir){
  const snippets=[];
@@ -145,7 +176,12 @@ async function extract(dir){
    d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json')));
    assert.equal(String(d.id),id);
    const model=load(d);
-   if(id==='9168919860')checkDelayedAreas(d,model);
+   if(id==='9168919860'){
+    const rows=checkDelayedAreas(d,model);
+    assert.equal(rows.length,52);
+    assert.equal(rows.filter(r=>r[10]===99).length,4);
+    assert.equal(rows.filter(r=>r[10]===100).length,48);
+   }
    prev=id;
    await new Promise(resolve=>setImmediate(resolve));
   }
@@ -410,6 +446,29 @@ function test(){
    assert.equal(at(1631.6).flights.length,2);
    assert.equal(at(1632.567).flights.length,1);
    assert.equal(at(1632.867).flights.length,0);
+  }else if(key===avalanche||key===nova){
+   const [c]=b.casts,[z]=b.regions;
+   const expected=key===avalanche?[325,340,355,370][c[9]-1]:425;
+   assert.equal(b.casts.length,1);
+   assert.equal(b.regions.length,1);
+   assert.equal(z[0],end-276);
+   assert.equal(z[9]&(2048|4|2),2048|4|2);
+   assert.ok(z[0]>=c[0]&&z[24]>=0&&z[24]<1000);
+   assert.equal(z[6],expected);
+   assert.equal(z[21],expected);
+   assert.ok(Math.abs(z[20]-expected)<.05);
+   const api=model.run('BattleIndex');
+   api.select(index.p,'skill','all');
+   const impact=(ms,side='all')=>at(ms/1000,side).areas.find(a=>a.key===key&&a.impact);
+   assert.equal(impact(z[0]-1),undefined);
+   assert.equal(impact(z[0])?.radius,expected);
+   assert.equal(impact(z[0]+274)?.radius,expected);
+   assert.equal(impact(z[0]+275),undefined);
+   assert.equal(impact(z[0],'rad')?.radius,expected);
+   assert.equal(impact(z[0],'dire'),undefined);
+   index.p.layers.areas=false;
+   assert.equal(impact(z[0]),undefined);
+   index.p.layers.areas=true;
   }else if(key===snare){
    const lines=(ms,view='all')=>at(ms/1000,view).areas.filter(a=>a.thread&&a.axis);
    for(const [i,c] of b.casts.entries()){
@@ -541,6 +600,7 @@ function test(){
  console.log('PASS',cases.length,'saved DEM slices, including same-frame stops, return legs, trap anchors, autocast and passive triggers');
 }
 (async()=>{
+ if(process.argv[2]==='--extract-areas')return extractAreas(process.argv[3],process.argv.slice(4));
  if(process.argv[2]==='--extract')await extract(process.argv[3]);
  test();
 })().catch(e=>{console.error(e);process.exitCode=1});

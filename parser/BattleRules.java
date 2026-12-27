@@ -179,6 +179,13 @@ final class BattleRules {
     float candidate(String key,String particle,float x,float y,float z) {
         if (!(x>=12 && x<=4000)) return 0;
         if (enabled(key)) {
+            // CP1 scales Avalanche's visual radius equally on all three
+            // axes. The particle suffix varies independently of skill rank.
+            // size() still requires agreement with the caster's live radius.
+            if (key.equals("tiny_avalanche") && key.equals(flash(particle)))
+                return x==y && y==z ? x/.72f : 0;
+            if (key.equals("crystal_maiden_crystal_nova") && particle.equals("maiden_crystal_nova"))
+                return y==2 && z==1000 ? x : 0;
             // These CPs include padding around the gameplay boundary.
             if (particle.equals("mars_arena_of_blood") && y==0 && z==0) return x-50;
             if (particle.equals("underlord_pitofmalice_pre") && y==1 && z==1 ||

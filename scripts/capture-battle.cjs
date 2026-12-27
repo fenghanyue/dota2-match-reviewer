@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
-const [file='data/replay.json',dir='artifacts']=process.argv.slice(2);
+const [file='data/replay.json',dir='artifacts',samples]=process.argv.slice(2);
 const out=path.resolve(dir),web=path.resolve(__dirname,'../web');
 const origin='http://localhost';
 const errors=[];
@@ -117,20 +117,76 @@ async function record(page,client,tmp){
   path.join(out,'battle-30m38.mp4')],{cwd:tmp});
  console.log('Recorded 30:38–30:58 at 1× from',live.length,'compositor frames');
 }
-async function main(){
- fs.mkdirSync(out,{recursive:true});
- const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true});
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'battle-'));
- try{
+async function openPlayer(browser,input){
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const url=new URL(route.request().url()),target=path.resolve(web,'.'+url.pathname);
    if(url.origin!==origin||!target.startsWith(web+path.sep))return route.abort();
-   if(url.pathname==='/data/replay.json')return route.fulfill({path:file,contentType:'application/json'});
+   if(url.pathname==='/data/replay.json')return route.fulfill({path:input,contentType:'application/json'});
    if(!fs.existsSync(target))return route.fulfill({status:404});
    return route.fulfill({path:target});
   });
+  return page;
+}
+// Optional cross-match checks use the same full exports as measure-battle.
+async function testEffects(browser){
+ async function replay(id,t){
+  const page=await openPlayer(browser,path.resolve(samples,id+'.json'));
+  await page.goto(origin+'/replay.html?t='+t);
+  await page.waitForSelector('#roster button');
+  return page;
+ }
+ async function frame(page,t,side,x,y,name){
+  const state=await page.evaluate(({t,side,x,y})=>{
+   stop();setView(side);seek(t);setZoom(2.6);
+   for(const k of ['tiny_avalanche','crystal_maiden_crystal_nova'])battle.p.overrides['skill:'+k]=true;
+   const scene=battle.at(t,view);
+   zoom=7.2;
+   const [u,v]=pos(x,y);
+   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+   const captions=[...document.querySelectorAll('.battleLabel')].flatMap(el=>
+    [...el.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE).map(n=>n.textContent));
+   const radius=k=>scene.areas.find(a=>a.key===k&&a.impact)?.radius;
+   return {captions,threads:scene.areas.filter(a=>a.thread&&a.axis).length,
+    avalanche:radius('tiny_avalanche'),nova:radius('crystal_maiden_crystal_nova')};
+  },{t,side,x,y});
+  if(name){
+   await page.waitForFunction(()=>[...document.images].every(i=>i.complete));
+   await page.locator('.map').screenshot({path:path.join(out,name+'.png')});
+  }
+  return state;
+ }
+ const snare=await replay('9165539324',4760.95);
+ assert.equal((await frame(snare,4765.15,'all',20400,19582,'snare-all')).threads,1);
+ assert.equal((await frame(snare,4765.15,'dire',20400,19582,'snare-dire')).threads,0);
+ const two=await frame(snare,4704.4,'all',22980,18900);
+ assert.equal(two.threads,2);
+ assert.equal(two.captions.filter(s=>s==='蛛纱陷阱').length,2,'different casts need separate labels');
+ await snare.close();
+ const area=await replay('9165841397',1481.965);
+ const impact=await frame(area,1481.965,'all',10089.031,13603.363,'radius-after');
+ assert.equal(impact.avalanche,370);
+ assert.equal(impact.nova,425);
+ for(const caption of ['山崩','冰霜新星','烟幕'])
+  assert.equal(impact.captions.filter(s=>s===caption).length,1,caption+' cast and area share one label');
+ assert.equal((await frame(area,492.965,'rad',9949.922,18976.87)).nova,425);
+ assert.equal((await frame(area,492.965,'dire',9949.922,18976.87)).nova,undefined);
+ await area.close();
+}
+async function main(){
+ fs.mkdirSync(out,{recursive:true});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true});
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'battle-'));
+ try{
+  if(file==='--effects'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --effects out-dir exported-samples-dir');
+   await testEffects(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS separate casts, shared area/caster captions, overlapping radii and fog');
+   return;
+  }
+  const page=await openPlayer(browser,file);
   await page.goto(origin+'/replay.html?t=1848.565');
   await page.waitForSelector('#roster button');
   const client=await page.context().newCDPSession(page);
