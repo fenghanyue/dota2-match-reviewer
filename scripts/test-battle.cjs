@@ -217,6 +217,26 @@ function synthetic(){
    paths:[[-1,10000,15000,1000,100,0,-1001,600,0],[]]};
  const construct=run('(b,states)=>BattleIndex.create({...data,battle:b},states,[],[])');
  const api=run('BattleIndex');
+ // Counters are readable by the owner or omniscient viewer only, even
+ // while both heroes are visible, and never extend past an observed end.
+ const passive={...empty,names:['sniper_keen_scope','modifier_sniper_keen_scope'],
+  innates:[[1000,2000,1,41,75,0,1,7,2],[2000,3000,1,41,75,0,1,7,4]]};
+ const panel=construct(passive,[[],[]]);
+ const value=(t,side)=>panel.innates(1,t,side)[0]?.records[0]?.count;
+ assert.equal(value(.999,'all'),undefined);
+ assert.equal(value(1,'all'),2);
+ assert.equal(value(2,'dire'),4);
+ assert.equal(value(2,'rad'),undefined);
+ assert.equal(value(2,'unknown'),undefined);
+ assert.equal(value(3,'all'),undefined);
+ assert.equal(value(1.999,'dire'),2);
+ assert.equal(panel.innates(0,2,'all').length,0);
+ assert.equal(legacy.innates(1,2,'all').length,0);
+ for(const [col,x] of [[1,1000],[2,2],[4,16777215],[5,-1],[6,2],[7,-1],[8,1.5]]){
+  const row=passive.innates[0].slice();row[col]=x;
+  assert.throws(()=>construct({...passive,innates:[row]},[[],[]]),/innates/);
+ }
+
  const model=construct(b,states);
  assert.equal(model.hero(0,500,'all')[0],10050);
  assert.equal(model.hero(0,1500,'all')[0],10100,'no interpolation through blink');

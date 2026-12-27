@@ -12,7 +12,7 @@ import java.util.Set;
  * without loading Clarity, allocating expanded frames, or running JavaScript. */
 final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
-    private int names, casts, maxName=-1, maxCast=-1;
+    private int names, casts, maxName=-1, maxCast=-1, maxInnateOwner=-1;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -30,7 +30,7 @@ final class ReplayEncoding {
     }
     void check(boolean encoded,int players)throws IOException{
         if(hasDeltas&&!encoded||encoded&&(!fullShape||heroCount!=players))throw invalid("frameDeltas");
-        if(pathCount>=0&&(lifeCount!=players||pathCount!=players||maxName>=names||maxCast>=casts))
+        if(pathCount>=0&&(lifeCount!=players||pathCount!=players||maxName>=names||maxCast>=casts||maxInnateOwner>=players))
             throw invalid("battle references");
     }
     private void frameRows(JsonReader j,int[] previous,boolean heroes)throws IOException{
@@ -124,12 +124,12 @@ final class ReplayEncoding {
     private void rows(JsonReader j,String field,int min,int max)throws IOException{
         j.beginArray();
         int n=0;
-        boolean flight=field.equals("flights"), hit=field.equals("hits");
+        boolean flight=field.equals("flights"), hit=field.equals("hits"), innate=field.equals("innates");
         boolean child=field.equals("regions")||field.equals("moves")||field.equals("channels");
         while(j.hasNext()){
             if(++facts>350000||j.peek()!=JsonToken.BEGIN_ARRAY)throw invalid(field);
             j.beginArray();
-            int col=0,kind=-1,name=-1;
+            int col=0,kind=-1,name=-1,start=-1;
             while(j.hasNext()){
                 if(col>=max)throw invalid(field);
                 if(field.equals("regions")&&(col==11||col==12))track(j,4,field);
@@ -138,6 +138,14 @@ final class ReplayEncoding {
                     double value=decimal(j,field);
                     if((col==0||col==1&&(child||flight))&&(value<0||value>86500000||value!=(int)value))
                         throw invalid(field);
+                    if(innate){
+                        if(value!=(int)value || col==1&&(value<=start||value>86500000)
+                                || col>=2&&col<=7&&value<0
+                                || (col==3||col==4)&&(value==0||value>=16777215))throw invalid(field);
+                        if(col==0)start=(int)value;
+                        if(col==2)maxInnateOwner=Math.max(maxInnateOwner,(int)value);
+                        if(col==5||col==6)maxName=Math.max(maxName,(int)value);
+                    }
                     if(field.equals("actions")&&(value!=(int)value || col==2&&(value<0||value>=10)
                             || col==5&&(value<0||value>3) || col==6&&(value< -1||value>=10)))
                         throw invalid(field);
@@ -194,7 +202,7 @@ final class ReplayEncoding {
                     if(field.equals("life"))lifeCount=count;else pathCount=count;
                     break;
                 case "casts": rows(j,field,16,25);break;
-                case "actions": rows(j,field,9,9);break;
+                case "actions": case "innates": rows(j,field,9,9);break;
                 case "regions": rows(j,field,16,26);break;
                 case "flights": rows(j,field,17,22);break;
                 case "channels": rows(j,field,7,12);break;

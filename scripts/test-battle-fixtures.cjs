@@ -18,6 +18,7 @@ const ward='item_ward_dispenser',book='item_demonicon',healer='juggernaut_healin
 const mine='techies_land_mines',sticky='techies_sticky_bomb',wolf='lycan_summon_wolves';
 const chrono='faceless_void_chronosphere',avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova';
 const snare='broodmother_sticky_snare',hands='zuus_lightning_hands';
+const greed='alchemist_goblins_greed';
 const cases=[
  ['9166999993',1030600,1031300,hole],
  ['9169518298',620350,624750,hole],
@@ -74,13 +75,17 @@ const cases=[
  ['9165841397',1677832,1678143,nova],
  ['9166189874',3085700,3086300,jump],
  ['9168919860',2919550,2923100,scroll],
- ['9165034472',1700780,1702300,scroll]
+ ['9165034472',1700780,1702300,scroll],
+ ['9167449899',2220700,2224060,scroll],
+ ['9166799960',1984950,1988460,scroll],
+ ['9166189874',105350,106750,greed]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
  const pick=b.casts.map((c,i)=>b.names[c[1]]===key&&occurs(c[0])?i:-1).filter(i=>i>=0);
  const selected=(b.actions||[]).filter(a=>occurs(a[0])&&b.names[a[1]]===key);
- assert.ok(pick.length||selected.length,d.id+' missing cast or action '+key);
+ const innate=key===greed?(b.innates||[]).filter(x=>b.names[x[5]]===key&&overlaps(x)):[];
+ assert.ok(pick.length||selected.length||innate.length,d.id+' missing cast, action or innate '+key);
  const names=[],remap=i=>{
   if(i==null||i<0)return i;
   assert.ok(b.names[i]);
@@ -126,6 +131,7 @@ function windowOf(d,start,end,key){
  if(last)frames.unshift(last);
  return {id:d.id,mapBuild:d.mapBuild,teams:d.teams,heroNames:d.heroNames,duration:d.duration,scores:[0,0],
   events,frames,battle:{version:1,names,casts,actions,regions,channels:children('channels'),
+   ...(innate.length?{innates:innate.map(a=>row(a,[5,remap(a[5])],[6,remap(a[6])]))}:{}),
    moves:children('moves'),flights,links,hits,life,paths:life.map(()=>[]),globals:[],shields:[]}};
 }
 // Follow up the raw entity-onset discrepancies in map.tsv, keeping the
@@ -179,7 +185,7 @@ async function extract(dir){
    d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json')));
    assert.equal(String(d.id),id);
    const model=load(d);
-   if(id==='9166189874')assert.equal(d.battle.diagnostics.blinkNoMotion,1);
+   if(id==='9166189874'&&k===jump)assert.equal(d.battle.diagnostics.blinkNoMotion,1);
    if(id==='9168919860'&&k===chrono){
     const rows=checkDelayedAreas(d,model);
     assert.equal(rows.length,52);
@@ -294,6 +300,21 @@ function test(){
     assert.deepEqual([...region.point],xs.slice(j+1,j+3));
     assert.equal(region.radius,xs[j+3]);
    }
+  }else if(key===greed){
+   const j=model.slot('alchemist'),hero=d.teams[j]===2?'rad':'dire',enemy=hero==='rad'?'dire':'rad';
+   assert.equal(b.casts.length,0);
+   assert.equal(b.innates.length,3);
+   const read=(t,side)=>index.innates(j,t,side).find(a=>a.key===greed)?.records[0];
+   const check=(t,value)=>{
+    assert.equal(read(t,'all').count,value);
+    assert.equal(read(t,hero).count,value);
+    assert.equal(read(t,enemy),undefined);
+    assert.equal(read(t,hero).kind,'modifier_alchemist_goblins_greed');
+    assert.ok(!at(t).casts.some(c=>c.key===greed));
+   };
+   check(105.399,2);check(105.4,4);check(106.667,6);check(105.4,4);
+   assert.equal(read(105.4,hero).at,105.4);
+   assert.ok(!('end' in read(105.4,hero)),'future change revealed');
   }else if(key===scroll){
    const [h]=b.channels,[c]=b.casts;
    assert.equal(b.casts.length,1);
@@ -307,19 +328,36 @@ function test(){
    const enemy=d.teams[c[2]]===2?'dire':'rad';
    assert.ok(!at(h[0]/1000,enemy).channels.some(a=>a.dest));
    const endScene=at(h[1]/1000);
-   if(id==='9168919860'){
-    assert.deepEqual([link[0],h[0],h[1],h[3]],[2919600,2919700,2922600,3000]);
+   if(h[7]===-2){
+    assert.deepEqual(h.slice(8),[c[8],link[5]]);
+    assert.equal(h[0],link[0]);
+    assert.equal(c[5],link[7]);
+    assert.ok(at(c[0]/1000).casts.some(a=>a.key===scroll));
+    assert.ok(!at(c[0]/1000).channels.length);
+    assert.equal(h[0]-c[0],id==='9167449899'?201:467);
+   }
+   if(id==='9168919860'||id==='9167449899'){
+    if(id==='9167449899'){
+     assert.deepEqual([link[0],h[0],h[1],h[3]],[2220934,2220934,2223934,3000]);
+     assert.deepEqual(h.slice(7),[-2,76870,74913]);
+    }else assert.deepEqual([link[0],h[0],h[1],h[3]],[2919600,2919700,2922600,3000]);
     assert.equal(endScene.channels.length,0,'completed TP was labelled early');
     assert.deepEqual([...endScene.moves[0].dest],b.moves[0].slice(6,8));
     assert.equal(at(h[1]/1000,enemy).moves.length,0);
    }else{
+    if(id==='9166799960'){
+     assert.deepEqual(h.slice(7),[-2,75538,101941]);
+     assert.deepEqual([c[0],h[0],h[1],h[3]],[1985000,1985467,1988333,3000]);
+    }
     assert.ok(endScene.channels[0].interrupted);
     assert.equal(endScene.moves.length,0);
     // A different hero or scroll, duplicate links or a later status
     // cannot identify this channel.
-    for(const modify of [l=>l[6]++,l=>l[11]++,l=>l[0]=h[1]+1,l=>l[10]++,(_,rows)=>rows.push([...link])]){
+    const invalid=[l=>l[6]++,l=>l[11]++,l=>l[0]=h[1]+1,l=>l[10]++,(_,rows)=>rows.push([...link])];
+    if(h[7]===-2)invalid.push(l=>l[5]++,l=>l[7]++,l=>l[0]--,(_,rows,data)=>data.channels[0][8]++);
+    for(const modify of invalid){
      const copy=JSON.parse(JSON.stringify(d)),rows=copy.battle.links;
-     modify(rows[b.links.indexOf(link)],rows);
+     modify(rows[b.links.indexOf(link)],rows,copy.battle);
      assert.equal(load(copy).at(h[1]/1000).channels.length,0);
     }
    }

@@ -302,6 +302,22 @@ function statusRemaining(o,t,canRead){
  }
  return Number.isFinite(deadline)&&deadline>t?Math.max(.1,deadline-t).toFixed(1):null;
 }
+function innateButtons(j,visible){
+ const buttons=[];
+ for(const {key,records} of battle?.innates?.(j,seekTime,view)||[]){
+  // An ordinary status backed by the combat log already has its own button.
+  const current=records.filter(r=>!visible.some(({o})=>o.kind===r.kind&&o.skill===key));
+  if(!current.length)continue;
+  const title=spell(key),counts=current.filter(r=>r.count>0);
+  const count=counts.length===1?counts[0].count:null;
+  const from=counts.length===1?counts[0].at:Math.max(...current.map(r=>r.at));
+  const meta={title,innate:true,from,count,states:current.length};
+  const label=esc('先天技能 · '+title+(count?' · 计数 '+count:''));
+  buttons.push('<button class="statusIcon innate" data-status="'+esc(JSON.stringify(meta))+'" data-label="'+label+'" aria-label="'+label+'">'+
+   img('spell',key)+(count&&count<10000?'<em>'+integer(count)+'</em>':'')+'<small aria-hidden="true">先</small></button>');
+ }
+ return buttons.join('');
+}
 function statusIcons(j){
  const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
  const k=view==='rad'?1:2;
@@ -318,7 +334,8 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   ))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
- if(!a.length)return '';
+ const innates=entitled?innateButtons(j,a):'';
+ if(!a.length&&!innates)return '';
  return '<div class="effects" aria-label="当前增益和减益">'+a.map(({o,st})=>{
   const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
   const reveal=!battle?.enhanced||battle.sourceKnown(o,view,ms);
@@ -333,7 +350,7 @@ function statusIcons(j){
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
   const info={title:title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
   return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
- }).join('')+'</div>';
+ }).join('')+innates+'</div>';
 }
 function clockAtTick(tick){
  let l=0,r=frames.length;
@@ -623,15 +640,16 @@ function showInfo(button){
  const label=button.dataset.label;
  const title=meta?.title||label.split(' · ')[0];
  const art=button.querySelector('.replay-art, svg')?.outerHTML??'';
- const info=meta?[['施加者',meta.actor||'未记录'],['来源',meta.skill||'未记录'],['开始于',prettyTime(meta.from)],
+ const info=meta?.innate?[['当前英雄',name(data.heroNames[who])],['记录于',prettyTime(meta.from)],
+   ['本人状态',meta.states+' 项'],...(meta.count>0?[['状态计数',meta.count]]:[])]:meta?[['施加者',meta.actor||'未记录'],['来源',meta.skill||'未记录'],['开始于',prettyTime(meta.from)],
    ...(meta.remaining?[['剩余时间',meta.remaining+' 秒']]:[]),...(meta.count>0?[['层数',meta.count]]:[])]
    :[['当前英雄',name(data.heroNames[who])],['比赛时间',prettyTime(seekTime)]];
  const lead=meta?name(data.heroNames[who])+' · '+prettyTime(seekTime):label.split(' · ').slice(1).join(' · ');
  const missing=button.querySelector('.missing-art')?'<small>图标未收录</small>':'';
- review.show(meta?'状态详情':button.classList.contains('spell')?'技能详情':'装备详情',
+ review.show(meta?.innate?'先天技能':meta?'状态详情':button.classList.contains('spell')?'技能详情':'装备详情',
   '<div class="sheetplayer">'+(art?'<div class="detailArt">'+art+'</div>':'')+'<div><h2>'+esc(title)+'</h2><small>'+esc(lead)+'</small>'+missing+'</div></div>'+
   '<div class="grid2">'+info.map(([k,v])=>review.kv(k,esc(v))).join('')+'</div>'+
-  (meta&&valid(meta.from)&&meta.from>=frames[0][1]?review.btn('定位到效果开始','goto:'+meta.from,'history','primary wide'):''));
+  (meta&&valid(meta.from)&&meta.from>=frames[0][1]?review.btn(meta.innate?'定位到这次记录':'定位到效果开始','goto:'+meta.from,'history','primary wide'):''));
 }
 
 // The selected event is independent of the playhead. A nearby kill must

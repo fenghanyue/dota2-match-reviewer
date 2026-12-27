@@ -29,6 +29,7 @@ public final class BattleExport {
     @Insert private StringTables tables;
     private final ReplayExport game;
     private final BattleRules rules;
+    private final BattleInnates innates=new BattleInnates();
     private int now;
     private final Map<String,Integer> names = new LinkedHashMap<>();
     private final Map<String,Integer> diagnostics = new TreeMap<>();
@@ -584,6 +585,7 @@ public final class BattleExport {
     private final Map<Integer,Set<String>> talents=new HashMap<>();
 
     void modifier(int id,String k,CDOTAModifierBuffTableEntry entry) {
+        innates.update(id,k,entry);
         if (entry!=null && ("modifier_rubick_curiosity".equals(k)
                 || "modifier_rubick_curiosity_from_heroes_tracker".equals(k))) {
             int[] stacks=curiosity.computeIfAbsent(entry.getParent(),h->new int[2]);
@@ -615,6 +617,7 @@ public final class BattleExport {
         pendingMods.add(mod);
     }
     void reset() {
+        innates.reset();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
         active.clear();cloneBuffs.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
@@ -1591,6 +1594,9 @@ public final class BattleExport {
                 warning.radius,warning.observed);
         else if (pull) add(channels,ch.start,end,ch.cast.id,ch.normal,handle,0,0,0,ch.packetStart.time,now,
             last.tick-ch.packetStart.tick,ch.packetStart.paused>=0?last.paused-ch.packetStart.paused:-1);
+        else if (ch.tp!=null && ch.start>ch.cast.time)
+            add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest),
+                -2,ch.packetStart.tick,ch.tp.serial);
         else add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest));
         if (ch.tp!=null && ch.cast.slot>=0 && ch.cast.origin!=null && dest!=null) {
             Entity hero=game.heroes[ch.cast.slot];
@@ -1599,7 +1605,27 @@ public final class BattleExport {
                 add(moves,now,now,ch.cast.id,ch.cast.slot,x(ch.cast.origin),y(ch.cast.origin),x(p),y(p),mask(hero));
         }
     }
-    private void updateChannels() throws IOException {
+    // Repeated pauses can separate the tick clock from the combat clock by
+    // more than the normal matching window. The last scroll may already
+    // have lost m_hCaster, so require the cast, channel change and unique
+    // self modifier in one packet, with the full scroll and hero handles.
+    private Cast packetTeleport(int id,int tick) {
+        Cast c=byAbility.get(id);
+        Teleport tp=tpEnds.get(id);
+        if (c==null || c.tick!=tick || c.slot<0 || !c.key.equals("item_tpscroll")
+                || c.ability!=id || !good(id) || slot(c.source)!=c.slot
+                || tp==null || tp.normal<=0 || tp.destination==null) return null;
+        for (Cast other:recent)
+            if (other!=c && other.tick==tick && other.ability==id) return null;
+        boolean found=false;
+        for (Modifier m:pendingMods) {
+            if (m.ability!=id || !m.name.equals("modifier_teleporting")) continue;
+            if (found || m.serial!=tp.serial || m.caster!=c.source || m.parent!=c.source) return null;
+            found=true;
+        }
+        return found?c:null;
+    }
+    private void updateChannels(int tick) throws IOException {
         for (Entity button:channelChanges.values()) {
             int id=button.getHandle();
             float value=real(n(button,"m_flChannelStartTime"),0);
@@ -1609,6 +1635,8 @@ public final class BattleExport {
             Cast c=byAbility.get(id);
             if (c==null || !c.key.equals(k) || now-c.time>200)
                 c=closest(k,handle(game.reference(button,"m_hCaster")),id,200);
+            boolean delayed=c==null && k.equals("item_tpscroll");
+            if (delayed) c=packetTeleport(id,tick);
             if (c==null) {note("unmatchedChannel");continue;}
             Channel old=openChannels.get(id);
             if (old!=null && old.cast==c) continue;
@@ -1618,7 +1646,8 @@ public final class BattleExport {
             // not a promise that this specific channel finishes in 3 seconds.
             Teleport tp=tpEnds.remove(id);
             if (k.equals("item_tpscroll")) normal=tp==null?0:tp.normal;
-            openChannels.put(id,new Channel(c.time,c,normal,tp,packet()));
+            // A delayed destination becomes visible on the modifier clock.
+            openChannels.put(id,new Channel(delayed?now:c.time,c,normal,tp,packet()));
         }
         channelChanges.clear();
         for (int id:new ArrayList<>(openChannels.keySet())) {
@@ -1815,6 +1844,7 @@ public final class BattleExport {
         now=millis(game.estimatedClock);
         slots.clear();
         for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
+        innates.tick(game,entities,slots,deleted,now);
         while (!orders.isEmpty() && t-orders.peekFirst().tick>200) orders.removeFirst();
         while (!recent.isEmpty() && now-recent.peekFirst().time>10000) {
             int old=recent.removeFirst().id;
@@ -1834,7 +1864,7 @@ public final class BattleExport {
         lightningHands(t);
         recordLogs();
         actions(t);
-        updateChannels();
+        updateChannels(t);
         updateObjects(t);
         for (int j=0;j<10;j++) {
             Entity e=game.heroes[j];
@@ -1950,7 +1980,16 @@ public final class BattleExport {
         List<Object> tracks=new ArrayList<>();
         for (Path p:paths) tracks.add(p.data);
         Map<String,Object> out=new LinkedHashMap<>();
+        // Append innate names after the existing dictionaries are complete.
+        List<Object[]> passives=new ArrayList<>();
+        for (BattleInnates.Span s:innates.finish(now+1)) {
+            int ability=key(s.key()),state=key(s.modifier());
+            if (ability<0 || state<0) {note("unknownInnate");continue;}
+            add(passives,s.start(),Math.min(now+1,s.end()),s.slot(),s.hero(),s.handle(),
+                ability,state,s.serial(),s.count());
+        }
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
+        if (!passives.isEmpty()) out.put("innates",passives);
         out.put("casts",casts);out.put("regions",regions);out.put("flights",flights);
         if (!actions.isEmpty()) out.put("actions",actions);
         out.put("moves",moves);out.put("channels",channels);out.put("links",links);

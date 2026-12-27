@@ -5,7 +5,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {load}=require('./test-battle.cjs');
 const key='item_tpscroll',modifier='modifier_teleporting';
 const header=['比赛','施放','有引导','唯一状态','起点差超过70毫秒','双边移除','终点差超过70毫秒','有标准时长',
- '有目的地','仅按施放算提前','其中有位移','核对状态后提前','有位移','提前但有位移','落点差大于1','最大落点差','最长引导毫秒','首次缺引导毫秒','首次提前结束毫秒','首次位移毫秒'];
+ '有目的地','仅按施放算提前','其中有位移','核对状态后提前','有位移','提前但有位移','落点差大于1','最大落点差','最长引导毫秒','首次缺引导毫秒','首次提前结束毫秒','首次位移毫秒',
+ '同帧补回','补回有位移','最大补回时差毫秒','首次补回施放毫秒'];
 function measure(d){
  const {at,index,run}=load(d),b=d.battle,api=run('BattleIndex');
  api.select(index.p,'item','all');
@@ -21,7 +22,7 @@ function measure(d){
  const channels=owned(b.channels),moves=owned(b.moves);
  const links=b.links.filter(r=>b.names[r[2]]===modifier);
  let matched=0,late=0,ended=0,endLate=0,normal=0,placed=0,shortByCast=0,shortWithMove=0,early=0,both=0,offset=0,max=0,longest=0;
- let missingAt,earlyAt,moveAt;
+ let missingAt,earlyAt,moveAt,recoveredAt,recovered=0,recoveredMoves=0,maxDelay=0;
  for(const i of uses){
   const c=b.casts[i],h=channels.get(i),m=moves.get(i),msg=d.id+' TP at '+c[0];
   const scene=(ms,side='all')=>at(ms/1000,side);
@@ -37,13 +38,29 @@ function measure(d){
    continue;
   }
   const [from,end,,duration,handle,x,y]=h;
-  assert.ok(from===c[0]&&end>from,msg+' timing');
+  assert.ok(from>=c[0]&&end>from,msg+' timing');
+  const delayed=h[7]===-2;
+  if(delayed){
+   assert.ok(from>c[0]+200&&h[8]===c[8]&&handle===c[6],msg+' same packet');
+   assert.ok(!channel(start)&&!channel(scene(from-1)),msg+' early destination');
+   for(const side of ['rad','dire'])assert.ok(!channel(scene(from-1,side)),msg+' early team cue');
+   recovered++;
+   if(m)recoveredMoves++;
+   recoveredAt=Math.min(recoveredAt??Infinity,c[0]);
+   maxDelay=Math.max(maxDelay,from-c[0]);
+  }else assert.equal(from,c[0],msg+' unaccounted delay');
   const hasDest=x>0&&y>0;
   if(duration>0)normal++;
   if(hasDest)placed++;
   longest=Math.max(longest,end-from);
   const ls=links.filter(l=>l[6]===c[5]&&l[11]===handle&&l[11]===c[6]&&l[11]>0&&l[11]<16777215&&
    Math.abs(l[0]-from)<=200);
+  if(delayed){
+   assert.equal(ls.length,1,msg+' ambiguous recovered TP');
+   const l=ls[0];
+   assert.deepEqual([l[0],l[1],l[5],l[7],l[10]],[from,c[2],h[9],c[5],duration],msg+' modifier');
+   assert.ok(hasDest&&duration>0,msg+' recovered destination');
+  }
   if(ls.length===1){
    matched++;
    if(Math.abs(ls[0][0]-from)>70)late++;
@@ -53,11 +70,11 @@ function measure(d){
    }
   }
   const short=duration>0&&end-from<duration-80;
-  if(short){shortByCast++;if(m)shortWithMove++}
+  if(duration>0&&end-c[0]<duration-80){shortByCast++;if(m)shortWithMove++}
   const expected=hasDest?[x,y]:null;
   const atEnd=scene(end);
   for(const t of [from,end-1]){
-   const all=t===from?start:scene(t),ch=channel(all);
+   const all=t===c[0]?start:scene(t),ch=channel(all);
    assert.ok(ch&&!ch.interrupted&&ch.elapsed===t-from&&ch.normal===duration,msg+' active');
    assert.deepEqual(ch.dest?[...ch.dest]:null,expected,msg+' destination');
    assert.ok(!move(all),msg+' arrival before channel end');
@@ -95,7 +112,7 @@ function measure(d){
    assert.equal(!!move(scene(end,side)),!!m&&d.teams[c[2]]===team,msg+' team arrival');
  }
  return [d.id,uses.length,channels.size,matched,late,ended,endLate,normal,placed,shortByCast,shortWithMove,early,moves.size,both,offset,
-  moves.size?max.toFixed(3):'',longest,missingAt??'',earlyAt??'',moveAt??''];
+  moves.size?max.toFixed(3):'',longest,missingAt??'',earlyAt??'',moveAt??'',recovered,recoveredMoves,maxDelay,recoveredAt??''];
 }
 async function main(out,...paths){
  if(!out||!paths.length)throw Error('Usage: node scripts/test-battle-teleports.cjs out.tsv export-dir ...');

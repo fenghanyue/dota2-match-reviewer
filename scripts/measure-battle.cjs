@@ -4,6 +4,8 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {load}=require('./test-battle.cjs');
+const {auditInnates,columns:innateColumns}=require('./battle-innates.cjs');
+const innateRows=[];
 const {checkFields}=require('./battle-evidence.cjs');
 const {checkVision}=require('./check-battle-vision.cjs');
 const {mergeStatuses,statusTable}=require('./battle-timing.cjs');
@@ -101,6 +103,15 @@ function inspect(file,full){
  const b=d.battle;
  assert.equal(b?.version,1,id+' requires a fresh battle export');
  const model=load(d),rows=new Map(),earliest=new Map(),evidence=new Map();
+ // Keep status counters out of the cast, damage and removal counts.
+ for(const line of auditInnates(d,group,model.index)){
+  const [,,key,owner,,,,spans,first]=line,row=entry(key);
+  assert.ok(meta[key]?.[2]&&row.owners.has(owner),id+' invalid innate source '+key);
+  innateRows.push(line);
+  row.origins.add('DEM');row.builds.add(d.mapBuild);row.games.add(id);
+  if(!row.sample)row.sample=when(id,first/1000);
+  inc(row.stats,'innateSpans',spans);
+ }
  proofs.push(...checkFields(d,model));
  views.push(checkVision(d,model,full||process.env.REPLAY_BOUNDARY_VISION==='1'));
  mergeStatuses(timing,group,d,model);
@@ -524,6 +535,7 @@ function assessment(row){
   if(!s.instances)follow.push(s.lightning?'非英雄目标、弹跳与关闭开关':'被动或异名触发');
   return [1,follow.length?follow.join('、'):'逐形态核对目标、生命周期与可见性'];
  }
+ if(s.innateSpans)return [1,'隐藏先天技能的本人状态与计数，具体触发后果另核'];
  if(row.games.size)return [3,'仅出现名称、装备、学习或未绑定日志'];
  if(!meta[k]&&!row.owners.size&&!row.origins.has('19局'))return [3,'仅目录收录，核查版本、别名与可用性'];
  return [2,'需要对应行为实录'];
@@ -551,6 +563,7 @@ const metrics=(k,s)=>[k,...columns.map(([key])=>s[key]||0),s.pairs?(s.distance/s
 const addReason=(s,t,n)=>n?s.push(t+'×'+n):null;
 function observed(s){
  const facts=[];
+ addReason(facts,'先天计数时段',s.innateSpans);
  for(const [k,t] of [['paired','施放'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['lightning','普攻引雷'],['locatedCasts','可显示'],['mechanismMatched','专项'],['unitOwner','所属英雄'],['passive','触发'],['unit','目标'],['point','区域'],['particleSize','粒子尺寸'],
    ['flight','飞行'],['channeled','引导'],['moved','位移'],['attribute','属性'],['controlledPairs','受控配对'],['hits','命中点'],['intervals','状态'],['removed','移除'],['learned','学习']])
   addReason(facts,t,s[k]);
@@ -592,6 +605,7 @@ function generate(dir,full){
   }
  }
  files.set('map.tsv',table(mapColumns,mapChecks));
+ files.set('innate-status.tsv',table(innateColumns,innateRows));
  files.set('summons.tsv',table(['比赛','分组','内部名','实际单位','首次毫秒','不同施放','不同句柄','实体时段','位置变化时段',
   '位置或视野变化','累计毫秒','终局截断'],summonRows));
  files.set('timing.tsv',table(...statusTable(timing)));

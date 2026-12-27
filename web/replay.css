@@ -125,6 +125,8 @@
 .effects{border-top:1px solid #ffffff17;padding-top:clamp(7px,1.2vh,13px);min-height:36px;gap:6px}
 .effects:empty::before{content:"暂无增益或减益";font-size:12px;color:var(--dim)}
 .statusIcon{display:grid;place-items:center;position:relative;flex:none;width:clamp(28px,4.2vh,40px);aspect-ratio:1;border-radius:5px;overflow:hidden;border:1px solid #8695a9;background:#182331;font-size:12px}
+.statusIcon.innate{border-color:#d0ae71}
+.statusIcon.innate small{position:absolute;right:0;bottom:0;background:#201707e8;color:#ffe0a2;padding:0 2px;border-radius:3px 0 0;font:600 10px/1.25 sans-serif}
 .statusIcon.good{border-color:var(--rad);background:#14282c}
 .statusIcon.bad{border-color:var(--dire);background:#432c36}
 .statusIcon em,.statusTimer,.slot em{position:absolute;bottom:0;right:0;background:#030711db;color:#fff;padding:1px 2px;font:600 11px Arial;border-radius:3px 0 0 0}

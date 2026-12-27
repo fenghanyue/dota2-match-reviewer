@@ -238,6 +238,10 @@ public final class ReplayLibraryTest {
                 ",\"frameDeltas\":1,\"battle\":{\"version\":1,\"names\":[],\"casts\":[],"+
                 "\"regions\":[],\"flights\":[],\"channels\":[],\"moves\":[],\"links\":[],\"hits\":[],"+
                 "\"globals\":[],\"life\":[[0,1]],\"paths\":[[-1,2,3,100,4,0]]}}";
+            String passive=versioned.replace("\"names\":[]","\"names\":[\"sniper_keen_scope\",\"modifier_sniper_keen_scope\"],"+
+                    "\"innates\":[[100,400,0,22,33,0,1,77,2]]");
+            Files.writeString(file.toPath(),passive);
+            ReplayLibrary.validate(file);
             for(int map=7053;map<=7057;map++){
                 Files.writeString(file.toPath(),versioned.replace("7053",""+map));
                 ReplayLibrary.validate(file);
@@ -256,6 +260,11 @@ public final class ReplayLibraryTest {
                     versioned.replace("version\":1","version\":3"),
                     versioned.replace("\"hits\":[],",""),
                     versioned.replace("\"casts\":[]","\"casts\":[[1]]"),
+                    passive.replace("100,400,0,22","100,100,0,22"),
+                    passive.replace("100,400,0,22","100,400,1,22"),
+                    passive.replace("22,33,0,1,77","22,33,0,2,77"),
+                    passive.replace("22,33,0,1,77","22,16777215,0,1,77"),
+                    passive.replace("0,1,77,2","0,1,77,1.5"),
                     versioned.replace("\"links\":[]","\"links\":[[1,0,99,0,0,1,2,3,4]]"),
                     versioned.replace("\"hits\":[]","\"hits\":[[1,0,2,3,0,0,0,1,2,0,0,0,0,42]]")
                             .replace("\"names\":[]","\"names\":[\"item_sheepstick\"]"),

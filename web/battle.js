@@ -142,10 +142,10 @@ const BattleIndex=(()=>{
  // A damaged reference must not silently select another ability or cast.
  function validate(raw,players){
   const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
-  const widths={casts:[16,25],actions:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
+  const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
    hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8]};
   for(const field of ['names','paths','life',...Object.keys(widths)]){
-   if((field==='actions'||field==='shields')&&raw[field]===undefined)continue;
+   if((field==='actions'||field==='shields'||field==='innates')&&raw[field]===undefined)continue;
    if(!Array.isArray(raw[field]))fail(field);
   }
   if(raw.names.length>16384||raw.names.some(k=>!validKey(k)))fail('names');
@@ -173,7 +173,11 @@ const BattleIndex=(()=>{
    for(let i=0;i<rows.length;i++){
     const r=rows[i];
     if(!Array.isArray(r)||r.length<min||r.length>max||!stamp(r[0]))fail(field,i);
-    if(field==='actions'){
+    if(field==='innates'){
+     if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[1]<=r[0]||!ref(r[2],raw.life)||
+        r[3]<=0||r[3]>=16777215||r[4]<=0||r[4]>=16777215||
+        !ref(r[5],raw.names)||!ref(r[6],raw.names)||r[7]<0)fail(field,i);
+    }else if(field==='actions'){
      if(!r.every(Number.isInteger)||!ref(r[1],raw.names)||!ref(r[2],raw.life)||
         r[5]<0||r[5]>3||(r[6]!==-1&&!ref(r[6],raw.life)))fail(field,i);
     }else if(field==='casts'||field==='hits'){
@@ -220,6 +224,24 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const allowedKey=k=>validKey(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):allowed(p,'skill',k));
+  // Private detail data. A visible enemy, including a public kill,
+  // never grants access to the hero's hidden counters or future values.
+  const innateByHero=new Map();
+  for(const r of b?.innates||[]){
+   if(!innateByHero.has(r[2]))innateByHero.set(r[2],new Intervals());
+   innateByHero.get(r[2]).add('innate',r,r[0],r[1]);
+  }
+  function innates(j,seconds,side){
+   const t=millis(seconds);
+   if(!slot(j)||!alive(j,t)||!(side==='all'||side==='rad'&&same(j,side)||side==='dire'&&same(j,side)))return [];
+   const seen=new Map();
+   for(const {row:r} of innateByHero.get(j)?.at(t)||[]){
+    const key=cfg(r[5]);
+    if(!seen.has(key))seen.set(key,{key,records:[]});
+    seen.get(key).records.push({kind:cfg(r[6]),serial:r[7],at:r[0]/1000,count:r[8]});
+   }
+   return [...seen.values()];
+  }
   function stateAllowed(s,side,t){
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
@@ -320,7 +342,7 @@ const BattleIndex=(()=>{
   // illusion or creep. Compare the first direct launch from this exact
   // caster and ability. Keep the original order and every flight intact.
   const firstLaunch=new Map();
-  function endedEarly([from,end,id,normal,handle]){
+  function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
    const c=b.casts[id],k=castKey(c),tolerance=k==='windrunner_powershot'?30:80;
    if(end-from>=normal-tolerance)return false;
    if(k!=='item_tpscroll')return true;
@@ -330,7 +352,8 @@ const BattleIndex=(()=>{
    if(!slot(c[2])||!(c[5]>0&&c[5]<16777215&&handle>0&&handle<16777215&&handle===c[6]))return false;
    const links=correspondence.get(c[2]+':modifier_teleporting')||[];
    const same=links.filter(l=>l[6]===c[5]&&l[11]===handle&&l[10]===normal&&
-    l[0]<=end&&Math.abs(l[0]-from)<=200);
+    l[0]<=end&&Math.abs(l[0]-from)<=200&&
+    (source!==-2||c[8]===tick&&l[5]===serial&&l[0]===from&&l[7]===c[5]));
    return same.length===1&&end-same[0][0]<normal-tolerance;
   }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
@@ -511,7 +534,7 @@ const BattleIndex=(()=>{
    });
    return missed===null?to:missed/1000;
   }
-  return {at,hero,alive,known,enhanced,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+  return {at,hero,alive,known,enhanced,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
  return {create,category,priority,generic,globals,globalNames,layers,categories,groupKeys,save,select,chosen,defaults,visible};
 })();
