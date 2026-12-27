@@ -169,10 +169,14 @@ public final class BattleCreeps {
                 // Movement normally updates every one or two 30 Hz ticks.
                 // Hold the last position through any longer pause, even
                 // after a health change just before movement resumes.
-                if (t-last>70&&prior>last&&(x!=lx||y!=ly)) {
+                boolean idle=t-last>70&&prior>last&&(x!=lx||y!=ly);
+                if (idle&&prior<t) {
                     flush();emit(prior,lx,ly,health,false);
                 }
-                boolean jump=Math.hypot(x-lx,y-ly)>Math.max(128,(t-Math.max(prior,last))*2.5);
+                // Resume can share the previous tick's clock. Hold until
+                // this packet, then step to its position. Emitting two
+                // anchors at t would divide by zero and lose later turns.
+                boolean jump=(idle&&prior>=t)||Math.hypot(x-lx,y-ly)>Math.max(128,(t-Math.max(prior,last))*2.5);
                 if (jump||hp!=health) {
                     flush();emit(t,x,y,hp,jump);
                 } else {
