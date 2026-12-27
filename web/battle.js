@@ -344,7 +344,7 @@ const BattleIndex=(()=>{
   const firstLaunch=new Map();
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
    const c=b.casts[id],k=castKey(c),tolerance=k==='windrunner_powershot'?30:80;
-   if(end-from>=normal-tolerance)return false;
+   if(source===-3||end-from>=normal-tolerance)return false;
    if(k!=='item_tpscroll')return true;
    // TP's cast log can trail the actual channel. Never reveal its
    // destination before the cast. At the end, require the same hero
@@ -513,7 +513,9 @@ const BattleIndex=(()=>{
      const dest=r[7]>0?null:place;
      if(r[7]>0&&place&&p.layers.areas&&t>=r[8])
       out.areas.push({key:k,actor,cast:r[2],point:place,radius:r[7],warning:true,phase:(t-from)/1000});
-     out.channels.push({key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]});
+     const cue={key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]};
+     if(r[7]===-3&&t===end-1)cue.truncated=true;
+     out.channels.push(cue);
     }
    }
    for(const [j,marks] of out.badges){

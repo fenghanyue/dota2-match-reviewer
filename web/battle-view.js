@@ -381,6 +381,7 @@ const BattleView=(()=>{
      continue;
     }
     if(pin){
+     if(c.truncated)label(c.key,[pin.u,pin.v],1,-1,art(c.key),'录像结束');
      const frac=c.normal>0?Math.min(1,c.elapsed/c.normal):.33;
      const a=c.normal>0?-Math.PI/2:c.elapsed/200;
      ctx.beginPath();ctx.arc(pin.u,pin.v,size/2+3,a,a+tau*frac);

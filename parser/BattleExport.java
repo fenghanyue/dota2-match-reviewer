@@ -1945,8 +1945,30 @@ public final class BattleExport {
             }
         }
     }
+    // The Ancient can fall while a scroll is still channeling. A live
+    // self modifier and its scroll must agree with the open channel.
+    // Clip it to the last packet without inferring a landing or a cancel.
+    private void terminalTeleports() throws IOException {
+        Integer status=names.get("modifier_teleporting");
+        if (status==null) return;
+        for (Channel ch:openChannels.values()) {
+            Cast c=ch.cast;
+            if (ch.tp==null || ch.tp.destination==null || ch.normal<=0 ||
+                    !c.key.equals("item_tpscroll") || c.slot<0 || c.tick!=ch.packetStart.tick ||
+                    !good(c.ability) || !good(c.source)) continue;
+            Object[] link=heroEffects.get(ch.tp.serial);
+            if (link==null || !status.equals(link[2]) || (int)link[1]!=c.slot ||
+                    (int)link[6]!=c.source || (int)link[7]!=c.source || (int)link[11]!=c.ability ||
+                    (int)link[9]>=0 || (int)link[10]!=ch.normal) continue;
+            int start=Math.max(ch.start,(int)link[0]);
+            if (start>now || now-(int)link[0]>=ch.normal) continue;
+            add(channels,start,now+1,c.id,ch.normal,c.ability,x(ch.tp.destination),y(ch.tp.destination),
+                -3,c.tick,ch.tp.serial);
+        }
+    }
     Map<String,Object> finish(List<Object> events) throws IOException {
         statusChannels(events);
+        terminalTeleports();
         for (Area z:active.values()) {
             z.evidence|=BattleRules.CLIPPED;
             z.finish(now+1);

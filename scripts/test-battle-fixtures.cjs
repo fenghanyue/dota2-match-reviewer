@@ -78,7 +78,10 @@ const cases=[
  ['9165034472',1700780,1702300,scroll],
  ['9167449899',2220700,2224060,scroll],
  ['9166799960',1984950,1988460,scroll],
- ['9166189874',105350,106750,greed]
+ ['9166189874',105350,106750,greed],
+ ['9165149911',2575100,2576167,scroll],
+ ['9168899930',3544250,3547934,scroll],
+ ['9169799983',2671450,2672300,scroll]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -318,7 +321,13 @@ function test(){
   }else if(key===scroll){
    const [h]=b.channels,[c]=b.casts;
    assert.equal(b.casts.length,1);
-   const link=b.links.find(l=>b.names[l[2]]==='modifier_teleporting'&&l[6]===c[5]&&l[11]===h[4]);
+   const link=b.links.find(l=>b.names[l[2]]==='modifier_teleporting'&&l[6]===c[5]&&l[11]===c[6]);
+   if(id==='9169799983'){
+    assert.ok(!h&&!link);
+    assert.ok(at(2671.5).casts.some(a=>a.key===scroll));
+    assert.equal(at(2671.5).channels.length+at(2671.5).moves.length,0);
+    continue;
+   }
    assert.ok(link);
    assert.equal(h[4],c[6]);
    assert.equal(at((h[0]-1)/1000).channels.length,0);
@@ -336,7 +345,20 @@ function test(){
     assert.ok(!at(c[0]/1000).channels.length);
     assert.equal(h[0]-c[0],id==='9167449899'?201:467);
    }
-   if(id==='9168919860'||id==='9167449899'){
+   if(id==='9165149911'||id==='9168899930'){
+    assert.deepEqual(h.slice(7),[-3,c[8],link[5]]);
+    assert.equal(h[0],Math.max(c[0],link[0]));
+    assert.equal(h[1],Math.round(d.duration*1000)+1);
+    assert.equal(link[9],-1);
+    assert.ok(at(d.duration).channels[0]?.truncated);
+    assert.equal(at(d.duration,enemy).channels.some(a=>a.dest),false);
+    assert.equal(endScene.channels.length+endScene.moves.length,0);
+    assert.ok(!at((h[1]-2)/1000).channels[0].truncated);
+    if(id==='9168899930'){
+     assert.equal(h[0]-c[0],100);
+     assert.equal(at(c[0]/1000).channels.length,0);
+    }
+   }else if(id==='9168919860'||id==='9167449899'){
     if(id==='9167449899'){
      assert.deepEqual([link[0],h[0],h[1],h[3]],[2220934,2220934,2223934,3000]);
      assert.deepEqual(h.slice(7),[-2,76870,74913]);
