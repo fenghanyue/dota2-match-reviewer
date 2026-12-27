@@ -106,6 +106,15 @@ public final class ReplayReportTest {
     assert !rules.falconParticle("kez_sai_afterimage_tracking",0,0);
     assert !rules.falconParticle("kez_sai_afterimage_tracking",16777215,16777215);
     assert !new BattleRules("unknown").falconParticle("kez_sai_afterimage_tracking",71000,71000);
+    assert rules.staffAxis("monkey_king_strike",1100.0004);
+    assert !rules.staffAxis("monkey_king_strike_cast",1100);
+    assert !rules.staffAxis("monkey_king_strike_slow_impact",1100);
+    assert !rules.staffAxis("monkey_king_strike",926.648);
+    assert !rules.staffAxis("monkey_king_strike",Double.NaN);
+    assert !new BattleRules("unknown").staffAxis("monkey_king_strike",1100);
+    assert BattleRules.curiosityBonus(53,null)==106;
+    assert BattleRules.curiosityBonus(53,java.util.Set.of("special_bonus_unique_rubick_5"))==106;
+    assert BattleRules.curiosityBonus(53,java.util.Set.of("special_bonus_unique_rubick_curiosity_factor"))==159;
     assert !BattleRules.mapObject("undying_tombstone","npc_dota_unit_undying_zombie","modifier_undying_tombstone_zombie_modifier");
     assert !BattleRules.mapObject("broodmother_spin_web","npc_dota_broodmother_spiderling","modifier_broodmother_spin_web");
     assert "undying_tombstone".equals(rules.summon("npc_dota_unit_undying_tombstone","npc_dota_unit_tombstone4"));

@@ -542,7 +542,14 @@ const BattleIndex=(()=>{
     const actor=c[2],target=c[3];
     if(kind==='impact'){
      if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
-     out.areas.push({key:k,actor,cast:r[2],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)});
+     const mark={key:k,actor,cast:r[2],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
+     if((r[9]&512)&&(r[9]&2048)){
+      if(r[13]!==3||![r[4],r[5],r[16],r[17]].every(x=>finite(x)&&x>0&&x<32768)||
+         !finite(r[6])||r[6]<0||r[6]>4000)continue;
+      mark.axis=r.slice(16,18);
+      mark.shape=r[13];
+     }
+     out.areas.push(mark);
     }else if(kind==='regions'){
      if((!replica&&!p.layers.areas)||t<r[14]||k==='zuus_thundergods_wrath')continue;
      const unitKey=r[9]&16?cfg(r[25]):null;

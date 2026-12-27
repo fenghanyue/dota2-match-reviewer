@@ -295,7 +295,10 @@ async function testAim(browser){
   seek(at);
   const scene=battle.at(at,view),cast=scene.casts.find(c=>c.key===key);
   const hits=scene.hits.filter(h=>h.key===key),row=data.battle.casts[cast.cast];
-  const points=[cast.point,...hits.map(h=>h.point)];
+  const stroke=scene.areas.find(a=>a.cast===cast.cast&&a.impact&&a.axis);
+  if(!stroke||stroke.radius!==150||Math.abs(Math.hypot(stroke.axis[0]-stroke.point[0],
+    stroke.axis[1]-stroke.point[1])-1100)>.01)throw Error('Missing Boundless Strike geometry');
+  const points=[cast.point,stroke.point,stroke.axis,...hits.map(h=>h.point)];
   const center=i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2;
   setZoom(10);const [u,v]=pos(center(0),center(1));
   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();

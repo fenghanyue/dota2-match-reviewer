@@ -152,7 +152,7 @@ public class BattleDevice extends Instrumentation {
         if(!result.startsWith("\"PASS"))throw new IOException(result);
         if(!legacy)checkMapUnits();
         checkPlayback(window);
-        if(!legacy){checkConnections();checkBlocks();}
+        if(!legacy){checkConnections();checkBlocks();checkAim();}
         runOnMainSync(activity::finish);
     }
     // These short DEM extracts live only in the instrumentation APK.
@@ -195,6 +195,34 @@ public class BattleDevice extends Instrumentation {
             """+fixture("connections.json")+")");
         report(result);
         if(!result.startsWith("\"PASS connections"))throw new IOException(result);
+    }
+    private void checkAim()throws Exception{
+        String result=js("""
+            (raw=>{
+              let spikes=0,staff=0;
+              for(const d of JSON.parse(raw)){
+                const b=d.battle,c=b.casts[0],k=b.names[c[1]],m=BattleIndex.create(d,[],[],[]);
+                m.p.overrides['skill:'+k]=true;
+                const at=(ms,side='all')=>m.at(ms/1000,side);
+                const cast=at(c[0]).casts[0];
+                if(!cast||!!cast.aim!==(c[3]>=0))return 'FAIL target '+c[8];
+                if(k==='lion_impale'){
+                  if(at(b.flights[0][0]+1).flights.length!==b.flights.length)return 'FAIL spikes '+c[8];
+                  spikes++;
+                }else{
+                  const z=b.regions[0],t=z[0],team=d.teams[c[2]]===2?'rad':'dire';
+                  const a=at(t).areas[0];
+                  if(!a?.impact||a.axis?.[0]!==z[16]||a.axis[1]!==z[17]||a.radius!==z[6]||
+                     at(t-1).areas.length||at(t+275).areas.length||at(t,team).areas.length!==1||
+                     at(t,team==='rad'?'dire':'rad').areas.length)return 'FAIL staff '+c[8];
+                  staff++;
+                }
+              }
+              return spikes===7&&staff===5?'PASS spikes and staff':'FAIL aim count';
+            })(
+            """+fixture("aim.json")+")");
+        report(result);
+        if(!result.startsWith("\"PASS spikes and staff"))throw new IOException(result);
     }
     private void checkBlocks()throws Exception{
         String result=js("""

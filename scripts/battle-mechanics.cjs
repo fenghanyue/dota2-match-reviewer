@@ -17,7 +17,7 @@ const controls={
 const wall=new Set(['invoker_ice_wall','dark_seer_wall_of_replica']);
 const wards='shadow_shaman_mass_serpent_ward',rain='abyssal_underlord_firestorm';
 const blink=new Set(['item_blink','item_swift_blink','item_arcane_blink','item_overwhelming_blink']);
-const shrapnel='sniper_shrapnel',slash='pangolier_swashbuckle';
+const shrapnel='sniper_shrapnel',slash='pangolier_swashbuckle',staff='monkey_king_boundless_strike';
 // Speeds from the 7.42 ability definitions and independent DEM launch
 // samples. Additional projectile types need their own observation, not a
 // guess based on icon, animation length or the cast-to-hit delta.
@@ -88,6 +88,7 @@ const signatures={
  broodmother_sticky_snare:'两端、矢量、预警与生效粒子、独立寿命',
  [hammer]:'引导边界、打断或落点和尺寸',
  [slash]:'位移与每次实测刺击方向、长度和宽度',
+ [staff]:'同帧落棍的两端、长度、半宽与显示起止',
  [shrapnel]:'落点、粒子尺寸与预警时序',
  [wards]:'首批十根蛇棒独立单位',
  [rain]:'初始区域、逐波位置与半径',
@@ -410,6 +411,15 @@ function auditMap(d,model,group,out,tested){
    return;
   }
   if(areas.length!==1||!z)return '多区域或缺区域';
+  if(k===staff){
+   if(z[0]!==z[1]||z[0]<c[0]||z[13]!==3||!(z[9]&2048)||!(z[9]&512))return '落棍时刻或形状';
+   if(Math.abs(Math.hypot(z[16]-z[4],z[17]-z[5])-1100)>=1)return '棍长';
+   if(!(z[9]&4)||z[6]<150||z[6]!==z[20]||z[6]!==z[21])return '半宽缺少交叉证据';
+   const visible=t=>scene(t).areas.some(x=>x.cast===i&&x.impact&&x.radius===z[6]&&
+    point(x.point,z[4],z[5])&&point(x.axis,z[16],z[17]));
+   if(visible(z[0]-1)||!visible(z[0])||!visible(z[0]+274)||visible(z[0]+275))return '落棍显示边界';
+   return;
+  }
   if(z[9]&4096)return '区域终局截断';
   if(zones.has(k)){
    if(!(z[19]>=0&&z[19]<1000||z[24]>=0&&z[24]<1000))return '中心缺少交叉证据';

@@ -15,7 +15,7 @@ const BattleView=(()=>{
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen';
  const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
-  k===cloud||k===wrath?'#8bdeff':k.startsWith('item_')?'#ffcf79':'#99e9e6';
+  k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k.startsWith('item_')?'#ffcf79':'#99e9e6';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
@@ -262,6 +262,24 @@ const BattleView=(()=>{
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
     if(z.axis){
      const end=px(z.axis);
+     if(z.impact){
+      // The staff lands in one instant. Keep the two endpoints fixed
+      // while the impact fades, even if the caster jumps away.
+      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
+      if(r>0){
+       const normal=Math.atan2(end[1]-y,end[0]-x)+Math.PI/2;
+       ctx.beginPath();
+       ctx.arc(x,y,r,normal,normal+Math.PI);
+       ctx.arc(...end,r,normal-Math.PI,normal);
+       ctx.closePath();ctx.fillStyle=tint+'39';ctx.fill();
+       ctx.strokeStyle=tint+'c9';ctx.lineWidth=1.25;ctx.stroke();
+      }
+      path([[x,y],end],'#512414',4.5);
+      path([[x,y],end],tint,2.5);
+      circle(...end,3.2,'#fff0b6','#b76622',1.2);
+      ctx.restore();
+      continue;
+     }
      if(z.thread){
       const ink='#bcf9ca';
       path([[x,y],end],'#101c24',3.5);

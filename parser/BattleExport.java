@@ -458,7 +458,7 @@ public final class BattleExport {
         int[] stacks=curiosity.get(c.source);
         if (stacks!=null && "rubick".equals(game.unitName(unit))) {
             int level=integer(n(unit,"m_iCurrentLevel"),0);
-            bonus+=2*(level+stacks[0]+stacks[1]);
+            bonus+=BattleRules.curiosityBonus(level+stacks[0]+stacks[1],talents.get(c.source));
         }
         return bonus;
     }
@@ -998,7 +998,7 @@ public final class BattleExport {
         final String name;
         final int caster,owner;
         Point origin,end,axis;
-        float rx,ry,rz,width,startZ,endZ,ux,uy,speed;
+        float rx,ry,rz,width,startZ,endZ,ux,uy,speed,fowRadius;
         int binding,victim,age;
         boolean dirty=true,used;
         Curve curve;
@@ -1042,7 +1042,12 @@ public final class BattleExport {
         Particle p=particles.get(id);
         if (p==null || p.used) return;
         p.dirty=true;
-        if (m.hasUpdateParticleTransform()) {
+        if (m.hasSetParticleFowProperties() && BattleRules.STAFF.equals(p.name)) {
+            var f=m.getSetParticleFowProperties();
+            if (f.hasFowControlPoint() && f.getFowControlPoint()==0 && f.getFowControlPoint2()==1
+                    && f.getFowRadius()>0 && f.getFowRadius()<4000)
+                p.fowRadius=f.getFowRadius();
+        } else if (m.hasUpdateParticleTransform()) {
             var cp=m.getUpdateParticleTransform();
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
@@ -1250,6 +1255,21 @@ public final class BattleExport {
         if (size>0) proof|=BattleRules.SIZE;
         add(regions,at,at,cast.id,0,p.origin.x,p.origin.y,size,0,0,proof,at,List.of(),List.of(),
             0,at,0,0,0,at,-1,measured,expected,now,now,cast.clickError(p.origin));
+    }
+    private void boundlessStrike(Particle p,int tick) throws IOException {
+        if (p.origin==null || p.end==null || !good(p.caster) || good(p.binding) || good(p.victim)
+                || !rules.staffAxis(p.name,p.origin.distance(p.end))) return;
+        Cast c=closest(BattleRules.BOUNDLESS,p.caster,0,100);
+        if (c==null || c.tick!=tick || !flashes.add(c.id)) return;
+        // CP0/CP1 locate the impact independently of the caster's current
+        // position. The particle's visibility radius alone cannot prove
+        // hit width. Require agreement with strike_radius and live bonuses.
+        int at=Math.max(now,c.time),expected=150+areaBonus(c);
+        int width=p.fowRadius==expected?expected:0;
+        int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.VECTOR;
+        if (width>0) proof|=BattleRules.SIZE;
+        add(regions,at,at,c.id,0,p.origin.x,p.origin.y,width,0,0,proof,at,List.of(),List.of(),
+            BattleRules.BAND,at,0,p.end.x,p.end.y,at,-1,p.fowRadius,expected,now,now,-1);
     }
     private void particleStart(int id,Particle p) throws IOException {
         if (p.name.equals("broodmother_scepter_sticky_snare_telegraph") ||
@@ -2069,6 +2089,11 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (BattleRules.STAFF.equals(p.name)) {
+                boundlessStrike(p,tick);
+                it.remove();
+                continue;
+            }
             if (endedParticles.contains(pair.getKey())) {
                 if (p.curve!=null) {
                     if (p.dirty) p.curve.trail.at(now,p.origin,0,false);

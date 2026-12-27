@@ -21,6 +21,7 @@ final class BattleRules {
         JINADA="bounty_hunter_jinada", SHURIKEN="bounty_hunter_shuriken_toss",
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
+        BOUNDLESS="monkey_king_boundless_strike", STAFF="monkey_king_strike",
         SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
         SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
         FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
@@ -138,6 +139,11 @@ final class BattleRules {
     static boolean impact(String key) {
         return key.equals("invoker_sun_strike") || key.equals("pugna_nether_blast") ||
             key.equals("lina_light_strike_array") || key.equals("leshrac_split_earth");
+    }
+    // 7.42 strike_cast_range. The click, wind-up and individual hit
+    // particles cannot supply the endpoints of the completed strike.
+    boolean staffAxis(String name, double length) {
+        return STAFF.equals(name) && enabled(BOUNDLESS) && Math.abs(length-1100)<1;
     }
     // The anonymous launch carries a position. The companion particle
     // independently binds CP7 to its owner and CP4 to that same position.
@@ -265,6 +271,11 @@ final class BattleRules {
             case "windrunner_powershot" -> new Width(125,125);
             default -> null;
         };
+    }
+    // Rubick's 1.5x Curiosity talent boosts the two units per stack.
+    // Equipment bonuses are independent of the talent.
+    static int curiosityBonus(int stacks,Set<String> talents) {
+        return stacks*(talents!=null && talents.contains("special_bonus_unique_rubick_curiosity_factor")?3:2);
     }
     static int itemBonus(String name) {
         if (name==null) return 0;
