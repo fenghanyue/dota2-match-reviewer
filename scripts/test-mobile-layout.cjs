@@ -244,16 +244,25 @@ async function checkLayout() {
       if(mode<2)continue;
       const list=find('#chartRanks'),svg=find('#trend');
       check(list.children.length===10&&svg.querySelectorAll('.trendLine').length===10,'Incomplete rankings');
+      check(find('.rankHead').children.length===2 && !list.querySelector('small,.crest'),'Unexpected gap column or crest');
+      const style=el=>frame.contentWindow.getComputedStyle(el);
+      const ink=style(frame.contentDocument.body).color;
+      const teams={rad:style(find('.teamname.rad')).color,dire:style(find('.teamname.dire')).color};
       const colors=new Map(Array.from(list.children,b=>[b.id,b.style.getPropertyValue('--line')]));
       const lastTime=Number(svg.getAttribute('aria-valuenow'));
       svg.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
       check(Number(svg.getAttribute('aria-valuenow'))<lastTime,'Chart cursor failed to move');
       let previous=Infinity;
       for(const row of list.children){
+        const hero=row.querySelector('.person');
+        check(style(hero).color===teams[hero.classList.contains('rad')?'rad':'dire'],'Missing faction color '+row.id);
+        check(style(row.querySelector('b')).color===ink,'Rank value should use body text color '+row.id);
+        check(row.querySelector('i').getBoundingClientRect().width>0,'Missing curve swatch '+row.id);
         const v=Number(row.querySelector('b').textContent.replace(/,/g,''));
         check(v<=previous&&colors.get(row.id)===row.style.getPropertyValue('--line'),'Unstable chart order or color');
         previous=v;
       }
+      fits('#chartRanks button');
       check(body.scrollWidth<=body.clientWidth+1,'Rankings wider than screen');
     }
   }
