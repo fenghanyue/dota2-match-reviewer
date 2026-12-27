@@ -436,7 +436,9 @@ async function run() {
     }
     server.close();
     server.closeAllConnections();
-    fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});
+    // Chrome helpers can finish writing the profile after the main process
+    // exits. Async recursive removal retries ENOTEMPTY on Linux too.
+    await fs.promises.rm(dir,{recursive:true,force:true,maxRetries:8,retryDelay:125});
   }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
