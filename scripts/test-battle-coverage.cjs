@@ -165,6 +165,11 @@ assert.equal(sum(map,'施放'),sum(fields,'全部实例'));
 assert.equal(sum(map,'图标候选'),sum(fields,'可显示施放'));
 assert.equal(sum(map,'有时长飞行')+sum(map,'零时长飞行'),sum(fields,'总段'));
 assert.equal(sum(map,'专项符合'),sum(fields,'专项符合'));
+// The 52 earlier entity times are checked against their later combat-log
+// timestamps in test-battle-fixtures.cjs. Flag any new unexplained gap.
+const delayed=map.filter(r=>r.区域!==r.按时可查区域);
+assert.ok(delayed.every(r=>r.比赛==='9168919860'));
+assert.ok(sum(delayed,'区域')-sum(delayed,'按时可查区域')<=52);
 const summons=report('summons');
 assert.equal(sum(summons,'实体时段'),sum(fields,'召唤物'));
 for(const r of summons){

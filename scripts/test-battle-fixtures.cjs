@@ -15,6 +15,7 @@ const multi='drow_ranger_multishot',frostArrow='drow_ranger_frost_arrows',jinada
 const net='hoodwink_bushwhack',phantom='grimstroke_ink_creature';
 const ward='item_ward_dispenser',book='item_demonicon',healer='juggernaut_healing_ward';
 const mine='techies_land_mines',sticky='techies_sticky_bomb',wolf='lycan_summon_wolves';
+const chrono='faceless_void_chronosphere';
 const cases=[
  ['9166999993',1030600,1031300,hole],
  ['9169518298',620350,624750,hole],
@@ -50,7 +51,8 @@ const cases=[
  ['9167647966',28300,29100,wolf],
  ['9167647966',944900,945500,wolf],
  ['9168899849',2497700,2497900,'ember_spirit_fire_remnant'],
- ['9166828402',3079600,3079667,'item_harpoon']
+ ['9166828402',3079600,3079667,'item_harpoon'],
+ ['9168919860',3227399,3232200,chrono]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -103,6 +105,25 @@ function windowOf(d,start,end,key){
   events,frames,battle:{version:1,names,casts,actions,regions,channels:children('channels'),
    moves:children('moves'),flights,links,hits,life,paths:life.map(()=>[]),globals:[],shields:[]}};
 }
+// Follow up the raw entity-onset discrepancies in map.tsv, keeping the
+// original denominator. The entity clock can lead the combat log.
+function checkDelayedAreas(d,{index,run}){
+ const api=run('BattleIndex'),b=d.battle,delays=[];
+ for(const group of ['skill','item','state'])api.select(index.p,group,'all');
+ for(const z of b.regions){
+  const cast=b.casts[z[2]],first=Math.max(z[0],z[14]);
+  if((z[9]&2048)||b.names[cast[1]]==='zuus_thundergods_wrath'||cast[0]<=first)continue;
+  const visible=ms=>index.at(ms/1000,'all').areas.some(r=>
+   !r.impact&&r.cast===z[2]&&r.owner===z[3]&&r.from===z[0]&&r.shape===z[13]);
+  assert.ok(!visible(first)&&!visible(cast[0]-1),'region precedes its log');
+  assert.ok(visible(cast[0])&&!visible(z[1]),'late log or stale region');
+  delays.push(cast[0]-first);
+ }
+ assert.equal(delays.length,52);
+ assert.equal(delays.filter(x=>x===99).length,4);
+ assert.equal(delays.filter(x=>x===100).length,48);
+ console.log('PASS',d.id,delays.length,'areas waiting for the cast timestamp');
+}
 async function extract(dir){
  const snippets=[];
  let prev,d;
@@ -110,7 +131,9 @@ async function extract(dir){
   if(prev!==id){
    d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json')));
    assert.equal(String(d.id),id);
-   load(d);prev=id;
+   const model=load(d);
+   if(id==='9168919860')checkDelayedAreas(d,model);
+   prev=id;
    await new Promise(resolve=>setImmediate(resolve));
   }
   snippets.push(windowOf(d,start,end,k));
@@ -388,6 +411,13 @@ function test(){
    assert.deepEqual([...area(d.duration).point],[9838,10107]);
    assert.equal(area((endMs+1)/1000),undefined);
    assert.notDeepEqual([...area((endMs-1)/1000).point],[9838,10107]);
+  }else if(key===chrono){
+   const [z]=b.regions,[c]=b.casts;
+   const area=ms=>at(ms/1000).areas.find(a=>a.key===key);
+   assert.deepEqual([z[0],z[14],c[0],z[1]],[3227400,3227400,3227500,3232200]);
+   assert.equal(area(c[0]-1),undefined);
+   assert.equal(area(c[0]).radius,500);
+   assert.equal(area(z[1]),undefined);
   }else if(key===shot){
    const [z]=b.regions;
    assert.equal(d.heroNames[b.casts[0][2]],'rubick');
