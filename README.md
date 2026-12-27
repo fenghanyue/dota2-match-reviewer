@@ -4,9 +4,9 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
-**v0.7.0 新增团战回放**　放大地图，慢放查看技能范围、弹道、物品使用和受控状态。旧录像可继续播放，重新解析同一局即可补齐战斗图层。[看 20 秒实录](docs/images/issue31/battle-30m38.mp4) · [查看使用说明](docs/BATTLE_REPLAY.md)
+**v0.7.0 新增全场战斗回放**　从 00:00 到比赛结束，随时拖动时间轴，回看对线、打野、抓人或团战。放大地图，慢放查看技能范围、弹道、物品使用和受控状态。旧录像可继续播放，重新解析同一局即可补齐战斗图层。[看 20 秒实录](docs/images/issue31/battle-30m38.mp4) · [查看使用说明](docs/BATTLE_REPLAY.md)
 
-**本次团战回放测试范围**　Android 14 模拟器已通过安装、导入和离线回放测试。Android 15 及以上预计兼容，待实测。Android 14 以下未做整机测试。
+**本次全场战斗回放测试范围**　Android 14 模拟器已通过安装、导入和离线回放测试。Android 15 及以上预计兼容，待实测。Android 14 以下未做整机测试。
 
 <p align="center">
   <a href="docs/images/roster.jpg"><img src="docs/images/roster.jpg" width="32%" alt="30:47，地图下方同时显示十名英雄的血量、魔法和装备"></a>
