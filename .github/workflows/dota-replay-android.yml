@@ -80,6 +80,9 @@ jobs:
           node --check web/replay.js
           node --check web/battle-view.js
           node scripts/test-battle-fixtures.cjs
+          node scripts/test-battle-targets.cjs
+          node scripts/test-battle-connections.cjs
+          node scripts/test-battle-blocks.cjs
           node scripts/test-battle-coverage.cjs
           node scripts/test-frame-deltas.cjs
           node --check web/library.js

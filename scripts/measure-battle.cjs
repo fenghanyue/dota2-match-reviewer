@@ -114,10 +114,10 @@ function recordAim(d,group){
   s.total++;
   if(c[11]===5){
    s.point++;
-   if(c[16]&1)s.pointLog++;
+   if(c[16]>0&&(c[16]&1))s.pointLog++;
   }else if(c[11]===6){
    s.unit++;
-   if((c[16]&3)===3&&c[7]>0)s[c[3]>=0?'hero':'other']++;
+   if(c[16]>0&&(c[16]&3)===3&&c[7]>0)s[c[3]>=0?'hero':'other']++;
   }
   if(k!==lion)continue;
   const paths=lines.get(i)||[];
