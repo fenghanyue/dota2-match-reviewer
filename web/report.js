@@ -186,8 +186,15 @@ function ranking({mode,value},sample){
   const rows=players.map((_,id)=>({id,v:value(sample,id),xp:sample[1]?.[id]?.[11]}));
   const desc=(a,b)=>(valid(b)?b:-1)-(valid(a)?a:-1);
   rows.sort((a,b)=>desc(a.v,b.v)||(mode===3&&valid(a.v)?desc(a.xp,b.xp):0)||a.id-b.id);
-  const best=rows[0].v;
-  return rows.map(({id,v},i)=>({id,rank:i+1,score:num(v),gap:i&&valid(v)?num(v-best):'—'}));
+  return rows.map(({id,v},i)=>({id,rank:i+1,score:num(v)}));
+}
+
+function rankRow({id,rank,score}){
+  const team=players[id].side;
+  return `<button class="group" id="rank${id}" style="--line:${colorAt(id)}" data-a="track:${id}" aria-pressed="${state.chosen===id}">
+    <span class="place num">${rank}</span><i></i>
+    <span class="rankTeam ${side(team)}" role="img" aria-label="${sides[team]}">${teamIcon(team)}</span>
+    ${person(id,false,true)}<b class="num">${score}</b></button>`;
 }
 
 function chartDetails(model){
@@ -200,10 +207,8 @@ function chartDetails(model){
     ${btn('看这波','goto','play','primary')}</div>`;
   const below=team?`<div class="between teamLead"><small><span class="rad">天辉</span> − <span class="dire">夜魇</span></small>
     <strong id="teamLead" class="${v?side(+(v<0)):'muted'}">${lead(v)}</strong></div>`:
-    `<div class="rankHead"><span>排名 · 英雄</span><span>${mode===2?'净资产':'等级'}</span><span>距第一</span></div>
-    <div id="chartRanks" class="chartSeries">${ranking(model,sample).map(({id,rank,score,gap})=>
-      `<button class="group" id="rank${id}" style="--line:${colorAt(id)}" data-a="track:${id}" aria-pressed="${state.chosen===id}">
-        <span class="place num">${rank}</span><i></i>${person(id)}<b class="num">${score}</b><small>${gap}</small></button>`).join('')}</div>`;
+    `<div class="rankHead"><span>排名 · 英雄</span><span>${mode===2?'净资产':'等级'}</span></div>
+    <div id="chartRanks" class="chartSeries">${ranking(model,sample).map(rankRow).join('')}</div>`;
   return `<div class="panel curvePanel">${heading}<p class="chartnote">${team?'左右滑动查看对应时刻':'左右滑动查看排名，点英雄高亮曲线'}</p>
     ${graph(model,sample)}${below}</div>`;
 }
@@ -228,12 +233,11 @@ function bindChart(model) {
       $('#teamLead').className=v?side(+(v<0)):'muted';
       return;
     }
-    for(const {id,rank,score,gap} of ranking(model,sample)){
+    for(const {id,rank,score} of ranking(model,sample)){
       const row=nodes[id],before=list.children[rank-1];
       if(row!==before)list.insertBefore(row,before);
       row.querySelector('.place').textContent=rank;
       row.querySelector('b').textContent=score;
-      row.querySelector('small').textContent=gap;
     }
   };
   const move = e => {

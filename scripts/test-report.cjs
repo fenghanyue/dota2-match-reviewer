@@ -160,7 +160,6 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   assert.equal(back.node('#chartClock').textContent,'02:00');
   assert.equal(back.node('#rank3 b').textContent,'1,360');
   assert.equal(back.node('#rank8 b').textContent,'1,960');
-  assert.equal(back.node('#rank8 small').textContent,'-120');
   assert.equal(back.node('#rank8 .place').textContent,2);
   assert.equal(back.node('#chartRanks').children[0],back.node('#rank9'));
   back.click('track:3');
@@ -185,13 +184,26 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   assert.match(back.html(),/共 4 条/);
 
   const race=fixture();
+  race.teams=[2,3,2,3,2,3,2,3,2,3];
   race.frames[1][2][3][10]=5000;
   race.frames[1][2][2][6]=9;
   race.frames[1][2][4][6]=9;
   race.frames[1][2][8][6]=null;
   race.frames[1][2][0]=null;
   const ranks=await setup(race,query);
+  function checkRankTeams(){
+    assert.doesNotMatch(ranks.html(),/距第一/);
+    const rows=Array.from(ranks.html().matchAll(/id="rank(\d+)"([\s\S]*?)<\/button>/g));
+    assert.equal(rows.length,race.teams.length);
+    for(const [,id,row] of rows){
+      const team=race.teams[id]-2;
+      assert.ok(row.includes(`aria-label="${team?'夜魇':'天辉'}">${ranks.review.teamIcon(team)}`));
+      assert.ok(row.includes(`class="person ${team?'dire':'rad'}"`));
+      assert.doesNotMatch(row,/<small/);
+    }
+  }
   ranks.click('personal:0');
+  checkRankTeams();
   const color=html=>html.match(/id="rank3" style="--line:([^"]+)"/)[1];
   const tiny=color(ranks.html());
   scrub(ranks,180);
@@ -199,6 +211,7 @@ async function setup(data, search, {sessionStorage=storage(), extra, resume, cli
   assert.equal(ranks.node('#rank0 b').textContent,'—','missing hero never inherits an earlier value');
   assert.equal(ranks.node('#rank0 .place').textContent,10);
   ranks.click('mode:3');
+  checkRankTeams();
   assert.equal(color(ranks.html()),tiny);
   assert.deepEqual(Array.from(ranks.html().matchAll(/id="rank(\d)"/g),m=>+m[1]),[4,2,9,7,6,5,3,1,0,8]);
   scrub(ranks,340);

@@ -156,16 +156,22 @@ async function checkLayout() {
       if(mode<2)continue;
       const list=find('#chartRanks'),svg=find('#trend');
       check(list.children.length===10&&svg.querySelectorAll('.trendLine').length===10,'Incomplete rankings');
+      check(find('.rankHead').children.length===2 && !list.querySelector('small'),'Unexpected gap column');
       const colors=new Map(Array.from(list.children,b=>[b.id,b.style.getPropertyValue('--line')]));
       const lastTime=Number(svg.getAttribute('aria-valuenow'));
       svg.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
       check(Number(svg.getAttribute('aria-valuenow'))<lastTime,'Chart cursor failed to move');
       let previous=Infinity;
       for(const row of list.children){
+        const badge=row.querySelector('.rankTeam .crest');
+        check(badge && badge.getBoundingClientRect().width>0 &&
+          frame.contentWindow.getComputedStyle(badge).color===frame.contentWindow.getComputedStyle(row.querySelector('.person')).color,
+          'Missing or mismatched faction badge '+row.id);
         const v=Number(row.querySelector('b').textContent.replace(/,/g,''));
         check(v<=previous&&colors.get(row.id)===row.style.getPropertyValue('--line'),'Unstable chart order or color');
         previous=v;
       }
+      fits('#chartRanks button');
       check(body.scrollWidth<=body.clientWidth+1,'Rankings wider than screen');
     }
   }
