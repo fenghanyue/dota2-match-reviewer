@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const execFile = require('node:util').promisify(require('node:child_process').execFile);
+const {spawn} = require('node:child_process');
 
 // Run inside Chrome. The frame keeps the exact viewport even if the host
 // browser enforces a minimum window width or reserves space for its toolbar.
@@ -108,6 +108,94 @@ async function checkLayout() {
     find('#all').click();
     roster();
   }
+  // Exercise the production page with no test hooks inside the app.
+  const player=frame.contentWindow;
+  const tap=selector=>{const el=find(selector);check(el,'Missing '+selector);el.click()};
+  player.seek(1848.565);
+  check(find('#battleCanvas')?.width>0&&find('.battleCard')?.textContent.includes('5 人受控'),'Missing battle stream');
+  tap('#mapLayers');
+  tap('[data-layer="states"]');
+  check(!find('.mapState')&&!find('.battleCard'),'quick state toggle');
+  tap('[data-layer="states"]');
+  tap('#quickLayers [data-a="mapOptions"]');
+  check(find('#sheetTitle').textContent==='地图事件','quick settings');
+  check(frame.contentDocument.querySelectorAll('.mapCheck').length===7,'seven public events');
+  tap('.mapTabs [data-group="skill"]');
+  tap('.mapModes [data-mode="ultimate"]');
+  check(find('[data-choice="invoker_quas"]').getAttribute('aria-pressed')==='false','invoke noise');
+  tap('.mapModes [data-mode="default"]');
+  tap('[data-choice="faceless_void_chronosphere"]');
+  check(!find('.battleCard')&&frame.contentDocument.querySelectorAll('.mapState.state0').length===5,'independent freeze');
+  tap('[data-choice="faceless_void_chronosphere"]');
+  tap('.mapTabs [data-group="item"]');
+  const search=find('#findItem');
+  search.value='blink';search.dispatchEvent(new Event('input'));
+  check(!find('[data-choice="item_blink"]').hidden&&find('[data-choice="item_cyclone"]').hidden,'item search');
+  tap('.mapTabs [data-group="state"]');
+  tap('[data-category="control"]');
+  check(!find('.mapState.state0'),'control category');
+  tap('.mapModes [data-mode="default"]');
+  tap('[data-a="close"]');
+  const mapElement=find('.map'),layer=find('.mapLayer');
+  const capture=mapElement.setPointerCapture;
+  // Script-generated IDs are not platform pointers. Production capture is
+  // covered separately by the touch replay in capture-battle.cjs.
+  mapElement.setPointerCapture=()=>{};
+  const send=(type,id,x,y)=>{
+    const r=mapElement.getBoundingClientRect();
+    mapElement.dispatchEvent(new player.PointerEvent(type,{bubbles:true,pointerId:id,
+      pointerType:'touch',clientX:r.left+x*r.width,clientY:r.top+y*r.height}));
+  };
+  send('pointerdown',11,.44,.54);send('pointerdown',12,.56,.54);
+  send('pointermove',11,.19,.54);send('pointermove',12,.81,.54);
+  send('pointerup',11,.19,.54);send('pointerup',12,.81,.54);
+  check(Math.abs(layer.getBoundingClientRect().width/mapElement.getBoundingClientRect().width-.62/.12)<.05,'continuous pinch');
+  const old=layer.style.transform;
+  send('pointerdown',13,.5,.5);send('pointermove',13,.57,.62);send('pointerup',13,.57,.62);
+  const manual=layer.style.transform;
+  check(old!==manual,'drag');
+  mapElement.dispatchEvent(new player.MouseEvent('click',{bubbles:true,detail:1}));
+  check(find('#card').hidden,'drag selected a hero');
+  player.setView('rad');player.seek(1848.7);player.selectHero(2);
+  check(layer.style.transform===manual,'camera lost on view, seek or hero selection');
+  player.selectHero(null);player.setView('all');mapElement.setPointerCapture=capture;
+  tap('#zoomMap');check(layer.style.transform.includes('scale(1)'),'one tap reset');
+  for(const [w,h] of [[320,640],[360,800],[393,852],[412,915]]){
+    frame.width=w;frame.height=h;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const doc=frame.contentDocument;
+    const box=mapElement.getBoundingClientRect(),size=Math.max(21,Math.min(32,box.width*.084));
+    for(const [x,y] of [[0,0],[box.width,0],[0,box.height],[box.width,box.height],[box.width/2,box.height+1],[box.width/2,box.height/2]]){
+      const pins=Array.from({length:10},(_,i)=>({x,y,u:x,v:y,i}));
+      player.spreadPins(pins,box.width,box.height,size);
+      for(const p of pins){
+        check(p.x===x&&p.y===y&&p.u>0&&p.u<box.width&&p.v>0&&p.v<box.height,'bad world anchor '+w);
+        for(const q of pins)if(p!==q)check(Math.hypot(p.u-q.u,p.v-q.v)>=size-.1,'crowded edge '+w);
+      }
+    }
+    player.seek(1848.565);
+    const held=find('.marker');
+    player.seek(1848.575);
+    check(held.isConnected&&find('.marker')===held,'playback replaced pressed marker');
+    for(const time of [1848.565,2476,2478.6,2480.9]){
+      player.seek(time);
+      const map=mapElement.getBoundingClientRect();
+      check(map.width>=150&&map.bottom<=find('#roster').getBoundingClientRect().top+1,'map or roster clipped '+w);
+      check(find('.toolbar').getBoundingClientRect().bottom<=h+1&&doc.body.scrollWidth<=w+1,'controls clipped '+w);
+      for(const pin of doc.querySelectorAll('.marker')){
+        const r=pin.getBoundingClientRect();
+        check(pin.contains(doc.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),'obscured hero at '+w+' '+time);
+      }
+      for(const tag of doc.querySelectorAll('.battleLabel,.battleCard')){
+        const r=tag.getBoundingClientRect();
+        check(r.x>=map.x-1&&r.right<=map.right+1&&r.bottom<=map.bottom+1&&r.y>=map.y-1,'clipped label at '+w);
+      }
+    }
+  }
+  frame.width=360;frame.height=800;
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  player.seek(0);
+
   find('#forward').click();
   find('#back').click();
   await ready('.record .mainlink');
@@ -255,12 +343,12 @@ async function checkLayout() {
   visible('#rangeToggle');
   visible('#play');
   visible('#events');
-  result.textContent = 'First import, library, report ×5 and replay at 360×800. Map '+Math.round(map.width)+'×'+Math.round(map.height)+
+  result.textContent = 'Battle layers, camera, pins at 320/360/393/412px, import, library, report ×5 and replay at 360×800. Map '+Math.round(map.width)+'×'+Math.round(map.height)+
     ', toolbar bottom '+Math.round(visible('.toolbar').bottom)+'px.';
   result.id = 'passed';
 }
 
-function serve(replay) {
+function serve(replay,done) {
   const web = path.resolve(__dirname,'../web');
   const {id,heroNames,teams,kda,scores,winner,duration} = JSON.parse(fs.readFileSync(replay,'utf8'));
   const card = JSON.stringify({id,heroNames,teams,kda,scores,winner,duration}).replace(/</g,'\\u003c');
@@ -280,12 +368,19 @@ function serve(replay) {
   const files = new Map([['/import/'+id+'/replay.json',replay]]);
   for (const file of ['index.html','replay.html','art.css','common.css','report.css','replay.css',
     'library.html','library.css','landscape.webp','library.js',
-    'data.js','common.js','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
+    'data.js','common.js','battle-catalog.js','battle.js','battle-view.js','battle.css','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
   const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',
     jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',png:'image/png',svg:'image/svg+xml'};
   return http.createServer((req,res) => {
     const url = req.url.split('?')[0];
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'");
+    if(url==='/result'&&req.method==='POST'){
+      let body='';
+      req.setEncoding('utf8');
+      req.on('data',chunk=>{if(body.length<4096)body+=chunk;});
+      req.on('end',()=>{res.end();done(body);});
+      return;
+    }
     if (url==='/library.html') {
       res.setHeader('Content-Type','text/html; charset=utf-8');
       return res.end(fs.readFileSync(files.get(url),'utf8').replace('<script src="data.js">',s=>bridge+s));
@@ -295,7 +390,8 @@ function serve(replay) {
       return res.end(`<!doctype html><meta charset="utf-8">
         <iframe width="360" height="800" style="border:0" src="/library.html"></iframe>
         <pre>Starting</pre>
-        <script>(${checkLayout})().catch(e=>document.querySelector('pre').textContent=e.stack)</script>`);
+        <script>(${checkLayout})().catch(e=>document.querySelector('pre').textContent=e.stack)
+          .finally(()=>fetch('/result',{method:'POST',body:(document.querySelector('#passed')?'PASS ':'ERROR ')+document.querySelector('pre').textContent}))</script>`);
     }
     const file = /^\/assets\/(?:[\w-]+\/)*[\w-]+\.(?:json|png|webp|jpe?g|svg)$/.test(url)
       ? path.join(web,url) : files.get(url);
@@ -308,22 +404,36 @@ function serve(replay) {
 async function run() {
   const replay = path.resolve(process.argv[2] || 'data/replay.json');
   fs.accessSync(replay,fs.constants.R_OK);
-  const server = serve(replay);
+  let done;
+  const result=new Promise(resolve=>{done=resolve});
+  const server = serve(replay,done);
+  let browser,timer;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'dota-layout-'));
   try {
     await new Promise((resolve,reject) => {
       server.once('error',reject);
       server.listen(0,'127.0.0.1',resolve);
     });
-    const {stdout} = await execFile(process.env.CHROME_BIN || 'google-chrome', [
+    // Avoid Chrome's virtual-time clock stalling on animated nested
+    // documents after navigating from the report back to a replay.
+    browser=spawn(process.env.CHROME_BIN || 'google-chrome', [
       '--headless','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking',
       '--no-first-run','--hide-scrollbars','--user-data-dir='+dir,'--window-size=800,1000',
-      '--virtual-time-budget=30000','--dump-dom','http://127.0.0.1:'+server.address().port+'/'
-    ],{timeout:90000});
-    const message = stdout.match(/<pre[^>]*>([\s\S]*?)<\/pre>/)?.[1];
-    if (!stdout.includes('<pre id="passed">')) throw Error(message || 'Chrome returned no test result');
+      'http://127.0.0.1:'+server.address().port+'/'
+    ],{stdio:'ignore'});
+    browser.once('error',e=>done('Chrome: '+e.message));
+    browser.once('exit',code=>done('Chrome exited before the layout checks: '+code));
+    timer=setTimeout(()=>done('Mobile layout test timed out'),90000);
+    const message=await result;
+    if(!message.startsWith('PASS '))throw Error(message);
     console.log(message);
   } finally {
+    clearTimeout(timer);
+    if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
+      const exited=new Promise(resolve=>browser.once('exit',resolve));
+      browser.kill();
+      await exited;
+    }
     server.close();
     server.closeAllConnections();
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});

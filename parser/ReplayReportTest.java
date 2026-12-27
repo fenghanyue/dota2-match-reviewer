@@ -1,5 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Arrays;
 import java.util.Map;
@@ -7,7 +8,51 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
-  public static void main(String[] args) {
+  public static void main(String[] args) throws NoSuchMethodException {
+    // Listener ties previously made identical DEMs lose areas on Android.
+    var tick=ReplayExport.class.getMethod("tick",skadistats.clarity.processor.runner.Context.class,boolean.class);
+    var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
+    assert order!=null && order.value()>0;
+
+    // The size is checked separately from the visual scale. A Nova
+    // particle also occurs with a smaller size on other effects.
+    var rules=new BattleRules("dota_v7055");
+    String avalanche="tiny_avalanche",nova="crystal_maiden_crystal_nova";
+    int[] radius={325,340,355,370};
+    float[] scale={234.00002f,244.8f,255.6f,266.40002f};
+    for (int i=0;i<radius.length;i++) {
+      float x=scale[i];
+      String name=avalanche+"_lvl"+(4-i);
+      assert rules.size(avalanche,name,radius[i],x,x,x)==radius[i];
+      assert rules.size(avalanche,name,radius[(i+1)%4],x,x,x)==0;
+      assert rules.size(avalanche,name,radius[i],x,0,0)==0;
+      assert rules.size(avalanche,avalanche+"_other",radius[i],x,x,x)==0;
+    }
+    assert rules.size(nova,"maiden_crystal_nova",425,425,2,1000)==425;
+    assert rules.size(nova,"maiden_crystal_nova",425,250,2,1000)==0;
+    assert rules.size(nova,"maiden_crystal_nova",425,425,1,1000)==0;
+    assert rules.size(nova,"maiden_crystal_nova",425,425,2,999)==0;
+    assert new BattleRules("unknown").size(nova,"maiden_crystal_nova",425,425,2,1000)==0;
+
+    // A late packet can correct the game clock backwards by several ticks.
+    // Keep the earlier positions, permit simultaneous waves and replace the
+    // future tail. The separate life clock uses pairs instead of quadruples.
+    var track = new ArrayList<>(Arrays.asList(90,8,9,5, 100,9,9,5, 100,10,9,5, 133,11,9,5, 166,12,9,5));
+    assert !BattleExport.trimAfter(track,4,166);
+    assert BattleExport.trimAfter(track,4,100);
+    assert track.equals(Arrays.asList(90,8,9,5, 100,9,9,5, 100,10,9,5));
+    var life = new ArrayList<>(Arrays.asList(40,1, 130,0));
+    assert BattleExport.trimAfter(life,2,109) && life.equals(Arrays.asList(40,1));
+    assert BattleExport.trimAfter(life,2,0) && life.isEmpty();
+    assert !BattleExport.trimAfter(life,2,0);
+
+    // The clock listener can run before the combat-log listener.
+    assert BattleExport.closingLog(72,72,20.4,20.4);
+    assert BattleExport.closingLog(72,72,20.37,20.4);
+    assert !BattleExport.closingLog(72,72,20.4001,20.4);
+    assert !BattleExport.closingLog(73,72,20.4,20.4);
+    assert !BattleExport.closingLog(-1,-1,0,0);
+
     var active = new HashMap<String,Integer>();
     for (String name : new String[] {
         "modifier_item_ultimate_scepter", "modifier_item_moon_shard",

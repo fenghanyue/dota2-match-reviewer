@@ -1,0 +1,50 @@
+package io.github.fenghanyue.dotareplay;
+
+import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import java.io.*;
+import java.util.*;
+import skadistats.clarity.Clarity;
+import skadistats.clarity.event.Order;
+import skadistats.clarity.processor.reader.OnTickEnd;
+import skadistats.clarity.processor.runner.*;
+import skadistats.clarity.source.MappedFileSource;
+
+// Use the selected unit at the exact packet of an upgrade discrepancy.
+// This runner does not instantiate the battle exporter. In particular,
+// owning the modifier and selecting an Invoker orb are separate facts.
+public final class UpgradeAudit {
+    private final ReplayExport game;
+    private final Set<Integer> ticks;
+
+    UpgradeAudit(ReplayExport game, Set<Integer> ticks) {
+        this.game = game;
+        this.ticks = ticks;
+    }
+
+    @Order(2) @OnTickEnd public void tick(Context ctx, boolean synthetic) {
+        int t = ctx.getTick();
+        if (synthetic || !ticks.remove(t)) return;
+        for (int i = 0; i < game.heroes.length; i++) {
+            var hero = game.heroes[i];
+            if (hero == null || !"invoker".equals(game.heroNames[i])) continue;
+            int handle = hero.getHandle();
+            System.out.println(String.join("\t", game.id, "" + t, "" + i, "" + handle,
+                "" + game.hasUpgrade(handle, true), "" + n(hero, "m_nScepterUpgradeID")));
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        Set<Integer> ticks = new TreeSet<>();
+        for (int j = 1; j < args.length; j++) ticks.add(Integer.parseInt(args[j]));
+        ReplayExport game;
+        try (var src = new MappedFileSource(args[0])) {
+            var d = Clarity.infoForSource(src).getGameInfo().getDota();
+            game = new ReplayExport(Long.toUnsignedString(d.getMatchId()), d.getGameWinner(),
+                d.getGameMode(), Writer.nullWriter(), (a, b, c) -> {}, 0);
+        }
+        try (var src = new MappedFileSource(args[0])) {
+            new SimpleRunner(src).runWith(game, new UpgradeAudit(game, ticks));
+        }
+        if (game.endTick < 0 || !ticks.isEmpty()) throw new IOException("Incomplete replay or missing ticks " + ticks);
+    }
+}

@@ -35,7 +35,7 @@ parser="$here/../parser"
 bash "$parser/prepare-parser.sh" "${CLARITY_DEPS_DIR:-$stage/deps}" "$stage"
 deps=("$stage/parser-deps"/*.jar)
 classpath=$(IFS=:; printf '%s' "${deps[*]}")
-sources=("$app_src"/*.java "$parser/ReplayExport.java")
+sources=("$app_src"/*.java "$parser/ReplayExport.java" "$parser/FrameDelta.java" "$parser"/Battle*.java)
 while IFS= read -r -d '' src; do sources+=("$src"); done < <(find "$parser/android-shims" -type f -name '*.java' -print0)
 "$sdkjava" -proc:none -encoding UTF-8 --release 17 -classpath "$platform:$classpath" -d "$stage/classes" "${sources[@]}"
 (cd "$stage/classes" && zip -q -r "$stage/classes.jar" .)

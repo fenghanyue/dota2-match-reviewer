@@ -1,0 +1,138 @@
+// Read the masks in the actual exported rows independently of BattleIndex.
+// Compare both teams with observer mode with every filter enabled.
+// REPLAY_BOUNDARY_VISION=1 includes each visibility and effect boundary
+// together with its preceding millisecond, not just a deterministic spread.
+'use strict';
+const assert=require('node:assert/strict');
+function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'){
+ const {index,run,at}=model,{p}=index,b=d.battle;
+ const saved=JSON.stringify(p);
+ const api=run('BattleIndex'),frameIndex=run('Replay.frameIndex');
+ for(const g of ['global','state','skill','item'])api.select(p,g,'all');
+ p.layers.attacks=true;
+ const atMs=t=>Math.floor(t*1000+.000001);
+ const log=run('highlights.filter(e=>["death","tower","aegis","roshan","barracks","buyback"].includes(e[2]))');
+ const times=new Set([0,atMs(d.duration)]);
+ const moments=(list,n)=>{
+  for(let i=0;i<list.length;i+=Math.max(1,Math.ceil(list.length/n))){
+   const start=list[i][0];
+   times.add(start);
+   if(start>0)times.add(start-1);
+   if(start+275<=atMs(d.duration))times.add(start+275);
+  }
+ };
+ moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
+ const eligible=ms=>Number.isSafeInteger(ms)&&ms>=0&&ms<=Math.round(d.duration*1000)+1;
+ const boundary=ms=>{
+  if(!eligible(ms))return;
+  times.add(ms);if(ms>0)times.add(ms-1);
+ };
+ for(const e of log)boundary(atMs(e[1]));
+ const records=run('statuses').map(xs=>{
+  const rows=new Map();
+  for(const x of xs){
+   if(!rows.has(x.kind))rows.set(x.kind,[]);
+   rows.get(x.kind).push({from:atMs(x.from),end:atMs(x.end),mask:x.mask,actor:d.heroNames.indexOf(x.actor)});
+  }
+  return rows;
+ });
+ if(boundaries){
+  let previous=[];
+  for(const [,t,heroes] of d.frames){
+   if(heroes.some((r,j)=>r?.[7]!==previous[j]?.[7]))boundary(atMs(t));
+   previous=heroes;
+  }
+  for(const rows of records)for(const xs of rows.values())for(const s of xs){boundary(s.from);boundary(s.end)}
+  for(const list of b.life)for(let j=0;j<list.length;j+=2)boundary(list[j]);
+  for(const a of b.actions||[]){boundary(a[0]);boundary(a[0]+760)}
+  for(const c of b.casts){boundary(c[0]);boundary(c[19]);boundary(c[0]+(b.names[c[1]].startsWith('item_')?1450:760))}
+  for(const z of b.regions){
+   for(const col of [0,1,10,14,18])boundary(z[col]);
+   for(const col of [11,12])for(let j=0;j<z[col].length;j+=4)boundary(z[col][j]);
+  }
+  for(const list of [b.channels,b.flights,b.moves])for(const r of list){boundary(r[0]);boundary(r[1])}
+  for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
+  for(const row of b.globals)boundary(row[0]);
+  for(const row of b.shields)boundary(row[0]);
+ }
+ let globals=0,pins=0,marks=0,cues=0,hidden=0,redacted=0;
+ const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
+ const known=(slot,t,team)=>slot>=0&&(d.teams[slot]===team||
+   visible(d.frames[frameIndex(d.frames,t/1000)]?.[2]?.[slot]?.[7],team));
+ for(const t of [...times].sort((a,b)=>a-b)){
+  const all=at(t/1000);
+  for(const item of [...all.casts,...all.channels,...all.areas,...all.moves]){
+   const c=b.casts[item.cast];
+   assert.ok(c&&c[0]<=t,d.id+' early observer cue at '+t);
+   if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
+  }
+  for(const a of all.actions)assert.ok(a.at<=t&&t<a.at+760,d.id+' action time');
+  const expected=JSON.stringify(all.globals);
+  for(const e of all.globals){
+   assert.ok(e.at<=t,d.id+' early public cue');
+   assert.equal(all.globals.filter(g=>g.eventId===e.eventId).length,1,d.id+' repeated event');
+  }
+  globals+=all.globals.length;
+  for(const [side,team] of [['rad',2],['dire',3]]){
+   const s=at(t/1000,side);
+   assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
+   assert.equal(s.flights.length,0,'observer trajectory in '+side);
+   for(const a of s.actions){
+    assert.ok(a.at<=t&&d.teams[a.actor]===team&&!('target' in a),d.id+' private action');
+   }
+   for(let j=0;j<d.heroNames.length;j++){
+    if(known(j,t,team))continue;
+    assert.equal(index.hero(j,t,side),null,d.id+' hidden pin at '+t);
+    pins++;
+   }
+   for(const [target,badges] of s.badges){
+    assert.ok(known(target,t,team)&&index.alive(target,t),d.id+' hidden/dead badge '+target+' at '+t);
+    marks+=badges.length;
+    for(const m of badges){
+     if(m.key===null){assert.equal(m.skill,null);redacted++;continue}
+     const options=records[target].get(m.key)||[];
+     assert.ok(options.some(r=>r.from<=t&&t<r.end&&
+        (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
+        (d.teams[r.actor]===team||visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
+      d.id+' hidden status source at '+t+' '+m.key);
+    }
+   }
+   for(const h of s.hits){
+    assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&
+      known(h.target,h.at,team)&&known(h.target,t,team),d.id+' hidden hit at '+t);
+   }
+   for(const c of s.cards)assert.ok(c.count<=s.badges.size,d.id+' inferred group size');
+   for(const z of s.areas){
+    assert.ok(!z.replica,d.id+' clone in team view');
+    if(z.key==='broodmother_sticky_snare'||z.key.startsWith('item_ward_'))
+     assert.equal(d.teams[z.actor],team,d.id+' concealed object at '+t);
+    assert.ok(all.areas.some(a=>a.cast===z.cast&&a.owner===z.owner&&a.from===z.from&&a.radius===z.radius&&
+     a.point[0]===z.point[0]&&a.point[1]===z.point[1]),d.id+' unknown area at '+t);
+   }
+   for(const m of s.moves)assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
+   for(const item of [...s.casts,...s.channels,...s.areas,...s.moves]){
+    const c=b.casts[item.cast];
+    assert.ok(c&&c[0]<=t,d.id+' early cue at '+t);
+    assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
+    if(d.teams[c[2]]!==team)assert.ok(visible(c[4],team),d.id+' unknown cast mask');
+    if(item.aim){
+     const click=c[19]??c[0];
+     assert.ok(click<=t&&known(c[3],click,team)&&known(c[3],t,team),d.id+' target at '+t);
+    }
+    cues++;
+   }
+   for(const c of all.casts)if(!known(c.actor,t,team))hidden++;
+  }
+ }
+ Object.assign(p,JSON.parse(saved));
+ return [d.id,d.mapBuild,times.size,log.length,globals,pins,marks,redacted,cues,hidden];
+}
+module.exports={checkVision};
+if(require.main===module){
+ const fs=require('node:fs'),{load}=require('./test-battle.cjs');
+ for(const path of process.argv.slice(2)){
+  const d=JSON.parse(fs.readFileSync(path));
+  const counts=checkVision(d,load(d),true);
+  console.log('PASS',d.id,counts[2],'visibility and effect boundary samples');
+ }
+}

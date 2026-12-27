@@ -289,6 +289,11 @@ function events(d){
   while(lo<hi){const m=(lo+hi)>>1;if(frames[m][0]<tick)lo=m+1;else hi=m}
   return lo;
  }
+ const publicDeaths=new Map();
+ if(d.battle?.version===1&&Array.isArray(d.battle.globals)){
+  for(const r of d.battle.globals)if(Array.isArray(r)&&(r[1]===0||r[1]===1))
+   publicDeaths.set(r[5]+'-'+r[2],r[1]===1);
+ }
  const hasAegis=r=>Array.isArray(r?.[8])&&r[8].some(x=>x==='aegis'||x==='item_aegis');
  const sides=i=>d.teams?.[i]??(i<5?2:3);
  for(const raw of d.events||[]){
@@ -303,7 +308,9 @@ function events(d){
   if(kind==='death'){
    const j=nextFrame(tick),after=frames[j]?.[2]?.[target];
    const before=frames[j-1]?.[2]?.[target];
-   if(hasAegis(before)&&!hasAegis(after)&&after?.[2]===0){
+   const confirmed=publicDeaths.get(tick+'-'+target);
+   if(confirmed!==undefined)e.aegis=confirmed;
+   else if(hasAegis(before)&&!hasAegis(after)&&after?.[2]===0){
     e.aegis=(d.respawnEvents||[]).some(r=>r[2]===target&&r[1]>=t&&r[1]<=t+5.5&&r[3]===0);
     // Older exports have only the sampled HP and death counters.
     if(!e.aegis&&finite(before[13])){

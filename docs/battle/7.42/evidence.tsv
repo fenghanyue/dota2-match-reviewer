@@ -1,0 +1,213 @@
+比赛	构建	内部名	验证项	示例毫秒	实测	期望	结论
+9165034472	dota_v7053	faceless_void_chronosphere	施放数	867733	9	9	已验证
+9165034472	dota_v7053	faceless_void_chronosphere	效果实体、粒子与半径 500	867733	9	9	已验证
+9165034472	dota_v7053	techies_land_mines	施放数	509700	141	141	已验证
+9165034472	dota_v7053	techies_land_mines	按具体单位名核对炸弹种类和独立句柄	509700	141	141	已验证
+9165034472	dota_v7053	techies_land_mines	逐次对应的施放数	509700	141	141	已验证
+9165034472	dota_v7053	techies_sticky_bomb	施放数	106400	65	65	已验证
+9165034472	dota_v7053	techies_sticky_bomb	按具体单位名核对炸弹种类和独立句柄	106400	65	65	已验证
+9165034472	dota_v7053	techies_sticky_bomb	逐次对应的施放数	106400	65	65	已验证
+9165034472	dota_v7053	item_ward_dispenser	施放数	31167	78	78	已验证
+9165034472	dota_v7053	item_ward_dispenser	同包放置侦察守卫	31167	17	17	已验证
+9165034472	dota_v7053	item_ward_dispenser	同包放置岗哨守卫	31167	29	29	已验证
+9165034472	dota_v7053	item_ward_dispenser	切换只记使用	31167	32	32	已验证
+9165034472	dota_v7053	item_ward_observer	通过控制器核对所属英雄	44200	17	17	已验证
+9165034472	dota_v7053	item_ward_sentry	直接核对所属英雄	14867	21	21	已验证
+9165034472	dota_v7053	juggernaut_healing_ward	施放数	371867	8	8	已验证
+9165034472	dota_v7053	juggernaut_healing_ward	治疗守卫实体	371867	8	8	已验证
+9165034472	dota_v7053	invoker_forge_spirit	施放数	77167	33	33	已验证
+9165034472	dota_v7053	invoker_forge_spirit	熔炉精灵独立实体	77167	68	68	已验证
+9165034472	dota_v7053	zuus_thundergods_wrath	施放数	695233	13	13	已验证
+9165034472	dota_v7053	faceless_void_chronosphere	战斗日志和实体的起止偏差均在 70 毫秒内	867733	26	26	已验证
+9165034472	dota_v7053	item_black_king_bar	战斗日志和实体的起止偏差均在 70 毫秒内	2022000	6	6	已验证
+9165034472	dota_v7053	faceless_void_chronosphere	末次点击与中心距离小于 1	867733	4	4	已验证
+9165034472	dota_v7053	item_blink	末次点击与实际落点相差超过 100	863333	74	74	已验证
+9165034472	dota_v7053	item_tpscroll	独立引导起止	21700	93	93	已验证
+9165034472	dota_v7053	item_meteor_hammer	独立引导起止	748233	8	8	已验证
+9165034472	dota_v7053	windrunner_powershot	独立引导起止	93600	57	57	已验证
+9165034472	dota_v7053	windrunner_powershot	比标准引导短至少一帧	93600	13	13	已验证
+9165034472	dota_v7053	item_meteor_hammer	引导预警与对应落点	748233	8	8	已验证
+9165034472	dota_v7053	invoker_sun_strike	实体和落点粒子	7933	17	17	已验证
+9165034472	dota_v7053	invoker_ice_wall	两端与长度	467333	29	29	已验证
+9165034472	dota_v7053	windrunner_shackleshot	追踪发射与施放配对	50967	35	35	已验证
+9165034472	dota_v7053	sniper_assassinate	追踪发射与施放配对	361867	29	29	已验证
+9165034472	dota_v7053	item_blink	实际位移起终点	863333	108	108	已验证
+9165034472	dota_v7053	item_power_treads	切换后的属性枚举	303067	48	48	已验证
+9165034472	dota_v7053	item_black_king_bar	免疫添加和移除	2022000	6	6	已验证
+9165034472	dota_v7053	zuus_thundergods_wrath	雷击目标去重	1848467	5	5	已验证
+9165034472	dota_v7053	faceless_void_chronosphere	活人受控 5→4→3→0	1845867	4	4	已验证
+9165199984	dota_v7053	shadow_shaman_mass_serpent_ward	施放数	788767	9	9	已验证
+9165199984	dota_v7053	shadow_shaman_mass_serpent_ward	首批蛇棒独立句柄	788767	90	90	已验证
+9165199984	dota_v7053	shadow_shaman_mass_serpent_ward	一次生成十根	788767	9	9	已验证
+9165199984	dota_v7053	hoodwink_bushwhack	施放数	104233	63	63	已验证
+9165199984	dota_v7053	hoodwink_bushwhack	野地奇袭每次发射都有落地	104233	63	63	已验证
+9165199984	dota_v7053	hoodwink_bushwhack	落地半径和发射时的加成	104233	63	63	已验证
+9165539324	dota_v7053	broodmother_sticky_snare	施放数	4688601	3	3	已验证
+9165539324	dota_v7053	broodmother_sticky_snare	两端分别与状态矢量相差小于 1	4688601	6	6	已验证
+9165539324	dota_v7053	broodmother_sticky_snare	主端预警和实测生效时刻	4688601	3	3	已验证
+9165539324	dota_v7053	broodmother_sticky_snare	各受控英雄独立添加和移除	4703467	4	4	已验证
+9165679289	dota_v7053	faceless_void_chronosphere	施放数	549567	8	8	已验证
+9165679289	dota_v7053	faceless_void_chronosphere	效果实体、粒子与半径 500	549567	8	8	已验证
+9165679289	dota_v7053	bounty_hunter_jinada	普攻命中与双方等额金钱变化	511233	18	18	已验证
+9165679289	dota_v7053	bounty_hunter_jinada	飞镖命中与双方等额金钱变化	1045867	12	12	已验证
+9165679765	dota_v7053	abyssal_underlord_firestorm	施放数	98367	95	95	已验证
+9165679765	dota_v7053	abyssal_underlord_firestorm	初始位置	98367	95	95	已验证
+9165679765	dota_v7053	abyssal_underlord_firestorm	跟随本人	98367	0	0	已验证
+9165679765	dota_v7053	abyssal_underlord_firestorm	跟随其他英雄	98367	1	1	已验证
+9165679765	dota_v7053	abyssal_underlord_firestorm	跟随非英雄单位	98367	0	0	已验证
+9165679765	dota_v7053	abyssal_underlord_firestorm	逐波中心和半径	98367	777	777	已验证
+9166159915	dota_v7053	abyssal_underlord_firestorm	施放数	89200	102	102	已验证
+9166159915	dota_v7053	abyssal_underlord_firestorm	初始位置	89200	102	102	已验证
+9166159915	dota_v7053	abyssal_underlord_firestorm	跟随本人	89200	38	38	已验证
+9166159915	dota_v7053	abyssal_underlord_firestorm	跟随其他英雄	89200	1	1	已验证
+9166159915	dota_v7053	abyssal_underlord_firestorm	跟随非英雄单位	89200	0	0	已验证
+9166159915	dota_v7053	abyssal_underlord_firestorm	逐波中心和半径	89200	779	779	已验证
+9166159915	dota_v7053	mirana_arrow	最后一箭在录像结束时仍飞行	2913667	1	1	已验证
+9166159915	dota_v7053	naga_siren_ensnare	施放数	284800	25	25	已验证
+9166159915	dota_v7053	naga_siren_ensnare	本体带技能句柄的网	284800	25	25	已验证
+9166159915	dota_v7053	naga_siren_ensnare	同一目标的幻象弹道保留各自来源	764733	38	38	已验证
+9166189874	dota_v7053	drow_ranger_frost_arrows	玩家指令与自动施法开启对应	1322267	14	14	已验证
+9166189874	dota_v7053	drow_ranger_frost_arrows	玩家指令与自动施法关闭对应	1323400	13	13	已验证
+9166189874	dota_v7053	drow_ranger_multishot	施放数	203033	53	53	已验证
+9166189874	dota_v7053	drow_ranger_multishot	引导状态起止，含同帧关闭	203033	53	53	已验证
+9166189874	dota_v7053	drow_ranger_multishot	下达并同帧关闭，无飞行	203033	1	1	已验证
+9166189874	dota_v7053	drow_ranger_multishot	饰品箭的独立施放数	203033	52	52	已验证
+9166189874	dota_v7053	drow_ranger_multishot	饰品箭方向与速度	203033	693	693	已验证
+9166189874	dota_v7053	drow_ranger_wave_of_silence	施放数	633000	13	13	已验证
+9166189874	dota_v7053	drow_ranger_wave_of_silence	狂风直线速度及长度	633000	13	13	已验证
+9166189909	dota_v7053	hoodwink_bushwhack	施放数	57800	74	74	已验证
+9166189909	dota_v7053	hoodwink_bushwhack	野地奇袭每次发射都有落地	57800	74	74	已验证
+9166189909	dota_v7053	hoodwink_bushwhack	落地半径和发射时的加成	57800	74	74	已验证
+9166189909	dota_v7053	hoodwink_bushwhack	近距离同帧发射并落地	497667	1	1	已验证
+9166189909	dota_v7053	hoodwink_bushwhack	偷取后按发射时的加成计算	2342767	1	1	已验证
+9166189909	dota_v7053	winter_wyvern_splinter_blast	施放数	39967	112	112	已验证
+9166189909	dota_v7053	winter_wyvern_splinter_blast	碎裂冲击首段速度	39967	112	112	已验证
+9166189909	dota_v7053	winter_wyvern_splinter_blast	饰品分裂段与施放配对	39967	268	268	已验证
+9166522313	dota_v7054	earthshaker_slugger	无施法指令的被动击飞线	29733	123	123	已验证
+9166522899	dota_v7054	witch_doctor_paralyzing_cask	施放数	46567	24	24	已验证
+9166522899	dota_v7054	witch_doctor_paralyzing_cask	饰品弹道与施放配对	46567	24	24	已验证
+9166522899	dota_v7054	witch_doctor_paralyzing_cask	饰品实测弹跳段	46567	84	84	已验证
+9166999993	dota_v7055	enigma_black_hole	施放数	832733	6	6	已验证
+9166999993	dota_v7055	enigma_black_hole	半径 420 的区域	832733	6	6	已验证
+9166999993	dota_v7055	enigma_black_hole	实际引导起止	832733	6	6	已验证
+9166999993	dota_v7055	enigma_black_hole	短引导毫秒	1030700	133	133	已验证
+9166999993	dota_v7055	shadow_shaman_mass_serpent_ward	施放数	521467	12	12	已验证
+9166999993	dota_v7055	shadow_shaman_mass_serpent_ward	首批蛇棒独立句柄	521467	120	120	已验证
+9166999993	dota_v7055	shadow_shaman_mass_serpent_ward	一次生成十根	521467	12	12	已验证
+9166999993	dota_v7055	puck_illusory_orb	施放数	31400	110	110	已验证
+9166999993	dota_v7055	puck_illusory_orb	直线射程与施放	31400	110	110	已验证
+9166999993	dota_v7055	tinker_march_of_the_machines	施放数	57733	104	104	已验证
+9166999993	dota_v7055	tinker_march_of_the_machines	按方向及生成边定位行进机械	57733	14873	14873	已验证
+9166999993	dota_v7055	tinker_march_of_the_machines	含重叠行进时的独立施放数	57733	104	104	已验证
+9166999993	dota_v7055	tinker_deploy_turrets	独立炮塔实体	658833	39	39	已验证
+9166999993	dota_v7055	tinker_deploy_turrets	炮塔导弹保留召唤者和炮塔	658833	62	62	已验证
+9167069905	dota_v7055	techies_land_mines	施放数	619333	168	168	已验证
+9167069905	dota_v7055	techies_land_mines	按具体单位名核对炸弹种类和独立句柄	619333	168	168	已验证
+9167069905	dota_v7055	techies_land_mines	逐次对应的施放数	619333	168	168	已验证
+9167069905	dota_v7055	techies_sticky_bomb	施放数	8633	81	81	已验证
+9167069905	dota_v7055	techies_sticky_bomb	按具体单位名核对炸弹种类和独立句柄	8633	81	81	已验证
+9167069905	dota_v7055	techies_sticky_bomb	逐次对应的施放数	8633	81	81	已验证
+9167069905	dota_v7055	item_demonicon	施放数	3128767	5	5	已验证
+9167069905	dota_v7055	item_demonicon	冥灵书生成的三级战士实体	3128767	10	10	已验证
+9167069905	dota_v7055	item_demonicon	每次两个战士	3128767	5	5	已验证
+9167069905	dota_v7055	item_demonicon	冥灵书生成的三级弓箭手实体	3128767	10	10	已验证
+9167069905	dota_v7055	item_demonicon	每次两个弓箭手	3128767	5	5	已验证
+9167099856	dota_v7055	pangolier_swashbuckle	施放数	37567	100	100	已验证
+9167099856	dota_v7055	pangolier_swashbuckle	移动和刺击的施放数	37567	100	100	已验证
+9167099856	dota_v7055	pangolier_swashbuckle	各次刺击粒子，允许中断	37567	400	400	已验证
+9167099856	dota_v7055	pangolier_swashbuckle	天赋前 850	37567	96	96	已验证
+9167099856	dota_v7055	pangolier_swashbuckle	含神杖衍生的 1050 刺击	37567	568	568	已验证
+9167099856	dota_v7055	pangolier_swashbuckle	控制点实测宽度	37567	664	664	已验证
+9167099856	dota_v7055	pangolier_shield_crash	每次强化盾击两轮四向刺击	1574800	33	33	已验证
+9167099869	dota_v7055	item_blink	施放数	1022867	83	83	已验证
+9167099869	dota_v7055	item_blink	有实测起终点	1022867	83	83	已验证
+9167099869	dota_v7055	item_blink	起点同时有前一帧和匹配粒子	1022867	67	67	已验证
+9167099869	dota_v7055	item_blink	起点只取前一帧	1022867	14	14	已验证
+9167099869	dota_v7055	item_blink	分身起点取粒子	1022867	2	2	已验证
+9167099869	dota_v7055	item_blink	米波分身独立位移	1593667	2	2	已验证
+9167099869	dota_v7055	grimstroke_ink_creature	施放数	407600	36	36	已验证
+9167099869	dota_v7055	grimstroke_ink_creature	戾影独立实体	407600	39	39	已验证
+9167099869	dota_v7055	grimstroke_ink_creature	返回时按来源实体、目标和技能对应	407600	20	20	已验证
+9167099869	dota_v7055	grimstroke_ink_creature	独立子技能句柄	407600	2	2	已验证
+9167099957	dota_v7055	kunkka_ghostship	施放数	574733	20	20	已验证
+9167099957	dota_v7055	kunkka_ghostship	神杖子弹道	1328533	900	900	已验证
+9167099957	dota_v7055	kunkka_ghostship	每次神杖施放各有 60 发	574733	15	15	已验证
+9167599923	dota_v7055	abyssal_underlord_firestorm	施放数	33900	80	80	已验证
+9167599923	dota_v7055	abyssal_underlord_firestorm	初始位置	33900	80	80	已验证
+9167599923	dota_v7055	abyssal_underlord_firestorm	跟随本人	33900	4	4	已验证
+9167599923	dota_v7055	abyssal_underlord_firestorm	跟随其他英雄	33900	4	4	已验证
+9167599923	dota_v7055	abyssal_underlord_firestorm	跟随非英雄单位	33900	2	2	已验证
+9167599923	dota_v7055	abyssal_underlord_firestorm	逐波中心和半径	33900	588	588	已验证
+9167599923	dota_v7055	witch_doctor_paralyzing_cask	施放数	84200	27	27	已验证
+9167599923	dota_v7055	witch_doctor_paralyzing_cask	弹跳分段	84200	101	101	已验证
+9167599923	dota_v7055	witch_doctor_paralyzing_cask	含非英雄的命中落点	84200	97	97	已验证
+9167599923	dota_v7055	sven_storm_bolt	追踪弹发射	43667	31	31	已验证
+9167599923	dota_v7055	puck_illusory_orb	施放数	25500	138	138	已验证
+9167599923	dota_v7055	puck_illusory_orb	逐包曲线路径与销毁	25500	138	138	已验证
+9167647966	dota_v7055	lycan_summon_wolves	施放数	28400	50	50	已验证
+9167647966	dota_v7055	lycan_summon_wolves	按等级识别的狼群完整句柄	28400	131	131	已验证
+9167647966	dota_v7055	lycan_summon_wolves	基础每次两只	28400	19	19	已验证
+9167647966	dota_v7055	lycan_summon_wolves	魔晶每次三只	28400	31	31	已验证
+9167647966	dota_v7055	lycan_wolf_bite	施放数	2149967	2	2	已验证
+9167647966	dota_v7055	lycan_wolf_bite	饿狼撕咬，神杖、点击指令和巨魔战将目标句柄	2149967	2	2	已验证
+9168079887	dota_v7055	invoker_ice_wall	范围加成后长度 1260	279167	7	7	已验证
+9168079938	dota_v7055	techies_land_mines	施放数	620600	83	83	已验证
+9168079938	dota_v7055	techies_land_mines	按具体单位名核对炸弹种类和独立句柄	620600	83	83	已验证
+9168079938	dota_v7055	techies_land_mines	逐次对应的施放数	620600	83	83	已验证
+9168079938	dota_v7055	techies_sticky_bomb	施放数	97500	32	32	已验证
+9168079938	dota_v7055	techies_sticky_bomb	按具体单位名核对炸弹种类和独立句柄	97500	32	32	已验证
+9168079938	dota_v7055	techies_sticky_bomb	逐次对应的施放数	97500	32	32	已验证
+9168079938	dota_v7055	shadow_shaman_mass_serpent_ward	施放数	871633	7	7	已验证
+9168079938	dota_v7055	shadow_shaman_mass_serpent_ward	首批蛇棒独立句柄	871633	70	70	已验证
+9168079938	dota_v7055	shadow_shaman_mass_serpent_ward	一次生成十根	871633	7	7	已验证
+9168079938	dota_v7055	techies_land_mines	首批独立实体	620600	83	83	已验证
+9168079938	dota_v7055	techies_sticky_bomb	首批独立实体	97500	32	32	已验证
+9168079939	dota_v7055	shadow_shaman_mass_serpent_ward	施放数	543633	12	12	已验证
+9168079939	dota_v7055	shadow_shaman_mass_serpent_ward	首批蛇棒独立句柄	543633	120	120	已验证
+9168079939	dota_v7055	shadow_shaman_mass_serpent_ward	一次生成十根	543633	12	12	已验证
+9168079939	dota_v7055	necrolyte_death_seeker	直线射出	1168867	28	28	已验证
+9168079939	dota_v7055	necrolyte_death_seeker	终点再次发出的追踪段	1168867	137	137	已验证
+9168299909	dota_v7055	invoker_ice_wall	施放数	335900	31	31	已验证
+9168299909	dota_v7055	invoker_ice_wall	预警和生效粒子配对	1735533	20	20	已验证
+9168299909	dota_v7055	invoker_ice_wall	侧向距离 105，长度 1200	335933	11	11	已验证
+9168299909	dota_v7055	invoker_ice_wall	侧向距离 150，长度 1200	1735533	16	16	已验证
+9168299909	dota_v7055	invoker_ice_wall	侧向距离 190，长度 1240	2549800	4	4	已验证
+9168599919	dota_v7055	pangolier_swashbuckle	施放数	68700	87	87	已验证
+9168599919	dota_v7055	pangolier_swashbuckle	移动和刺击的施放数	68700	87	87	已验证
+9168599919	dota_v7055	pangolier_swashbuckle	各次刺击粒子，允许中断	68700	346	346	已验证
+9168599919	dota_v7055	pangolier_swashbuckle	天赋前 850	68700	84	84	已验证
+9168599919	dota_v7055	pangolier_swashbuckle	含神杖衍生的 1050 刺击	68700	798	798	已验证
+9168599919	dota_v7055	pangolier_swashbuckle	控制点实测宽度	68700	882	882	已验证
+9168599919	dota_v7055	pangolier_shield_crash	每次强化盾击两轮四向刺击	1750333	67	67	已验证
+9169239061	dota_v7056	broodmother_sticky_snare	施放数	3528200	4	4	已验证
+9169239061	dota_v7056	broodmother_sticky_snare	两端分别与状态矢量相差小于 1	3528200	8	8	已验证
+9169239061	dota_v7056	broodmother_sticky_snare	主端预警和实测生效时刻	3528200	4	4	已验证
+9169239061	dota_v7056	broodmother_sticky_snare	各受控英雄独立添加和移除	3615534	4	4	已验证
+9169499873	dota_v7057	invoker_ice_wall	范围加成后长度 1260	587400	31	31	已验证
+9169499873	dota_v7057	item_black_king_bar	分身专属效果，独立父实体与七秒寿命	3865467	6	6	已验证
+9169499873	dota_v7057	clinkz_burning_barrage	施放数	3641867	12	12	已验证
+9169499873	dota_v7057	clinkz_burning_barrage	魔晶炽烈火雨实际箭数	3641867	50	50	已验证
+9169499873	dota_v7057	clinkz_burning_barrage	每次引导各有射出	3641867	12	12	已验证
+9169518298	dota_v7057	enigma_black_hole	施放数	620500	4	4	已验证
+9169518298	dota_v7057	enigma_black_hole	半径 420 的区域	620500	4	4	已验证
+9169518298	dota_v7057	enigma_black_hole	实际引导起止	620500	4	4	已验证
+9169518298	dota_v7057	enigma_black_hole	跨暂停 242 帧的有效毫秒	1169033	4000	4000	已验证
+9169518298	dota_v7057	enigma_black_hole	迟入后受控人数	621000	3	3	已验证
+9169518298	dota_v7057	enigma_black_hole	圈消失前存活受控人数	624499	2	2	已验证
+9169518298	dota_v7057	enigma_black_hole	移除记录数	624533	3	3	已验证
+9169518298	dota_v7057	beastmaster_hawk_dive	实际施法单位为战鹰，主人为兽王	39867	56	56	已验证
+9169518298	dota_v7057	lone_druid_spirit_bear	熊灵自身施放或使用物品	11433	33	33	已验证
+9169518298	dota_v7057	item_harpoon	熊灵使用鱼叉	1567500	5	5	已验证
+9169518298	dota_v7057	lone_druid_spirit_bear	熊灵召唤和重新召唤	11433	9	9	已验证
+9169799958	dota_v7057	sniper_shrapnel	拉比克偷取后实际半径	651133	9	9	已验证
+9169999913	dota_v7057	brewmaster_primal_split	施放数	592667	8	8	已验证
+9169999913	dota_v7057	brewmaster_primal_split	三种元素单位独立存在	592667	24	24	已验证
+9169999913	dota_v7057	brewmaster_earth_hurl_boulder	由大地元素发起	597067	15	15	已验证
+9169999913	dota_v7057	brewmaster_earth_hurl_boulder	弹道匹配大地元素完整句柄	597067	15	15	已验证
+9169999913	dota_v7057	dark_seer_wall_of_replica	施放数	984567	9	9	已验证
+9169999913	dota_v7057	dark_seer_wall_of_replica	两端距离约 1300	984567	2	2	已验证
+9169999913	dota_v7057	dark_seer_wall_of_replica	两端距离约 1340	984567	3	3	已验证
+9169999913	dota_v7057	dark_seer_wall_of_replica	两端距离约 1360	984567	4	4	已验证
+9169999913	dota_v7057	dark_seer_wall_of_replica	结束前仍在场的墙单列截断	2766667	1	1	已验证
+9170099896	dota_v7057	sniper_shrapnel	拉比克偷取后实际半径	1308333	17	17	已验证
+9170099995	dota_v7057	zuus_lightning_hands	普攻和首道弧形闪电同目标、同毫秒	1350867	14	14	已验证

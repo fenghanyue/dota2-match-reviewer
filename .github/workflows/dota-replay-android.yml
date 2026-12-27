@@ -13,7 +13,7 @@ name: Dota Replay Android CI
 permissions: {}
 
 concurrency:
-  group: dota-replay-android-main
+  group: dota-replay-android-${{ github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -21,6 +21,34 @@ env:
   EXPECTED_CERT: 38661b7ad95fb976e8443a25b738055b36e08ac7c42141d2628f0de6a291a28f
 
 jobs:
+  webview:
+    # Manual checks on a test branch use an ephemeral signing key.
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [webview, import]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the Android 14 importer and offline WebView
+        run: |
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -g)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          # The emulator window runs under Xvfb with software OpenGL.
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends libpulse0 libxcb-cursor0 \
+            libxkbcommon-x11-0 libxkbfile1 libnss3 libgl1-mesa-dri libasound2t64
+          bash android/ci/test_webview.sh "${{ matrix.mode }}"
+
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -50,6 +78,10 @@ jobs:
           node --check web/report-player.js
           node --check web/equipment.js
           node --check web/replay.js
+          node --check web/battle-view.js
+          node scripts/test-battle-fixtures.cjs
+          node scripts/test-battle-coverage.cjs
+          node scripts/test-frame-deltas.cjs
           node --check web/library.js
           node scripts/test-replay-library-route.cjs
           node scripts/test-art.cjs
@@ -90,6 +122,7 @@ jobs:
           node scripts/test-equipment.cjs data/replay.json
           node scripts/test-gear-row.cjs data/replay.json
           node scripts/test-replay-controls.cjs data/replay.json
+          node scripts/test-battle.cjs data/replay.json
           node scripts/test-mobile-layout.cjs data/replay.json
 
       - name: Build, sign and verify APK

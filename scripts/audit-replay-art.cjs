@@ -15,7 +15,7 @@ function run(replay){
  const live=vm.runInContext('Replay',c);
  return new Promise((res,reject)=>setImmediate(()=>{
   try{
-   vm.runInContext(web('replay.js')+'\ndata=replay;frames=data.frames;events=data.events;packState();',c);
+   vm.runInContext(web('replay.js')+'\ndata=Replay.expandFrames(replay);frames=data.frames;events=data.events;packState();',c);
    const rows=replay.frames.flatMap(f=>f[2].flatMap(h=>live.cooldownSlots(h?.[9])??[]));
    const raw=new Set(replay.frames.flatMap(f=>f[2].flatMap(h=>(h?.[9]??[]).map(row=>row[0]))));
    const bar=new Set(rows.map(r=>r[0]));

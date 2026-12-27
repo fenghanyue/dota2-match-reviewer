@@ -41,8 +41,8 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=5;
-    private static final int INDEX_VERSION=2;
+    private static final int NATIVE_REVISION=6;
+    private static final int INDEX_VERSION=4;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");
         this.legacy=new File(files,"imported-replay.json");
@@ -392,9 +392,12 @@ final class ReplayLibrary {
                     case "mapBuild":
                         if(j.peek()==JsonToken.STRING){
                             String build=j.nextString();
-                            if(build.equals("dota_v7053")||build.equals("dota_v7054"))entry.capabilities.add("map:"+build);
+                            if(build.matches("dota_v705[3-7]"))entry.capabilities.add("map:"+build);
                         }else j.skipValue();
                         break;
+                    case "battle":
+                        // validate() has checked the complete v1 stream before publication.
+                        j.skipValue();entry.capabilities.add("battle:1");break;
                     case "frames": frameCapabilities(j,entry.capabilities);break;
                     default:
                         if(j.peek()==JsonToken.BEGIN_ARRAY && (key.endsWith("Events")||key.equals("wards")||key.equals("fountains")
@@ -559,7 +562,7 @@ final class ReplayLibrary {
 
     // Disk imports are data, not arbitrary WebView content. The exported format
     // uses numeric fields and short machine identifiers, except separately checked team tags and player names.
-    private static void inspectValue(JsonReader j, int depth) throws IOException {
+    static void inspectValue(JsonReader j, int depth) throws IOException {
         if (depth > 16) throw new IOException("unexpected nesting");
         switch (j.peek()) {
             case BEGIN_ARRAY:
@@ -589,6 +592,8 @@ final class ReplayLibrary {
 
     static void validate(File file) throws IOException {
         Set<String> required = new HashSet<>();
+        ReplayEncoding encoding=new ReplayEncoding();
+        int players=0;
         try (JsonReader j = new JsonReader(new BufferedReader(new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8)))) {
             j.setLenient(false);
             j.beginObject();
@@ -616,6 +621,7 @@ final class ReplayLibrary {
                         }
                         j.endArray();
                         if (n < 1) throw new IOException("missing hero");
+                        players=n;
                         break;
                     case "steamIds": accounts(j);break;
                     case "playerNames": playerNames(j,null);break;
@@ -625,15 +631,11 @@ final class ReplayLibrary {
                     case "teamTags": tags(j);break;
                     case "leagueId": league(j);break;
                     case "kda": if(j.peek()==JsonToken.NULL)j.nextNull();else stats(j,false);break;
-                    case "frames":
-                        j.beginArray();
-                        if (!j.hasNext()) throw new IOException("no replay frames");
-                        while (j.hasNext()) {
-                            if (j.peek() != JsonToken.BEGIN_ARRAY) throw new IOException("invalid frame");
-                            inspectValue(j,1);
-                        }
-                        j.endArray();
+                    case "frameDeltas":
+                        if(ReplayEncoding.number(j,key)!=1)throw new IOException("unsupported frame encoding");
                         break;
+                    case "battle": encoding.battle(j);break;
+                    case "frames": encoding.frames(j);break;
                     case "purchases":
                     case "extraDamage":
                     case "permanentBuffs":
@@ -653,10 +655,13 @@ final class ReplayLibrary {
                 }
             }
             j.endObject();
+            encoding.check(required.contains("frameDeltas"),players);
             if (j.peek() != JsonToken.END_DOCUMENT || !required.contains("id")
                 || !required.contains("schema") || !required.contains("duration") || !required.contains("heroNames")
                 || !required.contains("teams") || !required.contains("frames")
                 || !required.contains("events") || !required.contains("scores") || !required.contains("summary")) throw new IOException("invalid replay schema");
+        }catch(IllegalStateException|NumberFormatException err){
+            throw new IOException("invalid replay encoding",err);
         }
     }
 

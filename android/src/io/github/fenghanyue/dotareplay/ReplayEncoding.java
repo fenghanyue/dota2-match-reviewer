@@ -1,0 +1,222 @@
+package io.github.fenghanyue.dotareplay;
+
+import android.util.JsonReader;
+import android.util.JsonToken;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Validate optional replay encodings before the atomic library rename.
+ * Keep only row lengths and counters. Android 8 can import these JSON files
+ * without loading Clarity, allocating expanded frames, or running JavaScript. */
+final class ReplayEncoding {
+    private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
+    private int names, casts, maxName=-1, maxCast=-1, maxInnateOwner=-1;
+    private boolean hasDeltas, fullShape=true;
+
+    private static IOException invalid(String field) {
+        return new IOException("Invalid replay data in "+field);
+    }
+    static int number(JsonReader j, String field) throws IOException {
+        if(j.peek()!=JsonToken.NUMBER)throw invalid(field);
+        return j.nextInt();
+    }
+    private static double decimal(JsonReader j,String field)throws IOException{
+        if(j.peek()!=JsonToken.NUMBER)throw invalid(field);
+        double value=j.nextDouble();
+        if(!Double.isFinite(value))throw invalid(field);
+        return value;
+    }
+    void check(boolean encoded,int players)throws IOException{
+        if(hasDeltas&&!encoded||encoded&&(!fullShape||heroCount!=players))throw invalid("frameDeltas");
+        if(pathCount>=0&&(lifeCount!=players||pathCount!=players||maxName>=names||maxCast>=casts||maxInnateOwner>=players))
+            throw invalid("battle references");
+    }
+    private void frameRows(JsonReader j,int[] previous,boolean heroes)throws IOException{
+        j.beginArray();
+        int i=0;
+        while(j.hasNext()){
+            if(i>=previous.length)throw invalid("frame rows");
+            int old=previous[i];
+            if(j.peek()==JsonToken.NUMBER){
+                if(number(j,"frame repeat")!=0||old<=0)throw invalid("frame repeat");
+                hasDeltas=true;
+            }else if(j.peek()==JsonToken.NULL){
+                j.nextNull();previous[i]=0;
+            }else{
+                j.beginArray();
+                int n=0,mask=0;
+                while(j.hasNext()){
+                    if(++n>30)throw invalid("frame width");
+                    if(n==1&&j.peek()==JsonToken.NUMBER){
+                        double value=decimal(j,"frame start");
+                        if(value<0){
+                            if(old<=0||value!=(int)value||-value>=(1<<old))throw invalid("frame mask");
+                            mask=-(int)value;
+                        }
+                    }else ReplayLibrary.inspectValue(j,4);
+                }
+                j.endArray();
+                if(mask>0){
+                    if(n!=Integer.bitCount(mask)+1)throw invalid("frame changes");
+                    hasDeltas=true;
+                }else previous[i]=n;
+                if((cells+=previous[i])>18000000)throw invalid("frame size");
+            }
+            i++;
+        }
+        j.endArray();
+        Arrays.fill(previous,i,previous.length,0);
+        if(heroes){
+            if(heroCount<0)heroCount=i;
+            if(heroCount!=i)fullShape=false;
+        }
+    }
+    void frames(JsonReader j)throws IOException{
+        int[] heroes=new int[32], towers=new int[128];
+        int count=0;
+        j.beginArray();
+        while(j.hasNext()){
+            if(++count>100000||j.peek()!=JsonToken.BEGIN_ARRAY)throw invalid("frames");
+            j.beginArray();
+            int column=0;
+            while(j.hasNext()){
+                if(column==2||column==3){
+                    if(j.peek()==JsonToken.BEGIN_ARRAY)frameRows(j,column==2?heroes:towers,column==2);
+                    else{fullShape=false;ReplayLibrary.inspectValue(j,2);}
+                }else ReplayLibrary.inspectValue(j,2);
+                column++;
+            }
+            if(column!=4)fullShape=false;
+            j.endArray();
+        }
+        j.endArray();
+        if(count==0)throw invalid("empty frames");
+    }
+
+    private void track(JsonReader j,int stride,String field)throws IOException{
+        int i=0;
+        long t=0,x=0,y=0;
+        j.beginArray();
+        while(j.hasNext()){
+            int value=number(j,field);
+            int column=i++%stride;
+            if(column==0){
+                if(++points>2600000)throw invalid("battle track size");
+                if(stride==3)t+=value<0?-1L-value:value;
+                else{
+                    if(value<t)throw invalid(field);
+                    t=value;
+                }
+                if(t>86500000)throw invalid(field);
+            }else if(stride==2){
+                if(value!=0&&value!=1)throw invalid(field);
+            }else if(column==1||column==2){
+                if(column==1)x=stride==3?x+value:value;
+                else y=stride==3?y+value:value;
+                if(x<0||y<0||x>32768||y>32768)throw invalid(field);
+            }
+        }
+        if(i%stride!=0)throw invalid(field);
+        j.endArray();
+    }
+    private void rows(JsonReader j,String field,int min,int max)throws IOException{
+        j.beginArray();
+        int n=0;
+        boolean flight=field.equals("flights"), hit=field.equals("hits"), innate=field.equals("innates");
+        boolean child=field.equals("regions")||field.equals("moves")||field.equals("channels");
+        while(j.hasNext()){
+            if(++facts>350000||j.peek()!=JsonToken.BEGIN_ARRAY)throw invalid(field);
+            j.beginArray();
+            int col=0,kind=-1,name=-1,start=-1;
+            while(j.hasNext()){
+                if(col>=max)throw invalid(field);
+                if(field.equals("regions")&&(col==11||col==12))track(j,4,field);
+                else if(field.equals("flights")&&col==13&&kind!=2)track(j,3,field);
+                else{
+                    double value=decimal(j,field);
+                    if((col==0||col==1&&(child||flight))&&(value<0||value>86500000||value!=(int)value))
+                        throw invalid(field);
+                    if(innate){
+                        if(value!=(int)value || col==1&&(value<=start||value>86500000)
+                                || col>=2&&col<=7&&value<0
+                                || (col==3||col==4)&&(value==0||value>=16777215))throw invalid(field);
+                        if(col==0)start=(int)value;
+                        if(col==2)maxInnateOwner=Math.max(maxInnateOwner,(int)value);
+                        if(col==5||col==6)maxName=Math.max(maxName,(int)value);
+                    }
+                    if(field.equals("actions")&&(value!=(int)value || col==2&&(value<0||value>=10)
+                            || col==5&&(value<0||value>3) || col==6&&(value< -1||value>=10)))
+                        throw invalid(field);
+                    if(flight&&col==5){
+                        kind=(int)value;
+                        if(kind!=value||kind!=0&&name<0)throw invalid(field);
+                    }
+                    if(col==2&&child||flight&&col==6||hit&&col==13){
+                        if(value!=(int)value||value<(child?0:-1))throw invalid(field);
+                        maxCast=Math.max(maxCast,(int)value);
+                    }
+                    if(col==1&&(field.equals("casts")||field.equals("actions")||hit)||col==2&&(flight||field.equals("links"))||
+                            col==25&&field.equals("regions")){
+                        if(value!=(int)value||value<(flight?-1:0))throw invalid(field);
+                        name=(int)value;
+                        maxName=Math.max(maxName,name);
+                    }
+                }
+                col++;
+            }
+            j.endArray();
+            if(col<min||field.equals("flights")&&(kind<0||kind>2||kind==2&&col<18))throw invalid(field);
+            n++;
+        }
+        j.endArray();
+        if(field.equals("casts"))casts=n;
+    }
+    void battle(JsonReader j)throws IOException{
+        Set<String> seen=new HashSet<>();
+        j.beginObject();
+        while(j.hasNext()){
+            String field=j.nextName();
+            if(!seen.add(field))throw invalid("duplicate battle field");
+            switch(field){
+                case "version":
+                    if(number(j,field)!=1)throw invalid("battle version");
+                    break;
+                case "names":
+                    j.beginArray();
+                    while(j.hasNext()){
+                        if(++names>16384||j.peek()!=JsonToken.STRING||!j.nextString().matches("[a-z0-9_]{1,96}"))
+                            throw invalid(field);
+                    }
+                    j.endArray();
+                    break;
+                case "paths": case "life":
+                    int count=0;
+                    j.beginArray();
+                    while(j.hasNext()){
+                        if(++count>32)throw invalid(field);
+                        track(j,field.equals("life")?2:3,field);
+                    }
+                    j.endArray();
+                    if(field.equals("life"))lifeCount=count;else pathCount=count;
+                    break;
+                case "casts": rows(j,field,16,25);break;
+                case "actions": case "innates": rows(j,field,9,9);break;
+                case "regions": rows(j,field,16,26);break;
+                case "flights": rows(j,field,17,22);break;
+                case "channels": rows(j,field,7,12);break;
+                case "moves": rows(j,field,9,12);break;
+                case "links": rows(j,field,9,14);break;
+                case "hits": rows(j,field,8,14);break;
+                case "globals": rows(j,field,6,8);break;
+                case "shields": rows(j,field,8,8);break;
+                case "diagnostics": ReplayLibrary.inspectValue(j,2);break;
+                default: throw invalid("battle."+field);
+            }
+        }
+        j.endObject();
+        if(!seen.containsAll(Arrays.asList("version","names","paths","life","casts","regions","flights",
+                "channels","moves","links","hits","globals")))throw invalid("incomplete battle");
+    }
+}

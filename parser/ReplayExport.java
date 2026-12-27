@@ -6,6 +6,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 import skadistats.clarity.Clarity;
 import skadistats.clarity.event.Insert;
+import skadistats.clarity.event.Order;
 import skadistats.clarity.io.Util;
 import skadistats.clarity.model.*;
 import skadistats.clarity.processor.entities.*;
@@ -49,6 +50,8 @@ public class ReplayExport {
  private final int[] attributeLevels=new int[10];
  int previousRadScore=-1,previousDireScore=-1;
  final Set<String> itemKeys=new TreeSet<>(), skillKeys=new TreeSet<>();
+ FrameDelta frameDelta;
+ BattleExport battle;
  final Writer framesOut;
  final Progress progress;
  final long parseBytes;
@@ -84,6 +87,7 @@ public class ReplayExport {
   for(String prop:new String[]{"m_pEntity.m_nameStringTableIndex","m_pEntity.m_nameStringableIndex","m_iUnitNameStringTableIndex"}){
    Number ix=n(e,prop); if(ix!=null&&names!=null&&names.hasIndex(ix.intValue())){
     String value=names.getNameByIndex(ix.intValue());if(value==null)continue;
+    if(type.equals("raw")&&value.startsWith("npc_"))return keyCombat(value);
     if(type.equals("hero")&&value.startsWith("npc_dota_hero_"))return safe(value.substring(14));
     if(type.equals("item")&&value.startsWith("item_"))return safe(value.substring(5));
     if(type.equals("ability")&&!value.startsWith("npc_")&&!value.startsWith("item_")&&value.contains("_"))return safe(value);
@@ -96,6 +100,10 @@ public class ReplayExport {
     return key.equals("dragonknight")?"dragon_knight":key.equals("legioncommander")?"legion_commander":key;
   }
   return null;
+ }
+ String unitName(Entity e){return entityKey(e,"raw");}
+ boolean hasUpgrade(int handle,boolean scepter){
+  return (scepter?scepterOwners:shardOwners).containsValue(handle);
  }
  @OnEntityCreated(classPattern=".*") public void created(Entity e){
   String s=name(e);
@@ -222,6 +230,7 @@ public class ReplayExport {
  private final Set<Integer> unreadableMods=new HashSet<>();
  private boolean upgradesAvailable;
  @OnStringTableClear public void clearUpgrades(){
+  if(battle!=null)battle.reset();
   scepterOwners.clear();shardOwners.clear();unreadableMods.clear();upgradesAvailable=false;
  }
  @OnStringTableEntry("ActiveModifiers")
@@ -229,16 +238,23 @@ public class ReplayExport {
   scepterOwners.remove(index);
   shardOwners.remove(index);
   unreadableMods.remove(index);
-  if(raw==null||raw.isEmpty())return;
+  if(raw==null||raw.isEmpty()){
+   if(battle!=null)battle.modifier(index,null,null);
+   return;
+  }
   CDOTAModifierBuffTableEntry entry;
   try{entry=CDOTAModifierBuffTableEntry.parseFrom(raw);}
   catch(IOException broken){unreadableMods.add(index);return;}
-  if(entry.getEntryType()!=DOTA_MODIFIER_ENTRY_TYPE.DOTA_MODIFIER_ENTRY_TYPE_ACTIVE)return;
+  if(entry.getEntryType()!=DOTA_MODIFIER_ENTRY_TYPE.DOTA_MODIFIER_ENTRY_TYPE_ACTIVE){
+   if(battle!=null)battle.modifier(index,null,null);
+   return;
+  }
   StringTable names=tables.forName("ModifierNames");
   int id=entry.getModifierClass();
   if(names==null||id<0||!names.hasIndex(id))return;
   String key=names.getNameByIndex(id);
   if(key==null)return;
+  if(battle!=null)battle.modifier(index,key,entry);
   upgradesAvailable=true;
   switch(key){
    case "modifier_item_ultimate_scepter", "modifier_item_ultimate_scepter_consumed",
@@ -354,6 +370,7 @@ public class ReplayExport {
   changedAbilities.clear();
  }
  private void recordSkill(int tick,int slot,String key,int level)throws IOException{
+  if(battle!=null)battle.talent(slot,key);
   if(skillUpgrades.size()>=4096)throw new SizeLimit();
   skillUpgrades.add(a(tick,startTick<0?null:Math.round(estimatedClock*1000)/1000d,slot,key,level));
  }
@@ -488,6 +505,10 @@ public class ReplayExport {
   objectives.add(event);
  }
  @UsesStringTable("ModifierNames")
+ // Clarity 5.1 flushes combat entries at OnTickEnd order 0. Tied
+ // listeners can run in opposite orders on ART and the desktop JVM.
+ // Bind casts, modifiers and newly created effects in the same packet.
+ @Order(1)
  @OnTickEnd public void tick(Context ctx,boolean synthetic)throws IOException{
   int t=ctx.getTick();
   if(t>500000)throw new SizeLimit();
@@ -503,6 +524,7 @@ public class ReplayExport {
   previousTick=t;
   estimatedClock=Math.max(0,(t-startTick-pausedTicks)*tickMs/1000);
   if(gt1!=null&&gt1.doubleValue()>startTime){endTick=t;endTime=gt1.doubleValue();active=false;estimatedClock=endTime-startTime;}
+  int pickup=aegisSlot;
   if(aegisSlot>=0){
    objective(a(t,Math.round(estimatedClock*1000)/1000d,"aegis",aegisSlot,"pickup"));
    aegisSlot=-1;
@@ -530,6 +552,7 @@ public class ReplayExport {
    }
    if(m!=previousMask[i])update=true;previousMask[i]=m;
   }
+  if(battle!=null)battle.tick(t,pickup);
   if(!active)readPermanentBuffs();
   if(scorePlayers==10 && (radScore!=previousRadScore || direScore!=previousDireScore)){
    scoreEvents.add(a(t,Math.round(estimatedClock*1000)/1000d,radScore,direScore));
@@ -562,14 +585,17 @@ public class ReplayExport {
    ts.add(a(e.getIndex(),coord(e,"X"),coord(e,"Y"),n(e,"m_iTeamNum"),hp,n(e,"m_iMaxHealth"),visibility(e)));
   }
   if(frameCount++>0)framesOut.write(',');
-  json(a(t,Math.round(estimatedClock*1000)/1000d,rows,ts),framesOut);
+  double clock=Math.round(estimatedClock*1000)/1000d;
+  json(frameDelta==null?a(t,clock,rows,ts):frameDelta.frame(t,clock,rows,ts),framesOut);
  }
  // In Source 2 this field is an index into CombatLogNames, not a numeric
  // catalog ability ID. It identifies the ability on this exact application.
  private String modifierAbility(CombatLogEntry entry){
   if(!entry.hasModifierAbility())return null;
+  return combatAbility(entry.getModifierAbility());
+ }
+ private String combatAbility(int id){
   var names=tables.forName("CombatLogNames");
-  int id=entry.getModifierAbility();
   if(names==null||id<0||!names.hasIndex(id))return null;
   String value=safe(names.getNameByIndex(id));
   if(value==null||!value.contains("_")||value.startsWith("modifier_")||value.startsWith("npc_"))return null;
@@ -581,6 +607,7 @@ public class ReplayExport {
   String type=e.getType().name().replace("DOTA_COMBATLOG_","").toLowerCase(Locale.ROOT);
   String attacking=keyCombat(e.hasAttackerName()?e.getAttackerName():null),target=keyCombat(e.hasTargetName()?e.getTargetName():null), effect=safe(e.hasInflictorName()?e.getInflictorName():null);
   boolean ht=e.isTargetHero()&&!e.isTargetIllusion(),ha=e.isAttackerHero()&&!e.isAttackerIllusion();
+  if(battle!=null)battle.combat(ctx.getTick(),e,type,attacking,target,effect,ha,ht);
   if(type.equals("death")&&target!=null){
    boolean roshan=target.equals("npc_dota_roshan");
    if(roshan||BARRACKS.matcher(target).matches()){
@@ -627,6 +654,14 @@ public class ReplayExport {
   if(type.equals("damage")){
    row=Arrays.copyOf(row,13);
    row[12]=category;
+  }else if(mod && battle!=null){
+   int flags=(e.isModifierPurged()?1:0)|(e.isRootModifier()?2:0)|(e.isSilenceModifier()?4:0)
+       |(e.isAuraModifier()?8:0)|(e.isMotionControllerModifier()?16:0);
+   if(flags!=0){
+    row=Arrays.copyOf(row,flags%2==0?13:14);
+    row[12]=flags;
+    if((flags&1)!=0 && e.hasModifierPurgeAbility())row[13]=combatAbility(e.getModifierPurgeAbility());
+   }
   }
   events.add(row);
  }
@@ -741,6 +776,8 @@ public class ReplayExport {
   prepareReport();
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("respawnEvents",respawnEvents);res.put("summary",summary);
+  if(battle!=null)res.put("battle",battle.finish(output));
+  if(frameDelta!=null)res.put("frameDeltas",1);
   matchPlayers(info);
   res.put("steamIds",steamIds);res.put("kda",kda());
   res.put("playerNames",playerNames);res.put("permanentBuffs",permanentBuffs);res.put("objectives",objectives);
@@ -788,7 +825,8 @@ public class ReplayExport {
  static void export(SourceFactory source,File output,long outputLimit,Progress progress)throws IOException {
   final String mapBuild;
   try(Source header=source.open()){mapBuild=readMapBuild(header);}
-  final var info=readInfo(source).getGameInfo().getDota();
+  final var fileInfo=readInfo(source);
+  final var info=fileInfo.getGameInfo().getDota();
   if(!info.hasMatchId()||info.getMatchId()==0)throw new IOException("Replay has no Dota match ID");
   File frameFile=File.createTempFile("dota-frames-", ".tmp", output.getAbsoluteFile().getParentFile());
   try{
@@ -796,7 +834,14 @@ public class ReplayExport {
    try(Writer frameOut=new BufferedWriter(new OutputStreamWriter(new BoundedOutputStream(new FileOutputStream(frameFile),outputLimit),StandardCharsets.UTF_8),64*1024);
        Source replay=source.open()){
     parser=new ReplayExport(Long.toUnsignedString(info.getMatchId()),info.getGameWinner(),info.getGameMode(),frameOut,progress,0);
-    new SimpleRunner(replay).runWith(parser);
+    // On-device imports use the compact transport even for short matches.
+    // Keep the desktop fixture readable by existing analysis tools.
+    if(outputLimit!=Long.MAX_VALUE||fileInfo.getPlaybackTime()>54*60||Boolean.getBoolean("replay.compact"))
+     parser.frameDelta=new FrameDelta();
+    if(hasSupportedMap(mapBuild)){
+     parser.battle=new BattleExport(parser,mapBuild);
+     new SimpleRunner(replay).runWith(parser,parser.battle);
+    }else new SimpleRunner(replay).runWith(parser);
    }
    progress.update("write",0,frameFile.length());
    parser.finish(output,frameFile,outputLimit,mapBuild,info);
@@ -812,7 +857,7 @@ public class ReplayExport {
   return match.matches()?match.group(1):null;
  }
  static boolean hasSupportedMap(String build){
-  return "dota_v7053".equals(build)||"dota_v7054".equals(build);
+  return build!=null&&build.matches("dota_v705[3-7]");
  }
  private static skadistats.clarity.wire.shared.demo.proto.Demo.CDemoFileInfo readInfo(SourceFactory source)throws IOException{
   try(Source s=source.open()){return Clarity.infoForSource(s);}

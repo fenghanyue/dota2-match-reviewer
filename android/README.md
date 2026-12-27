@@ -17,7 +17,7 @@ This produces an aligned unsigned APK unless `REPLAY_KEYSTORE` and `REPLAY_STORE
 
 ## First launch and local imports
 
-On first launch or after deleting the last match, the library displays **添加你的第一场录像**. Android 14 and later prioritize **通过比赛 ID 下载** and also offer **导入原始录像** for a local DEM, bzip2 or Zstandard file. The phone detects compression from the file header. Both the source file and the expanded DEM must fit within 512 MiB. The tested Source 2 map builds are `dota_v7053` and `dota_v7054`.
+On first launch or after deleting the last match, the library displays **添加你的第一场录像**. Android 14 and later prioritize **通过比赛 ID 下载** and also offer **导入原始录像** for a local DEM, bzip2 or Zstandard file. The phone detects compression from the file header. Both the source file and the expanded DEM must fit within 512 MiB. The tested Source 2 map builds are `dota_v7053` through `dota_v7057`.
 
 All supported devices can select **导入复盘数据** to import the project's parsed JSON. This is the primary option on Android 8–13, where raw recordings can be downloaded and saved for [desktop parsing](../parser/README.md). The size limit for both imported JSON and the output of the on-device parser is 64 MiB.
 

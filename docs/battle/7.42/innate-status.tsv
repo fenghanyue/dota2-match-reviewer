@@ -1,0 +1,1182 @@
+比赛	分组	内部名	所属英雄	槽位	状态名	序号数	计数时段	首次毫秒	正计数时段	最大计数	同一状态计数变化	首次变化毫秒	起止检查	存活检查	敌方隐藏检查
+9165034472	prototype	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9165034472	prototype	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind	158	158	0	0	0	0		631	313	631
+9165034472	prototype	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_counter	124	188	0	188	3	64	133400	751	373	751
+9165034472	prototype	techies_mutually_assured_destruction	techies	3	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9165034472	prototype	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9165034472	prototype	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_aura_marker	43	43	0	0	0	0		171	73	171
+9165034472	prototype	sniper_keen_scope	sniper	7	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9165034472	prototype	shadow_demon_menace	shadow_demon	8	modifier_shadow_demon_menace	1	1	0	0	0	0		3	2	3
+9165034472	prototype	zuus_static_field	zuus	9	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9165034472	prototype	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_buff	62	117	4467	115	3	55	133667	468	228	468
+9165034472	prototype	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_stack	90	90	4467	0	0	0		360	175	360
+9165149911	targeted	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9165149911	targeted	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_marksmanship_aura_bonus	33	35	0	0	0	0		139	60	139
+9165149911	targeted	nevermore_necromastery	nevermore	2	modifier_nevermore_necromastery	1	140	0	139	35	139	38467	559	261	559
+9165149911	targeted	bex_madness	bex	4	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9165149911	targeted	axe_one_man_army	axe	6	modifier_axe_one_man_army	68	68	0	0	0	0		271	128	271
+9165199984	reference	life_stealer_ghoul_frenzy	life_stealer	0	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	1	3
+9165199984	reference	rubick_curiosity	rubick	1	modifier_rubick_curiosity	1	316	0	285	24	315	38467	1262	457	1262
+9165199984	reference	doom_bringer_lvl_pain	doom_bringer	4	modifier_doom_bringer_lvl_pain	1	1	0	0	0	0		3	1	3
+9165199984	reference	hoodwink_mistwoods_wayfarer	hoodwink	6	modifier_hoodwink_mistwoods_wayfarer_passive	1	663	0	331	1	662	800	2651	1326	2651
+9165199984	reference	broodmother_spiders_milk	broodmother	8	modifier_broodmother_spiders_milk	1	1	0	0	0	0		3	2	3
+9165199984	reference	morphling_ebb_and_flow	morphling	9	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	2	3
+9165199984	reference	broodmother_spiders_milk	broodmother	8	modifier_broodmother_spiders_milk_heal	147	147	40600	0	0	0		588	294	588
+9165199984	reference	rubick_curiosity	rubick	1	modifier_rubick_curiosity_from_heroes_tracker	1	8	590400	8	8	7	764000	32	12	32
+9165199984	reference	monkey_king_mischief	monkey_king	2	modifier_monkey_king_transform	1	1	1213800	0	0	0		4	2	4
+9165249190	radius	crystal_maiden_glacial_guard	crystal_maiden	0	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9165249190	radius	crystal_maiden_glacial_guard	crystal_maiden	0	modifier_crystal_maiden_crystal_nova_barrier	49	49	0	0	0	0		195	97	195
+9165249190	radius	spirit_breaker_bull_rush	spirit_breaker	1	modifier_spirit_breaker_bull_rush_intrinsic	1	258	0	183	50	257	13133	1031	514	1031
+9165249190	radius	riki_innate_backstab	riki	2	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9165249190	radius	furion_spirit_of_the_forest	furion	3	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	1	3
+9165249190	radius	tiny_insurmountable	tiny	4	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9165249190	radius	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9165249190	radius	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind	128	128	0	0	0	0		511	256	511
+9165249190	radius	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_counter	96	160	0	160	3	64	211800	639	320	639
+9165249190	radius	bex_madness	bex	7	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9165249190	radius	axe_one_man_army	axe	5	modifier_axe_one_man_army	68	68	11800	0	0	0		272	136	272
+9165249190	radius	spirit_breaker_bull_rush	spirit_breaker	1	modifier_spirit_breaker_bull_rush	163	163	13133	163	8	0		652	326	652
+9165539324	rare	broodmother_spiders_milk	broodmother	0	modifier_broodmother_spiders_milk	1	1	0	0	0	0		3	2	3
+9165539324	rare	furion_spirit_of_the_forest	furion	1	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9165539324	rare	omniknight_degen_aura	omniknight	2	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	2	3
+9165539324	rare	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9165539324	rare	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shard_bonus	749	749	0	0	0	0		2995	1186	2995
+9165539324	rare	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shard_bonus_counter	54	1286	0	1286	45	1232	150600	5143	2061	5143
+9165539324	rare	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shield_barrier	115	1113	0	1113	42	998	154533	4451	2224	4451
+9165539324	rare	techies_mutually_assured_destruction	techies	5	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9165539324	rare	sniper_keen_scope	sniper	6	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9165539324	rare	spirit_breaker_bull_rush	spirit_breaker	7	modifier_spirit_breaker_bull_rush_intrinsic	1	951	0	716	134	950	111733	3803	1900	3803
+9165539324	rare	bloodseeker_sanguivore	bloodseeker	8	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	2	3
+9165539324	rare	broodmother_spiders_milk	broodmother	0	modifier_broodmother_spiders_milk_heal	490	490	25600	0	0	0		1960	980	1960
+9165539324	rare	spirit_breaker_bull_rush	spirit_breaker	7	modifier_spirit_breaker_bull_rush	950	950	111733	950	16	0		3800	1900	3800
+9165559999	blind	axe_one_man_army	axe	1	modifier_axe_one_man_army	96	96	0	0	0	0		383	187	383
+9165559999	blind	morphling_ebb_and_flow	morphling	3	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	2	3
+9165559999	blind	venomancer_poison_sting	venomancer	4	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	2	3
+9165559999	blind	windrunner_tailwind	windrunner	5	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9165559999	blind	luna_lunar_blessing	luna	7	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	1	3
+9165559999	blind	luna_lunar_blessing	luna	7	modifier_luna_lunar_blessing_aura	45	49	0	0	0	0		195	87	195
+9165559999	blind	mars_dauntless	mars	8	modifier_mars_dauntless	1	1	0	0	0	0		3	1	3
+9165559999	blind	mars_dauntless	mars	8	modifier_mars_dauntless_effect	32	278	0	148	4	246	50733	1111	544	1111
+9165559999	blind	windrunner_tailwind	windrunner	5	modifier_windrunner_tailwind	208	208	85867	0	0	0		832	413	832
+9165559999	blind	windrunner_tailwind	windrunner	5	modifier_windrunner_tailwind_counter	164	248	85867	248	4	84	283200	992	493	992
+9165559999	blind	dazzle_innate_weave	dazzle	9	modifier_dazzle_innate_weave_armor_counter	29	40	165800	40	2	11	675000	160	74	160
+9165658871	confirmation	omniknight_degen_aura	omniknight	0	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9165658871	confirmation	venomancer_poison_sting	venomancer	1	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	1	3
+9165658871	confirmation	zuus_static_field	zuus	4	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9165658871	confirmation	rubick_curiosity	rubick	5	modifier_rubick_curiosity	1	237	0	212	26	236	7800	947	398	947
+9165658871	confirmation	bloodseeker_sanguivore	bloodseeker	6	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	2	3
+9165658871	confirmation	hoodwink_mistwoods_wayfarer	hoodwink	7	modifier_hoodwink_mistwoods_wayfarer_passive	1	499	0	250	1	498	7400	1995	994	1995
+9165658871	confirmation	rubick_curiosity	rubick	5	modifier_rubick_curiosity_from_heroes_tracker	1	13	261733	13	13	12	580667	52	26	52
+9165679289	reference	furion_spirit_of_the_forest	furion	0	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9165679289	reference	venomancer_poison_sting	venomancer	2	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	1	3
+9165679289	reference	death_prophet_witchcraft	death_prophet	3	modifier_death_prophet_witchcraft	1	1	0	0	0	0		3	1	3
+9165679289	reference	hoodwink_mistwoods_wayfarer	hoodwink	6	modifier_hoodwink_mistwoods_wayfarer_passive	1	665	0	333	1	664	6400	2659	1328	2659
+9165679289	reference	spirit_breaker_bull_rush	spirit_breaker	8	modifier_spirit_breaker_bull_rush_intrinsic	1	386	0	296	30	385	101267	1543	772	1543
+9165679289	reference	sniper_keen_scope	sniper	9	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9165679289	reference	death_prophet_witchcraft	death_prophet	3	modifier_death_prophet_witchcraft_spirit	551	551	22667	0	0	0		2204	1100	2204
+9165679289	reference	spirit_breaker_bull_rush	spirit_breaker	8	modifier_spirit_breaker_bull_rush	264	264	101267	264	8	0		1056	528	1056
+9165679734	reference	ancient_apparition_bone_chill	ancient_apparition	1	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	2	3
+9165679734	reference	night_stalker_hunter_in_the_night	night_stalker	2	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	2	3
+9165679734	reference	monkey_king_mischief	monkey_king	4	modifier_monkey_king_transform	2	2	0	0	0	0		7	4	7
+9165679734	reference	muerta_supernatural	muerta	7	modifier_muerta_supernatural	1	23	0	22	18	22	654600	91	44	91
+9165679734	reference	void_spirit_intrinsic_edge	void_spirit	9	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9165679734	reference	dazzle_innate_weave	dazzle	3	modifier_dazzle_innate_weave_armor_counter	35	43	172533	43	2	8	376933	172	83	172
+9165679765	reference	beastmaster_inner_beast	beastmaster	0	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9165679765	reference	beastmaster_inner_beast	beastmaster	0	modifier_beastmaster_inner_beast	33	33	0	0	0	0		131	53	131
+9165679765	reference	monkey_king_mischief	monkey_king	1	modifier_monkey_king_transform	23	23	0	0	0	0		91	46	91
+9165679765	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9165679765	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shard_bonus	328	328	0	0	0	0		1311	549	1311
+9165679765	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shard_bonus_counter	24	577	0	577	37	553	5133	2307	972	2307
+9165679765	reference	obsidian_destroyer_equilibrium	obsidian_destroyer	4	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	1	3
+9165679765	reference	abyssal_underlord_raid_boss	abyssal_underlord	5	modifier_abyssal_underlord_raid_boss	1	1	0	0	0	0		3	2	3
+9165679765	reference	nyx_assassin_scarab_metabolism	nyx_assassin	6	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	2	3
+9165679765	reference	nyx_assassin_scarab_metabolism	nyx_assassin	6	modifier_nyx_assassin_scarab_metabolism	83	83	0	0	0	0		331	166	331
+9165679765	reference	sandking_caustic_finale	sand_king	7	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	2	3
+9165679765	reference	tiny_insurmountable	tiny	8	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9165679765	reference	ogre_magi_dumb_luck	ogre_magi	9	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9165679765	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shield_barrier	41	493	5133	493	33	452	98333	1972	981	1972
+9165679765	reference	abyssal_underlord_raid_boss	abyssal_underlord	5	modifier_underlord_portal_buff	16	16	126000	0	0	0		64	32	64
+9165769863	blind	nevermore_necromastery	nevermore	2	modifier_nevermore_necromastery	1	134	0	133	34	133	27733	535	253	535
+9165769863	blind	techies_mutually_assured_destruction	techies	3	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9165769863	blind	life_stealer_ghoul_frenzy	life_stealer	5	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	1	3
+9165769863	blind	sniper_keen_scope	sniper	6	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9165769863	blind	monkey_king_mischief	monkey_king	9	modifier_monkey_king_transform	3	3	3800	0	0	0		12	6	12
+9165841397	terminal	riki_innate_backstab	riki	0	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9165841397	terminal	crystal_maiden_glacial_guard	crystal_maiden	1	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9165841397	terminal	tiny_insurmountable	tiny	2	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9165841397	terminal	ursa_maul	ursa	3	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9165841397	terminal	bex_madness	bex	4	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9165841397	terminal	spectre_desolate	spectre	6	modifier_spectre_desolate	1	1	0	0	0	0		3	2	3
+9165841397	terminal	spirit_breaker_bull_rush	spirit_breaker	8	modifier_spirit_breaker_bull_rush_intrinsic	1	305	0	236	34	304	65933	1219	610	1219
+9165841397	terminal	sniper_keen_scope	sniper	9	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9165841397	terminal	crystal_maiden_glacial_guard	crystal_maiden	1	modifier_crystal_maiden_crystal_nova_barrier	45	45	56467	0	0	0		180	88	180
+9165841397	terminal	spirit_breaker_bull_rush	spirit_breaker	8	modifier_spirit_breaker_bull_rush	197	197	65933	197	8	0		788	394	788
+9166159915	reference	abyssal_underlord_raid_boss	abyssal_underlord	0	modifier_abyssal_underlord_raid_boss	1	1	0	0	0	0		3	2	3
+9166159915	reference	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	2	3
+9166159915	reference	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_marksmanship_aura_bonus	36	36	0	0	0	0		143	62	143
+9166159915	reference	spectre_desolate	spectre	3	modifier_spectre_desolate	1	1	0	0	0	0		3	2	3
+9166159915	reference	enchantress_rabblerouser	enchantress	4	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	2	3
+9166159915	reference	tusk_bitter_chill	tusk	7	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	1	3
+9166159915	reference	sandking_caustic_finale	sand_king	9	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9166159915	reference	abyssal_underlord_raid_boss	abyssal_underlord	0	modifier_underlord_portal_buff	22	22	384467	0	0	0		88	44	88
+9166189874	targeted	drow_ranger_trueshot	drow_ranger	0	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	2	3
+9166189874	targeted	drow_ranger_trueshot	drow_ranger	0	modifier_drow_ranger_marksmanship_aura_bonus	36	36	0	0	0	0		143	65	143
+9166189874	targeted	enchantress_rabblerouser	enchantress	2	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	1	3
+9166189874	targeted	sandking_caustic_finale	sand_king	3	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9166189874	targeted	alchemist_goblins_greed	alchemist	4	modifier_alchemist_goblins_greed	1	487	0	487	28	486	105400	1947	930	1947
+9166189874	targeted	mars_dauntless	mars	5	modifier_mars_dauntless	1	1	0	0	0	0		3	1	3
+9166189874	targeted	mars_dauntless	mars	5	modifier_mars_dauntless_effect	34	180	0	91	3	146	35400	719	341	719
+9166189874	targeted	muerta_supernatural	muerta	6	modifier_muerta_supernatural	1	43	0	42	12	42	311333	171	71	171
+9166189874	targeted	sniper_keen_scope	sniper	7	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9166189874	targeted	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9166189874	targeted	techies_mutually_assured_destruction	techies	9	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9166189874	targeted	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind	154	154	53333	0	0	0		616	304	616
+9166189874	targeted	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind_counter	119	182	53333	181	3	63	207733	728	359	728
+9166189874	targeted	alchemist_goblins_greed	alchemist	4	modifier_alchemist_scepter_bonus_damage	1	4	930800	4	4	3	1455267	16	8	16
+9166189909	targeted	mars_dauntless	mars	0	modifier_mars_dauntless	1	1	0	0	0	0		3	2	3
+9166189909	targeted	mars_dauntless	mars	0	modifier_mars_dauntless_effect	35	308	0	174	3	273	35533	1231	607	1231
+9166189909	targeted	life_stealer_ghoul_frenzy	life_stealer	2	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9166189909	targeted	rubick_curiosity	rubick	3	modifier_rubick_curiosity	1	207	0	175	14	206	40867	827	347	827
+9166189909	targeted	rubick_curiosity	rubick	3	modifier_rubick_curiosity_from_heroes_tracker	1	8	0	8	8	7	929400	31	16	31
+9166189909	targeted	hoodwink_mistwoods_wayfarer	hoodwink	5	modifier_hoodwink_mistwoods_wayfarer_passive	1	648	0	324	1	647	1533	2591	1289	2591
+9166189909	targeted	abaddon_withering_mist	abaddon	7	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	1	3
+9166189909	targeted	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9166189909	targeted	void_spirit_intrinsic_edge	void_spirit	9	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9166189909	targeted	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind	227	227	31533	0	0	0		908	452	908
+9166189909	targeted	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind_counter	189	265	31533	264	3	76	385667	1060	528	1060
+9166249886	directed	furion_spirit_of_the_forest	furion	0	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9166249886	directed	sandking_caustic_finale	sand_king	6	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	2	3
+9166249886	directed	ancient_apparition_bone_chill	ancient_apparition	9	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	2	3
+9166249949	directed	spirit_breaker_bull_rush	spirit_breaker	3	modifier_spirit_breaker_bull_rush_intrinsic	1	463	0	334	32	462	107800	1851	925	1851
+9166249949	directed	grimstroke_ink_trail	grimstroke	7	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	2	3
+9166249949	directed	tidehunter_leviathans_catch	tidehunter	8	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	2	3
+9166249949	directed	tidehunter_leviathans_catch	tidehunter	8	modifier_tidehunter_leviathans_catch_stacks	1	32	78000	32	32	31	254000	128	64	128
+9166249949	directed	dazzle_innate_weave	dazzle	2	modifier_dazzle_innate_weave_armor_counter	60	86	95067	86	3	26	1223867	344	171	344
+9166249949	directed	spirit_breaker_bull_rush	spirit_breaker	3	modifier_spirit_breaker_bull_rush	310	310	107800	310	8	0		1240	620	1240
+9166249949	directed	tidehunter_leviathans_catch	tidehunter	8	modifier_tidehunter_leviathans_catch_counter	1	19	289733	19	19	18	641733	76	38	76
+9166249957	targeted	techies_mutually_assured_destruction	techies	0	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9166249957	targeted	bane_ichor_of_nyctasha	bane	1	modifier_bane_ichor_of_nyctasha	1	1	0	0	0	0		3	2	3
+9166249957	targeted	drow_ranger_trueshot	drow_ranger	2	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	2	3
+9166249957	targeted	drow_ranger_trueshot	drow_ranger	2	modifier_drow_ranger_marksmanship_aura_bonus	39	41	0	0	0	0		163	75	163
+9166249957	targeted	rubick_curiosity	rubick	9	modifier_rubick_curiosity	1	362	0	316	34	361	2600	1447	670	1447
+9166249957	targeted	rubick_curiosity	rubick	9	modifier_rubick_curiosity_from_heroes_tracker	1	20	917867	20	20	19	929467	80	40	80
+9166249993	compat	sniper_keen_scope	sniper	3	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9166249993	compat	night_stalker_hunter_in_the_night	night_stalker	5	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	2	3
+9166249993	compat	slark_essence_shift	slark	6	modifier_slark_essence_shift	1	361	0	332	43	360	47200	1443	717	1443
+9166249993	compat	lina_slow_burn	lina	8	modifier_lina_slow_burn_intrinsic	1	1	0	0	0	0		3	1	3
+9166249993	compat	slark_essence_shift	slark	6	modifier_slark_essence_shift_buff	252	252	47200	0	0	0		1008	440	1008
+9166249993	compat	slark_essence_shift	slark	6	modifier_slark_essence_shift_permanent_buff	1	20	105933	20	20	19	258733	80	38	80
+9166249995	directed	rubick_curiosity	rubick	3	modifier_rubick_curiosity	1	252	0	225	20	251	43000	1007	400	1007
+9166249995	directed	weaver_threads_of_fate	weaver	4	modifier_weaver_threads_of_fate	10	99	0	57	20	89	53933	395	188	395
+9166249995	directed	hoodwink_mistwoods_wayfarer	hoodwink	5	modifier_hoodwink_mistwoods_wayfarer_passive	1	652	0	326	1	651	21867	2607	1302	2607
+9166249995	directed	arc_warden_runic_infusion	arc_warden	6	modifier_arc_warden_runic_infusion	1	9	0	8	8	8	487133	35	17	35
+9166249995	directed	pudge_innate_graft_flesh	pudge	7	modifier_pudge_innate_graft_flesh	1	13	0	12	12	12	98800	51	25	51
+9166249995	directed	void_spirit_intrinsic_edge	void_spirit	8	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9166249995	directed	gyrocopter_afterburner	gyrocopter	9	modifier_gyrocopter_afterburner	1	1749	0	1697	51	1748	44200	6995	3000	6995
+9166249995	directed	weaver_threads_of_fate	weaver	4	modifier_weaver_threads_of_fate_buff_linger	29	29	97667	29	15	0		116	56	116
+9166249995	directed	dazzle_innate_weave	dazzle	0	modifier_dazzle_innate_weave_armor_counter	48	56	189800	56	3	8	1113867	224	111	224
+9166249995	directed	rubick_curiosity	rubick	3	modifier_rubick_curiosity_from_heroes_tracker	1	12	229400	12	12	11	349267	48	21	48
+9166399881	directed	rubick_curiosity	rubick	0	modifier_rubick_curiosity	1	226	0	195	22	225	32400	903	366	903
+9166399881	directed	abyssal_underlord_raid_boss	abyssal_underlord	2	modifier_abyssal_underlord_raid_boss	1	1	0	0	0	0		3	2	3
+9166399881	directed	ringmaster_dark_carnival_souvenirs	ringmaster	3	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9166399881	directed	enchantress_rabblerouser	enchantress	4	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	2	3
+9166399881	directed	morphling_ebb_and_flow	morphling	6	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	1	3
+9166399881	directed	nevermore_necromastery	nevermore	7	modifier_nevermore_necromastery	1	49	0	48	20	48	32400	195	88	195
+9166399881	directed	rubick_curiosity	rubick	0	modifier_rubick_curiosity_from_heroes_tracker	1	10	753667	10	10	9	922600	40	20	40
+9166399881	directed	abyssal_underlord_raid_boss	abyssal_underlord	2	modifier_underlord_portal_buff	8	8	1050133	0	0	0		32	16	32
+9166399965	targeted	obsidian_destroyer_equilibrium	obsidian_destroyer	0	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	2	3
+9166399965	targeted	dawnbreaker_break_of_dawn	dawnbreaker	1	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	2	3
+9166399965	targeted	omniknight_degen_aura	omniknight	7	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	2	3
+9166399965	targeted	sniper_keen_scope	sniper	8	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9166399977	compat	night_stalker_hunter_in_the_night	night_stalker	0	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	1	3
+9166399977	compat	omniknight_degen_aura	omniknight	1	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9166399977	compat	windrunner_tailwind	windrunner	3	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9166399977	compat	morphling_ebb_and_flow	morphling	4	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	1	3
+9166399977	compat	void_spirit_intrinsic_edge	void_spirit	5	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9166399977	compat	sandking_caustic_finale	sand_king	6	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	2	3
+9166399977	compat	rubick_curiosity	rubick	9	modifier_rubick_curiosity	1	167	0	142	18	166	47067	667	290	667
+9166399977	compat	windrunner_tailwind	windrunner	3	modifier_windrunner_tailwind	152	152	28200	0	0	0		608	300	608
+9166399977	compat	windrunner_tailwind	windrunner	3	modifier_windrunner_tailwind_counter	122	182	28200	182	3	60	376600	728	362	728
+9166399977	compat	rubick_curiosity	rubick	9	modifier_rubick_curiosity_from_heroes_tracker	1	9	373000	9	9	8	451333	36	18	36
+9166429977	confirmation	pudge_innate_graft_flesh	pudge	0	modifier_pudge_innate_graft_flesh	1	17	0	16	16	16	7867	67	33	67
+9166429977	confirmation	omniknight_degen_aura	omniknight	2	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9166429977	confirmation	ringmaster_dark_carnival_souvenirs	ringmaster	4	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	1	3
+9166429977	confirmation	beastmaster_inner_beast	beastmaster	5	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9166429977	confirmation	beastmaster_inner_beast	beastmaster	5	modifier_beastmaster_inner_beast	25	25	0	0	0	0		99	49	99
+9166499475	blind	sniper_keen_scope	sniper	0	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9166499475	blind	tiny_insurmountable	tiny	2	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9166499475	blind	bex_madness	bex	4	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9166499475	blind	morphling_ebb_and_flow	morphling	5	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	1	3
+9166499475	blind	techies_mutually_assured_destruction	techies	6	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9166499475	blind	beastmaster_inner_beast	beastmaster	8	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9166499475	blind	beastmaster_inner_beast	beastmaster	8	modifier_beastmaster_inner_beast	28	29	0	0	0	0		115	53	115
+9166499475	blind	ursa_maul	ursa	9	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9166522313	compat	pudge_innate_graft_flesh	pudge	0	modifier_pudge_innate_graft_flesh	1	9	0	8	8	8	59600	35	17	35
+9166522313	compat	night_stalker_hunter_in_the_night	night_stalker	2	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	1	3
+9166522313	compat	techies_mutually_assured_destruction	techies	3	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9166522313	compat	void_spirit_intrinsic_edge	void_spirit	5	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9166522313	compat	dark_seer_aggrandize	dark_seer	8	modifier_dark_seer_aggrandize	1	1	0	0	0	0		3	2	3
+9166522850	directed	zuus_static_field	zuus	0	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9166522850	directed	ogre_magi_dumb_luck	ogre_magi	1	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9166522850	directed	ringmaster_dark_carnival_souvenirs	ringmaster	3	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9166522850	directed	sniper_keen_scope	sniper	5	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9166522850	directed	techies_mutually_assured_destruction	techies	6	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9166522850	directed	sandking_caustic_finale	sand_king	7	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9166522850	directed	slark_essence_shift	slark	9	modifier_slark_essence_shift	1	148	0	134	16	147	138733	591	294	591
+9166522850	directed	slark_essence_shift	slark	9	modifier_slark_essence_shift_buff	122	122	138733	0	0	0		488	225	488
+9166522850	directed	slark_essence_shift	slark	9	modifier_slark_essence_shift_permanent_buff	1	5	143000	5	5	4	1005800	20	9	20
+9166522882	directed	sniper_keen_scope	sniper	0	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9166522882	directed	bex_madness	bex	1	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9166522882	directed	spirit_breaker_bull_rush	spirit_breaker	2	modifier_spirit_breaker_bull_rush_intrinsic	1	380	0	264	36	379	9067	1519	759	1519
+9166522882	directed	pudge_innate_graft_flesh	pudge	3	modifier_pudge_innate_graft_flesh	1	32	0	31	31	31	7867	127	64	127
+9166522882	directed	axe_one_man_army	axe	5	modifier_axe_one_man_army	80	80	0	0	0	0		319	155	319
+9166522882	directed	nevermore_necromastery	nevermore	6	modifier_nevermore_necromastery	1	122	0	121	36	121	44067	487	237	487
+9166522882	directed	crystal_maiden_glacial_guard	crystal_maiden	7	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9166522882	directed	crystal_maiden_glacial_guard	crystal_maiden	7	modifier_crystal_maiden_crystal_nova_barrier	88	88	267	0	0	0		352	176	352
+9166522882	directed	spirit_breaker_bull_rush	spirit_breaker	2	modifier_spirit_breaker_bull_rush	254	254	9067	254	8	0		1016	508	1016
+9166522899	directed	grimstroke_ink_trail	grimstroke	0	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	2	3
+9166522899	directed	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9166522899	directed	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them_aura_marker	31	31	0	0	0	0		123	57	123
+9166522899	directed	ogre_magi_dumb_luck	ogre_magi	3	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9166522899	directed	snapfire_boomstick	snapfire	7	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9166522899	directed	sniper_keen_scope	sniper	8	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9166522899	directed	axe_one_man_army	axe	9	modifier_axe_one_man_army	39	39	0	0	0	0		155	74	155
+9166522899	directed	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them_buff	49	75	42333	74	3	26	779333	300	146	300
+9166522899	directed	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them_stack	62	62	42333	0	0	0		248	120	248
+9166522945	directed	necrolyte_sadist	necrolyte	0	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9166522945	directed	weaver_threads_of_fate	weaver	1	modifier_weaver_threads_of_fate	14	142	0	78	30	128	42000	567	272	567
+9166522945	directed	night_stalker_hunter_in_the_night	night_stalker	2	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	2	3
+9166522945	directed	nevermore_necromastery	nevermore	3	modifier_nevermore_necromastery	1	177	0	176	40	176	60067	707	327	707
+9166522945	directed	riki_innate_backstab	riki	4	modifier_innate_riki_backstab	1	1	0	0	0	0		3	2	3
+9166522945	directed	axe_one_man_army	axe	7	modifier_axe_one_man_army	105	105	0	0	0	0		419	201	419
+9166522945	directed	life_stealer_ghoul_frenzy	life_stealer	8	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9166522945	directed	pudge_innate_graft_flesh	pudge	9	modifier_pudge_innate_graft_flesh	1	23	0	22	22	22	520133	91	46	91
+9166522945	directed	necrolyte_sadist	necrolyte	0	modifier_necrolyte_sadist_counter	84	559	27600	559	9	475	110467	2236	1116	2236
+9166522945	directed	weaver_threads_of_fate	weaver	1	modifier_weaver_threads_of_fate_buff_linger	17	17	419800	17	10	0		68	34	68
+9166522960	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	0	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9166522960	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	0	modifier_skywrath_mage_shard_bonus	271	271	0	0	0	0		1083	418	1083
+9166522960	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	0	modifier_skywrath_mage_shard_bonus_counter	27	452	0	452	29	425	108400	1807	723	1807
+9166522960	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	0	modifier_skywrath_mage_shield_barrier	38	377	0	377	26	339	108400	1507	752	1507
+9166522960	validation	omniknight_degen_aura	omniknight	1	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9166522960	validation	magnataur_solid_core	magnataur	6	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9166565166	terminal	spirit_breaker_bull_rush	spirit_breaker	0	modifier_spirit_breaker_bull_rush_intrinsic	1	306	0	229	32	305	39533	1223	608	1223
+9166565166	terminal	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9166565166	terminal	shredder_exposure_therapy	shredder	6	modifier_shredder_exposure_therapy	1	1	0	0	0	0		3	2	3
+9166565166	terminal	weaver_threads_of_fate	weaver	7	modifier_weaver_threads_of_fate	10	129	0	69	20	119	43733	515	249	515
+9166565166	terminal	sandking_caustic_finale	sand_king	8	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	2	3
+9166565166	terminal	spirit_breaker_bull_rush	spirit_breaker	0	modifier_spirit_breaker_bull_rush	202	202	39533	202	16	0		808	403	808
+9166565166	terminal	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	199	199	64800	0	0	0		796	392	796
+9166565166	terminal	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	158	236	64800	236	3	78	292867	944	466	944
+9166565166	terminal	dazzle_innate_weave	dazzle	9	modifier_dazzle_innate_weave_armor_counter	50	65	128133	65	3	14	284267	260	126	260
+9166565166	terminal	weaver_threads_of_fate	weaver	7	modifier_weaver_threads_of_fate_buff_linger	23	23	195867	19	10	0		92	46	92
+9166565166	terminal	chaos_knight_armageddon	chaos_knight	1	modifier_chaos_knight_armageddon_charge	7	7	413933	0	0	0		28	14	28
+9166565166	terminal	chaos_knight_armageddon	chaos_knight	1	modifier_chaos_knight_armageddon	1	39	414867	39	60	32	415867	156	78	156
+9166565166	terminal	chaos_knight_armageddon	chaos_knight	1	modifier_chaos_knight_armageddon_phantasms	6	6	680533	0	0	0		24	12	24
+9166599844	directed	weaver_threads_of_fate	weaver	1	modifier_weaver_threads_of_fate	5	72	0	34	10	67	1933	287	141	287
+9166599844	directed	void_spirit_intrinsic_edge	void_spirit	2	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9166599844	directed	spirit_breaker_bull_rush	spirit_breaker	3	modifier_spirit_breaker_bull_rush_intrinsic	1	330	0	248	72	329	69867	1319	660	1319
+9166599844	directed	death_prophet_witchcraft	death_prophet	4	modifier_death_prophet_witchcraft	1	1	0	0	0	0		3	2	3
+9166599844	directed	crystal_maiden_glacial_guard	crystal_maiden	5	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9166599844	directed	broodmother_spiders_milk	broodmother	6	modifier_broodmother_spiders_milk	1	1	0	0	0	0		3	2	3
+9166599844	directed	ursa_maul	ursa	7	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9166599844	directed	phantom_lancer_illusory_armaments	phantom_lancer	8	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	2	3
+9166599844	directed	death_prophet_witchcraft	death_prophet	4	modifier_death_prophet_witchcraft_spirit	273	273	31733	0	0	0		1092	546	1092
+9166599844	directed	broodmother_spiders_milk	broodmother	6	modifier_broodmother_spiders_milk_heal	164	164	34467	0	0	0		656	328	656
+9166599844	directed	crystal_maiden_glacial_guard	crystal_maiden	5	modifier_crystal_maiden_crystal_nova_barrier	79	79	53267	0	0	0		316	158	316
+9166599844	directed	spirit_breaker_bull_rush	spirit_breaker	3	modifier_spirit_breaker_bull_rush	260	260	69867	260	16	0		1040	520	1040
+9166599844	directed	weaver_threads_of_fate	weaver	1	modifier_weaver_threads_of_fate_buff_linger	66	66	317133	12	10	0		264	132	264
+9166599927	compat	rubick_curiosity	rubick	0	modifier_rubick_curiosity	1	248	0	224	22	247	600	991	423	991
+9166599927	compat	omniknight_degen_aura	omniknight	1	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9166599927	compat	ancient_apparition_bone_chill	ancient_apparition	2	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	1	3
+9166599927	compat	sandking_caustic_finale	sand_king	3	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9166599927	compat	riki_innate_backstab	riki	4	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9166599927	compat	slark_essence_shift	slark	6	modifier_slark_essence_shift	1	290	0	271	24	289	11400	1159	575	1159
+9166599927	compat	slark_essence_shift	slark	6	modifier_slark_essence_shift_buff	184	184	0	0	0	0		734	363	734
+9166599927	compat	techies_mutually_assured_destruction	techies	8	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9166599927	compat	pudge_innate_graft_flesh	pudge	9	modifier_pudge_innate_graft_flesh	1	18	0	17	17	17	213200	71	36	71
+9166599927	compat	rubick_curiosity	rubick	0	modifier_rubick_curiosity_from_heroes_tracker	1	8	315800	8	8	7	341200	32	15	32
+9166599927	compat	slark_essence_shift	slark	6	modifier_slark_essence_shift_permanent_buff	1	13	667533	13	13	12	817800	52	26	52
+9166599963	directed	morphling_ebb_and_flow	morphling	1	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	2	3
+9166599963	directed	muerta_supernatural	muerta	2	modifier_muerta_supernatural	1	22	0	21	7	21	647400	87	31	87
+9166599963	directed	sniper_keen_scope	sniper	3	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9166599963	directed	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9166599963	directed	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_crystal_nova_barrier	91	91	39267	0	0	0		364	178	364
+9166599965	directed	pudge_innate_graft_flesh	pudge	3	modifier_pudge_innate_graft_flesh	1	18	0	17	17	17	136000	71	35	71
+9166599965	directed	sniper_keen_scope	sniper	5	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9166599965	directed	spirit_breaker_bull_rush	spirit_breaker	7	modifier_spirit_breaker_bull_rush_intrinsic	1	457	0	308	56	456	52000	1827	913	1827
+9166599965	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9166599965	directed	bex_madness	bex	9	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9166599965	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shard_bonus	918	918	30800	0	0	0		3672	1656	3672
+9166599965	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shard_bonus_counter	44	1284	30800	1284	92	1240	52667	5136	2272	5136
+9166599965	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shield_barrier	70	1098	30800	1098	80	1028	59467	4392	2191	4392
+9166599965	directed	spirit_breaker_bull_rush	spirit_breaker	7	modifier_spirit_breaker_bull_rush	287	287	52000	287	16	0		1148	572	1148
+9166609865	targeted	morphling_ebb_and_flow	morphling	0	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	2	3
+9166609865	targeted	rubick_curiosity	rubick	1	modifier_rubick_curiosity	1	265	0	233	26	264	56533	1059	402	1059
+9166609865	targeted	necrolyte_sadist	necrolyte	2	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9166609865	targeted	void_spirit_intrinsic_edge	void_spirit	3	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9166609865	targeted	spirit_breaker_bull_rush	spirit_breaker	4	modifier_spirit_breaker_bull_rush_intrinsic	1	379	0	285	40	378	40667	1515	758	1515
+9166609865	targeted	tidehunter_leviathans_catch	tidehunter	6	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	2	3
+9166609865	targeted	necrolyte_sadist	necrolyte	2	modifier_necrolyte_sadist_counter	78	531	39667	531	13	453	45933	2124	1062	2124
+9166609865	targeted	spirit_breaker_bull_rush	spirit_breaker	4	modifier_spirit_breaker_bull_rush	245	245	40667	245	16	0		980	490	980
+9166609865	targeted	rubick_curiosity	rubick	1	modifier_rubick_curiosity_from_heroes_tracker	1	17	67133	17	17	16	137067	68	34	68
+9166609865	targeted	tidehunter_leviathans_catch	tidehunter	6	modifier_tidehunter_leviathans_catch_stacks	1	19	96200	19	19	18	345800	76	36	76
+9166609865	targeted	tidehunter_leviathans_catch	tidehunter	6	modifier_tidehunter_leviathans_catch_counter	1	9	1615667	9	9	8	1628067	36	18	36
+9166639742	reference	phantom_lancer_illusory_armaments	phantom_lancer	0	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	2	3
+9166639742	reference	tidehunter_leviathans_catch	tidehunter	4	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	1	3
+9166639742	reference	bex_madness	bex	6	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9166639742	reference	dawnbreaker_break_of_dawn	dawnbreaker	8	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	2	3
+9166639742	reference	luna_lunar_blessing	luna	9	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	2	3
+9166639742	reference	luna_lunar_blessing	luna	9	modifier_luna_lunar_blessing_aura	36	39	0	0	0	0		155	72	155
+9166639742	reference	tidehunter_leviathans_catch	tidehunter	4	modifier_tidehunter_leviathans_catch_stacks	1	32	102867	32	32	31	259933	128	63	128
+9166639742	reference	tidehunter_leviathans_catch	tidehunter	4	modifier_tidehunter_leviathans_catch_counter	1	20	798067	20	20	19	799400	80	39	80
+9166749868	confirmation	enigma_event_horizon	enigma	0	modifier_enigma_event_horizon_aura	1	1	0	0	0	0		3	1	3
+9166749868	confirmation	arc_warden_runic_infusion	arc_warden	3	modifier_arc_warden_runic_infusion	1	5	0	4	4	4	419600	19	9	19
+9166749868	confirmation	doom_bringer_lvl_pain	doom_bringer	6	modifier_doom_bringer_lvl_pain	1	1	0	0	0	0		3	1	3
+9166749868	confirmation	rubick_curiosity	rubick	9	modifier_rubick_curiosity	1	221	0	197	20	220	3000	883	323	883
+9166749868	confirmation	rubick_curiosity	rubick	9	modifier_rubick_curiosity_from_heroes_tracker	1	11	7600	11	11	10	355867	44	21	44
+9166749868	confirmation	dazzle_innate_weave	dazzle	2	modifier_dazzle_innate_weave_armor_counter	39	45	190933	45	3	6	1792867	180	90	180
+9166799954	additional	morphling_ebb_and_flow	morphling	0	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	1	3
+9166799954	additional	void_spirit_intrinsic_edge	void_spirit	1	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9166799954	additional	bane_ichor_of_nyctasha	bane	4	modifier_bane_ichor_of_nyctasha	1	1	0	0	0	0		3	1	3
+9166799954	additional	snapfire_boomstick	snapfire	5	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9166799954	additional	pudge_innate_graft_flesh	pudge	6	modifier_pudge_innate_graft_flesh	1	33	0	32	32	32	568800	131	66	131
+9166799954	additional	nevermore_necromastery	nevermore	7	modifier_nevermore_necromastery	1	100	0	99	42	99	37800	399	193	399
+9166799954	additional	ogre_magi_dumb_luck	ogre_magi	8	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9166799960	variants	phantom_lancer_illusory_armaments	phantom_lancer	0	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	2	3
+9166799960	variants	bex_madness	bex	3	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9166799960	variants	techies_mutually_assured_destruction	techies	6	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9166799960	variants	mars_dauntless	mars	7	modifier_mars_dauntless	1	1	0	0	0	0		3	2	3
+9166799960	variants	mars_dauntless	mars	7	modifier_mars_dauntless_effect	35	265	0	149	4	230	36133	1059	510	1059
+9166799984	validation	necrolyte_sadist	necrolyte	0	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9166799984	validation	pudge_innate_graft_flesh	pudge	2	modifier_pudge_innate_graft_flesh	1	26	0	25	25	25	345667	103	52	103
+9166799984	validation	riki_innate_backstab	riki	3	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9166799984	validation	ancient_apparition_bone_chill	ancient_apparition	6	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	1	3
+9166799984	validation	luna_lunar_blessing	luna	7	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	1	3
+9166799984	validation	luna_lunar_blessing	luna	7	modifier_luna_lunar_blessing_aura	41	41	0	0	0	0		163	68	163
+9166799984	validation	drow_ranger_trueshot	drow_ranger	8	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9166799984	validation	drow_ranger_trueshot	drow_ranger	8	modifier_drow_ranger_marksmanship_aura_bonus	34	34	0	0	0	0		135	53	135
+9166799984	validation	zuus_static_field	zuus	9	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9166799984	validation	necrolyte_sadist	necrolyte	0	modifier_necrolyte_sadist_counter	73	411	26533	411	12	338	67533	1644	820	1644
+9166828402	terminal	slark_essence_shift	slark	1	modifier_slark_essence_shift	1	401	0	377	48	400	467	1603	791	1603
+9166828402	terminal	pudge_innate_graft_flesh	pudge	2	modifier_pudge_innate_graft_flesh	1	19	0	18	18	18	140133	75	36	75
+9166828402	terminal	snapfire_boomstick	snapfire	3	modifier_snapfire_boomstick	1	1	0	0	0	0		3	2	3
+9166828402	terminal	magnataur_solid_core	magnataur	5	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9166828402	terminal	life_stealer_ghoul_frenzy	life_stealer	6	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	1	3
+9166828402	terminal	techies_mutually_assured_destruction	techies	7	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9166828402	terminal	slark_essence_shift	slark	1	modifier_slark_essence_shift_buff	311	311	467	0	0	0		1244	533	1244
+9166828402	terminal	slark_essence_shift	slark	1	modifier_slark_essence_shift_permanent_buff	1	20	140133	20	20	19	230800	80	40	80
+9166909862	targeted	shadow_demon_menace	shadow_demon	0	modifier_shadow_demon_menace	1	1	0	0	0	0		3	2	3
+9166909862	targeted	dark_seer_aggrandize	dark_seer	1	modifier_dark_seer_aggrandize	1	1	0	0	0	0		3	2	3
+9166909862	targeted	rubick_curiosity	rubick	2	modifier_rubick_curiosity	1	335	0	296	24	334	34400	1339	502	1339
+9166909862	targeted	sven_wrath_of_god	sven	3	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	2	3
+9166909862	targeted	void_spirit_intrinsic_edge	void_spirit	4	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9166909862	targeted	weaver_threads_of_fate	weaver	6	modifier_weaver_threads_of_fate	8	152	0	86	20	144	35733	607	301	607
+9166909862	targeted	phantom_lancer_illusory_armaments	phantom_lancer	8	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	2	3
+9166909862	targeted	ringmaster_dark_carnival_souvenirs	ringmaster	9	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	1	3
+9166909862	targeted	rubick_curiosity	rubick	2	modifier_rubick_curiosity_from_heroes_tracker	1	7	116733	7	7	6	655600	28	14	28
+9166909862	targeted	weaver_threads_of_fate	weaver	6	modifier_weaver_threads_of_fate_buff_linger	45	45	228533	29	15	0		180	90	180
+9166999913	reference	void_spirit_intrinsic_edge	void_spirit	1	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9166999913	reference	ringmaster_dark_carnival_souvenirs	ringmaster	4	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	1	3
+9166999913	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9166999913	reference	monkey_king_mischief	monkey_king	6	modifier_monkey_king_transform	6	6	0	0	0	0		23	12	23
+9166999913	reference	tusk_bitter_chill	tusk	7	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	2	3
+9166999913	reference	sandking_caustic_finale	sand_king	9	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	2	3
+9166999913	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shard_bonus	306	306	10600	0	0	0		1224	580	1224
+9166999913	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shard_bonus_counter	29	541	10600	541	32	512	133733	2164	1022	2164
+9166999913	reference	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shield_barrier	35	505	10600	505	31	470	133733	2020	1009	2020
+9166999993	reference	slark_essence_shift	slark	0	modifier_slark_essence_shift	1	252	0	231	31	251	4267	1007	498	1007
+9166999993	reference	enigma_event_horizon	enigma	2	modifier_enigma_event_horizon_aura	1	1	0	0	0	0		3	1	3
+9166999993	reference	nevermore_necromastery	nevermore	3	modifier_nevermore_necromastery	1	57	0	56	34	56	41933	227	108	227
+9166999993	reference	windrunner_tailwind	windrunner	7	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9166999993	reference	abaddon_withering_mist	abaddon	8	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9166999993	reference	luna_lunar_blessing	luna	9	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	2	3
+9166999993	reference	luna_lunar_blessing	luna	9	modifier_luna_lunar_blessing_aura	32	35	0	0	0	0		139	68	139
+9166999993	reference	slark_essence_shift	slark	0	modifier_slark_essence_shift_buff	197	197	4267	0	0	0		788	326	788
+9166999993	reference	windrunner_tailwind	windrunner	7	modifier_windrunner_tailwind	163	163	5067	0	0	0		652	326	652
+9166999993	reference	windrunner_tailwind	windrunner	7	modifier_windrunner_tailwind_counter	130	194	5067	194	3	64	466400	776	388	776
+9166999993	reference	slark_essence_shift	slark	0	modifier_slark_essence_shift_permanent_buff	1	5	285200	5	5	4	1119667	20	9	20
+9167069905	targeted	techies_mutually_assured_destruction	techies	1	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9167069905	targeted	zuus_static_field	zuus	3	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9167069905	targeted	omniknight_degen_aura	omniknight	4	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9167069905	targeted	tiny_insurmountable	tiny	6	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9167069905	targeted	weaver_threads_of_fate	weaver	7	modifier_weaver_threads_of_fate	16	216	0	128	30	200	65267	863	420	863
+9167069905	targeted	obsidian_destroyer_equilibrium	obsidian_destroyer	8	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	2	3
+9167069905	targeted	weaver_threads_of_fate	weaver	7	modifier_weaver_threads_of_fate_buff_linger	26	26	205133	26	15	0		104	50	104
+9167091610	blind	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9167091610	blind	ogre_magi_dumb_luck	ogre_magi	1	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9167091610	blind	spirit_breaker_bull_rush	spirit_breaker	2	modifier_spirit_breaker_bull_rush_intrinsic	1	253	0	185	42	252	35800	1011	505	1011
+9167091610	blind	nyx_assassin_scarab_metabolism	nyx_assassin	3	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	1	3
+9167091610	blind	nyx_assassin_scarab_metabolism	nyx_assassin	3	modifier_nyx_assassin_scarab_metabolism	47	47	0	0	0	0		187	94	187
+9167091610	blind	shredder_exposure_therapy	shredder	4	modifier_shredder_exposure_therapy	1	1	0	0	0	0		3	2	3
+9167091610	blind	sven_wrath_of_god	sven	7	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	1	3
+9167091610	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9167091610	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_aura_marker	19	19	0	0	0	0		75	31	75
+9167091610	blind	spirit_breaker_bull_rush	spirit_breaker	2	modifier_spirit_breaker_bull_rush	165	165	35800	165	8	0		660	330	660
+9167091610	blind	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind	95	95	40333	0	0	0		380	190	380
+9167091610	blind	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_counter	75	113	40333	113	3	38	262800	452	226	452
+9167091610	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_buff	23	35	65267	34	3	12	544667	140	64	140
+9167091610	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_stack	30	30	65267	0	0	0		120	53	120
+9167099856	additional	pudge_innate_graft_flesh	pudge	1	modifier_pudge_innate_graft_flesh	1	15	0	14	14	14	291467	59	30	59
+9167099856	additional	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9167099856	additional	pangolier_fortune_favors_the_bold	pangolier	4	modifier_pangolier_fortune_favors_the_bold	1	1	0	0	0	0		3	2	3
+9167099856	additional	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	76	76	5133	0	0	0		304	152	304
+9167099856	additional	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	56	94	5133	94	3	38	374067	376	188	376
+9167099869	directed	pudge_innate_graft_flesh	pudge	0	modifier_pudge_innate_graft_flesh	1	15	0	14	14	14	203533	59	29	59
+9167099869	directed	zuus_static_field	zuus	1	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9167099869	directed	phoenix_dying_light	phoenix	2	modifier_phoenix_dying_light	1	1	0	0	0	0		3	2	3
+9167099869	directed	riki_innate_backstab	riki	4	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9167099869	directed	monkey_king_mischief	monkey_king	5	modifier_monkey_king_transform	11	11	0	0	0	0		43	22	43
+9167099869	directed	ogre_magi_dumb_luck	ogre_magi	6	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9167099869	directed	meepo_geomancy	meepo	7	modifier_meepo_geomancy	1	1	0	0	0	0		3	2	3
+9167099869	directed	grimstroke_ink_trail	grimstroke	8	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	2	3
+9167099869	directed	omniknight_degen_aura	omniknight	9	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	2	3
+9167099938	targeted	alchemist_goblins_greed	alchemist	0	modifier_alchemist_goblins_greed	1	245	0	245	16	244	45067	979	454	979
+9167099938	targeted	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9167099938	targeted	omniknight_degen_aura	omniknight	2	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9167099938	targeted	enigma_event_horizon	enigma	3	modifier_enigma_event_horizon_aura	1	1	0	0	0	0		3	2	3
+9167099938	targeted	tidehunter_leviathans_catch	tidehunter	5	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	2	3
+9167099938	targeted	furion_spirit_of_the_forest	furion	6	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9167099938	targeted	sven_wrath_of_god	sven	7	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	1	3
+9167099938	targeted	bex_madness	bex	9	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9167099938	targeted	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind	163	163	68800	0	0	0		652	325	652
+9167099938	targeted	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_counter	124	194	68800	194	4	70	283933	776	387	776
+9167099938	targeted	tidehunter_leviathans_catch	tidehunter	5	modifier_tidehunter_leviathans_catch_stacks	1	20	75133	20	20	19	285800	80	40	80
+9167099938	targeted	tidehunter_leviathans_catch	tidehunter	5	modifier_tidehunter_leviathans_catch_counter	1	10	754733	10	10	9	785133	40	20	40
+9167099957	variants	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9167099957	variants	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them_aura_marker	45	45	0	0	0	0		179	79	179
+9167099957	variants	techies_mutually_assured_destruction	techies	5	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9167099957	variants	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9167099957	variants	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind	283	283	3067	0	0	0		1132	566	1132
+9167099957	variants	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_counter	221	334	3067	334	4	113	250400	1336	668	1336
+9167099957	variants	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them_buff	65	132	86600	129	3	67	335533	528	261	528
+9167099957	variants	legion_commander_outfight_them	legion_commander	2	modifier_legion_commander_outfight_them_stack	100	100	86600	0	0	0		400	197	400
+9167119976	reference	pudge_innate_graft_flesh	pudge	0	modifier_pudge_innate_graft_flesh	1	12	0	11	11	11	85867	47	23	47
+9167119976	reference	axe_one_man_army	axe	2	modifier_axe_one_man_army	53	53	0	0	0	0		211	101	211
+9167119976	reference	ringmaster_dark_carnival_souvenirs	ringmaster	4	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	1	3
+9167119976	reference	bex_madness	bex	5	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9167119976	reference	magnataur_solid_core	magnataur	6	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9167119976	reference	pugna_oblivion_savant	pugna	7	modifier_pugna_oblivion_savant	1	17	0	16	16	16	379267	67	32	67
+9167119976	reference	life_stealer_ghoul_frenzy	life_stealer	8	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9167119976	reference	snapfire_boomstick	snapfire	9	modifier_snapfire_boomstick	1	1	0	0	0	0		3	2	3
+9167179997	blind	sandking_caustic_finale	sand_king	0	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	2	3
+9167179997	blind	pudge_innate_graft_flesh	pudge	2	modifier_pudge_innate_graft_flesh	1	21	0	21	21	20	15400	83	42	83
+9167179997	blind	rubick_curiosity	rubick	4	modifier_rubick_curiosity	1	254	0	225	22	253	22800	1015	402	1015
+9167179997	blind	pugna_oblivion_savant	pugna	6	modifier_pugna_oblivion_savant	1	9	0	8	8	8	804533	35	17	35
+9167179997	blind	magnataur_solid_core	magnataur	8	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9167179997	blind	luna_lunar_blessing	luna	9	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	2	3
+9167179997	blind	luna_lunar_blessing	luna	9	modifier_luna_lunar_blessing_aura	44	46	0	0	0	0		183	87	183
+9167179997	blind	rubick_curiosity	rubick	4	modifier_rubick_curiosity_from_heroes_tracker	1	12	441400	12	12	11	538333	48	24	48
+9167229937	targeted	lina_slow_burn	lina	4	modifier_lina_slow_burn_intrinsic	1	1	0	0	0	0		3	1	3
+9167229937	targeted	pudge_innate_graft_flesh	pudge	5	modifier_pudge_innate_graft_flesh	1	47	0	46	46	46	6800	187	94	187
+9167229937	targeted	techies_mutually_assured_destruction	techies	6	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9167229937	targeted	arc_warden_runic_infusion	arc_warden	7	modifier_arc_warden_runic_infusion	1	6	0	5	5	5	749467	23	12	23
+9167229937	targeted	crystal_maiden_glacial_guard	crystal_maiden	8	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9167229937	targeted	crystal_maiden_glacial_guard	crystal_maiden	8	modifier_crystal_maiden_crystal_nova_barrier	113	113	0	0	0	0		451	223	451
+9167229937	targeted	bloodseeker_sanguivore	bloodseeker	9	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	2	3
+9167399862	directed	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9167399862	directed	bex_madness	bex	1	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9167399862	directed	slark_essence_shift	slark	2	modifier_slark_essence_shift	1	853	0	829	85	852	32867	3411	1688	3411
+9167399862	directed	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9167399862	directed	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them_aura_marker	40	40	0	0	0	0		159	70	159
+9167399862	directed	pudge_innate_graft_flesh	pudge	4	modifier_pudge_innate_graft_flesh	1	31	0	30	30	30	346400	123	62	123
+9167399862	directed	muerta_supernatural	muerta	6	modifier_muerta_supernatural	1	33	0	32	11	32	401867	131	56	131
+9167399862	directed	void_spirit_intrinsic_edge	void_spirit	7	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9167399862	directed	tidehunter_leviathans_catch	tidehunter	9	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	2	3
+9167399862	directed	slark_essence_shift	slark	2	modifier_slark_essence_shift_buff	682	682	32867	0	0	0		2728	1047	2728
+9167399862	directed	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them_buff	93	155	40533	152	3	62	469467	620	302	620
+9167399862	directed	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them_stack	123	123	40533	0	0	0		492	240	492
+9167399862	directed	tidehunter_leviathans_catch	tidehunter	9	modifier_tidehunter_leviathans_catch_stacks	1	30	93200	30	30	29	113133	120	60	120
+9167399862	directed	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind	183	183	102000	0	0	0		732	364	732
+9167399862	directed	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_counter	141	222	102000	221	2	81	376667	888	441	888
+9167399862	directed	tidehunter_leviathans_catch	tidehunter	9	modifier_tidehunter_leviathans_catch_counter	1	17	113133	17	17	16	402667	68	34	68
+9167399862	directed	slark_essence_shift	slark	2	modifier_slark_essence_shift_permanent_buff	1	40	232867	40	40	39	236600	160	80	160
+9167399887	targeted	tiny_insurmountable	tiny	1	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9167399887	targeted	lina_slow_burn	lina	2	modifier_lina_slow_burn_intrinsic	1	1	0	0	0	0		3	1	3
+9167399887	targeted	ogre_magi_dumb_luck	ogre_magi	4	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9167399887	targeted	crystal_maiden_glacial_guard	crystal_maiden	6	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9167399887	targeted	life_stealer_ghoul_frenzy	life_stealer	7	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9167399887	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9167399887	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shard_bonus	289	289	31867	0	0	0		1156	567	1156
+9167399887	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shard_bonus_counter	26	542	31867	542	24	516	54200	2168	1065	2168
+9167399887	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	8	modifier_skywrath_mage_shield_barrier	35	512	31867	512	23	477	224400	2048	1023	2048
+9167399887	targeted	crystal_maiden_glacial_guard	crystal_maiden	6	modifier_crystal_maiden_crystal_nova_barrier	57	57	120667	0	0	0		228	114	228
+9167449899	targeted	snapfire_boomstick	snapfire	0	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9167449899	targeted	sandking_caustic_finale	sand_king	3	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9167449899	targeted	pudge_innate_graft_flesh	pudge	4	modifier_pudge_innate_graft_flesh	1	38	0	37	37	37	226733	151	76	151
+9167449899	targeted	tidehunter_leviathans_catch	tidehunter	5	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	2	3
+9167449899	targeted	abaddon_withering_mist	abaddon	6	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9167449899	targeted	techies_mutually_assured_destruction	techies	8	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9167449899	targeted	tidehunter_leviathans_catch	tidehunter	5	modifier_tidehunter_leviathans_catch_stacks	1	43	100600	43	43	42	141800	172	85	172
+9167449899	targeted	tidehunter_leviathans_catch	tidehunter	5	modifier_tidehunter_leviathans_catch_counter	1	28	141800	28	28	27	291133	112	56	112
+9167530986	radius	riki_innate_backstab	riki	0	modifier_innate_riki_backstab	1	1	0	0	0	0		3	2	3
+9167530986	radius	bex_madness	bex	4	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9167530986	radius	spirit_breaker_bull_rush	spirit_breaker	5	modifier_spirit_breaker_bull_rush_intrinsic	1	602	0	437	30	601	77600	2407	1203	2407
+9167530986	radius	ogre_magi_dumb_luck	ogre_magi	7	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9167530986	radius	tiny_insurmountable	tiny	8	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9167530986	radius	crystal_maiden_glacial_guard	crystal_maiden	9	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9167530986	radius	crystal_maiden_glacial_guard	crystal_maiden	9	modifier_crystal_maiden_crystal_nova_barrier	88	88	69333	0	0	0		352	176	352
+9167530986	radius	spirit_breaker_bull_rush	spirit_breaker	5	modifier_spirit_breaker_bull_rush	384	384	77600	384	8	0		1536	767	1536
+9167599490	reference	beastmaster_inner_beast	beastmaster	0	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9167599490	reference	beastmaster_inner_beast	beastmaster	0	modifier_beastmaster_inner_beast	36	36	0	0	0	0		143	59	143
+9167599490	reference	rubick_curiosity	rubick	1	modifier_rubick_curiosity	1	156	0	136	20	155	38733	623	215	623
+9167599490	reference	tiny_insurmountable	tiny	3	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9167599490	reference	weaver_threads_of_fate	weaver	4	modifier_weaver_threads_of_fate	5	68	0	38	30	63	3733	271	133	271
+9167599490	reference	arc_warden_runic_infusion	arc_warden	7	modifier_arc_warden_runic_infusion	1	4	0	3	3	3	605200	15	8	15
+9167599490	reference	weaver_threads_of_fate	weaver	4	modifier_weaver_threads_of_fate_buff_linger	25	25	3733	21	15	0		100	49	100
+9167599490	reference	rubick_curiosity	rubick	1	modifier_rubick_curiosity_from_heroes_tracker	1	11	483933	11	11	10	538533	44	22	44
+9167599923	reference	broodmother_spiders_milk	broodmother	0	modifier_broodmother_spiders_milk	1	1	0	0	0	0		3	2	3
+9167599923	reference	sven_wrath_of_god	sven	1	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	2	3
+9167599923	reference	magnataur_solid_core	magnataur	2	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9167599923	reference	life_stealer_ghoul_frenzy	life_stealer	5	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	1	3
+9167599923	reference	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9167599923	reference	omniknight_degen_aura	omniknight	8	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	2	3
+9167599923	reference	abyssal_underlord_raid_boss	abyssal_underlord	9	modifier_abyssal_underlord_raid_boss	1	1	0	0	0	0		3	1	3
+9167599923	reference	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind	140	140	2533	0	0	0		560	279	560
+9167599923	reference	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_counter	108	172	2533	172	3	64	428133	688	343	688
+9167599923	reference	broodmother_spiders_milk	broodmother	0	modifier_broodmother_spiders_milk_heal	220	220	39200	0	0	0		880	440	880
+9167599923	reference	abyssal_underlord_raid_boss	abyssal_underlord	9	modifier_underlord_portal_buff	18	18	437067	0	0	0		72	36	72
+9167647966	targeted	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9167647966	targeted	night_stalker_hunter_in_the_night	night_stalker	1	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	0	3
+9167647966	targeted	phantom_lancer_illusory_armaments	phantom_lancer	4	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	1	3
+9167647966	targeted	shadow_demon_menace	shadow_demon	8	modifier_shadow_demon_menace	1	1	0	0	0	0		3	2	3
+9167647966	targeted	void_spirit_intrinsic_edge	void_spirit	9	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9167647966	targeted	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind	141	141	40867	0	0	0		564	278	564
+9167647966	targeted	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_counter	121	160	40867	160	3	39	408667	640	316	640
+9167659854	targeted	rubick_curiosity	rubick	1	modifier_rubick_curiosity	1	308	0	275	22	307	7200	1231	520	1231
+9167659854	targeted	snapfire_boomstick	snapfire	2	modifier_snapfire_boomstick	1	1	0	0	0	0		3	2	3
+9167659854	targeted	necrolyte_sadist	necrolyte	3	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9167659854	targeted	spirit_breaker_bull_rush	spirit_breaker	6	modifier_spirit_breaker_bull_rush_intrinsic	1	464	0	340	46	463	45267	1855	925	1855
+9167659854	targeted	axe_one_man_army	axe	8	modifier_axe_one_man_army	60	60	0	0	0	0		239	115	239
+9167659854	targeted	phantom_lancer_illusory_armaments	phantom_lancer	9	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	1	3
+9167659854	targeted	rubick_curiosity	rubick	1	modifier_rubick_curiosity_from_heroes_tracker	1	19	11733	19	19	18	19733	76	38	76
+9167659854	targeted	necrolyte_sadist	necrolyte	3	modifier_necrolyte_sadist_counter	80	362	35467	362	10	282	75267	1448	722	1448
+9167659854	targeted	spirit_breaker_bull_rush	spirit_breaker	6	modifier_spirit_breaker_bull_rush	310	310	45267	310	16	0		1240	620	1240
+9167659908	targeted	rubick_curiosity	rubick	0	modifier_rubick_curiosity	1	187	0	159	22	186	96067	747	319	747
+9167659908	targeted	phantom_lancer_illusory_armaments	phantom_lancer	1	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	1	3
+9167659908	targeted	bex_madness	bex	2	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9167659908	targeted	enchantress_rabblerouser	enchantress	3	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	1	3
+9167659908	targeted	pudge_innate_graft_flesh	pudge	5	modifier_pudge_innate_graft_flesh	1	12	0	11	11	11	85800	47	23	47
+9167659908	targeted	life_stealer_ghoul_frenzy	life_stealer	6	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9167659908	targeted	rubick_curiosity	rubick	0	modifier_rubick_curiosity_from_heroes_tracker	1	9	198667	9	9	8	548400	36	17	36
+9167659908	targeted	chaos_knight_armageddon	chaos_knight	8	modifier_chaos_knight_armageddon_charge	12	12	556133	0	0	0		48	24	48
+9167659908	targeted	chaos_knight_armageddon	chaos_knight	8	modifier_chaos_knight_armageddon	1	47	557067	44	62	36	875067	188	94	188
+9167659908	targeted	chaos_knight_armageddon	chaos_knight	8	modifier_chaos_knight_armageddon_phantasms	8	8	874867	0	0	0		32	16	32
+9167699873	validation	void_spirit_intrinsic_edge	void_spirit	0	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9167699873	validation	grimstroke_ink_trail	grimstroke	1	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	2	3
+9167699873	validation	snapfire_boomstick	snapfire	4	modifier_snapfire_boomstick	1	1	0	0	0	0		3	2	3
+9167699873	validation	pugna_oblivion_savant	pugna	5	modifier_pugna_oblivion_savant	1	15	0	14	14	14	523667	59	22	59
+9167699873	validation	phoenix_dying_light	phoenix	6	modifier_phoenix_dying_light	1	1	0	0	0	0		3	1	3
+9167699873	validation	sniper_keen_scope	sniper	7	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9167699873	validation	dark_seer_aggrandize	dark_seer	9	modifier_dark_seer_aggrandize	1	1	0	0	0	0		3	1	3
+9167699894	targeted	void_spirit_intrinsic_edge	void_spirit	0	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9167699894	targeted	beastmaster_inner_beast	beastmaster	2	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9167699894	targeted	beastmaster_inner_beast	beastmaster	2	modifier_beastmaster_inner_beast	32	32	0	0	0	0		127	55	127
+9167699894	targeted	ringmaster_dark_carnival_souvenirs	ringmaster	3	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	1	3
+9167699894	targeted	tiny_insurmountable	tiny	4	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9167699894	targeted	sven_wrath_of_god	sven	5	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	2	3
+9167699894	targeted	doom_bringer_lvl_pain	doom_bringer	6	modifier_doom_bringer_lvl_pain	1	1	0	0	0	0		3	2	3
+9167699894	targeted	riki_innate_backstab	riki	7	modifier_innate_riki_backstab	1	1	0	0	0	0		3	2	3
+9167699894	targeted	enchantress_rabblerouser	enchantress	9	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	2	3
+9167699957	directed	pudge_innate_graft_flesh	pudge	0	modifier_pudge_innate_graft_flesh	1	33	0	33	34	32	98467	131	66	131
+9167699957	directed	rubick_curiosity	rubick	5	modifier_rubick_curiosity	1	243	0	206	20	242	170867	971	421	971
+9167699957	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9167699957	directed	shredder_exposure_therapy	shredder	7	modifier_shredder_exposure_therapy	1	1	0	0	0	0		3	1	3
+9167699957	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard_bonus	475	475	34600	0	0	0		1900	710	1900
+9167699957	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard_bonus_counter	32	748	34600	748	101	716	50333	2992	1172	2992
+9167699957	directed	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shield_barrier	53	645	34600	645	69	592	126800	2580	1280	2580
+9167699957	directed	rubick_curiosity	rubick	5	modifier_rubick_curiosity_from_heroes_tracker	1	10	277467	10	10	9	658000	40	17	40
+9167699957	directed	monkey_king_mischief	monkey_king	4	modifier_monkey_king_transform	20	20	516000	0	0	0		80	40	80
+9167815374	blind	zuus_static_field	zuus	0	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9167815374	blind	shredder_exposure_therapy	shredder	1	modifier_shredder_exposure_therapy	1	1	0	0	0	0		3	1	3
+9167815374	blind	nevermore_necromastery	nevermore	2	modifier_nevermore_necromastery	1	62	0	61	20	61	35267	247	107	247
+9167815374	blind	sven_wrath_of_god	sven	3	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	1	3
+9167815374	blind	ringmaster_dark_carnival_souvenirs	ringmaster	6	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9167815374	blind	furion_spirit_of_the_forest	furion	7	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9167815374	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9167815374	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_aura_marker	32	32	0	0	0	0		127	53	127
+9167815374	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_buff	49	102	9867	100	3	53	454867	408	200	408
+9167815374	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_stack	78	78	9867	0	0	0		312	151	312
+9168079887	reference	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9168079887	reference	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_marksmanship_aura_bonus	26	26	0	0	0	0		103	47	103
+9168079887	reference	bex_madness	bex	2	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9168079887	reference	wisp_equilibrium	wisp	4	modifier_wisp_equilibrium	1	1	0	0	0	0		3	2	3
+9168079887	reference	slark_essence_shift	slark	5	modifier_slark_essence_shift	1	351	0	329	29	350	151133	1403	696	1403
+9168079887	reference	mars_dauntless	mars	6	modifier_mars_dauntless	1	1	0	0	0	0		3	1	3
+9168079887	reference	mars_dauntless	mars	6	modifier_mars_dauntless_effect	34	228	0	153	5	194	51467	911	446	911
+9168079887	reference	zuus_static_field	zuus	7	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9168079887	reference	pudge_innate_graft_flesh	pudge	8	modifier_pudge_innate_graft_flesh	1	22	0	21	21	21	475133	87	44	87
+9168079887	reference	slark_essence_shift	slark	5	modifier_slark_essence_shift_buff	244	244	151133	0	0	0		976	459	976
+9168079887	reference	slark_essence_shift	slark	5	modifier_slark_essence_shift_permanent_buff	1	24	156933	24	24	23	416867	96	47	96
+9168079938	reference	sniper_keen_scope	sniper	0	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9168079938	reference	techies_mutually_assured_destruction	techies	1	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9168079938	reference	shredder_exposure_therapy	shredder	5	modifier_shredder_exposure_therapy	1	1	0	0	0	0		3	1	3
+9168079938	reference	ogre_magi_dumb_luck	ogre_magi	6	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9168079938	reference	abaddon_withering_mist	abaddon	7	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	1	3
+9168079939	reference	nevermore_necromastery	nevermore	0	modifier_nevermore_necromastery	1	123	0	122	28	122	41867	491	235	491
+9168079939	reference	bex_madness	bex	1	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9168079939	reference	shadow_demon_menace	shadow_demon	2	modifier_shadow_demon_menace	1	1	0	0	0	0		3	2	3
+9168079939	reference	enchantress_rabblerouser	enchantress	3	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	2	3
+9168079939	reference	ursa_maul	ursa	5	modifier_ursa_maul	1	1	0	0	0	0		3	1	3
+9168079939	reference	pudge_innate_graft_flesh	pudge	6	modifier_pudge_innate_graft_flesh	1	30	0	29	29	29	104000	119	60	119
+9168079939	reference	necrolyte_sadist	necrolyte	8	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9168079939	reference	necrolyte_sadist	necrolyte	8	modifier_necrolyte_sadist_counter	76	523	39467	523	16	447	76000	2092	1044	2092
+9168115922	radius	abaddon_withering_mist	abaddon	0	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9168115922	radius	crystal_maiden_glacial_guard	crystal_maiden	3	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9168115922	radius	crystal_maiden_glacial_guard	crystal_maiden	3	modifier_crystal_maiden_crystal_nova_barrier	61	61	0	0	0	0		243	122	243
+9168115922	radius	ancient_apparition_bone_chill	ancient_apparition	6	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	0	3
+9168115922	radius	tiny_insurmountable	tiny	7	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9168115922	radius	bex_madness	bex	9	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9168289928	targeted	sniper_keen_scope	sniper	0	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9168289928	targeted	weaver_threads_of_fate	weaver	2	modifier_weaver_threads_of_fate	6	71	0	40	30	65	5333	283	140	283
+9168289928	targeted	life_stealer_ghoul_frenzy	life_stealer	4	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9168289928	targeted	venomancer_poison_sting	venomancer	5	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	2	3
+9168289928	targeted	hoodwink_mistwoods_wayfarer	hoodwink	6	modifier_hoodwink_mistwoods_wayfarer_passive	1	753	0	377	1	752	3600	3011	1506	3011
+9168289928	targeted	death_prophet_witchcraft	death_prophet	7	modifier_death_prophet_witchcraft	1	1	0	0	0	0		3	2	3
+9168289928	targeted	abyssal_underlord_raid_boss	abyssal_underlord	8	modifier_abyssal_underlord_raid_boss	1	1	0	0	0	0		3	2	3
+9168289928	targeted	death_prophet_witchcraft	death_prophet	7	modifier_death_prophet_witchcraft_spirit	593	593	26000	0	0	0		2372	1186	2372
+9168289928	targeted	weaver_threads_of_fate	weaver	2	modifier_weaver_threads_of_fate_buff_linger	8	8	77133	8	15	0		32	16	32
+9168289928	targeted	abyssal_underlord_raid_boss	abyssal_underlord	8	modifier_underlord_portal_buff	11	11	263133	0	0	0		44	22	44
+9168289932	targeted	nyx_assassin_scarab_metabolism	nyx_assassin	0	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	1	3
+9168289932	targeted	nyx_assassin_scarab_metabolism	nyx_assassin	0	modifier_nyx_assassin_scarab_metabolism	103	103	0	0	0	0		411	206	411
+9168289932	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9168289932	targeted	muerta_supernatural	muerta	4	modifier_muerta_supernatural	1	30	0	29	10	29	1029400	119	54	119
+9168289932	targeted	bex_madness	bex	5	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9168289932	targeted	arc_warden_runic_infusion	arc_warden	7	modifier_arc_warden_runic_infusion	1	3	0	2	2	2	728400	11	6	11
+9168289932	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	293	293	65133	0	0	0		1172	585	1172
+9168289932	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	226	356	65133	356	3	130	328733	1424	711	1424
+9168299905	variants	crystal_maiden_glacial_guard	crystal_maiden	1	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9168299905	variants	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9168299905	variants	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	134	134	0	0	0	0		535	267	535
+9168299905	variants	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	109	158	0	157	3	49	460267	631	315	631
+9168299905	variants	drow_ranger_trueshot	drow_ranger	4	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	2	3
+9168299905	variants	drow_ranger_trueshot	drow_ranger	4	modifier_drow_ranger_marksmanship_aura_bonus	32	33	0	0	0	0		131	57	131
+9168299905	variants	zuus_static_field	zuus	6	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9168299905	variants	lina_slow_burn	lina	7	modifier_lina_slow_burn_intrinsic	1	1	0	0	0	0		3	2	3
+9168299905	variants	life_stealer_ghoul_frenzy	life_stealer	8	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9168299905	variants	crystal_maiden_glacial_guard	crystal_maiden	1	modifier_crystal_maiden_crystal_nova_barrier	64	64	9800	0	0	0		256	128	256
+9168299905	variants	dazzle_innate_weave	dazzle	0	modifier_dazzle_innate_weave_armor_counter	49	63	132200	63	2	14	373267	252	125	252
+9168299909	variants	nevermore_necromastery	nevermore	0	modifier_nevermore_necromastery	1	192	0	191	30	191	32333	767	371	767
+9168299909	variants	ursa_maul	ursa	1	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9168299909	variants	ringmaster_dark_carnival_souvenirs	ringmaster	2	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9168299909	variants	windrunner_tailwind	windrunner	4	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9168299909	variants	pudge_innate_graft_flesh	pudge	6	modifier_pudge_innate_graft_flesh	1	17	0	16	16	16	56133	67	33	67
+9168299909	variants	grimstroke_ink_trail	grimstroke	9	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	1	3
+9168299909	variants	windrunner_tailwind	windrunner	4	modifier_windrunner_tailwind	230	230	46933	0	0	0		920	456	920
+9168299909	variants	windrunner_tailwind	windrunner	4	modifier_windrunner_tailwind_counter	153	301	46933	301	4	148	182533	1204	598	1204
+9168299959	additional	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9168299959	additional	drow_ranger_trueshot	drow_ranger	1	modifier_drow_ranger_marksmanship_aura_bonus	32	32	0	0	0	0		127	54	127
+9168299959	additional	rubick_curiosity	rubick	2	modifier_rubick_curiosity	1	163	0	131	14	162	66533	651	257	651
+9168299959	additional	necrolyte_sadist	necrolyte	3	modifier_necrolyte_sadist	1	1	0	0	0	0		3	1	3
+9168299959	additional	obsidian_destroyer_equilibrium	obsidian_destroyer	4	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	1	3
+9168299959	additional	bloodseeker_sanguivore	bloodseeker	7	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	2	3
+9168299959	additional	muerta_supernatural	muerta	8	modifier_muerta_supernatural	1	26	0	25	22	25	45733	103	52	103
+9168299959	additional	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9168299959	additional	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them_aura_marker	36	36	0	0	0	0		143	69	143
+9168299959	additional	necrolyte_sadist	necrolyte	3	modifier_necrolyte_sadist_counter	72	388	113200	388	9	316	148867	1552	776	1552
+9168299959	additional	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them_buff	50	87	143467	87	3	37	342733	348	174	348
+9168299959	additional	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them_stack	69	69	143467	0	0	0		276	138	276
+9168299959	additional	rubick_curiosity	rubick	2	modifier_rubick_curiosity_from_heroes_tracker	1	9	633600	9	9	8	648133	36	17	36
+9168299964	validation	meepo_geomancy	meepo	1	modifier_meepo_geomancy	1	1	0	0	0	0		3	1	3
+9168299964	validation	hoodwink_mistwoods_wayfarer	hoodwink	2	modifier_hoodwink_mistwoods_wayfarer_passive	1	643	0	322	1	642	3267	2571	1286	2571
+9168299964	validation	wisp_equilibrium	wisp	4	modifier_wisp_equilibrium	1	1	0	0	0	0		3	1	3
+9168299964	validation	ogre_magi_dumb_luck	ogre_magi	6	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9168299983	additional	bex_madness	bex	3	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9168299983	additional	sandking_caustic_finale	sand_king	4	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9168299983	additional	phoenix_dying_light	phoenix	5	modifier_phoenix_dying_light	1	1	0	0	0	0		3	1	3
+9168299983	additional	lina_slow_burn	lina	6	modifier_lina_slow_burn_intrinsic	1	1	0	0	0	0		3	2	3
+9168299983	additional	dawnbreaker_break_of_dawn	dawnbreaker	7	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	2	3
+9168299983	additional	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9168299983	additional	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shard_bonus	321	321	0	0	0	0		1283	617	1283
+9168299983	additional	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shard_bonus_counter	31	522	0	522	37	491	41600	2087	1001	2087
+9168299983	additional	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shield_barrier	42	499	0	499	36	457	98800	1995	993	1995
+9168299983	additional	monkey_king_mischief	monkey_king	1	modifier_monkey_king_transform	4	4	698000	0	0	0		16	8	16
+9168349947	terminal	enigma_event_horizon	enigma	0	modifier_enigma_event_horizon_aura	1	1	0	0	0	0		3	2	3
+9168349947	terminal	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9168349947	terminal	spirit_breaker_bull_rush	spirit_breaker	2	modifier_spirit_breaker_bull_rush_intrinsic	1	603	0	459	64	602	81200	2411	1204	2411
+9168349947	terminal	crystal_maiden_glacial_guard	crystal_maiden	3	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9168349947	terminal	void_spirit_intrinsic_edge	void_spirit	5	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9168349947	terminal	mars_dauntless	mars	7	modifier_mars_dauntless	1	1	0	0	0	0		3	1	3
+9168349947	terminal	mars_dauntless	mars	7	modifier_mars_dauntless_effect	41	168	0	89	4	127	4467	671	313	671
+9168349947	terminal	furion_spirit_of_the_forest	furion	8	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9168349947	terminal	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind	233	233	42533	0	0	0		932	465	932
+9168349947	terminal	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_counter	166	294	42533	294	3	128	179067	1176	587	1176
+9168349947	terminal	crystal_maiden_glacial_guard	crystal_maiden	3	modifier_crystal_maiden_crystal_nova_barrier	65	65	43067	0	0	0		260	130	260
+9168349947	terminal	spirit_breaker_bull_rush	spirit_breaker	2	modifier_spirit_breaker_bull_rush	468	468	81200	468	16	0		1872	936	1872
+9168466880	radius	void_spirit_intrinsic_edge	void_spirit	0	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9168466880	radius	dawnbreaker_break_of_dawn	dawnbreaker	1	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	1	3
+9168466880	radius	crystal_maiden_glacial_guard	crystal_maiden	2	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9168466880	radius	tiny_insurmountable	tiny	3	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9168466880	radius	rubick_curiosity	rubick	4	modifier_rubick_curiosity	1	197	0	162	16	196	14133	787	306	787
+9168466880	radius	bex_madness	bex	6	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9168466880	radius	riki_innate_backstab	riki	7	modifier_innate_riki_backstab	1	1	0	0	0	0		3	2	3
+9168466880	radius	axe_one_man_army	axe	8	modifier_axe_one_man_army	65	65	0	0	0	0		259	126	259
+9168466880	radius	crystal_maiden_glacial_guard	crystal_maiden	2	modifier_crystal_maiden_crystal_nova_barrier	56	56	38133	0	0	0		224	110	224
+9168466880	radius	rubick_curiosity	rubick	4	modifier_rubick_curiosity_from_heroes_tracker	1	15	380133	15	15	14	531667	60	29	60
+9168599919	variants	pangolier_fortune_favors_the_bold	pangolier	0	modifier_pangolier_fortune_favors_the_bold	1	1	0	0	0	0		3	2	3
+9168599919	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	2	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9168599919	variants	nyx_assassin_scarab_metabolism	nyx_assassin	4	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	2	3
+9168599919	variants	nyx_assassin_scarab_metabolism	nyx_assassin	4	modifier_nyx_assassin_scarab_metabolism	68	68	0	0	0	0		271	134	271
+9168599919	variants	furion_spirit_of_the_forest	furion	5	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	1	3
+9168599919	variants	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9168599919	variants	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_aura_marker	39	39	0	0	0	0		155	62	155
+9168599919	variants	ogre_magi_dumb_luck	ogre_magi	9	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9168599919	variants	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_buff	70	132	1333	129	3	62	217400	528	261	528
+9168599919	variants	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_stack	101	101	1333	0	0	0		404	199	404
+9168599919	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	2	modifier_skywrath_mage_shard_bonus	484	484	2267	0	0	0		1936	826	1936
+9168599919	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	2	modifier_skywrath_mage_shard_bonus_counter	36	849	2267	849	38	813	66133	3396	1462	3396
+9168599919	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	2	modifier_skywrath_mage_shield_barrier	58	746	2267	746	36	688	83067	2984	1489	2984
+9168599941	variants	obsidian_destroyer_equilibrium	obsidian_destroyer	1	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	1	3
+9168599941	variants	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9168599941	variants	hoodwink_mistwoods_wayfarer	hoodwink	3	modifier_hoodwink_mistwoods_wayfarer_passive	1	789	0	395	1	788	2067	3155	1577	3155
+9168599941	variants	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	147	147	11733	0	0	0		587	293	587
+9168599941	variants	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	115	177	11733	177	3	62	143533	707	353	707
+9168599952	variants	zuus_static_field	zuus	2	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9168599952	variants	ursa_maul	ursa	4	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9168599952	variants	spectre_desolate	spectre	6	modifier_spectre_desolate	1	1	0	0	0	0		3	1	3
+9168599952	variants	void_spirit_intrinsic_edge	void_spirit	8	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9168599952	variants	axe_one_man_army	axe	3	modifier_axe_one_man_army	127	127	14867	0	0	0		508	254	508
+9168599952	variants	chaos_knight_armageddon	chaos_knight	7	modifier_chaos_knight_armageddon_charge	3	3	1238400	0	0	0		12	6	12
+9168599952	variants	chaos_knight_armageddon	chaos_knight	7	modifier_chaos_knight_armageddon	1	5	1239000	5	15	2	1240000	20	10	20
+9168599973	blind	ringmaster_dark_carnival_souvenirs	ringmaster	0	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	1	3
+9168599973	blind	dawnbreaker_break_of_dawn	dawnbreaker	3	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	2	3
+9168599973	blind	bloodseeker_sanguivore	bloodseeker	5	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	1	3
+9168599973	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9168599973	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_aura_marker	36	36	0	0	0	0		143	63	143
+9168599973	blind	bex_madness	bex	9	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9168599973	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_buff	59	99	47800	96	3	40	551600	396	195	396
+9168599973	blind	legion_commander_outfight_them	legion_commander	8	modifier_legion_commander_outfight_them_stack	80	80	47800	0	0	0		320	156	320
+9168709901	targeted	abaddon_withering_mist	abaddon	0	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	1	3
+9168709901	targeted	alchemist_goblins_greed	alchemist	3	modifier_alchemist_goblins_greed	1	318	0	318	22	317	125733	1271	596	1271
+9168709901	targeted	necrolyte_sadist	necrolyte	4	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9168709901	targeted	enigma_event_horizon	enigma	5	modifier_enigma_event_horizon_aura	1	1	0	0	0	0		3	2	3
+9168709901	targeted	necrolyte_sadist	necrolyte	4	modifier_necrolyte_sadist_counter	110	817	43067	817	15	707	45200	3268	1629	3268
+9168709901	targeted	alchemist_goblins_greed	alchemist	3	modifier_alchemist_scepter_bonus_damage	1	2	1386467	2	2	1	2023000	8	4	8
+9168899845	additional	rubick_curiosity	rubick	0	modifier_rubick_curiosity	1	170	0	147	18	169	4200	679	295	679
+9168899845	additional	medusa_mana_shield	medusa	3	modifier_medusa_mana_shield	1	1	0	0	0	0		3	1	3
+9168899845	additional	pudge_innate_graft_flesh	pudge	4	modifier_pudge_innate_graft_flesh	1	12	0	12	12	11	324667	47	23	47
+9168899845	additional	sniper_keen_scope	sniper	5	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9168899845	additional	zuus_static_field	zuus	6	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9168899845	additional	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9168899845	additional	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_aura_marker	27	27	0	0	0	0		107	52	107
+9168899845	additional	ringmaster_dark_carnival_souvenirs	ringmaster	8	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9168899845	additional	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_buff	35	75	89533	74	3	40	245600	300	148	300
+9168899845	additional	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_stack	56	56	89533	0	0	0		224	110	224
+9168899845	additional	rubick_curiosity	rubick	0	modifier_rubick_curiosity_from_heroes_tracker	1	8	574600	8	8	7	834667	32	15	32
+9168899849	validation	rubick_curiosity	rubick	1	modifier_rubick_curiosity	1	242	0	206	24	241	33933	967	350	967
+9168899849	validation	dawnbreaker_break_of_dawn	dawnbreaker	3	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	1	3
+9168899849	validation	sandking_caustic_finale	sand_king	5	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9168899849	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9168899849	validation	bex_madness	bex	7	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9168899849	validation	ursa_maul	ursa	8	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9168899849	validation	beastmaster_inner_beast	beastmaster	9	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9168899849	validation	beastmaster_inner_beast	beastmaster	9	modifier_beastmaster_inner_beast	35	35	0	0	0	0		139	64	139
+9168899849	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard_bonus	258	258	26000	0	0	0		1032	458	1032
+9168899849	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard_bonus_counter	27	437	26000	437	21	410	39600	1748	779	1748
+9168899849	validation	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shield_barrier	41	377	26000	377	21	336	48800	1508	747	1508
+9168899849	validation	monkey_king_mischief	monkey_king	0	modifier_monkey_king_transform	6	6	109333	0	0	0		24	12	24
+9168899849	validation	rubick_curiosity	rubick	1	modifier_rubick_curiosity_from_heroes_tracker	1	6	682000	6	6	5	781533	24	12	24
+9168899930	directed	void_spirit_intrinsic_edge	void_spirit	0	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9168899930	directed	tusk_bitter_chill	tusk	2	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	2	3
+9168899930	directed	spectre_desolate	spectre	3	modifier_spectre_desolate	1	1	0	0	0	0		3	2	3
+9168899930	directed	nyx_assassin_scarab_metabolism	nyx_assassin	4	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	2	3
+9168899930	directed	nyx_assassin_scarab_metabolism	nyx_assassin	4	modifier_nyx_assassin_scarab_metabolism	116	116	0	0	0	0		463	232	463
+9168899930	directed	zuus_static_field	zuus	6	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9168899930	directed	dazzle_innate_weave	dazzle	7	modifier_dazzle_innate_weave_armor_counter	68	81	123067	80	2	13	867067	324	158	324
+9168899965	variants	muerta_supernatural	muerta	1	modifier_muerta_supernatural	1	29	0	28	8	28	458667	115	52	115
+9168899965	variants	snapfire_boomstick	snapfire	2	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9168899965	variants	rubick_curiosity	rubick	3	modifier_rubick_curiosity	1	293	0	271	28	292	115533	1171	487	1171
+9168899965	variants	windrunner_tailwind	windrunner	4	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9168899965	variants	pudge_innate_graft_flesh	pudge	5	modifier_pudge_innate_graft_flesh	1	22	0	21	21	21	9067	87	43	87
+9168899965	variants	gyrocopter_afterburner	gyrocopter	6	modifier_gyrocopter_afterburner	1	4288	0	4182	56	4287	38933	17150	8292	17150
+9168899965	variants	windrunner_tailwind	windrunner	4	modifier_windrunner_tailwind	160	160	72933	0	0	0		640	320	640
+9168899965	variants	windrunner_tailwind	windrunner	4	modifier_windrunner_tailwind_counter	123	195	72933	195	3	72	74067	780	390	780
+9168899965	variants	rubick_curiosity	rubick	3	modifier_rubick_curiosity_from_heroes_tracker	1	13	706400	13	13	12	1293133	52	26	52
+9168899966	targeted	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9168899966	targeted	lina_slow_burn	lina	3	modifier_lina_slow_burn_intrinsic	1	1	0	0	0	0		3	1	3
+9168899966	targeted	bloodseeker_sanguivore	bloodseeker	4	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	1	3
+9168899966	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9168899966	targeted	sniper_keen_scope	sniper	9	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9168899966	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shard_bonus	461	461	2933	0	0	0		1844	815	1844
+9168899966	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shard_bonus_counter	32	767	2933	767	41	735	71267	3067	1338	3067
+9168899966	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	5	modifier_skywrath_mage_shield_barrier	55	669	2933	669	41	614	104267	2676	1330	2676
+9168899966	targeted	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind	526	526	62067	0	0	0		2104	1031	2104
+9168899966	targeted	windrunner_tailwind	windrunner	0	modifier_windrunner_tailwind_counter	170	792	62067	791	17	622	399533	3168	1575	3168
+9168899993	variants	nevermore_necromastery	nevermore	2	modifier_nevermore_necromastery	1	83	0	82	20	82	54933	331	157	331
+9168899993	variants	tiny_insurmountable	tiny	3	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9168899993	variants	arc_warden_runic_infusion	arc_warden	5	modifier_arc_warden_runic_infusion	1	3	0	2	2	2	1342067	11	6	11
+9168899993	variants	bex_madness	bex	6	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9168899993	variants	nyx_assassin_scarab_metabolism	nyx_assassin	8	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	1	3
+9168899993	variants	nyx_assassin_scarab_metabolism	nyx_assassin	8	modifier_nyx_assassin_scarab_metabolism	81	81	0	0	0	0		323	162	323
+9168919860	targeted	muerta_supernatural	muerta	0	modifier_muerta_supernatural	1	27	0	26	6	26	129400	107	50	107
+9168919860	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9168919860	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9168919860	targeted	dawnbreaker_break_of_dawn	dawnbreaker	4	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	1	3
+9168919860	targeted	wisp_equilibrium	wisp	5	modifier_wisp_equilibrium	1	1	0	0	0	0		3	2	3
+9168919860	targeted	techies_mutually_assured_destruction	techies	7	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9168919860	targeted	ursa_maul	ursa	8	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9168919860	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shard_bonus	386	386	44000	0	0	0		1544	612	1544
+9168919860	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shard_bonus_counter	35	692	44000	692	33	657	60467	2768	1085	2768
+9168919860	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	3	modifier_skywrath_mage_shield_barrier	56	564	44000	564	28	508	122067	2256	1126	2256
+9168919860	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	232	232	60800	0	0	0		928	463	928
+9168919860	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	197	266	60800	263	3	69	266067	1064	531	1064
+9168919904	targeted	snapfire_boomstick	snapfire	0	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9168919904	targeted	ancient_apparition_bone_chill	ancient_apparition	1	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	1	3
+9168919904	targeted	sven_wrath_of_god	sven	3	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	1	3
+9168919904	targeted	obsidian_destroyer_equilibrium	obsidian_destroyer	4	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	1	3
+9168919904	targeted	zuus_static_field	zuus	5	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9168919904	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9168919904	targeted	ursa_maul	ursa	7	modifier_ursa_maul	1	1	0	0	0	0		3	1	3
+9168919904	targeted	dawnbreaker_break_of_dawn	dawnbreaker	8	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	1	3
+9168919904	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard_bonus	611	611	68333	0	0	0		2444	1056	2444
+9168919904	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shard_bonus_counter	39	1081	68333	1081	49	1042	86667	4324	1852	4324
+9168919904	targeted	skywrath_mage_shield_of_the_scion	skywrath_mage	6	modifier_skywrath_mage_shield_barrier	59	986	68333	986	46	927	94000	3944	1971	3944
+9168934050	confirmation	obsidian_destroyer_equilibrium	obsidian_destroyer	0	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	1	3
+9168934050	confirmation	sniper_keen_scope	sniper	1	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9168934050	confirmation	death_prophet_witchcraft	death_prophet	2	modifier_death_prophet_witchcraft	1	1	0	0	0	0		3	2	3
+9168934050	confirmation	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9168934050	confirmation	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_aura_marker	36	36	0	0	0	0		143	69	143
+9168934050	confirmation	necrolyte_sadist	necrolyte	7	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9168934050	confirmation	gyrocopter_afterburner	gyrocopter	9	modifier_gyrocopter_afterburner	1	3282	0	3201	72	3281	36200	13127	6092	13127
+9168934050	confirmation	death_prophet_witchcraft	death_prophet	2	modifier_death_prophet_witchcraft_spirit	433	433	33133	0	0	0		1732	862	1732
+9168934050	confirmation	necrolyte_sadist	necrolyte	7	modifier_necrolyte_sadist_counter	97	714	39333	714	16	617	44467	2856	1424	2856
+9168934050	confirmation	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_buff	72	137	54400	137	3	65	478400	548	273	548
+9168934050	confirmation	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_stack	106	106	54400	0	0	0		424	211	424
+9168999782	blind	drow_ranger_trueshot	drow_ranger	0	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	2	3
+9168999782	blind	drow_ranger_trueshot	drow_ranger	0	modifier_drow_ranger_marksmanship_aura_bonus	36	37	0	0	0	0		147	64	147
+9168999782	blind	hoodwink_mistwoods_wayfarer	hoodwink	1	modifier_hoodwink_mistwoods_wayfarer_passive	1	665	0	333	1	664	1800	2659	1327	2659
+9168999782	blind	largo_encore	largo	4	modifier_largo_encore	1	1	0	0	0	0		3	2	3
+9168999782	blind	dawnbreaker_break_of_dawn	dawnbreaker	5	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	1	3
+9168999782	blind	gyrocopter_afterburner	gyrocopter	6	modifier_gyrocopter_afterburner	1	3015	0	2935	63	3014	400	12059	5352	12059
+9168999782	blind	ringmaster_dark_carnival_souvenirs	ringmaster	7	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9168999782	blind	morphling_ebb_and_flow	morphling	8	modifier_morphling_ebb_and_flow_intrinsic	1	1	0	0	0	0		3	1	3
+9168999782	blind	slark_essence_shift	slark	9	modifier_slark_essence_shift	1	354	0	332	37	353	32867	1415	704	1415
+9168999782	blind	slark_essence_shift	slark	9	modifier_slark_essence_shift_buff	243	243	32867	0	0	0		972	460	972
+9168999782	blind	slark_essence_shift	slark	9	modifier_slark_essence_shift_permanent_buff	1	15	482000	15	15	14	835067	60	27	60
+9169039906	reference	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9169039906	reference	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them_aura_marker	24	24	0	0	0	0		95	42	95
+9169039906	reference	grimstroke_ink_trail	grimstroke	6	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	1	3
+9169039906	reference	tiny_insurmountable	tiny	8	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9169039906	reference	bex_madness	bex	9	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9169039906	reference	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them_buff	51	85	45333	82	3	34	199800	340	167	340
+9169039906	reference	legion_commander_outfight_them	legion_commander	3	modifier_legion_commander_outfight_them_stack	68	68	45333	0	0	0		272	133	272
+9169039960	reference	abaddon_withering_mist	abaddon	2	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9169039960	reference	meepo_geomancy	meepo	5	modifier_meepo_geomancy	1	1	0	0	0	0		3	1	3
+9169039960	reference	crystal_maiden_glacial_guard	crystal_maiden	7	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9169039960	reference	spirit_breaker_bull_rush	spirit_breaker	9	modifier_spirit_breaker_bull_rush_intrinsic	1	249	0	201	40	248	48000	995	495	995
+9169039960	reference	crystal_maiden_glacial_guard	crystal_maiden	7	modifier_crystal_maiden_crystal_nova_barrier	62	62	36533	0	0	0		248	122	248
+9169039960	reference	spirit_breaker_bull_rush	spirit_breaker	9	modifier_spirit_breaker_bull_rush	160	160	48000	160	8	0		640	319	640
+9169039960	reference	chaos_knight_armageddon	chaos_knight	8	modifier_chaos_knight_armageddon_charge	5	5	686800	0	0	0		20	10	20
+9169039960	reference	chaos_knight_armageddon	chaos_knight	8	modifier_chaos_knight_armageddon	1	36	686867	34	46	31	687333	144	72	144
+9169039960	reference	chaos_knight_armageddon	chaos_knight	8	modifier_chaos_knight_armageddon_phantasms	5	5	686867	0	0	0		20	10	20
+9169129975	targeted	snapfire_boomstick	snapfire	1	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9169129975	targeted	sniper_keen_scope	sniper	6	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169129975	targeted	tusk_bitter_chill	tusk	9	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	2	3
+9169129975	targeted	monkey_king_mischief	monkey_king	5	modifier_monkey_king_transform	23	23	25267	0	0	0		92	46	92
+9169199959	additional	rubick_curiosity	rubick	0	modifier_rubick_curiosity	1	234	0	202	22	233	108600	935	355	935
+9169199959	additional	bex_madness	bex	1	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9169199959	additional	abaddon_withering_mist	abaddon	2	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9169199959	additional	pudge_innate_graft_flesh	pudge	5	modifier_pudge_innate_graft_flesh	1	38	0	37	37	37	133467	151	75	151
+9169199959	additional	windrunner_tailwind	windrunner	7	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9169199959	additional	monkey_king_mischief	monkey_king	9	modifier_monkey_king_transform	23	23	6467	0	0	0		92	46	92
+9169199959	additional	windrunner_tailwind	windrunner	7	modifier_windrunner_tailwind	182	182	38333	0	0	0		728	364	728
+9169199959	additional	windrunner_tailwind	windrunner	7	modifier_windrunner_tailwind_counter	137	225	38333	225	8	88	271067	900	450	900
+9169199959	additional	rubick_curiosity	rubick	0	modifier_rubick_curiosity_from_heroes_tracker	1	12	130600	12	12	11	672933	48	21	48
+9169199960	variants	slark_essence_shift	slark	1	modifier_slark_essence_shift	1	404	0	378	44	403	1467	1615	789	1615
+9169199960	variants	slark_essence_shift	slark	1	modifier_slark_essence_shift_buff	303	303	0	0	0	0		1208	500	1208
+9169199960	variants	crystal_maiden_glacial_guard	crystal_maiden	3	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9169199960	variants	axe_one_man_army	axe	4	modifier_axe_one_man_army	64	64	0	0	0	0		255	118	255
+9169199960	variants	doom_bringer_lvl_pain	doom_bringer	5	modifier_doom_bringer_lvl_pain	1	1	0	0	0	0		3	2	3
+9169199960	variants	dark_seer_aggrandize	dark_seer	7	modifier_dark_seer_aggrandize	1	1	0	0	0	0		3	2	3
+9169199960	variants	monkey_king_mischief	monkey_king	9	modifier_monkey_king_transform	9	9	0	0	0	0		35	18	35
+9169199960	variants	slark_essence_shift	slark	1	modifier_slark_essence_shift_permanent_buff	1	17	7467	17	17	16	39867	68	27	68
+9169199960	variants	crystal_maiden_glacial_guard	crystal_maiden	3	modifier_crystal_maiden_crystal_nova_barrier	119	119	7467	0	0	0		476	238	476
+9169199981	additional	snapfire_boomstick	snapfire	0	modifier_snapfire_boomstick	1	1	0	0	0	0		3	2	3
+9169199981	additional	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9169199981	additional	life_stealer_ghoul_frenzy	life_stealer	2	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9169199981	additional	techies_mutually_assured_destruction	techies	5	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9169199981	additional	night_stalker_hunter_in_the_night	night_stalker	6	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	1	3
+9169199981	additional	sniper_keen_scope	sniper	7	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9169199981	additional	drow_ranger_trueshot	drow_ranger	8	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9169199981	additional	drow_ranger_trueshot	drow_ranger	8	modifier_drow_ranger_marksmanship_aura_bonus	33	34	0	0	0	0		135	57	135
+9169199981	additional	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind	186	186	37867	0	0	0		744	370	744
+9169199981	additional	windrunner_tailwind	windrunner	1	modifier_windrunner_tailwind_counter	144	228	37867	226	3	84	384933	912	454	912
+9169239061	rare	sniper_keen_scope	sniper	1	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169239061	rare	bex_madness	bex	3	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9169239061	rare	ogre_magi_dumb_luck	ogre_magi	4	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9169239061	rare	tusk_bitter_chill	tusk	5	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	2	3
+9169239061	rare	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9169239061	rare	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind	262	262	0	0	0	0		1047	520	1047
+9169239061	rare	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_counter	198	318	0	318	4	120	575133	1271	632	1271
+9169239061	rare	broodmother_spiders_milk	broodmother	7	modifier_broodmother_spiders_milk	1	1	0	0	0	0		3	1	3
+9169239061	rare	techies_mutually_assured_destruction	techies	9	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9169239061	rare	broodmother_spiders_milk	broodmother	7	modifier_broodmother_spiders_milk_heal	421	421	45867	0	0	0		1684	842	1684
+9169239061	rare	monkey_king_mischief	monkey_king	0	modifier_monkey_king_transform	2	2	1089667	0	0	0		8	4	8
+9169339888	targeted	drow_ranger_trueshot	drow_ranger	0	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9169339888	targeted	drow_ranger_trueshot	drow_ranger	0	modifier_drow_ranger_marksmanship_aura_bonus	28	29	0	0	0	0		115	50	115
+9169339888	targeted	tidehunter_leviathans_catch	tidehunter	1	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	1	3
+9169339888	targeted	furion_spirit_of_the_forest	furion	5	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9169339888	targeted	sven_wrath_of_god	sven	8	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	2	3
+9169339888	targeted	weaver_threads_of_fate	weaver	9	modifier_weaver_threads_of_fate	3	103	0	55	20	100	15200	411	206	411
+9169339888	targeted	tidehunter_leviathans_catch	tidehunter	1	modifier_tidehunter_leviathans_catch_stacks	1	26	88667	26	26	25	143400	104	51	104
+9169339888	targeted	tidehunter_leviathans_catch	tidehunter	1	modifier_tidehunter_leviathans_catch_counter	1	17	143400	17	17	16	561133	68	33	68
+9169339888	targeted	weaver_threads_of_fate	weaver	9	modifier_weaver_threads_of_fate_buff_linger	13	13	498733	12	10	0		52	26	52
+9169339972	targeted	night_stalker_hunter_in_the_night	night_stalker	2	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	2	3
+9169339972	targeted	life_stealer_ghoul_frenzy	life_stealer	3	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9169339972	targeted	snapfire_boomstick	snapfire	4	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9169339972	targeted	sandking_caustic_finale	sand_king	5	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9169339972	targeted	sniper_keen_scope	sniper	7	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9169339972	targeted	rubick_curiosity	rubick	8	modifier_rubick_curiosity	1	413	0	382	36	412	13867	1651	610	1651
+9169339972	targeted	rubick_curiosity	rubick	8	modifier_rubick_curiosity_from_heroes_tracker	1	9	0	9	9	8	62133	35	17	35
+9169339972	targeted	windrunner_tailwind	windrunner	9	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9169339972	targeted	windrunner_tailwind	windrunner	9	modifier_windrunner_tailwind	174	174	4400	0	0	0		696	347	696
+9169339972	targeted	windrunner_tailwind	windrunner	9	modifier_windrunner_tailwind_counter	130	219	4400	218	3	89	290933	876	437	876
+9169469888	targeted	bloodseeker_sanguivore	bloodseeker	3	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	1	3
+9169469888	targeted	techies_mutually_assured_destruction	techies	4	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9169469888	targeted	rubick_curiosity	rubick	5	modifier_rubick_curiosity	1	141	0	116	18	140	35600	563	212	563
+9169469888	targeted	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9169469888	targeted	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_aura_marker	30	30	0	0	0	0		119	52	119
+9169469888	targeted	sniper_keen_scope	sniper	8	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169469888	targeted	monkey_king_mischief	monkey_king	2	modifier_monkey_king_transform	37	37	14200	0	0	0		148	74	148
+9169469888	targeted	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_buff	44	81	48133	80	3	37	292467	324	160	324
+9169469888	targeted	legion_commander_outfight_them	legion_commander	7	modifier_legion_commander_outfight_them_stack	64	64	48133	0	0	0		256	125	256
+9169469888	targeted	rubick_curiosity	rubick	5	modifier_rubick_curiosity_from_heroes_tracker	1	11	167400	11	11	10	261400	44	20	44
+9169499873	stress	abaddon_withering_mist	abaddon	0	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9169499873	stress	shadow_demon_menace	shadow_demon	2	modifier_shadow_demon_menace	1	1	0	0	0	0		3	2	3
+9169499873	stress	phantom_lancer_illusory_armaments	phantom_lancer	3	modifier_phantom_lancer_illusory_armaments	1	1	0	0	0	0		3	2	3
+9169499873	stress	arc_warden_runic_infusion	arc_warden	5	modifier_arc_warden_runic_infusion	1	13	0	12	12	12	382000	51	25	51
+9169499873	stress	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9169499873	stress	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them_aura_marker	56	56	867	0	0	0		224	94	224
+9169499873	stress	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them_buff	104	166	2200	162	3	62	636733	664	328	664
+9169499873	stress	legion_commander_outfight_them	legion_commander	9	modifier_legion_commander_outfight_them_stack	135	135	2200	0	0	0		540	266	540
+9169499895	variants	venomancer_poison_sting	venomancer	0	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	1	3
+9169499895	variants	pudge_innate_graft_flesh	pudge	1	modifier_pudge_innate_graft_flesh	1	14	0	13	13	13	120400	55	27	55
+9169499895	variants	sniper_keen_scope	sniper	3	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9169499895	variants	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	1	3
+9169499895	variants	ancient_apparition_bone_chill	ancient_apparition	7	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	2	3
+9169499895	variants	meepo_geomancy	meepo	8	modifier_meepo_geomancy	1	1	0	0	0	0		3	2	3
+9169499895	variants	snapfire_boomstick	snapfire	9	modifier_snapfire_boomstick	1	1	0	0	0	0		3	2	3
+9169499895	variants	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind	193	193	38467	0	0	0		772	381	772
+9169499895	variants	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_counter	148	234	38467	234	4	86	314933	936	463	936
+9169499955	variants	hoodwink_mistwoods_wayfarer	hoodwink	0	modifier_hoodwink_mistwoods_wayfarer_passive	1	652	0	326	1	651	1000	2607	1303	2607
+9169499955	variants	crystal_maiden_glacial_guard	crystal_maiden	2	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9169499955	variants	snapfire_boomstick	snapfire	3	modifier_snapfire_boomstick	1	1	0	0	0	0		3	1	3
+9169499955	variants	meepo_geomancy	meepo	4	modifier_meepo_geomancy	1	1	0	0	0	0		3	1	3
+9169499955	variants	omniknight_degen_aura	omniknight	5	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	2	3
+9169499955	variants	bex_madness	bex	6	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9169499955	variants	medusa_mana_shield	medusa	7	modifier_medusa_mana_shield	1	1	0	0	0	0		3	2	3
+9169499955	variants	crystal_maiden_glacial_guard	crystal_maiden	2	modifier_crystal_maiden_crystal_nova_barrier	89	89	42333	0	0	0		356	177	356
+9169499971	variants	abaddon_withering_mist	abaddon	1	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9169499971	variants	techies_mutually_assured_destruction	techies	2	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	2	3
+9169499971	variants	pudge_innate_graft_flesh	pudge	3	modifier_pudge_innate_graft_flesh	1	34	0	33	33	33	279467	135	68	135
+9169499971	variants	spirit_breaker_bull_rush	spirit_breaker	4	modifier_spirit_breaker_bull_rush_intrinsic	1	432	0	317	68	431	35400	1727	863	1727
+9169499971	variants	gyrocopter_afterburner	gyrocopter	5	modifier_gyrocopter_afterburner	1	1237	0	1169	52	1236	35200	4947	2218	4947
+9169499971	variants	rubick_curiosity	rubick	7	modifier_rubick_curiosity	1	219	0	187	20	218	54533	875	346	875
+9169499971	variants	axe_one_man_army	axe	8	modifier_axe_one_man_army	113	113	0	0	0	0		451	219	451
+9169499971	variants	spirit_breaker_bull_rush	spirit_breaker	4	modifier_spirit_breaker_bull_rush	301	301	35400	301	16	0		1204	602	1204
+9169499971	variants	rubick_curiosity	rubick	7	modifier_rubick_curiosity_from_heroes_tracker	1	7	606000	7	7	6	872733	28	13	28
+9169499976	directed	obsidian_destroyer_equilibrium	obsidian_destroyer	1	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	1	3
+9169499976	directed	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	1	3
+9169499976	directed	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_crystal_nova_barrier	85	85	0	0	0	0		339	170	339
+9169499976	directed	sniper_keen_scope	sniper	6	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169499976	directed	ancient_apparition_bone_chill	ancient_apparition	7	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	2	3
+9169499976	directed	chaos_knight_armageddon	chaos_knight	0	modifier_chaos_knight_armageddon_charge	9	9	933267	0	0	0		36	18	36
+9169499976	directed	chaos_knight_armageddon	chaos_knight	0	modifier_chaos_knight_armageddon	1	42	934200	41	50	33	935200	168	84	168
+9169499976	directed	chaos_knight_armageddon	chaos_knight	0	modifier_chaos_knight_armageddon_phantasms	7	7	1187733	0	0	0		28	14	28
+9169499983	targeted	rubick_curiosity	rubick	1	modifier_rubick_curiosity	1	221	0	193	14	220	54667	883	354	883
+9169499983	targeted	bex_madness	bex	2	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9169499983	targeted	void_spirit_intrinsic_edge	void_spirit	3	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9169499983	targeted	spirit_breaker_bull_rush	spirit_breaker	4	modifier_spirit_breaker_bull_rush_intrinsic	1	397	0	298	36	396	56933	1587	793	1587
+9169499983	targeted	zuus_static_field	zuus	5	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9169499983	targeted	ringmaster_dark_carnival_souvenirs	ringmaster	7	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9169499983	targeted	night_stalker_hunter_in_the_night	night_stalker	8	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	2	3
+9169499983	targeted	spirit_breaker_bull_rush	spirit_breaker	4	modifier_spirit_breaker_bull_rush	291	291	56933	291	8	0		1164	582	1164
+9169499983	targeted	rubick_curiosity	rubick	1	modifier_rubick_curiosity_from_heroes_tracker	1	5	427333	5	5	4	594133	20	9	20
+9169499989	targeted	crystal_maiden_glacial_guard	crystal_maiden	1	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9169499989	targeted	crystal_maiden_glacial_guard	crystal_maiden	1	modifier_crystal_maiden_crystal_nova_barrier	98	98	0	0	0	0		391	196	391
+9169499989	targeted	ursa_maul	ursa	3	modifier_ursa_maul	1	1	0	0	0	0		3	2	3
+9169499989	targeted	doom_bringer_lvl_pain	doom_bringer	4	modifier_doom_bringer_lvl_pain	1	1	0	0	0	0		3	2	3
+9169499989	targeted	rubick_curiosity	rubick	5	modifier_rubick_curiosity	1	374	0	326	22	373	19200	1495	649	1495
+9169499989	targeted	ogre_magi_dumb_luck	ogre_magi	6	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9169499989	targeted	void_spirit_intrinsic_edge	void_spirit	7	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9169499989	targeted	axe_one_man_army	axe	9	modifier_axe_one_man_army	102	102	0	0	0	0		407	204	407
+9169499989	targeted	monkey_king_mischief	monkey_king	0	modifier_monkey_king_transform	4	4	2000	0	0	0		16	8	16
+9169499989	targeted	rubick_curiosity	rubick	5	modifier_rubick_curiosity_from_heroes_tracker	1	25	226000	25	25	24	360333	100	49	100
+9169518298	reference	tusk_bitter_chill	tusk	2	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	1	3
+9169518298	reference	beastmaster_inner_beast	beastmaster	3	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9169518298	reference	beastmaster_inner_beast	beastmaster	3	modifier_beastmaster_inner_beast	25	25	0	0	0	0		99	48	99
+9169518298	reference	sniper_keen_scope	sniper	8	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169518298	reference	enigma_event_horizon	enigma	9	modifier_enigma_event_horizon_aura	1	1	0	0	0	0		3	2	3
+9169526277	terminal	slark_essence_shift	slark	3	modifier_slark_essence_shift	1	300	0	275	36	299	11133	1199	591	1199
+9169526277	terminal	slark_essence_shift	slark	3	modifier_slark_essence_shift_buff	209	209	0	0	0	0		834	398	834
+9169526277	terminal	tidehunter_leviathans_catch	tidehunter	8	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	2	3
+9169526277	terminal	ancient_apparition_bone_chill	ancient_apparition	9	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	2	3
+9169526277	terminal	tidehunter_leviathans_catch	tidehunter	8	modifier_tidehunter_leviathans_catch_stacks	1	29	67267	29	29	28	78667	116	58	116
+9169526277	terminal	tidehunter_leviathans_catch	tidehunter	8	modifier_tidehunter_leviathans_catch_counter	1	17	67267	17	17	16	255533	68	34	68
+9169526277	terminal	slark_essence_shift	slark	3	modifier_slark_essence_shift_permanent_buff	1	8	550400	8	8	7	956600	32	15	32
+9169591966	blind	night_stalker_hunter_in_the_night	night_stalker	0	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	2	3
+9169591966	blind	ogre_magi_dumb_luck	ogre_magi	2	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	1	3
+9169591966	blind	slark_essence_shift	slark	3	modifier_slark_essence_shift	1	416	0	398	42	415	67	1663	821	1663
+9169591966	blind	slark_essence_shift	slark	3	modifier_slark_essence_shift_buff	294	294	0	0	0	0		1175	491	1175
+9169591966	blind	venomancer_poison_sting	venomancer	4	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	2	3
+9169591966	blind	nyx_assassin_scarab_metabolism	nyx_assassin	5	modifier_nyx_assassin_scarab_metabolism_tracker	1	1	0	0	0	0		3	0	3
+9169591966	blind	furion_spirit_of_the_forest	furion	6	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	2	3
+9169591966	blind	zuus_static_field	zuus	7	modifier_zuus_static_field	1	1	0	0	0	0		3	1	3
+9169591966	blind	abaddon_withering_mist	abaddon	8	modifier_abaddon_withering_mist	1	1	0	0	0	0		3	2	3
+9169591966	blind	slark_essence_shift	slark	3	modifier_slark_essence_shift_permanent_buff	1	21	67	21	21	20	33200	84	42	84
+9169591966	blind	nyx_assassin_scarab_metabolism	nyx_assassin	5	modifier_nyx_assassin_scarab_metabolism	58	58	2733	0	0	0		232	116	232
+9169591966	blind	monkey_king_mischief	monkey_king	9	modifier_monkey_king_transform	14	14	4067	0	0	0		56	28	56
+9169723650	blind	shadow_demon_menace	shadow_demon	0	modifier_shadow_demon_menace	1	1	0	0	0	0		3	2	3
+9169723650	blind	luna_lunar_blessing	luna	1	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	2	3
+9169723650	blind	luna_lunar_blessing	luna	1	modifier_luna_lunar_blessing_aura	53	57	0	0	0	0		227	112	227
+9169723650	blind	magnataur_solid_core	magnataur	2	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9169723650	blind	legion_commander_outfight_them	legion_commander	4	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	2	3
+9169723650	blind	legion_commander_outfight_them	legion_commander	4	modifier_legion_commander_outfight_them_aura_marker	25	25	0	0	0	0		99	44	99
+9169723650	blind	weaver_threads_of_fate	weaver	5	modifier_weaver_threads_of_fate	7	93	0	55	30	86	42867	371	183	371
+9169723650	blind	largo_encore	largo	7	modifier_largo_encore	1	1	0	0	0	0		3	1	3
+9169723650	blind	rubick_curiosity	rubick	9	modifier_rubick_curiosity	1	153	0	130	20	152	33600	611	249	611
+9169723650	blind	legion_commander_outfight_them	legion_commander	4	modifier_legion_commander_outfight_them_buff	43	74	93667	71	3	31	203733	296	145	296
+9169723650	blind	legion_commander_outfight_them	legion_commander	4	modifier_legion_commander_outfight_them_stack	58	58	93667	0	0	0		232	112	232
+9169723650	blind	weaver_threads_of_fate	weaver	5	modifier_weaver_threads_of_fate_buff_linger	24	24	165133	15	10	0		96	48	96
+9169723650	blind	rubick_curiosity	rubick	9	modifier_rubick_curiosity_from_heroes_tracker	1	5	760000	5	5	4	1189800	20	10	20
+9169789860	confirmation	wisp_equilibrium	wisp	0	modifier_wisp_equilibrium	1	1	0	0	0	0		3	2	3
+9169789860	confirmation	beastmaster_inner_beast	beastmaster	1	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	2	3
+9169789860	confirmation	beastmaster_inner_beast	beastmaster	1	modifier_beastmaster_inner_beast	32	32	0	0	0	0		127	55	127
+9169789860	confirmation	ancient_apparition_bone_chill	ancient_apparition	3	modifier_ancient_apparition_bone_chill	1	1	0	0	0	0		3	2	3
+9169789860	confirmation	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9169789860	confirmation	void_spirit_intrinsic_edge	void_spirit	5	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	1	3
+9169789860	confirmation	venomancer_poison_sting	venomancer	6	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	1	3
+9169789860	confirmation	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_crystal_nova_barrier	58	58	34400	0	0	0		232	116	232
+9169799829	variants	weaver_threads_of_fate	weaver	0	modifier_weaver_threads_of_fate	5	111	0	70	30	106	22600	443	222	443
+9169799829	variants	legion_commander_outfight_them	legion_commander	1	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9169799829	variants	legion_commander_outfight_them	legion_commander	1	modifier_legion_commander_outfight_them_aura_marker	34	34	0	0	0	0		135	58	135
+9169799829	variants	tusk_bitter_chill	tusk	3	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	2	3
+9169799829	variants	sniper_keen_scope	sniper	4	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169799829	variants	dawnbreaker_break_of_dawn	dawnbreaker	5	modifier_dawnbreaker_break_of_dawn	1	1	0	0	0	0		3	1	3
+9169799829	variants	grimstroke_ink_trail	grimstroke	6	modifier_grimstroke_ink_trail	1	1	0	0	0	0		3	1	3
+9169799829	variants	tiny_insurmountable	tiny	8	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9169799829	variants	bex_madness	bex	9	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9169799829	variants	legion_commander_outfight_them	legion_commander	1	modifier_legion_commander_outfight_them_buff	66	104	28000	104	3	38	551067	416	208	416
+9169799829	variants	legion_commander_outfight_them	legion_commander	1	modifier_legion_commander_outfight_them_stack	86	86	28000	0	0	0		344	172	344
+9169799829	variants	weaver_threads_of_fate	weaver	0	modifier_weaver_threads_of_fate_buff_linger	27	27	93267	27	15	0		108	54	108
+9169799833	variants	luna_lunar_blessing	luna	0	modifier_luna_lunar_blessing	1	1	0	0	0	0		3	1	3
+9169799833	variants	luna_lunar_blessing	luna	0	modifier_luna_lunar_blessing_aura	41	41	0	0	0	0		163	71	163
+9169799833	variants	arc_warden_runic_infusion	arc_warden	2	modifier_arc_warden_runic_infusion	1	5	0	4	4	4	1099667	19	9	19
+9169799833	variants	magnataur_solid_core	magnataur	3	modifier_magnataur_solid_core	1	1	0	0	0	0		3	1	3
+9169799833	variants	techies_mutually_assured_destruction	techies	4	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9169799833	variants	riki_innate_backstab	riki	9	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9169799865	variants	alchemist_goblins_greed	alchemist	1	modifier_alchemist_goblins_greed	1	229	0	229	19	228	36200	915	373	915
+9169799865	variants	sandking_caustic_finale	sand_king	2	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9169799865	variants	wisp_equilibrium	wisp	3	modifier_wisp_equilibrium	1	1	0	0	0	0		3	1	3
+9169799865	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9169799865	variants	weaver_threads_of_fate	weaver	9	modifier_weaver_threads_of_fate	8	149	0	84	20	141	45800	595	293	595
+9169799865	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shard_bonus	227	227	43933	0	0	0		908	297	908
+9169799865	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shard_bonus_counter	27	383	43933	383	25	356	57667	1532	504	1532
+9169799865	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	4	modifier_skywrath_mage_shield_barrier	46	282	43933	282	22	236	189333	1128	560	1128
+9169799865	variants	weaver_threads_of_fate	weaver	9	modifier_weaver_threads_of_fate_buff_linger	31	31	90533	26	10	0		124	61	124
+9169799865	variants	alchemist_goblins_greed	alchemist	1	modifier_alchemist_scepter_bonus_damage	1	1	1887000	1	1	0		4	1	4
+9169799958	additional	largo_encore	largo	0	modifier_largo_encore	1	1	0	0	0	0		3	2	3
+9169799958	additional	magnataur_solid_core	magnataur	1	modifier_magnataur_solid_core	1	1	0	0	0	0		3	1	3
+9169799958	additional	monkey_king_mischief	monkey_king	3	modifier_monkey_king_transform	6	6	0	0	0	0		23	12	23
+9169799958	additional	sniper_keen_scope	sniper	4	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9169799958	additional	omniknight_degen_aura	omniknight	5	modifier_omniknight_degen_aura	1	1	0	0	0	0		3	1	3
+9169799958	additional	drow_ranger_trueshot	drow_ranger	6	modifier_drow_ranger_trueshot	1	1	0	0	0	0		3	1	3
+9169799958	additional	drow_ranger_trueshot	drow_ranger	6	modifier_drow_ranger_marksmanship_aura_bonus	31	35	0	0	0	0		139	61	139
+9169799958	additional	rubick_curiosity	rubick	7	modifier_rubick_curiosity	1	208	0	184	20	207	66133	831	307	831
+9169799958	additional	techies_mutually_assured_destruction	techies	8	modifier_techies_mutually_assured_destruction	1	1	0	0	0	0		3	1	3
+9169799958	additional	rubick_curiosity	rubick	7	modifier_rubick_curiosity_from_heroes_tracker	1	8	366067	8	8	7	686267	32	15	32
+9169799983	directed	bloodseeker_sanguivore	bloodseeker	1	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	1	3
+9169799983	directed	pudge_innate_graft_flesh	pudge	4	modifier_pudge_innate_graft_flesh	1	13	0	12	12	12	269667	51	25	51
+9169799983	directed	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9169799983	directed	life_stealer_ghoul_frenzy	life_stealer	8	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	2	3
+9169799983	directed	obsidian_destroyer_equilibrium	obsidian_destroyer	9	modifier_obsidian_destroyer_equilibrium	1	1	0	0	0	0		3	2	3
+9169799983	directed	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind	201	201	81933	0	0	0		804	401	804
+9169799983	directed	windrunner_tailwind	windrunner	6	modifier_windrunner_tailwind_counter	166	235	81933	235	3	69	319533	940	469	940
+9169799983	directed	dazzle_innate_weave	dazzle	2	modifier_dazzle_innate_weave_armor_counter	53	62	140600	62	2	8	1653933	248	122	248
+9169799983	directed	chaos_knight_armageddon	chaos_knight	0	modifier_chaos_knight_armageddon_charge	8	8	801133	0	0	0		32	16	32
+9169799983	directed	chaos_knight_armageddon	chaos_knight	0	modifier_chaos_knight_armageddon	1	53	801667	52	45	45	802067	212	106	212
+9169799983	directed	chaos_knight_armageddon	chaos_knight	0	modifier_chaos_knight_armageddon_phantasms	8	8	801667	0	0	0		32	16	32
+9169949906	radius	venomancer_poison_sting	venomancer	1	modifier_venomancer_poison_sting_applier	1	1	0	0	0	0		3	0	3
+9169949906	radius	tiny_insurmountable	tiny	2	modifier_tiny_insurmountable	1	1	0	0	0	0		3	1	3
+9169949906	radius	crystal_maiden_glacial_guard	crystal_maiden	6	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9169949906	radius	skywrath_mage_shield_of_the_scion	skywrath_mage	7	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	2	3
+9169949906	radius	skywrath_mage_shield_of_the_scion	skywrath_mage	7	modifier_skywrath_mage_shard_bonus	400	400	0	0	0	0		1599	703	1599
+9169949906	radius	skywrath_mage_shield_of_the_scion	skywrath_mage	7	modifier_skywrath_mage_shard_bonus_counter	40	671	0	671	43	631	102400	2683	1178	2683
+9169949906	radius	magnataur_solid_core	magnataur	8	modifier_magnataur_solid_core	1	1	0	0	0	0		3	2	3
+9169949906	radius	skywrath_mage_shield_of_the_scion	skywrath_mage	7	modifier_skywrath_mage_shield_barrier	55	575	32333	575	43	520	102400	2300	1143	2300
+9169949906	radius	crystal_maiden_glacial_guard	crystal_maiden	6	modifier_crystal_maiden_crystal_nova_barrier	90	90	44000	0	0	0		360	179	360
+9169999913	reference	ogre_magi_dumb_luck	ogre_magi	0	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9169999913	reference	alchemist_goblins_greed	alchemist	1	modifier_alchemist_goblins_greed	1	420	0	420	19	419	52933	1679	804	1679
+9169999913	reference	nevermore_necromastery	nevermore	2	modifier_nevermore_necromastery	1	89	0	88	29	88	39533	355	169	355
+9169999913	reference	dark_seer_aggrandize	dark_seer	3	modifier_dark_seer_aggrandize	1	1	0	0	0	0		3	2	3
+9169999913	reference	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_glacial_guard_passive	1	1	0	0	0	0		3	2	3
+9169999913	reference	riki_innate_backstab	riki	5	modifier_innate_riki_backstab	1	1	0	0	0	0		3	1	3
+9169999913	reference	enchantress_rabblerouser	enchantress	7	modifier_enchantress_rabblerouser_aura	1	1	0	0	0	0		3	1	3
+9169999913	reference	crystal_maiden_glacial_guard	crystal_maiden	4	modifier_crystal_maiden_crystal_nova_barrier	55	55	29267	0	0	0		220	109	220
+9169999913	reference	alchemist_goblins_greed	alchemist	1	modifier_alchemist_scepter_bonus_damage	1	1	1782667	1	1	0		4	2	4
+9169999992	reference	hoodwink_mistwoods_wayfarer	hoodwink	1	modifier_hoodwink_mistwoods_wayfarer_passive	1	642	0	321	1	641	2000	2567	1279	2567
+9169999992	reference	ringmaster_dark_carnival_souvenirs	ringmaster	3	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9169999992	reference	tiny_insurmountable	tiny	4	modifier_tiny_insurmountable	1	1	0	0	0	0		3	2	3
+9169999992	reference	sven_wrath_of_god	sven	8	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	1	3
+9170099890	targeted	sniper_keen_scope	sniper	1	modifier_sniper_keen_scope	1	1	0	0	0	0		3	1	3
+9170099890	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9170099890	targeted	muerta_supernatural	muerta	5	modifier_muerta_supernatural	1	34	0	33	14	33	113333	135	67	135
+9170099890	targeted	pudge_innate_graft_flesh	pudge	7	modifier_pudge_innate_graft_flesh	1	22	0	21	21	21	314067	87	44	87
+9170099890	targeted	zuus_static_field	zuus	8	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9170099890	targeted	sven_wrath_of_god	sven	9	modifier_sven_wrath_of_god	1	1	0	0	0	0		3	2	3
+9170099890	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind	130	130	66267	0	0	0		520	258	520
+9170099890	targeted	windrunner_tailwind	windrunner	2	modifier_windrunner_tailwind_counter	96	164	66267	164	3	68	307600	656	326	656
+9170099896	additional	sandking_caustic_finale	sand_king	0	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9170099896	additional	tidehunter_leviathans_catch	tidehunter	1	modifier_tidehunter_leviathans_catch	1	1	0	0	0	0		3	1	3
+9170099896	additional	gyrocopter_afterburner	gyrocopter	2	modifier_gyrocopter_afterburner	1	3571	0	3481	53	3570	38733	14283	6881	14283
+9170099896	additional	sniper_keen_scope	sniper	4	modifier_sniper_keen_scope	1	1	0	0	0	0		3	2	3
+9170099896	additional	ogre_magi_dumb_luck	ogre_magi	6	modifier_ogre_magi_dumb_luck	1	1	0	0	0	0		3	2	3
+9170099896	additional	rubick_curiosity	rubick	8	modifier_rubick_curiosity	1	171	0	141	18	170	1600	683	286	683
+9170099896	additional	rubick_curiosity	rubick	8	modifier_rubick_curiosity_from_heroes_tracker	1	7	5667	7	7	6	618267	28	14	28
+9170099896	additional	tidehunter_leviathans_catch	tidehunter	1	modifier_tidehunter_leviathans_catch_stacks	1	20	92667	20	20	19	346733	80	39	80
+9170099896	additional	dazzle_innate_weave	dazzle	3	modifier_dazzle_innate_weave_armor_counter	22	28	353067	28	2	6	355933	112	55	112
+9170099896	additional	tidehunter_leviathans_catch	tidehunter	1	modifier_tidehunter_leviathans_catch_counter	1	9	936800	9	9	8	1415000	36	17	36
+9170099917	directed	legion_commander_outfight_them	legion_commander	0	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9170099917	directed	legion_commander_outfight_them	legion_commander	0	modifier_legion_commander_outfight_them_aura_marker	43	43	0	0	0	0		171	65	171
+9170099917	directed	tusk_bitter_chill	tusk	2	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	1	3
+9170099917	directed	sandking_caustic_finale	sand_king	3	modifier_sand_king_caustic_finale	1	1	0	0	0	0		3	1	3
+9170099917	directed	beastmaster_inner_beast	beastmaster	4	modifier_beastmaster_inner_beast_aura	1	1	0	0	0	0		3	1	3
+9170099917	directed	beastmaster_inner_beast	beastmaster	4	modifier_beastmaster_inner_beast	36	36	0	0	0	0		143	61	143
+9170099917	directed	ringmaster_dark_carnival_souvenirs	ringmaster	7	modifier_ringmaster_dark_carnival_souvenirs	1	1	0	0	0	0		3	2	3
+9170099917	directed	void_spirit_intrinsic_edge	void_spirit	9	modifier_void_spirit_intrinsic_edge	1	1	0	0	0	0		3	2	3
+9170099917	directed	legion_commander_outfight_them	legion_commander	0	modifier_legion_commander_outfight_them_buff	81	122	1333	120	3	41	500333	488	240	488
+9170099917	directed	legion_commander_outfight_them	legion_commander	0	modifier_legion_commander_outfight_them_stack	101	101	1333	0	0	0		404	197	404
+9170099920	directed	arc_warden_runic_infusion	arc_warden	2	modifier_arc_warden_runic_infusion	1	7	0	6	6	6	367267	27	14	27
+9170099920	directed	bex_madness	bex	3	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	2	3
+9170099920	directed	gyrocopter_afterburner	gyrocopter	7	modifier_gyrocopter_afterburner	1	3020	0	2941	120	3019	40467	12079	5415	12079
+9170099920	directed	ursa_maul	ursa	8	modifier_ursa_maul	1	1	0	0	0	0		3	1	3
+9170099920	directed	pudge_innate_graft_flesh	pudge	9	modifier_pudge_innate_graft_flesh	1	24	0	24	24	23	99133	95	47	95
+9170099979	variants	tusk_bitter_chill	tusk	0	modifier_tusk_tag_team_attack_slow_aura	1	1	0	0	0	0		3	2	3
+9170099979	variants	arc_warden_runic_infusion	arc_warden	1	modifier_arc_warden_runic_infusion	1	10	0	9	9	9	368000	39	20	39
+9170099979	variants	pugna_oblivion_savant	pugna	3	modifier_pugna_oblivion_savant	1	16	0	15	15	15	413133	63	26	63
+9170099979	variants	axe_one_man_army	axe	4	modifier_axe_one_man_army	61	61	0	0	0	0		243	115	243
+9170099979	variants	broodmother_spiders_milk	broodmother	6	modifier_broodmother_spiders_milk	1	1	0	0	0	0		3	2	3
+9170099979	variants	life_stealer_ghoul_frenzy	life_stealer	7	modifier_life_stealer_ghoul_frenzy	1	1	0	0	0	0		3	1	3
+9170099979	variants	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind_intrinsic	1	1	0	0	0	0		3	2	3
+9170099979	variants	shredder_exposure_therapy	shredder	9	modifier_shredder_exposure_therapy	1	1	0	0	0	0		3	1	3
+9170099979	variants	broodmother_spiders_milk	broodmother	6	modifier_broodmother_spiders_milk_heal	163	163	26333	0	0	0		652	325	652
+9170099979	variants	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind	191	191	40800	0	0	0		764	380	764
+9170099979	variants	windrunner_tailwind	windrunner	8	modifier_windrunner_tailwind_counter	116	266	40800	266	4	150	254867	1064	530	1064
+9170099985	variants	night_stalker_hunter_in_the_night	night_stalker	0	modifier_night_stalker_hunter_in_the_night	1	1	0	0	0	0		3	1	3
+9170099985	variants	bex_madness	bex	2	modifier_bex_madness_intrinsic	1	1	0	0	0	0		3	1	3
+9170099985	variants	pudge_innate_graft_flesh	pudge	3	modifier_pudge_innate_graft_flesh	1	14	0	14	14	13	112800	55	28	55
+9170099985	variants	necrolyte_sadist	necrolyte	5	modifier_necrolyte_sadist	1	1	0	0	0	0		3	2	3
+9170099985	variants	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them	1	1	0	0	0	0		3	1	3
+9170099985	variants	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_aura_marker	33	33	0	0	0	0		131	58	131
+9170099985	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shard	1	1	0	0	0	0		3	1	3
+9170099985	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shard_bonus_counter	26	538	0	538	33	512	107200	2151	956	2151
+9170099985	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shard_bonus	297	297	0	0	0	0		1187	529	1187
+9170099985	variants	skywrath_mage_shield_of_the_scion	skywrath_mage	9	modifier_skywrath_mage_shield_barrier	36	496	0	496	30	460	107200	1983	989	1983
+9170099985	variants	necrolyte_sadist	necrolyte	5	modifier_necrolyte_sadist_counter	75	474	41800	474	15	399	46333	1896	946	1896
+9170099985	variants	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_buff	47	82	77867	81	3	35	781333	328	163	328
+9170099985	variants	legion_commander_outfight_them	legion_commander	6	modifier_legion_commander_outfight_them_stack	65	65	77867	0	0	0		260	129	260
+9170099995	targeted	weaver_threads_of_fate	weaver	0	modifier_weaver_threads_of_fate	9	52	0	27	20	43	1333	207	99	207
+9170099995	targeted	weaver_threads_of_fate	weaver	0	modifier_weaver_threads_of_fate_buff_linger	9	9	0	9	10	0		35	17	35
+9170099995	targeted	furion_spirit_of_the_forest	furion	3	modifier_furion_spirit_of_the_forest	1	1	0	0	0	0		3	1	3
+9170099995	targeted	bloodseeker_sanguivore	bloodseeker	4	modifier_bloodseeker_sanguivore	1	1	0	0	0	0		3	1	3
+9170099995	targeted	zuus_static_field	zuus	5	modifier_zuus_static_field	1	1	0	0	0	0		3	2	3
+9170099995	targeted	doom_bringer_lvl_pain	doom_bringer	9	modifier_doom_bringer_lvl_pain	1	1	0	0	0	0		3	0	3

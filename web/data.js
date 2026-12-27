@@ -21,6 +21,40 @@ const Replay=(()=>{
    if(value&&typeof value==='object'&&value.heroes&&value.items&&value.abilities)catalog=value;
   }).catch(()=>{ /* Older bundles and offline browsing can use packaged legacy paths. */ });
  }
+ // Frame zero is always complete. Zero reuses the previous row, a negative
+ // first column encodes the set of changed fields. Share unchanged arrays.
+ function expandFrames(replay){
+  if(replay.frameDeltas==null)return replay;
+  if(replay.frameDeltas!==1)throw Error('录像帧编码版本暂不支持');
+  const frames=replay.frames;
+  const bad=i=>{throw Error('录像增量帧损坏（第 '+(i+1)+' 帧）')};
+  if(!Array.isArray(frames)||frames.length>100000)bad(0);
+  let cells=0;
+  for(let i=0;i<frames.length;i++){
+   for(const n of [2,3]){
+    const rows=frames[i]?.[n],prev=frames[i-1]?.[n];
+    if(!Array.isArray(rows)||rows.length>(n===2?32:128))bad(i);
+    for(let j=0;j<rows.length;j++){
+     const d=rows[j],old=prev?.[j];
+     if(d===0){
+      if(!Array.isArray(old))bad(i);
+      rows[j]=old;
+     }else if(Array.isArray(d)&&d[0]<0){
+      const bits=-d[0];
+      if(!Array.isArray(old)||old.length>30||!Number.isInteger(bits)||bits>=2**old.length)bad(i);
+      const row=old.slice();
+      let k=1;
+      for(let b=0;b<row.length;b++)if(bits&(1<<b))row[b]=d[k++];
+      if(k!==d.length)bad(i);
+      rows[j]=row;
+     }else if(d!==null&&(!Array.isArray(d)||d.length>30))bad(i);
+     if(d!==0&&(cells+=rows[j]?.length||0)>18000000)bad(i);
+    }
+   }
+  }
+  delete replay.frameDeltas;
+  return replay;
+ }
  function get(){
   if(pathSource==='library'){
    location.replace('library.html');
@@ -31,7 +65,7 @@ const Replay=(()=>{
   return pending??=Promise.all([loadCatalog(),fetch('/'+path+'/replay.json').then(r=>{if(!r.ok)throw Error('录像数据读取失败（'+r.status+'）');return r.json()})]).then(([,replay])=>{
   if(matchId!==null&&String(replay?.id)!==matchId)throw Error('录像与所选比赛不一致');
   if(!Array.isArray(replay?.frames)||!replay.frames.length||!Array.isArray(replay.heroNames))throw Error('录像数据为空或格式不匹配');
-  return replay;
+  return expandFrames(replay);
  })}
  const alias={windranger:'windrunner',zeus:'zuus',windrunner:'windrunner',dragonknight:'dragon_knight',crystalmaiden:'crystal_maiden',nyxassassin:'nyx_assassin',legioncommander:'legion_commander',witchdoctor:'witch_doctor',queenofpain:'queenofpain'};
  const safe=x=>String(x??'').toLowerCase().replace(/^npc_dota_hero_/,'').replace(/^cdota_unit_hero_/,'').replace(/[^a-z0-9_]/g,'');
@@ -55,6 +89,18 @@ const Replay=(()=>{
   modifier_legion_commander_intimidate_slow:['减速','legion_commander_overwhelming_odds'],
   modifier_windrunner_windrun:['风行','windrunner_windrun'],
   modifier_stunned:['眩晕',null,false],
+  modifier_enigma_black_hole_pull:['黑洞牵引','enigma_black_hole',false],
+  modifier_item_forcestaff_active:['推送','item_force_staff'],
+  modifier_sheepstick_debuff:['妖术','item_sheepstick',false],
+  modifier_shadow_shaman_voodoo:['妖术','shadow_shaman_voodoo',false],
+  modifier_shadow_shaman_shackles:['枷锁','shadow_shaman_shackles',false],
+  modifier_lion_voodoo:['妖术','lion_voodoo',false],
+  modifier_bane_fiends_grip:['魔爪','bane_fiends_grip',false],
+  modifier_treant_overgrowth:['疯狂生长','treant_overgrowth',false],
+  modifier_crystal_maiden_frostbite:['冰封禁制','crystal_maiden_frostbite',false],
+  modifier_dazzle_shallow_grave:['薄葬','dazzle_shallow_grave',true],
+  modifier_oracle_false_promise:['虚妄之诺','oracle_false_promise',true],
+  modifier_abaddon_borrowed_time:['回光返照','abaddon_borrowed_time',true],
   modifier_silence:['沉默',null,false],
   modifier_item_black_king_bar_immune:['减益免疫','item_black_king_bar',true],
   modifier_item_dustofappearance:['显影','item_dust',false],
@@ -341,6 +387,11 @@ const Replay=(()=>{
   fountain:'M5 19h14M7 17h10l2-4H5zm5-5V5m0 0C8 3 6 6 7 9m5-4c4-2 6 1 5 4M4 10l1-2m15 2-1-2',
   fortress:'M4 21h16M6 21V8l2-2V3h2v3h4V3h2v3l2 2v13m-8-3v-4h4v4',
   tailwind:'M3 9h14c4 0 3-5 0-5-2 0-2 2-2 2M3 13h17m-17 4h11c4 0 3 4 1 4-1 0-2-1-2-2',
+  minersAura:'M3 8a10 10 0 0 1 14-2l-4 1-2 3-2-3zM11 8 5 17m-2 2q9 4 18 0M15 13l3-3 3 3-3 3z',
+  drakeAura:'m13 3-8 10h6l-1 7 8-11h-6zM3 7q-3 5 0 10m18-10q3 5 0 10',
+  sealAura:'M5 9 12 14 19 9M5 14l7 5 7-5M2 6q10-6 20 0',
+  golemAura:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM12 2l-2 7h4l-3 5h4l-3 8',
+  hunterTracks:'M9 7a3 4 0 1 1-6 0 3 4 0 0 1 6 0M4 14h4v2H4zM21 13a3 4 0 1 1-6 0 3 4 0 0 1 6 0M16 20h4v2h-4z',
   miners:'M4 3c7-1 12 4 12 9-5-5-9-7-12-6zm9 6-8 12m10-4 3 3 3-3',
   frog:'M9 22 14 11m0 0-2-4 2-4 3 2 3-2v4l-3 4zM9 9l1 1m-4 5 1 2m13-6 2 1',
   iceBomb:'M9 10a6 6 0 1 0 4 11 6 6 0 0 0-4-11zm3 1 3-4m1-4v7m-3-5 6 3m0-3-6 3',
@@ -368,6 +419,9 @@ const Replay=(()=>{
   modifier_ghost_state:'ethereal',modifier_juggernaut_bladeform:'blade',
   modifier_juggernaut_bladeform_linger:'bladeLinger',modifier_fountain_aura_buff:'fountain',
   modifier_tower_aura_bonus:'fortress',modifier_windrunner_tailwind_counter:'tailwind',
+  modifier_eimermole_miners:'minersAura',modifier_black_drake_magic_amplification:'drakeAura',
+  modifier_ogre_seal_pup_disapproval:'sealAura',modifier_ancient_rock_golem_weakening:'golemAura',
+  modifier_bounty_hunter_big_game_hunter_tracks:'hunterTracks',
   modifier_eimermole_miners_slam_slow:'miners',modifier_frogmen_arm_of_the_deep_stun:'frog',
   modifier_ice_shaman_incendiary_bomb:'iceBomb',modifier_giant_wolf_intimidate:'intimidate',
   modifier_odobenus_blight_debuff:'blight',modifier_ogre_seal_flop_slow:'sealFlop',
@@ -430,12 +484,12 @@ const Replay=(()=>{
   project:(x,y)=>[((2400-2259)/2+(x-7487)/18322*2259)/24,(1-(y-7693)/18322)*100]});
  function replayMap(replay,preview){
   const build=replay?.mapBuild;
-  if(build==='dota_v7053'||build==='dota_v7054'||(preview&&build==null))return dota742;
+  if(/^dota_v705[3-7]$/.test(build)||(preview&&build==null))return dota742;
   return null;
  }
  const schematicPosition=dota742.project;
  const frameIndex=(arr,s)=>{let l=0,r=arr.length;while(l<r){let m=(l+r)>>1;if(arr[m][1]<=s)l=m+1;else r=m}return Math.max(0,l-1)};
  const visible=(row,side)=>{if(!row)return null;if(side==='all')return true;let b=side==='rad'?1:2;if(!Number.isFinite(row[7])||(row[7]&(b<<2))===0)return null;return !!(row[7]&b)};
  const url=t=>'replay.html?t='+encodeURIComponent(t)+(pathSource==='import'?'&'+importedQuery(matchId):'');
- return {get,key,safe,name,item,spell,fmt,esc,asset,img,minimapIcon,emptyArt,aghLight,aghPair,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource,matchId,loadCatalog,validMatchId,reportUrl,libraryReplayUrl,backUrl:pathSource==='import'?'index.html?'+importedQuery(matchId):'index.html'};
+ return {get,expandFrames,key,safe,name,item,spell,fmt,esc,asset,img,minimapIcon,emptyArt,aghLight,aghPair,statusTexture,statusArtwork,neutralIcons,cooldownSlots,replayMap,schematicPosition,frameIndex,visible,url,effect,source:pathSource,matchId,loadCatalog,validMatchId,reportUrl,libraryReplayUrl,backUrl:pathSource==='import'?'index.html?'+importedQuery(matchId):'index.html'};
 })();
