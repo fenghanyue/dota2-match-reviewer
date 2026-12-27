@@ -255,6 +255,42 @@ function synthetic(){
  assert.throws(()=>construct({...b,casts:[make(1000,20,0,51)]},states),/casts/);
  assert.throws(()=>construct({...b,hits:[[2,0,0,0,0,0,0,0,0,0,0,0,0,72]]},states),/hits/);
  assert.throws(()=>construct({...b,links:[null]},states),/links/);
+ // Orders identify a candidate, while a launch can independently identify
+ // one or more units of the same type. Test unsorted and later legs too.
+ const ordered=make(1000,0,1,41).concat([3,12000,15100,1000]);
+ ordered[7]=601;ordered[11]=6;
+ const launched=(t,target,source=41,button=75)=>[t,t+300,0,1,-1,1,0,source,target,9,10100,15000,1000,[-t-1,10100,15000],15,1,button];
+ const aim=(flights,ms=1100)=>{
+  const map=construct({...empty,casts:[ordered],flights},[[],[]]);
+  api.select(map.p,'skill','all');
+  return map.at(ms/1000,'all').casts[0].aim;
+ };
+ const expected=ordered.slice(17,19);
+ const a=launched(1033,601),other=launched(1033,602);
+ assert.deepEqual([...aim([])],expected);
+ assert.equal(aim([a],1032),null);
+ assert.deepEqual([...aim([a],1033)],expected);
+ assert.equal(aim([other]),null);
+ assert.deepEqual([...aim([other,a])],expected);
+ assert.equal(aim([a,launched(1000,602)]),null);
+ assert.deepEqual([...aim([launched(1100,602)])],expected);
+ assert.deepEqual([...aim([launched(1033,602,42)])],expected);
+ assert.deepEqual([...aim([launched(1033,602,41,76)])],expected);
+ // An unmatched removal and an add can share the packet and timestamp.
+ // Distinguish an interrupted aura from renewed or independently linked control.
+ const aura=(op,tick=30,t=1)=>[tick,t,'modifier_'+op,'faceless_void','axe',freeze,1,.5,null,chrono,15,null,8];
+ const reversed=[aura('remove'),aura('add')];
+ const count=(events,links=[])=>load({...data,events,battle:{...empty,links}}).at(1.2,'all').badges.size;
+ assert.equal(count(reversed),0);
+ assert.equal(count([...reversed,aura('remove',44,1.4)]),1);
+ assert.equal(count([...reversed,aura('add',31,1.033)]),1);
+ assert.equal(count([...reversed,aura('stack',31,1.033)]),1,'later stack');
+ assert.equal(count(reversed,[[1000,0,1,1,31,100,11,41,0,1000]]),0,'same-time end');
+ assert.equal(count(reversed,[[1250,0,1,1,31,100,11,41,0,1600]]),0,'other application');
+ assert.equal(count([aura('add',24,.8),...reversed]),1);
+ assert.equal(count([aura('remove',29),aura('add')]),1,'different packets');
+ assert.equal(count(reversed,[[1000,0,1,1,31,100,11,41,0,1500]]),1,'surviving modifier');
+ assert.equal(count(reversed,[[1000,0,1,0,31,100,11,51,0,1500]]),0,'other source');
  console.log('PASS legacy fallback, preferences, strict masks, hidden source, multicast, independent zones, short channel, bad input');
 }
 async function main(){

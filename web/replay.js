@@ -83,6 +83,7 @@ function packState(){
  statuses=Array.from({length:data.heroNames.length},()=>[]);
  let active=new Map();
  const replicas=replicaEvents(data.battle);
+ const earlyEnds=new Map(),ambiguousAuras=[];
  for(const e of events){
   if(replicas.has(e))continue;
   const j=slots.get(key(e[4])); if(j===undefined)continue;
@@ -121,6 +122,8 @@ function packState(){
     const paired=data.battle?.version===1&&Math.abs(instance.end-e[1])<=.07;
     instance.end=refreshedAuras.has(instance.kind)||paired?e[1]:Math.min(instance.end,e[1]);
     active.delete(matched);
+   }else if(data.battle?.version===1&&(e[12]&8)&&e[9]&&slots.has(key(e[3]))&&refreshedAuras.has(e[5])){
+    earlyEnds.set(k,e);
    }
   }else if(e[2]==='modifier_add'){
    // The counter's count, provenance and positive presence come from its
@@ -140,6 +143,12 @@ function packState(){
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
+   const early=earlyEnds.get(k);
+   if(early){
+    earlyEnds.delete(k);
+    if(early[0]===e[0]&&early[1]===e[1]&&early[7]===e[7]&&early[9]===e[9]&&early[12]===e[12])
+     ambiguousAuras.push([k,b]);
+   }
    active.set(k,b);statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
    const standalone=stackOnly.get(e[5]);
@@ -159,6 +168,16 @@ function packState(){
     active.set(k,b);statuses[j].push(b);
    }
   }
+ }
+ // An interrupted aura can log remove before add in the same packet.
+ // A refresh, later removal or surviving entity corroborates a real
+ // interval. Otherwise the nominal linger alone cannot prove control.
+ for(const [k,s] of ambiguousAuras){
+  if(active.get(k)!==s||s.stacks.length)continue;
+  const ms=Math.round(s.from*1000),actor=slots.get(key(s.actor));
+  const live=data.battle.links?.some(l=>l[1]===s.target&&l[3]===actor&&data.battle.names[l[2]]===s.kind&&
+   Math.abs(l[0]-ms)<=70&&(l[9]==null||l[9]<0||l[9]>ms));
+  if(!live)s.end=s.from;
  }
  // Unknown lifetime plus absent removal is unsafe for a current-status indicator.
  for(const z of statuses)for(const v of z)if(!valid(v.end)&&!v.stackOnly)v.end=v.from;

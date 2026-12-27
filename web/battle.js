@@ -316,11 +316,24 @@ const BattleIndex=(()=>{
    index.add('cast',c,at,at+(castKey(c).startsWith('item_')?1450:760),i);
   }
   for(const a of b?.actions||[])index.add('action',a,a[0],a[0]+760);
+  // An order that names the right unit type may still point to another
+  // illusion or creep. Compare the first direct launch from this exact
+  // caster and ability. Keep the original order and every flight intact.
+  const firstLaunch=new Map();
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
    const end=kind==='hits'?r[0]+360:kind==='moves'?Math.max(r[0],r[1])+1450:r[1];
    index.add(kind,r,r[0],end);
+   if(kind==='flights'&&r[5]===1&&r[6]>=0){
+    const c=b.casts[r[6]];
+    if(c[3]<0&&c[16]===3&&c[6]>0&&c[6]<16777215&&r[7]===c[5]&&r[16]===c[6]&&
+       r[2]===c[1]&&Math.abs(r[0]-c[0])<=70){
+     const first=firstLaunch.get(c);
+     if(!first||r[0]<first.time)firstLaunch.set(c,{time:r[0],matches:r[8]===c[7]});
+     else if(r[0]===first.time&&r[8]===c[7])first.matches=true;
+    }
+   }
    // A terminal particle proves an effect at a point; it does not
    // prolong the warning or identify any particular victim.
    if(kind==='regions'&&(r[9]&2048))index.add('impact',r,r[0],r[0]+275);
@@ -445,7 +458,10 @@ const BattleIndex=(()=>{
      if(t>=aimAt&&actor!==target){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
-      else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0)aim=c.slice(17,19);
+      else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0){
+       const first=firstLaunch.get(c);
+       if(!first||first.matches&&first.time<=t)aim=c.slice(17,19);
+      }
      }
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,

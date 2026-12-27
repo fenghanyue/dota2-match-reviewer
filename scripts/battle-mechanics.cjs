@@ -93,6 +93,7 @@ const signatures={
 };
 const columns=['施放','图标候选','区域','按时可查区域','有时长飞行','按时可查飞行','零时长飞行',
  '位移','可查位移','引导','可查引导','位置反馈','可查位置反馈','专项目标','专项符合','仅供落雷核查'];
+const targetColumns=['仅日志目标','日志与指令同名','仅弹道目标','弹道目标冲突','首发可比','首发与候选不同','已隐去存疑指向'];
 function auditMap(d,model,group,out,tested){
  const b=d.battle,{index,run}=model,p=index.p,saved=JSON.stringify(p);
  const api=run('BattleIndex');
@@ -102,7 +103,7 @@ function auditMap(d,model,group,out,tested){
  const cells=Array.from({length:n},()=>({areas:[],channels:[],moves:[],flights:[],errors:[]}));
  const name=c=>b.names[c?.[1]],point=(a,x,y)=>a?.[0]===x&&a?.[1]===y;
  const row=k=>{
-  if(!rows.has(k))rows.set(k,{k,counts:Array(columns.length).fill(0),failures:new Map()});
+  if(!rows.has(k))rows.set(k,{k,counts:Array(columns.length).fill(0),targets:{},failures:new Map()});
   return rows.get(k);
  };
  const fail=(r,t,reason)=>{
@@ -406,8 +407,39 @@ function auditMap(d,model,group,out,tested){
    if(!scene(t).badges.get(l[1])?.some(x=>x.key===controls[k]))return '存活受控配对';
   }
  }
+ // Verify the order/first-shot comparison from the raw handles. Exclude
+ // targets derived solely from the flight itself, echoes from another
+ // unit, and secondary legs. A first volley can have multiple targets.
+ function auditTarget(i,c,r){
+  const add=column=>r.targets[column]=(r.targets[column]||0)+1;
+  if(c[16]===-1)return add('弹道目标冲突');
+  if(!c[16])return;
+  assert.ok(c[7]>0&&[1,3,4].includes(c[16]),d.id+' target provenance '+i);
+  if(c[16]===4)return add('仅弹道目标');
+  add(c[16]===1?'仅日志目标':'日志与指令同名');
+  if(!c[6]||c[6]===16777215)return;
+  const direct=cells[i].flights.filter(f=>f[5]===1&&f[2]===c[1]&&f[7]===c[5]&&f[16]===c[6]&&Math.abs(c[0]-f[0])<=70);
+  if(!direct.length)return;
+  const t=Math.min(...direct.map(f=>f[0]));
+  const agrees=direct.some(f=>f[0]===t&&f[8]===c[7]);
+  add('首发可比');
+  if(!agrees){
+   add('首发与候选不同');
+   fail(r,c[0],'首发与候选不同');
+  }
+  if(c[16]!==3||c[3]>=0||c[2]<0||!c[17]||!c[18])return;
+  const aim=ms=>scene(ms).casts.find(v=>v.cast===i).aim;
+  if(t>c[0])assert.equal(aim(t-1),null,d.id+' premature aim '+i);
+  const arrow=aim(Math.max(t,c[0]));
+  if(agrees)assert.ok(point(arrow,c[17],c[18]),d.id+' missing aim '+i);
+  else{
+   assert.equal(arrow,null,d.id+' disputed aim '+i);
+   add('已隐去存疑指向');
+  }
+ }
  for(const [i,c] of b.casts.entries()){
   const k=name(c);
+  auditTarget(i,c,row(k));
   if(!Object.hasOwn(signatures,k))continue;
   const r=row(k),reason=check(i,c,k);
   r.counts[13]++;
@@ -417,11 +449,11 @@ function auditMap(d,model,group,out,tested){
  }
  Object.assign(p,JSON.parse(saved));
  for(const k of [...rows.keys()].sort()){
-  const {counts,failures}=rows.get(k);
+  const {counts,targets,failures}=rows.get(k);
   const detail=[...failures].map(([reason,{n,t}])=>reason+'×'+n+'@'+t).join('|');
   assert.ok(k&&counts.every(x=>Number.isSafeInteger(x)&&x>=0));
-  out.push([d.id,group,k,...counts,signatures[k]||'',detail]);
+  out.push([d.id,group,k,...counts,...targetColumns.map(col=>targets[col]||0),signatures[k]||'',detail]);
  }
  return rows;
 }
-module.exports={auditMap,signatures,mapColumns:['比赛','分组','内部名',...columns,'专项','待查次数和首次毫秒']};
+module.exports={auditMap,signatures,mapColumns:['比赛','分组','内部名',...columns,...targetColumns,'专项','待查次数和首次毫秒']};

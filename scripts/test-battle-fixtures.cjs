@@ -52,7 +52,12 @@ const cases=[
  ['9167647966',944900,945500,wolf],
  ['9168899849',2497700,2497900,'ember_spirit_fire_remnant'],
  ['9166828402',3079600,3079667,'item_harpoon'],
- ['9168919860',3227399,3232200,chrono]
+ ['9168919860',3227399,3232200,chrono],
+ ['9167099938',1969400,1970000,hole],
+ ['9166909862',1826700,1827100,bolt],
+ ['9166909862',1996200,1997100,bolt],
+ ['9166909862',2024000,2024500,bolt],
+ ['9166909862',2791700,2792100,bolt]
 ];
 function windowOf(d,start,end,key){
  const b=d.battle,occurs=ms=>ms>=start&&ms<=end,overlaps=r=>r[0]<=end&&r[1]>=start;
@@ -84,7 +89,8 @@ function windowOf(d,start,end,key){
  const hits=b.hits.filter(h=>occurs(h[0])&&b.names[h[1]]===key).map(h=>row(h,[1,remap(h[1])],[13,pick.indexOf(h[13])]));
  const links=b.links.filter(l=>occurs(l[0])&&b.names[l[8]]===key).map(l=>row(l,[2,remap(l[2])],[8,remap(l[8])]));
  const events=d.events.filter(e=>occurs(Math.round(e[1]*1000))&&e[2].startsWith('modifier_')&&
-  (e[9]===key||e[5]==='modifier_enigma_black_hole_pull'||e[5]==='modifier_stunned'));
+  (e[9]===key||e[5]==='modifier_enigma_black_hole_pull'||e[5]==='modifier_stunned'||
+   (key===hole&&e[5]==='modifier_tidehunter_ravage')));
  const life=b.life.map(a=>{
   let i=0;
   while(i+2<a.length&&a[i+2]<=start)i+=2;
@@ -159,6 +165,46 @@ function test(){
    assert.equal(card(1030.76)?.count,2);
    assert.equal(card(1030.833),undefined);
    assert.ok(at(1030.833).channels.some(c=>c.interrupted));
+  }else if(key===hole&&id==='9167099938'){
+   const [c]=b.casts;
+   const pull=d.events.filter(e=>e[5]==='modifier_enigma_black_hole_pull');
+   assert.deepEqual(pull.map(e=>[e[0],e[2]]),[[65570,'modifier_remove'],[65570,'modifier_add']]);
+   assert.ok(d.events.some(e=>e[0]===c[8]&&e[4]==='enigma'&&e[5]==='modifier_tidehunter_ravage'));
+   assert.equal(at(1969.433).casts.filter(s=>s.key===hole).length,1);
+   const target=d.heroNames.indexOf('tidehunter');
+   assert.ok(target>=0);
+   for(const t of [1969.433,1969.6,1969.932]){
+    const scene=at(t);
+    assert.ok(!scene.badges.get(target)?.some(s=>s.skill===hole));
+    assert.equal(scene.areas.length+scene.cards.length+scene.channels.length,0);
+   }
+  }else if(key===bolt&&id==='9166909862'){
+   const [c]=b.casts,[f]=b.flights;
+   assert.equal(b.casts.length,1);
+   assert.equal(b.flights.length,1);
+   assert.deepEqual([c[3],c[16],c[11]],[-1,3,6]);
+   assert.deepEqual([f[5],f[7],f[16]],[1,c[5],c[6]]);
+   assert.ok(Math.abs(f[0]-c[0])<=70);
+   const ms=Math.max(c[0],f[0])+1;
+   index.p.overrides['skill:'+key]=true;
+   const scene=at(ms/1000);
+   assert.equal(scene.casts.length,1);
+   assert.equal(scene.flights.length,1);
+   assert.equal(scene.flights[0].handle,f[9]);
+   assert.equal(scene.flights[0].target,f[4]);
+   if(start===2024000){
+    assert.equal(f[8],c[7]);
+    assert.deepEqual([...scene.casts[0].aim],c.slice(17,19));
+   }else{
+    assert.notEqual(f[8],c[7]);
+    assert.equal(scene.casts[0].aim,null);
+    assert.ok(at((f[1]+1)/1000).casts.every(s=>!s.aim));
+   }
+   for(const side of ['rad','dire']){
+    const team=at(ms/1000,side);
+    assert.ok(team.casts.every(s=>!s.aim));
+    assert.equal(team.flights.length,0);
+   }
   }else if(key===hole&&start<1000000){
    for(const [t,n] of [[620.499,0],[620.5,2],[621,3],[624.399,3],[624.4,2],[624.5,0]])
     assert.equal(card(t)?.count||0,n,'pull '+t);

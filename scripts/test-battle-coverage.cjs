@@ -155,6 +155,20 @@ for(const row of timing){
 }
 for(const group of ['开发','盲测'])assert.ok(timing.some(x=>x.分组===group&&+x.双边移除>0));
 const map=report('map');
+const targetKinds=['仅日志目标','日志与指令同名','仅弹道目标'];
+const mappedTargets=r=>targetKinds.reduce((n,k)=>n+Number(r[k]),0);
+for(const r of map){
+ for(const k of [...targetKinds,'弹道目标冲突','首发可比','首发与候选不同','已隐去存疑指向'])
+  assert.match(r[k],/^\d+$/,r.内部名+' '+k);
+ assert.ok(mappedTargets(r)+Number(r.弹道目标冲突)<=Number(r.施放));
+ assert.ok(+r.首发可比<=+r.仅日志目标 + +r.日志与指令同名);
+ assert.ok(+r.首发与候选不同<=+r.首发可比&&+r.已隐去存疑指向<=+r.首发与候选不同);
+}
+assert.equal(map.reduce((n,r)=>n+mappedTargets(r),0),sum(fields,'目标句柄'));
+const disputed=map.find(r=>r.比赛==='9166909862'&&r.内部名==='sven_storm_bolt');
+assert.equal(+disputed.首发与候选不同,3);
+assert.equal(+disputed.已隐去存疑指向,3);
+
 const pairs=[['施放','图标候选'],['区域','按时可查区域'],['有时长飞行','按时可查飞行'],['位移','可查位移'],
  ['引导','可查引导'],['位置反馈','可查位置反馈'],['专项目标','专项符合']];
 for(const r of map){
