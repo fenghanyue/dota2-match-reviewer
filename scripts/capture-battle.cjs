@@ -41,7 +41,8 @@ async function testClock(page){
   const snapshot=()=>{
    const s=battle.at(seekTime,view);
    return JSON.stringify([document.querySelector('#decimal').textContent,
-    [...s.badges],s.cards,s.areas,s.moves,s.hits,s.flights,s.casts,s.channels,s.globals,
+    [...s.badges],s.cards,s.areas,s.moves,s.connections,s.hits,s.flights,s.casts,s.channels,s.globals,
+    battle.unitsAt(Math.floor(seekTime*1000+.000001),s.flights),
     [...document.querySelectorAll('.mapState,.battleCard,.battleLabel')].map(x=>{
      const pin=x.closest('[data-pick]');
      return [pin?.dataset.pick,x.textContent,(pin||x).style.cssText].join('/');
@@ -86,7 +87,7 @@ async function testClock(page){
  assert.equal(result.length,15);
  console.log('PASS direct seek, pause, resume and reverse at 0.25×, 1×, 2× plus exact tick step');
 }
-async function record(page,client,tmp){
+async function record(page,client,tmp,at=1838,filename='battle-30m38.mp4'){
  // Preserve wall-clock frame spacing, including compositor stalls. No
  // synthetic animation, replacement layers or offline replay of seek calls.
  const frames=[];
@@ -94,11 +95,11 @@ async function record(page,client,tmp){
   client.send('Page.screencastFrameAck',{sessionId}).catch(()=>{});
   frames.push({data,t:metadata.timestamp});
  });
- await page.evaluate(()=>{stop();seek(1838)});
+ await page.evaluate(t=>{stop();seek(t)},at);
  await client.send('Page.startScreencast',{format:'jpeg',quality:90,everyNthFrame:1});
  await page.waitForTimeout(350);
  const start=await page.evaluate(()=>{const t=Date.now()/1000;play();return t});
- await page.waitForFunction(()=>seekTime>=1858,null,{timeout:35000});
+ await page.waitForFunction(end=>seekTime>=end,at+20,{timeout:35000});
  await page.evaluate(()=>stop());
  await client.send('Page.stopScreencast');
  const first=Math.max(0,frames.findIndex(f=>f.t>start)-1);
@@ -114,8 +115,8 @@ async function record(page,client,tmp){
  fs.writeFileSync(path.join(tmp,'frames.txt'),list.join('\n'));
  execFileSync('ffmpeg',['-loglevel','error','-y','-f','concat','-i','frames.txt','-t','20',
   '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2,fps=25','-pix_fmt','yuv420p','-c:v','libx264','-crf','21','-movflags','+faststart',
-  path.join(out,'battle-30m38.mp4')],{cwd:tmp});
- console.log('Recorded 30:38–30:58 at 1× from',live.length,'compositor frames');
+  path.join(out,filename)],{cwd:tmp});
+ console.log('Recorded',filename,'at 1× from',live.length,'compositor frames');
 }
 async function openPlayer(browser,input){
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2});
@@ -128,6 +129,260 @@ async function openPlayer(browser,input){
    return route.fulfill({path:target});
   });
   return page;
+}
+async function testUnits(browser,tmp){
+ const page=await openPlayer(browser,path.resolve(samples,'9165559999.json'));
+ await page.goto(origin+'/replay.html?t=95');
+ await page.waitForSelector('#roster button',{timeout:90000});
+ const frame=async(name,t,x,y,z=7.5)=>{
+  const state=await page.evaluate(({name,t,x,y,z})=>{
+   stop();setView('all');
+   if(name==='glaives')battle.p.overrides['skill:luna_moon_glaive']=true;
+   if(name==='bear')battle.p.overrides['state:modifier_item_phase_boots_active']=true;
+   seek(t);setZoom(z);
+   if(z>1){
+    zoom=z;const [u,v]=pos(x,y);
+    manualCamera=true;follow=false;panX=.5-u/100*z;panY=.5-v/100*z;renderMap();
+   }
+   const scene=battle.at(t,view),ms=Math.round(t*1000);
+   const visible=battle.unitsAt(ms,scene.flights).filter(u=>project(u.x,u.y).every(v=>v>=0&&v<=100));
+   return {types:[...new Set(visible.map(u=>u.kind))],targeted:visible.filter(u=>u.targeted).length,
+    labels:Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent),
+    flights:scene.flights.filter(f=>f.key==='luna_moon_glaive').length};
+  },{name,t,x,y,z});
+  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await page.locator('.map').screenshot({path:path.join(out,'units-'+name+'.png')});
+  return state;
+ };
+ const map=await frame('world',95,0,0,1);
+ for(const kind of [0,1,4,5,6])assert.ok(map.types.includes(kind));
+ const siege=await frame('lane',1863.5,10208,21240);
+ for(const kind of [0,1,2,3])assert.ok(siege.types.includes(kind));
+ const pull=await frame('camp',441.5,21662,12675);
+ assert.ok(pull.types.includes(4)&&pull.types.includes(0));
+ const bounce=await frame('glaives',1408.683,17254,20550);
+ assert.ok(bounce.targeted>=2&&bounce.flights>=3);
+ assert.ok(bounce.labels.some(x=>/^月刃 ×[2-9]/.test(x)),JSON.stringify(bounce));
+ const spirit=await frame('bear',1072.567,16042,15842,8.5);
+ assert.ok(spirit.labels.some(x=>x.includes('熊灵')),JSON.stringify(spirit));
+ if(process.env.UNIT_VIDEO==='1'){
+  await frame('pull',441.5,21662,12675,5);
+  await record(page,await page.context().newCDPSession(page),tmp,432,'units-07m12.mp4');
+ }
+ await page.close();
+}
+async function testObjects(browser){
+ const shot=async(id,k,at,caption)=>{
+  const page=await openPlayer(browser,path.resolve(samples,id+'.json'));
+  await page.goto(origin+'/replay.html?t='+at);
+  await page.waitForSelector('#roster button',{timeout:90000});
+  const labels=await page.evaluate(({at,k})=>{
+   stop();setView('all');battle.p.overrides['skill:'+k]=true;
+   seek(at);
+   const s=battle.at(at,view);
+   const unit=s.areas.find(x=>x.key===k&&x.unit);
+   const move=s.moves.find(x=>x.key===k);
+   const anchor=unit?.point??move?.origin;
+   if(!anchor)throw Error('Missing '+k+' at '+at);
+   setZoom(7.5);
+   const [u,v]=pos(...anchor);
+   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+   if(move&&(s.flights.some(f=>f.cast===move.cast)||Math.hypot(move.dest[0]-anchor[0],move.dest[1]-anchor[1])<100))
+    throw Error('Expected direct self hop with a measured landing');
+   return Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent);
+  },{at,k});
+  assert.ok(labels.some(s=>s.includes(caption)),JSON.stringify(labels));
+  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await page.locator('.map').screenshot({path:path.join(out,k+'.png')});
+  await page.close();
+ };
+ await shot('9166599963','elder_titan_ancestral_spirit',95,'灵体游魂');
+ await shot('9167449899','snapfire_firesnap_cookie',221.134,'龙炎饼干');
+}
+async function testProjectiles(browser){
+ const shot=async(id,key,at,caption,count)=>{
+  const page=await openPlayer(browser,path.resolve(samples,id+'.json'));
+  await page.goto(origin+'/replay.html?t='+at);
+  await page.waitForSelector('#roster button',{timeout:90000});
+  const labels=await page.evaluate(({key,at,count})=>{
+   stop();setView('all');
+   const selectable=[...battle.choices(at,view).groups.values()].some(g=>g.has(key));
+   if(!selectable)throw Error('Missing skill preference '+key);
+   const flights=()=>battle.at(at,view).flights.filter(x=>x.key===key);
+   const units=()=>battle.unitsAt(Math.round(at*1000),flights());
+   battle.p.overrides['skill:'+key]=false;
+   if(flights().length)throw Error('Disabled '+key+' still visible');
+   battle.p.overrides['skill:'+key]=true;
+   seek(at);
+   const visible=flights(),targets=units().filter(u=>u.targeted);
+   if(targets.length!==count)throw Error(key+' targets '+targets.length);
+   const positions=units().map(u=>[u.handle,u.x,u.y,u.hp]);
+   for(const side of ['rad','dire']){
+    setView(side);
+    if(flights().length||units().some(x=>x.targeted))throw Error('Revealed '+key+' in '+side);
+    if(JSON.stringify(positions)!==JSON.stringify(units().map(u=>[u.handle,u.x,u.y,u.hp])))
+     throw Error('Changed units in '+side);
+   }
+   setView('all');seek(at+1);seek(at);
+   if(JSON.stringify(visible)!==JSON.stringify(flights()))throw Error('Rewind '+key);
+   const points=visible.map(f=>f.tail).concat(targets.map(u=>[u.x,u.y]));
+   const center=i=>points.reduce((n,p)=>n+p[i],0)/points.length;
+   setZoom(key==='kez_falcon_rush'?10:8);
+   const [u,v]=pos(center(0),center(1));
+   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+   if(targets.some(q=>project(q.x,q.y).some(x=>x<0||x>100)))throw Error('Off-screen target');
+   return Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent);
+  },{at,key,count});
+  assert.ok(labels.some(s=>s.includes(caption)),JSON.stringify(labels));
+  if(key==='witch_doctor_maledict')assert.ok(labels.includes('巫蛊咒术 ×8'),JSON.stringify(labels));
+  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await page.locator('.map').screenshot({path:path.join(out,key+'.png')});
+  await page.close();
+ };
+ for(const [id,key,ms,caption,kinds] of require('./test-battle-targets.cjs').cases)
+  await shot(id,key,ms/1000,caption,kinds.length);
+}
+async function testAim(browser){
+ const page=await openPlayer(browser,path.resolve(samples,'9166249949.json'));
+ await page.goto(origin+'/replay.html?t=114.8');
+ await page.waitForSelector('#roster button',{timeout:90000});
+ for(const [name,ms,hero,count,delay] of [
+   ['unit',114600,0,1,220],['point',209600,-1,1,245],
+   ['razor',2835500,4,3,334],['fan',2988367,-1,3,345]
+ ]){
+  const result=await page.evaluate(({ms,delay})=>{
+   stop();setView('all');
+   const key='lion_impale',b=data.battle;
+   const id=b.casts.findIndex(c=>b.names[c[1]]===key&&c[0]===ms);
+   if(id<0)throw Error('Missing cast '+ms);
+   const row=b.casts[id],at=(ms+delay)/1000;
+   battle.p.overrides['skill:'+key]=true;
+   const read=()=>{
+    const scene=battle.at(at,view);
+    return {cast:scene.casts.find(x=>x.cast===id),paths:scene.flights.filter(x=>x.cast===id)};
+   };
+   seek(at);const {cast,paths}=read();
+   if(!cast||!paths.length)throw Error('Missing paths '+ms);
+   const positions=[cast.origin,...paths.map(f=>f.head)];
+   const center=i=>(Math.min(...positions.map(p=>p[i]))+Math.max(...positions.map(p=>p[i])))/2;
+   setZoom(10);const [u,v]=pos(center(0),center(1));
+   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+   if(positions.some(p=>project(...p).some(x=>x<0||x>100)))throw Error('Off-screen path');
+   const earlier=JSON.stringify(read());
+   seek(at+1);seek(at);
+   if(JSON.stringify(read())!==earlier)throw Error('Changed after rewind '+ms);
+   return {order:row[11],aim:cast.aim,evidence:row[16],target:row[3],point:row.slice(17,19),
+    handles:paths.map(p=>p.handle)};
+  },{ms,delay});
+  assert.equal(result.order,hero<0?5:6);
+  assert.equal(result.evidence,hero<0?0:3);
+  assert.equal(result.target,hero);
+  assert.deepEqual(result.aim,hero<0?null:result.point);
+  assert.equal(result.handles.length,count);
+  assert.equal(new Set(result.handles).size,count);
+  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await page.locator('.map').screenshot({path:path.join(out,'lion-'+name+'.png')});
+ }
+ await page.close();
+ // One ground order caught two heroes. Neither victim was selected.
+ const mk=await openPlayer(browser,path.resolve(samples,'9168341861.json'));
+ await mk.goto(origin+'/replay.html?t=104.4');
+ await mk.waitForSelector('#roster button',{timeout:90000});
+ const strike=await mk.evaluate(()=>{
+  stop();setView('all');
+  const key='monkey_king_boundless_strike',at=104.4;
+  battle.p.overrides['skill:'+key]=true;
+  seek(at);
+  const scene=battle.at(at,view),cast=scene.casts.find(c=>c.key===key);
+  const hits=scene.hits.filter(h=>h.key===key),row=data.battle.casts[cast.cast];
+  const stroke=scene.areas.find(a=>a.cast===cast.cast&&a.impact&&a.axis);
+  if(!stroke||stroke.radius!==150||Math.abs(Math.hypot(stroke.axis[0]-stroke.point[0],
+    stroke.axis[1]-stroke.point[1])-1100)>.01)throw Error('Missing Boundless Strike geometry');
+  const points=[cast.point,stroke.point,stroke.axis,...hits.map(h=>h.point)];
+  const center=i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2;
+  setZoom(10);const [u,v]=pos(center(0),center(1));
+  manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+  if(points.some(p=>project(...p).some(x=>x<0||x>100)))throw Error('Off-screen strike');
+  return [row[0],row[11],row[3],cast.aim,hits.map(h=>data.heroNames[h.target]).sort()];
+ });
+ assert.deepEqual(strike,[104233,5,-1,null,['slark','spirit_breaker']]);
+ await mk.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+ await mk.locator('.map').screenshot({path:path.join(out,'monkey-king-point.png')});
+ await mk.close();
+}
+async function testBlocks(browser){
+ const {id,time}=require('./test-battle-blocks.cjs');
+ const page=await openPlayer(browser,path.resolve(samples,id+'.json'));
+ await page.goto(origin+'/replay.html?t='+time/1000);
+ await page.waitForSelector('#roster button',{timeout:90000});
+ const result=await page.evaluate(t=>{
+  stop();setView('all');seek(t);
+  const markers=()=>battle.at(t,view).actions.filter(x=>x.key==='item_sphere');
+  const [block]=markers();
+  if(!block||markers().length!==1||block.type!==2)throw Error('Linken marker');
+  const owner=data.teams[block.actor]===2?'rad':'dire';
+  setView(owner==='rad'?'dire':'rad');
+  if(markers().length)throw Error('Private item');
+  setView(owner);
+  if(!markers().length)throw Error('Missing own block');
+  setView('all');seek(t+2);seek(t);
+  const {casts,connections}=battle.at(t,view),charge=casts.find(r=>r.key==='spirit_breaker_charge_of_darkness');
+  if(!charge||connections.some(c=>c.cast===charge.cast))throw Error('Blocked charge');
+  setZoom(3.5);
+  const [u,v]=pos((block.point[0]+charge.point[0])/2,(block.point[1]+charge.point[1])/2);
+  manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+  return Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent);
+ },time/1000);
+ assert.ok(result.some(s=>s.includes('林肯法球')&&s.includes('抵挡')),JSON.stringify(result));
+ assert.ok(result.some(s=>s.includes('暗影冲刺')),JSON.stringify(result));
+ await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+ await page.locator('.map').screenshot({path:path.join(out,'item_sphere.png')});
+ await page.close();
+}
+async function testConnections(browser){
+ for(const [id,key,ms,handle,caption] of require('./test-battle-connections.cjs').scenes){
+  const page=await openPlayer(browser,path.resolve(samples,id+'.json'));
+  const at=ms/1000;
+  await page.goto(origin+'/replay.html?t='+at);
+  await page.waitForSelector('#roster button',{timeout:90000});
+  const labels=await page.evaluate(({key,at,handle})=>{
+   stop();setView('all');seek(at);
+   const links=()=>battle.at(at,view).connections.filter(c=>c.key===key);
+   const [line]=links();
+   if(!line||line.handle!==handle||links().length!==1)throw Error(key+' target');
+   const owner=data.teams[line.actor]===2?'rad':'dire';
+   for(const side of ['rad','dire']){
+    setView(side);
+    if(links().length!==+(side===owner))throw Error(key+' team view');
+    if(!battle.unitsAt(Math.round(at*1000)).some(u=>u.handle===handle))throw Error(key+' missing unit');
+   }
+   setView('all');
+   battle.p.overrides['skill:'+key]=false;
+   if(links().length)throw Error(key+' hidden skill');
+   delete battle.p.overrides['skill:'+key];
+   seek(at+8);seek(at);
+   if(JSON.stringify(links()[0])!==JSON.stringify(line))throw Error(key+' rewind');
+   const [a,b]=[line.origin,line.dest];
+   setZoom(key==='spirit_breaker_charge_of_darkness'?8:10);
+   const [u,v]=pos((a[0]+b[0])/2,(a[1]+b[1])/2);
+   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
+   if([a,b].some(q=>project(...q).some(x=>x<0||x>100)))throw Error('Off-screen connection');
+   const map=document.querySelector('.map').getBoundingClientRect(),from=project(...a),to=project(...b);
+   return Array.from(document.querySelectorAll('.battleLabel'),e=>{
+    const box=e.getBoundingClientRect();
+    for(let i=0;i<=100;i++){
+     const x=map.left+map.width*(from[0]+(to[0]-from[0])*i/100)/100;
+     const y=map.top+map.height*(from[1]+(to[1]-from[1])*i/100)/100;
+     if(x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom)throw Error(key+' label on line '+e.textContent);
+    }
+    return e.textContent;
+   });
+  },{key,at,handle});
+  assert.ok(labels.some(s=>s.includes(caption)),JSON.stringify(labels));
+  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await page.locator('.map').screenshot({path:path.join(out,key+'.png')});
+  await page.close();
+ }
 }
 async function testInnates(browser){
  const page=await openPlayer(browser,path.resolve(samples,'9166189874.json'));
@@ -206,6 +461,42 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true});
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'battle-'));
  try{
+  if(file==='--aim'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --aim out-dir exported-samples-dir');
+   await testAim(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS Earth Spike single and triple launches, rewind and one ground strike hitting two heroes');
+   return;
+  }
+  if(file==='--blocks'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --blocks out-dir exported-samples-dir');
+   await testBlocks(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS Linken block, team privacy and backward seek');
+   return;
+  }
+  if(file==='--connections'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --connections out-dir exported-samples-dir');
+   await testConnections(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS moving creep endpoints, team privacy and backward seeks');
+   return;
+  }
+  if(file==='--targets'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --targets out-dir exported-samples-dir');
+   await testProjectiles(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS projectile choices, live targets, rewind and team visibility');
+   return;
+  }
+  if(file==='--units'){
+   assert.ok(samples,'node scripts/capture-battle.cjs --units out-dir exported-samples-dir');
+   await testUnits(browser,tmp);
+   await testObjects(browser);
+   assert.deepEqual(errors,[]);
+   console.log('PASS waves, pull, bounce targets, Spirit Bear, Ancestral Spirit and Firesnap Cookie');
+   return;
+  }
   if(file==='--innates'){
    assert.ok(samples,'node scripts/capture-battle.cjs --innates out-dir exported-samples-dir');
    await testInnates(browser);

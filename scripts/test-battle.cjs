@@ -204,6 +204,32 @@ function synthetic(){
   frames:[[1,0,[h(10000,15),h(10100,10)]],[2,2,[h(10000,15),h(10100,15)]],[3,3,[h(10000,15),h(10100,10)]]]};
  const {index:legacy,run}=load(data);
  assert.equal(legacy.enhanced,false);assert.equal(legacy.at(1,'all').areas.length,0);
+ assert.equal(legacy.hasCreeps,false);assert.equal(legacy.unitsAt(0).length,0);
+ const lane=[50,0,0,2,1500,100,12000,13000,100,200,100,-20,55,-100,2000,-400,50];
+ const camp=[72,1,5,4,8001,300,15200,17300,100];
+ const units=run('(creeps)=>BattleIndex.create({...data,creeps},[[],[]],[],[])');
+ const records={version:1,names:['npc_dota_creep_goodguys_melee','npc_dota_neutral_black_dragon'],
+  tracks:[lane,camp,[50,0,0,3,4000,1700,15100,13000,80]]};
+ const publicMap=units(records),atUnit=t=>publicMap.unitsAt(t).find(u=>u.handle===50);
+ assert.equal(atUnit(99),undefined);
+ assert.deepEqual([atUnit(200).x,atUnit(200).y,atUnit(200).hp],[12050,12990,100]);
+ assert.equal(atUnit(300).hp,55);
+ assert.equal(atUnit(399).x,12100,'never interpolate across a jump');
+ assert.equal(atUnit(400).x,14100);
+ assert.equal(atUnit(1500),undefined);
+ assert.equal(atUnit(1700).team,3);
+ assert.equal(publicMap.unitsAt(8000)[0].kind,5);
+ assert.equal(publicMap.unitsAt(8001).length,0);
+ assert.equal(atUnit(100).team,2,'seek backwards after a handle is reused');
+ assert.equal(publicMap.hero(1,500,'rad'),null,'a public neutral does not grant hero vision');
+ publicMap.p.layers.lanes=false;
+ assert.equal(publicMap.unitsAt(400).length,1);
+ publicMap.p.layers.neutrals=false;
+ assert.equal(publicMap.unitsAt(400).length,0);
+ for(const bad of [{version:2},{names:['bad <token>']},{tracks:[lane,lane]},{tracks:[[]]},
+  ...[[0,0],[1,6],[2,9],[3,4],[4,8002],[5,-10],[8,101],[9,0],[10,-12001],[12,0],[13,-99999]].map(([i,v])=>{
+    const r=lane.slice();r[i]=v;return {tracks:[r]};
+  })])assert.throws(()=>units({...records,...bad}),/兵线或野怪/);
  const empty={version:1,names:[chrono,freeze,'item_blink','item_black_king_bar',hole],casts:[],paths:[[],[]],
    life:[[0,1],[0,1]],moves:[],flights:[],globals:[],channels:[],regions:[],hits:[],links:[]};
  const make=(t,k,actor,h)=>[t,k,actor,-1,15,h,75,0,1,1,0,8,actor,10100,15000,0];
@@ -296,6 +322,42 @@ function synthetic(){
  assert.deepEqual([...aim([launched(1100,602)])],expected);
  assert.deepEqual([...aim([launched(1033,602,42)])],expected);
  assert.deepEqual([...aim([launched(1033,602,41,76)])],expected);
+ // A projectile can bounce to a second non-hero. Only the current leg's
+ // live target has a ring. Losing a unit does not finish the projectile.
+ const withUnits=run('(creeps,battle)=>BattleIndex.create({...data,creeps,battle},[[],[]],[],[])');
+ const chain=withUnits(records,{...empty,casts:[ordered],flights:[
+  launched(1000,50),launched(1300,72),launched(1499,50),launched(2000,50+16384)]});
+ api.select(chain.p,'skill','all');
+ const rings=(ms,side='all')=>Array.from(chain.unitsAt(ms,chain.at(ms/1000,side).flights))
+  .filter(u=>u.targeted).map(u=>u.handle);
+ assert.deepEqual(rings(999),[]);
+ assert.deepEqual(rings(1100),[50]);
+ assert.deepEqual(rings(1300),[72]);
+ assert.deepEqual(rings(1500),[72]);
+ assert.deepEqual(rings(1700),[],'new lifetime of previous handle');
+ assert.deepEqual(rings(2100),[],'same entity index but different serial');
+ for(const side of ['rad','dire'])assert.deepEqual(rings(1100,side),[]);
+ chain.p.layers.lanes=false;assert.deepEqual(rings(1100),[]);
+ chain.p.layers.lanes=true;chain.p.layers.flights=false;assert.deepEqual(rings(1100),[]);
+ chain.p.layers.flights=true;assert.deepEqual(rings(1100),[50]);
+
+ const change=(ms,tick,stat,button=75)=>{
+  const r=make(ms,0,1,41).concat([0,0,0,ms,stat,0]);
+  r[6]=button;r[8]=tick;return r;
+ };
+ const boots=construct({...empty,names:['item_power_treads'],casts:[change(1000,31,1),
+  change(1033,31,1),change(1100,34,2),change(1100,34,0,76),change(1200,37,1),change(1200,37,1)]},[[],[]]);
+ api.select(boots.p,'item','all');
+ boots.p.layers.items=true;
+ const shown=ms=>Array.from(boots.at(ms/1000,'all').casts).filter(c=>!c.superseded).map(c=>[c.cast,c.stat]);
+ assert.deepEqual(shown(999),[]);
+ assert.deepEqual(shown(1000),[[0,-1]],'do not anticipate the end of the packet');
+ assert.deepEqual(shown(1033),[[1,1]]);
+ assert.deepEqual(shown(1100),[[2,2],[3,0]],'distinct items retain their state');
+ assert.deepEqual(shown(1200),[[3,0],[5,1]],'one label per item');
+ assert.equal(boots.at(1.2,'all').casts.length,6,'keep all use logs');
+ assert.deepEqual(shown(1001),[[0,-1]],'rewind');
+ assert.deepEqual(shown(2650),[]);
  // An unmatched removal and an add can share the packet and timestamp.
  // Distinguish an interrupted aura from renewed or independently linked control.
  const aura=(op,tick=30,t=1)=>[tick,t,'modifier_'+op,'faceless_void','axe',freeze,1,.5,null,chrono,15,null,8];

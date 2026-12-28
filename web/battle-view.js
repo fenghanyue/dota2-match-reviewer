@@ -3,7 +3,7 @@
 const BattleView=(()=>{
  'use strict';
  const {esc,img,name,spell,item}=Replay;
- const {layers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
+ const {layers,unitLayers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
@@ -15,7 +15,7 @@ const BattleView=(()=>{
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen';
  const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
-  k===cloud||k===wrath?'#8bdeff':k.startsWith('item_')?'#ffcf79':'#99e9e6';
+  k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k.startsWith('item_')?'#ffcf79':'#99e9e6';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
@@ -52,7 +52,8 @@ const BattleView=(()=>{
   const persist=()=>{if(!BattleIndex.save(p))review.toast('设置仅在本次查看生效');render()};
   function quickOptions(){
    button.setAttribute('aria-expanded',String(!quick.hidden));
-   quick.innerHTML=Object.entries(layers).map(([k,t])=>'<button data-layer="'+k+'" aria-pressed="'+p.layers[k]+'">'+t+'</button>').join('')+
+   const options=model.hasCreeps?{...layers,...unitLayers}:layers;
+   quick.innerHTML=Object.entries(options).map(([k,t])=>'<button data-layer="'+k+'" aria-pressed="'+p.layers[k]+'">'+t+'</button>').join('')+
     '<button aria-label="地图事件设置" data-a="mapOptions">'+review.I('settings')+'</button>';
   }
   button.onclick=()=>{quick.hidden=!quick.hidden;quickOptions();render()};
@@ -101,8 +102,12 @@ const BattleView=(()=>{
    const toggle=(label,key,on)=>'<button class="battleToggle" data-switch="'+key+'" aria-pressed="'+on+'">'+label+'<i></i></button>';
    const tabs=Object.entries(groupKeys).map(([k,t])=>'<button data-group="'+k+'" aria-pressed="'+(k===group)+'">'+t+'</button>').join('');
    const controls=[['all','全选'],['none','清空'],...(group==='skill'?[['ultimate','仅大招']]:[]),['default','恢复推荐']];
-   const note=model.enhanced?'':'<p class="battleHelp">用原始录像重新解析，可查看范围、弹道、位移与受控标记。</p>';
+   const note=model.hasCreeps?'':'<p class="battleHelp">重新解析原始录像，可查看'+(model.enhanced?'':'范围、弹道、位移、受控标记、')+'兵线和野怪。</p>';
+   const units=group==='global'&&model.hasCreeps?
+    '<p class="battleHelp">三个视角共用兵线和野怪。圆点是小兵，方块是攻城车，金色菱形是野怪，双菱形是远古野怪。放大可看血量，白圈标出弹道追踪的目标。</p>'+
+    Object.entries(unitLayers).map(([key,label])=>toggle('显示'+label,key,p.layers[key])).join(''):'';
    review.show('地图事件',note+'<div class="mapPrefs"><div class="mapTabs">'+tabs+'</div>'+
+    units+
     toggle('显示'+groupKeys[group],'group',p[group])+
     (group==='skill'?toggle('普通攻击弹道','attacks',p.layers.attacks):'')+
     '<div class="mapModes">'+controls.map(([m,t])=>'<button data-mode="'+m+'">'+t+'</button>').join('')+'</div>'+
@@ -129,6 +134,7 @@ const BattleView=(()=>{
     if(d.mode)select(p,group,d.mode);
     if(d.switch==='group')p[group]=on;
     if(d.switch==='attacks')p.layers.attacks=on;
+    if(Object.hasOwn(unitLayers,d.switch)){p.layers[d.switch]=on;quickOptions()}
     if(d.category){
      p.categories[d.category]=on;
      for(const key of Object.keys(p.overrides))if(key.startsWith('state:')&&BattleIndex.category(key.slice(6),choices.flags.get(key.slice(6)))===d.category)
@@ -148,7 +154,7 @@ const BattleView=(()=>{
    const px=([x,y])=>{const [u,v]=project(x,y);return [u*w/100,v*h/100]};
    const unit=Math.abs(px([1000,0])[0]-px([0,0])[0])/1000;
    const inView=([x,y],r=0)=>x>=-r&&x<=w+r&&y>=-r&&y<=h+r;
-   const markups=[],occupied=[],requests=[];
+   const markups=[],occupied=[],requests=[],guides=[];
    const reserve=(x,y,bw,bh)=>occupied.push([x,y,bw,bh]);
    const free=(x,y,bw,bh)=>x>=3&&x+bw<=w-3&&y>=3&&y+bh<=h-3&&
     !occupied.some(([a,b,c,d])=>x<a+c+2&&x+bw+2>a&&y<b+d+2&&y+bh+2>b);
@@ -157,7 +163,7 @@ const BattleView=(()=>{
    });
    for(const {u,v} of points)reserve(u-size/2-1,v-size/2-4,size+6,size+10);
    reserve(0,0,109,39);reserve(w-81,0,81,40);
-   if(!quick.hidden)reserve(w-214,42,214,35);
+   if(!quick.hidden)reserve(quick.offsetLeft,quick.offsetTop,quick.offsetWidth,quick.offsetHeight);
    function path(coords,tint,width=1,dash=[]){
     ctx.beginPath();ctx.setLineDash(dash);
     ctx.moveTo(...coords[0]);for(let i=1;i<coords.length;i++)ctx.lineTo(...coords[i]);
@@ -205,6 +211,50 @@ const BattleView=(()=>{
     if(inView(at,8))requests.push({k,at,priority,tilt,icon,text,tint,cast});
    }
    ctx.lineCap='round';ctx.lineJoin='round';
+   // Keep units below casts, controls and hero pins. Project true positions,
+   // including pulls and stacked camps, through the same camera as the map.
+   const targets=[];
+   for(const creep of model.unitsAt(time,scene.flights)){
+    const [x,y]=px([creep.x,creep.y]);
+    if(!inView([x,y],14))continue;
+    const {kind,team,hp}=creep,wild=kind>=4,boss=kind>=6;
+    const tint=team===2?'#53f5b1':team===3?'#ff696c':kind===5?'#ffb351':'#ffda76';
+    const r=boss?clamp(unit*80,7.5,11):clamp(unit*42,wild?2.65:2.15,5)+(kind===5||kind===3?1:0);
+    const edge='#10161f';
+    if(creep.targeted)targets.push([x,y,r+2.5]);
+    if(boss){
+     circle(x,y,r,edge,tint,1.3);
+     ctx.fillStyle=tint;ctx.font='bold '+Math.round(r*1.35)+'px sans-serif';
+     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(kind===6?'肉':'魔',x,y);
+    }else if(wild){
+     ctx.beginPath();
+     ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();
+     ctx.fillStyle=tint;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=.9;ctx.stroke();
+     if(kind===5){
+      path([[x,y-r*.5],[x+r*.5,y],[x,y+r*.5],[x-r*.5,y],[x,y-r*.5]],edge,1);
+     }
+    }else if(kind===3){
+     ctx.fillStyle=edge;ctx.fillRect(x-r-1,y-r*.75-1,r*2+2,r*1.5+2);
+     ctx.fillStyle=tint;ctx.fillRect(x-r,y-r*.75,r*2,r*1.5);
+     if(zoom>=2)path([[x-r*.52,y],[x+r*.52,y]],edge,1.4);
+    }else{
+     circle(x,y,r,tint,edge,1);
+     if(kind===1)circle(x,y,r*.45,edge);
+     if(kind===2){
+      path([[x,y-r*.5],[x,y-r*2.4],[x+r*1.3,y-r*1.9],[x,y-r*1.5]],edge,2.5);
+      path([[x,y-r*.5],[x,y-r*2.4],[x+r*1.3,y-r*1.9],[x,y-r*1.5]],tint,1.25);
+     }
+    }
+    if(zoom>=3||boss&&zoom>=1.8){
+     const width=boss?26:Math.round(r*2+4);
+     ctx.fillStyle=edge;ctx.fillRect(x-width/2-1,y+r+1,width+2,3.5);
+     ctx.fillStyle=tint;ctx.fillRect(x-width/2,y+r+2,Math.max(1,width*hp/100),1.5);
+    }
+   }
+   for(const [x,y,r] of targets){
+    circle(x,y,r,null,'#09141dc9',2.8);
+    circle(x,y,r,null,'#fff',1.2);
+   }
    const unitGroups=new Set();
    for(const z of scene.areas){
     // The second anchor is already drawn on the primary trap.
@@ -212,6 +262,24 @@ const BattleView=(()=>{
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
     if(z.axis){
      const end=px(z.axis);
+     if(z.impact){
+      // The staff lands in one instant. Keep the two endpoints fixed
+      // while the impact fades, even if the caster jumps away.
+      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
+      if(r>0){
+       const normal=Math.atan2(end[1]-y,end[0]-x)+Math.PI/2;
+       ctx.beginPath();
+       ctx.arc(x,y,r,normal,normal+Math.PI);
+       ctx.arc(...end,r,normal-Math.PI,normal);
+       ctx.closePath();ctx.fillStyle=tint+'39';ctx.fill();
+       ctx.strokeStyle=tint+'c9';ctx.lineWidth=1.25;ctx.stroke();
+      }
+      path([[x,y],end],'#512414',4.5);
+      path([[x,y],end],tint,2.5);
+      circle(...end,3.2,'#fff0b6','#b76622',1.2);
+      ctx.restore();
+      continue;
+     }
      if(z.thread){
       const ink='#bcf9ca';
       path([[x,y],end],'#101c24',3.5);
@@ -244,7 +312,7 @@ const BattleView=(()=>{
     }
     if(z.replica){
      circle(x,y,7,'#1f2633','#ffda8a',1.7);
-     if(!scene.casts.some(c=>c.cast===z.cast))label(k,[x,y],2,1.95,art(k),zoom>=2?'分身 · '+title(k):'');
+     if(!scene.casts.some(c=>c.cast===z.cast))label(k,[x,y],2,1.95,art(k),zoom>=2?z.bearer+' · '+title(k):'');
      continue;
     }
     if(z.unit){
@@ -316,12 +384,30 @@ const BattleView=(()=>{
      if(zoom>=2.1)label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
     }
    }
+   for(const c of scene.connections){
+    const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether';
+    if(!inView(a,12)&&!inView(b,12))continue;
+    const tint=rope?'#71eeff':'#ffbd64',r=c.target<0?clamp(unit*58,5,8):size/2+3;
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    if(length>r+size/2){
+     const point=d=>[a[0]+dx*d/length,a[1]+dy*d/length];
+     const start=point(size/2),end=point(length-r);
+     path([start,end],'#081529a8',3.5);
+     if(rope)path([start,end],tint,1.7);
+     else arrow(start,end,tint,1.5,true);
+    }
+    circle(...b,r,null,tint,1.6);
+    guides.push({a,b,r});
+    if(!scene.casts.some(z=>z.cast===c.cast))
+     label(c.key,a,6,-1.1,art(c.key),zoom>=2?title(c.key):'',tint,c.cast);
+   }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest);
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
     circle(...a,4,null,'#ffda8a',1.2);arrow(a,b,'#ffd282ad',1.3,true);circle(...b,4,'#ffda8a55','#ffda8a');
    }
    for(const c of scene.casts){
+    if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
@@ -332,15 +418,17 @@ const BattleView=(()=>{
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8?' · 开':c.toggle===16?' · 关':c.trigger?' · 触发':'';
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(unit?'分身 · ':'')+title(k)+suffix:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(c.bearer?c.bearer+' · ':'')+title(k)+suffix:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const action of scene.actions){
     const pin=points.find(q=>q.i===action.actor),k=action.key;
     const a=pin?[pin.u,pin.v]:px(action.point);
-    const note=['自动关','自动开','触发','飞镖触发'][action.type];
-    label(k,a,7,-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
+    const block=k==='item_sphere'&&action.type===2;
+    const note=block?'抵挡':['自动关','自动开','触发','飞镖触发'][action.type];
+    label(k,a,block?2:7,block?1.95:-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
    }
+   const trails=[];
    for(const f of scene.flights){
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
     if(f.cone){
@@ -354,11 +442,23 @@ const BattleView=(()=>{
      }
     }
     if(f.attack){path([a,b],tint+'88',.95);circle(...b,1.4,tint);continue}
-    ctx.save();ctx.shadowBlur=6;ctx.shadowColor=tint;
-    path([a,b],tint+'50',6);
-    arrow(a,b,tint,2.1);circle(...b,2.3,'#fff');ctx.restore();
-    if(zoom>=2)label(f.key,b,3,-.9);
+    if(f.key==='luna_moon_glaive'){
+     // Many bounces can share one target. Keep the paths thin enough
+     // to see the unit and the individual arrowheads under the label.
+     path([a,b],'#17254bd9',3.2);arrow(a,b,tint,1.35);circle(...b,1.5,'#fff');
+    }else{
+     ctx.save();ctx.shadowBlur=6;ctx.shadowColor=tint;
+     path([a,b],tint+'50',6);
+     arrow(a,b,tint,2.1);circle(...b,2.3,'#fff');ctx.restore();
+    }
+    if(zoom>=2&&inView(b,8)){
+     const group=trails.find(g=>g.key===f.key&&g.cast===f.cast&&g.actor===f.actor&&
+      Math.hypot(g.point[0]-b[0],g.point[1]-b[1])<=64);
+     if(group)group.count++;
+     else trails.push({key:f.key,cast:f.cast,actor:f.actor,point:b,count:1});
+    }
    }
+   for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
     const [x,y]=px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
@@ -438,6 +538,18 @@ const BattleView=(()=>{
     label(g.g,a&&inView(a)?a:[w/2,1],1,Math.PI/2,pic,text,'#ffe5af');
    }
    if(!model.enhanced&&zoom===1)place('battleLegacy',7,h-25,'重新解析原始录像可看战斗效果');
+   // Leave the ring and connecting line clear of skill labels. Sample
+   // from a visible end so even a cross-map charge costs one screenful.
+   for(const {a,b,r} of guides){
+    reserve(b[0]-r,b[1]-r,2*r,2*r);
+    const [start,end]=inView(a,12)?[a,b]:[b,a];
+    const dx=end[0]-start[0],dy=end[1]-start[1],length=Math.hypot(dx,dy);
+    for(let d=0;d<length;d+=10){
+     const pt=[start[0]+dx*d/length,start[1]+dy*d/length];
+     if(!inView(pt,12))break;
+     reserve(pt[0]-5,pt[1]-5,10,10);
+    }
+   }
    const placed=new Set(),named=new Set();
    for(const {k,at,priority,tilt,icon,text,tint,cast} of requests.sort((a,b)=>a.priority-b.priority)){
     const token=k+':'+Math.round(at[0])+':'+Math.round(at[1]);

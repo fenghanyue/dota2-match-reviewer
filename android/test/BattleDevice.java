@@ -105,6 +105,7 @@ public class BattleDevice extends Instrumentation {
         report("index");
         ReplayLibrary.Entry entry=ReplayLibrary.prepare(output,raw);
         if(entry.capabilities.contains("battle:1")==legacy)throw new IOException("Unexpected battle capability");
+        if(entry.capabilities.contains("creeps:1")==legacy)throw new IOException("Unexpected map unit capability");
         ReplayLibrary.sync(output);
         library.publish(output,entry,entry.id);
         report("published "+entry.id);
@@ -149,8 +150,138 @@ public class BattleDevice extends Instrumentation {
                 "return 'PASS '+all+' seek(ms)='+drag+' frame(ms)='+frame})()");
         report(result);
         if(!result.startsWith("\"PASS"))throw new IOException(result);
+        if(!legacy)checkMapUnits();
         checkPlayback(window);
+        if(!legacy){checkConnections();checkBlocks();checkAim();}
         runOnMainSync(activity::finish);
+    }
+    // These short DEM extracts live only in the instrumentation APK.
+    // Use the installed player's own decoder after timing the full match.
+    private String fixture(String file)throws IOException{
+        ByteArrayOutputStream fixture=new ByteArrayOutputStream();
+        try(InputStream in=getContext().getAssets().open(file)){
+            byte[] bytes=new byte[8192];
+            int n;
+            while((n=in.read(bytes))!=-1)fixture.write(bytes,0,n);
+        }
+        return org.json.JSONObject.quote(fixture.toString("UTF-8"));
+    }
+    private void checkConnections()throws Exception{
+        String result=js("""
+            (raw=>{
+              const cases=JSON.parse(raw),checks=[
+                ['spirit_breaker_charge_of_darkness',573600,13535363,575933],
+                ['huskar_life_break',1297800,6914843,1298133],
+                ['wisp_tether',1312720,6261393,1319467]
+              ];
+              if(cases.length!==checks.length)return 'FAIL fixture count';
+              for(const [i,[skill,t,handle,end]] of checks.entries()){
+                const d=cases[i].replay,m=BattleIndex.create(d,[],[],[]);
+                const team=d.teams[d.battle.casts[0][2]]===2?'rad':'dire';
+                BattleIndex.select(m.p,'skill','all');
+                const lines=(ms,side='all')=>m.at(ms/1000,side).connections;
+                const [a]=lines(t);
+                if(a?.key!==skill||a.handle!==handle||lines(t).length!==1)return 'FAIL '+skill;
+                if(lines(end).length||lines(t,team)[0]?.handle!==handle||
+                   lines(t,team==='rad'?'dire':'rad').length)return 'FAIL visibility '+skill;
+                const unit=m.unitsAt(t).find(u=>u.handle===handle);
+                if(!unit||unit.x!==a.dest[0]||unit.y!==a.dest[1])return 'FAIL endpoint '+skill;
+                if(i===0&&lines(t-1).some(r=>r.handle===handle))return 'FAIL early charge';
+                m.p.layers[unit.kind<4?'lanes':'neutrals']=false;
+                if(lines(t).length)return 'FAIL hidden unit '+skill;
+              }
+              return 'PASS connections '+cases.length;
+            })(
+            """+fixture("connections.json")+")");
+        report(result);
+        if(!result.startsWith("\"PASS connections"))throw new IOException(result);
+    }
+    private void checkAim()throws Exception{
+        String result=js("""
+            (raw=>{
+              let spikes=0,staff=0;
+              for(const d of JSON.parse(raw)){
+                const b=d.battle,c=b.casts[0],k=b.names[c[1]],m=BattleIndex.create(d,[],[],[]);
+                m.p.overrides['skill:'+k]=true;
+                const at=(ms,side='all')=>m.at(ms/1000,side);
+                const cast=at(c[0]).casts[0];
+                if(!cast||!!cast.aim!==(c[3]>=0))return 'FAIL target '+c[8];
+                if(k==='lion_impale'){
+                  if(at(b.flights[0][0]+1).flights.length!==b.flights.length)return 'FAIL spikes '+c[8];
+                  spikes++;
+                }else{
+                  const z=b.regions[0],t=z[0],team=d.teams[c[2]]===2?'rad':'dire';
+                  const a=at(t).areas[0];
+                  if(!a?.impact||a.axis?.[0]!==z[16]||a.axis[1]!==z[17]||a.radius!==z[6]||
+                     at(t-1).areas.length||at(t+275).areas.length||at(t,team).areas.length!==1||
+                     at(t,team==='rad'?'dire':'rad').areas.length)return 'FAIL staff '+c[8];
+                  staff++;
+                }
+              }
+              return spikes===7&&staff===5?'PASS spikes and staff':'FAIL aim count';
+            })(
+            """+fixture("aim.json")+")");
+        report(result);
+        if(!result.startsWith("\"PASS spikes and staff"))throw new IOException(result);
+    }
+    private void checkBlocks()throws Exception{
+        String result=js("""
+            (raw=>{
+              const d=JSON.parse(raw).replay,m=BattleIndex.create(d,[],[],[]);
+              const count=(t,side='all')=>m.at(t/1000,side).actions.filter(a=>a.key==='item_sphere'&&a.type===2).length;
+              if(count(2749133)||count(2749134)!==1||count(2749893)!==1||count(2749894))return 'FAIL block interval';
+              if(count(2749200,'dire')||count(2749200,'rad')!==1)return 'FAIL block privacy';
+              if(m.at(2749.2,'all').connections.length)return 'FAIL blocked charge';
+              m.p.layers.items=false;
+              if(count(2749200))return 'FAIL hidden item';
+              return 'PASS Linken block';
+            })(
+            """+fixture("blocks.json")+")");
+        report(result);
+        if(!result.startsWith("\"PASS Linken block"))throw new IOException(result);
+    }
+    private void checkMapUnits()throws Exception{
+        String result=js("""
+            (()=>{
+              if(!battle.hasCreeps)return 'FAIL missing map units';
+              const menu=document.querySelector('#mapLayers');
+              const toggle=k=>document.querySelector('#quickLayers [data-layer='+k+']').click();
+              const canvas=document.querySelector('#battleCanvas');
+              // Repeated reads from the map itself can switch Chromium
+              // from GPU to software rasterization halfway through a test.
+              const probe=document.createElement('canvas');
+              const reader=probe.getContext('2d',{willReadFrequently:true});
+              const pixels=()=>{
+                probe.width=canvas.width;probe.height=canvas.height;
+                reader.drawImage(canvas,0,0);
+                return reader.getImageData(0,0,probe.width,probe.height).data;
+              };
+              const units=()=>battle.unitsAt(95000);
+              const baseline=JSON.stringify(units());
+              if(!units().some(u=>u.kind<4)||!units().some(u=>u.kind>=4))return 'FAIL empty layers';
+              menu.click();
+              for(const side of ['rad','dire','all']){
+                setView(side);seek(95);
+                if(JSON.stringify(units())!==baseline)return 'FAIL units in '+side;
+                const all=pixels();
+                toggle('lanes');
+                const neutral=pixels();
+                if(units().some(u=>u.kind<4)||all.every((v,i)=>v===neutral[i]))return 'FAIL lanes';
+                toggle('neutrals');
+                const off=pixels();
+                if(units().length||off.every((v,i)=>v===neutral[i]))return 'FAIL neutrals';
+                seek(20);seek(95);
+                toggle('neutrals');toggle('lanes');
+                if(JSON.stringify(units())!==baseline)return 'FAIL restored unit state '+side;
+                const restored=pixels();
+                if(restored.length!==all.length||restored.some((v,i)=>v!==all[i]))return 'FAIL restored pixels '+side;
+              }
+              menu.click();
+              return 'PASS map units='+units().length+' in three views';
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS"))throw new IOException(result);
     }
     // Count updates of the real play loop separately from fixed 30 Hz steps.
     // Only time player work plus layout within each update, excluding waits.

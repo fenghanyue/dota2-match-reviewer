@@ -114,6 +114,33 @@ async function checkLayout() {
   player.seek(1848.565);
   check(find('#battleCanvas')?.width>0&&find('.battleCard')?.textContent.includes('5 人受控'),'Missing battle stream');
   tap('#mapLayers');
+  if(find('[data-layer="lanes"]')){
+    // Read a copy. Reading directly from the player can change its GPU
+    // rasterization mode between the initial and restored frames.
+    const copy=document.createElement('canvas'),reader=copy.getContext('2d',{willReadFrequently:true});
+    const image=()=>{
+      const c=find('#battleCanvas');
+      copy.width=c.width;copy.height=c.height;
+      reader.drawImage(c,0,0);
+      return reader.getImageData(0,0,copy.width,copy.height).data;
+    };
+    const lane='[data-layer="lanes"]',wild='[data-layer="neutrals"]';
+    for(const side of ['rad','dire','all']){
+      player.setView(side);player.seek(95);
+      const both=image();
+      tap(lane);
+      const camps=image();
+      check(camps.some((v,i)=>v!==both[i]),'missing lane ink '+side);
+      tap(wild);
+      const neither=image();
+      check(neither.some((v,i)=>v!==camps[i]),'missing camp ink '+side);
+      player.seek(0);player.seek(95);
+      check(image().every((v,i)=>v===neither[i]),'hidden units returned after seek');
+      tap(lane);tap(wild);
+      check(image().every((v,i)=>v===both[i]),'unit pixels not restored '+side);
+    }
+    player.seek(1848.565);
+  }
   tap('[data-layer="states"]');
   check(!find('.mapState')&&!find('.battleCard'),'quick state toggle');
   tap('[data-layer="states"]');
@@ -165,6 +192,13 @@ async function checkLayout() {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const doc=frame.contentDocument;
     const box=mapElement.getBoundingClientRect(),size=Math.max(21,Math.min(32,box.width*.084));
+    tap('#mapLayers');
+    for(const button of doc.querySelectorAll('#quickLayers button')){
+      const rect=button.getBoundingClientRect();
+      check(rect.left>=box.left&&rect.right<=box.right&&rect.top>=box.top&&rect.bottom<=box.bottom&&
+        button.contains(doc.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)),'clipped layer switch '+w);
+    }
+    tap('#mapLayers');
     for(const [x,y] of [[0,0],[box.width,0],[0,box.height],[box.width,box.height],[box.width/2,box.height+1],[box.width/2,box.height/2]]){
       const pins=Array.from({length:10},(_,i)=>({x,y,u:x,v:y,i}));
       player.spreadPins(pins,box.width,box.height,size);

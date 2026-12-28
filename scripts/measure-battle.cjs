@@ -96,6 +96,53 @@ function register(){
  }
  for(const k of baseline.keys())entry(k).origins.add('19局');
 }
+// A queued order is a candidate. Its point can differ from the final
+// direction, and a point cast can subsequently acquire a unit in the log.
+const aimRows=[];
+function recordAim(d,group){
+ const b=d.battle,rows=new Map(),lion='lion_impale',lines=new Map();
+ for(const f of b.flights)if(f[5]===2&&b.names[f[2]]===lion&&f[6]>=0){
+  if(!lines.has(f[6]))lines.set(f[6],[]);
+  lines.get(f[6]).push(f);
+ }
+ for(const [i,c] of b.casts.entries()){
+  const k=b.names[c[1]],dual=(Number(meta[k]?.[0])&24)===24;
+  if(!dual&&k!=='monkey_king_boundless_strike')continue;
+  if(!rows.has(k))rows.set(k,{dual,total:0,point:0,unit:0,hero:0,other:0,pointLog:0,single:0,triple:0,
+   pointFan:0,unitFan:0,fan:0,deviation:0});
+  const s=rows.get(k);
+  s.total++;
+  if(c[11]===5){
+   s.point++;
+   if(c[16]>0&&(c[16]&1))s.pointLog++;
+  }else if(c[11]===6){
+   s.unit++;
+   if(c[16]>0&&(c[16]&3)===3&&c[7]>0)s[c[3]>=0?'hero':'other']++;
+  }
+  if(k!==lion)continue;
+  const paths=lines.get(i)||[];
+  if(paths.length===1)s.single++;
+  if(paths.length!==3)continue;
+  s.triple++;
+  if(c[11]===5)s.pointFan++;
+  if(c[11]===6)s.unitFan++;
+  const [p]=paths;
+  if(new Set(paths.map(f=>f[9])).size!==3||
+     !paths.every(f=>f[7]===c[5]&&f[0]===p[0]&&f[1]===p[1]&&f[10]===p[10]&&f[11]===p[11]&&
+     f[16]>0&&f[16]===p[16]&&Math.abs(Math.hypot(f[12],f[13])-2800)<.5))continue;
+  // Include the gap across -180/180 degrees, then discard the largest gap.
+  const [a,x,z]=paths.map(f=>Math.atan2(f[13],f[12])*180/Math.PI).sort((a,b)=>a-b);
+  const gaps=[x-a,z-x,360+a-z].sort((a,b)=>a-b);
+  const error=Math.max(Math.abs(gaps[0]-15),Math.abs(gaps[1]-15));
+  s.deviation=Math.max(s.deviation,error);
+  if(error<.01)s.fan++;
+ }
+ for(const [k,s] of [...rows].sort(([a],[b])=>a<b?-1:a>b?1:0)){
+  aimRows.push([d.id,group,k,s.dual?'单位或点地':'点地',s.total,s.point,s.unit,s.total-s.point-s.unit,
+   s.hero,s.other,s.unit-s.hero-s.other,s.pointLog,s.single,s.triple,s.pointFan,s.unitFan,s.fan,
+   s.triple?s.deviation.toFixed(6):'']);
+ }
+}
 function inspect(file,full){
  const text=fs.readFileSync(file),d=JSON.parse(text),id=String(d.id),info=manifest.get(id);
  const group=info?.group||'other',blind=group==='blind',ref=group==='reference';
@@ -117,6 +164,7 @@ function inspect(file,full){
  mergeStatuses(timing,group,d,model);
  const tested=new Uint8Array(b.casts.length);
  const coverage=auditMap(d,model,group,mapChecks,tested);
+ recordAim(d,group);
  const duration=d.duration,valid=t=>Number.isFinite(t)&&t>=0&&t<=duration;
  // The comparison uses the inclusive game-rules ticks, including logs
  // arriving at the final tick whose timestamps are one tick later.
@@ -207,6 +255,10 @@ function inspect(file,full){
   if(a[5]<2){
    inc(s,a[5]?'autoOn':'autoOff');
    assert.ok(a[6]===-1&&a[8]===0);
+  }else if(k==='item_sphere'){
+   inc(s,'blocks');
+   assert.ok(a[5]===2&&a[6]===-1&&a[8]===0);
+   assert.ok(!b.casts.some(c=>c[8]===a[7]&&c[6]===a[4]));
   }else if(k==='zuus_lightning_hands'){
    inc(s,'lightning');
    assert.ok(a[5]===2&&a[6]>=0&&a[6]!==a[2]&&a[8]===0);
@@ -532,7 +584,8 @@ function assessment(row){
   if(s.badRadius)follow.push('半径修正');
   if(s.states>s.removed||s.states&&!s.removed)follow.push('独立移除');
   if(s.otherUnit)follow.push('子单位或复制来源');
-  if(!s.instances)follow.push(s.lightning?'非英雄目标、弹跳与关闭开关':'被动或异名触发');
+  if(s.blocks)follow.push('自身抵挡已记录，转移给队友的抵挡另查');
+  else if(!s.instances)follow.push(s.lightning?'非英雄目标、弹跳与关闭开关':'被动或异名触发');
   return [1,follow.length?follow.join('、'):'逐形态核对目标、生命周期与可见性'];
  }
  if(s.innateSpans)return [1,'隐藏先天技能的本人状态与计数，具体触发后果另核'];
@@ -552,6 +605,7 @@ const columns=[
  ['affectedPairs','已绑定施放与受影响英雄对'],['controlledPairs','结界黑洞与受控英雄对'],['unknownActor','另有未定位主体'],
  ['launchCP','位移起点粒子'],['otherMoves','非选中主体位移'],['attribute','切换属性'],['clipped','终局截断'],['clippedFlights','弹道终局截断'],
  ['independent','独立开关与触发'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['lightning','普攻引雷'],
+ ['blocks','自身抵挡'],
  ['instant','瞬时位置'],['orderedPoints','可对照末次点击'],['offsetPoints','与末次点击差≥1'],
  ['orderedMoves','可对照位移'],['offsetMoves','与点击差>100的位移'],
  ['intervals','有效时段'],['removed','有移除'],['purged','驱散'],['damage','伤害日志'],['bought','购买'],['held','持有局数']
@@ -564,7 +618,7 @@ const addReason=(s,t,n)=>n?s.push(t+'×'+n):null;
 function observed(s){
  const facts=[];
  addReason(facts,'先天计数时段',s.innateSpans);
- for(const [k,t] of [['paired','施放'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['lightning','普攻引雷'],['locatedCasts','可显示'],['mechanismMatched','专项'],['unitOwner','所属英雄'],['passive','触发'],['unit','目标'],['point','区域'],['particleSize','粒子尺寸'],
+ for(const [k,t] of [['paired','施放'],['autoOn','自动开'],['autoOff','自动关'],['strike','普攻转移'],['shuriken','飞镖转移'],['lightning','普攻引雷'],['blocks','自身抵挡'],['locatedCasts','可显示'],['mechanismMatched','专项'],['unitOwner','所属英雄'],['passive','触发'],['unit','目标'],['point','区域'],['particleSize','粒子尺寸'],
    ['flight','飞行'],['channeled','引导'],['moved','位移'],['attribute','属性'],['controlledPairs','受控配对'],['hits','命中点'],['intervals','状态'],['removed','移除'],['learned','学习']])
   addReason(facts,t,s[k]);
  return facts.join(' ');
@@ -605,6 +659,9 @@ function generate(dir,full){
   }
  }
  files.set('map.tsv',table(mapColumns,mapChecks));
+ files.set('aim.tsv',table(['比赛','分组','内部名','版本点法','施放','点地候选','单位候选','其他或缺指令',
+  '同名主英雄','同名其他单位','单位指令未印证','点地另有目标日志','单道尖刺','三道尖刺',
+  '其中点地','其中单位','三道几何符合','相邻角最大偏差度'],aimRows));
  files.set('innate-status.tsv',table(innateColumns,innateRows));
  files.set('summons.tsv',table(['比赛','分组','内部名','实际单位','首次毫秒','不同施放','不同句柄','实体时段','位置变化时段',
   '位置或视野变化','累计毫秒','终局截断'],summonRows));

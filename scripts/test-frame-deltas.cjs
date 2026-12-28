@@ -16,9 +16,10 @@ assert.throws(()=>expandFrames({frameDeltas:2}),/版本/);
 function compareLegacy(current,legacy){
  // v0.6.6 had a 12-column modifier row. Flags and the dispel source
  // are appended only to modifiers. Damage already had a 13th column.
- const {battle,frames,events,...rest}=current;
+ const {battle,creeps,frames,events,...rest}=current;
  const {frames:oldFrames,events:oldEvents,...oldRest}=legacy;
  assert.equal(battle.version,1);
+ if(creeps!==undefined)assert.equal(creeps.version,1,'map unit version');
  // The old CLI computed these tracks for every build, but only wrote
  // them on 7053 and 7054. Still compare their actual values there.
  if(/^dota_v705[5-7]$/.test(legacy.mapBuild)){
@@ -49,6 +50,8 @@ const hit=[9,.30,'damage','caster','target','skill',30,null,null,null,15,false,'
 const legacy={id:'old',events:[modifier,hit]};
 const current={...legacy,battle:{version:1},events:[[...modifier,1,'dispel'],hit]};
 compareLegacy(current,legacy);
+compareLegacy({...current,creeps:{version:1}},legacy);
+assert.throws(()=>compareLegacy({...current,creeps:{version:2}},legacy),/map unit version/);
 assert.throws(()=>compareLegacy({...current,events:[modifier,hit.slice(0,12)]},legacy),/mismatched event 1/);
 assert.throws(()=>compareLegacy({...current,id:'changed'},legacy),/existing replay fields/);
 const later={...legacy,mapBuild:'dota_v7055',startTick:1,endTick:10};

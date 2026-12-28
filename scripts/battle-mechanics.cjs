@@ -17,7 +17,7 @@ const controls={
 const wall=new Set(['invoker_ice_wall','dark_seer_wall_of_replica']);
 const wards='shadow_shaman_mass_serpent_ward',rain='abyssal_underlord_firestorm';
 const blink=new Set(['item_blink','item_swift_blink','item_arcane_blink','item_overwhelming_blink']);
-const shrapnel='sniper_shrapnel',slash='pangolier_swashbuckle';
+const shrapnel='sniper_shrapnel',slash='pangolier_swashbuckle',staff='monkey_king_boundless_strike';
 // Speeds from the 7.42 ability definitions and independent DEM launch
 // samples. Additional projectile types need their own observation, not a
 // guess based on icon, animation length or the cast-to-hit delta.
@@ -73,18 +73,22 @@ const spawned={
 const many=new Set(['item_demonicon','invoker_forge_spirit','lycan_summon_wolves','warlock_rain_of_chaos',
  'rattletrap_power_cogs','furion_force_of_nature','beastmaster_summon_raptor','enigma_demonic_conversion',
  'visage_summon_familiars','venomancer_plague_ward']);
+const connections=new Set(['spirit_breaker_charge_of_darkness','wisp_tether','huskar_life_break']);
 const signatures={
+ ...Object.fromEntries([...connections].map(k=>[k,'自身状态、每段目标和连线起止'])),
  ...Object.fromEntries(Object.keys(spawned).map(k=>[k,k==='item_ward_dispenser'?'切换或放置，守卫类型与显示时段':'生成单位名、句柄、位置与独立区间'])),
  ...Object.fromEntries([...blink].map(k=>[k,'实际移动起点与终点'])),
  ...Object.fromEntries([...zones].map(k=>[k,'位置、粒子尺寸与实测时刻'])),
  ...Object.fromEntries(Object.keys(tracking).map(k=>[k,directed.has(k)?'首目标、各段速度与终止依据':'各段目标、速度与终止依据'])),
  ...Object.fromEntries(Object.keys(lines).map(k=>[k,'弹道来源、速度与行程'])),
+ snapfire_firesnap_cookie:'本人起跳与落地，其他目标追踪段及英雄位移',
  puck_illusory_orb:'直线速度与射程或逐包曲线与销毁',
  grimstroke_ink_creature:'幻影实体与成功返回的追踪弹',
  hoodwink_bushwhack:'发射方向、销毁时刻、落地粒子与尺寸',
  broodmother_sticky_snare:'两端、矢量、预警与生效粒子、独立寿命',
  [hammer]:'引导边界、打断或落点和尺寸',
  [slash]:'位移与每次实测刺击方向、长度和宽度',
+ [staff]:'同帧落棍的两端、长度、半宽与显示起止',
  [shrapnel]:'落点、粒子尺寸与预警时序',
  [wards]:'首批十根蛇棒独立单位',
  [rain]:'初始区域、逐波位置与半径',
@@ -204,10 +208,30 @@ function auditMap(d,model,group,out,tested){
      !scene(h[1]).channels.some(x=>x.cast===i&&!x.interrupted))r.counts[10]++;
   else{fail(r,h[0],'引导边界');cells[i].errors.push('引导边界')}
  }
+ const segments=new Map();
+ for(const r of b.connections||[]){
+  if(!segments.has(r[2]))segments.set(r[2],[]);
+  segments.get(r[2]).push(r);
+ }
  function check(i,c,k){
   const {areas,channels,moves,flights,errors}=cells[i],z=areas[0];
   if(errors.length)return errors[0];
   if(!c[5]||!c[6])return '缺少行为实体';
+  if(connections.has(k)){
+   const parts=segments.get(i);
+   if(!parts)return '缺少持续连线';
+   if(c[8]!==parts[0][7]||c[7]>0&&c[7]!==parts[0][3])return '首段目标或起始帧';
+   for(const [j,a] of parts.entries()){
+    if(a[9])return '终场截断';
+    if(!a[5]||a[5]!==parts[0][5]||!a[6]&&!a[8])return '缺少连线依据';
+    if(j&&parts[j-1][1]>a[0])return '目标重叠';
+    const active=t=>scene(t).connections.filter(v=>v.cast===i&&v.from===a[0]);
+    if(active(a[0]-1).length||active(a[1]).length)return '连线边界';
+    const mid=active(Math.floor((a[0]+a[1]-1)/2));
+    if(mid.length!==1||mid[0].handle!==a[3])return '连线目标不可见';
+   }
+   return;
+  }
   if(Object.hasOwn(spawned,k)){
    if(k==='item_ward_dispenser'&&c[11]===9){
     if(areas.length||!scene(c[0]).casts.some(x=>x.cast===i&&x.switchWard))return '切换与放置冲突';
@@ -220,9 +244,11 @@ function auditMap(d,model,group,out,tested){
    if(k==='item_demonicon'&&(units.length!==4||spawned[k].some(v=>types.filter(s=>s==='npc_dota_'+v).length!==2)))
     return '冥灵书单位组合';
    if(k==='lycan_summon_wolves'&&(units.length!==((c[10]&4)?3:2)||new Set(types).size!==1))return '狼群数量或等级';
+   let clipped=false;
    for(const u of units){
     const type=b.names[u[25]];
-    if(!(u[9]&1)||!(u[3]>0)||u[9]&4096||!spawned[k].some(v=>type==='npc_dota_'+v))return '单位类型、截断或实体';
+    if(!(u[9]&1)||!(u[3]>0)||!spawned[k].some(v=>type==='npc_dota_'+v))return '单位类型或实体';
+    if(u[9]&4096)clipped=true;
     const t=Math.max(u[0],u[14]);
     const visible=ms=>scene(ms).areas.find(a=>a.cast===i&&a.owner===u[3]&&a.unitKey===type);
     if(!visible(t)||visible(t-1)||visible(u[1]))return '单位时段';
@@ -232,6 +258,7 @@ function auditMap(d,model,group,out,tested){
      if(at>=t&&at<u[1]&&!point(visible(at)?.point,changes[j+1],changes[j+2]))return '单位轨迹';
     }else if(!point(visible(t).point,u[4],u[5]))return '单位坐标';
    }
+   if(clipped)return '单位终局截断';
    return;
   }
   if(k==='broodmother_sticky_snare'){
@@ -264,6 +291,16 @@ function auditMap(d,model,group,out,tested){
    return;
   }
   if(Object.hasOwn(tracking,k)||Object.hasOwn(lines,k)){
+   if(k==='snapfire_firesnap_cookie'){
+    const self=c[5]===c[7]&&c[2]>=0&&c[2]===c[3];
+    if(self&&flights.length)return '自身额外弹道';
+    if(c[3]>=0){
+     const m=moves[0];
+     if(moves.length!==1||m[3]!==c[3]||m[0]<c[0]||m[0]>=m[1]||
+        m.slice(4,8).some(x=>x<=0)||Math.hypot(m[6]-m[4],m[7]-m[5])<1)return '饼干位移';
+     if(self)return;
+    }
+   }
    if((k==='drow_ranger_multishot'||k==='clinkz_burning_barrage')&&channels.length!==1)return '连射引导';
    if(!flights.length){
     if(k==='drow_ranger_multishot'&&channels.length===1&&channels[0][7]===-1&&
@@ -323,15 +360,22 @@ function auditMap(d,model,group,out,tested){
   }
   if(Object.hasOwn(buffs,k)){
    if(c[2]<0){
-    if(areas.length!==1||!(z[9]&32768)||z[3]!==c[5]||b.names[z[25]]!==buffs[k])return '分身身份';
-    if((z[9]&4096)||Math.abs(c[0]-z[0])>70||z[0]>=z[1])return '分身状态起止';
-    if(!scene(z[14]).areas.some(x=>x.cast===i&&x.owner===c[5]&&x.replica===buffs[k]))return '分身本人状态';
+    const bear=/^npc_dota_lone_druid_bear[1-4]?$/.test(b.names[c[23]]),who=bear?'熊灵':'分身';
+    if(bear&&d.heroNames[c[24]]!=='lone_druid')return '熊灵归属';
+    if(areas.length!==1||!(z[9]&32768)||z[3]!==c[5]||b.names[z[25]]!==buffs[k])return who+'身份';
+    if((z[9]&4096)||Math.abs(c[0]-z[0])>70||z[0]>=z[1])return who+'状态起止';
+    if(!scene(z[14]).areas.some(x=>x.cast===i&&x.owner===c[5]&&x.replica===buffs[k]&&x.bearer===who))
+     return who+'本人状态';
     return;
    }
    const ls=(links.get(k+'/'+c[6])||[]).filter(l=>l[6]===c[5]&&l[7]===c[5]&&Math.abs(l[0]-c[0])<=70);
    const xs=(status.get(k+'/'+c[2])||[]).filter(s=>Math.abs(Math.round(s.from*1000)-c[0])<=70);
    if(ls.length!==1||xs.length!==1)return '唯一来源或目标';
    const [l]=ls,[s]=xs;
+   // The replay stops while the self buff is still active. Keep the
+   // instance in the denominator and distinguish it from lost removals.
+   const end=Math.round(d.duration*1000);
+   if(l[9]<0&&!Number.isFinite(s.removed)&&l[0]<=end&&l[0]+l[10]>end)return '终场截断';
    if(l[9]<0||!Number.isFinite(s.removed))return '缺移除';
    if(Math.abs(l[0]-Math.round(s.from*1000))>70||Math.abs(l[9]-Math.round(s.removed*1000))>70||
       Math.abs(l[9]-Math.round(s.end*1000))>70)return '状态起止差';
@@ -367,6 +411,15 @@ function auditMap(d,model,group,out,tested){
    return;
   }
   if(areas.length!==1||!z)return '多区域或缺区域';
+  if(k===staff){
+   if(z[0]!==z[1]||z[0]<c[0]||z[13]!==3||!(z[9]&2048)||!(z[9]&512))return '落棍时刻或形状';
+   if(Math.abs(Math.hypot(z[16]-z[4],z[17]-z[5])-1100)>=1)return '棍长';
+   if(!(z[9]&4)||z[6]<150||z[6]!==z[20]||z[6]!==z[21])return '半宽缺少交叉证据';
+   const visible=t=>scene(t).areas.some(x=>x.cast===i&&x.impact&&x.radius===z[6]&&
+    point(x.point,z[4],z[5])&&point(x.axis,z[16],z[17]));
+   if(visible(z[0]-1)||!visible(z[0])||!visible(z[0]+274)||visible(z[0]+275))return '落棍显示边界';
+   return;
+  }
   if(z[9]&4096)return '区域终局截断';
   if(zones.has(k)){
    if(!(z[19]>=0&&z[19]<1000||z[24]>=0&&z[24]<1000))return '中心缺少交叉证据';

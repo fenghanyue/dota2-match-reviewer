@@ -2,6 +2,8 @@
 
 Usage: python3 scripts/export-battle-samples.py DEM_DIR [OUTPUT_DIR] [--group reference]
 Without OUTPUT_DIR only the compressed file digests are checked.
+Select --group units (lane and neutral creeps), --group projectiles
+(long games with projectile talents or Spark Wraith), or both.
 """
 import argparse
 import csv
@@ -33,12 +35,17 @@ def locate(folder, row):
 def main():
     with MANIFEST.open(newline='') as source:
         records = list(csv.DictReader(source))
+    with MANIFEST.with_name('units.csv').open(newline='') as source:
+        holdout = list(csv.DictReader(source))
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('dems', type=Path)
     p.add_argument('output', type=Path, nargs='?')
-    p.add_argument('--group', action='append', choices=sorted({r['group'] for r in records}))
+    p.add_argument('--group', action='append', choices=sorted({r['group'] for r in records + holdout}))
     p.add_argument('--id', action='append', dest='ids', metavar='MATCH')
     args = p.parse_args()
+    # Keep the original 133-match default for measure-battle.cjs --full.
+    if args.group or args.ids:
+        records.extend(holdout)
     rows = [r for r in records if (not args.group or r['group'] in args.group)
             and (not args.ids or r['id'] in args.ids)]
     if not rows or (args.ids and set(args.ids) != {r['id'] for r in rows}):

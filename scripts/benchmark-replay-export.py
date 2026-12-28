@@ -48,7 +48,8 @@ def compare(args, work):
         compile_exporter(root / 'parser', work / name, deps)
     for index in range(args.rounds):
         for name in (reversed(results) if index % 2 else results):
-            trial = measure(work / name, deps, args.raw, work / f'{name}.json', name == 'new')
+            trial = measure(work / name, deps, args.raw, work / f'{name}.json',
+                            args.both_compact or name == 'new')
             results[name].append(trial)
     for name, trials in results.items():
         if len({t['sha256'] for t in trials}) != 1:
@@ -65,6 +66,8 @@ if __name__ == '__main__':
     parser.add_argument('baseline', type=Path, help='Root of a baseline checkout')
     parser.add_argument('raw', type=Path, help='Uncompressed DEM')
     parser.add_argument('--rounds', type=int, default=3)
+    parser.add_argument('--both-compact', action='store_true',
+                        help='Use compact mobile output in the baseline too (v0.7.0 and later)')
     options = parser.parse_args()
     if options.rounds < 1 or not options.raw.is_file():
         parser.error('Provide an unpacked DEM and at least one round')

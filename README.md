@@ -6,6 +6,8 @@
 
 **v0.7.0 新增全场战斗回放**　从 00:00 到比赛结束，随时拖动时间轴，回看对线、打野、抓人或团战。放大地图，慢放查看技能范围、弹道、物品使用和受控状态。旧录像可继续播放，重新解析同一局即可补齐战斗图层。[看 20 秒实录](docs/images/issue31/battle-30m38.mp4) · [查看使用说明](docs/BATTLE_REPLAY.md)
 
+**主分支新增兵线和野怪**　天辉、夜魇和全图共用兵线和野怪的位置、血量。点地图右上角可分别开关，放大到 3 倍看血条。用主分支版本在比赛卡片的「…」里选「用本地文件重新解析」或「重新下载并解析」，即可补上这两层。[看 20 秒拉野实录](docs/images/issue31/units-07m12.mp4) · [看地图标记和实测结果](docs/battle/full-map/README.md) · [看莱恩点人、点地和大圣落棍](docs/battle/full-map/README.md#点人和点地怎么分)
+
 **本次全场战斗回放测试范围**　Android 14 模拟器已通过安装、导入和离线回放测试。Android 15 及以上预计兼容，待实测。Android 14 以下未做整机测试。
 
 <p align="center">
@@ -160,7 +162,12 @@ do
   node "scripts/test-${check}.cjs" data/replay.json || exit 1
 done
 node scripts/test-battle.cjs data/replay.json
+node scripts/test-battle-units.cjs data/replay.json
 node scripts/test-battle-fixtures.cjs
+node scripts/test-battle-targets.cjs
+node scripts/test-battle-aim.cjs
+node scripts/test-battle-connections.cjs
+node scripts/test-battle-blocks.cjs
 node scripts/test-battle-coverage.cjs
 node scripts/test-frame-deltas.cjs
 node scripts/test-mobile-layout.cjs data/replay.json

@@ -52,6 +52,7 @@ public class ReplayExport {
  final Set<String> itemKeys=new TreeSet<>(), skillKeys=new TreeSet<>();
  FrameDelta frameDelta;
  BattleExport battle;
+ BattleCreeps creeps;
  final Writer framesOut;
  final Progress progress;
  final long parseBytes;
@@ -59,6 +60,7 @@ public class ReplayExport {
  final String id;
  final int winner,gameMode;
  int startTick=-1,endTick=-1,previousTick,frameCount,pausedTicks,pauseStart=-1;
+ int pausesAtStart=-1;
  double tickMs=1000d/30, startTime=Double.NaN,endTime=Double.NaN, estimatedClock;
  boolean active;
  static final Pattern MAP_BUILD=Pattern.compile("(?:.*/)?(dota_v[0-9]{1,8})/dota/?");
@@ -504,6 +506,23 @@ public class ReplayExport {
   if(objectives.size()>=2048)throw new SizeLimit();
   objectives.add(event);
  }
+ // The pause flag arrives in snapshots. Counting only the gaps between
+ // those snapshots loses a tick on some pauses and gains one on others.
+ // Re-anchor at the server's cumulative count on unpause. Pre-game pauses
+ // are already outside the elapsed match clock.
+ void updateClock(int t,boolean paused,int total){
+  if(t==startTick)pausesAtStart=total;
+  if(paused){
+   pausedTicks+=Math.max(0,t-previousTick);
+   if(pauseStart<0)pauseStart=t;
+  }else{
+   if(pauseStart>=0){pauses.add(a(pauseStart,t));pauseStart=-1;}
+   if(pausesAtStart>=0&&total>=pausesAtStart&&total-pausesAtStart<=t-startTick)
+    pausedTicks=total-pausesAtStart;
+  }
+  previousTick=t;
+  estimatedClock=Math.max(estimatedClock,(t-startTick-pausedTicks)*tickMs/1000);
+ }
  @UsesStringTable("ModifierNames")
  // Clarity 5.1 flushes combat entries at OnTickEnd order 0. Tied
  // listeners can run in opposite orders on ART and the desktop JVM.
@@ -519,10 +538,7 @@ public class ReplayExport {
   if(startTick<0){startTick=t;startTime=gt0.doubleValue();previousTick=t;active=true;}
   if(!active)return;
   boolean paused=Boolean.TRUE.equals(p(rules,"m_pGameRules.m_bGamePaused"));
-  if(paused){pausedTicks+=Math.max(0,t-previousTick);if(pauseStart<0)pauseStart=t;}
-  else if(pauseStart>=0){pauses.add(a(pauseStart,t));pauseStart=-1;}
-  previousTick=t;
-  estimatedClock=Math.max(0,(t-startTick-pausedTicks)*tickMs/1000);
+  updateClock(t,paused,integer(n(rules,"m_pGameRules.m_nTotalPausedTicks"),-1));
   if(gt1!=null&&gt1.doubleValue()>startTime){endTick=t;endTime=gt1.doubleValue();active=false;estimatedClock=endTime-startTime;}
   int pickup=aegisSlot;
   if(aegisSlot>=0){
@@ -553,6 +569,8 @@ public class ReplayExport {
    if(m!=previousMask[i])update=true;previousMask[i]=m;
   }
   if(battle!=null)battle.tick(t,pickup);
+  // Accumulate changes during a pause, then sample the complete live packet.
+  if(creeps!=null&&(!paused||!active))creeps.tick((int)Math.round(estimatedClock*1000));
   if(!active)readPermanentBuffs();
   if(scorePlayers==10 && (radScore!=previousRadScore || direScore!=previousDireScore)){
    scoreEvents.add(a(t,Math.round(estimatedClock*1000)/1000d,radScore,direScore));
@@ -777,6 +795,7 @@ public class ReplayExport {
   Integer[] scores={0,0};for(int i=0;i<10;i++)if(summary[i]!=null&&teams[i] instanceof Number){int j=integer(teams[i],2)-2;scores[j]+=integer(((Object[])summary[i])[1],0);}
   Map<String,Object> res=new LinkedHashMap<>();res.put("schema",1);res.put("id",id);res.put("duration",Math.round(duration*1000)/1000d);res.put("startTick",startTick);res.put("endTick",endTick);res.put("frameStep",0.5);res.put("tickMs",tickMs);res.put("gameMode",gameMode);res.put("winner",winner);res.put("heroNames",heroNames);res.put("teams",teams);res.put("scores",scores);res.put("scoreEvents",scoreEvents);res.put("respawnEvents",respawnEvents);res.put("summary",summary);
   if(battle!=null)res.put("battle",battle.finish(output));
+  if(creeps!=null)res.put("creeps",creeps.finish((int)Math.round(duration*1000)));
   if(frameDelta!=null)res.put("frameDeltas",1);
   matchPlayers(info);
   res.put("steamIds",steamIds);res.put("kda",kda());
@@ -840,7 +859,8 @@ public class ReplayExport {
      parser.frameDelta=new FrameDelta();
     if(hasSupportedMap(mapBuild)){
      parser.battle=new BattleExport(parser,mapBuild);
-     new SimpleRunner(replay).runWith(parser,parser.battle);
+     parser.creeps=new BattleCreeps();
+     new SimpleRunner(replay).runWith(parser,parser.battle,parser.creeps);
     }else new SimpleRunner(replay).runWith(parser);
    }
    progress.update("write",0,frameFile.length());

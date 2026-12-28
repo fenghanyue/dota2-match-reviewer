@@ -1,0 +1,21 @@
+内部名	类型	原结论	现结论	理由或待查
+arc_warden_spark_wraith	技能	部分还原	部分还原	终局仍在场、分段归属、半径修正、子单位或复制来源
+broodmother_spin_web	技能	部分还原	部分还原	专项差异见 map.tsv、终局仍在场、独立移除
+dark_willow_bedlam	技能	部分还原	部分还原	分段归属
+elder_titan_ancestral_spirit	技能	部分还原	已验证	已观察到的施放逐次核对生成单位名、句柄、位置与独立区间，变体另见 forms.tsv
+faceless_void_chronosphere	技能	部分还原	已验证	已观察到的施放逐次核对区域、来源与存活受控者，变体另见 forms.tsv
+hoodwink_acorn_shot	技能	部分还原	部分还原	终局仍在场、分段归属、范围证据、独立移除
+hoodwink_bushwhack	技能	部分还原	已验证	已观察到的施放逐次核对发射方向、销毁时刻、落地粒子与尺寸，变体另见 forms.tsv
+huskar_life_break	技能	部分还原	部分还原	专项差异见 map.tsv
+item_phase_boots	物品	部分还原	部分还原	专项差异见 map.tsv、范围证据、独立移除、子单位或复制来源
+item_power_treads	物品	部分还原	部分还原	血蓝变化待查、属性切换次序待查、子单位或复制来源
+item_sphere	物品	部分还原	部分还原	自身抵挡已记录，转移给队友的抵挡另查
+kez_falcon_rush	技能	部分还原	部分还原	逐形态核对目标、生命周期与可见性
+luna_moon_glaive	技能	部分还原	部分还原	终局仍在场、分段归属、被动或异名触发
+monkey_king_boundless_strike	技能	部分还原	已验证	已观察到的施放逐次核对同帧落棍的两端、长度、半宽与显示起止，变体另见 forms.tsv
+snapfire_firesnap_cookie	技能	部分还原	部分还原	专项差异见 map.tsv
+spirit_breaker_charge_of_darkness	技能	部分还原	部分还原	专项差异见 map.tsv
+storm_spirit_overload	技能	部分还原	部分还原	分段归属、独立移除
+undying_tombstone	技能	部分还原	部分还原	专项差异见 map.tsv、终局仍在场
+wisp_tether	技能	部分还原	部分还原	专项差异见 map.tsv、独立移除
+witch_doctor_maledict	技能	部分还原	部分还原	专项差异见 map.tsv、分段归属、独立移除

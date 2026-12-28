@@ -50,7 +50,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    for(const col of [0,1,10,14,18])boundary(z[col]);
    for(const col of [11,12])for(let j=0;j<z[col].length;j+=4)boundary(z[col][j]);
   }
-  for(const list of [b.channels,b.flights,b.moves])for(const r of list){boundary(r[0]);boundary(r[1])}
+  for(const list of [b.channels,b.flights,b.moves,b.connections||[]])for(const r of list){boundary(r[0]);boundary(r[1])}
   for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
@@ -61,7 +61,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    visible(d.frames[frameIndex(d.frames,t/1000)]?.[2]?.[slot]?.[7],team));
  for(const t of [...times].sort((a,b)=>a-b)){
   const all=at(t/1000);
-  for(const item of [...all.casts,...all.channels,...all.areas,...all.moves]){
+  for(const item of [...all.casts,...all.channels,...all.areas,...all.moves,...all.connections]){
    const c=b.casts[item.cast];
    assert.ok(c&&c[0]<=t,d.id+' early observer cue at '+t);
    if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
@@ -110,7 +110,13 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      a.point[0]===z.point[0]&&a.point[1]===z.point[1]),d.id+' unknown area at '+t);
    }
    for(const m of s.moves)assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
-   for(const item of [...s.casts,...s.channels,...s.areas,...s.moves]){
+   for(const m of s.connections){
+    assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
+    if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
+    assert.ok(all.connections.some(v=>v.cast===m.cast&&v.handle===m.handle&&v.from===m.from),
+     d.id+' absent global connection at '+t);
+   }
+   for(const item of [...s.casts,...s.channels,...s.areas,...s.moves,...s.connections]){
     const c=b.casts[item.cast];
     assert.ok(c&&c[0]<=t,d.id+' early cue at '+t);
     assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);

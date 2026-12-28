@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const [normal,disabled,out,only='*']=process.argv.slice(2);
 if(!out)throw Error('node scripts/compare-battle-rules.cjs normal-dir disabled-dir report.tsv [disabled-name]');
 const read=(dir,file)=>JSON.parse(fs.readFileSync(path.join(dir,file)));
-const columns=['施放','区域','尺寸','波次','弹道段','位移','引导','命中','假腿属性','矢量','跟随','躲避','预警','瞬发','曲线','分身状态','已关联弹道段','直线宽度','独立触发'];
+const columns=['施放','区域','尺寸','波次','弹道段','位移','引导','命中','假腿属性','矢量','跟随','躲避','预警','瞬发','曲线','分身状态','已关联弹道段','直线宽度','独立触发','持续连线','其中带移动消息'];
 function summarize(d){
  const b=d.battle,lookup=new Map();
  const name=i=>b.names[b.casts[i]?.[1]];
@@ -32,14 +32,35 @@ function summarize(d){
   if(r[5]===1&&r[15]===2)add(k,11);
  }
  for(const r of b.actions||[])if(r[5]>=2)add(b.names[r[1]],18);
+ for(const r of b.connections||[]){add(name(r[2]),19);add(name(r[2]),20,+(r[8]>0))}
  for(const r of b.moves)add(name(r[2]),5);
  for(const r of b.channels)add(name(r[2]),6);
  for(const r of b.hits)add(b.names[r[1]],7);
  return lookup;
 }
+// Turning off Ancestral Spirit also removes its ownership check. An
+// inherited item buff can then claim the spirit as a permanent summon.
+// Count that separately only if the enabled run identifies the same
+// entity and owner, with an actual active interval inside the false one.
+function checkSpiritBinding(a,b,k,field,before,after){
+ const spirit='elder_titan_ancestral_spirit';
+ assert.ok(k.startsWith('item_')&&field==='区域'&&before>0&&after===0,'unrelated rule changed '+k);
+ const regions=(d,key)=>d.battle.regions.filter(r=>d.battle.names[d.battle.casts[r[2]][1]]===key);
+ const active=regions(a,spirit),claimed=regions(b,k);
+ assert.equal(claimed.length,before);
+ for(const row of claimed){
+  const source=b.battle.casts[row[2]][5];
+  assert.ok(source>0&&row[3]>0&&(row[9]&16)&&(row[9]&4096));
+  assert.equal(row[1],Math.round(b.duration*1000)+1);
+  assert.ok(row[7]>0&&row[1]-row[0]>row[7]);
+  assert.ok(active.some(r=>r[3]===row[3]&&a.battle.casts[r[2]][5]===source&&
+   a.battle.names[r[25]]==='npc_dota_elder_titan_ancestral_spirit'&&
+   r[0]>=row[0]&&r[0]<r[1]&&r[1]<=row[1]),'unconfirmed spirit ownership '+k);
+ }
+}
 function compare(file){
  const a=read(normal,file),b=read(disabled,file);
- for(const k of ['id','mapBuild','duration','startTick','endTick','events','objectives','teams','heroNames','scores'])
+ for(const k of ['id','mapBuild','duration','startTick','endTick','events','objectives','teams','heroNames','scores','creeps'])
   assert.deepEqual(a[k],b[k],file+' '+k+' changed');
  const casts=d=>d.battle.casts.map(c=>[c[0],d.battle.names[c[1]],...c.slice(2,16)]);
  assert.deepEqual(casts(a),casts(b),file+' cast identity or source changed');
@@ -50,6 +71,11 @@ function compare(file){
   for(const [i,field] of columns.entries()){
    const before=y?.[i]||0,after=x?.[i]||0;
    if(before===after)continue;
+   if(only==='elder_titan_ancestral_spirit'&&k!==only){
+    checkSpiritBinding(a,b,k,field,before,after);
+    diff.push([a.id,only,'物品误挂游魂/'+k,before,after,after-before]);
+    continue;
+   }
    if(only!=='*')assert.equal(k,only,'unrelated rule changed '+k);
    diff.push([a.id,k,field,before,after,after-before]);
   }

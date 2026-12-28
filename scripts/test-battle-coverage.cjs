@@ -394,3 +394,443 @@ for(const [k,field,count] of [
  assert.equal(sum(rows,'启用'),count,k+' '+field);
 }
 console.log('PASS',ids.size,'matches,',heroes.size,'heroes,',entries.size,'other entries,',forms.length,'forms,',proof.length,'field checks');
+
+// Check the current measurements against the release and the disjoint DEM manifests.
+const supplement=k=>read(path.join(dir,'../full-map',k+'.tsv'));
+const more=by(fixture('units'),'id'),all=new Map([...manifest,...more]);
+assert.equal(more.size,14);
+assert.equal([...more.values()].filter(r=>r.group==='units').length,8);
+for(const hero of ['17','30','113'])
+ assert.equal([...more.values()].filter(r=>r.group==='projectiles'&&r.filter===hero).length,2);
+assert.equal(all.size,manifest.size+more.size);
+assert.equal(new Set([...all.values()].map(r=>r.sha256)).size,all.size);
+const unitRows=by(supplement('units'),'比赛'),games=by(supplement('matches'),'比赛');
+const shots=by(supplement('projectiles'),'比赛');
+const equipment=by(supplement('items'),'比赛'),objects=supplement('objects'),open=supplement('gaps');
+for(const rows of [unitRows,games,equipment,shots])assert.deepEqual(new Set(rows.keys()),new Set(all.keys()));
+for(const [id,source] of all){
+ const r=unitRows.get(id),m=games.get(id),i=equipment.get(id),prev=ids.get(id);
+ assert.equal(r.分组,source.group,id);
+ assert.equal(['units','projectiles'].includes(r.分组),!prev,id);
+ assert.match(source.sha256,/^[a-f0-9]{64}$/);
+ assert.match(m.紧凑文件SHA256,/^[a-f0-9]{64}$/);
+ assert.match(r.构建,/^dota_v705[3-7]$/);
+ if(prev){
+  assert.equal(r.构建,prev.构建,id);
+  assert.equal(m.原字节,prev.字节,id);
+  assert.equal(m.原追踪未识别,prev.追踪未识别,id);
+  for(const k of ['基础帧','技能日志','物品日志'])assert.equal(m[k],prev[k],id);
+  assert.ok(+m.校时帧<=+m.基础帧&&+m.最大校正毫秒>=0,id);
+  assert.ok(+m.校时帧>=0&&+m.校时事件>=0,id);
+ }else for(const k of ['原字节','原追踪未识别','校时帧','校时事件','最大校正毫秒'])assert.equal(m[k],'',id);
+ assert.ok(+m.现字节<=67108864&&+m.现字节>+r.轨迹字节&&+r.轨迹字节>0,id);
+ const tracks=['近战','远程','旗兵','攻城车','普通野怪','远古','肉山','魔方'].reduce((n,k)=>n+Number(r[k]),0);
+ assert.ok(tracks>0&&tracks<=50000&&+r.轨迹点>=tracks&&+r.轨迹点<=1200000,id);
+ assert.ok(+r.取样时刻>=Math.floor(+r.时长秒)-1&&+r.单位核对>=+r.同帧更新&&+r.同帧更新>0,id);
+ for(const k of ['缺少','多出','身份差异','血条差异'])assert.equal(r[k],'0',id+' '+k);
+ assert.ok(+r.更新帧最大距离<=8&&+r.全样本最大距离>=+r.更新帧最大距离,id);
+ assert.equal(+m.技能日志 + +m.物品日志,+m.已配对 + +m.未配对,id);
+ assert.ok(+m.视野时刻>0&&+m.公开标记检查>0&&+m.隐藏头像检查>0,id);
+ assert.ok(+m.月刃追踪兵野<=+m.月刃&&+m.爆栗追踪兵野<=+m.爆栗出击,id);
+ const launch=shots.get(id);
+ const matched=+launch.普攻配对 + +launch.技能配对;
+ assert.equal(+launch.兵野发射,matched + +launch.移动消息 + +launch.原地结束的冲刺 + +launch.发射未配对,id);
+ const stopped=open.filter(g=>g.比赛===id&&g.内部名==='spirit_breaker_charge_of_darkness'&&
+   g.原因==='缺少持续连线'&&g.补充数据.startsWith('冲刺在起点结束'));
+ assert.equal(+launch.原地结束的冲刺,stopped.length,id);
+ assert.equal(matched,['估算抵达','躲避','目标消失或超时','对应伤害','终场截断'].reduce((n,k)=>n+Number(launch[k]),0),id);
+ assert.equal(matched + +launch.另有曲线,+m.技能目标 + +m.普攻目标 + +m.中途失效,id);
+ assert.ok(+launch.最大时间差毫秒<=70&&+launch.最大起点距离<=1,id);
+ assert.ok(+launch.月刃发射>=+m.月刃追踪兵野&&+launch.爆栗发射>=+m.爆栗追踪兵野,id);
+ assert.ok(+m.有引导<=+m.回城使用,id);
+ assert.equal(+i.相位鞋使用,+i.现符合 + +i.终场截断 + +i.其余待查,id);
+ assert.equal(+i.假腿导出,+i.分组 - +i.多次切换组 + +i.组内多次使用,id);
+ assert.equal(+i.分组,+i.血蓝直接符合 + +i.同时转属性 + +i.待查组,id);
+ assert.ok(+i.其中转回原属性<=+i.血蓝直接符合&&+i.轮换符合<=+i.前后可查&&+i.前后可查<=+i.分组,id);
+ const pending=open.filter(g=>g.比赛===id);
+ const unknown=pending.filter(g=>g.原因==='未配对的兵野发射');
+ assert.equal(+launch.发射未配对,unknown.length,id);
+ for(const g of unknown){
+  assert.ok(+g.到达帧>0&&+g.毫秒>=0&&g.实体与物品,id);
+  assert.match(g.补充数据,/^(普攻|技能)\/[^ ]+ 来源=-?\d+ 目标=\d+ 速度=\d+$/);
+ }
+ assert.equal(+i.熊灵使用 - +i.熊灵跟随,pending.filter(g=>g.内部名==='item_phase_boots').length,id);
+ const boots=pending.filter(g=>g.内部名==='item_power_treads');
+ assert.equal(+i.待查组,boots.filter(g=>g.原因!=='日志次数减导出次数').length,id);
+ const extra=boots.filter(g=>g.原因==='日志次数减导出次数');
+ assert.equal(+i.假腿日志 - +i.假腿导出,sum(extra,'补充数据'),id);
+ assert.equal(+i.日志差异,extra.reduce((n,g)=>n+Math.abs(+g.补充数据),0),id);
+}
+const revised=by(supplement('changes'),'内部名'),observations=supplement('effects');
+for(const r of revised.values())assert.equal(r.原结论,entries.get(r.内部名)?.结论||'',r.内部名);
+const effectsWithJumps=new Set(['arc_warden_spark_wraith','storm_spirit_overload','witch_doctor_maledict']);
+const withConnections=new Set(['spirit_breaker_charge_of_darkness','huskar_life_break','wisp_tether']);
+const wisps=supplement('wisps'),bedlamKey='dark_willow_bedlam';
+assert.equal(wisps.length,8);
+assert.equal(new Set(wisps.map(r=>r.比赛)).size,7);
+assert.equal(wisps.filter(r=>r.特效==='dark_willow_willowisp_base_attack').length,7);
+assert.ok(wisps.some(r=>r.比赛==='9169949906'&&r.特效==='dw_2021_willow_wisp_bedlam_projectile'));
+assert.equal(new Set(wisps.map(r=>r.比赛+'/'+r.到达帧+'/'+r.弹道编号)).size,wisps.length);
+assert.equal(sum(wisps,'兵野目标'),2);
+assert.equal(sum([...shots.values()],'作祟发射'),1752);
+for(const w of wisps){
+ assert.ok(all.has(w.比赛)&&+w.结束毫秒>+w.发射毫秒&&+w.结束类型>=1&&+w.结束类型<=5);
+ assert.ok(+w.精灵编号>0&&+w.技能编号>0&&+w.目标编号>0&&+w.起点X>0&&+w.起点Y>0);
+}
+for(const [id,r] of shots){
+ assert.equal(+r.作祟同帧消失,wisps.filter(w=>w.比赛===id).length,id);
+ assert.ok(+r.作祟追踪兵野<=+r.作祟发射&&+r.作祟同帧消失<=+r.作祟发射,id);
+}
+assert.equal(observations.length,54);
+for(const k of new Set(observations.map(r=>r.内部名))){
+ assert.ok(revised.has(k),k);
+ const groups=by(observations.filter(r=>r.内部名===k),'样本');
+ assert.deepEqual([...groups.keys()],['v0.7.0','main','units']);
+ for(const [col,v] of Object.entries(groups.get('v0.7.0')))
+  if(!['样本','名称'].includes(col))assert.equal(v,measurements.get(k)[col],k+' '+col);
+ for(const [cohort,row] of groups){
+  const members=cohort==='units'?more:manifest;
+  const items=[...members.keys()].map(id=>equipment.get(id));
+  if(k==='item_phase_boots')assert.equal(+row.专项符合,sum(items,cohort==='v0.7.0'?'原符合':'现符合'),k);
+  if(cohort==='v0.7.0')continue;
+  if(k===bedlamKey){
+   assert.equal(+row.总段,sum([...members.keys()].map(id=>shots.get(id)),'作祟发射'),k+' '+cohort);
+   continue;
+  }
+  if(k==='item_power_treads')assert.equal(+row.全部实例,sum(items,'假腿导出'),k);
+  if(['luna_moon_glaive','hoodwink_acorn_shot','monkey_king_boundless_strike'].includes(k))continue;
+  if(k.startsWith('item_')||effectsWithJumps.has(k)||withConnections.has(k)||k==='kez_falcon_rush')continue;
+  const rows=objects.filter(x=>members.has(x.比赛)&&x.内部名===k);
+  for(const [from,to] of [['施放','全部实例'],['现专项符合','专项符合'],['现区域','区域数']])
+   assert.equal(sum(rows,from),+row[to],cohort+' '+k+' '+from);
+ }
+}
+for(const o of objects){
+ const id=o.比赛,k=o.内部名;
+ assert.ok(all.has(id)&&revised.has(k),id+' '+k);
+ assert.equal(+o.施放,+o.全程符合 + +o.空中阵亡 + +o.终场截断 + +o.阵容外或未知目标 + +o.待查,k);
+ assert.ok(+o.其中自身<=+o.英雄饼干&&+o.其中兵野<=+o.阵容外或未知目标,k);
+ assert.equal(+o.待查,open.filter(g=>g.比赛===id&&g.内部名===k).length,k);
+}
+const leaps=supplement('bounces'),seenLeaps=new Set();
+for(const r of leaps){
+ const id=r.比赛,k=r.内部名,key=id+'/'+k;
+ assert.ok(all.has(id)&&effectsWithJumps.has(k)&&!seenLeaps.has(key),key);
+ seenLeaps.add(key);
+ assert.ok(+r.原始发射>0&&+r.其中未见天赋<=+r.待查,key);
+ assert.equal(+r.原始发射,+r.发射配对 + +r.待查,key);
+ assert.ok(+r.其中兵野<=+r.发射配对&&+r.其中兵野伤害<=+r.同名伤害日志,key);
+ assert.ok(+r.最大时间差毫秒<=70&&+r.最大起点距离<=1,key);
+ if(k==='arc_warden_spark_wraith'){
+  assert.equal(r.天赋学习帧,'',key);
+  assert.ok(+r.绑定幽魂<=+r.发射配对,key);
+ }else{
+  if(+r.发射配对)assert.ok(+r.天赋学习帧>0,key);
+  assert.equal(r.绑定幽魂,'0',key);
+  assert.ok(+r.起点同帧伤害<=+r.发射配对,key);
+ }
+ assert.equal(+r.待查,open.filter(g=>g.比赛===id&&g.内部名===k).length,key);
+}
+for(const k of effectsWithJumps)assert.ok(leaps.some(r=>r.内部名===k&&+r.其中兵野>0),k);
+const echoChecks=by(supplement('echoes'),'比赛');
+for(const [id,r] of echoChecks){
+ assert.ok(all.has(id),id);
+ assert.equal(+r.残影,+r.发射配对 + +r.待查,id);
+ assert.ok(+r.发射配对<=+r.唯一起点&&+r.唯一起点<=Math.min(+r.匿名发射,+r.残影),id);
+ assert.ok(+r.同源状态<=+r.发射配对&&+r.其中兵野<=+r.发射配对,id);
+ assert.ok(+r.目标距离至多1<=+r.目标可查&&+r.目标可查<=+r.发射配对,id);
+ assert.equal(+r.待查,open.filter(g=>g.比赛===id&&g.内部名==='kez_falcon_rush').length,id);
+}
+for(const [cohort,members] of [['main',manifest],['units',more]]){
+ const data=[...echoChecks.values()].filter(r=>members.has(r.比赛));
+ const r=observations.find(x=>x.内部名==='kez_falcon_rush'&&x.样本===cohort);
+ assert.equal(sum(data,'施放'),+r.全部实例,cohort);
+ assert.equal(sum(data,'发射配对'),+r.总段,cohort);
+}
+const linked=supplement('connections'),linkMatches=new Set(),linkKeys=new Set();
+for(const r of linked){
+ const k=r.内部名,id=r.比赛,tag=id+'/'+k;
+ assert.ok(all.has(id)&&withConnections.has(k)&&!linkKeys.has(tag),tag);
+ linkKeys.add(tag);linkMatches.add(id);
+ assert.ok(+r.施放>=+r.同帧自身状态&&+r.施放>=+r.其中偷取,tag);
+ assert.ok(+r.施放专项符合<=+r.施放 - +r.缺连线施放&&+r.缺连线施放<=+r.施放,tag);
+ assert.equal(+r.连线段,+r.英雄目标 + +r.兵野目标 + +r.其他目标,tag);
+ assert.equal(+r.连线段,+r.画面可查段 + +r.端点不可见,tag);
+ assert.ok(+r.移动消息<=+r.连线段&&+r.其中兵野<=+r.移动消息,tag);
+ assert.ok(+r.多段施放<=+r.施放&&+r.换目标<=+r.连线段&&+r.旧状态晚移除<=+r.连线段,tag);
+ assert.ok(+r.取样时刻>=+r.连线段&&+r.取样时刻<=3*+r.连线段,tag);
+ if(k==='huskar_life_break')assert.ok(+r.牺牲减速<=+r.连线段&&+r.连线段===+r.移动消息,tag);
+ else assert.equal(+r.牺牲减速,0,tag);
+ const gaps=open.filter(g=>g.比赛===id&&g.内部名===k);
+ assert.equal(+r.缺连线施放,gaps.filter(g=>g.原因==='缺少持续连线').length,tag);
+ assert.equal(+r.端点不可见,gaps.filter(g=>g.原因==='连线取样时端点不可见').length,tag);
+}
+assert.equal(linkMatches.size,29);
+assert.equal(sum([...shots.values()],'原地结束的冲刺'),1);
+assert.equal(shots.get('9168349947').原地结束的冲刺,'1');
+assert.ok(open.some(g=>g.比赛==='9168349947'&&g.到达帧==='34276'&&g.实体与物品==='3737181'&&
+    g.补充数据.includes('67 毫秒，移动消息 1073749246')));
+assert.ok(linked.some(r=>r.内部名==='spirit_breaker_charge_of_darkness'&&+r.旧状态晚移除>0));
+for(const [id,r] of shots)assert.equal(sum(linked.filter(x=>x.比赛===id),'其中兵野'),+r.移动消息,id);
+for(const k of withConnections){
+ for(const [group,members]of [['main',manifest],['units',more]]){
+  const rows=linked.filter(x=>x.内部名===k&&members.has(x.比赛));
+  const r=observations.find(x=>x.内部名===k&&x.样本===group);
+  assert.equal(sum(rows,'施放'),+r.全部实例,k+' '+group);
+  assert.equal(sum(rows,'施放专项符合'),+r.专项符合,k+' '+group);
+ }
+}
+
+
+const blocksByMatch=by(supplement('blocks'),'比赛');
+assert.deepEqual(new Set(blocksByMatch.keys()),new Set(all.keys()));
+for(const [id,r] of blocksByMatch){
+ assert.equal(+r.抵挡特效,+r.肉山 + +r.其他单位 + +r.阵容英雄,id);
+ assert.equal(+r.阵容英雄,+r.自身抵挡 + +r.仅有英雄特效,id);
+ assert.equal(+r.主栏就绪后冷却,+r.同帧主动使用 + +r.自身抵挡 + +r.仅有自身冷却,id);
+ assert.ok(+r.主栏就绪后冷却<=+r.冷却记录&&+r.同帧主动使用<=+r.主动施放,id);
+ assert.equal(+r.自身抵挡,+r.画面可查 + +r.英雄不可见,id);
+ for(const [field,reason] of [['其他单位','非阵容单位的抵挡特效'],['英雄不可见','抵挡取样时英雄不可见'],['仅有英雄特效','抵挡特效缺少唯一自身物品'],
+    ['仅有自身冷却','自身冷却缺少匹配特效']]){
+  assert.equal(+r[field],open.filter(x=>x.比赛===id&&x.内部名==='item_sphere'&&x.原因===reason).length,id);
+ }
+}
+for(const [cohort,members] of [['main',manifest],['units',more]]){
+ const rows=[...members.keys()].map(id=>blocksByMatch.get(id));
+ const field=observations.find(r=>r.内部名==='item_sphere'&&r.样本===cohort);
+ assert.equal(sum(rows,'自身抵挡'),+field.独立开关与触发);
+ assert.equal(sum(rows,'主动施放'),+field.全部实例);
+}
+const wardenBlock=blocksByMatch.get('9166249995');
+assert.deepEqual([wardenBlock.其他单位,wardenBlock.自身抵挡],['1','3']);
+assert.deepEqual(['抵挡特效','肉山','其他单位','阵容英雄'].map(k=>sum([...blocksByMatch.values()],k)),[576,220,1,355]);
+const previewBlock=blocksByMatch.get('9165539324');
+assert.deepEqual([previewBlock.肉山,previewBlock.自身抵挡,previewBlock.同帧暗影冲刺],[10,10,6].map(String));
+
+
+const off=supplement('rules'),examples=new Set(),changedFields=new Set();
+for(const r of off){
+ const key=r.比赛+'/'+r.内部名,field=key+'/'+r.字段;
+ assert.ok(manifest.has(r.比赛)&&revised.has(r.内部名),key);
+ assert.ok(!changedFields.has(field)&&+r.差额!==0&&r.字段!=='施放',field);
+ assert.equal(+r.启用 - +r.停用,+r.差额,field);
+ changedFields.add(field);
+ examples.add(key);
+}
+assert.equal(examples.size,19);
+assert.ok(off.some(r=>r.内部名===bedlamKey&&r.比赛==='9165679765'&&r.字段==='弹道段'&&+r.差额===1));
+const reassigned=off.filter(r=>r.字段.startsWith('物品误挂游魂/'));
+assert.deepEqual(reassigned.map(r=>[r.内部名,r.字段,+r.停用,+r.启用]),
+ [['elder_titan_ancestral_spirit','物品误挂游魂/item_ash_legion_shield',1,0]]);
+assert.deepEqual(new Set(off.map(r=>r.内部名)),new Set(observations.map(r=>r.内部名)));
+for(const g of open)assert.ok(all.has(g.比赛)&&g.原因&&
+ (g.内部名==='—'?g.原因==='未配对的兵野发射':revised.has(g.内部名)),g.比赛);
+console.log('PASS',all.size,'global unit comparisons,',sum([...unitRows.values()],'单位核对'),'positions,',
+ sum([...shots.values()],'兵野发射'),'targeted launches,',examples.size,'individual rule comparisons');
+
+// A single cast can appear under several conditions. Compare fields within
+// one condition rather than adding their instance counts across conditions.
+const condition=r=>r.内部名+'\t'+r.变体或条件;
+const oldForms=new Map(forms.map(r=>[condition(r),r])),listedForms=new Set();
+const updates=supplement('forms');
+for(const r of updates){
+ const key=condition(r),old=oldForms.get(key);
+ assert.ok(r.内部名&&r.变体或条件&&!listedForms.has(key),key);
+ listedForms.add(key);
+ assert.ok(['新组合','补到样本','同局变化','本轮机制'].includes(r.类别),key);
+ if(['新组合','补到样本'].includes(r.类别)){
+  assert.equal(r.现实例,'0',key);
+  assert.ok(+r.追加实例>0,key);
+  if(r.类别==='补到样本')assert.equal(r.来源,'版本定义',key);
+ }
+ if(r.类别==='本轮机制')assert.ok(observations.some(x=>x.内部名===r.内部名),key);
+ for(const k of ['实例','目标句柄','区域','弹道','施放专项数','施放专项符合'])
+  assert.equal(r['原'+k],old?.[k]||'0',key+' '+k);
+ for(const [p,source] of [['现',manifest],['追加',more]]){
+  const n=+r[p+'实例'],passed=+r[p+'施放专项符合'];
+  assert.ok(passed<=+r[p+'施放专项数']&&+r[p+'施放专项数']<=n,key);
+  for(const field of ['目标句柄','区域','弹道'])assert.ok(+r[p+field]<=n,key+' '+field);
+  if(n)assert.ok(source.has(r[p+'举例'].split('@')[0]),key+' '+p);
+  if(r[p+'结论']==='已验证')assert.ok(n>0&&n===passed&&!r.变体或条件.includes('/'),key);
+ }
+}
+for(const r of forms)if(observations.some(x=>x.内部名===r.内部名))assert.ok(listedForms.has(condition(r)));
+console.log('PASS',updates.length,'changes and conditions reviewed');
+const aims=supplement('aim'),aimKeys=new Set();
+for(const r of aims){
+ const tag=r.比赛+'/'+r.内部名;
+ assert.equal(all.get(r.比赛)?.group,r.分组,tag);
+ assert.ok(!aimKeys.has(tag),tag);
+ aimKeys.add(tag);
+ assert.equal(+r.施放,+r.点地候选 + +r.单位候选 + +r.其他或缺指令,tag);
+ assert.equal(+r.单位候选,+r.同名主英雄 + +r.同名其他单位 + +r.单位指令未印证,tag);
+ assert.ok(+r.点地另有目标日志<=+r.点地候选,tag);
+ if(r.内部名==='monkey_king_boundless_strike')assert.equal(r.版本点法,'点地');
+ else assert.equal(r.版本点法,'单位或点地');
+ if(r.内部名==='lion_impale'){
+  assert.equal(+r.施放,+r.单道尖刺 + +r.三道尖刺,tag);
+  assert.equal(+r.三道尖刺,+r.三道几何符合,tag);
+  assert.ok(+r.三道尖刺>=+r.其中点地 + +r.其中单位,tag);
+  if(+r.三道尖刺)assert.ok(+r.相邻角最大偏差度<.01,tag);
+ }
+}
+const previousAim=k=>aims.filter(r=>manifest.has(r.比赛)&&r.内部名===k);
+for(const [k,expected] of [['lion_impale',[1778,555,1223,0]],['monkey_king_boundless_strike',[917,917,0,0]]]){
+ const rows=previousAim(k);
+ assert.deepEqual(['施放','点地候选','单位候选','其他或缺指令'].map(col=>sum(rows,col)),expected,k);
+}
+assert.deepEqual(['三道尖刺','其中点地','其中单位'].map(col=>sum(previousAim('lion_impale'),col)),[102,35,67]);
+
+const allSpikes=aims.filter(r=>r.内部名==='lion_impale');
+assert.deepEqual(['施放','点地候选','单位候选','其他或缺指令','点地另有目标日志','三道尖刺','其中点地','其中单位']
+ .map(key=>sum(allSpikes,key)),[2061,635,1426,0,5,132,39,93]);
+const allStrikes=aims.filter(r=>r.内部名==='monkey_king_boundless_strike');
+assert.deepEqual(['施放','点地候选','单位候选','其他或缺指令'].map(key=>sum(allStrikes,key)),[949,949,0,0]);
+const atPacket=(id,tick,key)=>open.find(r=>r.比赛===id&&+r.到达帧===tick&&r.内部名===key);
+assert.equal(atPacket('9169051896',77576,'huskar_life_break').补充数据,'npc_dota_unit_undying_zombie_torso');
+assert.equal(atPacket('9169987940',63926,'snapfire_firesnap_cookie').原因,'未见起跳，目标在饼干飞行途中阵亡');
+for(const [tick,range] of [[95134,133],[119126,79]]){
+ const r=atPacket('9165424925',tick,'spirit_breaker_charge_of_darkness');
+ assert.match(r.补充数据,/同一毫秒对该目标有巨力重击/);
+ assert.ok(r.补充数据.endsWith('约 '+range));
+}
+assert.equal(atPacket('9166249995',61756,'item_sphere').实体与物品,'9767286');
+assert.equal(open.filter(r=>r.比赛==='9165539324'&&r.内部名==='spirit_breaker_charge_of_darkness'&&
+ r.补充数据.includes('同帧目标的林肯法球触发自身抵挡')).length,6);
+const delayed=supplement('delayed'),ordersUsed=new Set();
+for(const r of delayed){
+ const key=r.比赛+'/'+r.施法者+'/'+r.指令帧+'/'+r.指令序号;
+ assert.ok(all.has(r.比赛)&&+r.技能编号>0&&+r.施法者>0&&r.内部名&&!r.内部名.startsWith('item_'),key);
+ assert.equal(+r.到达帧- +r.指令帧,+r.相隔帧,key);
+ assert.ok(+r.相隔帧>90&&+r.相隔帧<=120,key);
+ assert.ok(r.指令类型==='5'&&r.单位目标==='—'||r.指令类型==='6'&&+r.单位目标>0,key);
+ assert.ok(!ordersUsed.has(key),key);ordersUsed.add(key);
+}
+for(const [id,tick,age,command,unit] of [
+ ['9166799984',30032,108,6,4802009],['9166799984',33090,106,6,8405336],['9169499989',50814,102,5,0]
+]){
+ const r=delayed.find(x=>x.比赛===id&&+x.到达帧===tick&&x.内部名===(command===6?'lion_impale':'monkey_king_boundless_strike'));
+ assert.deepEqual([+r.相隔帧,+r.指令类型,r.单位目标==='—'?0:+r.单位目标],[age,command,unit],id);
+}
+console.log('PASS',aims.length,'skill/match combinations and',delayed.length,'delayed orders');
+
+assert.equal(delayed.length,150);
+assert.equal(new Set(delayed.map(r=>r.比赛)).size,52);
+assert.equal(new Set(delayed.map(r=>r.内部名)).size,43);
+assert.equal(delayed.filter(r=>r.指令类型==='5').length,101);
+assert.equal(delayed.filter(r=>r.内部名==='furion_teleportation').length,81);
+
+// Cross-check the version definition, the per-game aim report, and the
+// independent raw commands grouped by upgrades at each cast.
+const mixed=supplement('mixed'),orderGroups=new Set(),mixedKeys=new Set(mixed.map(r=>r.内部名));
+const dualKeys=Object.keys(meta).filter(k=>(BigInt(meta[k][0])&24n)===24n);
+const orderCounts=rows=>['施放行','点地候选','单位候选','其他指令','缺指令','原始指令核对',
+ '单位指令与日志同名','其中自己'].map(c=>sum(rows,c));
+for(const r of [...games.values(),...mixed]){
+ const tag=r.比赛||r.内部名;
+ const [total,point,unit,other,missing,raw,bound,self]=orderCounts([r]);
+ assert.ok(total>0&&point>=0&&other>=0&&missing>=0&&self>=0&&self<=bound&&bound<=unit,tag);
+ assert.equal(total,point+unit+other+missing,tag);
+ assert.equal(raw,point+unit,tag);
+}
+assert.deepEqual(orderCounts([...games.values()]),[542931,142642,116499,254062,29728,259141,115641,14652]);
+assert.deepEqual(orderCounts(mixed),[56729,37763,10829,7815,322,48592,10664,1600]);
+assert.equal(mixedKeys.size,38);
+assert.equal([...mixedKeys].filter(k=>entries.get(k).类型==='物品').length,5);
+for(const r of mixed){
+ const k=r.内部名,tag=k+'/'+r.神杖+'/'+r.魔晶;
+ assert.ok(!orderGroups.has(tag),tag);
+ orderGroups.add(tag);
+ assert.match(r.神杖+r.魔晶,/^[01]{2}$/,tag);
+ assert.equal(r.名称,entries.get(k).名称,k);
+ const flags=meta[k]?.[0];
+ if(!flags)assert.equal(k,'tinker_keen_teleport');
+ assert.deepEqual([r.定义点地,r.定义单位],[16n,8n].map(mask=>flags?(BigInt(flags)&mask?'1':'0'):'—'),k);
+ for(const [n,example] of [[r.点地候选,r.点地举例],[r.单位候选,r.单位举例]]){
+  if(+n===0)assert.equal(example,'—',tag);
+  else{
+   const [id,tick]=example.split('@');
+   assert.ok(games.has(id)&&Number.isInteger(+tick)&&+tick>0,tag);
+  }
+ }
+}
+assert.equal(dualKeys.length,20);
+assert.deepEqual(new Set(aims.map(r=>r.内部名)),new Set([...dualKeys,'monkey_king_boundless_strike']));
+for(const k of mixedKeys){
+ const [total,point,unit,other,missing]=orderCounts(mixed.filter(r=>r.内部名===k));
+ assert.ok(point>0&&unit>0,k);
+ if(dualKeys.includes(k)){
+  const rows=aims.filter(r=>r.内部名===k);
+  assert.deepEqual([total,point,unit,other+missing],['施放','点地候选','单位候选','其他或缺指令']
+   .map(c=>sum(rows,c)),k);
+ }
+}
+for(const k of dualKeys)assert.ok(mixedKeys.has(k),k);
+for(const [k,upgrade,expected] of [
+ ['earthshaker_enchant_totem',0,[2430,0,0,2428,2,0,0,0]],
+ ['earthshaker_enchant_totem',1,[1085,602,483,0,0,1085,482,482]],
+ ['queenofpain_shadow_strike',0,[380,0,378,0,2,378,377,0]],
+ ['queenofpain_shadow_strike',1,[311,311,0,0,0,311,0,0]],
+]){
+ assert.deepEqual(orderCounts(mixed.filter(r=>r.内部名===k&&+r.神杖===upgrade)),expected,k);
+}
+console.log('PASS',mixedKeys.size,'entries with point and unit commands, including',dualKeys.length,'dual definitions');
+
+// The DEM gives two endpoints. A click and a hero's facing are separate
+// inputs. Keep off-axis contacts visible in the report, whatever the cause.
+const strokes=supplement('strikes'),strokeKey='monkey_king_boundless_strike';
+const strokeIndex=new Map();
+for(const r of strokes){
+ const tag=r.比赛+'/'+r.到达帧+'/'+r.施法者;
+ assert.ok(all.has(r.比赛)&&!strokeIndex.has(tag),tag);
+ strokeIndex.set(tag,r);
+ assert.equal(r.偷取,r.施法者==='rubick'?'1':'0',tag);
+ assert.ok(+r.落棍毫秒>=+r.施放毫秒&&+r.指令帧<=+r.到达帧&&+r.点击距离>0,tag);
+ assert.ok(Math.abs(+r.实测长度-1100)<.01&&+r.两端最大偏差<.01,tag);
+ assert.equal(r.显示半宽,r.特效半宽,tag);
+ assert.equal(+r.显示半宽>150,!!+r.偷取,tag);
+ assert.ok(+r.中心超出半宽<=+r.接触特效,tag);
+ assert.equal(+r.中心超出半宽>0,+r.最多超出>0,tag);
+ assert.equal(!!r.之前同向指令帧,!!r.之前偏差度,tag);
+ if(r.之前同向指令帧){
+  assert.ok(+r.点击方向偏差度>1&&+r.之前偏差度<.01,tag);
+  assert.ok(+r.之前同向指令帧<+r.指令帧&&+r.到达帧- +r.之前同向指令帧<=90,tag);
+ }
+}
+for(const x of allStrikes)assert.equal(strokes.filter(r=>r.比赛===x.比赛).length,+x.施放,x.比赛);
+assert.equal(strokes.length,sum(allStrikes,'施放'));
+assert.equal(new Set(strokes.map(r=>r.比赛)).size,18);
+assert.deepEqual(['偷取','魔晶','接触特效','中心超出半宽'].map(c=>sum(strokes,c)),[24,81,2679,80]);
+assert.equal(strokes.filter(r=>r.施法者==='morphling').length,9);
+assert.equal(strokes.filter(r=>+r.特效半宽===150).length,925);
+assert.equal(strokes.filter(r=>+r.点击方向偏差度>1).length,132);
+assert.equal(strokes.filter(r=>r.之前同向指令帧).length,131);
+assert.equal(strokes.filter(r=>+r.起点朝向差度>1).length,8);
+const reclick=strokeIndex.get('9169239061/149242/monkey_king');
+assert.deepEqual([+reclick.指令帧,+reclick.之前同向指令帧,+reclick.点击方向偏差度],[149234,149228,126.30041]);
+assert.equal(strokeIndex.get('9168341861/9362/monkey_king').接触特效,'2');
+assert.equal(strokeIndex.get('9169199960/26026/monkey_king').最多超出,'58.671');
+assert.ok(atPacket('9169199960',26026,strokeKey).原因.includes('落棍'));
+for(const row of observations.filter(r=>r.内部名===strokeKey&&r.样本!=='v0.7.0')){
+ const members=row.样本==='main'?manifest:more;
+ const checked=strokes.filter(r=>members.has(r.比赛)).length;
+ for(const f of ['全部实例','专项目标','专项符合','区域数'])assert.equal(+row[f],checked,row.样本+f);
+}
+const curiosity=supplement('curiosity'),rubickCasts=new Set();
+for(const r of curiosity){
+ const key=r.比赛+'/'+r.到达帧+'/rubick';
+ assert.ok(!rubickCasts.has(key)&&+r.天赋学习帧<+r.到达帧&&+r.等级取样提前帧>=0,key);
+ rubickCasts.add(key);
+ const bonus=+r.永久层 + +r.等级 + +r.临时层;
+ assert.equal(+r.原倍率计算,+r.装备加成 + +r.基础值+2*bonus,key);
+ assert.equal(+r.天赋计算,+r.原倍率计算+bonus,key);
+ assert.equal(r.天赋计算,r.特效值,key);
+ assert.equal(r.显示值,r.特效值,key);
+ if(r.内部名===strokeKey)assert.equal(strokeIndex.get(key)?.显示半宽,r.显示值,key);
+}
+assert.equal(curiosity.length,15);
+for(const [k,n] of [[strokeKey,5],['undying_decay',6],['item_meteor_hammer',4]])
+ assert.equal(curiosity.filter(r=>r.内部名===k).length,n,k);
+const changedStacks=curiosity.find(r=>r.比赛==='9167659854'&&r.到达帧==='98224');
+assert.deepEqual([+changedStacks.临时层,+changedStacks.区域出现时临时层,+changedStacks.显示值],[8,10,547]);
+console.log('PASS',strokes.length,'staff impacts and',curiosity.length,'area bonuses after the Curiosity talent');

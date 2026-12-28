@@ -32,6 +32,11 @@ assert all(isinstance(s, str) and s.strip() and len(s.encode("utf-16-le")) <= 25
 assert replay["teamTags"] == [None, None] and replay["leagueId"] is None
 assert replay["kda"] == [row[1:4] for row in replay["summary"]]
 print("OK player identities, team metadata and KDA")
+units = replay["creeps"]
+assert units["version"] == 1 and len(units["names"]) == len(set(units["names"]))
+assert Counter(r[2] for r in units["tracks"]) == dict(enumerate([1680, 684, 360, 72, 1003, 143, 2, 1]))
+assert all(0 <= r[5] < r[4] <= round(replay["duration"] * 1000) + 1 for r in units["tracks"])
+print("OK lane and neutral lifetimes, including Roshan and Tormentor")
 frames = replay["frames"]
 # Decode the compact transport independently of the WebView. A full row is
 # a new baseline. Repeated rows must never be mutated by a later patch.

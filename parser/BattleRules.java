@@ -20,7 +20,14 @@ final class BattleRules {
         HANDS="zuus_lightning_hands", ARC="zuus_arc_lightning", SNARE="broodmother_sticky_snare",
         JINADA="bounty_hunter_jinada", SHURIKEN="bounty_hunter_shuriken_toss",
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
-        RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command";
+        RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
+        BOUNDLESS="monkey_king_boundless_strike", STAFF="monkey_king_strike",
+        SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
+        SPARK="arc_warden_spark_wraith", BEDLAM="dark_willow_bedlam",
+        OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
+        FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
+        CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether",
+        SPHERE="item_sphere";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
     static final int LOG_TARGET=1, UNIT_ORDER=2, PROJECTILE=4, LOG_POINT=8;
@@ -33,6 +40,21 @@ final class BattleRules {
         disabled=new HashSet<>(Arrays.asList(System.getProperty("replay.disableRules","").split(",")));
     }
     boolean enabled(String key) {return known && !disabled.contains("*") && !disabled.contains(key);}
+    static String connectionSource(String modifier) {
+        return switch (modifier) {
+            case "modifier_spirit_breaker_charge_of_darkness" -> CHARGE;
+            case "modifier_huskar_life_break_charge" -> BREAK;
+            case "modifier_wisp_tether" -> TETHER;
+            default -> null;
+        };
+    }
+    static boolean connectionTarget(String key,String modifier) {
+        return switch (key) {
+            case CHARGE -> modifier.equals("modifier_spirit_breaker_charge_of_darkness_vision");
+            case TETHER -> modifier.equals("modifier_wisp_tether_haste");
+            default -> false;
+        };
+    }
     static String normal(String key) {
         return key.replace("item_","").replace("_","").replace("zuus","zeus")
             .replace("abyssalunderlord","underlord");
@@ -119,10 +141,38 @@ final class BattleRules {
         return key.equals("invoker_sun_strike") || key.equals("pugna_nether_blast") ||
             key.equals("lina_light_strike_array") || key.equals("leshrac_split_earth");
     }
+    // 7.42 strike_cast_range. The click, wind-up and individual hit
+    // particles cannot supply the endpoints of the completed strike.
+    boolean staffAxis(String name, double length) {
+        return STAFF.equals(name) && enabled(BOUNDLESS) && Math.abs(length-1100)<1;
+    }
+    boolean bedlamShot(String ability,String particle,int speed) {
+        return BEDLAM.equals(ability) && enabled(BEDLAM) && speed==1500
+            && ("dark_willow_willowisp_base_attack".equals(particle)
+                || "dw_2021_willow_wisp_bedlam_projectile".equals(particle));
+    }
+    // The anonymous launch carries a position. The companion particle
+    // independently binds CP7 to its owner and CP4 to that same position.
+    boolean falconParticle(String name,int owner,int binding) {
+        return AFTERIMAGE.equals(name) && owner>0 && owner<16777215 && owner==binding && enabled(FALCON);
+    }
+    // These location-based bounces have no caster or ability handle. An
+    // attack by Storm Spirit uses the same art and is handled separately.
+    String talentFlight(String resource,int speed,Collection<Set<String>> talents) {
+        String key,required;
+        if (resource.equals("stormspirit_base_attack") && speed==1400) {
+            key=OVERLOAD;required="special_bonus_unique_storm_spirit_7";
+        } else if (resource.equals("witchdoctor_maledict_projectile") && speed==1200) {
+            key=MALEDICT;required="special_bonus_unique_witch_doctor_maledict_spread";
+        } else return null;
+        if (enabled(key)) for (Set<String> learned:talents) if (learned.contains(required)) return key;
+        return null;
+    }
     String linear(String resource) {
         // The cosmetic skin changes the particle filename, not the projectile.
         if (resource.startsWith("witchdoctor_cask_") && enabled(CASK)) return CASK;
-        if ((resource.startsWith("luna_glaive_bounce") || resource.startsWith("luna_ti9_gold_moon_glaive_bounce"))
+        if ((resource.startsWith("luna_glaive_bounce") || resource.startsWith("luna_ti9_gold_moon_glaive_bounce")
+                || resource.equals("luna_moon_glaive_bounce") || resource.equals("luna_ti9_moon_glaive_bounce"))
                 && enabled("luna_moon_glaive")) return "luna_moon_glaive";
         String k=switch(resource) {
             case "mirana_spell_arrow","mirana_arrow" -> "mirana_arrow";
@@ -152,7 +202,7 @@ final class BattleRules {
             case "clinkz_searing_arrow_linear_proj" -> "clinkz_burning_barrage";
             case "frogmen_arm_of_the_deep_projectile" -> "frogmen_arm_of_the_deep";
             case "satyr_hellcaller" -> "satyr_hellcaller_shockwave";
-            case "rbck_arcana_acorn_shot_tracking" -> "hoodwink_acorn_shot";
+            case "hoodwink_acorn_shot_tracking", "rbck_arcana_acorn_shot_tracking" -> "hoodwink_acorn_shot";
             case "wyvern_splinter_blast", "wyvern_crownfall_immortal_splinter_blast" -> "winter_wyvern_splinter_blast";
             case "lich_chain_frost", "lich_ti8_chain_frost" -> "lich_chain_frost";
             case "witchdoctor_ward_attack" -> "witch_doctor_death_ward";
@@ -170,6 +220,10 @@ final class BattleRules {
     static boolean mapObject(String ability,String unit,String modifier) {
         if (unit==null || ability==null || unit.startsWith("npc_dota_hero_")) return false;
         if ("npc_dota_thinker".equals(unit)) return true;
+        // Zombies and spiderlings can carry the same ability's modifiers.
+        // Require the actual summon definition for tombstones and webs.
+        if (ability.equals("undying_tombstone") || ability.equals("broodmother_spin_web")
+                || ability.equals(SPIRIT)) return false;
         return (sameCast(ability,modifier) || "modifier_kill".equals(modifier))
             && !unit.startsWith("npc_dota_creep_") && !unit.startsWith("npc_dota_neutral_")
             && !unit.equals("npc_dota_roshan") && !unit.equals("npc_dota_base_additive");
@@ -224,6 +278,11 @@ final class BattleRules {
             default -> null;
         };
     }
+    // Rubick's 1.5x Curiosity talent boosts the two units per stack.
+    // Equipment bonuses are independent of the talent.
+    static int curiosityBonus(int stacks,Set<String> talents) {
+        return stacks*(talents!=null && talents.contains("special_bonus_unique_rubick_curiosity_factor")?3:2);
+    }
     static int itemBonus(String name) {
         if (name==null) return 0;
         return switch(name) {
@@ -268,7 +327,7 @@ final class BattleRules {
             case "npc_dota_broodmother_web" -> "broodmother_spin_web";
             case "npc_dota_broodmother_sticky_web" -> "broodmother_sticky_snare";
             case "npc_dota_earth_spirit_stone" -> "earth_spirit_stone_caller";
-            case "npc_dota_elder_titan_ancestral_spirit" -> "elder_titan_ancestral_spirit";
+            case "npc_dota_elder_titan_ancestral_spirit" -> SPIRIT;
             case "npc_dota_ember_spirit_remnant" -> "ember_spirit_fire_remnant";
             case "npc_dota_lesser_eidolon", "npc_dota_eidolon", "npc_dota_greater_eidolon",
                  "npc_dota_dire_eidolon", "npc_dota_dire_eidolon2" -> "enigma_demonic_conversion";

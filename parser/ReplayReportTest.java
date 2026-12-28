@@ -8,7 +8,74 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
-  public static void main(String[] args) throws NoSuchMethodException {
+  public static void main(String[] args) throws Exception {
+    var clock = new ReplayExport("1", 2, 0, null, null, 0);
+    clock.startTick=clock.previousTick=100;
+    clock.updateClock(100,false,20);
+    clock.updateClock(130,false,20);
+    clock.updateClock(131,true,20);
+    clock.updateClock(331,true,20);
+    assert Math.round(clock.estimatedClock*1000)==1000;
+    clock.updateClock(332,false,223);
+    assert Math.round(clock.estimatedClock*1000)==1000; // resume never winds back
+    clock.updateClock(363,false,223);
+    assert Math.round(clock.estimatedClock*1000)==2000;
+    clock.updateClock(364,true,223);
+    clock.updateClock(394,false,252);
+    assert clock.pausedTicks==232&&clock.pauses.size()==2;
+    var units=new BattleCreeps();
+    var wave=units.new Track(10,0,0,2);
+    for(int i=0;i<=50;i++)wave.sample(i*33-33,i*33,500+i*10,300,100);
+    wave.sample(2970,3000,1100,300,75);
+    wave.sample(3000,3033,6000,500,50);
+    wave.close(3040);
+    assert wave.row.equals(Arrays.asList(10,0,0,2,3040,0,500,300,100,1650,500,0,100,
+        1320,0,0,100,30,100,0,75,-33,4900,200,50));
+    var clipped=units.new Track(12,0,4,4);
+    for (int i=0;i<=5;i++)clipped.sample(i*33-33,i*33,500,300,100-i);
+    clipped.close(99);
+    assert clipped.row.equals(Arrays.asList(12,0,4,4,99,0,500,300,100,33,0,0,99,33,0,0,98));
+    var rest=units.new Track(13,0,1,2);
+    rest.sample(0,0,500,300,100);
+    rest.sample(933,967,500,300,4);
+    rest.sample(1033,1066,519,318,4);
+    rest.close(1067);
+    assert rest.row.equals(Arrays.asList(13,0,1,2,1067,0,500,300,100,967,0,0,4,66,0,0,4,33,19,18,4));
+    // A synthetic tick and the first packet after a pause may share a
+    // clock. Preserve the stationary interval and the subsequent turn.
+    var resumed=units.new Track(14,0,0,3);
+    resumed.sample(0,0,500,300,100);
+    resumed.sample(166,166,504,289,100);
+    resumed.sample(200,233,508,274,100);
+    resumed.sample(267,300,513,253,100);
+    resumed.sample(333,366,497,247,100);
+    resumed.close(400);
+    assert resumed.row.equals(Arrays.asList(14,0,0,3,400,0,500,300,100,
+        -166,4,-11,100,134,9,-36,100,66,-16,-6,100)):resumed.row;
+    var frozen=units.new Track(15,0,4,4);
+    frozen.sample(0,0,800,500,100);
+    frozen.sample(500,500,785,495,90);
+    frozen.sample(500,533,781,493,90);
+    frozen.close(534);
+    assert frozen.row.equals(Arrays.asList(15,0,4,4,534,0,800,500,100,
+        -500,-15,-5,90,33,-4,-2,90)):frozen.row;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_lycan_wolf2",3,false)<0;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",2,true)<0;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",4,true)==5;
+    assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Lane","npc_dota_creep_badguys_flagbearer_upgraded_mega",3,false)==2;
+    System.out.println("OK pause counter, creep identity, motion compression, idle, health and teleport");
+    // Late point/unit evidence only. Never assign an unconfirmed handle.
+    assert BattleExport.lateAim(108,6,false,4802009,4802009);
+    assert BattleExport.lateAim(102,5,true,0,0);
+    assert BattleExport.lateAim(91,6,false,8405336,8405336);
+    assert BattleExport.lateAim(120,5,true,0,0);
+    assert !BattleExport.lateAim(90,5,true,0,0);
+    assert !BattleExport.lateAim(121,5,true,0,0);
+    assert !BattleExport.lateAim(108,6,false,4802009,0);
+    assert !BattleExport.lateAim(108,6,false,4802009,4802009+16384);
+    assert !BattleExport.lateAim(108,5,true,0,4802009);
+    assert !BattleExport.lateAim(108,5,false,0,0);
+    assert !BattleExport.lateAim(108,7,true,0,0);
     // Listener ties previously made identical DEMs lose areas on Android.
     var tick=ReplayExport.class.getMethod("tick",skadistats.clarity.processor.runner.Context.class,boolean.class);
     var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
@@ -17,6 +84,50 @@ public final class ReplayReportTest {
     // The size is checked separately from the visual scale. A Nova
     // particle also occurs with a smaller size on other effects.
     var rules=new BattleRules("dota_v7055");
+    for (String r:new String[]{"luna_glaive_bounce","luna_moon_glaive_bounce",
+        "luna_ti9_gold_moon_glaive_bounce","luna_ti9_moon_glaive_bounce"}) {
+      assert "luna_moon_glaive".equals(rules.linear(r));
+      assert new BattleRules("unknown").linear(r)==null;
+    }
+    assert rules.linear("luna_moon_glaive_impact")==null;
+    assert "hoodwink_acorn_shot".equals(rules.linear("hoodwink_acorn_shot_tracking"));
+    var learned=java.util.List.of(java.util.Set.of("special_bonus_unique_storm_spirit_7"),
+        java.util.Set.of("special_bonus_unique_witch_doctor_maledict_spread"));
+    assert "storm_spirit_overload".equals(rules.talentFlight("stormspirit_base_attack",1400,learned));
+    assert "witch_doctor_maledict".equals(rules.talentFlight("witchdoctor_maledict_projectile",1200,learned));
+    assert rules.talentFlight("stormspirit_base_attack",1400,java.util.List.of())==null;
+    assert rules.talentFlight("stormspirit_base_attack",1200,learned)==null;
+    assert rules.talentFlight("witchdoctor_maledict_projectile",1200,java.util.List.of())==null;
+    assert rules.talentFlight("witchdoctor_maledict_aoe",1200,learned)==null;
+    assert new BattleRules("unknown").talentFlight("stormspirit_base_attack",1400,learned)==null;
+    assert rules.falconParticle("kez_sai_afterimage_tracking",71000,71000);
+    assert !rules.falconParticle("kez_sai_afterimage_buff",71000,71000);
+    assert !rules.falconParticle("kez_sai_afterimage_tracking",71000,71000+16384);
+    assert !rules.falconParticle("kez_sai_afterimage_tracking",0,0);
+    assert !rules.falconParticle("kez_sai_afterimage_tracking",16777215,16777215);
+    assert !new BattleRules("unknown").falconParticle("kez_sai_afterimage_tracking",71000,71000);
+    assert rules.staffAxis("monkey_king_strike",1100.0004);
+    assert !rules.staffAxis("monkey_king_strike_cast",1100);
+    assert !rules.staffAxis("monkey_king_strike_slow_impact",1100);
+    assert !rules.staffAxis("monkey_king_strike",926.648);
+    assert !rules.staffAxis("monkey_king_strike",Double.NaN);
+    assert !new BattleRules("unknown").staffAxis("monkey_king_strike",1100);
+    String wisp="dark_willow_willowisp_base_attack";
+    assert rules.bedlamShot("dark_willow_bedlam",wisp,1500);
+    assert rules.bedlamShot("dark_willow_bedlam","dw_2021_willow_wisp_bedlam_projectile",1500);
+    assert !rules.bedlamShot("dark_willow_bedlam","dw_2021_willow_wisp_bedlam_projectile_impact",1500);
+    assert !rules.bedlamShot("dark_willow_bedlam",wisp,1400);
+    assert !rules.bedlamShot("dark_willow_bedlam","dark_willow_base_attack",1500);
+    assert !rules.bedlamShot("dark_willow_terrorize",wisp,1500);
+    assert !rules.bedlamShot(null,wisp,1500);
+    assert !new BattleRules("unknown").bedlamShot("dark_willow_bedlam",wisp,1500);
+    assert BattleRules.curiosityBonus(53,null)==106;
+    assert BattleRules.curiosityBonus(53,java.util.Set.of("special_bonus_unique_rubick_5"))==106;
+    assert BattleRules.curiosityBonus(53,java.util.Set.of("special_bonus_unique_rubick_curiosity_factor"))==159;
+    assert !BattleRules.mapObject("undying_tombstone","npc_dota_unit_undying_zombie","modifier_undying_tombstone_zombie_modifier");
+    assert !BattleRules.mapObject("broodmother_spin_web","npc_dota_broodmother_spiderling","modifier_broodmother_spin_web");
+    assert "undying_tombstone".equals(rules.summon("npc_dota_unit_undying_tombstone","npc_dota_unit_tombstone4"));
+    assert "broodmother_spin_web".equals(rules.summon("npc_dota_broodmother_web","npc_dota_broodmother_web"));
     String avalanche="tiny_avalanche",nova="crystal_maiden_crystal_nova";
     int[] radius={325,340,355,370};
     float[] scale={234.00002f,244.8f,255.6f,266.40002f};
