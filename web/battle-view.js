@@ -8,7 +8,7 @@ const BattleView=(()=>{
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
  const names={item_blink:'跳刀',item_mask_of_madness:'疯脸',item_black_king_bar:'黑皇杖',
-  item_force_staff:'推推',item_cyclone:'吹风',item_sheepstick:'羊刀',item_tpscroll:'回城',
+  item_force_staff:'推推',item_cyclone:'吹风',item_wind_waker:'大吹风',item_sheepstick:'羊刀',item_tpscroll:'回城',
   item_hurricane_pike:'长戟',item_power_treads:'假腿',item_meteor_hammer:'陨星锤',item_diffusal_blade:'净魂之刃',sniper_shrapnel:'榴霰弹',zuus_cloud:'雷云',
   zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
@@ -122,7 +122,8 @@ const BattleView=(()=>{
    if(search)search.oninput=()=>{
     const term=search.value.toLowerCase().trim();
     for(const b of root.querySelectorAll('[data-choice]'))
-     b.hidden=!!term&&!b.textContent.toLowerCase().includes(term)&&!b.dataset.choice.includes(term);
+     b.hidden=!!term&&!b.textContent.toLowerCase().includes(term)&&!b.dataset.choice.includes(term)&&
+      !names[b.dataset.choice]?.includes(term);
    };
    sheet.scrollTop=offset;
    root.onclick=e=>{
@@ -411,12 +412,43 @@ const BattleView=(()=>{
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
     circle(...a,4,null,'#ffda8a',1.2);arrow(a,b,'#ffd282ad',1.3,true);circle(...b,4,'#ffda8a55','#ffda8a');
    }
+   // The use remains on the caster. The timed ring and caption follow
+   // each affected hero, including extra targets and reflected effects.
+   for(const m of scene.itemControls){
+    if(scene.itemControls.some(n=>n.target===m.target&&n.key===m.key&&!n.ended&&
+       (m.ended||n.remaining>m.remaining)))continue;
+    const pin=points.find(p=>p.i===m.target),hex=m.key==='item_sheepstick';
+    const a=pin&&!m.ended?[pin.u,pin.v]:px(m.point);
+    const tint=m.purged?'#b3ffe3':hex?'#f3c1ff':'#90e6ff';
+    for(const leg of m.trails)if(leg.length>1){
+     const trail=leg.map(px);
+     path(trail,'#113546cf',4);path(trail,tint,1.8);
+     if(leg===m.trails[0])circle(...trail[0],3,'#113546',tint);
+    }
+    if(!inView(a,24))continue;
+    if(m.ended){
+     circle(...a,7,null,tint,1.5);
+     label(m.key,a,2,-1.4,art(m.key),m.purged?'已驱散':hex?'变羊结束':'落地',tint);
+     continue;
+    }
+    const r=size/2+4;
+    circle(...a,r,null,tint+'66',2);
+    if(m.normal>0&&m.remaining>0){
+     ctx.beginPath();ctx.arc(...a,r,-tau/4,tau*(m.remaining/m.normal-.25));
+     ctx.strokeStyle=tint;ctx.lineWidth=2.3;ctx.stroke();
+    }
+    const effect=hex?'变羊':m.role==='self'?'自吹':m.role==='ally'?'队友吹起':'吹起';
+    const tight=w<260&&scene.itemControls.length>1;
+    const timer=m.remaining>0?(tight?'':' ')+Math.max(.1,m.remaining/1000).toFixed(1)+'秒':'';
+    label(m.key,a,2,-1.4,tight&&hex?'':art(m.key),(m.role==='reverse'?'反弹':'')+effect+timer,tint);
+   }
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
+    if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
@@ -482,6 +514,7 @@ const BattleView=(()=>{
     ctx.restore();
    }
    for(const who of scene.purges){
+    if(scene.itemControls.some(m=>m.purged&&m.target===who))continue;
     const pin=points.find(p=>p.i===who);
     if(pin)label('purge',[pin.u,pin.v],2,-1.4,'','驱散','#b3ffe3');
    }

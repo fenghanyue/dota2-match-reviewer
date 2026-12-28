@@ -25,6 +25,8 @@ const BattleIndex=(()=>{
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
   if(Object.hasOwn(groupControl,k))return 'control';
+  // Sheepstick also sets the silence bit. The full effect is a hex.
+  if(k==='modifier_sheepstick_debuff'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
   if(flags&2)return 'root';
   if(flags&4)return 'silence';
   if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|night_stalker_crippling_fear|drow_ranger_wave_of_silence_buff)$/.test(k))return 'other';
@@ -315,6 +317,7 @@ const BattleIndex=(()=>{
   // A visible control may have a hidden source. Only the target badge
   // crosses that boundary, never the owner's direction, loadout or location.
   function sourceKnown(s,side,t){
+   if(s.control&&!showCast(b.casts[s.control.cast],side,t))return false;
    const actor=data.heroNames.indexOf(Replay.key(s.actor));
    return side==='all'||slot(actor)&&(same(actor,side)||
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
@@ -344,6 +347,8 @@ const BattleIndex=(()=>{
    if(enhanced&&validKey(s.kind)){
     const end=millis(finite(s.end)?s.end:data.duration);
     index.add('state',s,Math.max(0,from),end,owner);
+    if(s.control&&Object.hasOwn(s.control,'removeMask')&&s.removed===s.end&&end>=from)
+     index.add('controlEnd',s,end,end+450);
     if(s.switchCast!=null){
      switchEnds.set(s.switchCast,end);
      index.add('toggle',s,from+castDuration(s.skill),end,s.switchCast);
@@ -462,8 +467,21 @@ const BattleIndex=(()=>{
     if(endedEarly(r))index.add('interrupted',r,end,end+700);
    }
   }
+  // Trace Wind Waker only along observed positions through the playhead.
+  // A jump starts a fresh segment. Enemy paths stay private in team views.
+  function windTrails(j,start,now,side){
+   const path=paths?.[j];
+   if(!path?.length||side!=='all'&&!same(j,side))return [];
+   const at=sample(path,start),trails=at?[[at]]:[];
+   for(let i=last(path,start,4)+4;i<path.length&&path[i]<=now;i+=4){
+    if(path[i+3]||!trails.length)trails.push([]);
+    trails.at(-1).push([path[i+1],path[i+2]]);
+   }
+   if(trails.length&&path[last(path,now,4)]<now)trails.at(-1).push(sample(path,now));
+   return trails;
+  }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
@@ -493,16 +511,31 @@ const BattleIndex=(()=>{
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
-    if(kind==='state'||kind==='purge'){
+    if(kind==='state'||kind==='purge'||kind==='controlEnd'){
      if(!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
      }
+     const reveal=sourceKnown(r,side,t);
+     const ended=kind==='controlEnd';
+     if(r.control&&reveal&&allowedKey(r.skill)){
+      const {cast,role,removeMask}=r.control,target=r.target;
+      const own=side==='all'||same(target,side);
+      if(!ended||own||!r.purged&&visible(removeMask,side)&&known(target,from,side)){
+       const at=ended?from:t,point=hero(target,at,side),start=millis(r.from);
+       // Only the advertised duration is available while the control
+       // is live. A later dispel or death must not shorten this timer.
+       const normal=finite(r.expectedEnd)?Math.round((r.expectedEnd-r.from)*1000):0;
+       if(point)out.itemControls.push({key:r.skill,cast,role,target,point,from:start,ended,
+        purged:ended&&!!r.purged,normal,remaining:ended?0:Math.max(0,normal-(t-start)),
+        trails:r.skill==='item_wind_waker'?windTrails(target,start,at,side):[]});
+      }
+     }
+     if(ended)continue;
      const pr=priority(r.kind,r.flags);
      let holder=out.badges.get(r.target);
      if(!holder){holder=[];out.badges.set(r.target,holder)}
-     const reveal=sourceKnown(r,side,t);
      holder.push({key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit});
      if(extra&&Object.hasOwn(groupControl,r.kind)){
       if(!controls.has(extra))controls.set(extra,new Set());

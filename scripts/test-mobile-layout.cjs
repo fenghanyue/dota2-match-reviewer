@@ -158,6 +158,10 @@ async function checkLayout() {
   const search=find('#findItem');
   search.value='blink';search.dispatchEvent(new Event('input'));
   check(!find('[data-choice="item_blink"]').hidden&&find('[data-choice="item_cyclone"]').hidden,'item search');
+  for(const [term,key] of [['羊刀','sheepstick'],['吹风','cyclone'],['大吹风','wind_waker']]){
+    search.value=term;search.dispatchEvent(new Event('input'));
+    check(!find('[data-choice="item_'+key+'"]').hidden&&find('[data-choice="item_blink"]').hidden,'item alias '+term);
+  }
   tap('.mapTabs [data-group="state"]');
   tap('[data-category="control"]');
   check(!find('.mapState.state0'),'control category');

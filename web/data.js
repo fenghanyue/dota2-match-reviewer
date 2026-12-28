@@ -92,6 +92,7 @@ const Replay=(()=>{
   modifier_enigma_black_hole_pull:['黑洞牵引','enigma_black_hole',false],
   modifier_item_forcestaff_active:['推送','item_force_staff'],
   modifier_sheepstick_debuff:['妖术','item_sheepstick',false],
+  modifier_wind_waker:['大吹风','item_wind_waker',null],
   modifier_shadow_shaman_voodoo:['妖术','shadow_shaman_voodoo',false],
   modifier_shadow_shaman_shackles:['枷锁','shadow_shaman_shackles',false],
   modifier_lion_voodoo:['妖术','lion_voodoo',false],

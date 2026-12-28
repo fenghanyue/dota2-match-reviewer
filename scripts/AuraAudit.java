@@ -21,6 +21,9 @@ public final class AuraAudit {
     private Entity rules,resource;
     private int first=-1,base;
     private boolean done;
+    private boolean itemControls;
+    private static final Set<String> CONTROLS=Set.of("modifier_sheepstick_debuff",
+        "modifier_eul_cyclone","modifier_wind_waker");
     private record Status(String name,int serial,int parent,int caster,int ability,int aura) {}
     private record Change(Status state,boolean added) {}
     private final Map<Integer,Status> live=new HashMap<>();
@@ -34,7 +37,7 @@ public final class AuraAudit {
     }
     @OnEntityUpdated(classPattern=".*(Ability|Item).*")
     public void update(Context ctx,Entity e,FieldPath[] paths,int count) {
-        if(done||first<0)return;
+        if(itemControls||done||first<0)return;
         for(int i=0;i<count;i++)if("m_bToggleState".equals(e.getNameForFieldPath(paths[i]))){
             boolean on=Boolean.TRUE.equals(e.getPropertyForFieldPath(paths[i]));
             if(on)enabled.add(e.getHandle());else enabled.remove(e.getHandle());
@@ -55,12 +58,12 @@ public final class AuraAudit {
         boolean present=x!=null&&x.getEntryType()==DOTA_MODIFIER_ENTRY_TYPE.DOTA_MODIFIER_ENTRY_TYPE_ACTIVE;
         if(old!=null&&present&&x.getSerialNum()==old.serial&&x.getParent()==old.parent)return;
         if(old!=null){changes.add(new Change(old,false));live.remove(i);}
-        if(!present||!x.getAura()&&x.getCaster()!=x.getParent())return;
+        if(!present||!itemControls&&!x.getAura()&&x.getCaster()!=x.getParent())return;
         StringTable names=tables.forName("ModifierNames");
         int id=x.getModifierClass();
         if(names==null||id<0||!names.hasIndex(id))return;
         String key=names.getNameByIndex(id);
-        if(key==null)return;
+        if(key==null||itemControls&&!CONTROLS.contains(key))return;
         var s=new Status(key,x.getSerialNum(),x.getParent(),x.getCaster(),x.getAbility(),
             x.getAura()?x.getAuraOwner():0);
         live.put(i,s);
@@ -89,8 +92,10 @@ public final class AuraAudit {
             }
             for(var change:changes){
                 var r=change.state;
-                Integer j=heroes.get(r.parent);
-                if(j==null)continue;
+                // Keep non-roster targets in the item audit. A double can
+                // share a hero's combat-log name but has a different handle.
+                int j=heroes.getOrDefault(r.parent,-1);
+                if(j<0&&!itemControls)continue;
                 System.out.println(tick+" "+(change.added?"+":"-")+" "+ms+" "+j+" "+r.name+" "+r.serial+
                     " "+r.parent+" "+r.caster+" "+r.ability+" "+r.aura);
             }
@@ -98,6 +103,7 @@ public final class AuraAudit {
     }
     public static void main(String[] args)throws Exception {
         var audit=new AuraAudit();
+        audit.itemControls=args.length==2&&args[1].equals("--item-controls");
         try(var file=new MappedFileSource(args[0])){new SimpleRunner(file).runWith(audit);}
         if(!audit.done||System.out.checkError())throw new IOException("Incomplete aura observation");
     }
