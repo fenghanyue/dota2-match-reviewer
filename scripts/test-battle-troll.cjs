@@ -36,7 +36,9 @@ for(const id of ids){
  }
  for(const r of legs){
   const [a,end,,handle,target]=r,now=Math.round((a+end-1)/2);
-  assert.ok(links.some(x=>b.names[x[2]]===buff&&x[5]===r[5]&&x[0]<=a&&x[9]>=end));
+  assert.ok(b.links.some(x=>x[3]===troll&&b.names[x[2]]===buff&&x[5]===r[5]&&x[0]<=a
+   &&(x[9]>=end||(x[9]===-1&&r[9]===1&&end===Math.round(data.duration*1000)+1))),
+   'lock interval must stay within its Trance, including an unclosed terminal state');
   assert.ok(!scene(now,enemy).connections.some(x=>x.key===trance),'never reveal opponent targeting');
   const c=scene(now).connections.find(x=>x.key===trance);
   if(c){assert.equal(c.handle,handle);shown++;}
