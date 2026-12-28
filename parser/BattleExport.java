@@ -777,8 +777,10 @@ public final class BattleExport {
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();
+        relocating.clear();
         callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
         deathWardCues.clear();wardForms.clear();
+        ioOvercharge.clear();
         connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
@@ -789,9 +791,104 @@ public final class BattleExport {
         wardFlightOrigins.clear();wardTrail.clear();
         if (game.active) note("tableReset");
     }
+    private static final String IO_SPIRITS="wisp_spirits", IO_SPIRIT_UNIT="CDOTA_Wisp_Spirit";
+    private record IoSpiritRadius(int time,int radius) {}
+    private final Set<Integer> ioSpiritUnits=new HashSet<>(),ioSpiritChanged=new HashSet<>();
+    private final Map<Integer,IoSpiritRadius> ioSpiritRadius=new HashMap<>();
+
+    @OnEntityUpdated(classPattern=IO_SPIRIT_UNIT)
+    public void ioSpiritMoved(Entity e,FieldPath[] fields,int count) {
+        if (!game.active || !rules.enabled(IO_SPIRITS)) return;
+        for (int i=0;i<count;i++) {
+            String name=e.getNameForFieldPath(fields[i]);
+            if (name==null) continue;
+            if (name.endsWith(".m_vecX") || name.endsWith(".m_vecY") ||
+                    name.endsWith(".m_cellX") || name.endsWith(".m_cellY") || name.equals("m_fEffects")) {
+                ioSpiritChanged.add(e.getHandle());return;
+            }
+        }
+    }
+    private final List<Object[]> ioSpiritRows=new ArrayList<>();
+    private final IoOrbit[] ioOrbits=new IoOrbit[10];
+
+    private static final class IoOrbit {
+        final int start,owner,form;
+        final List<Integer> track=new ArrayList<>();
+        IoOrbit(int start,int owner,int form){this.start=start;this.owner=owner;this.form=form;}
+    }
+    private void endIoOrbit(int j,int end) throws IOException {
+        IoOrbit orbit=ioOrbits[j];
+        if (orbit==null) return;
+        ioOrbits[j]=null;
+        if (end>orbit.start && !orbit.track.isEmpty()) {
+            trimAfter(orbit.track,3,end-1);
+            if (!orbit.track.isEmpty()) add(ioSpiritRows,orbit.start,end,j,orbit.owner,orbit.form,orbit.track);
+        }
+    }
+    private static boolean activeIoSpirit(Entity e) {
+        if (e==null) return false;
+        int fx=integer(n(e,"m_fEffects"),-1);
+        return fx>=0 && (fx&32)==0 && integer(n(e,"m_lifeState"),-1)==0;
+    }
+    private void sampleIoSpirits() throws IOException {
+        if (!rules.enabled(IO_SPIRITS)) return;
+        if (ioSpiritUnits.isEmpty()) {
+            for (int j=0;j<ioOrbits.length;j++) if (ioOrbits[j]!=null) endIoOrbit(j,now);
+            return;
+        }
+        for (int j=0;j<10;j++) {
+            Entity owner=game.heroes[j];
+            int h=handle(owner);
+            if (!"wisp".equals(game.heroNames[j]) || !good(h)) continue;
+            Point center=position(owner);
+            int form=game.hasUpgrade(h,true)?1:0;
+            int team=integer(n(owner,"m_iTeamNum"),0), enemy=team==2?10:team==3?5:0;
+            int visible=(mask(owner)&enemy)==enemy?enemy:0;
+            int[] radii=new int[8], exposed=new int[8];
+            int count=0, enemyCount=0;
+            if (center!=null && integer(n(owner,"m_iHealth"),0)>0) for (int id:ioSpiritUnits) {
+                if (deleted.contains(id)) continue;
+                Entity e=entity(id);
+                if (handle(game.reference(e,"m_hOwnerEntity"))!=h) continue;
+                if (!activeIoSpirit(e)) {ioSpiritRadius.remove(id);continue;}
+                if (ioSpiritChanged.contains(id)) {
+                    Point point=position(e);
+                    if (point!=null) ioSpiritRadius.put(id,new IoSpiritRadius(now,Math.round(center.distance(point))));
+                    else ioSpiritRadius.remove(id);
+                }
+                IoSpiritRadius current=ioSpiritRadius.get(id);
+                // The engine can leave an exploded spirit's last position and
+                // model enabled until the pool resets. Live sprites continue
+                // sending XY at 15Hz, even when Io or the radius is stationary.
+                // Radius is measured only from same-packet hero/spirit coords.
+                if (current==null || now-current.time>100) continue;
+                int radius=current.radius;
+                if (radius<150 || radius>750 || count>=radii.length) continue;
+                radii[count++]=radius;
+                if (visible!=0 && (mask(e)&enemy)==enemy) exposed[enemyCount++]=radius;
+            }
+            IoOrbit orbit=ioOrbits[j];
+            if (orbit!=null && (count==0 || orbit.owner!=h || orbit.form!=form)) {
+                endIoOrbit(j,now);orbit=null;
+            }
+            if (count==0) continue;
+            Arrays.sort(radii,0,count);Arrays.sort(exposed,0,enemyCount);
+            int radius=radii[count/2], seen=enemyCount==0?0:exposed[enemyCount/2];
+            if (orbit==null) ioOrbits[j]=orbit=new IoOrbit(now,h,form);
+            List<Integer> path=orbit.track;
+            trimAfter(path,3,now-1);
+            if (!path.isEmpty() && path.get(path.size()-2)==radius && path.get(path.size()-1)==seen) continue;
+            if (++points>1900000) throw new SizeLimit();
+            path.add(now);path.add(radius);path.add(seen);
+        }
+        ioSpiritChanged.clear();
+    }
     @OnEntityCreated
     public void created(Entity e) {
         String type=name(e);
+        if (IO_SPIRIT_UNIT.equals(type)) {
+            ioSpiritUnits.add(e.getHandle());ioSpiritChanged.add(e.getHandle());
+        }
         if (type.equals(SPHERE_CLASS) && real(n(e,"m_fCooldown"),-1)==0) readySpheres.add(e.getHandle());
         // A bear summoned before the horn can keep the same handle for
         // the match. Track its identity now, without inventing a cast.
@@ -803,6 +900,9 @@ public final class BattleExport {
     }
     @OnEntityDeleted
     public void deleted(Entity e) {
+        if (IO_SPIRIT_UNIT.equals(name(e))) {
+            ioSpiritUnits.remove(e.getHandle());ioSpiritChanged.remove(e.getHandle());ioSpiritRadius.remove(e.getHandle());
+        }
         if (SPHERE_CLASS.equals(name(e))) readySpheres.remove(e.getHandle());
         if (game.active) {
             deleted.add(e.getHandle());
@@ -2544,6 +2644,33 @@ public final class BattleExport {
         }
     }
     private final Map<Integer,Connection> connecting=new LinkedHashMap<>();
+    private static final String IO_OVERCHARGE="wisp_overcharge", IO_OVERCHARGE_MOD="modifier_wisp_overcharge";
+    private final Map<Integer,Modifier> ioOvercharge=new LinkedHashMap<>();
+    private final List<Object[]> ioTethers=new ArrayList<>();
+    private boolean ioTether(Cast c) {
+        return BattleRules.TETHER.equals(c.key) && c.slot>=0 && "wisp".equals(game.heroNames[c.slot]);
+    }
+    private void updateIoTethers() throws IOException {
+        if (ioOvercharge.isEmpty() && connecting.isEmpty() && pendingMods.isEmpty()) return;
+        for (int ended:endedMods) ioOvercharge.remove(ended);
+        for (Modifier m:pendingMods) {
+            if (!IO_OVERCHARGE_MOD.equals(m.name) || m.parent==m.caster ||
+                    endedMods.contains(m.serial) || !rules.enabled(IO_OVERCHARGE)) continue;
+            int caster=slot(m.caster);
+            if (caster>=0 && "wisp".equals(game.heroNames[caster]) &&
+                    IO_OVERCHARGE.equals(spell(entity(m.ability))))
+                ioOvercharge.put(m.serial,m);
+        }
+        for (Connection s:connecting.values()) if (s.target!=0 && ioTether(s.cast)) {
+            if (endedUnit(s.cast.source)||endedUnit(s.target)) {s.close(now,false);continue;}
+            boolean active=false;
+            for (Modifier m:ioOvercharge.values()) if (m.caster==s.cast.source && m.parent==s.target) {
+                active=true;break;
+            }
+            s.sampleIo(active);
+        }
+    }
+
     private record DrainLeg(Cast cast,int target,int targetSlot,int casterSerial,int recipient,int started,int tick) {}
     private final Map<Integer,DrainLeg> draining=new LinkedHashMap<>();
     private final List<Object[]> connections=new ArrayList<>();
@@ -2552,10 +2679,22 @@ public final class BattleExport {
         final Cast cast;
         final int serial;
         int target,recipient,started,tick,targetSlot,marker;
+        int boostStart=-1, targetKind;
+        List<Integer> boosts, ioPositions;
         Connection(Cast c,int serial) {cast=c;this.serial=serial;}
         void close(int end,boolean clipped) throws IOException {
-            if (target!=0 && end>started)
+            if (target!=0 && end>started) {
                 add(connections,started,end,cast.id,target,targetSlot,serial,recipient,tick,marker,clipped?1:0);
+                ioBoost(false,end);
+                if (boosts!=null || ioPositions!=null) {
+                    if (ioPositions!=null && ioPositions.get(ioPositions.size()-4)>=end)
+                        ioPositions.subList(ioPositions.size()-4,ioPositions.size()).clear();
+                    if (boosts!=null || !ioPositions.isEmpty())
+                        add(ioTethers,started,end,cast.id,target,targetKind,
+                            boosts==null?List.of():boosts,ioPositions==null?List.of():ioPositions);
+                }
+            }
+            boostStart=-1;boosts=null;ioPositions=null;targetKind=0;
             target=0;
         }
         void attach(int t,int handle,int status) throws IOException {
@@ -2564,6 +2703,40 @@ public final class BattleExport {
             close(now,false);
             target=handle;recipient=status;tick=t;targetSlot=slot(handle);
             started=Math.max(now,cast.time);marker=0;
+        }
+        void ioBoost(boolean active,int t) {
+            if (active && boostStart<0) boostStart=t;
+            else if (!active && boostStart>=0) {
+                if (t>boostStart) {
+                    if (boosts==null) boosts=new ArrayList<>();
+                    boosts.add(boostStart);boosts.add(t);
+                }
+                boostStart=-1;
+            }
+        }
+        void sampleIo(boolean active) {
+            if (now<started) return;
+            ioBoost(active,now);
+            if (targetSlot>=0) return;
+            Entity e=entity(target);
+            Point v=position(e);
+            if (v==null) return;
+            int team=integer(n(e,"m_iTeamNum"),0);
+            int kind=BattleCreeps.kind(name(e),game.unitName(e),team,false);
+            targetKind=kind<0?0:kind<4?1:2;
+            // Keep the exact handle even when several clones share a name.
+            // The cast side cannot see an enemy-only unit through this track.
+            int mask=mask(e);
+            if (team==integer(n(entity(cast.source),"m_iTeamNum"),0) && (team==2||team==3)) mask|=team==2?5:10;
+            int x=v.ix(),y=v.iy(),i=ioPositions==null?0:ioPositions.size();
+            if (i>0) {
+                int dt=now-ioPositions.get(i-4),oldMask=ioPositions.get(i-1);
+                if (dt<0 || dt>0 && oldMask==mask && (dt<90 ||
+                        ioPositions.get(i-3)==x && ioPositions.get(i-2)==y)) return;
+                if (dt==0) ioPositions.subList(i-4,i).clear();
+            }
+            if (ioPositions==null) ioPositions=new ArrayList<>();
+            ioPositions.add(now);ioPositions.add(x);ioPositions.add(y);ioPositions.add(mask);
         }
         boolean matches(Launch l) {
             if (l.attack || l.source!=0 || l.ability!=0 || !l.resource.isEmpty() || l.origin==null
@@ -2656,6 +2829,150 @@ public final class BattleExport {
             if (leap) s.attach(tick,found.target,0);
             s.marker=found.id;
             movementMarkers.add(found);
+        }
+    }
+
+    private static final String RELOCATE="wisp_relocate",
+        RELOCATE_PREP="modifier_teleporting", RELOCATE_AWAY="modifier_wisp_relocate_return",
+        RELOCATE_DEST="modifier_wisp_relocate_thinker", RELOCATE_JUMP="wisp_relocate_teleport_out";
+    // 7.42 Relocate's return timer starts only after an observed departure.
+    // Do not use the actual removal time to predict death or interruption.
+    private static final int RELOCATE_RETURN=12000;
+    private final Map<Integer,Relocation> relocating=new LinkedHashMap<>();
+    private final List<Object[]> relocateRows=new ArrayList<>();
+
+    private final class Relocation {
+        final Cast cast;
+        final int prep,started,normal,tick,sourceMask;
+        final Point origin,destination;
+        int away=-1,awaySerial,awayTick,awayMask;
+        Point departure,arrival;
+        Relocation(Cast c,Modifier m,int tick,Point destination) {
+            cast=c;prep=m.serial;started=Math.max(now,c.time);normal=m.duration;this.tick=tick;
+            this.destination=destination; origin=position(entity(c.source));sourceMask=mask(entity(c.source));
+        }
+        void phase(int from,int end,int kind,Point a,Point b,int time,int length,int visibility,
+                   int target,int targetMask,Point pa,Point pb) throws IOException {
+            if (end<=from || a==null) return;
+            add(relocateRows,from,end,cast.id,kind,cast.slot,target,x(a),y(a),x(b),y(b),visibility,targetMask,
+                length,time,x(pa),y(pa),x(pb),y(pb));
+        }
+        void stop(int end) throws IOException {
+            if (away<0) phase(started,end,0,origin,destination,tick,normal,sourceMask,-1,0,null,null);
+            else phase(away,end,2,departure,arrival,awayTick,RELOCATE_RETURN,awayMask,-1,0,null,null);
+        }
+    }
+    private static boolean relocateSelf(Modifier m,Cast c) {
+        return !m.isAura && m.parent==c.source && m.caster==c.source && m.ability==c.ability;
+    }
+    private Point relocateDestination(Cast c) {
+        // Position comes from the same ability's destination thinker, not
+        // spectator orders (including double tap or a queued order).
+        Point destination=null;
+        for (Modifier m:pendingMods) {
+            if (!m.name.equals(RELOCATE_DEST) || m.caster!=c.source || m.ability!=c.ability ||
+                    m.isAura || endedMods.contains(m.serial)) continue;
+            Entity thinker=entity(m.parent);
+            if (!"npc_dota_thinker".equals(game.unitName(thinker))) continue;
+            Point point=position(thinker);
+            if (destination!=null || point==null) return null;
+            destination=point;
+        }
+        if (destination!=null) for (Particle p:particles.values()) {
+            if (p.age==0 && p.caster==c.source && p.name.equals("wisp_relocate_marker_endpoint") &&
+                    p.origin!=null && destination.distance(p.origin)>2) return null;
+        }
+        return destination;
+    }
+    private boolean relocateEffect(int caster,int subject) {
+        int found=0;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || !p.name.equals(RELOCATE_JUMP) || p.caster!=caster || p.owner!=subject) continue;
+            if (++found>1) return false;
+        }
+        return found==1;
+    }
+    private Point relocateMarker(int caster,Point before) {
+        if (before==null) return null;
+        Point marker=null;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || !p.name.equals("wisp_relocate_marker") || p.caster!=caster ||
+                    p.origin==null || p.origin.distance(before)>120) continue;
+            if (marker!=null) return null;
+            marker=p.origin;
+        }
+        return marker;
+    }
+    private void relocateLeg(Relocation leg,boolean outbound,int tick,Point after) throws IOException {
+        Cast c=leg.cast;
+        Point before=previous[c.slot];
+        Entity caster=entity(c.source);
+        if (before==null || after==null || !relocateEffect(c.source,c.source)) return;
+        Point marker=outbound?relocateMarker(c.source,before):null;
+        if (marker!=null) before=marker;
+        int target=-1,targetMask=0;
+        Point pa=null,pb=null;
+        for (Connection s:connecting.values()) {
+            if (!BattleRules.TETHER.equals(s.cast.key) || s.cast.source!=c.source || s.targetSlot<0 ||
+                    s.targetSlot==c.slot || !relocateEffect(c.source,s.target)) continue;
+            Entity ally=entity(s.target);
+            if (!awake(ally) || slot(s.target)!=s.targetSlot ||
+                    integer(n(ally,"m_iTeamNum"),0)!=integer(n(caster,"m_iTeamNum"),-1)) continue;
+            Point prior=previous[s.targetSlot],next=position(ally);
+            // The recipient's own full-handle arrival effect and tether
+            // both have to agree with a position discontinuity this tick.
+            // A nearby ally's own TP scroll has neither Relocate arrival proof.
+            if (prior==null || next==null || prior.distance(next)<24 ||
+                    prior.distance(before)>1300 || next.distance(after)>240) continue;
+            if (target>=0) {target=-1;targetMask=0;pa=null;pb=null;break;}
+            target=s.targetSlot;targetMask=mask(ally);pa=prior;pb=next;
+        }
+        if (outbound) {
+            leg.departure=before;leg.arrival=after;
+            leg.awayMask=mask(caster);
+        }
+        if (before.distance(after)>=2) {
+            leg.phase(now,now+1,outbound?1:3,before,after,tick,0,mask(caster),target,targetMask,pa,pb);
+            paths[c.slot].at(now,after,mask(caster),true);
+            if (target>=0) paths[target].at(now,pb,targetMask,true);
+        }
+    }
+    private void updateRelocates(int tick) throws IOException {
+        if (!rules.enabled(RELOCATE)) return;
+        for (var it=relocating.values().iterator();it.hasNext();) {
+            Relocation leg=it.next();
+            Cast c=leg.cast;
+            Entity caster=entity(c.source);
+            if (slot(c.source)!=c.slot || !awake(caster) || deleted.contains(c.source)) {
+                leg.stop(now);it.remove();continue;
+            }
+            if (leg.away>=0) {
+                if (endedMods.contains(leg.awaySerial)) {
+                    // Death, reset, or expiry alone cannot produce an arrow.
+                    relocateLeg(leg,false,tick,position(caster));
+                    leg.stop(now);it.remove();
+                }
+                continue;
+            }
+            if (!endedMods.contains(leg.prep)) continue;
+            leg.stop(now);
+            Modifier returned=null;
+            for (Modifier m:pendingMods) {
+                if (!m.name.equals(RELOCATE_AWAY) || !relocateSelf(m,c) || endedMods.contains(m.serial)) continue;
+                if (returned!=null) {returned=null;break;}
+                returned=m;
+            }
+            if (returned==null || !relocateEffect(c.source,c.source)) {it.remove();continue;}
+            leg.away=now;leg.awaySerial=returned.serial;leg.awayTick=tick;
+            relocateLeg(leg,true,tick,position(caster));
+        }
+        for (Modifier m:pendingMods) {
+            if (!m.name.equals(RELOCATE_PREP) || m.duration<=0 || m.duration>10000 ||
+                    endedMods.contains(m.serial)) continue;
+            Cast c=byAbility.get(m.ability);
+            if (c==null || !RELOCATE.equals(c.key) || c.slot<0 || c.tick!=tick ||
+                    !relocateSelf(m,c) || !awake(entity(c.source)) || relocating.containsKey(c.source)) continue;
+            relocating.put(c.source,new Relocation(c,m,tick,relocateDestination(c)));
         }
     }
 
@@ -3358,6 +3675,8 @@ public final class BattleExport {
     }
     private void updateObjects(int tick) throws IOException {
         updateConnections(tick);
+        updateIoTethers();
+        updateRelocates(tick);
         monkeyStates(tick);
         for (int serial:endedMods) {
             maledicts.remove(serial);
@@ -3472,6 +3791,7 @@ public final class BattleExport {
         updateChannels(t);
         maledictSounds.clear();
         updateObjects(t);
+        sampleIoSpirits();
         for (int j=0;j<10;j++) {
             Entity e=game.heroes[j];
             Point p=position(e);
@@ -3642,6 +3962,10 @@ public final class BattleExport {
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!medusaGazeRows.isEmpty()) out.put("medusaGaze",medusaGazeRows);
+        for (int j=0;j<10;j++) endIoOrbit(j,now+1);
+        if (!ioSpiritRows.isEmpty()) out.put("ioSpirits",ioSpiritRows);
+        for (Relocation leg:relocating.values()) leg.stop(now+1);
+        if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
@@ -3649,6 +3973,7 @@ public final class BattleExport {
         for (Connection s:connecting.values()) s.close(now+1,true);
         for (DrainLeg leg:draining.values()) closeDrain(leg,now+1,true);
         if (!connections.isEmpty()) out.put("connections",connections);
+        if (!ioTethers.isEmpty()) out.put("ioTethers",ioTethers);
         out.put("casts",casts);out.put("regions",regions);out.put("flights",flights);
         if (!actions.isEmpty()) out.put("actions",actions);
         out.put("moves",moves);out.put("channels",channels);out.put("links",links);

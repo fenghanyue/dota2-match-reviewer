@@ -8,8 +8,10 @@ const BattleIndex=(()=>{
  const springEnds=['','complete','early','interrupted'];
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
+ const ioTether='wisp_tether',ioOvercharge='wisp_overcharge';
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
+ const relocate='wisp_relocate';
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
  const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
   trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
@@ -33,10 +35,11 @@ const BattleIndex=(()=>{
   'wind_waker black_king_bar sheepstick mask_of_madness sphere blade_mail satanic lotus_orb manta tpscroll '+
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
- const importantSkills=new Set(([callDown,flak,missile].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
+ const importantSkills=new Set(([callDown,flak,missile,ioSpirits,ioOvercharge].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
  const targetedChannels={
@@ -292,6 +295,27 @@ const BattleIndex=(()=>{
     }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
    }
   }
+  if(raw.ioTethers!==undefined){
+   if(!Array.isArray(raw.ioTethers)||(count+=raw.ioTethers.length)>350000)fail('ioTethers');
+   const confirmed=new Map((raw.connections||[]).filter(r=>raw.names[raw.casts[r[2]]?.[1]]===ioTether)
+    .map(r=>[r.slice(0,4).join(':'),r])),seen=new Set();
+   for(const [i,r] of raw.ioTethers.entries()){
+    if(!Array.isArray(r)||r.length!==7||!r.slice(0,5).every(Number.isInteger))fail('ioTethers',i);
+    const id=r.slice(0,4).join(':'),row=confirmed.get(id);
+    if(!row||seen.has(id)||r[4]<0||r[4]>2||!Array.isArray(r[5])||r[5].length%2||
+       !track(r[6],4)||row[4]!==-1&&r[6].length||!r[5].length&&!r[6].length)fail('ioTethers',i);
+    seen.add(id);
+    for(let j=0,end=r[0];j<r[5].length;j+=2){
+     const a=r[5][j],b=r[5][j+1];
+     if(!stamp(a)||!stamp(b)||a<end||b<=a||b>r[1])fail('ioTethers',i);
+     end=b;
+    }
+    for(let j=0;j<r[6].length;j+=4)if(r[6][j]<r[0]||r[6][j]>=r[1]||
+      !r[6].slice(j+1,j+4).every(Number.isInteger)||r[6][j+1]<=0||r[6][j+1]>=32768||
+      r[6][j+2]<=0||r[6][j+2]>=32768||r[6][j+3]<0||r[6][j+3]>15)fail('ioTethers',i);
+   }
+  }
+
  }
  function create(data,statuses,publicEvents,towers,invoked){
   const raw=data.battle, enhanced=raw?.version===1;
@@ -371,7 +395,7 @@ const BattleIndex=(()=>{
   }
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
-   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk))));
+   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk))));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
    if(k==='faceless_void')skills.get(i).add(reverse);
   }
@@ -416,7 +440,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(!validKey(k)||gyroMapHidden.has(k))continue;
+    if(!validKey(k)||gyroMapHidden.has(k)||ioRadiusButtons.has(k))continue;
     if(k.startsWith('item_'))items.add(k);
     else{
      // A clone can share the selected hero's name but never its handle.
@@ -478,6 +502,7 @@ const BattleIndex=(()=>{
   const firstLaunch=new Map();
   const firstConnection=new Map();
   const hookCatch=new Map();
+  const ioFacts=new Map((b?.ioTethers||[]).map(r=>[r.slice(0,4).join(':'),r]));
   for(const r of b?.connections||[]){
    index.add('connections',r,r[0],r[1]);
    if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
@@ -516,6 +541,26 @@ const BattleIndex=(()=>{
      !Array.isArray(track)||track.length%4!==0)continue;
    index.add('deathWard',r,start,end);
   }
+  if(raw?.ioSpirits!==undefined){
+   const bad=()=>{throw Error('战斗数据 ioSpirits 损坏，请重新解析')};
+   if(!Array.isArray(raw.ioSpirits)||raw.ioSpirits.length>10000)bad();
+   let samples=0;
+   for(const r of raw.ioSpirits){
+    if(!Array.isArray(r)||r.length!==6)bad();
+    const [from,end,actor,owner,form,track]=r;
+    if(!r.slice(0,5).every(Number.isSafeInteger)||from<0||end<=from||end>Math.round(data.duration*1000)+1||
+       !slot(actor)||owner<=0||owner>=16777215||form<0||form>1||Replay.key(data.heroNames[actor])!=='wisp'||
+       !Array.isArray(track)||track.length<3||track.length%3||track[0]!==from)bad();
+    let prev=from-1;
+    for(let i=0;i<track.length;i+=3){
+     const t=track[i],r=track[i+1],enemy=track[i+2];
+     if(++samples>400000||![t,r,enemy].every(Number.isSafeInteger)||t<=prev||t>=end||
+        r<150||r>750||enemy!==0&&(enemy<150||enemy>750))bad();
+     prev=t;
+    }
+    index.add('ioSpirits',r,from,end);
+   }
+  }
   for(const r of b?.heroMarks||[])index.add('heroMark',r,r[0],r[1]);
   for(const r of b?.swaps||[])index.add('swaps',r,r[0],r[1]);
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
@@ -547,6 +592,20 @@ const BattleIndex=(()=>{
    for(let i=1;i<records.length;i++)untilNextWalk.set(records[i-1],records[i][0]);
   }
   const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
+  // A Relocate command point is not a successful displacement. Reserve a
+  // single viewer cue for each independently witnessed phase and its own
+  // passenger. Old imports without this optional stream keep their cues.
+  const exactRelocates=new Set();
+  for(const r of Array.isArray(b?.relocates)?b.relocates:[]){
+   if(!Array.isArray(r)||r.length<18)continue;
+   const [start,end,cast,phase,actor,passenger,ox,oy,dx,dy,,,normal]=r,c=b.casts[cast];
+   if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||
+      ![0,1,2,3].includes(phase)||castKey(c)!==relocate||c[2]!==actor||Replay.key(data.heroNames[actor])!=='wisp'||
+      phase!==0&&(!worldPoint([ox,oy])||!worldPoint([dx,dy])))continue;
+   const pulse=phase===1||phase===3;
+   exactRelocates.add(cast);
+   index.add('ioRelocate',r,start,pulse?start+1040:end);
+  }
   for(const r of b?.regions||[]){
    const c=b.casts[r[2]];
    if(castKey(c)!==missile||(r[9]&17)!==17||(r.length>25&&cfg(r[25])!==missileUnit)||
@@ -614,11 +673,28 @@ const BattleIndex=(()=>{
    return trails;
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),swaps:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='ioRelocate'){
+     const [start,end,cast,phase,actor,passenger,ox,oy,dx,dy,,,normal,,px0,py0,px1,py1]=r;
+     if(!own(actor,side)||!allowedKey(relocate,actor)||!alive(actor,t))continue;
+     const origin=worldPoint([ox,oy])?[ox,oy]:null,dest=worldPoint([dx,dy])?[dx,dy]:null;
+     const confirmed=passenger!==actor&&slot(passenger)&&data.teams[actor]===data.teams[passenger]&&
+      worldPoint([px0,py0])&&worldPoint([px1,py1])?passenger:null;
+     if(phase===0){
+      // Use a live hero position for the bar. The destination is omitted
+      // if the player double-clicked or an order could not be observed.
+      out.channels.push({key:relocate,actor,cast,dest:p.layers.areas?dest:null,
+       elapsed:t-start,normal,remaining:normal>0?Math.max(0,normal-t+start):null});
+     }else if(phase!==2||p.layers.areas){
+      out.relocates.push({actor,cast,phase,origin,dest,passenger:confirmed,at:start,
+       remaining:phase===2&&normal>0?Math.max(0,normal-t+start):null});
+     }
+     continue;
+    }
     if(kind==='missileUnit'){
      const c=b.casts[r[2]],actor=c[2];
      if(!p.layers.flights||!allowedKey(missile,actor))continue;
@@ -651,6 +727,23 @@ const BattleIndex=(()=>{
      const mark={key:reveal?k:null,target,reveal,label,normal:nominal,remaining:Math.max(0,nominal-(t-from)),from};
      const id=target+':'+mod,prior=out.trollStates.get(id);
      if(!prior||prior.from<=from)out.trollStates.set(id,mark);
+     continue;
+    }
+    if(kind==='ioSpirits'){
+     const actor=r[2],track=r[5],i=last(track,t,3);
+     if(i<0||!p.layers.areas||!allowedKey(ioSpirits,actor))continue;
+     const ownOrbit=own(actor,side);
+     let radius=ownOrbit?track[i+1]:track[i+2];
+     if(!radius)continue;
+     // Interpolate only adjacent native samples for the caster/all view.
+     // A gap, a reset or the opposing side never borrows a future radius.
+     if(ownOrbit&&i+3<track.length){
+      const dt=track[i+3]-track[i],change=track[i+4]-radius;
+      if(dt>0&&dt<=70&&Math.abs(change)<=25)radius+=change*(t-track[i])/dt;
+     }
+     const point=hero(actor,t,side);
+     if(!point)continue;
+     out.areas.push({key:ioSpirits,actor,owner:r[3],point,radius,shape:1,orbit:true,from});
      continue;
     }
     if(kind==='medusaGaze'){
@@ -806,7 +899,7 @@ const BattleIndex=(()=>{
     if(kind==='hits'){
      const k=cfg(r[1]),burst=k===maledict&&!!(r[12]&2048);
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
-     if(gyroPulseOnly.has(k)||((burst||k===callDown)&&!p.layers.areas))continue;
+     if(k===ioSpirits||gyroPulseOnly.has(k)||((burst||k===callDown)&&!p.layers.areas))continue;
      if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
      out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:{})});
@@ -885,6 +978,7 @@ const BattleIndex=(()=>{
     }else if(!allowedKey(k,c[2]))continue;
     const actor=c[2],target=c[3];
     if(gyroPulseOnly.has(k)&&kind!=='cast')continue;
+    if(k===relocate&&exactRelocates.has(kind==='cast'?extra:r[2]))continue;
     if(kind==='impact'){
      if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
@@ -923,6 +1017,7 @@ const BattleIndex=(()=>{
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
+     if(ioRadiusButtons.has(k))continue;
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
      const point=hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
@@ -965,14 +1060,21 @@ const BattleIndex=(()=>{
      const origin=hero(actor,t,side),recipient=r[4];
      if(!origin)continue;
      let dest;
+     const extraIo=k===ioTether?ioFacts.get(r.slice(0,4).join(':')):null;
      if(slot(recipient)){
       if(known(recipient,from,side))dest=hero(recipient,t,side);
      }else{
       const u=k===trollTrance&&side!=='all'?null:creeps?.(t,p.layers,null,r)[0];
       if(u)dest=[u.x,u.y];
+      else if(extraIo&&(extraIo[4]!==1||p.layers.lanes)&&(extraIo[4]!==2||p.layers.neutrals)){
+       const track=extraIo[6],i=last(track,t,4);
+       if(i>=0&&visible(track[i+3],side))dest=track.slice(i+1,i+3);
+      }
      }
+     const boost=extraIo&&allowedKey(ioOvercharge,actor)?last(extraIo[5],t,2):-1;
      if(dest)out.connections.push({key:k,cast:r[2],actor,target:recipient,handle:r[3],origin,dest,from,
-      ally:slot(recipient)&&data.teams?.[actor]===data.teams?.[recipient]});
+      ally:slot(recipient)&&data.teams?.[actor]===data.teams?.[recipient],
+      ...(boost>=0&&t<extraIo[5][boost+1]?{overcharged:true}:{})});
     }else if(kind==='moves'){
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(k===blast&&!p.layers.flights)continue;

@@ -6,6 +6,7 @@ const BattleView=(()=>{
  const {layers,unitLayers,groupKeys,categories,globalNames,targetedChannels,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const relocate='wisp_relocate';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
@@ -492,6 +493,10 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(z.orbit&&k==='wisp_spirits'){
+     if(inView([x,y],r+4))circle(x,y,r,null,'#9fe6ff86',1.35);
+     continue;
+    }
     if(k===callDown&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
@@ -708,7 +713,8 @@ const BattleView=(()=>{
     if(hookPull&&scene.flights.some(f=>f.key===hook&&f.retract&&f.cast===c.cast))continue;
     const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether',siphon=c.key===drain;
     if(!inView(a,12)&&!inView(b,12))continue;
-    const tint=hookPull?(c.ally?'#74ffb8':color(hook)):siphon?(c.ally?'#74ffb8':'#5cf2ff'):rope?'#71eeff':'#ffbd64';
+    const boost=rope&&c.overcharged;
+    const tint=hookPull?(c.ally?'#74ffb8':color(hook)):siphon?(c.ally?'#74ffb8':'#5cf2ff'):boost?'#e1f9ff':rope?'#71eeff':'#ffbd64';
     const r=c.target<0?clamp(unit*58,5,8):size/2+3;
     const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
     if(hookPull){
@@ -729,7 +735,10 @@ const BattleView=(()=>{
       path([start,end],tint,1.8);
       if(c.ally)arrow(start,end,tint,1.6);
       else arrow(end,start,tint,1.6);
-     }else if(rope)path([start,end],tint,1.7);
+     }else if(rope){
+      if(boost)path([start,end],'#58cfff88',4.7);
+      path([start,end],tint,boost?2.55:1.7);
+     }
      else arrow(start,end,tint,1.5,true);
     }else if(c.key===trollTrance&&length>0.1){
      // At melee range the portrait circles can occlude the whole
@@ -1013,8 +1022,57 @@ const BattleView=(()=>{
     const pin=points.find(p=>p.i===who);
     if(pin)label('purge',[pin.u,pin.v],2,-1.4,'','驱散','#b3ffe3');
    }
+   for(const m of scene.relocates??[]){
+    const a=px(m.origin),b=px(m.dest),returning=m.phase===3;
+    if(m.phase===2){
+     if(!inView(a,11))continue;
+     circle(...a,10,'#a2d7ff15','#b8dcfbc6',1.35,[4,3]);
+     const text=m.remaining!=null?'返回 '+(m.remaining/1000).toFixed(1)+'秒':'返回点';
+     label(relocate,a,7,-1.35,'',text,'#b8dcfb');
+     continue;
+    }
+    const distance=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const ink=returning?'#b9d9ff':'#89f9e8';
+    if(inView(a,7))circle(...a,6,null,ink+'b5',1.4,returning?[3,2]:[]);
+    if(!inView(b,14))continue;
+    circle(...b,7,ink+'20',ink,1.6,returning?[3,2]:[]);
+    // The direction reflects both measured endpoints, but it is only a
+    // brief local arrow at the arrival, never a map-spanning path.
+    if(distance>=4){
+     const trim=Math.min(25,distance*.40),tail=Math.min(56,distance);
+     const local=d=>[b[0]+(a[0]-b[0])*d/distance,b[1]+(a[1]-b[1])*d/distance];
+     const pathStart=local(tail),tip=local(trim);
+     path([pathStart,tip],'#101a21',3.4);
+     arrow(pathStart,tip,ink,1.9,returning);
+    }
+    const passenger=m.passenger==null?null:data.heroNames[m.passenger];
+    const caption=(returning?'返回':'传送到达')+(passenger?' · '+name(passenger):'');
+    label(relocate,b,3,-1.85,passenger?img('hero',passenger):'',caption,ink);
+   }
    for(const c of scene.channels){
     const pin=points.find(q=>q.i===c.actor);
+    if(c.key===relocate&&Object.hasOwn(c,'remaining')){
+     const ink='#9af5eb';
+     if(pin){
+      const remaining=c.remaining!=null?(c.remaining/1000).toFixed(1)+'秒':'';
+      const percent=c.normal>0?Math.round(clamp(c.elapsed/c.normal,0,1)*100):null;
+      const label='重定位准备'+(remaining?' · '+remaining:'');
+      const a=percent==null?'':' aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"';
+      const content='<span role="progressbar" aria-label="'+esc(label)+'"'+a+'>'+art(relocate)+
+       '<b>'+esc(remaining)+'</b><i></i></span>';
+      const style='--mark-color:'+ink+';--channel-progress:'+(percent??35)+'%;';
+      pinAnnotation(pin,62,21,'battleWardTimer battleRelocatePrep',content,style,true,true)||
+       pinAnnotation(pin,45,20,'battleWardTimer battleRelocatePrep',content,style,false,true);
+     }
+     if(c.dest){
+      const a=px(c.dest);
+      if(inView(a,14)){
+       circle(...a,9,'#9af5eb23',ink,1.5,[3,2]);
+       label(relocate,a,9,-1.1,'','目的地',ink);
+      }
+     }
+     continue;
+    }
     if(c.key===deathWard&&c.remaining!=null){
      if(pin&&!c.interrupted)wardTimer(pin,c,'死亡守卫引导','#efbd86');
      continue;
