@@ -59,6 +59,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
  const known=(slot,t,team)=>slot>=0&&(d.teams[slot]===team||
    visible(d.frames[frameIndex(d.frames,t/1000)]?.[2]?.[slot]?.[7],team));
+ // Some Monkey King facts are observed by an entity/particle in the
+ // packet clock one tick before the combat log. Require the matching
+ // active source row; no exception for an opponent or future outcome.
+ const observedBeforeCast=(item,c,t,team)=>{
+  if(!c||c[0]-t>70||!b.heroMarks||d.heroNames[c[2]]!=='monkey_king'||team!=null&&d.teams[c[2]]!==team)return false;
+  if(item.key==='monkey_king_primal_spring'&&item.elapsed!=null&&item.outcome==null)
+   return b.channels.some(r=>r[2]===item.cast&&r.length>=11&&r[0]<=t&&t<r[1]&&t-r[0]===item.elapsed);
+  return item.key==='monkey_king_wukongs_command'&&item.from!=null&&
+   b.regions.some(r=>r[2]===item.cast&&(r[9]&10)===10&&r[0]<=t&&t<r[1]&&r[14]<=t);
+ };
  for(const t of [...times].sort((a,b)=>a-b)){
   const all=at(t/1000);
   for(const item of [...all.casts,...all.toggles,...all.channels,...all.areas,...all.moves,...all.connections]){
@@ -67,7 +77,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     continue;
    }
    const c=b.casts[item.cast];
-   assert.ok(c&&c[0]<=t,d.id+' early observer cue at '+t);
+   assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t)),d.id+' early observer cue at '+t);
    if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
   }
   for(const a of all.actions)assert.ok(a.at<=t&&t<a.at+760,d.id+' action time');
@@ -126,7 +136,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      continue;
     }
     const c=b.casts[item.cast];
-    assert.ok(c&&c[0]<=t,d.id+' early cue at '+t);
+    assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
     assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
     if(d.teams[c[2]]!==team)assert.ok(visible(c[4],team),d.id+' unknown cast mask');
     if(item.aim){
