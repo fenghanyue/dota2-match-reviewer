@@ -75,6 +75,9 @@ const many=new Set(['item_demonicon','invoker_forge_spirit','lycan_summon_wolves
  'visage_summon_familiars','venomancer_plague_ward']);
 const connections=new Set(['spirit_breaker_charge_of_darkness','wisp_tether','huskar_life_break']);
 const orbs=['invoker_quas','invoker_wex','invoker_exort'];
+const switches=new Set(['pudge_rot','morphling_morph_str','morphling_morph_agi','leshrac_pulse_nova',
+ 'largo_amphibian_rhapsody','winter_wyvern_arctic_burn','muerta_gunslinger','doom_bringer_scorched_earth',
+ 'item_armlet','item_berserkers_sabatons']);
 // Independent of the player's modifier queue: the third following orb
 // cast displaces this one. A repeated Invoke still consumes a log entry.
 function checkElements(d,run,scene){
@@ -102,6 +105,7 @@ function checkElements(d,run,scene){
  };
 }
 const signatures={
+ ...Object.fromEntries([...switches].map(k=>[k,'开关型施放、自身状态和持续图标的起止'])),
  ...Object.fromEntries(orbs.map(k=>[k,'每个元素的生效与替换，含终场保留'])),
  invoker_invoke:'按施放先后核对三个元素和祈唤结果',
  ...Object.fromEntries([...connections].map(k=>[k,'自身状态、每段目标和连线起止'])),
@@ -153,7 +157,7 @@ function auditMap(d,model,group,out,tested){
   }
   return memo.get(t);
  };
- const links=new Map(),status=new Map();
+ const links=new Map(),status=new Map(),starts=new Map();
  function add(m,k,x){
   if(!m.has(k))m.set(k,[]);
   m.get(k).push(x);
@@ -165,6 +169,7 @@ function auditMap(d,model,group,out,tested){
  }
  for(const list of run('statuses'))for(const s of list){
   if(Object.hasOwn(buffs,s.skill)&&buffs[s.skill]===s.kind)add(status,s.skill+'/'+s.target,s);
+  if(s.switchCast!=null)starts.set(s.switchCast,s);
  }
  for(const [i,c] of b.casts.entries()){
   const k=name(c),r=row(k);
@@ -247,6 +252,23 @@ function auditMap(d,model,group,out,tested){
   const {areas,channels,moves,flights,errors}=cells[i],z=areas[0];
   if(errors.length)return errors[0];
   if(!c[5]||!c[6])return '缺少行为实体';
+  if(switches.has(k)){
+   if(c[2]<0||c[10]&32)return '非主英雄';
+   const mode=c[10]&24;
+   if(mode!==8&&mode!==16)return '普通施放形态另查';
+   if(scene(c[0]).casts.find(x=>x.cast===i)?.toggle!==mode)return '开关方向';
+   if(mode===16){
+    if(scene(c[0]).toggles.some(x=>b.casts[x.cast][6]===c[6]))return '关闭后持续图标残留';
+    return;
+   }
+   const s=starts.get(i);
+   if(!s||s.skill!==k||s.target!==c[2]||Math.round(s.from*1000)!==c[0])return '自身开关状态';
+   const a=c[0]+(k.startsWith('item_')?1450:760),end=Math.round(s.end*1000);
+   const shown=t=>scene(t).toggles.some(x=>x.cast===i&&x.actor===c[2]&&x.key===k);
+   if(end<c[0]||shown(a-1)||shown(end))return '持续图标越界';
+   if(end>a&&index.alive(c[2],a)&&!shown(a))return '缺少持续图标';
+   return;
+  }
   if(orbs.includes(k)||k==='invoker_invoke')return checkOrbs?checkOrbs(i,c,k):'非主英雄';
   if(connections.has(k)){
    const parts=segments.get(i);

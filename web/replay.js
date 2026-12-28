@@ -138,6 +138,88 @@ function invokerTrack(){
  }
  return {record,state:{slot:j,history,byCast,opening}};
 }
+const toggleEffects=new Map([
+ ['pudge_rot','pudge_rot'],['leshrac_pulse_nova','leshrac_pulse_nova'],
+ ['morphling_morph_str','morphling_morph_str'],['morphling_morph_agi','morphling_morph_agi'],
+ ['largo_amphibian_rhapsody','largo_amphibian_rhapsody_self'],
+ ['winter_wyvern_arctic_burn','winter_wyvern_arctic_burn_flight'],
+ ['muerta_gunslinger','muerta_gunslinger'],['doom_bringer_scorched_earth','doom_bringer_scorched_earth_effect'],
+ ['item_armlet','item_armlet_unholy_strength'],['item_berserkers_sabatons','item_berserkers_sabatons_active']
+]);
+const entityHandle=n=>Number.isInteger(n)&&n>0&&n<16777215;
+// Only the toggle form has both a switch event and an indefinite self
+// modifier. A normal timed Arctic Burn uses the same modifier name.
+function toggleStarts(b){
+ const starts=new Map(),next=new Map();
+ if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!valid(data.duration)||
+    !Array.isArray(b.casts)||!Array.isArray(b.names))return starts;
+ for(let i=b.casts.length-1;i>=0;i--){
+  const c=b.casts[i],skill=b.names[c?.[1]];
+  if(!toggleEffects.has(skill)||!Number.isInteger(c[2])||!data.heroNames[c[2]]||c[10]&32||
+     !entityHandle(c[5])||!entityHandle(c[6])||!Number.isInteger(c[8])||!Number.isInteger(c[0]))continue;
+  const id=c[5]+':'+c[6],mode=c[10]&24;
+  if(mode===8){
+   const event=c[2]+':'+skill+':'+c[8]+':'+c[0];
+   starts.set(event,starts.has(event)?null:{cast:i,until:next.get(id)??data.duration+.001});
+  }
+  if(mode===8||mode===16)next.set(id,c[0]/1000);
+ }
+ return starts;
+}
+// Aura durations in the log are often just the short linger after leaving
+// range. Corroborate both endpoints against the selected hero's own entity.
+// A link alone never supplies visibility or creates a new status.
+function pairAuras(b,active){
+ if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!valid(data.duration)||!Array.isArray(b.links)||!Array.isArray(b.names))return;
+ const groups=new Map();
+ const family=(j,kind,skill,actor)=>j+':'+kind+':'+skill+':'+actor;
+ for(const list of statuses)for(const s of list){
+  if(!(s.flags&8)||!s.skill||!s.actor||s.from<0||s.stacks.length||refreshedAuras.has(s.kind))continue;
+  const id=family(s.target,s.kind,s.skill,heroIndex(s.actor));
+  if(!groups.has(id))groups.set(id,{logs:[],links:[]});
+  groups.get(id).logs.push(s);
+ }
+ for(const l of b.links){
+  if(!Array.isArray(l)||!entityHandle(l[4])||!entityHandle(l[6])||!entityHandle(l[7])||!entityHandle(l[11])||
+     !Number.isInteger(l[5])||l[5]<0||!Number.isInteger(l[0])||l[0]<0||!Number.isInteger(l[9])||
+     (l[9]!==-1&&l[9]<l[0]))continue;
+  groups.get(family(l[1],b.names[l[2]],b.names[l[8]],l[3]))?.links.push(l);
+ }
+ const from=s=>Math.round(s.from*1000);
+ for(const {logs,links} of groups.values()){
+  const rot=logs[0].kind==='modifier_pudge_rot'&&logs[0].skill==='pudge_rot';
+  // Meepo clones and Tempest Doubles share the same log name. For Rot
+  // keep only the aura on the primary entity, including simultaneous adds.
+  if(rot)for(const s of logs)s.end=s.from;
+  if(!links.length)continue;
+  links.sort((a,b)=>a[0]-b[0]);
+  logs.sort((a,b)=>a.from-b.from);
+  let left=0,right=0;
+  for(const [i,l] of links.entries()){
+   while(left<logs.length&&from(logs[left])<l[0]-70)left++;
+   right=Math.max(left,right);
+   while(right<logs.length&&from(logs[right])<=l[0]+70)right++;
+   if(right===left)continue;
+   // A clone can acquire Rot one packet before or after its owner.
+   // Wait for the last candidate so no future mask is read early.
+   const s=logs[right-1],ms=from(s),first=from(logs[left]);
+   if(links[i-1]?.[0]>=first-70||links[i+1]?.[0]<=ms+70)continue;
+   if(right-left>1&&(!rot||ms-first>70))continue;
+   const removed=valid(s.removed)&&l[9]>=0&&Math.abs(Math.round(s.removed*1000)-l[9])<=70;
+   if(rot){
+    // If several units were hit at once, only the common visibility is
+    // safe. The primary serial also disambiguates their different ends.
+    for(let z=left;z<right-1;z++)s.mask&=logs[z].mask;
+    s.end=Math.max(s.from,removed?s.removed:l[9]<0?data.duration+.001:l[9]/1000);
+    if(!removed)s.purged=false;
+   }else if(removed)s.end=s.removed;
+   else if(l[9]===-1&&!valid(s.removed)&&active.get(s.target+':'+key(s.actor)+':'+s.kind)===s)
+    s.end=data.duration+.001;
+   else continue;
+   s.auraSerial=l[5];
+  }
+ }
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -159,7 +241,7 @@ function packState(){
  const tracker=invokerTrack();
  invocations=tracker?.state;
  let active=new Map();
- const replicas=replicaEvents(data.battle);
+ const replicas=replicaEvents(data.battle),toggles=toggleStarts(data.battle);
  const earlyEnds=new Map(),ambiguousAuras=[];
  for(const e of events){
   if(replicas.has(e))continue;
@@ -197,10 +279,11 @@ function packState(){
     if(data.battle?.version===1&&(e[12]&1))instance.purged=true;
     // A trace paired within the packet tolerance supplies a more exact
     // end than the nominal float (e.g. 3.25 seconds, removed at +3.267).
-    const paired=data.battle?.version===1&&Math.abs(instance.end-e[1])<=.07;
+    const paired=data.battle?.version===1&&instance.switchCast==null&&Math.abs(instance.end-e[1])<=.07;
     instance.end=refreshedAuras.has(instance.kind)||paired?e[1]:Math.min(instance.end,e[1]);
     active.delete(matched);
-   }else if(data.battle?.version===1&&(e[12]&8)&&e[9]&&slots.has(key(e[3]))&&refreshedAuras.has(e[5])){
+   }else if(data.battle?.version===1&&e[9]&&slots.has(key(e[3]))&&
+      ((e[12]&8)&&refreshedAuras.has(e[5])||toggleEffects.has(e[9])&&heroIndex(e[3])===j)){
     earlyEnds.set(k,e);
    }
   }else if(e[2]==='modifier_add'){
@@ -222,9 +305,22 @@ function packState(){
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
    const early=earlyEnds.get(k);
+   if(toggleEffects.has(sk)&&sk===e[9]&&heroIndex(e[3])===j&&e[5]==='modifier_'+toggleEffects.get(sk)&&
+      (e[7]===null||e[7]===-1)&&!(b.flags&8)){
+    const id=j+':'+sk+':'+e[0]+':'+Math.round(e[1]*1000),start=toggles.get(id);
+    if(start){
+     b.switchCast=start.cast;
+     b.mask&=data.battle.casts[start.cast][4];
+     b.end=start.until;
+     toggles.delete(id);
+     // Pulse Nova can turn off in the same packet, with an unmatched
+     // remove arriving before the add. A real off/on consumed its remove.
+     if(early&&early[0]===e[0]&&early[1]===e[1]&&early[9]===sk)b.end=b.from;
+    }
+   }
    if(early){
     earlyEnds.delete(k);
-    if(early[0]===e[0]&&early[1]===e[1]&&early[7]===e[7]&&early[9]===e[9]&&early[12]===e[12])
+    if((b.flags&8)&&early[0]===e[0]&&early[1]===e[1]&&early[7]===e[7]&&early[9]===e[9]&&early[12]===e[12])
      ambiguousAuras.push([k,b]);
    }
    active.set(k,b);statuses[j].push(b);
@@ -257,6 +353,7 @@ function packState(){
    Math.abs(l[0]-ms)<=70&&(l[9]==null||l[9]<0||l[9]>ms));
   if(!live)s.end=s.from;
  }
+ pairAuras(data.battle,active);
  // Unknown lifetime plus absent removal is unsafe for a current-status indicator.
  for(const z of statuses)for(const v of z)if(!valid(v.end)&&!v.stackOnly)v.end=v.from;
  feed=events.filter(e=>e[1]>=0 && (e[2]==='death'||e[2]==='tower_death'||e[2]==='tower'||e[2]==='ability'||e[2]==='item') &&
@@ -376,7 +473,7 @@ const towerAuraGlyph='<svg class="tower-aura-glyph" width="22" height="22" viewB
 // Read only timers known at the displayed moment. Actual removal bounds whether
 // the icon is active, but must never predict a later dispel/death into this label.
 function statusRemaining(o,t,canRead){
- if(o.stackOnly||refreshedAuras.has(o.kind))return null;
+ if(o.stackOnly||(o.flags&8)||refreshedAuras.has(o.kind))return null;
  let deadline=o.expectedEnd;
  if(o.refreshWithStack)for(const [at,,mask,until] of o.stacks){
   if(at>t)break;
@@ -437,16 +534,18 @@ function statusIcons(j){
    ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
   const remaining=reveal?statusRemaining(o,seekTime,mask=>entitled||allowed(mask)):null;
   const unknownControlSource=!skill&&['modifier_stunned','modifier_bashed','modifier_rooted'].includes(o.kind);
-  const title=reveal?o.tag:BattleIndex.categories[BattleIndex.category(o.kind)];
+  const on=reveal&&o.switchCast!=null;
+  const title=on?'已开启':reveal?o.tag:BattleIndex.categories[BattleIndex.category(o.kind)];
   const desc=[actor,skill,title===skill?null:title,unknownControlSource?'技能来源未记录':null,
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
-  const info={title:title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
+  const info={title:on&&skill?skill+' · 已开启':title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
   if(o.orb&&reveal){
    const label=esc(orbLabel[o.orb]+'球 · '+prettyTime(o.from));
    return '<button class="statusIcon orb" data-status="'+esc(JSON.stringify(info))+'" aria-label="'+label+'" data-label="'+label+'">'+
     img(type,s)+'<small aria-hidden="true">'+orbLabel[o.orb]+'</small></button>';
   }
-  return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
+  const style=on?'toggleOn':o.benefit===false?'bad':o.benefit===true?'good':'neutral';
+  return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+style+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+(on?'<small aria-hidden="true">开</small>':'')+'</button>';
  });
  if(invoked)buttons.splice(a.filter(({o})=>stablePriority(o)<=1).length,0,invoked);
  return '<div class="effects" aria-label="当前增益和减益">'+buttons.join('')+innates+'</div>';

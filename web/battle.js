@@ -329,6 +329,7 @@ const BattleIndex=(()=>{
    if(!correspondence.has(k))correspondence.set(k,[]);
    correspondence.get(k).push(r);
   }
+  const switchEnds=new Map(),castDuration=k=>k.startsWith('item_')?1450:760;
   for(const list of statuses)for(const s of list){
    const from=millis(s.from);
    let owner=0;
@@ -341,7 +342,12 @@ const BattleIndex=(()=>{
     if(owners.size===1)owner=candidates[0][4];
    }
    if(enhanced&&validKey(s.kind)){
-    index.add('state',s,Math.max(0,from),millis(finite(s.end)?s.end:data.duration),owner);
+    const end=millis(finite(s.end)?s.end:data.duration);
+    index.add('state',s,Math.max(0,from),end,owner);
+    if(s.switchCast!=null){
+     switchEnds.set(s.switchCast,end);
+     index.add('toggle',s,from+castDuration(s.skill),end,s.switchCast);
+    }
     if(s.purged&&finite(s.removed))index.add('purge',s,millis(s.removed),millis(s.removed)+450);
    }
   }
@@ -408,7 +414,7 @@ const BattleIndex=(()=>{
     const id=treadPacket(c),prev=treadPackets.get(id);
     if(!prev||prev[0]<=at)treadPackets.set(id,c);
    }
-   index.add('cast',c,at,at+(castKey(c).startsWith('item_')?1450:760),i);
+   index.add('cast',c,at,at+castDuration(castKey(c)),i);
   }
   for(const a of b?.actions||[])index.add('action',a,a[0],a[0]+760);
   // An order that names the right unit type may still point to another
@@ -457,9 +463,9 @@ const BattleIndex=(()=>{
    }
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[]};
    const items=new Set(),controls=new Map();
-   let shownTreads;
+   let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
     if(kind==='global'){
@@ -476,6 +482,15 @@ const BattleIndex=(()=>{
     }
     if(kind==='ground'){
      if(visible(r[6],side)&&allowed(p,'global','aegis'))out.ground.push(r.slice(4,6));
+     continue;
+    }
+    if(kind==='toggle'){
+     const key=r.skill,actor=r.target,item=key.startsWith('item_');
+     if(!allowedKey(key)||!showCast(b.casts[extra],side,t)||!stateAllowed(r,side,t))continue;
+     const point=hero(actor,t,side);
+     if(!point)continue;
+     if(item)items.add(actor+':'+key);
+     out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
     if(kind==='state'||kind==='purge'){
@@ -592,15 +607,16 @@ const BattleIndex=(()=>{
       toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
      if(k==='invoker_invoke'&&invoked?.has(extra)&&(side==='all'||same(actor,side)))
       out.casts.at(-1).invoked=invoked.get(extra);
-     if(treads){
-      // Keep every log event for review. Draw one label per actual item,
+     if(t>=switchEnds.get(extra))out.casts.at(-1).superseded=true;
+     if(treads||((c[10]&24)&&c[5]>0&&c[6]>0)){
+      // Keep every log event for review. Draw one label per entity,
       // selecting only among switches visible at the requested instant.
-      if(!shownTreads)shownTreads=new Map();
-      const id=c[5]+':'+c[6],current=out.casts.at(-1),prev=shownTreads.get(id);
+      if(!shownSwitches)shownSwitches=new Map();
+      const id=c[5]+':'+c[6],current=out.casts.at(-1),prev=shownSwitches.get(id);
       if(prev&&(prev.at>from||prev.at===from&&prev.cast>extra))current.superseded=true;
       else{
        if(prev)prev.superseded=true;
-       shownTreads.set(id,current);
+       shownSwitches.set(id,current);
       }
      }
     }else if(kind==='connections'){
