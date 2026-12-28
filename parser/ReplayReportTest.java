@@ -112,6 +112,15 @@ public final class ReplayReportTest {
     assert !rules.staffAxis("monkey_king_strike",926.648);
     assert !rules.staffAxis("monkey_king_strike",Double.NaN);
     assert !new BattleRules("unknown").staffAxis("monkey_king_strike",1100);
+    String wisp="dark_willow_willowisp_base_attack";
+    assert rules.bedlamShot("dark_willow_bedlam",wisp,1500);
+    assert rules.bedlamShot("dark_willow_bedlam","dw_2021_willow_wisp_bedlam_projectile",1500);
+    assert !rules.bedlamShot("dark_willow_bedlam","dw_2021_willow_wisp_bedlam_projectile_impact",1500);
+    assert !rules.bedlamShot("dark_willow_bedlam",wisp,1400);
+    assert !rules.bedlamShot("dark_willow_bedlam","dark_willow_base_attack",1500);
+    assert !rules.bedlamShot("dark_willow_terrorize",wisp,1500);
+    assert !rules.bedlamShot(null,wisp,1500);
+    assert !new BattleRules("unknown").bedlamShot("dark_willow_bedlam",wisp,1500);
     assert BattleRules.curiosityBonus(53,null)==106;
     assert BattleRules.curiosityBonus(53,java.util.Set.of("special_bonus_unique_rubick_5"))==106;
     assert BattleRules.curiosityBonus(53,java.util.Set.of("special_bonus_unique_rubick_curiosity_factor"))==159;

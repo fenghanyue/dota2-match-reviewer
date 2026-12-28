@@ -643,6 +643,7 @@ public final class BattleExport {
     private final List<Modifier> pendingMods=new ArrayList<>();
     private final Set<Integer> endedMods=new HashSet<>(),deleted=new HashSet<>();
     private final Map<Integer,Point> removedThinkers=new HashMap<>();
+    private final Map<Integer,Point> removedWisps=new HashMap<>();
     private final Map<Integer,Area> active=new LinkedHashMap<>();
     private final Map<Integer,Area> particleAreas=new HashMap<>();
     private final Map<Integer,Area> cloneBuffs=new LinkedHashMap<>();
@@ -691,7 +692,7 @@ public final class BattleExport {
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         connecting.clear();movementMarkers.clear();
-        removedThinkers.clear();
+        removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
         active.clear();cloneBuffs.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
@@ -714,11 +715,16 @@ public final class BattleExport {
         if (SPHERE_CLASS.equals(name(e))) readySpheres.remove(e.getHandle());
         if (game.active) {
             deleted.add(e.getHandle());
-            // A Spark Wraith disappears in the packet launching its shot.
-            // Capture the actual final point, indexed by the whole handle.
-            if ("npc_dota_thinker".equals(game.unitName(e))) {
+            // A Spark Wraith or Bedlam wisp can be deleted in the packet
+            // launching its last shot. Keep each kind's final position by
+            // full handle until this packet's launches have been processed.
+            String unit=game.unitName(e);
+            if ("npc_dota_thinker".equals(unit)) {
                 Point point=position(e);
                 if (point!=null) removedThinkers.put(e.getHandle(),point);
+            } else if ("npc_dota_dark_willow_creature".equals(unit)) {
+                Point point=position(e);
+                if (point!=null) removedWisps.put(e.getHandle(),point);
             }
         }
         else {objectives.remove(e.getHandle());bears.remove(e.getHandle());}
@@ -1703,6 +1709,8 @@ public final class BattleExport {
         String k=spell(entity(l.ability));
         boolean spark=!l.attack && p==null && BattleRules.SPARK.equals(k) && rules.enabled(k);
         if (spark) p=removedThinkers.get(l.source);
+        if (!l.attack && source==null && p==null && rules.bedlamShot(k,l.resource,l.speed))
+            p=removedWisps.get(l.source);
         if (dest==null || p==null || position(dest)==null) {note("missingEndpoints");return;}
         int actor=slot(l.source),target=slot(l.target);
         Cast c=null;
@@ -2186,7 +2194,7 @@ public final class BattleExport {
         for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);}
         for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
         deleted.clear();
-        removedThinkers.clear();
+        removedThinkers.clear();removedWisps.clear();
     }
     void talent(int slot,String skill) {
         if (!skill.startsWith("special_bonus_")) return;

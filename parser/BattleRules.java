@@ -23,7 +23,8 @@ final class BattleRules {
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
         BOUNDLESS="monkey_king_boundless_strike", STAFF="monkey_king_strike",
         SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
-        SPARK="arc_warden_spark_wraith", OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
+        SPARK="arc_warden_spark_wraith", BEDLAM="dark_willow_bedlam",
+        OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
         FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
         CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether",
         SPHERE="item_sphere";
@@ -144,6 +145,11 @@ final class BattleRules {
     // particles cannot supply the endpoints of the completed strike.
     boolean staffAxis(String name, double length) {
         return STAFF.equals(name) && enabled(BOUNDLESS) && Math.abs(length-1100)<1;
+    }
+    boolean bedlamShot(String ability,String particle,int speed) {
+        return BEDLAM.equals(ability) && enabled(BEDLAM) && speed==1500
+            && ("dark_willow_willowisp_base_attack".equals(particle)
+                || "dw_2021_willow_wisp_bedlam_projectile".equals(particle));
     }
     // The anonymous launch carries a position. The companion particle
     // independently binds CP7 to its owner and CP4 to that same position.
