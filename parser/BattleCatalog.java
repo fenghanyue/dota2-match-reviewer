@@ -147,6 +147,7 @@ final class BattleCatalog {
             case "arc_warden_magnetic_field" -> 300;
             case "arc_warden_spark_wraith" -> 375;
             case "batrider_flamebreak" -> 400;
+            case BattleRules.TROLL_AXES -> 450;
             case "batrider_sticky_napalm" -> 375;
             case "bex_cosmic_horrors" -> 275;
             case "bloodseeker_blood_bath" -> 600;

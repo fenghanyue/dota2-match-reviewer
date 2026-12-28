@@ -774,7 +774,7 @@ public final class BattleExport {
         innates.reset();
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
-        connecting.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
+        connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         for (MonkeyMark[] marks:monkeyMarks) Arrays.fill(marks,null);
@@ -947,6 +947,16 @@ public final class BattleExport {
                     forced.put(m.serial,new Motion(c,j,hop||reverse?Math.max(now,c.time):c.time,
                         origin,mask(game.heroes[j]),requested));
                 }
+            }
+
+            if (m.caster==m.parent && c!=null && rules.enabled(BattleRules.TROLL_AXES)
+                    && c.source==m.parent && Math.abs(c.tick-tick)<=2 && BattleRules.TROLL_AXES.equals(c.key)
+                    && m.name.equals("modifier_"+BattleRules.TROLL_AXES) && !m.isAura
+                    && "troll_warlord".equals(game.heroNames[j])) {
+                Area axes=new Area(c,m.parent,m.serial,now,m.duration,position(entity(m.parent)),
+                    BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE);
+                axes.radius=radius(c);
+                if (axes.radius>0) trollAxes.put(m.serial,axes);
             }
             // The modifier's parent must be a selected hero. Do not count
             // illusions, wards, bears or the caster merely standing inside.
@@ -1881,6 +1891,64 @@ public final class BattleExport {
     // Charge and Tether identify both actors with modifiers. The status
     // called "charge_of_darkness_target" is on Spirit Breaker himself.
     // Only the vision modifier identifies the unit he actually pursues.
+    private final Map<Integer,Area> trollAxes=new LinkedHashMap<>();
+    private final Map<Integer,Connection> trollTrances=new LinkedHashMap<>();
+    private final Map<Integer,Modifier> trollVision=new LinkedHashMap<>();
+    private boolean endedUnit(int h) {
+        return deleted.contains(h) || integer(n(entity(h),"m_iHealth"),0)<=0;
+    }
+    private void updateTroll(int tick) throws IOException {
+        if (rules.enabled(BattleRules.TROLL_TRANCE)) {
+            for (int serial:endedMods) trollVision.remove(serial);
+            // Same ability, caster and full entity handle; never use
+            // display names, damage (including cleave) or proximity.
+            for (Modifier m:pendingMods) {
+                if (m.caster==m.parent && m.name.equals("modifier_"+BattleRules.TROLL_TRANCE)
+                        && !m.isAura && !endedMods.contains(m.serial)) {
+                    Cast c=byAbility.get(m.ability);
+                    if (c!=null && BattleRules.TROLL_TRANCE.equals(c.key) && c.source==m.caster
+                            && c.slot>=0 && "troll_warlord".equals(game.heroNames[c.slot])
+                            && Math.abs(c.tick-tick)<=2) {
+                        Connection old=trollTrances.put(m.ability,new Connection(c,m.serial));
+                        if (old!=null) old.close(now,false);
+                        trollVision.values().removeIf(v->v.ability==m.ability);
+                    }
+                }
+            }
+            if (!trollTrances.isEmpty()) {
+                for (Modifier m:pendingMods) {
+                    Connection c=trollTrances.get(m.ability);
+                    if (c!=null && m.caster==c.cast.source && m.caster!=m.parent && !m.isAura
+                            && !endedMods.contains(m.serial) && m.name.equals("modifier_"+BattleRules.TROLL_TRANCE+"_vision"))
+                        trollVision.put(m.serial,m);
+                }
+                for (var it=trollTrances.values().iterator();it.hasNext();) {
+                    Connection c=it.next();
+                    if (endedMods.contains(c.serial) || endedUnit(c.cast.source)) {
+                        c.close(now,false);it.remove();continue;
+                    }
+                    Modifier target=null;
+                    boolean ambiguous=false;
+                    for (Modifier v:trollVision.values()) {
+                        if (v.ability!=c.cast.ability || v.caster!=c.cast.source || endedUnit(v.parent)) continue;
+                        if (target!=null && target.parent!=v.parent) {ambiguous=true;break;}
+                        target=v;
+                    }
+                    // Repeated vision refreshes with new serials on the
+                    // same exact unit do not start a new leg or timer.
+                    if (ambiguous || target==null) {
+                        if (c.target!=0) c.close(now,false);
+                    } else if (c.target!=target.parent) c.attach(tick,target.parent,target.serial);
+                }
+            }
+            if (trollTrances.isEmpty()) trollVision.clear();
+        }
+        for (var it=trollAxes.values().iterator();it.hasNext();) {
+            Area z=it.next();
+            if (endedMods.contains(z.serial) || endedUnit(z.parent)) {z.finish(now);it.remove();}
+            else z.sample();
+        }
+    }
     private final Map<Integer,Connection> connecting=new LinkedHashMap<>();
     private record DrainLeg(Cast cast,int target,int targetSlot,int casterSerial,int recipient,int started,int tick) {}
     private final Map<Integer,DrainLeg> draining=new LinkedHashMap<>();
@@ -2453,6 +2521,7 @@ public final class BattleExport {
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        updateTroll(tick);
         for (int id:newUnits) unitStart(id,tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
@@ -2706,6 +2775,8 @@ public final class BattleExport {
         }
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!passives.isEmpty()) out.put("innates",passives);
+        for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+        for (Connection s:trollTrances.values()) s.close(now+1,true);
         for (Connection s:connecting.values()) s.close(now+1,true);
         for (DrainLeg leg:draining.values()) closeDrain(leg,now+1,true);
         if (!connections.isEmpty()) out.put("connections",connections);

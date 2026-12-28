@@ -54,6 +54,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
+  for(const row of b.links)if(b.names[row[2]]?.startsWith('modifier_troll_warlord_')){
+   boundary(row[0]);boundary(row[9]);
+  }
  }
  let globals=0,pins=0,marks=0,cues=0,hidden=0,redacted=0;
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
@@ -111,6 +114,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       d.id+' hidden status source at '+t+' '+m.key);
     }
    }
+   for(const [id,m] of s.trollStates||[]){
+    assert.ok(known(m.target,t,team)&&index.alive(m.target,t),d.id+' hidden/dead Troll state');
+    const active=all.trollStates.get(id);
+    assert.ok(active,d.id+' Troll state without observer evidence');
+    if(!m.reveal){assert.equal(m.key,null);assert.equal(m.remaining,0);continue}
+    assert.ok(b.links.some(r=>r[0]===m.from&&r[1]===m.target&&b.names[r[8]]===m.key&&
+      (r[9]<0||t<r[9])&&known(r[3],m.from,team)&&known(r[3],t,team)),d.id+' hidden Troll skill source');
+   }
    for(const h of s.hits){
     assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&
       known(h.target,h.at,team)&&known(h.target,t,team),d.id+' hidden hit at '+t);
@@ -125,6 +136,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const m of s.moves)assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
    for(const m of s.connections){
+    if(m.key==='troll_warlord_battle_trance')assert.ok(m.target>=0,d.id+' unseen nonhero target');
     assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
     assert.ok(all.connections.some(v=>v.cast===m.cast&&v.handle===m.handle&&v.from===m.from),

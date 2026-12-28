@@ -32,7 +32,7 @@ const BattleView=(()=>{
   k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
- const reverse='faceless_void_time_walk_reverse';
+ const reverse='faceless_void_time_walk_reverse',trollTrance='troll_warlord_battle_trance',trollAxes='troll_warlord_whirling_axes_melee';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
@@ -216,6 +216,26 @@ const BattleView=(()=>{
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
    }
+   const trollMarks=[...(scene.trollStates?.values()??[])].sort((a,b)=>Number(b.key===trollTrance)-Number(a.key===trollTrance));
+   for(const m of trollMarks){
+    const pin=points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    const tint=m.key===trollTrance?'#ffab60':'#ffd593',clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    const glyph=m.reveal?art(m.key):'⌁';
+    const drawn=pinAnnotation(pin,clock?42:18,18,'battleHeroMark battleStatusTimer',
+     '<span aria-label="'+m.label+(clock?' '+clock+'秒':'')+'">'+glyph+(clock?'<b>'+clock+'</b>':'')+'</span>',
+     '--mark-color:'+tint+';');
+    if(!drawn&&m.key===trollTrance){
+     pinAnnotation(pin,18,18,'battleHeroMark battleStatusTimer',
+      '<span aria-label="'+m.label+(clock?' '+clock+'秒':'')+'">'+glyph+'</span>','--mark-color:'+tint+';');
+    }
+    // Keep the remaining-duration ring even when a crowded fight
+    // leaves no room for the textual timer beside a portrait.
+    if(m.normal>0&&m.remaining>0){
+     ctx.beginPath();ctx.arc(pin.u,pin.v,size/2+4,-tau/4,tau*(m.remaining/m.normal-.25));
+     ctx.strokeStyle=tint;ctx.lineWidth=1.8;ctx.stroke();
+    }
+   }
    for(const [actor,marks] of scene.heroMarks??[]){
     const pin=points.find(q=>q.i===actor);
     if(!pin)continue;
@@ -323,6 +343,10 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k===trollAxes){
+     circle(x,y,r,'#ffd59318','#ffd593',1.5);
+     continue;
+    }
     if(z.axis){
      const end=px(z.axis);
      if(k===finger){
@@ -496,10 +520,17 @@ const BattleView=(()=>{
       else arrow(end,start,tint,1.6);
      }else if(rope)path([start,end],tint,1.7);
      else arrow(start,end,tint,1.5,true);
+    }else if(c.key===trollTrance&&length>0.1){
+     // At melee range the portrait circles can occlude the whole
+     // shaft. Draw the same observed bearing on the outside of both pins.
+     const anchor=[b[0]+dx*r/length,b[1]+dy*r/length];
+     const tip=[anchor[0]+dx*8/length,anchor[1]+dy*8/length];
+     arrow(anchor,tip,'#101a21',3);
+     arrow(anchor,tip,tint,1.65);
     }
     circle(...b,r,null,tint,1.6);
     guides.push({a,b,r});
-    if(siphon||!scene.casts.some(z=>z.cast===c.cast)){
+    if(c.key!==trollTrance&&(siphon||!scene.casts.some(z=>z.cast===c.cast))){
      const n=siphon?drainCounts.get(c.cast):1;
      const text=siphon?(c.ally?'法力吸取 · 传蓝':n>1?title(c.key)+' ×'+n:title(c.key)):title(c.key);
      label(c.key,a,6,-1.1,art(c.key),zoom>=2?text:'',tint,c.cast);
@@ -576,6 +607,7 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
     if(k===drain&&scene.connections.some(z=>z.cast===c.cast))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);

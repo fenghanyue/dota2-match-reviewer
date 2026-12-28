@@ -7,6 +7,8 @@ import java.util.*;
  * provides a desktop differential test without changing the input DEM. */
 final class BattleRules {
     static final Set<String> BLINK=Set.of("item_blink","item_overwhelming_blink","item_swift_blink","item_arcane_blink");
+    static final String TROLL_AXES="troll_warlord_whirling_axes_melee", TROLL_TRANCE="troll_warlord_battle_trance",
+        TROLL_ENSNARE="modifier_troll_warlord_berserkers_rage_ensnare";
     static final String WALK_REVERSE="faceless_void_time_walk_reverse";
     static final Set<String> PUSH=Set.of("item_force_staff","item_hurricane_pike","item_force_boots",
         "item_psychic_headband","item_tpscroll","furion_teleportation","antimage_blink","queenofpain_blink",
@@ -383,6 +385,7 @@ final class BattleRules {
             case "item_mask_of_madness" -> modifier.equals("modifier_item_mask_of_madness_berserk");
             case "item_blade_mail" -> modifier.equals("modifier_item_blade_mail_reflect");
             case "item_satanic" -> modifier.equals("modifier_item_satanic_unholy");
+            case TROLL_TRANCE -> modifier.equals("modifier_"+TROLL_TRANCE);
             default -> false;
         };
     }
@@ -406,7 +409,7 @@ final class BattleRules {
     }
     static boolean control(String mod) {
         return mod.equals("modifier_faceless_void_chronosphere_freeze") ||
-            mod.equals("modifier_enigma_black_hole_pull");
+            mod.equals("modifier_enigma_black_hole_pull") || mod.equals(TROLL_ENSNARE);
     }
     static int delay(String k) {
         return switch (k) {
