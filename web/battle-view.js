@@ -6,6 +6,7 @@ const BattleView=(()=>{
  const {layers,unitLayers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
  const spring='monkey_king_primal_spring',springEarly='monkey_king_primal_spring_early',
@@ -19,7 +20,7 @@ const BattleView=(()=>{
   item_force_staff:'推推',item_cyclone:'吹风',item_wind_waker:'大吹风',item_sheepstick:'羊刀',item_tpscroll:'回城',
   item_hurricane_pike:'长戟',item_power_treads:'假腿',item_meteor_hammer:'陨星锤',item_diffusal_blade:'净魂之刃',sniper_shrapnel:'榴霰弹',zuus_cloud:'雷云',
   zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴',
-  [spring]:'乾坤之跃',[springEarly]:'马上跃出'};
+  [callDown]:'召唤飞弹',[flak]:'高射火炮',[gyroHoming]:'追踪导弹',[spring]:'乾坤之跃',[springEarly]:'马上跃出'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
  // Reserve the final characters of the ten-character map label for 开/关.
  const switchNames={item_armlet:'臂章',item_berserkers_sabatons:'护足',
@@ -29,7 +30,7 @@ const BattleView=(()=>{
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
- const color=k=>k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+ const color=k=>k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
@@ -403,6 +404,21 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k===callDown&&r>0){
+     if(!inView([x,y],r+4))continue;
+     ctx.save();
+     if(z.warning){
+      circle(x,y,r,'#ffab5315','#ffbf77',1.35,[5,4]);
+      if(r>14)circle(x,y,2,'#ffcf85');
+     }else{
+      const phase=clamp(z.phase/.48,0,1);
+      ctx.globalAlpha=1-phase*.94;
+      circle(x,y,r,'#ff95484e','#ffd294',2);
+      circle(x,y,r*(.40+.60*phase),null,'#ffe9bf',1.3);
+     }
+     ctx.restore();
+     continue;
+    }
     if(k==='medusa_gorgon_grasp'&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
@@ -699,7 +715,7 @@ const BattleView=(()=>{
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
     const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k===callDown||k===flak||k===gyroHoming||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const c of scene.toggles){
@@ -713,6 +729,21 @@ const BattleView=(()=>{
     const block=k==='item_sphere'&&action.type===2;
     const note=block?'抵挡':['自动关','自动开','触发','飞镖触发'][action.type];
     label(k,a,block?2:7,block?1.95:-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
+   }
+   for(const m of scene.missiles??[]){
+    const a=px(m.point),ink=color(m.key);
+    if(m.dest){
+     const b=px(m.dest);
+     if(Math.hypot(a[0]-b[0],a[1]-b[1])>=8)path([a,b],ink+'b8',1.5,[5,4]);
+    }
+    if(!inView(a,22))continue;
+    if(m.moving&&m.tail){
+     const past=px(m.tail);
+     if(Math.hypot(a[0]-past[0],a[1]-past[1])>1)path([past,a],ink+'80',2.7);
+    }
+    circle(...a,6.5,'#0e242b',ink,1.7,m.moving?[]:[3,2]);
+    circle(...a,2.7,m.moving?'#e6faff':'#78c6dd');
+    if(!scene.casts.some(c=>c.cast===m.cast))label(m.key,a,2,-1.1,art(m.key),m.moving?'追踪中':'蓄势中',ink,m.cast);
    }
    const trails=[];
    for(const f of scene.flights){
@@ -784,6 +815,10 @@ const BattleView=(()=>{
      circle(x,y,r,null,'#d996ff',2.2);
      ctx.shadowBlur=0;
      circle(x,y,r*.66,null,'#9e5acc',1.2);
+    }else if(hit.key===callDown){
+     // A target flash is keyed to an observed damage event, not to the
+     // blast timer. The ground ring has its own, independent lifetime.
+     circle(x,y,8+hit.phase*13,null,'#ffcf85',2);
     }else if(hit.key===wrath||hit.key==='zuus_lightning_bolt'){
      const s=(hit.target%2?-1:1),l=hit.key===wrath?1:.7;
      const bolt=[[0,0],[-7,-20],[3,-29],[-10,-40],[-5,-51],[-13,-57],[-7,-74]].map(([a,b])=>[x+s*a*l,y+b*l]);

@@ -2,6 +2,7 @@ package io.github.fenghanyue.dotareplay;
 
 import static io.github.fenghanyue.dotareplay.ReplayExport.*;
 import java.io.IOException;
+import java.nio.ByteOrder;
 import java.util.*;
 import skadistats.clarity.event.Insert;
 import skadistats.clarity.model.*;
@@ -755,6 +756,7 @@ public final class BattleExport {
             tpEnds.put(entry.getAbility(),new Teleport(world(v.getX(),v.getY()),millis(entry.getDuration()),entry.getSerialNum()));
         }
         if (old!=null) {
+            if (CALL_DOWN_THINKER.equals(old.name) && rules.enabled(CALL_DOWN)) callDownEnds.add(old);
             endedMods.add(old.serial);
             Motion motion=forced.get(old.serial);
             if (motion!=null && BattleRules.WALK_REVERSE.equals(motion.cast.key)) {
@@ -775,6 +777,7 @@ public final class BattleExport {
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();
+        callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
         deathWardCues.clear();wardForms.clear();
         connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
@@ -930,7 +933,9 @@ public final class BattleExport {
         // This Source 2 event is emitted on the affected unit for the
         // actual extra pulse. Neither the half-second DoT nor a zero-damage
         // scheduled pulse emits it. Scope the observed hash to supported builds.
-        if (!game.active || m.getSoundeventHash()!=MALEDICT_BURST_SOUND || !rules.enabled(BattleRules.MALEDICT)) return;
+        if (!game.active) return;
+        if (m.getSoundeventHash()==CALL_DOWN_IMPACT_SOUND) {callDownSound(ctx,m);return;}
+        if (m.getSoundeventHash()!=MALEDICT_BURST_SOUND || !rules.enabled(BattleRules.MALEDICT)) return;
         int target=handle(index(m.getSourceEntityIndex()));
         if (slot(target)>=0) maledictSounds.put(target,ctx.getTick());
     }
@@ -1076,6 +1081,7 @@ public final class BattleExport {
         String unit=game.unitName(parent);
         Cast c=byAbility.get(m.ability);
         if (c==null || c.source!=m.caster || now-c.time>4500) return;
+        if (CALL_DOWN.equals(c.key)) return;
         // The point thinker is created during the charge. The eventual
         // landing particle is the effect and may be absent on interruption.
         if (monkeySpring(c) && m.name.equals("modifier_monkey_king_spring_thinker")) return;
@@ -1666,7 +1672,81 @@ public final class BattleExport {
             .contains("special_bonus_unique_invoker_chaos_meteor_size")?25:0;
         return 275+talent+areaBonus(source);
     }
+    private static final String CALL_DOWN="gyrocopter_call_down", CALL_DOWN_MARKER="gyro_calldown_marker",
+        CALL_DOWN_THINKER="modifier_gyrocopter_call_down_thinker";
+    private static final int CALL_DOWN_IMPACT_SOUND=(int)4144497953L;
+    private record CallDownMarker(int source,int time,Point center,int radius) {}
+    private record CallDownSound(int tick,int index,Point center) {}
+    private final List<CallDownMarker> callDownMarkers=new ArrayList<>();
+    private final List<Modifier> callDownEnds=new ArrayList<>();
+    private final List<CallDownSound> callDownSounds=new ArrayList<>();
+
+    private void callDownSound(Context ctx,
+            skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent m) {
+        if (!rules.enabled(CALL_DOWN) || !m.hasSourceEntityIndex()) return;
+        // SOS packed parameter vector: tag 0x5a7cce4d, vector type 10,
+        // uint16 little-endian payload size 12, then three float32 coordinates.
+        // Only decode this exact shape for the observed missile impact sound.
+        var params=m.getPackedParams().asReadOnlyByteBuffer().order(ByteOrder.LITTLE_ENDIAN);
+        if (params.remaining()!=19 || params.getInt()!=0x5a7cce4d ||
+                params.get()!=10 || params.getShort()!=12) return;
+        Point center=world(params.getFloat(),params.getFloat());
+        if (center!=null) callDownSounds.add(new CallDownSound(ctx.getTick(),m.getSourceEntityIndex(),center));
+    }
+    private void callDownMarker(Particle p) {
+        if (!rules.enabled(CALL_DOWN) || !good(p.caster) || p.origin==null ||
+                !Float.isFinite(p.rx) || p.rx<300 || p.rx>1200 || p.rx!=-p.ry || p.rx!=-p.rz ||
+                Math.round(p.rx)!=p.rx) return;
+        callDownMarkers.add(new CallDownMarker(p.caster,now,p.origin,(int)p.rx));
+        p.used=true;
+    }
+    private void resolveCallDown(int tick) throws IOException {
+        if (callDownMarkers.isEmpty() && callDownEnds.isEmpty() && callDownSounds.isEmpty()) return;
+        for (CallDownSound sound:callDownSounds) {
+            if (sound.tick!=tick) continue;
+            Modifier thinker=null;
+            for (Modifier end:callDownEnds) {
+                if ((end.parent&0x3fff)!=sound.index) continue;
+                if (thinker!=null) {thinker=null;break;}
+                thinker=end;
+            }
+            if (thinker==null) continue;
+            CallDownMarker chosen=null;
+            for (CallDownMarker marker:callDownMarkers) {
+                // A match must share the source, space and warning-to-impact
+                // delay. The delay bounds reject stale markers, never supply
+                // the impact itself.
+                if (marker.source!=thinker.caster || Math.abs(now-marker.time-2000)>150 ||
+                        !marker.center.near(sound.center)) continue;
+                if (chosen!=null) {chosen=null;break;}
+                chosen=marker;
+            }
+            if (chosen==null) {note("callDownNoMarker");continue;}
+            Cast cast=null;
+            for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+                Cast c=it.next();
+                if (now-c.time>4500) break;
+                if (!CALL_DOWN.equals(c.key) || c.source!=chosen.source ||
+                        good(c.ability) && c.ability!=thinker.ability) continue;
+                int dt=chosen.time-c.time, ordinal=Math.round(dt/1000f);
+                if (ordinal<0 || ordinal>2 || Math.abs(dt-ordinal*1000)>150) continue;
+                if (cast!=null) {cast=null;break;}
+                cast=c;
+            }
+            callDownMarkers.remove(chosen);
+            if (cast==null) {note("callDownNoCast");continue;}
+            int start=Math.max(cast.time,chosen.time), impact=now;
+            int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.WARNING;
+            add(regions,start,impact+480,cast.id,thinker.parent,chosen.center.x,chosen.center.y,chosen.radius,0,0,
+                proof,impact,List.of(),List.of(),BattleRules.RING,start,thinker.serial,0,0,
+                start,Math.round(chosen.center.distance(sound.center)*1000),chosen.radius,chosen.radius,
+                chosen.time,impact,cast.clickError(chosen.center));
+        }
+        callDownMarkers.removeIf(m->now-m.time>2200);
+        callDownEnds.clear();callDownSounds.clear();
+    }
     private void particleStart(int id,Particle p) throws IOException {
+        if (CALL_DOWN_MARKER.equals(p.name)) {callDownMarker(p);return;}
         if (GORGON_TELL.equals(p.name)) {graspRing(id,p);return;}
         if (GORGON.equals(p.name)) return;
         if (p.name.equals("invoker_chaos_meteor_fly") && invokerMeteor(p.caster)) {
@@ -3152,6 +3232,7 @@ public final class BattleExport {
                 if (now-p.curve.from>15000) {note("trailNoEnd");it.remove();}
             } else if (p.used || ++p.age>3) it.remove();
         }
+        resolveCallDown(tick);
         // The last wave can be launched in the packet closing its thinker.
         // Keep its full identity through dispatch of all projectile starts.
         updateFlights();

@@ -22,6 +22,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   }
  };
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
+ const missiles=new Map();
+ for(const r of b.regions)if((r[9]&17)===17&&b.names[b.casts[r[2]]?.[1]]==='gyrocopter_homing_missile')
+  (missiles.get(r[3])??missiles.set(r[3],[]).get(r[3])).push(r);
  const eligible=ms=>Number.isSafeInteger(ms)&&ms>=0&&ms<=Math.round(d.duration*1000)+1;
  const boundary=ms=>{
   if(!eligible(ms))return;
@@ -52,6 +55,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   }
   for(const list of [b.channels,b.flights,b.moves,b.connections||[]])for(const r of list){boundary(r[0]);boundary(r[1])}
   for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
+  for(const rows of missiles.values())for(const r of rows)boundary(r[22]);
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
   for(const r of b.deathWards||[]){
@@ -149,6 +153,22 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(!m.reveal){assert.equal(m.key,null);assert.equal(m.remaining,0);continue}
     assert.ok(b.links.some(r=>r[0]===m.from&&r[1]===m.target&&b.names[r[8]]===m.key&&
       (r[9]<0||t<r[9])&&known(r[3],m.from,team)&&known(r[3],t,team)),d.id+' hidden Troll skill source');
+   }
+   for(const m of s.missiles??[]){
+    const r=missiles.get(m.handle)?.find(r=>t>=Math.max(r[0],r[14],r[22]??0)&&t<r[1]);
+    assert.ok(r,d.id+' missile without an active observed handle');
+    let x=r[4],y=r[5],mask=r[8];
+    for(let i=0;i<r[11].length&&r[11][i]<=t;i+=4)[x,y,mask]=r[11].slice(i+1,i+4);
+    const cast=b.casts[r[2]],own=d.teams[cast[2]]===team;
+    assert.ok(own||visible(mask,team),d.id+' hidden missile unit');
+    assert.deepEqual(Array.from(m.point),[x,y],d.id+' missile is not at current observed position');
+    if(!own)assert.equal(m.tail,null,d.id+' unseen enemy flight tail');
+    if(m.cast!==null)assert.ok(m.cast===r[2]&&(own||visible(cast[4],team)&&
+     known(cast[2],cast[0],team)&&known(cast[2],t,team)),d.id+' inferred enemy missile caster');
+    if(m.dest){
+     assert.ok(m.cast===r[2]&&known(cast[3],t,team)&&(own||known(cast[3],cast[0],team)),d.id+' hidden missile endpoint');
+     assert.deepEqual(Array.from(m.dest),Array.from(index.hero(cast[3],t,side)),d.id+' wrong missile target');
+    }
    }
    const wardTrack=r=>{
     let i=-4;

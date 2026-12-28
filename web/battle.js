@@ -9,12 +9,17 @@ const BattleIndex=(()=>{
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
  const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
   trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
  const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze,stone=gazeSelf+'_stone',coldBlood='medusa_cold_blooded';
  const controlIcons=Object.freeze({modifier_faceless_void_timelock_freeze:'faceless_void_time_lock'});
  const maledict='witch_doctor_maledict',maledictMod='modifier_maledict';
+ const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon';
+ const gyroMapHidden=new Set(['gyrocopter_rocket_barrage','gyrocopter_side_gunner_spawn_ability','gyrocopter_afterburner']);
+ const gyroPulseOnly=new Set([flak]);
+ const gyroHiddenState=k=>typeof k==='string'&&/^modifier_gyrocopter_(?:rocket_barrage|flak_cannon|call_down|side_gunner|afterburner)(?:_|$)/.test(k);
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -28,7 +33,7 @@ const BattleIndex=(()=>{
   'wind_waker black_king_bar sheepstick mask_of_madness sphere blade_mail satanic lotus_orb manta tpscroll '+
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
- const importantSkills=new Set((splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([callDown,flak,missile].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -325,7 +330,7 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
@@ -361,11 +366,11 @@ const BattleIndex=(()=>{
   }
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
-   skills.set(i,new Set(BattleCatalog.heroes[k]||[]));
+   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk))));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
    if(k==='faceless_void')skills.get(i).add(reverse);
   }
-  for(const [k,v] of Object.entries(Replay.effect))effects.set(k,v);
+  for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k))effects.set(k,v);
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
    const k=r[1]+':'+cfg(r[2]);
@@ -406,7 +411,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(!validKey(k))continue;
+    if(!validKey(k)||gyroMapHidden.has(k))continue;
     if(k.startsWith('item_'))items.add(k);
     else{
      // A clone can share the selected hero's name but never its handle.
@@ -417,7 +422,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||s.end<=s.from)continue;
+    if(!validKey(s.kind)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -535,6 +540,21 @@ const BattleIndex=(()=>{
    records.sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
    for(let i=1;i<records.length;i++)untilNextWalk.set(records[i-1],records[i][0]);
   }
+  const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
+  for(const r of b?.regions||[]){
+   const c=b.casts[r[2]];
+   if(castKey(c)!==missile||(r[9]&17)!==17||(r.length>25&&cfg(r[25])!==missileUnit)||
+       !Number.isInteger(r[3])||r[3]<=0||r[3]>=16777215||!worldPoint(r.slice(4,6)))continue;
+   const track=r[11],initial=r.slice(4,6);
+   let moving=Infinity;
+   for(let i=0;i<track.length;i+=4){
+    if(track[i]<r[0]||track[i]>=r[1]||!worldPoint(track.slice(i+1,i+3)))continue;
+    if(Math.hypot(track[i+1]-initial[0],track[i+2]-initial[1])>=2){moving=track[i];break}
+   }
+   const from=Math.max(r[0],r[14],r[22]??0),end=r[1];
+   if(!(end>from))continue;
+   index.add('missileUnit',r,from,end,moving);
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
@@ -576,11 +596,32 @@ const BattleIndex=(()=>{
    return trails;
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),deathWards:[],wardForms:new Map(),swaps:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),swaps:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='missileUnit'){
+     const c=b.casts[r[2]],actor=c[2];
+     if(!p.layers.flights||!allowedKey(missile,actor))continue;
+     const track=r[11],lastPoint=last(track,t,4),mask=lastPoint>=0?track[lastPoint+3]:r[8];
+     if(!own(actor,side)&&!visible(mask,side))continue;
+     const point=lastPoint>=0?track.slice(lastPoint+1,lastPoint+3):r.slice(4,6);
+     if(!worldPoint(point))continue;
+     // Only use the roster slot backed by the selected full entity handle.
+     // An unresolved illusion or creep is not its owner's current portrait.
+     const reveal=showCast(c,side,t),target=c[3];
+     const life=b.life[target],latest=life?last(life,t):null;
+     // A respawn must not reconnect the old missile to the new life.
+     const originalLife=latest==null||latest<0||life[latest]<=c[0];
+     const dest=originalLife&&c[7]>0&&c[7]<16777215&&(c[16]&1)&&reveal&&
+       (own(actor,side)||known(target,c[0],side))?hero(target,t,side):null;
+     const past=last(track,t-100,4),tail=past>=0?track.slice(past+1,past+3):r.slice(4,6);
+     out.missiles.push({key:missile,cast:reveal?r[2]:null,handle:r[3],point,
+      moving:t>=extra,tail:worldPoint(tail)&&own(actor,side)?tail:null,
+      dest:dest&&worldPoint(dest)?dest:null});
+     continue;
+    }
     if(kind==='trollState'){
      const target=r[1],actor=r[3],mod=cfg(r[2]),k=cfg(r[8]);
      if(!p.layers.states||!allowedKey(k,actor)||!hero(target,t,side)||
@@ -657,7 +698,7 @@ const BattleIndex=(()=>{
     if(kind==='action'){
      // Keep autocast and passive triggers private, even if the hero is visible.
      const key=cfg(r[1]),actor=r[2];
-     if(!allowedKey(key)||side!=='all'&&!same(actor,side))continue;
+     if(gyroPulseOnly.has(key)||!allowedKey(key)||side!=='all'&&!same(actor,side))continue;
      const point=hero(actor,t,side);
      if(point)out.actions.push({key,actor,point,at:from,type:r[5]});
      continue;
@@ -668,7 +709,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='toggle'){
      const key=r.skill,actor=r.target,item=key.startsWith('item_');
-     if(key===splitShot||key===restoration||!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
+     if(key===splitShot||key===restoration||gyroPulseOnly.has(key)||!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
      const point=hero(actor,t,side);
      if(!point)continue;
      if(item)items.add(actor+':'+key);
@@ -676,7 +717,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(r.kind===splitShotState||r.kind===restorationOn||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -747,7 +788,7 @@ const BattleIndex=(()=>{
     if(kind==='hits'){
      const k=cfg(r[1]),burst=k===maledict&&!!(r[12]&2048);
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
-     if(burst&&!p.layers.areas)continue;
+     if(gyroPulseOnly.has(k)||((burst||k===callDown)&&!p.layers.areas))continue;
      if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
      out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:{})});
@@ -756,7 +797,7 @@ const BattleIndex=(()=>{
     if(kind==='flights'){
      const k=cfg(r[2]),attack=r[5]===0;
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
-     if(!p.layers.flights||!(attack?p.layers.attacks:allowedKey(k)))continue;
+     if(gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(k)))continue;
      // Generic observer trajectories have no team field. The two
      // Invoker exceptions show an own spell's native flight only, not
      // enemy targets or hidden hit records.
@@ -794,6 +835,7 @@ const BattleIndex=(()=>{
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
+    if(k===missile&&kind==='regions')continue;
     if(exactWard&&Replay.key(data.heroNames[c?.[2]])==='witch_doctor'&&
        (kind==='regions'&&k===deathWard||kind==='cast'&&wardChannels.has(extra)||
         kind==='cast'&&k===switcheroo&&b.deathWards.some(w=>w[2]===1&&w[3]===c[2]&&Math.abs(w[0]-c[0])<=70)||
@@ -809,6 +851,7 @@ const BattleIndex=(()=>{
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
     }else if(!allowedKey(k,c[2]))continue;
     const actor=c[2],target=c[3];
+    if(gyroPulseOnly.has(k)&&kind!=='cast')continue;
     if(kind==='impact'){
      if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
      const mark={key:k,actor,cast:r[2],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
@@ -839,7 +882,7 @@ const BattleIndex=(()=>{
       axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
-      phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp?r[10]:from))/1000,normal:r[7],from});
+      phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
@@ -849,7 +892,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==callDown&&k!==missile&&k!==flak&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0){
