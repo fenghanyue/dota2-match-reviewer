@@ -405,6 +405,57 @@ function exactMaledictStates(b,deaths){
    benefit:false,tag:'巫蛊咒术',mask:Number.isInteger(rawMask)?rawMask:0,expectedEnd,flags:0,stacks:[]});
  }
 }
+// Preserve independent exact intervals for the native silence and own
+// Darkness buff. The 7.42 parser exports selected hero handles only, not
+// ambiguous combat-log names, and does not backdate removal or grant vision.
+function exactNightStalkerStates(b,deaths){
+ if(b?.version!==1||!b.diagnostics?.nightStalkerEvidence)return;
+ const prefix='night_stalker_',fear=prefix+'crippling_fear',dark=prefix+'darkness',voidSkill=prefix+'void';
+ const actor=heroIndex('night_stalker'),seen=new Set();
+ if(actor<0)return;
+ const immunity=new Map([
+  ['modifier_black_king_bar_immune','item_black_king_bar'],
+  ['modifier_item_black_king_bar_immune','item_black_king_bar'],
+  ['modifier_juggernaut_blade_fury','juggernaut_blade_fury'],
+  ['modifier_life_stealer_rage','life_stealer_rage'],
+  ['modifier_lion_mana_drain_immunity','lion_mana_drain']
+ ]);
+ const immune=statuses.map(()=>[]);
+ for(const l of b.links||[]){
+  const [at,target,mod,,,,recipient,,ability,end]=l;
+  if(immune[target]&&entityHandle(recipient)&&end>at&&immunity.get(b.names[mod])===b.names[ability]&&
+     immunity.has(b.names[mod]))immune[target].push([at,end]);
+ }
+ // Some older exports store a supported immunity only in the log.
+ // Prefer exact entity intervals when there is a matching activation.
+ for(const [j,list] of statuses.entries())for(const s of list){
+  if(!immunity.has(s.kind)||immunity.get(s.kind)!==s.skill||!valid(s.end)||s.end<=s.from)continue;
+  const at=Math.round(s.from*1000);
+  if(!immune[j].some(([start])=>Math.abs(start-at)<=70))immune[j].push([at,Math.round(s.end*1000)]);
+ }
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--)
+  if(key(list[i].actor)==='night_stalker'&&(list[i].kind==='modifier_'+fear||list[i].kind==='modifier_'+dark||
+     list[i].kind==='modifier_stunned'&&list[i].skill===voidSkill))list.splice(i,1);
+ for(const l of b.links||[]){
+  const [at,target,mod,source,,serial,recipient,caster,ability,end,nominal,button,rawMask]=l;
+  const kind=b.names[mod],skill=b.names[ability],benefit=skill===dark,stun=skill===voidSkill;
+  if(source!==actor||!statuses[target]||!((skill===fear&&kind==='modifier_'+fear&&target!==actor)||
+     (benefit&&kind==='modifier_'+dark&&target===actor&&recipient===caster)||
+     (stun&&kind==='modifier_stunned'&&target!==actor))||
+     !entityHandle(recipient)||!entityHandle(caster)||!entityHandle(button)||
+     !Number.isInteger(serial)||serial<0||end!==-1&&end<=at)continue;
+  const id=target+':'+kind+':'+serial;
+  if(seen.has(id))continue;
+  seen.add(id);
+  const from=at/1000,expectedEnd=nominal>0?(at+nominal)/1000:null;
+  const death=deaths[target].find(t=>t>=from)??Infinity;
+  const close=Math.min(death,end>=0?end/1000:expectedEnd??from,data.duration+.001);
+  if(close<=from)continue;
+  statuses[target].push({from,end:close,removed:close,target,kind,actor:data.heroNames[actor],skill,
+   benefit,tag:benefit?'黑暗飞升':stun?'眩晕':'沉默',mask:Number.isInteger(rawMask)?rawMask:0,
+   expectedEnd,flags:benefit?0:stun?1:4,stacks:[],nightImmunity:skill===fear&&immune[target].length?immune[target]:null});
+ }
+}
 // These abilities apply immediately. Bind the actual modifier to a unique
 // cast in the same packet and on the same clock, never to a nearby click.
 const itemControls=new Map([
@@ -686,6 +737,7 @@ function packState(){
  packMedusaGaze(data.battle);
  graspSerialStates(data.battle);
  exactMaledictStates(data.battle,deaths);
+ exactNightStalkerStates(data.battle,deaths);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
   const death=deaths[s.target].find(t=>t>=s.from);

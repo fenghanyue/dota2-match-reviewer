@@ -8,6 +8,7 @@ const BattleView=(()=>{
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const relocate='wisp_relocate';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
+ const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
  const spring='monkey_king_primal_spring',springEarly='monkey_king_primal_spring_early',
@@ -21,6 +22,7 @@ const BattleView=(()=>{
   item_force_staff:'推推',item_cyclone:'吹风',item_wind_waker:'大吹风',item_sheepstick:'羊刀',item_tpscroll:'回城',
   item_hurricane_pike:'长戟',item_power_treads:'假腿',item_meteor_hammer:'陨星锤',item_diffusal_blade:'净魂之刃',sniper_shrapnel:'榴霰弹',zuus_cloud:'雷云',
   zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴',
+  [nightVoid]:'虚空',[nightFear]:'伤残恐惧',[nightDark]:'黑暗飞升',[nightFeast]:'午夜盛宴',
   [callDown]:'召唤飞弹',[flak]:'高射火炮',[gyroHoming]:'追踪导弹',[spring]:'乾坤之跃',[springEarly]:'马上跃出'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
  // Reserve the final characters of the ten-character map label for 开/关.
@@ -33,7 +35,7 @@ const BattleView=(()=>{
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
-  k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
@@ -47,7 +49,7 @@ const BattleView=(()=>{
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
-   const label=(r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':'');
+   const label=(r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':'');
    return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:art(r.skill))+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':'')+'</span>';
   }).join('');
@@ -497,6 +499,14 @@ const BattleView=(()=>{
      if(inView([x,y],r+4))circle(x,y,r,null,'#9fe6ff86',1.35);
      continue;
     }
+    if((k===nightFear||k===nightVoid)&&r>0){
+     if(!inView([x,y],r+4))continue;
+     ctx.save();
+     if(z.impact)ctx.globalAlpha=1-clamp(z.phase,0,1)*.90;
+     circle(x,y,r,tint+(z.impact?'32':'16'),tint,z.impact?2:1.35);
+     ctx.restore();
+     continue;
+    }
     if(k===callDown&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
@@ -852,6 +862,7 @@ const BattleView=(()=>{
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
     if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
     if(k===switcheroo&&scene.wardForms.has(c.actor))continue;
+    if(k===nightDark&&scene.badges.get(c.actor)?.some(m=>m.detail==='night-darkness'))continue;
     if(k===gaze&&[...scene.medusaStates?.values()??[]].some(m=>m.state===gazeSelf&&m.target===c.actor))continue;
     if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
     if((k===drain||k===hook)&&scene.connections.some(z=>z.cast===c.cast))continue;
@@ -862,7 +873,7 @@ const BattleView=(()=>{
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
     const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k===callDown||k===flak||k===gyroHoming||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k===callDown||k===flak||k===gyroHoming||k===nightFeast||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const c of scene.toggles){

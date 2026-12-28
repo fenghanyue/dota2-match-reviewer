@@ -4,6 +4,8 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**v0.7.6 暗夜魔王回放**　魔晶虚空按实际主目标画圈，伤残恐惧范围与实录沉默独立计时，黑暗飞升只在夜魔头像显示倒计时。[实录时间与复测](docs/battle/full-map/night-stalker.md)
+
 **v0.7.5 艾欧回放**　羁绊过载按目标实际获得的增益变亮，幽魂实测半径动态变化；降临显示准备、去程、实际回程落点与每段实际同行英雄。[实录时间与复测](docs/battle/full-map/io.md)
 
 **v0.7.4 矮人直升机回放**　追踪导弹沿实际轨迹飞行，锁定目标可见时才画浅蓝虚线；召唤飞弹按三波实录落点显示，高射火炮只短暂提示。[实录时间与复测](docs/battle/full-map/gyrocopter.md)

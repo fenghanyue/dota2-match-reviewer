@@ -22,6 +22,10 @@ const BattleIndex=(()=>{
  const gyroMapHidden=new Set(['gyrocopter_rocket_barrage','gyrocopter_side_gunner_spawn_ability','gyrocopter_afterburner']);
  const gyroPulseOnly=new Set([flak]);
  const gyroHiddenState=k=>typeof k==='string'&&/^modifier_gyrocopter_(?:rocket_barrage|flak_cannon|call_down|side_gunner|afterburner)(?:_|$)/.test(k);
+ const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
+ const nightAura='modifier_'+nightFear+'_aura',nightSilence='modifier_'+nightFear,nightBuff='modifier_'+nightDark;
+ const nightHunter='night_stalker_hunter_in_the_night',nightVoidSlow=k=>k==='modifier_'+nightVoid||k==='modifier_'+nightVoid+'_slow';
+ const nightMapHiddenState=s=>s.kind===nightAura||nightVoidSlow(s.kind)||s.skill===nightFeast||s.skill===nightHunter;
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -36,7 +40,7 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- const importantSkills=new Set(([callDown,flak,missile,ioSpirits,ioOvercharge].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -50,6 +54,9 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===nightSilence)return 'silence';
+  if(k===nightAura||nightVoidSlow(k))return 'other';
+  if(k===nightBuff)return 'buff';
   if(k===ghostWalk||k===trollBuff||k===gazeSelf)return 'buff';
   if(k===stone)return 'stun';
   if(Object.hasOwn(groupControl,k))return 'control';
@@ -57,7 +64,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
   if(flags&2)return 'root';
   if(flags&4)return 'silence';
-  if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|night_stalker_crippling_fear|drow_ranger_wave_of_silence_buff|pudge_dismember_pull|pudge_meat_hook_followthrough|pudge_meat_hook_reveal)$/.test(k))return 'other';
+  if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|drow_ranger_wave_of_silence_buff|pudge_dismember_pull|pudge_meat_hook_followthrough|pudge_meat_hook_reveal)$/.test(k))return 'other';
   if(/stun|bashed|shackle|berserkers_call|freeze|hexed|sheepstick|cyclone|duel$|fiends_grip|dismember|tornado$|ravage$|nightmare$|sleep$|taunt|fear$|vortex_pull|sprout_trap|knockback|lion_impale$|pudge_meat_hook$/.test(k))return 'stun';
   if(/_silence($|_)|disarm|orchid_malevolence|bloodthorn_debuff|doom_bringer_doom$/.test(k))return 'silence';
   if(/root|ensnare|overgrowth|frostbite|entangle/.test(k))return 'root';
@@ -286,8 +293,10 @@ const BattleIndex=(()=>{
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
+     // A generic Spring channel may serialize outcome 0 and no proof clock.
+     // A recorded outcome still needs a valid timestamp at or after the observed end.
      if(field==='channels'&&raw.names[raw.casts[r[2]]?.[1]]===spring&&r[9]!=null&&
-        (![0,1,2,3].includes(r[9])||r[1]<=r[0]||r[10]!=null&&(!stamp(r[10])||r[10]<r[1])))fail(field,i);
+        (![0,1,2,3].includes(r[9])||r[1]<=r[0]||r[10]!=null&&(!stamp(r[10])||r[9]!==0&&r[10]<r[1])))fail(field,i);
      if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
     }else if(field==='flights'){
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
@@ -359,7 +368,7 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
@@ -381,6 +390,10 @@ const BattleIndex=(()=>{
    return [...seen.values()];
   }
   function stateAllowed(s,side,t){
+   // This non-piercing aura can remain attached while the recipient is
+   // debuff immune. Hide only its effect; keep the independent aura and
+   // restore the marker if the native instance survives immunity.
+   if(s.nightImmunity?.some(([from,end])=>from<=t&&t<end))return false;
    if(s.kind===ghostWalk&&side!=='all'&&!same(s.target,side))return false;
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
@@ -395,7 +408,7 @@ const BattleIndex=(()=>{
   }
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
-   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk))));
+   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&sk!==nightHunter)));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
    if(k==='faceless_void')skills.get(i).add(reverse);
   }
@@ -440,7 +453,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(!validKey(k)||gyroMapHidden.has(k)||ioRadiusButtons.has(k))continue;
+    if(!validKey(k)||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
      // A clone can share the selected hero's name but never its handle.
@@ -451,7 +464,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||nightMapHiddenState(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -828,13 +841,13 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
      }
      const reveal=sourceKnown(r,side,t);
-     if(r.kind===graspRoot&&reveal&&!allowedKey(grasp))continue;
+     if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
      const ended=kind==='controlEnd';
      if(r.control&&reveal&&allowedKey(r.skill)){
       const {cast,role,removeMask}=r.control,target=r.target;
@@ -858,7 +871,20 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(r.kind===maledictMod&&r.skill===maledict&&Replay.key(r.actor)==='witch_doctor'){
+     if(r.kind===nightSilence||r.kind===nightBuff){
+      const skill=r.kind===nightBuff?nightDark:nightFear;
+      if((reveal&&!allowedKey(skill))||(!reveal&&skill===nightDark))continue;
+      mark.family=r.kind;
+      if(reveal){
+       mark.skill=skill;
+       mark.detail=skill===nightDark?'night-darkness':'night-silence';
+       if(skill===nightDark&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      }
+      const previous=holder.findIndex(m=>m.family===r.kind);
+      if(previous<0)holder.push(mark);
+      else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
+     }else if(r.kind===maledictMod&&r.skill===maledict&&Replay.key(r.actor)==='witch_doctor'){
       if(!reveal||!allowedKey(maledict))continue;
       mark.detail='maledict';
       if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
@@ -899,7 +925,7 @@ const BattleIndex=(()=>{
     if(kind==='hits'){
      const k=cfg(r[1]),burst=k===maledict&&!!(r[12]&2048);
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
-     if(k===ioSpirits||gyroPulseOnly.has(k)||((burst||k===callDown)&&!p.layers.areas))continue;
+     if(k===ioSpirits||k===nightFear||k===nightFeast||k===nightDark||gyroPulseOnly.has(k)||((burst||k===callDown)&&!p.layers.areas))continue;
      if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
      out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:{})});
@@ -977,11 +1003,19 @@ const BattleIndex=(()=>{
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
     }else if(!allowedKey(k,c[2]))continue;
     const actor=c[2],target=c[3];
-    if(gyroPulseOnly.has(k)&&kind!=='cast')continue;
+    if((gyroPulseOnly.has(k)||k===nightFeast||k===nightDark)&&kind!=='cast')continue;
     if(k===relocate&&exactRelocates.has(kind==='cast'?extra:r[2]))continue;
+    if((kind==='regions'||kind==='impact')&&(k===nightVoid||k===nightFear)){
+     if(!(r[9]&8)||k===nightVoid&&kind!=='impact'||k===nightFear&&kind!=='regions')continue;
+     if(k===nightVoid&&(!(r[9]&2048)||!r.slice(4,6).every(x=>finite(x)&&x>0&&x<32768)||r[6]!==400))continue;
+    }
     if(kind==='impact'){
-     if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
+     if(!p.layers.areas)continue;
+     if(side!=='all'&&!same(actor,side)){
+      if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
+     }
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
+     if(k===nightVoid)mark.from=from;
      if(k==='pudge_meat_hook'){
       const info=hookCatch.get(r[2]);
       mark.catchUnit=r.length>25?cfg(r[25]):null;
@@ -1007,7 +1041,7 @@ const BattleIndex=(()=>{
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
      const wave=last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
-     const point=k===trollAxes?hero(actor,t,side):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
+     const point=k===trollAxes||k===nightFear?hero(actor,t,side):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
      if((r[9]&1024)&&t>=r[18])continue;
      const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)&&k!=='invoker_chaos_meteor'?0:r[6];
      if(!point?.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
@@ -1026,7 +1060,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==callDown&&k!==missile&&k!==flak&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0){

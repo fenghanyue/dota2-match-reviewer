@@ -93,3 +93,5 @@
 .battleRelocatePrep span{position:relative;display:flex;align-items:center;gap:3px;justify-content:center;padding-bottom:3px}
 .battleRelocatePrep img{width:13px;height:13px;border-radius:2px}
 .battleRelocatePrep b{font-variant-numeric:tabular-nums}
+.mapState.mapStateDetail-night-silence{border-color:#efb4fb;background:#613470}
+.mapState.mapStateDetail-night-darkness{top:13px;border-color:#bbacff;background:#302553}

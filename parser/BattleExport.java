@@ -778,6 +778,8 @@ public final class BattleExport {
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();
         relocating.clear();
+        nightFearStarts.clear();nightFearAreas.clear();nightEndsOnDeath.clear();
+        nightVoidHits.clear();nightVoidDone.clear();
         callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
         deathWardCues.clear();wardForms.clear();
         ioOvercharge.clear();
@@ -1022,6 +1024,147 @@ public final class BattleExport {
             add(regions,row);
         }
     }
+    private static final String NIGHT_VOID="night_stalker_void", NIGHT_FEAR="night_stalker_crippling_fear",
+        NIGHT_DARKNESS="night_stalker_darkness", NIGHT_FEAR_AURA="modifier_"+NIGHT_FEAR+"_aura",
+        NIGHT_FEAR_SILENCE="modifier_"+NIGHT_FEAR, NIGHT_DARKNESS_SELF="modifier_"+NIGHT_DARKNESS;
+    private static final String NIGHT_FEAR_RADIUS_TALENT="special_bonus_unique_night_stalker_crippling_fear_radius";
+    private record NightFearStart(Modifier mod,int time,Point center,int mask,int radius) {}
+    private final Map<Integer,NightFearStart> nightFearStarts=new LinkedHashMap<>();
+    private final Map<Integer,Area> nightFearAreas=new LinkedHashMap<>();
+    private final Map<Integer,Integer> nightEndsOnDeath=new HashMap<>();
+
+    private static final String NIGHT_FEAR_PARTICLE="nightstalker_crippling_fear_aura",
+        NIGHT_VOID_HIT="nightstalker_void_hit";
+    private record NightVoidHit(int time,int source,int target,Point position,int mask) {}
+    private final ArrayDeque<NightVoidHit> nightVoidHits=new ArrayDeque<>();
+    private final Map<Integer,Integer> nightVoidDone=new HashMap<>();
+
+    private boolean nightStalker(int source) {
+        int j=slot(source);
+        return j>=0 && "night_stalker".equals(game.heroNames[j]);
+    }
+
+    private void nightParticle(Particle p) {
+        if (p.used || !NIGHT_VOID_HIT.equals(p.name) || !nightStalker(p.caster) ||
+                !rules.enabled(NIGHT_VOID) || !good(p.owner)) return;
+        Entity target=entity(p.owner);
+        Point at=position(target);
+        if (at==null && p.binding==p.owner) at=p.origin;
+        if (at==null) return;
+        // The impact particle is dispatched before the successful cast log.
+        // Save its full target handle and position even on a lethal hit.
+        nightVoidHits.addLast(new NightVoidHit(p.created,p.caster,p.owner,at,mask(target)&mask(entity(p.caster))));
+        p.used=true;
+    }
+
+    private void updateNightVoid() throws IOException {
+        while (!nightVoidHits.isEmpty() && now-nightVoidHits.peekFirst().time>250)
+            nightVoidHits.removeFirst();
+        if (nightVoidHits.isEmpty()) return;
+        for (var it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (now-c.time>250) break;
+            if (!NIGHT_VOID.equals(c.key) || (c.flags&4)==0 || !nightStalker(c.source) ||
+                    !good(c.target) || nightVoidDone.getOrDefault(c.source,-1)>=c.id) continue;
+            NightVoidHit main=null;
+            for (NightVoidHit h:nightVoidHits) {
+                if (h.source!=c.source || h.target!=c.target || Math.abs(h.time-c.time)>100) continue;
+                // The primary unit comes from the accepted cast. Never
+                // substitute a surviving secondary hit when it dies.
+                if (main!=null && !h.position.near(main.position)) {main=null;break;}
+                main=h;
+            }
+            if (main==null) continue;
+            int time=main.time, proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|
+                BattleRules.SPECIAL|BattleRules.INSTANT;
+            add(regions,time,time,c.id,main.target,main.position.x,main.position.y,400,0,main.mask,
+                proof,time,List.of(),List.of(),0,time,0,0,0,time,-1,0,400,time,time,-1);
+            nightVoidDone.put(c.source,c.id);
+        }
+    }
+
+    private boolean nightModifier(Modifier m,int victim) throws IOException {
+        boolean fearAura=NIGHT_FEAR_AURA.equals(m.name), fearSilence=NIGHT_FEAR_SILENCE.equals(m.name);
+        boolean darkness=NIGHT_DARKNESS_SELF.equals(m.name);
+        String ability=spell(entity(m.ability));
+        boolean voidStun="modifier_stunned".equals(m.name) && NIGHT_VOID.equals(ability);
+        if (!fearAura && !fearSilence && !darkness && !voidStun) return false;
+        String spell=darkness?NIGHT_DARKNESS:voidStun?NIGHT_VOID:NIGHT_FEAR;
+        if (!rules.enabled(spell)) return false;
+        // Only the actual Night Stalker owns this specialization. The
+        // spell's own source and full entity handles disambiguate other
+        // silences, illusion copies, and same-name units.
+        int source=slot(m.caster);
+        if (source<0 || !"night_stalker".equals(game.heroNames[source])) return false;
+        if (victim<0 || !spell.equals(ability) ||
+                ((fearAura||darkness)!=(m.parent==m.caster)) || endedUnit(m.parent)) return true;
+        var parent=entity(m.parent);
+        int vis=mask(parent);
+        Object[] row=a(now,victim,key(m.name),source,m.aura,m.serial,m.parent,m.caster,
+            key(spell),-1,m.duration,m.ability,vis&(m.parent==m.caster?vis:mask(entity(m.caster))));
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        nightEndsOnDeath.put(m.serial,m.parent);
+        if (fearAura) {
+            Point at=position(parent);
+            if (at!=null) {
+                int radius=350+areaBonus(m.caster)+(talents.getOrDefault(m.caster,Set.of())
+                    .contains(NIGHT_FEAR_RADIUS_TALENT)?75:0);
+                float measured=0;
+                for (Particle p:particles.values()) if (p.age<=2 && NIGHT_FEAR_PARTICLE.equals(p.name) &&
+                        p.owner==m.parent && p.victim==m.parent && p.width>=350 && p.width<=1600) {
+                    if (measured!=0 && measured!=p.width) {measured=0;break;}
+                    measured=p.width;
+                }
+                if (measured>0) {
+                    if (Math.round(measured)!=radius) note("nightFearRadiusDelta");
+                    radius=Math.round(measured);
+                }
+                nightFearStarts.put(m.serial,new NightFearStart(m,now,at,vis,radius));
+            }
+        }
+        return true;
+    }
+
+    private void updateNightModifiers() throws IOException {
+        // ActiveModifiers can be sent before the cast's combat log. Keep
+        // the original entity centre, radius and clock through this gap.
+        for (var it=nightFearStarts.values().iterator();it.hasNext();) {
+            NightFearStart start=it.next();
+            Modifier m=start.mod;
+            if (endedMods.contains(m.serial) || endedUnit(m.parent) || now-start.time>180) {
+                it.remove();
+                continue;
+            }
+            Cast c=byAbility.get(m.ability);
+            if (c==null || c.source!=m.parent || !NIGHT_FEAR.equals(c.key) ||
+                    Math.abs(start.time-c.time)>180) continue;
+            Area area=new Area(c,m.parent,m.serial,start.time,m.duration,start.center,
+                BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE);
+            area.radius=start.radius;
+            area.firstMask=area.lastMask=start.mask;
+            area.lastX=start.center.ix();
+            area.lastY=start.center.iy();
+            nightFearAreas.put(m.serial,area);
+            it.remove();
+        }
+        for (var it=nightEndsOnDeath.entrySet().iterator();it.hasNext();) {
+            var mark=it.next();
+            if (endedMods.contains(mark.getKey()) || endedUnit(mark.getValue())) {
+                Object[] row=heroEffects.remove(mark.getKey());
+                if (row!=null) row[9]=now;
+                it.remove();
+            }
+        }
+        for (var it=nightFearAreas.values().iterator();it.hasNext();) {
+            Area area=it.next();
+            if (endedMods.contains(area.serial) || endedUnit(area.parent)) {
+                area.finish(now);
+                it.remove();
+            } else area.sample();
+        }
+    }
+
     private static final String MALEDICT_MOD="modifier_maledict";
     private static final int MALEDICT_BURST_SOUND=322147376, MALEDICT_BURST_HIT=2048;
     private record Maledict(Modifier mod,int from) {}
@@ -1079,7 +1222,7 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
-        if (exactMaledict(m,j)) return;
+        if (nightModifier(m,j) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
@@ -3684,6 +3827,7 @@ public final class BattleExport {
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        updateNightModifiers();
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
@@ -3711,6 +3855,7 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            nightParticle(p);
             if (BattleRules.STAFF.equals(p.name)) {
                 boundlessStrike(p,tick);
                 it.remove();
@@ -3731,6 +3876,7 @@ public final class BattleExport {
                 if (now-p.curve.from>15000) {note("trailNoEnd");it.remove();}
             } else if (p.used || ++p.age>3) it.remove();
         }
+        updateNightVoid();
         resolveCallDown(tick);
         // The last wave can be launched in the packet closing its thinker.
         // Keep its full identity through dispatch of all projectile starts.
@@ -3968,6 +4114,11 @@ public final class BattleExport {
         if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
         if (!passives.isEmpty()) out.put("innates",passives);
+        for (Area z:nightFearAreas.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+        for (int serial:nightEndsOnDeath.keySet()) {
+            Object[] row=heroEffects.get(serial);
+            if (row!=null) row[9]=now+1;
+        }
         for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection s:trollTrances.values()) s.close(now+1,true);
         for (Connection s:connecting.values()) s.close(now+1,true);
@@ -3983,6 +4134,8 @@ public final class BattleExport {
         if (!swaps.isEmpty()) out.put("swaps",swaps);
         out.put("hits",hits);out.put("globals",globals);out.put("life",life);
         Map<String,Object> audit=new TreeMap<>(diagnostics);
+        if (rules.enabled(NIGHT_VOID) && rules.enabled(NIGHT_FEAR) && rules.enabled(NIGHT_DARKNESS) &&
+                Arrays.asList(game.heroNames).contains("night_stalker")) audit.put("nightStalkerEvidence",1);
         audit.put("unassigned",new ArrayList<>(unknown.values()));
         out.put("paths",tracks);out.put("shields",shields);out.put("diagnostics",audit);
         return out;
