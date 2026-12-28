@@ -62,6 +62,7 @@ async function resolve(catalog){
  for(const mapBuild of ['dota_v7053','dota_v7054','dota_v7055','dota_v7056','dota_v7057']){
   const map=art.replayMap({mapBuild},false);
   assert.equal(map.image,'assets/map.jpg');
+  assert.equal(map.tiles,'assets/map742/');
   assert.deepEqual(Array.from(map.project(16648,16854)),[50,50]);
  }
  assert.equal(art.replayMap({id:'9165234123',patch:'7.42c'},false),null);
@@ -70,6 +71,7 @@ async function resolve(catalog){
  assert.equal(art.replayMap({mapBuild:'dota_v9999'},true),null);
  assert.equal(art.replayMap({},false),null);
  assert.equal(art.replayMap({},true).label,'7.42 底图');
+ await require('./test-map-tiles.cjs')();
  const runeIcons={
   arcane:'arcane',doubledamage:'doubledamage',haste:'haste',invis:'invis',regen:'regen',
  };

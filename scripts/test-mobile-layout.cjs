@@ -98,6 +98,8 @@ async function checkLayout() {
     }
   }
   const initialMap=visible('.map');
+  const terrain=find('#mapTiles');
+  check(terrain.hidden&&!terrain.width&&!terrain.height,'full map allocated HD canvas');
   for(const selector of ['.unit .portrait','#dots .marker']){
     find(selector).click();
     stack('.viewer .top','.viewer .score','.map','#card','.ctrl');
@@ -190,7 +192,22 @@ async function checkLayout() {
   player.setView('rad');player.seek(1848.7);player.selectHero(2);
   check(layer.style.transform===manual,'camera lost on view, seek or hero selection');
   player.selectHero(null);player.setView('all');mapElement.setPointerCapture=capture;
+  // Use real local WebP decoding and check all seams on a copy. Readback
+  // on the production canvas itself can change Chromium's drawing backend.
+  const probe=document.createElement('canvas'),reader=probe.getContext('2d',{willReadFrequently:true});
+  let covered=false;
+  for(let attempt=0;attempt<120&&!covered;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,25));
+    if(terrain.hidden||!terrain.width)continue;
+    probe.width=terrain.width;probe.height=terrain.height;
+    reader.drawImage(terrain,0,0);
+    const pixels=reader.getImageData(0,0,probe.width,probe.height).data;
+    covered=pixels.every((v,i)=>i%4!==3||v===255);
+  }
+  check(covered&&terrain.width<=1440,'HD map incomplete after pinch and drag');
+  check(player.getComputedStyle(terrain).filter===player.getComputedStyle(find('.map-bg')).filter,'tile brightness');
   tap('#zoomMap');check(layer.style.transform.includes('scale(1)'),'one tap reset');
+  check(terrain.hidden&&!terrain.width&&!terrain.height,'HD canvas not released on zoom reset');
   for(const [w,h] of [[320,640],[360,800],[393,852],[412,915]]){
     frame.width=w;frame.height=h;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -406,7 +423,7 @@ function serve(replay,done) {
   const files = new Map([['/import/'+id+'/replay.json',replay]]);
   for (const file of ['index.html','replay.html','art.css','common.css','report.css','replay.css',
     'library.html','library.css','landscape.webp','library.js',
-    'data.js','common.js','battle-catalog.js','battle.js','battle-view.js','battle.css','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','replay.js']) files.set('/'+file,path.join(web,file));
+    'data.js','common.js','battle-catalog.js','battle.js','battle-view.js','battle.css','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','map-tiles.js','replay.js']) files.set('/'+file,path.join(web,file));
   const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',
     jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',png:'image/png',svg:'image/svg+xml'};
   return http.createServer((req,res) => {

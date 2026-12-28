@@ -22,11 +22,12 @@ trap 'rm -rf "$stage"' EXIT
 min_api=26
 # Only stage the viewer and offline artwork. Replays are test inputs or user imports.
 art="$stage/assets/assets"
-mkdir -p "$art/catalog" "$art/minimap" "$stage/classes" "$stage/dex"
+mkdir -p "$art/catalog" "$art/minimap" "$art/map742" "$stage/classes" "$stage/dex"
 cp "$web"/*.html "$web"/*.css "$web"/*.js "$web/landscape.webp" "$stage/assets/"
 cp "$web/assets/catalog.json" "$web/assets/empty.svg" "$web/assets/"*.jpg "$web/assets/"*.png "$art/"
 cp "$web/assets/catalog/"*.webp "$art/catalog/"
 cp "$web/assets/minimap/"*.png "$art/minimap/"
+cp "$web/assets/map742/"{0..7}-{0..7}.webp "$art/map742/"
 "$bt/aapt2" compile --dir "$here/res" -o "$stage/res.zip"
 "$bt/aapt2" link -o "$stage/shell.apk" -I "$platform" --manifest "$here/AndroidManifest.xml" \
   --min-sdk-version "$min_api" --target-sdk-version 34 -A "$stage/assets" "$stage/res.zip"

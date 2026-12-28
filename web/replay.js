@@ -8,7 +8,7 @@ let pos=Replay.schematicPosition;
 const review=typeof Review==='undefined'?null:Review, icon=(k,fill)=>review?.I(k,fill)??'';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 let zoom=1,panX=0,panY=0,follow=true,localRange=null;
-let battle=null,mapUI=null,manualCamera=false,invocations=null;
+let battle=null,mapUI=null,terrain=null,manualCamera=false,invocations=null;
 let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,opponent=-1,windowAt=null;
 let clips=[],detail=false,nearbyRows=[];
 const isTower=e=>e[2]==='tower'||e[2]==='tower_death';
@@ -866,6 +866,7 @@ function renderMap(){
  }
  panX=clamp(panX,1-zoom,0);panY=clamp(panY,1-zoom,0);
  $('.mapLayer').style.transform='translate('+panX*100+'%,'+panY*100+'%) scale('+zoom+')';
+ terrain?.update(w,h,zoom,panX,panY);
  const towerRows=new Map((frame[3]??[]).filter(Array.isArray).map(r=>[r[0],r]));
  const fixed=towers.map(t=>tower(t,towerRows)).join('');
  const points=[];
@@ -1368,8 +1369,12 @@ function bindControls(){
  $('#more').onclick=options;
  $('#events').onclick=nearby;
  $('#jump').onclick=()=>allowedAnchor(anchor)?jumpEvent(0):nearby();
- if(typeof window!=='undefined')window.addEventListener('pagehide',()=>{stop();persistResume(true)});
- document.addEventListener?.('visibilitychange',()=>{if(document.hidden){stop();persistResume(true)}});
+ const suspend=()=>{stop();terrain?.clear();persistResume(true)};
+ if(typeof window!=='undefined'){
+  window.addEventListener('pagehide',suspend);
+  window.addEventListener('pageshow',e=>{if(e.persisted)renderMap()});
+ }
+ document.addEventListener?.('visibilitychange',()=>{if(document.hidden)suspend();else renderMap()});
 }
 function loadMap(){
  const selectedMap=Replay.replayMap(data,source==='data');
@@ -1381,7 +1386,13 @@ function loadMap(){
   pos=selectedMap.project;
   image.alt='Dota 2 '+selectedMap.label;
   image.onerror=()=>schematic('底图文件不可用');
-  image.onload=()=>{image.hidden=false};
+  image.onload=()=>{
+   image.hidden=false;
+   if(selectedMap.tiles&&typeof MapTiles!=='undefined'){
+    terrain=MapTiles.mount($('#mapTiles'),selectedMap.tiles);
+    renderMap();
+   }
+  };
   image.src=selectedMap.image;
  }else schematic(data.mapBuild?'地图版本未适配':'版本未确认');
 }
