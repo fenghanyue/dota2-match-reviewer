@@ -53,6 +53,8 @@ bash parser/export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
 
 用新版解析器重新导入这场原始录像。在「全图」下用双指放大肉山坑，单指拖动地图。慢放到 **30:48.565** 附近，紫色范围里有五个带冻结角标的天辉头像。继续播放，注意角标和下方受控人数何时变化。点地图右上角的缩小镜还原取景。
 
+**源码版的 8K 地图**　点放大镜放到 2.6 倍，双指可在 1～8 倍之间连续缩放。全图沿用小底图，放大后按屏幕清晰度加载当前画面覆盖的高清图块。移出画面的图块会释放，缩回全图或切到后台会清空高清图块缓存。地图随安装包提供，离线可用。
+
 [查看对照帧](docs/images/issue31/battle-30m48.png) · [播放 20 秒实录](docs/images/issue31/battle-30m38.mp4) · [核查各个技能、物品与实测限制](docs/BATTLE_REPLAY.md)
 
 地图右上角可分别开关范围、弹道、物品和受控。点「… → 地图事件」还可以单选技能、道具或状态。关掉时间结界，保留受控，就能逐个看谁还动不了。偏好保存在本机，切换视角后继续生效。部分弹道只有全图观察者记录，切到阵营视角会隐藏。
@@ -179,7 +181,9 @@ node scripts/test-mobile-layout.cjs data/replay.json
 
 ## 数据与资源
 
-[Clarity](https://github.com/skadistats/clarity) 读取录像实体和战斗日志，样例结算字段与 [OpenDota](https://www.opendota.com/) 核对。7.42 地图和坐标标定来自 [gem-dota](https://github.com/whanyu1212/gem-dota/tree/main/assets/maps)。Dota 2 地图、英雄和物品图标归 Valve 或相应权利方所有，游戏素材的授权独立于项目代码。本项目与 Valve 无关。
+[Clarity](https://github.com/skadistats/clarity) 读取录像实体和战斗日志，样例结算字段与 [OpenDota](https://www.opendota.com/) 核对。7.42 小底图和坐标标定来自 [gem-dota](https://github.com/whanyu1212/gem-dota/tree/main/assets/maps)。Dota 2 地图、英雄和物品图标归 Valve 或相应权利方所有，游戏素材的授权独立于项目代码。本项目与 Valve 无关。
+
+[高清地图原图](https://i.redd.it/ku78nii8ru2i1.jpeg)按同一坐标比例缩放到 8192 × 7711，再切成 64 块 WebP，共 7,461,408 字节。常规构建从仓库内的校验包提取。需要重建时，可用 [制图脚本](scripts/build-map-tiles.cjs)和 sharp 0.35.5。播放器同时读取最多两块，按屏幕像素和缩放倍率选择解码尺寸。保留的高清图块按每像素 4 字节计算，合计上限为 24 MiB，另计屏幕画布、小底图和解码时的临时内存。
 
 ## 版本记录
 

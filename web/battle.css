@@ -2,7 +2,7 @@
 #battleCanvas{z-index:0}
 #battleLabels{z-index:1;font-size:11px;overflow:hidden}
 #battleLabels>span{position:absolute;white-space:nowrap;pointer-events:none}
-.map .map-bg{filter:brightness(.71) saturate(.78)}
+.map .map-bg,.map #mapTiles{filter:brightness(.71) saturate(.78)}
 .map #zoomMap,#mapLayers{z-index:5;position:absolute;top:6px;right:43px;bottom:auto;min-width:32px;min-height:32px}
 #mapLayers{right:6px;display:grid;place-items:center;border-radius:7px;color:#e7edf5;background:#09131fea;border:1px solid #d4dfeb46}
 #mapLayers .ic{width:17px;height:17px}

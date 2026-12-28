@@ -14,5 +14,6 @@ signing/
 sdk-tools/
 web/assets/catalog/
 web/assets/minimap/
+web/assets/map742/
 web/assets/catalog.json
 .dota-asset-cache/

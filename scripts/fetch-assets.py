@@ -21,6 +21,8 @@ LOCK_PATH = SCRIPTS / 'icon-lock-7.42.json'
 CATALOG_PATH = SCRIPTS / 'catalog-7.42.json'
 MINIMAP_PATH = SCRIPTS / 'vendor' / 'dota7.42-minimap-icons.zip'
 MINIMAP_SHA256 = 'aea1a256301cb1d3be06ec6c0947730d831f544c40e1811dd38e64fecfaea50a'
+MAP_PATH = SCRIPTS / 'vendor' / 'dota7.42-map-8k.zip'
+MAP_SHA256 = '18354c89f13b2b1eb73ce9344be27bc7ed07f192dbea9bf57a433fe1cc1cd124'
 PNG = b'\x89PNG\r\n\x1a\n'
 
 def checksum(data):
@@ -37,6 +39,16 @@ def minimap_icons(catalog):
         if sorted(bundle.namelist()) != names:
             raise ValueError('Minimap icons must match the hero catalog exactly')
         return {'minimap/' + name: bundle.read(name) for name in names}
+
+def map_tiles():
+    raw = MAP_PATH.read_bytes()
+    if checksum(raw) != MAP_SHA256:
+        raise ValueError('Map tile snapshot checksum mismatch')
+    names = [f'{row}-{col}.webp' for row in range(8) for col in range(8)]
+    with ZipFile(BytesIO(raw)) as bundle:
+        if sorted(bundle.namelist()) != names:
+            raise ValueError('Expected the complete 8 × 8 map tile grid')
+        return {'map742/' + name: bundle.read(name) for name in names}
 
 def atomic_write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -193,6 +205,7 @@ def main():
     icons = json.loads(LOCK_PATH.read_text())
     check_catalog(catalog, icons)
     minimap = minimap_icons(catalog)
+    tiles = map_tiles()
 
     seed = ZipFile(args.seed_apk) if args.seed_apk else None
     counts = {}
@@ -208,14 +221,14 @@ def main():
         legacy = json.loads((SCRIPTS / 'assets-7.42.json').read_text())
         with ThreadPoolExecutor(max_workers=max(1, min(args.workers, 16))) as pool:
             list(pool.map(get_legacy, sorted(legacy.items())))
-        for name, raw in minimap.items():
+        for name, raw in (minimap | tiles).items():
             atomic_write(ASSETS / name, raw)
         atomic_write(ASSETS / 'catalog.json', catalog_raw)
     finally:
         if seed:
             seed.close()
     print(f'{len(icons)} verified offline icons ready: {counts}; {len(legacy)} baseline artwork files ready')
-    print(f'{len(minimap)} minimap hero icons ready')
+    print(f'{len(minimap)} minimap hero icons and {len(tiles)} offline map tiles ready')
 
 if __name__ == '__main__':
     main()
