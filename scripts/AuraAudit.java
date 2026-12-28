@@ -70,7 +70,15 @@ public final class AuraAudit {
         try {
             if(done||resource==null||rules==null||real(n(rules,"m_pGameRules.m_flGameStartTime"),0)<=0)return;
             int total=integer(n(rules,"m_pGameRules.m_nTotalPausedTicks"),0),tick=c.getTick();
-            if(first<0){first=tick;base=total;}
+            if(first<0){
+                first=tick;base=total;
+                // A self modifier can have been switched on before the horn.
+                // Sample the current table, including any changes at time 0.
+                Set<Integer> added=new HashSet<>();
+                for(var change:changes)if(change.added)added.add(change.state.serial);
+                for(Status r:live.values())if(r.caster==r.parent&&!added.contains(r.serial))
+                    changes.add(new Change(r,true));
+            }
             if(real(n(rules,"m_pGameRules.m_flGameEndTime"),0)>0)done=true;
             if(changes.isEmpty())return;
             int ms=(int)Math.round((tick-first-total+base)*(double)c.getMillisPerTick());

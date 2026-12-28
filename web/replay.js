@@ -147,6 +147,63 @@ const toggleEffects=new Map([
  ['item_armlet','item_armlet_unholy_strength'],['item_berserkers_sabatons','item_berserkers_sabatons_active']
 ]);
 const entityHandle=n=>Number.isInteger(n)&&n>0&&n<16777215;
+const sourceToggles=new Map([
+ ['troll_warlord_switch_stance','modifier_troll_warlord_melee'],
+ ['medusa_split_shot','modifier_medusa_split_shot'],
+ ['witch_doctor_voodoo_restoration','modifier_voodoo_restoration_aura']
+]);
+// These three switches expose a serial on their source. In particular a
+// recipient's heal can linger after Witch Doctor switches the aura off.
+// The private source state never expands the public cast mask.
+function packSourceToggles(replay,out){
+ const b=replay.battle;
+ if(!Array.isArray(b.links)||!b.links.length)return;
+ const groups=new Map(),id=(j,k,h,a)=>[j,k,h,a].join(':');
+ for(const l of b.links){
+  if(!Array.isArray(l))continue;
+  const k=b.names[l[8]],j=l[1];
+  if(!sourceToggles.has(k)||sourceToggles.get(k)!==b.names[l[2]]||!Number.isInteger(j)||l[3]!==j||!out[j]||
+     !entityHandle(l[6])||l[7]!==l[6]||!entityHandle(l[11])||l[4]!==16777215||
+     !Number.isInteger(l[5])||l[5]<=0||!Number.isInteger(l[0])||l[0]<0||!Number.isInteger(l[9])||
+     (l[9]!==-1&&l[9]<=l[0]))continue;
+  const key=id(j,k,l[6],l[11]);
+  if(!groups.has(key))groups.set(key,{links:[],buttons:[]});
+  groups.get(key).links.push(l);
+ }
+ if(!groups.size)return;
+ for(const [i,c] of b.casts.entries()){
+  if(!c||c[10]&32||!sourceToggles.has(b.names[c[1]]))continue;
+  const mode=c[10]&24;
+  if(mode!==8&&mode!==16)continue;
+  groups.get(id(c[2],b.names[c[1]],c[5],c[6]))?.buttons.push(i);
+ }
+ const time=i=>b.casts[i]?.[0],on=i=>(b.casts[i][10]&24)===8;
+ for(const {links,buttons} of groups.values()){
+  buttons.sort((a,b)=>time(a)-time(b));
+  links.sort((a,b)=>a[0]-b[0]);
+  const starts=buttons.map((i,n)=>({i,n})).filter(v=>on(v.i));
+  let pos=0;
+  for(const [n,l] of links.entries()){
+   while(pos<starts.length&&time(starts[pos].i)<l[0]-70)pos++;
+   const match=starts[pos],cast=match&&time(match.i)<=l[0]+70?match.i:null;
+   if(cast==null&&l[0]!==0)continue;
+   const from=cast==null?0:time(cast);
+   if(links[n-1]?.[0]>=from-70||links[n+1]?.[0]<=from+70||
+      time(starts[pos+1]?.i)<=l[0]+70)continue;
+   const next=buttons[cast==null?0:match.n+1],until=time(next);
+   let end=l[9]===-1?Math.round(replay.duration*1000)+1:l[9];
+   if(until!=null){
+    if(!on(next)&&Math.abs(end-until)<=70)end=until;
+    else end=Math.min(end,until);
+   }
+   if(end<=from)continue;
+   const target=l[1],skill=b.names[l[8]];
+   out[target].push({target,actor:replay.heroNames[target],skill,kind:b.names[l[2]],
+    from:from/1000,end:end/1000,switchCast:cast,switchSerial:l[5],openingSwitch:cast==null,
+    mask:0,benefit:null,stacks:[],flags:0,tag:skill==='troll_warlord_switch_stance'?'近战':null});
+  }
+ }
+}
 // Only the toggle form has both a switch event and an indefinite self
 // modifier. A normal timed Arctic Burn uses the same modifier name.
 function toggleStarts(b){
@@ -354,6 +411,8 @@ function packState(){
   if(!live)s.end=s.from;
  }
  pairAuras(data.battle,active);
+ if(data.battle?.version===1&&/^dota_v705[3-7]$/.test(data.mapBuild)&&valid(data.duration)&&
+    Array.isArray(data.battle.casts)&&Array.isArray(data.battle.names))packSourceToggles(data,statuses);
  // Unknown lifetime plus absent removal is unsafe for a current-status indicator.
  for(const z of statuses)for(const v of z)if(!valid(v.end)&&!v.stackOnly)v.end=v.from;
  feed=events.filter(e=>e[1]>=0 && (e[2]==='death'||e[2]==='tower_death'||e[2]==='tower'||e[2]==='ability'||e[2]==='item') &&
@@ -523,9 +582,17 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   ))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
+ const restoration=a.find(({o})=>o.switchSerial&&o.kind==='modifier_voodoo_restoration_aura');
+ if(restoration){
+  const self=a.find(({o})=>o.kind==='modifier_voodoo_restoration_heal'&&o.actor===restoration.o.actor);
+  if(self){
+   restoration.healing=true;
+   a.splice(a.indexOf(self),1);
+  }
+ }
  const innates=entitled?innateButtons(j,a):'',invoked=entitled?lastInvoke(j):'';
  if(!a.length&&!innates&&!invoked)return '';
- const buttons=a.map(({o,st})=>{
+ const buttons=a.map(({o,st,healing})=>{
   const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
   const reveal=!battle?.enhanced||battle.sourceKnown(o,view,ms);
   const sourceKey=reveal?o.skill:null;
@@ -534,18 +601,20 @@ function statusIcons(j){
    ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
   const remaining=reveal?statusRemaining(o,seekTime,mask=>entitled||allowed(mask)):null;
   const unknownControlSource=!skill&&['modifier_stunned','modifier_bashed','modifier_rooted'].includes(o.kind);
-  const on=reveal&&o.switchCast!=null;
-  const title=on?'已开启':reveal?o.tag:BattleIndex.categories[BattleIndex.category(o.kind)];
+  const on=reveal&&(o.switchCast!=null||o.openingSwitch);
+  const title=on?(healing?'已开启 · 自身生效':o.switchSerial&&o.tag||'已开启'):reveal?o.tag:BattleIndex.categories[BattleIndex.category(o.kind)];
   const desc=[actor,skill,title===skill?null:title,unknownControlSource?'技能来源未记录':null,
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
-  const info={title:on&&skill?skill+' · 已开启':title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
+  const info={title:on&&skill?skill+' · '+title:title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
+  if(on&&o.openingSwitch)info.opening=true;
   if(o.orb&&reveal){
    const label=esc(orbLabel[o.orb]+'球 · '+prettyTime(o.from));
    return '<button class="statusIcon orb" data-status="'+esc(JSON.stringify(info))+'" aria-label="'+label+'" data-label="'+label+'">'+
     img(type,s)+'<small aria-hidden="true">'+orbLabel[o.orb]+'</small></button>';
   }
   const style=on?'toggleOn':o.benefit===false?'bad':o.benefit===true?'good':'neutral';
-  return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+style+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+(on?'<small aria-hidden="true">开</small>':'')+'</button>';
+  const badge=on?'<small aria-hidden="true">'+(title==='近战'?'近战':'开')+'</small>':'';
+  return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+style+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+badge+'</button>';
  });
  if(invoked)buttons.splice(a.filter(({o})=>stablePriority(o)<=1).length,0,invoked);
  return '<div class="effects" aria-label="当前增益和减益">'+buttons.join('')+innates+'</div>';
@@ -859,7 +928,7 @@ function showInfo(button){
  const art=button.querySelector('.replay-art, svg')?.outerHTML??'';
  const info=meta?.combo?[['祈唤时的元素',meta.combo],['祈唤时间',prettyTime(meta.from)]]:
   meta?.innate?[['当前英雄',name(data.heroNames[who])],['记录于',prettyTime(meta.from)],
-   ['本人状态',meta.states+' 项'],...(meta.count>0?[['状态计数',meta.count]]:[])]:meta?[['施加者',meta.actor||'未记录'],['来源',meta.skill||'未记录'],['开始于',prettyTime(meta.from)],
+   ['本人状态',meta.states+' 项'],...(meta.count>0?[['状态计数',meta.count]]:[])]:meta?[['施加者',meta.actor||'未记录'],['来源',meta.skill||'未记录'],meta.opening?['比赛开始时','已生效']:['开始于',prettyTime(meta.from)],
    ...(meta.remaining?[['剩余时间',meta.remaining+' 秒']]:[]),...(meta.count>0?[['层数',meta.count]]:[])]
    :[['当前英雄',name(data.heroNames[who])],['比赛时间',prettyTime(seekTime)]];
  const lead=meta?name(data.heroNames[who])+' · '+prettyTime(seekTime):label.split(' · ').slice(1).join(' · ');
@@ -867,7 +936,7 @@ function showInfo(button){
  review.show(meta?.combo?'上次祈唤':meta?.innate?'先天技能':meta?'状态详情':button.classList.contains('spell')?'技能详情':'装备详情',
   '<div class="sheetplayer">'+(art?'<div class="detailArt">'+art+'</div>':'')+'<div><h2>'+esc(title)+'</h2><small>'+esc(lead)+'</small>'+missing+'</div></div>'+
   '<div class="grid2">'+info.map(([k,v])=>review.kv(k,esc(v))).join('')+'</div>'+
-  (meta&&valid(meta.from)&&meta.from>=frames[0][1]?review.btn(meta.combo?'定位到这次祈唤':meta.innate?'定位到这次记录':'定位到效果开始','goto:'+meta.from,'history','primary wide'):''));
+  (meta&&valid(meta.from)&&meta.from>=frames[0][1]?review.btn(meta.opening?'回到比赛开始':meta.combo?'定位到这次祈唤':meta.innate?'定位到这次记录':'定位到效果开始','goto:'+meta.from,'history','primary wide'):''));
 }
 
 // The selected event is independent of the playhead. A nearby kill must

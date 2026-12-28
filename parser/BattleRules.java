@@ -360,6 +360,17 @@ final class BattleRules {
         };
         return k!=null && enabled(k) ? k : null;
     }
+    // These source modifiers have their own serial on the selected hero.
+    // A healing recipient or an illusion of the caster is a separate fact.
+    String toggleSource(String modifier) {
+        String skill=switch (modifier) {
+            case "modifier_voodoo_restoration_aura" -> "witch_doctor_voodoo_restoration";
+            case "modifier_troll_warlord_melee" -> "troll_warlord_switch_stance";
+            case "modifier_medusa_split_shot" -> "medusa_split_shot";
+            default -> null;
+        };
+        return skill!=null && enabled(skill)?skill:null;
+    }
     boolean selfBuff(String key,String modifier) {
         if (!enabled(key)) return false;
         return switch (key) {

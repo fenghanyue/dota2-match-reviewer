@@ -185,7 +185,7 @@ function verify(d,text,record){
  for(const list of model.run('statuses'))for(const s of list){
   if(s.from>=0&&(s.flags&8)&&!existing.has(s.kind))
    record('光环',d,s.skill,s.kind,ms(s.from))[11]++;
-  const toggle=s.switchCast!=null;
+  const toggle=s.switchCast!=null&&Object.hasOwn(switches,s.skill);
   if(s.auraSerial==null&&!toggle)continue;
   const from=ms(s.from),end=ms(s.end),k=s.skill,tag=d.id+' '+s.kind+'@'+from;
   const r=record(toggle?'开关':'光环',d,k,s.kind,from);
@@ -239,7 +239,7 @@ function verify(d,text,record){
   record('开关',d,k,kind(k),c[0])[7]++;
   const row=model.at(c[0]/1000);
   assert.ok(row.casts.some(v=>v.cast===i&&v.toggle===16),d.id+' switch off '+i);
-  assert.ok(!row.toggles.some(v=>b.casts[v.cast][6]===c[6]),d.id+' stale '+i);
+  assert.ok(!row.toggles.some(v=>b.casts[v.cast]?.[6]===c[6]),d.id+' stale '+i);
  }
  // Check every Rot victim from the raw hero entities, including Meepo.
  for(const v of bySerial.values())if(v.kind===kind(rot)&&v.aura&&v.parent!==v.caster)
@@ -261,4 +261,4 @@ async function main([dir,...files]){
  console.log(result.table());
 }
 if(require.main===module)main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1});
-module.exports={verify,report};
+module.exports={verify,report,readRaw};
