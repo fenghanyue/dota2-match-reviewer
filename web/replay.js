@@ -517,6 +517,68 @@ function controlCasts(b){
   }
  };
 }
+const sdPrefix='shadow_demon_',sdDisrupt=sdPrefix+'disruption',sdPoison=sdPrefix+'shadow_poison',
+ sdPurge=sdPrefix+'demonic_purge',sdCleanse=sdPrefix+'demonic_cleanse',
+ sdShared='modifier_shadow_demon_purge_slow',sdFriendly='modifier_shadow_demon_cleanse';
+function shadowDemonStatuses(b,deaths){
+ // Prefer the native modifier ability and serial, independently of the
+ // combat-log display name. Never pair a different controller's instance.
+ const traces=new Map();
+ for(const r of b?.links??[]){
+  const kind=b.names?.[r[2]],skill=b.names?.[r[8]];
+  if(kind!=='modifier_'+sdDisrupt&&kind!==sdShared)continue;
+  if(kind===sdShared&&skill!==sdPurge&&skill!==sdCleanse||kind!==sdShared&&skill!==sdDisrupt)continue;
+  const id=r[1]+':'+r[3]+':'+kind;
+  if(!traces.has(id))traces.set(id,[]);
+  traces.get(id).push(r);
+ }
+ const casts=new Map();
+ for(const c of b?.casts??[]){
+  const k=b.names?.[c[1]];
+  if(k!==sdPurge&&k!==sdCleanse)continue;
+  const id=c[2]+':'+c[3];
+  if(!casts.has(id))casts.set(id,[]);
+  casts.get(id).push(c);
+ }
+ const used=new Set(),breaks=[];
+ for(const list of statuses)for(const s of list){
+  const actor=heroIndex(s.actor);
+  if(s.kind!==sdShared&&s.kind!=='modifier_'+sdDisrupt&&s.kind!=='modifier_'+sdPoison&&
+     s.kind!=='modifier_shadow_demon_purge_break')continue;
+  const native=(traces.get(s.target+':'+actor+':'+s.kind)||[]).filter(r=>
+   !used.has(r)&&Math.abs(s.from*1000-r[0])<=70);
+  native.sort((a,b)=>Math.abs(s.from*1000-a[0])-Math.abs(s.from*1000-b[0]));
+  if(native.length&&(native.length===1||Math.abs(s.from*1000-native[0][0])<Math.abs(s.from*1000-native[1][0]))){
+   const [r]=native;used.add(r);
+   s.skill=b.names[r[8]];
+   s.from=r[0]/1000;
+   if(r[9]>r[0])s.end=r[9]/1000;
+   if(r[10]>0)s.expectedEnd=(r[0]+r[10])/1000;
+  }
+  if(s.kind===sdShared){
+   // Old exports often have no modifier ability. A target-side check is
+   // only a fallback, and never overrides an explicit combat-log source.
+   const candidates=(casts.get(actor+':'+s.target)||[]).filter(c=>Math.abs(c[0]-s.from*1000)<=70);
+   const cast=candidates.length===1?candidates[0]:null;
+   if(!native.length){
+    if(cast)s.skill=b.names[cast[1]];
+    else if(s.loggedSkill===sdPurge||s.loggedSkill===sdCleanse)s.skill=s.loggedSkill;
+    else s.skill=actor>=0&&data.teams?.[actor]!=null&&data.teams[actor]===data.teams[s.target]?sdCleanse:sdPurge;
+   }
+   if(s.skill===sdPurge&&cast&&b.names[cast[1]]===sdPurge&&(cast[10]&2))s.breakCast=cast[0];
+   s.benefit=s.skill===sdCleanse;
+   if(s.benefit)s.kind=sdFriendly;
+   s.tag=Replay.effect[s.kind][0];
+  }
+  const death=deaths[s.target].find(t=>t>=s.from);
+  if(valid(death))s.end=Math.min(s.end,death);
+  const breakKind='modifier_shadow_demon_purge_break';
+  if(s.breakCast!=null && Math.max(s.from,s.breakCast/1000)<s.end &&
+     !list.some(r=>r.kind===breakKind&&r.actor===s.actor&&Math.abs(r.from-s.from)<=.07))
+   breaks.push({...s,kind:breakKind,from:Math.max(s.from,s.breakCast/1000),tag:'破坏',stacks:[]});
+ }
+ for(const s of breaks)statuses[s.target].push(s);
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -591,7 +653,7 @@ function packState(){
      s.removed=e[1];
      s.end=due.includes(s)?e[1]:Math.min(s.end,e[1]);
      if(e[9]===s.skill)s.control.removeMask=e[10];
-     if(e[12]&1)s.purged=true;
+     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse;}
     }
     continue;
    }
@@ -615,7 +677,9 @@ function packState(){
    }
    if(instance){
     instance.removed=e[1];
-    if(data.battle?.version===1&&(e[12]&1))instance.purged=true;
+    if(data.battle?.version===1&&(e[12]&1)){
+     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse;
+    }
     // A trace paired within the packet tolerance supplies a more exact
     // end than the nominal float (e.g. 3.25 seconds, removed at +3.267).
     const paired=data.battle?.version===1&&instance.switchCast==null&&Math.abs(instance.end-e[1])<=.07;
@@ -646,6 +710,7 @@ function packState(){
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
+   if(e[5]===sdShared)b.loggedSkill=e[9];
    if((e[5]==='modifier_lion_mana_drain'||e[5]==='modifier_pudge_meat_hook')&&b.benefit===null){
     const caster=heroIndex(e[3]);
     if(caster>=0&&data.teams?.[caster]&&data.teams?.[j]){
@@ -712,8 +777,8 @@ function packState(){
      }
      prior.stacks.push([e[1],e[6],e[10],refreshedUntil]);
     }
-   }else if(e[5]==='modifier_monkey_king_quadruple_tap_bonuses'&&e[6]>0&&
-      key(e[3])==='monkey_king'&&key(e[4])==='monkey_king'){
+   }else if(e[6]>0&&(e[5]==='modifier_'+sdPoison||
+      e[5]==='modifier_monkey_king_quadruple_tap_bonuses'&&key(e[3])==='monkey_king'&&key(e[4])==='monkey_king')){
     jinguFirstCount.set(k,e);
    }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){
     const b={from:e[1],end:Infinity,target:j,actor:e[3],kind:e[5],skill:standalone[1],
@@ -738,6 +803,7 @@ function packState(){
  graspSerialStates(data.battle);
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
+ shadowDemonStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
   const death=deaths[s.target].find(t=>t>=s.from);
@@ -1152,7 +1218,7 @@ function renderMap(){
   const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
   const mark=marks?.length?BattleView.badge(marks):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
-  const cls='marker '+(p.ward?'battleWardForm ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const cls='marker '+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};

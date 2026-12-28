@@ -26,6 +26,14 @@ const BattleIndex=(()=>{
  const nightAura='modifier_'+nightFear+'_aura',nightSilence='modifier_'+nightFear,nightBuff='modifier_'+nightDark;
  const nightHunter='night_stalker_hunter_in_the_night',nightVoidSlow=k=>k==='modifier_'+nightVoid||k==='modifier_'+nightVoid+'_slow';
  const nightMapHiddenState=s=>s.kind===nightAura||nightVoidSlow(s.kind)||s.skill===nightFeast||s.skill===nightHunter;
+ const sd='shadow_demon_',sdDisrupt=sd+'disruption',sdPoison=sd+'shadow_poison',sdRelease=sdPoison+'_release',
+  sdPurge=sd+'demonic_purge',sdCleanse=sd+'demonic_cleanse',sdShared='modifier_shadow_demon_purge_slow';
+ const sdBadges=new Map([
+  ['modifier_'+sdDisrupt,'sd-disrupt'],['modifier_'+sdPoison,'sd-poison'],
+  [sdShared,'sd-purge'],['modifier_shadow_demon_cleanse','sd-cleanse'],
+  ['modifier_shadow_demon_purge_break','sd-break'],
+ ]);
+ const sdHidden=s=>s.skill===sd+'menace'||/^modifier_shadow_demon_menace(?:_|$)/.test(s.kind);
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -40,7 +48,7 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- const importantSkills=new Set(([callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -55,6 +63,8 @@ const BattleIndex=(()=>{
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
   if(k===nightSilence)return 'silence';
+  if(k==='modifier_'+sdDisrupt)return 'stun';
+  if(k==='modifier_shadow_demon_cleanse')return 'buff';
   if(k===nightAura||nightVoidSlow(k))return 'other';
   if(k===nightBuff)return 'buff';
   if(k===ghostWalk||k===trollBuff||k===gazeSelf)return 'buff';
@@ -108,7 +118,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return sdBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
   return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
@@ -440,7 +450,7 @@ const BattleIndex=(()=>{
      switchEnds.set(s.switchCast,end);
      index.add('toggle',s,from+castDuration(s.skill),end,s.switchCast);
     }else if(s.openingSwitch)index.add('toggle',s,0,end,null);
-    if(s.purged&&finite(s.removed))index.add('purge',s,millis(s.removed),millis(s.removed)+450);
+    if(s.purged&&!s.quietPurge&&finite(s.removed))index.add('purge',s,millis(s.removed),millis(s.removed)+450);
    }
   }
   // Defaults are entirely versioned. Extra names (e.g. stolen abilities or
@@ -464,7 +474,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||nightMapHiddenState(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -841,7 +851,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -884,6 +894,21 @@ const BattleIndex=(()=>{
       const previous=holder.findIndex(m=>m.family===r.kind);
       if(previous<0)holder.push(mark);
       else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
+     }else if(sdBadges.has(r.kind)){
+      if(r.kind!=='modifier_'+sdDisrupt&&(!reveal||!allowedKey(r.skill))||
+         r.kind==='modifier_'+sdDisrupt&&reveal&&!allowedKey(sdDisrupt))continue;
+      mark.family=r.kind;
+      if(reveal){
+       mark.detail=sdBadges.get(r.kind);
+       if(mark.detail==='sd-poison'){
+        const stack=[...r.stacks].reverse().find(([when])=>millis(when)<=t);
+        if(!stack||stack[1]<=0||!own(r.target,side)&&!visible(stack[2],side))continue;
+        mark.count=stack[1];
+       }else if(mark.detail!=='sd-break'&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      }
+      const previous=holder.findIndex(m=>m.family===r.kind);
+      if(previous<0)holder.push(mark);else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
      }else if(r.kind===maledictMod&&r.skill===maledict&&Replay.key(r.actor)==='witch_doctor'){
       if(!reveal||!allowedKey(maledict))continue;
       mark.detail='maledict';
@@ -923,12 +948,13 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='hits'){
-     const k=cfg(r[1]),burst=k===maledict&&!!(r[12]&2048);
+     const named=cfg(r[1]),k=named===sdPoison&&(r[12]&4096)?sdRelease:named;
+     const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
-     if(k===ioSpirits||k===nightFear||k===nightFeast||k===nightDark||gyroPulseOnly.has(k)||((burst||k===callDown)&&!p.layers.areas))continue;
+     if(k===ioSpirits||k===nightFear||k===nightFeast||k===nightDark||gyroPulseOnly.has(k)||((burst||flash||k===callDown)&&!p.layers.areas))continue;
      if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
-     out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:{})});
+     out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:flash?{flash:true}:{})});
      continue;
     }
     if(kind==='flights'){

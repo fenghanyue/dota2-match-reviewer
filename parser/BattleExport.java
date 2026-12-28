@@ -378,7 +378,11 @@ public final class BattleExport {
             (realTarget||k.equals("witch_doctor_paralyzing_cask"));
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
-        if (!death && !damage && !expiry && !relay && !(cast && k!=null)) return;
+        boolean cleanseHeal=type.equals("heal") && SD_CLEANSE.equals(k) && realActor && realTarget
+            && e.hasValue() && e.getValue()>0;
+        boolean poisonBoundary=realActor && realTarget && SD_POISON_MOD.equals(k)
+            && (type.equals("modifier_add") || type.equals("modifier_remove") || type.equals("modifier_stack_event"));
+        if (!death && !damage && !cleanseHeal && !poisonBoundary && !expiry && !relay && !(cast && k!=null)) return;
         int time=game.active||closing?logTime(e):0;
         if (time<0) return;
         int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)
@@ -776,7 +780,7 @@ public final class BattleExport {
         innates.reset();
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
-        medusaGazes.clear();maledicts.clear();maledictSounds.clear();
+        medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
         nightFearStarts.clear();nightFearAreas.clear();nightEndsOnDeath.clear();
         nightVoidHits.clear();nightVoidDone.clear();
@@ -1167,6 +1171,26 @@ public final class BattleExport {
 
     private static final String MALEDICT_MOD="modifier_maledict";
     private static final int MALEDICT_BURST_SOUND=322147376, MALEDICT_BURST_HIT=2048;
+    private static final String SD_DISRUPTION="shadow_demon_disruption",
+        SD_PURGE="shadow_demon_demonic_purge", SD_CLEANSE="shadow_demon_demonic_cleanse",
+        SD_POISON="shadow_demon_shadow_poison", SD_POISON_MOD="modifier_"+SD_POISON;
+    private static final int SD_POISON_BURST_SOUND=(int)3414050529L, SD_POISON_BURST_HIT=4096;
+    private final Map<Integer,Integer> shadowBurstSounds=new HashMap<>();
+
+    // Native modifier handles identify the recipient and the real ability
+    // even when Purge and Cleanse share the same modifier name.
+    private boolean shadowDemonStatus(Modifier m,int target) throws IOException {
+        if (target<0 || m.isAura || slot(m.caster)<0) return false;
+        String ability=spell(entity(m.ability));
+        if (ability==null || !(m.name.equals("modifier_"+SD_DISRUPTION) && ability.equals(SD_DISRUPTION)
+            || m.name.equals("modifier_shadow_demon_purge_slow") && (ability.equals(SD_PURGE)||ability.equals(SD_CLEANSE)))) return false;
+        Object[] row=a(now,target,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+            key(ability),-1,m.duration,m.ability,mask(entity(m.parent))&mask(entity(m.caster)));
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        return true;
+    }
+
     private record Maledict(Modifier mod,int from) {}
     private final Map<Integer,Maledict> maledicts=new HashMap<>();
     private final Map<Integer,Integer> maledictSounds=new HashMap<>();
@@ -1177,6 +1201,11 @@ public final class BattleExport {
         // actual extra pulse. Neither the half-second DoT nor a zero-damage
         // scheduled pulse emits it. Scope the observed hash to supported builds.
         if (!game.active) return;
+        if (m.getSoundeventHash()==SD_POISON_BURST_SOUND) {
+            int victim=handle(index(m.getSourceEntityIndex()));
+            if (slot(victim)>=0) shadowBurstSounds.put(victim,ctx.getTick());
+            return;
+        }
         if (m.getSoundeventHash()==CALL_DOWN_IMPACT_SOUND) {callDownSound(ctx,m);return;}
         if (m.getSoundeventHash()!=MALEDICT_BURST_SOUND || !rules.enabled(BattleRules.MALEDICT)) return;
         int target=handle(index(m.getSourceEntityIndex()));
@@ -1222,7 +1251,7 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
-        if (nightModifier(m,j) || exactMaledict(m,j)) return;
+        if (shadowDemonStatus(m,j) || nightModifier(m,j) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
@@ -3756,7 +3785,20 @@ public final class BattleExport {
                 cast(p.event,millis(p.stamp-game.startTime));
             opening.clear();
         }
+        // Both the projectile's hit and the detonation carry SD_POISON
+        // as inflictor. Target's explosion sound plus its ordered removal
+        // identifies the first matching positive damage after that removal.
+        // A fresh add/stack cancels the candidate; a lethal dart logs its
+        // damage before the removal and has no detonation sound.
+        Map<String,Integer> poisonRemovals=shadowBurstSounds.isEmpty()?null:new HashMap<>();
         for (Log l:logs) {
+            String poisonPair=l.realActor&&l.realTarget&&poisonRemovals!=null
+                && (SD_POISON_MOD.equals(l.name)||SD_POISON.equals(l.name))
+                ?l.actor+":"+l.target:null;
+            if (poisonPair!=null && SD_POISON_MOD.equals(l.name)) {
+                if (l.type.equals("modifier_remove")) poisonRemovals.put(poisonPair,l.tick);
+                else poisonRemovals.remove(poisonPair);
+            }
             switch (l.type) {
                 case "ability","item","ability_trigger" -> cast(l,l.time);
                 case "death" -> global(l);
@@ -3767,7 +3809,7 @@ public final class BattleExport {
                         add(shields,l.time,3,j,aegis[j],0,0,l.mask,l.tick);
                     }
                 }
-                case "damage" -> {
+                case "damage","heal" -> {
                     int target=l.realTarget?slot(l.target):-1;
                     int actor=l.realActor?slot(l.actor):-1;
                     if (actor<0 && target<0) continue;
@@ -3777,8 +3819,11 @@ public final class BattleExport {
                     Point p=position(entity(victim));
                     if (p!=null) {
                         int id=key(l.name);
+                        boolean poisonBurst=target>=0 && poisonPair!=null
+                            && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
+                            && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
-                            l.amount,l.category,slot(l.owner),l.flags,-1);
+                            l.amount,l.category,slot(l.owner),l.flags|(poisonBurst?SD_POISON_BURST_HIT:0),-1);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -3936,6 +3981,7 @@ public final class BattleExport {
         actions(t);
         updateChannels(t);
         maledictSounds.clear();
+        shadowBurstSounds.clear();
         updateObjects(t);
         sampleIoSpirits();
         for (int j=0;j<10;j++) {

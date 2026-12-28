@@ -36,6 +36,8 @@ const BattleView=(()=>{
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k==='shadow_demon_shadow_poison_release'||k==='shadow_demon_demonic_cleanse'?'#82fa82':
+  k==='shadow_demon_demonic_purge'||k==='shadow_demon_disruption'?'#ca8bff':
   k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
@@ -49,9 +51,9 @@ const BattleView=(()=>{
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
-   const label=(r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':'');
-   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:art(r.skill))+
-    (r.remaining?'<small>'+esc(r.remaining)+'</small>':'')+'</span>';
+   const label=(r.detail==='sd-break'?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
+   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:r.detail==='sd-break'?'⊘':art(r.skill))+
+    (r.remaining?'<small>'+esc(r.remaining)+'</small>':r.count?'<small>'+esc(r.count)+'</small>':'')+'</span>';
   }).join('');
   if(!m)return details;
   const label=Replay.effect[m.key]?.[0]||BattleIndex.generic(m.rank);
@@ -1011,7 +1013,13 @@ const BattleView=(()=>{
     const [x,y]=px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.burst){
+    if(hit.flash){
+     const r=Math.max(size/2+3,10)+hit.phase*15;
+     ctx.shadowBlur=7;ctx.shadowColor=tint;
+     circle(x,y,r,null,tint,2.2);
+     ctx.shadowBlur=0;
+     circle(x,y,r*.68,'#80ff7730','#beffad',1.15);
+    }else if(hit.burst){
      const r=Math.max(size/2+3,10)+hit.phase*16;
      ctx.shadowBlur=7;ctx.shadowColor='#9d52e8';
      circle(x,y,r,null,'#d996ff',2.2);
