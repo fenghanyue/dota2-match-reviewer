@@ -411,8 +411,10 @@ const itemControls=new Map([
  ['modifier_sheepstick_debuff','item_sheepstick'],
  ['modifier_eul_cyclone','item_cyclone'],
  ['modifier_wind_waker','item_wind_waker'],
- ['modifier_lion_voodoo','lion_voodoo']
+ ['modifier_lion_voodoo','lion_voodoo'],
+ ['modifier_pudge_dismember','pudge_dismember']
 ]);
+const controlTags={item_sheepstick:'变羊',lion_voodoo:'妖术',pudge_dismember:'肢解'};
 function controlCasts(b){
  const packets=new Map(),items=new Set(itemControls.values());
  const handle=x=>Number.isInteger(x)&&x>0&&x<16777215;
@@ -593,11 +595,11 @@ function packState(){
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
-   if(e[5]==='modifier_lion_mana_drain'&&b.benefit===null){
+   if((e[5]==='modifier_lion_mana_drain'||e[5]==='modifier_pudge_meat_hook')&&b.benefit===null){
     const caster=heroIndex(e[3]);
     if(caster>=0&&data.teams?.[caster]&&data.teams?.[j]){
      b.benefit=data.teams[caster]===data.teams[j];
-     if(b.benefit)b.tag='法力吸取 · 传蓝';
+     if(b.benefit)b.tag=e[5]==='modifier_lion_mana_drain'?'法力吸取 · 传蓝':'肉钩 · 救队友';
     }
    }
    if(control){
@@ -611,7 +613,7 @@ function packState(){
      pendingControls.get(k).push(b);
     }
     if(control.otherUnit)continue;
-    b.tag=sk==='item_sheepstick'?'变羊':sk==='lion_voodoo'?'妖术':control.role==='self'?'自吹':control.role==='ally'?'队友吹起':'吹起';
+    b.tag=Object.hasOwn(controlTags,sk)?controlTags[sk]:control.role==='self'?'自吹':control.role==='ally'?'队友吹起':'吹起';
     b.benefit=control.role==='self'||control.role==='ally';
     statuses[j].push(b);
     continue;

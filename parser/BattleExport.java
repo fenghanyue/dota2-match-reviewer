@@ -785,7 +785,7 @@ public final class BattleExport {
         for (MonkeyMark[] marks:monkeyMarks) Arrays.fill(marks,null);
         springReleases.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
-        active.clear();cloneBuffs.clear();beamAreas.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
+        active.clear();cloneBuffs.clear();beamAreas.clear();particleAreas.clear();particles.clear();hooks.clear();orders.clear();tracking.clear();linear.clear();
         wardFlightOrigins.clear();wardTrail.clear();
         if (game.active) note("tableReset");
     }
@@ -1007,7 +1007,9 @@ public final class BattleExport {
                 boolean blast=BattleRules.BLAST.equals(c.key) && c.source!=m.parent &&
                     m.name.equals("modifier_invoker_deafening_blast_knockback") &&
                     now>=c.time && now-c.time<=1500;
-                if ((hop||push||reverse||blast) && previous[j]!=null) {
+                boolean pull=BattleRules.pullMotion(c.key,m.name) && c.target==m.parent
+                    && Math.abs(now-c.time)<300;
+                if ((hop||push||reverse||blast||pull) && previous[j]!=null) {
                     Point origin=previous[j], requested=null;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
@@ -1018,7 +1020,7 @@ public final class BattleExport {
                             requested=p.end;
                         }
                     }
-                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast?Math.max(now,c.time):c.time,
+                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast||pull?Math.max(now,c.time):c.time,
                         origin,mask(game.heroes[j]),requested));
                 }
             }
@@ -1249,17 +1251,61 @@ public final class BattleExport {
                 origin.ix(),origin.iy(),0,trail.data,0,clipped?5:6,cast.ability,BattleRules.PARTICLE);
         }
     }
+    private static final class Hook {
+        final int id;
+        int caster, seenTick=-1, startTime=-1, turnTime=-1, victim;
+        Cast cast;
+        Point origin, maxEnd, catchPoint, returnAnchor;
+        float speed, maxDist, width;
+        boolean caught, turned, dropped, dropEmitted, ended, outEmitted;
+        Hook(int id,int caster) {this.id=id;this.caster=caster;}
+    }
+    private final Map<Integer,Hook> hooks=new LinkedHashMap<>();
+    private final Set<Integer> usedHookCasts=new HashSet<>();
     private final Map<Integer,Particle> particles=new LinkedHashMap<>();
     private final Set<Integer> endedParticles=new HashSet<>();
     @OnMessage(CUserMsg_ParticleManager.class)
     public void particle(CUserMsg_ParticleManager m) {
         if (!game.active) return;
         int id=m.getIndex();
+        Hook hk=hooks.get(id);
+        if (hk!=null) {
+            if (m.hasDestroyParticle()) {hk.ended=true;return;}
+            if (m.hasUpdateParticleEnt()) {
+                var cp=m.getUpdateParticleEnt();
+                int i=cp.getControlPoint();
+                Point fb=cp.hasFallbackPosition()?world(cp.getFallbackPosition().getX(),cp.getFallbackPosition().getY()):null;
+                if (i==0 && hk.origin==null) {
+                    if (good(cp.getEntityHandle())) hk.caster=cp.getEntityHandle();
+                    hk.origin=fb!=null?fb:position(entity(hk.caster));
+                } else if (i==1 && !hk.turned) {
+                    hk.turned=true;
+                    hk.victim=cp.getEntityHandle();
+                    hk.catchPoint=fb!=null?fb:position(entity(hk.victim));
+                } else if (i==1 && hk.turned && hk.caught && cp.getEntityHandle()==hk.caster) {
+                    hk.dropped=true;
+                }
+            } else if (m.hasUpdateParticleTransform() && m.getUpdateParticleTransform().hasPosition()) {
+                var cp=m.getUpdateParticleTransform();
+                var v=cp.getPosition();
+                int i=cp.getControlPoint();
+                if (i==0 && hk.turned) hk.returnAnchor=world(v.getX(),v.getY());
+                else if (i==1 && !hk.turned) hk.maxEnd=world(v.getX(),v.getY());
+                else if (i==2) {hk.speed=v.getX();hk.maxDist=v.getY();hk.width=v.getZ();}
+                else if (i==5 && v.getX()>=0.5f) hk.caught=true;
+            }
+            return;
+        }
         if (m.hasDestroyParticle()) {endedParticles.add(id);return;}
         if (m.hasCreateParticle()) {
             var cr=m.getCreateParticle();
             String res=resource(cr.getParticleNameIndex());
             if (res.isEmpty() || particles.size()>=4096) return;
+            if (res.equals("pudge_meathook") && rules.enabled(BattleRules.HOOK)) {
+                int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
+                hooks.put(id,new Hook(id,good(source)?source:owner));
+                return;
+            }
             if (res.equals("dropped_aegis") && good(cr.getEntityHandle())) groundShields.add(cr.getEntityHandle());
             int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
             if (res.equals("immunity_sphere") && good(owner) && rules.enabled(BattleRules.SPHERE))
@@ -1744,6 +1790,130 @@ public final class BattleExport {
         }
         callDownMarkers.removeIf(m->now-m.time>2200);
         callDownEnds.clear();callDownSounds.clear();
+    }
+    private void emitHookLeg(Hook h,int from,int end,Point start,Point dest,int targetSlot,int targetHandle,
+                             int width,boolean clipped) throws IOException {
+        double dx=dest.x-start.x,dy=dest.y-start.y,dist=Math.hypot(dx,dy);
+        float spd=h.speed>0?h.speed:1600f;
+        float legDist=width>0&&!h.caught&&h.maxDist>0?h.maxDist:(float)dist;
+        float velSpd=width==0&&end>from&&dist>0?(float)(dist/((end-from)/1000.0)):spd;
+        float vx=dist>0?(float)(dx/dist*velSpd):0f,vy=dist>0?(float)(dy/dist*velSpd):0f;
+        if (clipped) {
+            add(flights,from,end,key(BattleRules.HOOK),h.cast.slot,targetSlot,2,h.cast.id,
+                h.cast.source,targetHandle,h.id,start.x,start.y,vx,vy,0,0,legDist,spd,width,width,BattleRules.CLIPPED);
+        } else {
+            add(flights,from,end,key(BattleRules.HOOK),h.cast.slot,targetSlot,2,h.cast.id,
+                h.cast.source,targetHandle,h.id,start.x,start.y,vx,vy,0,0,legDist,spd,width,width);
+        }
+    }
+    // Meat Hook emits one pudge_meathook particle per cast with exact CP2
+    // (speed, maxDist, latchWidth), switching CP1 to the caught entity (CP5=1)
+    // or back to the caster on miss, and destroying on return completion.
+    private void updateHooks(int tick) throws IOException {
+        for (var it=hooks.values().iterator();it.hasNext();) {
+            Hook h=it.next();
+            if (h.seenTick<0) h.seenTick=tick;
+            if (h.cast==null) {
+                for (Iterator<Cast> ci=recent.descendingIterator();ci.hasNext();) {
+                    Cast c=ci.next();
+                    if (tick-c.tick>2) break;
+                    if (BattleRules.HOOK.equals(c.key) && c.source==h.caster && !usedHookCasts.contains(c.id)) {
+                        h.cast=c;usedHookCasts.add(c.id);
+                        h.startTime=Math.max(c.time,now);
+                        if (h.origin==null) h.origin=c.origin;
+                        break;
+                    }
+                }
+                if (h.cast==null) {
+                    if (h.ended || tick-h.seenTick>3) it.remove();
+                    continue;
+                }
+            }
+            if (h.origin==null || h.maxEnd==null) {
+                if (h.ended || tick-h.seenTick>120) it.remove();
+                continue;
+            }
+            if (h.turned && !h.outEmitted) {
+                h.outEmitted=true;
+                h.turnTime=Math.max(h.startTime,now);
+                Entity vent=h.caught?entity(h.victim):null;
+                int vSlot=h.caught?slot(h.victim):-1;
+                if (h.caught) {
+                    if (h.catchPoint==null) h.catchPoint=position(vent);
+                    if (h.catchPoint==null) {
+                        double dx=h.maxEnd.x-h.origin.x,dy=h.maxEnd.y-h.origin.y,len=Math.hypot(dx,dy);
+                        double tr=Math.min(h.maxDist>0?h.maxDist:len,(h.speed>0?h.speed:1600f)*(h.turnTime-h.startTime)/1000.0);
+                        h.catchPoint=len>0?new Point((float)(h.origin.x+dx/len*tr),(float)(h.origin.y+dy/len*tr)):h.origin;
+                    }
+                } else {
+                    h.catchPoint=h.maxEnd;
+                }
+                int w=h.width>0?Math.round(h.width):100;
+                boolean instant=h.ended && now<=h.turnTime;
+                emitHookLeg(h,h.startTime,h.turnTime,h.origin,h.maxEnd,
+                    instant&&h.caught?vSlot:-1,instant&&h.caught?h.victim:0,w,false);
+                if (h.caught && h.catchPoint!=null) {
+                    int vis=vent!=null?mask(vent):mask(entity(h.caster));
+                    int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL;
+                    String tag=null;
+                    if (vSlot<0 && vent!=null) {
+                        if ("CDOTA_Item_Rune".equals(name(vent))) tag="dota_item_rune";
+                        else {
+                            String u=game.unitName(vent);
+                            if (u!=null && u.matches("[a-z0-9_]{1,96}")) tag=u;
+                        }
+                    }
+                    if (tag!=null) {
+                        add(regions,h.turnTime,h.turnTime,h.cast.id,h.victim,h.catchPoint.x,h.catchPoint.y,
+                            0,0,vis,proof,h.turnTime,List.of(),List.of(),0,h.turnTime,0,0,0,h.turnTime,
+                            -1,0,0,now,now,-1,key(tag));
+                    } else {
+                        add(regions,h.turnTime,h.turnTime,h.cast.id,h.victim,h.catchPoint.x,h.catchPoint.y,
+                            0,0,vis,proof,h.turnTime,List.of(),List.of(),0,h.turnTime,0,0,0,h.turnTime,
+                            -1,0,0,now,now,-1);
+                    }
+                    Modifier hookMod=null;
+                    for (Modifier m:pendingMods) {
+                        if ("modifier_pudge_meat_hook".equals(m.name) && m.parent==h.victim
+                                && m.caster==h.caster && m.ability==h.cast.ability && !endedMods.contains(m.serial)) {
+                            hookMod=m;break;
+                        }
+                    }
+                    if (hookMod!=null) {
+                        if (h.cast.slot>=0 && h.victim!=h.cast.source && vSlot!=h.cast.slot)
+                            draining.put(hookMod.serial,new DrainLeg(h.cast,h.victim,vSlot,0,hookMod.serial,h.turnTime,tick));
+                        if (vSlot>=0) forced.put(hookMod.serial,new Motion(h.cast,vSlot,h.turnTime,h.catchPoint,vis,null));
+                    }
+                }
+            }
+            if (h.dropped && !h.dropEmitted && h.outEmitted && !h.ended && now>h.turnTime) {
+                h.dropEmitted=true;
+                Point anchor=h.returnAnchor!=null?h.returnAnchor:h.origin;
+                double dx=anchor.x-h.catchPoint.x,dy=anchor.y-h.catchPoint.y,len=Math.hypot(dx,dy);
+                double tr=Math.min(len,(h.speed>0?h.speed:1600f)*(now-h.turnTime)/1000.0);
+                Point mid=len>0?new Point((float)(h.catchPoint.x+dx/len*tr),(float)(h.catchPoint.y+dy/len*tr)):h.catchPoint;
+                emitHookLeg(h,h.turnTime,now,h.catchPoint,mid,slot(h.victim),h.victim,0,false);
+                h.turnTime=now;
+                h.catchPoint=mid;
+                h.caught=false;
+                h.victim=0;
+            }
+            if (h.ended) {
+                int endTime=Math.max(h.outEmitted?h.turnTime:h.startTime,now);
+                if (!h.outEmitted) {
+                    int w=h.width>0?Math.round(h.width):100;
+                    emitHookLeg(h,h.startTime,endTime,h.origin,h.maxEnd,-1,0,w,false);
+                } else if (endTime>h.turnTime) {
+                    Point retTo=h.returnAnchor!=null?h.returnAnchor
+                        :(h.caught?h.origin:(position(entity(h.caster))!=null?position(entity(h.caster)):h.origin));
+                    int tSlot=h.caught?slot(h.victim):-1,tHandle=h.caught?h.victim:0;
+                    emitHookLeg(h,h.turnTime,endTime,h.catchPoint,retTo,tSlot,tHandle,0,false);
+                }
+                it.remove();
+            } else if (now-h.startTime>6000) {
+                it.remove();
+            }
+        }
     }
     private void particleStart(int id,Particle p) throws IOException {
         if (CALL_DOWN_MARKER.equals(p.name)) {callDownMarker(p);return;}
@@ -2849,7 +3019,7 @@ public final class BattleExport {
         for (var it=forced.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             Motion m=entry.getValue();
-            if (!endedMods.contains(entry.getKey()) && now-m.start<4000) continue;
+            if (!endedMods.contains(entry.getKey()) && now-m.start<6000) continue;
             it.remove();
             Entity hero=game.heroes[m.target];
             Point p=position(hero);
@@ -3023,6 +3193,15 @@ public final class BattleExport {
             if (old!=null && old.cast==c) continue;
             channelEnd(id);
             int normal=BattleRules.SPRING.equals(k) && !monkeySpring(c)?0:BattleCatalog.channel(k,c.level);
+            String chanMod=BattleRules.channelModifier(k);
+            if (chanMod!=null) {
+                for (Modifier m:pendingMods) {
+                    if (chanMod.equals(m.name) && m.caster==c.source && m.ability==c.ability && m.duration>0) {
+                        normal=m.duration;
+                        break;
+                    }
+                }
+            }
             // TP time can vary with other teleports. A fixed base time is
             // not a promise that this specific channel finishes in 3 seconds.
             Teleport tp=tpEnds.remove(id);
@@ -3193,6 +3372,7 @@ public final class BattleExport {
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
         fingerBeams(tick);
+        updateHooks(tick);
         arrivals.clear();
         for (int id:endedParticles) {
             graspLand(id);
@@ -3434,6 +3614,18 @@ public final class BattleExport {
             Object[] row=Arrays.copyOf(f,21);
             row[1]=now+1;row[20]=BattleRules.CLIPPED;
             add(flights,row);
+        }
+        for (Hook h:hooks.values()) {
+            if (h.cast==null || h.origin==null || h.maxEnd==null) continue;
+            if (!h.outEmitted) {
+                int w=h.width>0?Math.round(h.width):100;
+                emitHookLeg(h,h.startTime,now+1,h.origin,h.maxEnd,-1,0,w,true);
+            } else if (!h.ended) {
+                Point retTo=h.returnAnchor!=null?h.returnAnchor
+                    :(h.caught?h.origin:(position(entity(h.caster))!=null?position(entity(h.caster)):h.origin));
+                int tSlot=h.caught?slot(h.victim):-1,tHandle=h.caught?h.victim:0;
+                emitHookLeg(h,h.turnTime,now+1,h.catchPoint!=null?h.catchPoint:h.maxEnd,retTo,tSlot,tHandle,0,true);
+            }
         }
         List<Object> tracks=new ArrayList<>();
         for (Path p:paths) tracks.add(p.data);

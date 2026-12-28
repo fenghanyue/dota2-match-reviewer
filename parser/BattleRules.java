@@ -33,6 +33,7 @@ final class BattleRules {
         FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
         CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether",
         IMPALE="lion_impale", VOODOO="lion_voodoo", DRAIN="lion_mana_drain", FINGER="lion_finger_of_death",
+        HOOK="pudge_meat_hook", DISMEMBER="pudge_dismember",
         SPHERE="item_sphere";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
@@ -60,6 +61,17 @@ final class BattleRules {
             case TETHER -> modifier.equals("modifier_wisp_tether_haste");
             default -> false;
         };
+    }
+    // Targeted channeled disables whose target modifier carries the exact
+    // server-computed duration (talents, debuff amp and status resistance).
+    static String channelModifier(String key) {
+        return switch (key) {
+            case DISMEMBER -> "modifier_pudge_dismember";
+            default -> null;
+        };
+    }
+    static boolean pullMotion(String key,String modifier) {
+        return DISMEMBER.equals(key) && "modifier_pudge_dismember_pull".equals(modifier);
     }
     static String normal(String key) {
         return key.replace("item_","").replace("_","").replace("zuus","zeus")

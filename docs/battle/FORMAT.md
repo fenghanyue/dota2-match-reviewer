@@ -101,13 +101,16 @@
 - 羁绊用施法者的 `modifier_wisp_tether` 和目标的 `modifier_wisp_tether_haste` 确定时段。近距离连接可以全程站在原地。移动消息编号为 0 表示这一段只从状态确认。
 - 牺牲用 `modifier_huskar_life_break_charge` 和起跳同帧唯一匹配的移动消息。要求速度 1,200、起点距施法者至多 64 个游戏单位、目标与施放相符，目标状态序号填 0。落地后的减速单独核对。
 - 法力吸取以目标身上的 `modifier_lion_mana_drain` 确定各条连线的独立起止时段，阿哈利姆魔晶下同一次施放可并行记录多条连线。无魔晶时施法者状态序号填 0，有魔晶时填入同帧的 `modifier_lion_mana_drain_immunity` 序号；移动消息编号为 0。按施法者与目标英雄的阵营区分敌方吸蓝与友方传蓝。
+- 肉钩命中并触发 `modifier_pudge_meat_hook` 时，以施法者状态序号 0、目标状态序号与目标完整句柄写入 `connections`（移动消息编号为 0），并在全图与施法方视角追踪拉回钩链；英雄目标同时写入 `moves` 记录抓取点到实际落点的拉回位移。
 - 已匹配的移动消息退出普通弹道配对。显示连线要求施法者属于所选阵营或处于全图视角。英雄目标须在该段开始时和当前都可见。目标英雄位为 -1 时，按完整句柄在兵野图层查该段开始时就在场且至今连续在场的单位。隐藏兵线或野怪时，对应连线和目标圈一起收起。
 
-## 莱恩专项区域与光束
+## 莱恩与帕吉专项数据
 
 - **裂地尖刺**：单道与 20 级三道天赋（`special_bonus_unique_lion_10`）均按 `CreateLinearProjectile` 的 `fowRadius` 与 `140 + 范围加成` 交叉核对后写入直线弹道半宽。
 - **范围型妖术**：已学 25 级天赋 `special_bonus_unique_lion_4` 且匹配点地指令（`casts[11] == 5`）时，需在同帧至少有一个受控单位（`modifier_lion_voodoo` 或 `lion_spell_voodoo_ambient`）落在点地坐标 `250 + 范围加成` 半径内（含碰撞半径容差）且无越界受控单位，才在 `regions` 写入瞬时范围圈（`INSTANT | SPECIAL | SIZE`），只在全图与施法方显示。证据不足或空放时不画范围圈，各受控英雄仍按实际状态计时。
 - **死亡之指**：依据同帧 `lion_spell_finger_of_death` 粒子（`CP0` 施法者、`CP1` 受击目标、`CP3` 光束起点）与 `modifier_lion_finger_of_death`（0.25 秒）状态写入 `regions`（`shape = 3` 线带，按状态序号的移除结束）。主光束（`CP3 == CP0`）在持有神杖（或莲花反弹产生溅射）时将神杖溅射半径 `325 + 范围加成` 写入 `regions[6]`；溅射支线（`CP3 != CP0`）加 `SECONDARY`（256）标记；清莲宝珠反弹光束要求目标身上存在 `modifier_item_lotus_orb_active` 并在 `regions[25]` 写入 `item_lotus_orb`。0.25 秒后的实际伤害仍独立由 `hits` 记录。
+- **肉钩**：按粒子实例编号追踪 `pudge_meathook` 粒子生命周期（`CP0` 起点与回钩锚点、`CP1` 最远点与折返目标、`CP2` 速度/最大距离/抓取宽度、`CP5` 命中标志）。出钩段以 `flights` 类型 2 写入（宽度列 `18..19` 为实测抓取宽度 100），回钩段宽度列置 0 并携带命中目标槽位与完整句柄；拉回中途目标挣脱（`CP1` 切回施法者）时拆分为拉人段与空钩收回段。命中瞬时爆点写入 `regions`（`INSTANT | PARTICLE | SPECIAL`），非十人英雄目标在 `regions[25]` 写入 `dota_item_rune` 或具体单位名。
+- **肢解**：`channels[3]` 标准时长直接取同帧 `modifier_pudge_dismember` 实测时长（自动反映 20 级 `+0.75秒` 天赋及减益增强），`modifier_pudge_dismember_pull` 写入 `moves` 记录拉近位移；播放器通过可复用的 `targetedChannels` 注册表渲染施法者横向引导条、目标锁定倒计时环与提前中断/目标阵亡收尾提示。
 
 ## 矮人直升机：召唤飞弹
 
