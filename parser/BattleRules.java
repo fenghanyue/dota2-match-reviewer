@@ -27,6 +27,7 @@ final class BattleRules {
         OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",
         FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
         CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether",
+        IMPALE="lion_impale", VOODOO="lion_voodoo", DRAIN="lion_mana_drain", FINGER="lion_finger_of_death",
         SPHERE="item_sphere";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
     static final int SECONDARY=256, VECTOR=512, TERMINAL=1024, INSTANT=2048, CLIPPED=4096, GLACIER=8192, LAUNCH=16384, CLONE_BUFF=32768, RAY=65536, THREAD=131072;
@@ -263,13 +264,13 @@ final class BattleRules {
     // Valve 7.42 special values. A travel message alone supplies neither
     // width nor talent state. Only widen a resolved projectile at launch.
     record Width(int near,int far) {}
-    Width width(String key,float distance,boolean impaleCone) {
+    Width width(String key,float distance) {
         if (!enabled(key) || !(distance>0)) return null;
         return switch (key) {
             case FIRE -> Math.abs(distance-750)<1 || Math.abs(distance-1100)<1 ? new Width(150,250) : null;
             case "lina_dragon_slave" -> distance>=1074 ? new Width(275,200) : null;
             case "snapfire_scatterblast" -> distance>=799 ? new Width(250,400) : null;
-            case "lion_impale" -> impaleCone?null:new Width(140,140);
+            case IMPALE -> new Width(140,140);
             case "mirana_arrow" -> Math.abs(distance-3000)<1 ? new Width(115,115) : null;
             case "shadow_demon_shadow_poison", "clinkz_burning_barrage" -> new Width(200,200);
             case "drow_ranger_wave_of_silence" -> new Width(250,250);
@@ -455,7 +456,7 @@ final class BattleRules {
         return switch (k) {
             case "disruptor_kinetic_field", "mars_arena_of_blood", "monkey_king_wukongs_command" -> RING;
             case WALL, REPLICA, SNARE -> BARRIER;
-            case SLASH -> BAND;
+            case SLASH, FINGER -> BAND;
             case FIRE -> CONE;
             default -> 0;
         };

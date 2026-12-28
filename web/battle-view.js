@@ -18,8 +18,10 @@ const BattleView=(()=>{
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
- const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen';
- const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
+ const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
+  voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
+ const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k.startsWith('item_')?'#ffcf79':'#99e9e6';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
@@ -268,6 +270,27 @@ const BattleView=(()=>{
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
     if(z.axis){
      const end=px(z.axis);
+     if(k===finger){
+      if(!inView([x,y],r+16)&&!inView(end,r+16))continue;
+      const beam=z.reflected?'#ff86a4':tint;
+      if(!z.secondary&&r>0)circle(...end,r,beam+'1f',beam,1.4,[5,3]);
+      ctx.save();
+      if(z.secondary){
+       path([[x,y],end],'#420d1c99',3.8);
+       path([[x,y],end],'#ff88a6',1.6,[5,2]);
+       circle(...end,2.8,'#ffe3eb',beam,1.1);
+      }else{
+       ctx.shadowBlur=8;ctx.shadowColor=beam;
+       path([[x,y],end],beam+'55',6.2);
+       arrow([x,y],end,beam,2.4);
+       path([[x,y],end],'#ffe4ec',1.1);
+       circle(...end,3.4,'#fff0f4',beam,1.3);
+       if(zoom>=2)label(k,z.reflected?[(x+end[0])/2,(y+end[1])/2]:end,4,-.65,art(k),
+        z.reflected?'反弹 · 死亡之指':title(k),beam,z.reflected?null:z.cast);
+      }
+      ctx.restore();
+      continue;
+     }
      if(z.impact){
       // The staff lands in one instant. Keep the two endpoints fixed
       // while the impact fades, even if the caster jumps away.
@@ -390,22 +413,31 @@ const BattleView=(()=>{
      if(zoom>=2.1)label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
     }
    }
+   const drainCounts=new Map();
+   for(const c of scene.connections)if(c.key===drain)drainCounts.set(c.cast,(drainCounts.get(c.cast)||0)+1);
    for(const c of scene.connections){
-    const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether';
+    const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether',siphon=c.key===drain;
     if(!inView(a,12)&&!inView(b,12))continue;
-    const tint=rope?'#71eeff':'#ffbd64',r=c.target<0?clamp(unit*58,5,8):size/2+3;
+    const tint=siphon?(c.ally?'#74ffb8':'#5cf2ff'):rope?'#71eeff':'#ffbd64',r=c.target<0?clamp(unit*58,5,8):size/2+3;
     const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
     if(length>r+size/2){
      const point=d=>[a[0]+dx*d/length,a[1]+dy*d/length];
      const start=point(size/2),end=point(length-r);
      path([start,end],'#081529a8',3.5);
-     if(rope)path([start,end],tint,1.7);
+     if(siphon){
+      path([start,end],tint,1.8);
+      if(c.ally)arrow(start,end,tint,1.6);
+      else arrow(end,start,tint,1.6);
+     }else if(rope)path([start,end],tint,1.7);
      else arrow(start,end,tint,1.5,true);
     }
     circle(...b,r,null,tint,1.6);
     guides.push({a,b,r});
-    if(!scene.casts.some(z=>z.cast===c.cast))
-     label(c.key,a,6,-1.1,art(c.key),zoom>=2?title(c.key):'',tint,c.cast);
+    if(siphon||!scene.casts.some(z=>z.cast===c.cast)){
+     const n=siphon?drainCounts.get(c.cast):1;
+     const text=siphon?(c.ally?'法力吸取 · 传蓝':n>1?title(c.key)+' ×'+n:title(c.key)):title(c.key);
+     label(c.key,a,6,-1.1,art(c.key),zoom>=2?text:'',tint,c.cast);
+    }
    }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest);
@@ -417,9 +449,9 @@ const BattleView=(()=>{
    for(const m of scene.itemControls){
     if(scene.itemControls.some(n=>n.target===m.target&&n.key===m.key&&!n.ended&&
        (m.ended||n.remaining>m.remaining)))continue;
-    const pin=points.find(p=>p.i===m.target),hex=m.key==='item_sheepstick';
+    const pin=points.find(p=>p.i===m.target),lionHex=m.key===voodoo,hex=m.key==='item_sheepstick'||lionHex;
     const a=pin&&!m.ended?[pin.u,pin.v]:px(m.point);
-    const tint=m.purged?'#b3ffe3':hex?'#f3c1ff':'#90e6ff';
+    const tint=m.purged?'#b3ffe3':lionHex?'#e7a6ff':hex?'#f3c1ff':'#90e6ff';
     for(const leg of m.trails)if(leg.length>1){
      const trail=leg.map(px);
      path(trail,'#113546cf',4);path(trail,tint,1.8);
@@ -428,7 +460,7 @@ const BattleView=(()=>{
     if(!inView(a,24))continue;
     if(m.ended){
      circle(...a,7,null,tint,1.5);
-     label(m.key,a,2,-1.4,art(m.key),m.purged?'已驱散':hex?'变羊结束':'落地',tint);
+     label(m.key,a,2,-1.4,art(m.key),m.purged?'已驱散':lionHex?'妖术结束':hex?'变羊结束':'落地',tint);
      continue;
     }
     const r=size/2+4;
@@ -437,7 +469,7 @@ const BattleView=(()=>{
      ctx.beginPath();ctx.arc(...a,r,-tau/4,tau*(m.remaining/m.normal-.25));
      ctx.strokeStyle=tint;ctx.lineWidth=2.3;ctx.stroke();
     }
-    const effect=hex?'变羊':m.role==='self'?'自吹':m.role==='ally'?'队友吹起':'吹起';
+    const effect=lionHex?'妖术':hex?'变羊':m.role==='self'?'自吹':m.role==='ally'?'队友吹起':'吹起';
     const tight=w<260&&scene.itemControls.length>1;
     const timer=m.remaining>0?(tight?'':' ')+Math.max(.1,m.remaining/1000).toFixed(1)+'秒':'';
     label(m.key,a,2,-1.4,tight&&hex?'':art(m.key),(m.role==='reverse'?'反弹':'')+effect+timer,tint);
@@ -450,6 +482,7 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k===drain&&scene.connections.some(z=>z.cast===c.cast))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
     }

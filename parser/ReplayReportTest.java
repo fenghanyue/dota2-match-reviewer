@@ -144,6 +144,11 @@ public final class ReplayReportTest {
     assert rules.size(nova,"maiden_crystal_nova",425,425,1,1000)==0;
     assert rules.size(nova,"maiden_crystal_nova",425,425,2,999)==0;
     assert new BattleRules("unknown").size(nova,"maiden_crystal_nova",425,425,2,1000)==0;
+    assert new BattleRules.Width(140,140).equals(rules.width("lion_impale",925));
+    assert new BattleRules.Width(140,140).equals(rules.width("lion_impale",1525));
+    assert new BattleRules("unknown").width("lion_impale",925)==null;
+    assert rules.shape("lion_finger_of_death")==BattleRules.BAND;
+    assert new BattleRules("unknown").shape("lion_finger_of_death")==0;
 
     // A late packet can correct the game clock backwards by several ticks.
     // Keep the earlier positions, permit simultaneous waves and replace the

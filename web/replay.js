@@ -23,6 +23,7 @@ const valid=Number.isFinite, integer=n=>valid(n)?Math.round(n):'—';
 const stackOnly=new Map([
  ['modifier_juggernaut_bladeform',['剑心犹在','juggernaut_bladeform','juggernaut']],
  ['modifier_tidehunter_leviathans_catch_counter',['利维坦的渔获','tidehunter_leviathans_catch','tidehunter']],
+ ['modifier_lion_finger_of_death_kill_counter',['死亡之指层数','lion_finger_of_death','lion']],
 ]);
 // These auras report a small refresh/linger value on application. If the
 // exact application has a recorded removal, that pair supplies its full interval.
@@ -277,12 +278,13 @@ function pairAuras(b,active){
   }
  }
 }
-// These items apply immediately. Bind the actual modifier to a unique
+// These abilities apply immediately. Bind the actual modifier to a unique
 // cast in the same packet and on the same clock, never to a nearby click.
 const itemControls=new Map([
  ['modifier_sheepstick_debuff','item_sheepstick'],
  ['modifier_eul_cyclone','item_cyclone'],
- ['modifier_wind_waker','item_wind_waker']
+ ['modifier_wind_waker','item_wind_waker'],
+ ['modifier_lion_voodoo','lion_voodoo']
 ]);
 function controlCasts(b){
  const packets=new Map(),items=new Set(itemControls.values());
@@ -290,7 +292,8 @@ function controlCasts(b){
  if(b?.version!==1||!Array.isArray(b.casts)||!/^dota_v705[3-7]$/.test(data.mapBuild))return ()=>null;
  for(const [i,c] of b.casts.entries()){
   const skill=b.names?.[c?.[1]];
-  if(!items.has(skill)||!Number.isInteger(c[8])||!handle(c[5])||!handle(c[6])||!handle(c[7])||
+  const aoeHex=skill==='lion_voodoo'&&c[3]===-1&&c[7]===0&&c[11]===5;
+  if(!items.has(skill)||!Number.isInteger(c[8])||!handle(c[5])||!handle(c[6])||(!aoeHex&&!handle(c[7]))||
      c[2]>=0&&c[3]>=0&&(c[2]===c[3])!==(c[5]===c[7]))continue;
   const id=c[8]+':'+c[0]+':'+skill;
   if(!packets.has(id))packets.set(id,[]);
@@ -311,6 +314,13 @@ function controlCasts(b){
    const cast=direct[0],double=b.casts[cast][2]===-1;
    const role=actor===target&&!double?'self':data.teams?.[actor]&&data.teams[actor]===data.teams[target]?'ally':'enemy';
    return {cast,role,double};
+  }
+  if(skill==='lion_voodoo'){
+   const area=source.filter(i=>b.casts[i][3]===-1&&b.casts[i][7]===0&&b.casts[i][11]===5);
+   if(area.length===1){
+    const cast=area[0],double=b.casts[cast][2]===-1;
+    return {cast,role:'enemy',double,aoe:true};
+   }
   }
   // A reflected effect has its own reversed log entry. Do not turn
   // an opponent's simultaneous independent cast into a reflection.
@@ -418,7 +428,8 @@ function packState(){
   }else if(e[2]==='modifier_add'){
    // The counter's count, provenance and positive presence come from its
    // stack event; an unclassified duration-less add by itself reveals nothing.
-   if(e[5]==='modifier_tidehunter_leviathans_catch_counter')continue;
+   if(e[5]==='modifier_tidehunter_leviathans_catch_counter'||
+      e[5]==='modifier_lion_finger_of_death_kill_counter'&&key(e[3])==='lion'&&key(e[4])==='lion')continue;
    const control=controlFor(e,j);
    if(!control&&prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
    if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
@@ -434,6 +445,13 @@ function packState(){
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
+   if(e[5]==='modifier_lion_mana_drain'&&b.benefit===null){
+    const caster=heroIndex(e[3]);
+    if(caster>=0&&data.teams?.[caster]&&data.teams?.[j]){
+     b.benefit=data.teams[caster]===data.teams[j];
+     if(b.benefit)b.tag='法力吸取 · 传蓝';
+    }
+   }
    if(control){
     b.control=control;
     const off=earlyEnds.get(k);
@@ -445,7 +463,7 @@ function packState(){
      pendingControls.get(k).push(b);
     }
     if(control.otherUnit)continue;
-    b.tag=sk==='item_sheepstick'?'变羊':control.role==='self'?'自吹':control.role==='ally'?'队友吹起':'吹起';
+    b.tag=sk==='item_sheepstick'?'变羊':sk==='lion_voodoo'?'妖术':control.role==='self'?'自吹':control.role==='ally'?'队友吹起':'吹起';
     b.benefit=control.role==='self'||control.role==='ally';
     statuses[j].push(b);
     continue;
@@ -667,11 +685,11 @@ function statusIcons(j){
    (!battle?.enhanced||battle.stateAllowed(o,view,ms)))
   .map(o=>({o,st:lastChangeAt(o.stacks,seekTime)}))
   // For an enemy the replay must also prove this count was observable.
-  .filter(({o,st})=>entitled||(
+  .filter(({o,st})=>(o.kind!=='modifier_lion_finger_of_death_kill_counter'||(st&&st[0]<=seekTime&&st[1]>0&&(entitled||allowed(st[2]))))&&(entitled||(
    (!o.stackOnly||allowed(st?.[2]))&&
    (!o.refreshWithStack||!valid(o.expectedEnd)||seekTime<o.expectedEnd||
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
-  ))
+  )))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
  const restoration=a.find(({o})=>o.switchSerial&&o.kind==='modifier_voodoo_restoration_aura');
  if(restoration){
