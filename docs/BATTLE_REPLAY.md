@@ -1,8 +1,10 @@
-# 在录像地图上复盘团战
+# 全场战斗回放
 
 [返回使用说明](../README.md) · [20 秒实际播放](images/issue31/battle-30m38.mp4) · [逐项核对表](battle/7.42/inventory.tsv) · [数据格式](battle/FORMAT.md) · [需求与参考图](https://github.com/fenghanyue/dota2-match-reviewer/issues/31)
 
-**这版能看到什么**　拖回团战前几秒，切到己方视角看当时谁露了头。再切全图慢放，能逐个看技能范围、物品、弹道、控制和死亡的先后。原有收藏与进度会保留。
+**从 00:00 到比赛结束**　拖到任意时刻，切到己方视角看当时谁露了头。再切全图慢放，能逐个看技能范围、物品、弹道、控制和死亡的先后。原有收藏与进度会保留。
+
+**主分支新增**　[兵线和野怪的实图与复测](battle/full-map/README.md)涵盖全局图层、暂停计时、熊灵的相位鞋、快速切换假腿和弹道目标。看[莱恩和大圣的逐帧对照](battle/full-map/README.md#点人和点地怎么分)，可以分清玩家点的位置、技能飞行或落下的方向和实际命中的人。下文的 133 局统计与设备数据保留 v0.7.0 发布时的结果，方便对照。
 
 **测到了哪一步**　133 局覆盖 128 名英雄，466,295 条阵容技能和物品日志都找到了对应记录。落点、半径、状态起止和阵营视野分别核查。缺证据时，地图只显示可确认的部分。查具体英雄或物品可看[逐项结论](battle/7.42/inventory.tsv)和[验证进度](#验证到了哪一步)。
 
@@ -374,6 +376,8 @@
 
 ### 验证到了哪一步
 
+主分支的[逐局对照](battle/full-map/README.md)列出了同一批录像重新解析后的变化，另列新样本的结果。
+
 [7.42 统计](battle/7.42/counts.tsv)合并 743 个 Valve 技能定义、566 个物品定义、英雄页、图标目录、天赋树和实际录像里的内部名。一个名字来自多处时合并来源。天赋作为所属技能的参数记在形态表中。
 
 | 类别 | 总数 | 已验证 | 部分还原 | 缺样本 | 证据不足 | 无需独立地图表现 |
@@ -507,10 +511,14 @@ REPLAY_VERIFY_REPORT=1 bash parser/export-replay.sh "$DEM" data/replay.json
 python3 parser/verify-sample.py data/replay.json
 bash android/test/run.sh
 bash android/test/run-library.sh data/replay.json
-for name in status-visibility status-stacks replay-controls battle mobile-layout; do
+for name in status-visibility status-stacks replay-controls battle battle-units mobile-layout; do
   node "scripts/test-$name.cjs" data/replay.json || exit 1
 done
 node scripts/test-battle-fixtures.cjs
+node scripts/test-battle-targets.cjs
+node scripts/test-battle-aim.cjs
+node scripts/test-battle-connections.cjs
+node scripts/test-battle-blocks.cjs
 node scripts/test-battle-coverage.cjs
 node scripts/test-frame-deltas.cjs
 node scripts/capture-battle.cjs data/replay.json "$WORK/capture"

@@ -1,0 +1,141 @@
+比赛	内部名	到达帧	毫秒	实体与物品	原因	补充数据
+9169199960	monkey_king_boundless_strike	26026	607567	monkey_king	落棍特效方向与起点朝向及点击均有出入	点击偏差 29.52624°，起点朝向偏差 29.52623°
+9165249190	spirit_breaker_charge_of_darkness	43718	1181667	6358745	连线取样时端点不可见	npc_dota_hero_shadow_shaman
+9165249190	spirit_breaker_charge_of_darkness	52958	1489667	4262281	连线取样时端点不可见	npc_dota_bex_cosmic_horror
+9165539324	spirit_breaker_charge_of_darkness	88058	2749167	3261729	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9165539324	spirit_breaker_charge_of_darkness	96388	3026834	3261729	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9165539324	spirit_breaker_charge_of_darkness	105490	3330200	3261729	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9165539324	spirit_breaker_charge_of_darkness	111520	3531200	3261729	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9165539324	spirit_breaker_charge_of_darkness	129406	4127400	3261729	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9165539324	spirit_breaker_charge_of_darkness	151374	4724034	3261729	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9165539324	spirit_breaker_charge_of_darkness	26928	711467	11749246	连线取样时端点不可见	npc_dota_furion_treant
+9165539324	spirit_breaker_charge_of_darkness	81752	2538967	13339617	连线取样时端点不可见	npc_dota_hero_broodmother
+9165539324	spirit_breaker_charge_of_darkness	81804	2540667	3934797	连线取样时端点不可见	npc_dota_broodmother_spiderling
+9165539324	spirit_breaker_charge_of_darkness	82012	2547600	11782852	连线取样时端点不可见	npc_dota_broodmother_spiderling
+9165539324	spirit_breaker_charge_of_darkness	84488	2630167	13044645	连线取样时端点不可见	npc_dota_broodmother_spiderling
+9165539324	spirit_breaker_charge_of_darkness	104154	3285667	4474588	连线取样时端点不可见	npc_dota_furion_treant
+9165539324	spirit_breaker_charge_of_darkness	104192	3286934	13716156	连线取样时端点不可见	npc_dota_furion_treant
+9165539324	spirit_breaker_charge_of_darkness	110370	3492900	13683656	连线取样时端点不可见	npc_dota_hero_broodmother
+9165679289	spirit_breaker_charge_of_darkness	38262	1049600	16598728	连线取样时端点不可见	npc_dota_furion_treant
+9165679289	spirit_breaker_charge_of_darkness	56230	1648533	8111844	连线取样时端点不可见	npc_dota_furion_treant
+9165679765	item_power_treads	24476		1753489/7965584	血蓝上限	1 2 1 0 -225
+9165679765	item_power_treads	38138		1753489/7965584	血蓝上限	1 2 1 0 -180
+9165679765	item_power_treads	52374		1753489/7965584	血蓝上限	1 2 1 0 -270
+9165679765	item_power_treads	55144		1753489/7965584	血蓝上限	1 2 1 0 -270
+9165679765	item_power_treads	67390		1753489/7965584	血蓝上限	1 2 1 0 -270
+9165679765	item_power_treads	68406		1753489/7965584	血蓝上限	1 2 1 0 -270
+9165679765	item_power_treads	73130		1753489/7965584	血蓝上限	1 2 1 0 -270
+9165769863	item_power_treads	52892		2262304/7965393	血蓝上限	2 0 1 400 0
+9165841397	spirit_breaker_charge_of_darkness	10390	127067	149708	连线取样时端点不可见	npc_dota_bex_cosmic_horror
+9165841397	spirit_breaker_charge_of_darkness	41144	1147967	149708	连线取样时端点不可见	npc_dota_bex_cosmic_horror
+9166189909	item_power_treads	33786		2752885/13847035	等级变化	1 2 1 60 -84
+9166249949	spirit_breaker_charge_of_darkness	100548	3150434	5998071	缺少持续连线	有自身状态，缺唯一目标或有效时长
+9166249957	undying_tombstone	146676	4605734		主体数量 2	—
+9166249995	item_sphere	61756	1858267	9767286	非阵容单位的抵挡特效	npc_dota_hero_arc_warden
+9166399881	item_power_treads	18792		8701302/13601130	血蓝上限	1 2 1 0 -194
+9166399881	item_power_treads	22330		8701302/13601130	血蓝上限	1 2 1 0 -183
+9166399881	item_power_treads	25976		8701302/13601130	血蓝上限	1 2 1 0 -148
+9166399881	item_power_treads	38862		8701302/13601130	血蓝上限	1 2 1 0 -275
+9166399977	item_power_treads	38032		11224524/15255740	等级变化	1 2 1 60 -96
+9166522313	item_power_treads	33332		5981681/5474740	血蓝上限	1 2 1 60 -84
+9166522882	spirit_breaker_charge_of_darkness	76016	2272734	5374265	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9166522882	spirit_breaker_charge_of_darkness	97508	2989167	5374265	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9166522882	spirit_breaker_charge_of_darkness	100206	3079100	1098076	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9166522882	spirit_breaker_charge_of_darkness	101744	3130367	1098076	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9166522882	spirit_breaker_charge_of_darkness	102142	3143600	5374265	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9166522899	snapfire_firesnap_cookie	57546	1675200		未见起跳，目标在饼干飞行途中阵亡	—
+9166599844	spirit_breaker_charge_of_darkness	33956	933233	4423965	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 210
+9166599844	spirit_breaker_charge_of_darkness	44464	1283500	4423965	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 136
+9166599844	spirit_breaker_charge_of_darkness	54202	1608133	13714695	连线取样时端点不可见	npc_dota_broodmother_spiderling
+9166599844	spirit_breaker_charge_of_darkness	64482	1950800	6276943	连线取样时端点不可见	npc_dota_hero_broodmother
+9166599965	spirit_breaker_charge_of_darkness	17568	355067	2524433	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 188
+9166599965	spirit_breaker_charge_of_darkness	18816	396667	2524433	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 170
+9166599965	spirit_breaker_charge_of_darkness	107724	3360300	2524433	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9166599965	spirit_breaker_charge_of_darkness	46108	1306433	15534402	连线取样时端点不可见	npc_dota_hero_juggernaut
+9166599965	spirit_breaker_charge_of_darkness	47786	1362333	15534402	连线取样时端点不可见	npc_dota_hero_juggernaut
+9167069905	item_power_treads	45214		10110248/15483672	等级变化	1 2 1 100 -72
+9167069905	item_power_treads	49280		10110248/15483672	等级变化	1 2 1 80 -72
+9167069905	item_power_treads	89210		10110248/15483672	血蓝上限	1 2 1 375 175
+9167091610	spirit_breaker_charge_of_darkness	55976	1627833	5735931	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 198
+9167099856	item_power_treads	33886		10700205/11143560	等级变化	1 2 1 60 -84
+9167099856	item_power_treads	62708		10700205/11143560	血蓝上限	2 0 1 200 -264
+9167099856	item_power_treads	78518		3195208/12797788	血蓝上限	1 2 1 0 -108
+9167099957	item_sphere	90122	2783867	10421759	抵挡取样时英雄不可见	—
+9167449899	snapfire_firesnap_cookie	37332	1038267		未见起跳，弹道结束时目标正在引导 pudge_dismember	—
+9167530986	spirit_breaker_charge_of_darkness	85644	2481500	13927754	缺少持续连线	同帧自身状态数 0
+9167530986	spirit_breaker_charge_of_darkness	92680	2716000	5604648	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9167599490	item_power_treads	37904		13813165/2869554	血蓝上限	1 2 1 0 -162
+9167659854	spirit_breaker_charge_of_darkness	22442	515667	4343070	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 84
+9167659854	snapfire_firesnap_cookie	29972	766667		未见起跳，目标在饼干飞行途中阵亡	—
+9167699894	item_power_treads	22170		14550302/11356444	等级变化	1 2 1 60 -84
+9168079887	wisp_tether	41718	1188033	3737986	连线取样时端点不可见	npc_dota_neutral_eimermole
+9168079887	wisp_tether	55216	1637933	10160018	连线取样时端点不可见	npc_dota_neutral_eimermole
+9168289932	item_power_treads	47170		10520028/9504548	血蓝上限	1 2 1 0 -108
+9168289932	item_power_treads	49248		10520028/9504548	血蓝上限	0 1 1 -200 108
+9168289932	item_power_treads	50172		10520028/9504548	血蓝上限	1 2 1 0 -108
+9168289932	item_power_treads	55482		10520028/9504548	血蓝上限	0 1 1 -200 108
+9168289932	item_power_treads	55486		10520028/9504548	血蓝上限	1 2 1 0 -108
+9168289932	item_power_treads	57800		10520028/9504548	血蓝上限	0 1 1 -200 108
+9168299909	item_power_treads	26564		5637604/11684132	血蓝上限	0 1 1 -200 0
+9168299909	item_power_treads	26576		5637604/11684132	血蓝上限	1 2 1 0 0
+9168299964	huskar_life_break	69116	2011334	15452216	缺少持续连线	有自身状态，缺唯一目标或有效时长
+9168299964	huskar_life_break	71140	2078800	5424538	缺少持续连线	同帧自身状态数 0
+9168299964	huskar_life_break	32500	849633	15452216	连线取样时端点不可见	npc_dota_hero_meepo
+9168299964	huskar_life_break	39682	1089033	15452216	连线取样时端点不可见	npc_dota_hero_meepo
+9168299964	huskar_life_break	50468	1448533	15452216	连线取样时端点不可见	npc_dota_hero_meepo
+9168299964	huskar_life_break	70636	2062000	15452216	连线取样时端点不可见	—
+9168299964	wisp_tether	64510	1857800	13846758	连线取样时端点不可见	npc_dota_hero_meepo
+9168299964	item_power_treads	25908		14812497/11176030	血蓝上限	1 2 1 20 -108
+9168349947	spirit_breaker_charge_of_darkness	34276	911567	3737181	缺少持续连线	冲刺在起点结束，自身状态持续 67 毫秒，移动消息 1073749246，缺目标状态
+9168349947	spirit_breaker_charge_of_darkness	62044	1837133	3458545	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9168349947	spirit_breaker_charge_of_darkness	64876	1931567	3458545	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9168349947	spirit_breaker_charge_of_darkness	67868	2031300	3458545	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9168349947	spirit_breaker_charge_of_darkness	42320	1179667	14354078	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	42548	1187267	2557522	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	42594	1188800	16697292	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	46846	1330533	10290149	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	49216	1409533	4245885	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	58350	1714000	2246586	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	73856	2230900	9127162	连线取样时端点不可见	npc_dota_furion_treant
+9168349947	spirit_breaker_charge_of_darkness	86358	2647634	12978319	连线取样时端点不可见	npc_dota_furion_treant
+9168599952	item_sphere	98782	3045934	9848292	抵挡取样时英雄不可见	—
+9168899930	huskar_life_break	99518	3012500	8685739	连线取样时端点不可见	npc_dota_hero_spectre
+9168899930	huskar_life_break	106032	3229634	7391866	连线取样时端点不可见	npc_dota_hero_spectre
+9168899930	item_power_treads	101444		8668650/14713090	血蓝上限	1 2 1 80 -120
+9168899993	item_power_treads	28312		5539239/4671726	血蓝上限	1 2 1 0 -180
+9168919904	snapfire_firesnap_cookie	29776	743600		未见起跳，目标在饼干飞行途中阵亡	—
+9168999782	item_power_treads	37180		558451/15059102	血蓝上限	2 0 1 120 -48
+9169039960	spirit_breaker_charge_of_darkness	47448	1357200	15108172	连线取样时端点不可见	npc_dota_brewmaster_earth_3
+9169039960	item_power_treads	23870		2344417/3803454	等级变化	0 1 1 -160 144
+9169339972	snapfire_firesnap_cookie	58650	1729267		未见起跳，目标在饼干飞行途中阵亡	—
+9169469888	item_power_treads	39962		15893869/16304933	等级变化	1 2 1 60 -96
+9169499895	snapfire_firesnap_cookie	34704	943200		落地坐标差	—
+9169499971	spirit_breaker_charge_of_darkness	45438	1293167	10913251	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 92
+9169499983	spirit_breaker_charge_of_darkness	93574	2881667	7913770	缺少持续连线	同帧自身状态数 0，同帧目标的林肯法球触发自身抵挡
+9169789860	wisp_tether	32190	860467	1394997	连线取样时端点不可见	npc_dota_beastmaster_thunderhide
+9169789860	wisp_tether	35782	980200	1394997	连线取样时端点不可见	npc_dota_beastmaster_thunderhide
+9169789860	wisp_tether	39892	1117233	1394997	连线取样时端点不可见	npc_dota_beastmaster_thunderhide
+9169789860	wisp_tether	54840	1566600	9210161	连线取样时端点不可见	npc_dota_beastmaster_thunderhide
+9169789860	wisp_tether	72852	2154200	11716439	连线取样时端点不可见	npc_dota_hero_vengefulspirit
+9169789860	wisp_tether	80844	2411500	1607250	连线取样时端点不可见	npc_dota_hero_vengefulspirit
+9169799829	item_power_treads	56590		12043549/15026460	等级变化	1 2 1 100 -72
+9169949906	item_power_treads	78834		8570215/11601689	血蓝上限	0 1 1 -200 108
+9169949906	item_power_treads	78846		8570215/11601689	血蓝上限	1 2 1 0 -108
+9169949906	item_power_treads	79278		8570215/11601689	血蓝上限	0 1 1 -200 108
+9169949906	item_power_treads	79310		8570215/11601689	血蓝上限	1 2 1 0 -108
+9169949906	item_power_treads	96464		8570215/11601689	血蓝上限	0 1 1 -200 108
+9169949906	item_power_treads	96470		8570215/11601689	血蓝上限	1 2 1 0 -108
+9169949906	item_power_treads	96630		8570215/11601689	血蓝上限	0 1 1 -200 108
+9169949906	item_power_treads	96640		8570215/11601689	血蓝上限	1 2 1 0 -108
+9169949906	item_power_treads	96668		8570215/11601689	血蓝上限	0 1 1 -200 108
+9169949906	item_power_treads	96886		8570215/11601689	血蓝上限	1 2 1 0 -108
+9169999992	item_power_treads	49574		1017337/10471166	血蓝上限	1 2 1 0 -215
+9170099979	item_power_treads	25374		8847646/3360535	血蓝上限	1 2 1 0 -220
+9165424925	spirit_breaker_charge_of_darkness	95134	2885000	13893938	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 133
+9165424925	spirit_breaker_charge_of_darkness	119126	3684734	13893938	缺少持续连线	同帧自身状态数 0，同一毫秒对该目标有巨力重击，施放距离约 79
+9165424925	spirit_breaker_charge_of_darkness	78290	2323534	9505208	连线取样时端点不可见	npc_dota_hero_spectre
+9168341861	item_power_treads	32612		6472065/8456229	血蓝上限	1 2 1 -20 -132
+9168539206	item_power_treads	68180		8160674/15140981	等级变化	1 2 1 100 -72
+9169051896	huskar_life_break	77576	2356834	8145305	连线取样时端点不可见	npc_dota_unit_undying_zombie_torso
+9169591961	item_power_treads	47910		12322199/14452427	血蓝上限	1 2 1 0 -208
+9169987940	snapfire_firesnap_cookie	63926	1938967		未见起跳，目标在饼干飞行途中阵亡	—

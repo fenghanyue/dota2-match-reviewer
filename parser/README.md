@@ -26,6 +26,8 @@ Set `REPLAY_VERIFY_REPORT=1` when running the export to test display name matchi
 
 On supported maps the exporter adds `battle.version=1`. The [field reference and validation guide](../docs/BATTLE_REPLAY.md) describes the evidence for casts, effects, global events, motion and status links. Time in this object is in game milliseconds. An absent object selects the original replay UI. Modifier log rows may append a flags field (purged, rooted, silenced, aura, motion) at index 12 and the purge source at 13. Damage rows retain their own index 12.
 
+The optional [`creeps.version=1` block](../docs/battle/FORMAT.md#兵线和野怪) stores lane creeps and wild neutrals, including Roshan and the Tormentor. All three views use the same positions and health. Re-export older demos to add these layers. The game clock uses the cumulative server pause counter relative to the opening horn when available.
+
 The mobile parser, desktop demos with more than 54 minutes of recording, and desktop runs with `REPLAY_COMPACT=1` use `frameDeltas=1`. For each hero or tower at a fixed index, a full row establishes the baseline. Zero repeats the preceding row and a negative first element encodes a changed-field bitmask followed by the new values in ascending bit order. Decode through `Replay.expandFrames` before reading frames. Use a viewer with delta support for these exports. The top-level schema remains 1.
 
 For a local differential test, set `REPLAY_DISABLE_RULES=sniper_shrapnel` or a comma-separated list of internal names. Quote `REPLAY_DISABLE_RULES='*'` to disable all special cases. Shared log matching still runs.

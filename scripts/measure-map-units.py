@@ -19,6 +19,7 @@ OBJECTS = {'undying_tombstone', 'broodmother_spin_web', 'elder_titan_ancestral_s
            'snapfire_firesnap_cookie'}
 BOUNCES = {'arc_warden_spark_wraith', 'storm_spirit_overload', 'witch_doctor_maledict'}
 FALCON = 'kez_falcon_rush'
+BEDLAM = 'dark_willow_bedlam'
 STRIKE = 'monkey_king_boundless_strike'
 STRIKE_COLUMNS = ('到达帧 施法者 偷取 魔晶 指令帧 施放毫秒 落棍毫秒 点击距离 点击方向偏差度 '
                   '之前同向指令帧 之前偏差度 实测长度 特效半宽 显示半宽 两端最大偏差 起点朝向差度 '
@@ -26,7 +27,7 @@ STRIKE_COLUMNS = ('到达帧 施法者 偷取 魔晶 指令帧 施放毫秒 落�
 CONNECTIONS = {'spirit_breaker_charge_of_darkness', 'huskar_life_break', 'wisp_tether'}
 ORDER_FIELDS = ('total', 'point', 'unit', 'other', 'missing', 'raw', 'bound', 'self')
 ORDER_COLUMNS = '施放行 点地候选 单位候选 其他指令 缺指令 原始指令核对 单位指令与日志同名 其中自己'
-EFFECTS = OBJECTS | BOUNCES | CONNECTIONS | {FALCON, STRIKE, 'item_power_treads', 'item_phase_boots', 'item_sphere',
+EFFECTS = OBJECTS | BOUNCES | CONNECTIONS | {FALCON, STRIKE, BEDLAM, 'item_power_treads', 'item_phase_boots', 'item_sphere',
                               'luna_moon_glaive', 'hoodwink_acorn_shot'}
 
 
@@ -101,7 +102,8 @@ def mixed_orders(usage, inventory):
     behavior = json.loads((ROOT / 'scripts/battle-behavior-7.42.json').read_text())
     groups, examples = {}, {}
     seen = {'point': set(), 'unit': set()}
-    for mid, rows in usage.items():
+    # Keep examples independent of the order in which cohorts are loaded.
+    for mid, rows in sorted(usage.items()):
         for row in rows:
             k, bits = row['key'], row['bits']
             groups.setdefault((k, bits), Counter()).update({f: row[f] for f in ORDER_FIELDS})
@@ -129,6 +131,7 @@ def generate(work, out):
     previous = {(r['比赛'], r['内部名']): r for r in read(BASE / 'map.tsv')}
     units, games, shots, bounces, items, objects, gaps = [], [], [], [], [], [], []
     echoes, connections, blocks, aim, delayed, strikes = [], [], [], [], [], []
+    wisps = []
     usage = {}
     for cohort, manifest in [('main', 'samples'), ('units', 'units')]:
         report = work / cohort
@@ -205,11 +208,21 @@ def generate(work, out):
                 raise ValueError(f'{mid} projectile origin, clock or pairing mismatch')
             if q['attacks'] + q['spells'] + q['curves'] != f['attacks'] + f['spells'] + f['ended']:
                 raise ValueError(f'{mid} launch and mid-flight totals differ')
+            expected = {k for k in CONNECTIONS if (mid, k) in checks and int(checks[mid, k]['施放'])}
+            links = test(work / 'connections', mid) if expected else {}
+            # The raw scan also includes a short charge that stops before
+            # a target state exists. Require the complete independent tuple.
+            stopped = links.get('spirit_breaker_charge_of_darkness', {}).get('stopped', [])
+            unmatched = q['missing'].copy()
+            for packet in stopped:
+                if unmatched.count(packet) != 1:
+                    raise ValueError(f'{mid} unmatched charge marker {packet}')
+                unmatched.remove(packet)
             missing = Counter()
             first = {}
             known = {tuple(row): k for k, effect in q['special'].items() for row in effect['missing']}
             targets = set()
-            for tick, ms, handle, source, target, kind, speed, particle in q['missing']:
+            for tick, ms, handle, source, target, kind, speed, particle in unmatched:
                 label = ('普攻/' if kind == 0 else '技能/') + particle
                 first.setdefault(label, ms)
                 missing[label] += 1
@@ -218,11 +231,18 @@ def generate(work, out):
                 detail = f'{label} 来源={source} 目标={target} 速度={speed}'
                 gaps.append([mid, known.get(shot, '—'), tick, ms, handle, '未配对的兵野发射', detail])
             unpaired = ' '.join(f'{k}×{n}@{first[k]}' for k, n in sorted(missing.items()))
+            w = q['wisps']
+            flights = checks.get((mid, BEDLAM), {})
+            if (w['seen'] != w['paired'] or w['paired'] != int(flights.get('有时长飞行', 0))
+                    or w['paired'] != int(flights.get('按时可查飞行', 0))):
+                raise ValueError(f'{mid} Bedlam flights differ from raw launches')
+            for fact in w['removed']:
+                wisps.append([mid, *fact])
             aliases = ' '.join(f'{k}×{n}' for k, n in sorted(q['resources'].items()))
-            shots.append([mid, q['shots'], q['attacks'], q['spells'], q['connections'], len(q['missing']), q['curves'],
+            shots.append([mid, q['shots'], q['attacks'], q['spells'], q['connections'], len(stopped), len(unmatched), q['curves'],
                           q['maxTime'], q['maxPosition'], *q['endings'][1:6], q['moon'], q['acorn'],
                           q['damage']['luna_moon_glaive'][1], q['damage']['hoodwink_acorn_shot'][1],
-                          aliases or '—', unpaired or '—'])
+                          w['seen'], w['creeps'], len(w['removed']), aliases or '—', unpaired or '—'])
             for k, t in sorted(q['special'].items()):
                 if k not in BOUNCES or t['seen'] != t['paired'] + len(t['missing']):
                     raise ValueError(f'{mid} {k} inconsistent projectile sample')
@@ -245,8 +265,6 @@ def generate(work, out):
                                e['near'], e['max'], e['damage'], len(e['gaps'])])
                 for tick, ms, particle, reason in e['gaps']:
                     gaps.append([mid, FALCON, tick, ms, particle, reason, ''])
-            expected = {k for k in CONNECTIONS if (mid, k) in checks and int(checks[mid, k]['施放'])}
-            links = test(work / 'connections', mid) if expected else {}
             shield = test(work / 'blocks', mid)
             same_tick = {(t, owner, key) for t, _, owner, key, _ in shield['near']}
             if set(links) != expected or sum(t['unitMarkers'] for t in links.values()) != q['connections']:
@@ -352,9 +370,10 @@ def generate(work, out):
           '技能目标 普攻目标 中途失效 其他目标 月刃 月刃追踪兵野 爆栗出击 爆栗追踪兵野 技能日志 物品日志 已配对 未配对 额外 '
           '视野时刻 公开标记检查 隐藏头像检查 来源遮盖 回城使用 有引导 起点差超70毫秒 终点差超70毫秒 '
           f'{ORDER_COLUMNS} 紧凑文件SHA256', games)
-    write(out, 'projectiles', '比赛 兵野发射 普攻配对 技能配对 移动消息 发射未配对 另有曲线 最大时间差毫秒 最大起点距离 '
+    write(out, 'projectiles', '比赛 兵野发射 普攻配对 技能配对 移动消息 原地结束的冲刺 发射未配对 另有曲线 最大时间差毫秒 最大起点距离 '
           '估算抵达 躲避 目标消失或超时 对应伤害 终场截断 月刃发射 爆栗发射 月刃伤害日志 爆栗伤害日志 '
-          '对应资源 未配对次数和首发毫秒', shots)
+          '作祟发射 作祟追踪兵野 作祟同帧消失 对应资源 未配对次数和首发毫秒', shots)
+    write(out, 'wisps', '比赛 到达帧 发射毫秒 弹道编号 精灵编号 目标编号 技能编号 起点X 起点Y 结束毫秒 结束类型 兵野目标 特效', wisps)
     write(out, 'bounces', '比赛 内部名 天赋学习帧 首发毫秒 原始发射 其中未见天赋 原有时长飞行 发射配对 其中兵野 '
           '绑定幽魂 起点同帧伤害 最大时间差毫秒 最大起点距离 同名伤害日志 其中兵野伤害 待查', bounces)
     write(out, 'echoes', '比赛 施放 匿名发射 残影 唯一起点 原有时长飞行 发射配对 其中兵野 同源状态 '
