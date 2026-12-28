@@ -12,6 +12,10 @@ const BattleView=(()=>{
   item_hurricane_pike:'长戟',item_power_treads:'假腿',item_meteor_hammer:'陨星锤',item_diffusal_blade:'净魂之刃',sniper_shrapnel:'榴霰弹',zuus_cloud:'雷云',
   zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
+ // Reserve the final characters of the ten-character map label for 开/关.
+ const switchNames={item_armlet:'臂章',item_berserkers_sabatons:'护足',
+  morphling_morph_str:'转力量',morphling_morph_agi:'转敏捷'};
+ const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen';
  const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
@@ -418,9 +422,14 @@ const BattleView=(()=>{
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8?' · 开':c.toggle===16?' · 关':c.trigger?' · 触发':'';
-    const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+title(k)+suffix;
+    const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
     label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
+   }
+   for(const c of scene.toggles){
+    const pin=points.find(q=>q.i===c.actor),k=c.key;
+    const a=pin?[pin.u,pin.v]:px(c.point);
+    label(k,a,c.item?3:7,c.item?1.95:-1.1,art(k),zoom>=2?switchName(k)+' · 开':'开','#93ffcb');
    }
    for(const action of scene.actions){
     const pin=points.find(q=>q.i===action.actor),k=action.key;

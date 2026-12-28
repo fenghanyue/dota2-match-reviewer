@@ -126,7 +126,8 @@
 .effects:empty::before{content:"暂无增益或减益";font-size:12px;color:var(--dim)}
 .statusIcon{display:grid;place-items:center;position:relative;flex:none;width:clamp(28px,4.2vh,40px);aspect-ratio:1;border-radius:5px;overflow:hidden;border:1px solid #8695a9;background:#182331;font-size:12px}
 .statusIcon.innate{border-color:#d0ae71}
-.statusIcon.innate small,.statusIcon.orb small{position:absolute;right:0;bottom:0;background:#201707e8;color:#ffe0a2;padding:0 2px;border-radius:3px 0 0;font:600 10px/1.25 sans-serif}
+.statusIcon.innate small,.statusIcon.orb small,.statusIcon.toggleOn small{position:absolute;right:0;bottom:0;background:#201707e8;color:#ffe0a2;padding:0 2px;border-radius:3px 0 0;font:600 10px/1.25 sans-serif}
+.statusIcon.toggleOn small{color:#93ffcb;background:#04271ff2}
 .statusIcon.orb small{color:#fff;background:#070d19e8}
 .lastInvoke{display:flex;align-items:center;gap:5px;flex:none;height:clamp(28px,4.2vh,40px);border:1px solid #a08aa8;border-radius:5px;overflow:hidden;background:#251d32;padding-right:6px;font:600 12px/1.1 sans-serif;text-align:left;color:#f5edff}
 .lastInvoke .replay-art{height:100%;width:auto;aspect-ratio:1}

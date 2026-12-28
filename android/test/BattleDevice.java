@@ -153,7 +153,7 @@ public class BattleDevice extends Instrumentation {
         if(!legacy)checkMapUnits();
         checkPlayback(window);
         if(!legacy){checkConnections();checkBlocks();checkAim();}
-        if(!legacy&&id.equals("9165034472"))checkInvoker();
+        if(!legacy&&id.equals("9165034472")){checkInvoker();checkAuras();}
         runOnMainSync(activity::finish);
     }
     private void checkInvoker()throws Exception{
@@ -182,6 +182,37 @@ public class BattleDevice extends Instrumentation {
             """);
         report(result);
         if(!result.startsWith("\"PASS Invoker"))throw new IOException(result);
+    }
+    private void checkAuras()throws Exception{
+        String result=js("""
+            (()=>{
+              stop();setView('all');selectHero(data.heroNames.indexOf('invoker'));
+              const heal=t=>{
+                seek(t);
+                return [...document.querySelectorAll('#card .statusIcon')].find(b=>JSON.parse(b.dataset.status).from===2022);
+              };
+              if(heal(2021.999)||!heal(2022)||heal(2022.5)?.querySelector('.statusTimer'))return 'FAIL aura start';
+              if(!heal(2027.866)||heal(2027.867))return 'FAIL Healing Ward linger';
+              heal(2026).click();
+              const start=document.querySelector('#sheet [data-a="goto:2022"]');
+              if(!start)return 'FAIL aura detail';
+              start.click();if(seekTime!==2022)return 'FAIL aura seek';
+              const key='item_berserkers_sabatons';
+              battle.p.overrides['item:'+key]=true;
+              selectHero(data.heroNames.indexOf('legion_commander'));
+              const on=t=>{seek(t);return document.querySelector('#card .toggleOn')};
+              const mark=()=>battle.at(seekTime,view).toggles.some(c=>c.key===key);
+              if(on(2714.466)||!on(2714.467)||mark())return 'FAIL switch start';
+              if(!on(2715.917)||!mark())return 'FAIL switch after item cue';
+              battle.p.overrides['item:'+key]=false;
+              if(!on(data.duration)||mark())return 'FAIL switch filters';
+              delete battle.p.overrides['item:'+key];
+              if(on(2714)||mark())return 'FAIL switch rewind';
+              return 'PASS Auras';
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS Auras"))throw new IOException(result);
     }
     // These short DEM extracts live only in the instrumentation APK.
     // Use the installed player's own decoder after timing the full match.
