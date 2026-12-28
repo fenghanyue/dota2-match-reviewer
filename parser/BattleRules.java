@@ -13,7 +13,7 @@ final class BattleRules {
         "pangolier_swashbuckle","faceless_void_time_walk","slark_pounce","mirana_leap");
     static final String CHRONO="faceless_void_chronosphere", HOLE="enigma_black_hole",
         CLOUD="zuus_cloud", SHRAPNEL="sniper_shrapnel", STORM="abyssal_underlord_firestorm",
-        CASK="witch_doctor_paralyzing_cask", WALL="invoker_ice_wall",
+        CASK="witch_doctor_paralyzing_cask", WALL="invoker_ice_wall", BLAST="invoker_deafening_blast",
         SLASH="pangolier_swashbuckle", CRASH="pangolier_shield_crash", FIRE="dragon_knight_breathe_fire",
         WHIP="ringmaster_tame_the_beasts", REPLICA="dark_seer_wall_of_replica",
         ORB="puck_illusory_orb", SHIP="kunkka_ghostship", SEEKER="necrolyte_death_seeker",
@@ -62,6 +62,10 @@ final class BattleRules {
     static String normal(String key) {
         return key.replace("item_","").replace("_","").replace("zuus","zeus")
             .replace("abyssalunderlord","underlord");
+    }
+    static boolean blastModifier(String modifier) {
+        return modifier.equals("modifier_invoker_deafening_blast_knockback")
+            || modifier.equals("modifier_invoker_deafening_blast_disarm");
     }
     static boolean matches(String resource,String key) {
         if (resource.isEmpty() || key==null) return false;
@@ -182,6 +186,7 @@ final class BattleRules {
             case "mirana_spell_arrow","mirana_arrow" -> "mirana_arrow";
             case "lion_spell_impale","lion_spell_impale_shard" -> "lion_impale";
             case "windrunner_spell_powershot","windrunner_spell_powershot_channel" -> "windrunner_powershot";
+            case BLAST -> BLAST;
             case "pudge_meathook" -> "pudge_meat_hook";
             case "witchdoctor_cask", "wd_ti8_immortal_bonkers_cask" -> CASK;
             case "earthshaker_slugger" -> "earthshaker_slugger";
@@ -274,6 +279,8 @@ final class BattleRules {
             case "lina_dragon_slave" -> distance>=1074 ? new Width(275,200) : null;
             case "snapfire_scatterblast" -> distance>=799 ? new Width(250,400) : null;
             case IMPALE -> new Width(140,140);
+            // Valve Invoker 7.42 hero data sha256 fc1e0b7… (skills-coverage-7.42.json).
+            case BLAST -> new Width(175,225);
             case "mirana_arrow" -> Math.abs(distance-3000)<1 ? new Width(115,115) : null;
             case "shadow_demon_shadow_poison", "clinkz_burning_barrage" -> new Width(200,200);
             case "drow_ranger_wave_of_silence" -> new Width(250,250);

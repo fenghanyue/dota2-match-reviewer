@@ -90,7 +90,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
-   assert.equal(s.flights.length,0,'observer trajectory in '+side);
+   for(const f of s.flights){
+    assert.ok(['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&
+      d.heroNames[f.actor]==='invoker'&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&
+      b.flights.some(r=>r[5]===2&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]),
+      d.id+' observer trajectory in '+side);
+   }
    for(const a of s.actions){
     assert.ok(a.at<=t&&d.teams[a.actor]===team&&!('target' in a),d.id+' private action');
    }
@@ -123,7 +128,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(all.areas.some(a=>a.cast===z.cast&&a.owner===z.owner&&a.from===z.from&&a.radius===z.radius&&
      a.point[0]===z.point[0]&&a.point[1]===z.point[1]),d.id+' unknown area at '+t);
    }
-   for(const m of s.moves)assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
+   for(const m of s.moves){
+    if(m.key==='invoker_deafening_blast'){
+     const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
+       r[4]===m.origin[0]&&r[5]===m.origin[1]);
+     assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
+       (t<r[1]||known(m.actor,r[1],team)),d.id+' unknown blast movement path');
+    }else assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
+   }
    for(const m of s.connections){
     assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);

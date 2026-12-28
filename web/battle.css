@@ -23,6 +23,10 @@
 .mapState.state2,.mapState.state3{background:#ae6016}
 .mapState.state4{background:#18755e}
 .mapState.state5{background:#3b5366}
+.mapState.mapStateDetail{right:auto;left:-6px;border-radius:4px;border-color:#b6eeff;background:#293f52}
+.mapState.mapStateDetail-ghost-walk{top:10px;border-color:#dccaff;background:#473762}
+.mapState.mapStateFreezeShift{top:10px}
+.mapStateDetail small{position:absolute;right:9px;top:0;padding:2px 3px;border-radius:3px;background:#192631;color:#e0f4ff;font:9px/1 Arial}
 .mapState sup{position:absolute;top:-4px;right:-8px;padding:1px 2px;border-radius:3px;background:#171427;color:#fff;font:9px/1 Arial}
 .battleHeroMark,.battleChannelBar,.battleChannelResult{display:grid;place-items:center;background:#101a21f2;box-shadow:0 1px 3px #000b}
 .battleHeroMark{color:var(--mark-color);border:1px solid currentColor;border-radius:4px}

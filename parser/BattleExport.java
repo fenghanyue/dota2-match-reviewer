@@ -920,6 +920,13 @@ public final class BattleExport {
         int j=slot(m.parent);
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
+            if (BattleRules.blastModifier(m.name) && !m.isAura &&
+                    rules.enabled(BattleRules.BLAST) && BattleRules.BLAST.equals(spell(entity(m.ability)))) {
+                Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+                    key(BattleRules.BLAST),-1,m.duration,m.ability,mask(entity(m.parent)) & mask(entity(m.caster)));
+                add(links,row);
+                heroEffects.put(m.serial,row);
+            }
             if (c!=null && c.source==m.caster && !m.isAura && rules.enabled(c.key)) {
                 // Self-cast cookies hop directly. An ally first receives a
                 // projectile. Only the recipient's hop starts the movement.
@@ -933,7 +940,12 @@ public final class BattleExport {
                     "faceless_void".equals(game.heroNames[j]) &&
                     c.tick==tick && c.source==m.parent && c.ability==m.ability &&
                     m.name.equals("modifier_faceless_void_time_walk");
-                if ((hop||push||reverse) && previous[j]!=null) {
+                // A serial proves the victim entered this specific motion
+                // controller. Never derive the push from direction or damage.
+                boolean blast=BattleRules.BLAST.equals(c.key) && c.source!=m.parent &&
+                    m.name.equals("modifier_invoker_deafening_blast_knockback") &&
+                    now>=c.time && now-c.time<=1500;
+                if ((hop||push||reverse||blast) && previous[j]!=null) {
                     Point origin=previous[j], requested=null;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
@@ -944,7 +956,7 @@ public final class BattleExport {
                             requested=p.end;
                         }
                     }
-                    forced.put(m.serial,new Motion(c,j,hop||reverse?Math.max(now,c.time):c.time,
+                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast?Math.max(now,c.time):c.time,
                         origin,mask(game.heroes[j]),requested));
                 }
             }
@@ -954,16 +966,25 @@ public final class BattleExport {
             boolean switched=toggle!=null && toggle.equals(spell(entity(m.ability))) &&
                 (tick==game.startTick || c!=null && c.tick==tick && c.source==m.parent &&
                     (c.flags&24)==8 && toggle.equals(c.key));
-            if (switched || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
+            String ability=spell(entity(m.ability));
+            boolean coldSnap=(m.name.equals("modifier_invoker_cold_snap") ||
+                    m.name.equals("modifier_invoker_cold_snap_freeze")) &&
+                    "invoker_cold_snap".equals(ability);
+            boolean ghostWalk=m.name.equals("modifier_invoker_ghost_walk_self") &&
+                    m.caster==m.parent && "invoker_ghost_walk".equals(ability);
+            if (switched || coldSnap || ghostWalk || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
                     (m.name.equals("modifier_faceless_void_timelock_freeze") &&
                         "faceless_void_time_lock".equals(spell(entity(m.ability)))) ||
                     m.name.equals("modifier_stunned") || m.name.equals("modifier_teleporting") ||
                     m.name.contains("silence") || m.name.endsWith("_root") || m.name.endsWith("_hex") ||
                     m.name.endsWith("_black_king_bar_immune") || m.name.endsWith("_active") ||
                     (c!=null && c.source==m.parent && c.source==m.caster && rules.selfBuff(c.key,m.name))) {
-                String ability=spell(entity(m.ability));
                 Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
                     key(ability),-1,m.duration,m.ability);
+                if (coldSnap || ghostWalk) {
+                    row=Arrays.copyOf(row,13);
+                    row[12]=mask(entity(m.parent)) & mask(entity(m.caster));
+                }
                 add(links,row);
                 heroEffects.put(m.serial,row);
             }
@@ -1510,7 +1531,30 @@ public final class BattleExport {
             p.used=true;
         }
     }
+    private static final String METEOR="invoker_chaos_meteor";
+    private record MeteorDrop(int id,int caster,int from,Point point,int radius) {}
+    private final List<MeteorDrop> meteorDrops=new ArrayList<>();
+    private boolean invokerMeteor(int source) {
+        int j=slot(source);
+        return j>=0 && "invoker".equals(game.heroNames[j]) && rules.enabled(METEOR);
+    }
+    private int meteorRadius(int source) {
+        // Valve 7.42 ability specials. CP1 contains the destination, not
+        // its size. Sample AoE bonuses when the falling particle begins.
+        int talent=talents.getOrDefault(source,Set.of())
+            .contains("special_bonus_unique_invoker_chaos_meteor_size")?25:0;
+        return 275+talent+areaBonus(source);
+    }
     private void particleStart(int id,Particle p) throws IOException {
+        if (p.name.equals("invoker_chaos_meteor_fly") && invokerMeteor(p.caster)) {
+            // Each particle provides one landing point. Its CP0 is in
+            // the air and unrelated to the place the meteor will land.
+            if (p.end!=null) {
+                meteorDrops.add(new MeteorDrop(id,p.caster,now,p.end,meteorRadius(p.caster)));
+                p.used=true;
+            }
+            return;
+        }
         if (p.name.equals("monkey_king_spring") && isMonkey(slot(p.caster)) && rules.enabled(BattleRules.SPRING)) {
             springLand(p);
             return;
@@ -2095,7 +2139,7 @@ public final class BattleExport {
         }
         return matchResource(l.resource,l.source,3500);
     }
-    private void startLine(Linear l) {
+    private void startLine(Linear l) throws IOException {
         Cast cast=lineCast(l);
         String k=cast==null?rules.linear(l.resource):cast.key;
         if (k==null) {unknown("linearNoSpell",l.resource,game.unitName(entity(l.source)));return;}
@@ -2103,18 +2147,50 @@ public final class BattleExport {
         if (linear.size()>4096) {note("linearOverflow");return;}
         BattleRules.Width width=cast==null?null:rules.width(k,l.distance);
         int bonus=width==null?0:areaBonus(cast);
+        if (BattleRules.BLAST.equals(k)) {
+            // FOW radius is an independent corroboration, not itself
+            // hit geometry. A different resource or payload keeps a thin trace.
+            if (!l.resource.equals(BattleRules.BLAST) || !(Math.abs(l.fowRadius-(225+bonus))<=1) ||
+                    !(Math.abs(l.distance-(1000+bonus))<=1) ||
+                    !(Math.abs(Math.hypot(l.vx,l.vy)-1100)<=1) ||
+                    !(Math.hypot(l.ax,l.ay)<=1)) width=null;
+        }
         if (width!=null && BattleRules.IMPALE.equals(k)
                 && !(l.fowRadius>0 && Math.abs(l.fowRadius-(width.near()+bonus))<=1))
             width=null;
+        int meteorSize=0;
+        if (METEOR.equals(k) && l.resource.equals(METEOR) && invokerMeteor(l.source)) {
+            meteorSize=meteorRadius(l.source);
+            MeteorDrop drop=null;
+            for (MeteorDrop q:meteorDrops) {
+                int dt=now-q.from;
+                if (q.caster!=l.source || dt<1100 || dt>1500 || q.point.distance(l.origin)>1) continue;
+                if (drop!=null) {drop=null;break;}
+                drop=q;
+            }
+            if (drop!=null && cast!=null && Math.abs(drop.from-cast.time)<=100 && cast.source==l.source) {
+                meteorDrops.remove(drop);
+                meteorSize=drop.radius;
+                int from=Math.max(drop.from,cast.time);
+                // Reuse the terminal-region contract: show the warning
+                // until radiusAt, then a short impact at that same point.
+                Area ring=new Area(cast,0,drop.id,from,0,drop.point,
+                    BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.WARNING|BattleRules.TERMINAL);
+                ring.radius=meteorSize;
+                ring.activated=ring.radiusAt=now;
+                ring.finish(now);
+            }
+        }
         if (linear.put(l.id,a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
                 l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
-                width==null?0:width.near()+bonus,width==null?0:width.far()+bonus))!=null)
+                width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus))!=null)
             note("linearReuse");
     }
     private void updateFlights() throws IOException {
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
         for (Launch l:launches) if (!movementMarkers.contains(l)) startTracking(l);
         movementMarkers.clear();
+        meteorDrops.removeIf(q->now-q.from>1500);
         for (Linear l:starts) startLine(l);
         for (int h:stops) {
             Object[] row=linear.remove(h);
