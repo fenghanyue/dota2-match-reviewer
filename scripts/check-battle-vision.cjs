@@ -54,6 +54,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
+  for(const row of b.medusaGaze||[]){
+   boundary(row[0]);boundary(row[1]);
+   if(Array.isArray(row[13]))for(let j=0;j<row[13].length;j+=4)boundary(row[13][j]);
+  }
   for(const row of b.links)if(b.names[row[2]]?.startsWith('modifier_troll_warlord_')){
    boundary(row[0]);boundary(row[9]);
   }
@@ -62,6 +66,17 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
  const known=(slot,t,team)=>slot>=0&&(d.teams[slot]===team||
    visible(d.frames[frameIndex(d.frames,t/1000)]?.[2]?.[slot]?.[7],team));
+ // Gaze is indexed as an active self state rather than inferred from
+ // the cast log. Require that exact state row and independently compare its
+ // live location; the opposing team must know the owner from start to now.
+ const observedGaze=(item,t,team)=>{
+  if(item.key!=='medusa_stone_gaze'||item.cast!==-1||item.from==null)return false;
+  const point=index.hero(item.actor,t,team==null?'all':team===2?'rad':'dire');
+  if(!point||point[0]!==item.point?.[0]||point[1]!==item.point?.[1])return false;
+  return (b.medusaGaze||[]).some(r=>r[2]===0&&r[0]===item.from&&r[0]<=t&&t<r[1]&&
+   r[3]===item.actor&&r[4]===item.actor&&r[5]===r[6]&&r[12]===item.radius&&
+   (team==null||d.teams[item.actor]===team||visible(r[11],team)&&known(item.actor,r[0],team)&&known(item.actor,t,team)));
+ };
  // Some Monkey King facts are observed by an entity/particle in the
  // packet clock one tick before the combat log. Require the matching
  // active source row; no exception for an opponent or future outcome.
@@ -79,6 +94,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(b.links.some(l=>l[0]===0&&l[1]===item.actor&&b.names[l[8]]===item.key),d.id+' opening source');
     continue;
    }
+   if(observedGaze(item,t))continue;
    const c=b.casts[item.cast];
    assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t)),d.id+' early observer cue at '+t);
    if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
@@ -127,6 +143,24 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(b.links.some(r=>r[0]===m.from&&r[1]===m.target&&b.names[r[8]]===m.key&&
       (r[9]<0||t<r[9])&&known(r[3],m.from,team)&&known(r[3],t,team)),d.id+' hidden Troll skill source');
    }
+   for(const [id,m] of s.medusaStates||[]){
+    const row=(b.medusaGaze||[]).find(r=>r[0]===m.from&&r[0]<=t&&t<r[1]&&r[3]===m.target&&r[5]===m.handle&&
+     (r[2]===2)===m.copy&&(r[2]===0)===(m.state==='modifier_medusa_stone_gaze'));
+    assert.ok(row&&all.medusaStates.get(id),d.id+' Medusa marker without live entity');
+    if(m.copy){
+     const track=row[13];
+     let i=-4;
+     for(let j=0;j<track.length&&track[j]<=t;j+=4)i=j;
+     assert.ok(i>=0&&(d.teams[m.target]===team||visible(row[10],team)&&visible(track[i+3],team)),d.id+' hidden clone stone marker');
+     assert.deepEqual(Array.from(m.point),track.slice(i+1,i+3),d.id+' clone shown at main hero');
+    }else{
+     assert.ok(known(m.target,t,team)&&index.alive(m.target,t),d.id+' hidden/dead Medusa marker');
+     assert.ok(d.teams[m.target]===team||visible(row[10],team)&&known(m.target,m.from,team),d.id+' unknown target at onset');
+    }
+    if(!m.reveal)assert.equal(m.key,null,d.id+' hidden source');
+    else assert.ok(m.key===b.names[row[8]]&&(d.teams[row[4]]===team||visible(row[11],team)&&
+     known(row[4],m.from,team)&&known(row[4],t,team)),d.id+' hidden Medusa source');
+   }
    for(const h of s.hits){
     assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&
       known(h.target,h.at,team)&&known(h.target,t,team),d.id+' hidden hit at '+t);
@@ -159,6 +193,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.equal(d.teams[item.actor],team,d.id+' enemy opening switch');
      continue;
     }
+    if(observedGaze(item,t,team)){cues++;continue}
     const c=b.casts[item.cast];
     assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
     assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);

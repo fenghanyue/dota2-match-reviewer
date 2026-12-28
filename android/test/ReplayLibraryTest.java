@@ -309,6 +309,23 @@ public final class ReplayLibraryTest {
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Monkey King layer");}
                 catch(IOException expected){}
             }
+            String gaze="[100,450,0,0,0,22,22,15,1,350,15,15,1200,[]]";
+            String clone="[120,280,2,0,0,23,22,16,1,160,15,15,0,[120,12000,13000,15]]";
+            String medusa=monkey.replace("\"names\":[\"monkey_king_transfiguration\"]",
+                    "\"names\":[\"monkey_king_transfiguration\",\"medusa_stone_gaze\"],\"medusaGaze\":["+gaze+","+clone+"]");
+            Files.writeString(file.toPath(),medusa);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("medusa:1"),"record Medusa layer");
+            for(String bad:List.of(medusa.replace(gaze,gaze.replace("100,450","100,100")),
+                    medusa.replace(gaze,gaze.replace("22,22","22,23")),medusa.replace(gaze,gaze.replace("1200","1199")),
+                    medusa.replace(clone,clone.replace("23,22,16,1","23,22,16,2")),
+                    medusa.replace(clone,clone.replace("[120,12000,13000,15]","[]")),
+                    medusa.replace(clone,clone.replace("13000,15","13000,16")),
+                    medusa.replace(clone,clone.replace("[120,12000","[280,12000")))){
+                Files.writeString(file.toPath(),bad);
+                try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Medusa layer");}
+                catch(IOException expected){}
+            }
             for(String bad:List.of(
                     versioned.replace("frameDeltas\":1","frameDeltas\":2"),
                     versioned.replace("\"frameDeltas\":1,",""),
@@ -343,6 +360,12 @@ public final class ReplayLibraryTest {
             publish(lib,file,true,A);
             check(Files.readString(stored.toPath()).equals(monkey)&&card(lib,A).getDouble("resume")==40,
                     "older replay preserves Monkey King layer and progress");
+            Files.writeString(file.toPath(),medusa);
+            publish(lib,file,false,null);
+            Files.writeString(file.toPath(),monkey);
+            publish(lib,file,true,A);
+            check(Files.readString(stored.toPath()).equals(medusa)&&card(lib,A).getDouble("resume")==40,
+                    "older replay preserves Medusa layer and progress");
             System.out.println("PASS battle capability, packed frames, malformed streams, downgrade and resume protection");
         }finally{
             try(java.util.stream.Stream<java.nio.file.Path> files=Files.walk(dir.toPath())){

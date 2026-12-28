@@ -6,11 +6,14 @@ const BattleIndex=(()=>{
  const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
  const perch='monkey_king_tree_dance',spring='monkey_king_primal_spring',army='monkey_king_wukongs_command',swap='monkey_king_transfiguration';
  const springEnds=['','complete','early','interrupted'];
+ const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const blast='invoker_deafening_blast';
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
  const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
   trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
+ const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze,stone=gazeSelf+'_stone',coldBlood='medusa_cold_blooded';
  const controlIcons=Object.freeze({modifier_faceless_void_timelock_freeze:'faceless_void_time_lock'});
+ const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
  const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
@@ -23,16 +26,17 @@ const BattleIndex=(()=>{
   'wind_waker black_king_bar sheepstick mask_of_madness sphere blade_mail satanic lotus_orb manta tpscroll '+
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
- const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set((splitShot+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage).split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood).split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
-  if(k===ghostWalk||k===trollBuff)return 'buff';
+  if(k===ghostWalk||k===trollBuff||k===gazeSelf)return 'buff';
+  if(k===stone)return 'stun';
   if(Object.hasOwn(groupControl,k))return 'control';
   // Hexes also set the silence bit. The full effect is a hex.
   if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
@@ -473,6 +477,18 @@ const BattleIndex=(()=>{
    exactTroll.add(target+':'+mod);
    index.add('trollState',r,from,end>=0?end:Math.min(millis(data.duration)+1,r[10]>0?from+r[10]:Infinity));
   }
+  const exactGaze=Array.isArray(b?.medusaGaze);
+  if(exactGaze)for(const r of b.medusaGaze){
+   const [from,end,kind,target,actor,parent,caster,serial,source,normal,tm,sm,radius,path]=r;
+   const hand=v=>Number.isInteger(v)&&v>0&&v<16777215;
+   const mask=v=>Number.isInteger(v)&&v>=0&&v<=15;
+   const k=cfg(source);
+   if(![0,1,2].includes(kind)||!(end>from)||!slot(target)||Replay.key(data.heroNames[actor])!=='medusa'||
+      !hand(parent)||!hand(caster)||!Number.isInteger(serial)||!mask(tm)||!mask(sm)||!Array.isArray(path)||
+      (kind===0?!(k===gaze&&target===actor&&parent===caster&&radius>=1200&&radius<=4000):
+       parent===caster||![gaze,coldBlood].includes(k)||kind===2&&Replay.key(data.heroNames[target])!=='meepo'))continue;
+   index.add('medusaGaze',r,from,end);
+  }
   for(const r of b?.heroMarks||[])index.add('heroMark',r,r[0],r[1]);
   for(const r of b?.swaps||[])index.add('swaps',r,r[0],r[1]);
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
@@ -544,7 +560,7 @@ const BattleIndex=(()=>{
    return trails;
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),heroMarks:new Map(),swaps:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),swaps:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
@@ -560,6 +576,30 @@ const BattleIndex=(()=>{
      const mark={key:reveal?k:null,target,reveal,label,normal:nominal,remaining:Math.max(0,nominal-(t-from)),from};
      const id=target+':'+mod,prior=out.trollStates.get(id);
      if(!prior||prior.from<=from)out.trollStates.set(id,mark);
+     continue;
+    }
+    if(kind==='medusaGaze'){
+     const [, ,type,target,actor,handle,,,source,normal,mask,sourceMask,radius,track]=r;
+     const k=cfg(source),state=type===0?gazeSelf:stone;
+     if(!allowedKey(k,actor))continue;
+     const reveal=own(actor,side)||visible(sourceMask,side)&&known(actor,from,side)&&known(actor,t,side);
+     let point,copy=false;
+     if(type===2){
+      const i=last(track,t,4); copy=true;
+      if(i<0||!own(target,side)&&(!visible(mask,side)||!visible(track[i+3],side)))continue;
+      point=track.slice(i+1,i+3);
+      if(!point.every(x=>finite(x)&&x>0&&x<32768))continue;
+     }else{
+      if(!own(target,side)&&(!visible(mask,side)||!known(target,from,side)))continue;
+      point=hero(target,t,side);
+     }
+     if(!point||type===0&&!reveal)continue;
+     if(type===0&&p.layers.areas)out.areas.push({key:gaze,actor,point,radius,cast:-1,from});
+     if(!p.layers.states||!allowed(p,'state',state))continue;
+     const remaining=Math.max(0,normal-(t-from)),label=type===0?'石化凝视':'石化';
+     const id=handle+':'+type,prior=out.medusaStates.get(id);
+     if(!prior||prior.from<=from)out.medusaStates.set(id,{key:reveal?k:null,state,target,handle,copy,point,
+      reveal,label,normal,remaining,from});
      continue;
     }
     if(kind==='heroMark'){
@@ -594,7 +634,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='toggle'){
      const key=r.skill,actor=r.target,item=key.startsWith('item_');
-     if(!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
+     if(key===splitShot||!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
      const point=hero(actor,t,side);
      if(!point)continue;
      if(item)items.add(actor+':'+key);
@@ -602,12 +642,13 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(r.kind===splitShotState||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
      }
      const reveal=sourceKnown(r,side,t);
+     if(r.kind===graspRoot&&reveal&&!allowedKey(grasp))continue;
      const ended=kind==='controlEnd';
      if(r.control&&reveal&&allowedKey(r.skill)){
       const {cast,role,removeMask}=r.control,target=r.target;
@@ -623,7 +664,7 @@ const BattleIndex=(()=>{
       }
      }
      if(ended)continue;
-     if(exactTroll.has(r.target+':'+r.kind))continue;
+     if(exactTroll.has(r.target+':'+r.kind)||(r.kind===gazeSelf+'_facing'||r.kind===gazeSelf+'_slow')||exactGaze&&Replay.key(r.actor)==='medusa'&&(r.kind===gazeSelf||r.kind===stone))continue;
      const pr=priority(r.kind,r.flags);
      let holder=out.badges.get(r.target);
      if(!holder){holder=[];out.badges.set(r.target,holder)}
@@ -631,7 +672,17 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(reveal&&(r.kind===coldSnap||r.kind===coldFreeze||r.kind===ghostWalk)){
+     if(r.kind===graspRoot&&r.skill===grasp){
+      mark.family=r.kind;
+      if(reveal){
+       mark.detail='gorgon-root';
+       if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      }
+      const previous=holder.findIndex(m=>m.family===r.kind);
+      if(previous<0)holder.push(mark);
+      else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
+     }else if(reveal&&(r.kind===coldSnap||r.kind===coldFreeze||r.kind===ghostWalk)){
       mark.detail=r.kind===coldSnap?'cold-snap':r.kind===coldFreeze?'cold-freeze':'ghost-walk';
       if(r.kind===coldSnap&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
@@ -719,7 +770,7 @@ const BattleIndex=(()=>{
      }
      out.areas.push(mark);
     }else if(kind==='regions'){
-     if((!replica&&!p.layers.areas)||t<r[14]||k==='zuus_thundergods_wrath')continue;
+     if((!replica&&!p.layers.areas)||t<r[14]||k==='zuus_thundergods_wrath'||k===grasp&&!own(actor,side))continue;
      const unitKey=r[9]&16?cfg(r[25]):null;
      // An entity mask alone cannot establish enemy true sight.
      if(side!=='all'&&!same(actor,side)&&(k.startsWith('item_ward_')||k==='broodmother_sticky_snare'))continue;
@@ -738,7 +789,7 @@ const BattleIndex=(()=>{
       axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
-      phase:wave>=0?(t-r[12][wave])/1000:(t-from)/1000,normal:r[7],from});
+      phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');

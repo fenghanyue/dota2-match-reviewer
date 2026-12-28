@@ -14,7 +14,7 @@ import java.util.Set;
 final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
-    private int latestUnitEnd;
+    private int latestUnitEnd, latestMedusaEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -32,6 +32,7 @@ final class ReplayEncoding {
     }
     void check(boolean encoded,int players,double duration)throws IOException{
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
+        if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
         if(hasDeltas&&!encoded||encoded&&(!fullShape||heroCount!=players))throw invalid("frameDeltas");
         if(pathCount>=0&&(lifeCount!=players||pathCount!=players||maxName>=names||maxCast>=casts||maxPlayer>=players))
             throw invalid("battle references");
@@ -256,6 +257,41 @@ final class ReplayEncoding {
         if(seen.size()!=3||largest>=count)throw invalid("creeps references");
     }
 
+    private void medusaGaze(JsonReader j)throws IOException{
+        final String field="medusaGaze";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),kind=number(j,field);
+            int target=number(j,field),actor=number(j,field),parent=number(j,field),caster=number(j,field);
+            int serial=number(j,field),source=number(j,field),length=number(j,field);
+            int targetMask=number(j,field),sourceMask=number(j,field),radius=number(j,field);
+            if(from<0||end<=from||end>86500000||kind<0||kind>2||target<0||target>=32
+                    ||actor<0||actor>=32||parent<=0||parent>=16777215||caster<=0||caster>=16777215
+                    ||serial<0||source<0||length< -1||length>86500000
+                    ||targetMask<0||targetMask>15||sourceMask<0||sourceMask>15
+                    ||(kind==0?parent!=caster||target!=actor||radius<1200||radius>4000:parent==caster||radius!=0))
+                throw invalid(field);
+            maxName=Math.max(maxName,source);
+            maxPlayer=Math.max(maxPlayer,Math.max(actor,target));
+            latestMedusaEnd=Math.max(latestMedusaEnd,end);
+            j.beginArray();
+            int previous=from, observations=0;
+            while(j.hasNext()){
+                if(kind!=2||++points>2600000)throw invalid(field);
+                int time=number(j,field),x=number(j,field),y=number(j,field),mask=number(j,field);
+                if(time<previous||time>=end||x<0||x>32768||y<0||y>32768||mask<0||mask>15)
+                    throw invalid(field);
+                previous=time;observations++;
+            }
+            j.endArray();
+            if(kind==2&&observations==0||j.hasNext())throw invalid(field);
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     void battle(JsonReader j)throws IOException{
         Set<String> seen=new HashSet<>();
         j.beginObject();
@@ -293,6 +329,7 @@ final class ReplayEncoding {
                 case "connections": rows(j,field,10,10);break;
                 case "heroMarks": rows(j,field,4,4);break;
                 case "swaps": rows(j,field,8,8);break;
+                case "medusaGaze": medusaGaze(j);break;
                 case "links": rows(j,field,9,14);break;
                 case "hits": rows(j,field,8,14);break;
                 case "globals": rows(j,field,6,8);break;

@@ -29,11 +29,13 @@ const BattleView=(()=>{
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
- const color=k=>k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+ const color=k=>k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
  const reverse='faceless_void_time_walk_reverse',trollTrance='troll_warlord_battle_trance',trollAxes='troll_warlord_whirling_axes_melee';
+ const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze;
+ const stoneGlyph='<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.2 7.3 4.6 3l4.1-1 3.4 4.7-1.8 4.8H4zM4.6 3l2.5 4.8 5-1.1M7.1 7.8 4 11.5"/></svg>';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
@@ -41,7 +43,7 @@ const BattleView=(()=>{
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
-   const label=Replay.spell(r.skill)+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':'');
+   const label=(r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':'');
    return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:art(r.skill))+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':'')+'</span>';
   }).join('');
@@ -196,10 +198,14 @@ const BattleView=(()=>{
    if(!quick.hidden)reserve(quick.offsetLeft,quick.offsetTop,quick.offsetWidth,quick.offsetHeight);
    // Keep pin annotations outside every portrait, its health bar and any
    // control mark. Alternate sides when multiple heroes are close together.
-   function pinAnnotation(pin,bw,bh,cls,html,style,bar=false){
+   function pinAnnotation(pin,bw,bh,cls,html,style,bar=false,diagonal=false){
     const {u,v}=pin,edge=size/2;
     const offsets=bar?[[0,-edge-bh/2-15],[0,edge+bh/2+11],[-edge-bw/2-5,0],[edge+bw/2+8,0]]:
      [[-edge-bw/2-4,0],[0,-edge-bh/2-15],[edge+bw/2+8,0],[0,edge+bh/2+11]];
+    // Tight stone clusters can use an adjacent corner instead of dropping
+    // a countdown. Keep the candidate close and apply the same no-overlap test.
+    if(diagonal)for(const dy of [-edge-bh/2-11,edge+bh/2+9])
+     for(const dx of [-edge-bw/2-2,edge+bw/2+4])offsets.push([dx,dy]);
     for(const step of [0,9,18]){
      for(const [dx,dy] of offsets){
       const x=Math.round(u+dx+Math.sign(dx)*step-bw/2),y=Math.round(v+dy+Math.sign(dy)*step-bh/2);
@@ -225,6 +231,24 @@ const BattleView=(()=>{
     return pinAnnotation(pin,Math.round(size*1.45),8,'battleChannelBar',
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
+   }
+   for(const m of scene.medusaStates?.values()??[]){
+    const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v}})():points.find(p=>p.i===m.target);
+    if(!pin||!inView([pin.u,pin.v],20))continue;
+    const own=m.state===gazeSelf,tint=own?'#e2cfa2':'#d4cfbf';
+    const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    const glyph=own?art(gaze):stoneGlyph,desc=m.label+(m.copy?' · 米波分身':'')+(clock?' '+clock+'秒':'');
+    const markup=(show)=>'<span aria-label="'+esc(desc)+'">'+glyph+(show&&clock?'<b>'+clock+'</b>':'')+'</span>';
+    if(m.copy){
+     ctx.beginPath();ctx.arc(pin.u,pin.v,5,0,tau);ctx.strokeStyle=tint;ctx.lineWidth=1.5;ctx.stroke();
+    }
+    const timerClass='battleHeroMark battleStatusTimer',ink='--mark-color:'+tint+';';
+    if(!pinAnnotation(pin,clock?34:18,18,timerClass,markup(true),ink,false,true))
+     pinAnnotation(pin,18,18,timerClass,markup(false),ink,false,true);
+    if(own&&m.normal>0&&m.remaining>0){
+     ctx.beginPath();ctx.arc(pin.u,pin.v,size/2+4,-tau/4,tau*(m.remaining/m.normal-.25));
+     ctx.strokeStyle=tint;ctx.lineWidth=1.8;ctx.stroke();
+    }
    }
    const trollMarks=[...(scene.trollStates?.values()??[])].sort((a,b)=>Number(b.key===trollTrance)-Number(a.key===trollTrance));
    for(const m of trollMarks){
@@ -353,6 +377,14 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k==='medusa_gorgon_grasp'&&r>0){
+     if(!inView([x,y],r+4))continue;
+     ctx.save();
+     if(!z.warning)ctx.globalAlpha=Math.max(.1,1-z.phase/.42);
+     circle(x,y,r,z.warning?'#88de8313':'#aeea8755','#bbea7d',z.warning?1.25:2,z.warning?[4,4]:[]);
+     ctx.restore();
+     continue;
+    }
     if(k==='invoker_chaos_meteor'&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
@@ -360,6 +392,10 @@ const BattleView=(()=>{
      circle(x,y,r,tint+(z.impact?'4a':'13'),tint,z.impact?2:1.4,z.warning?[4,4]:[]);
      if(z.impact)circle(x,y,r*Math.max(.1,z.phase),null,'#ffe4a3',1.25);
      ctx.restore();
+     continue;
+    }
+    if(k===gaze){
+     if(inView([x,y],r+2))circle(x,y,r,'#e2cfa219','#e2cfa2b0',1.3);
      continue;
     }
     if(k===trollAxes){
@@ -626,6 +662,7 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k===gaze&&[...scene.medusaStates?.values()??[]].some(m=>m.state===gazeSelf&&m.target===c.actor))continue;
     if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
     if(k===drain&&scene.connections.some(z=>z.cast===c.cast))continue;
     if(c.item&&pin){
@@ -634,7 +671,7 @@ const BattleView=(()=>{
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
     const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?caption:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k==='medusa_split_shot'&&!!c.toggle?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const c of scene.toggles){

@@ -774,6 +774,7 @@ public final class BattleExport {
         innates.reset();
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
+        medusaGazes.clear();
         connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
@@ -917,6 +918,14 @@ public final class BattleExport {
         }
     }
     private void modifierStart(Modifier m,int tick) throws IOException {
+        boolean graspRoot=false;
+        if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
+                && GORGON.equals(spell(entity(m.ability)))) {
+            int sourceSlot=slot(m.caster);
+            graspRoot=sourceSlot>=0 && "medusa".equals(game.heroNames[sourceSlot]);
+            // Non-selected entities may share the same combat log name.
+            if (graspRoot) note("gorgonRootEvidence");
+        }
         int j=slot(m.parent);
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
@@ -991,7 +1000,7 @@ public final class BattleExport {
                     (c!=null && c.source==m.parent && c.source==m.caster && rules.selfBuff(c.key,m.name))) {
                 Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
                     key(ability),-1,m.duration,m.ability);
-                if (coldSnap || ghostWalk) {
+                if (coldSnap || ghostWalk || graspRoot) {
                     row=Arrays.copyOf(row,13);
                     row[12]=mask(entity(m.parent)) & mask(entity(m.caster));
                 }
@@ -1152,12 +1161,17 @@ public final class BattleExport {
         active.put(handle,z);
     }
 
+    private static final String GORGON="medusa_gorgon_grasp", GORGON_TELL=GORGON+"_tell";
+    private record GraspRing(Area area,int launch,int expected) {}
+    private final Map<Integer,GraspRing> graspRings=new HashMap<>();
+
     private static final class Particle {
         final String name;
         final int caster,owner;
         Point origin,end,axis;
         float rx,ry,rz,width,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
-        int binding,victim,chain,age;
+        int binding,victim,chain,age,created;
+        float graspDelay,graspRadius;
         boolean dirty=true,used;
         Curve curve;
         Shot shot;
@@ -1195,7 +1209,9 @@ public final class BattleExport {
             int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
             if (res.equals("immunity_sphere") && good(owner) && rules.enabled(BattleRules.SPHERE))
                 sphereEffects.add(owner);
-            particles.put(id,new Particle(res,good(source)?source:owner,owner));
+            Particle created=new Particle(res,good(source)?source:owner,owner);
+            created.created=now;
+            particles.put(id,created);
         }
         Particle p=particles.get(id);
         if (p==null || p.used) return;
@@ -1226,6 +1242,10 @@ public final class BattleExport {
             if (i==3) p.axis=world(v.getX(),v.getY());
             if (i==4 && BattleRules.AFTERIMAGE.equals(p.name)) p.origin=world(v.getX(),v.getY());
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
+            if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
+                p.graspDelay=v.getX();
+                if (GORGON.equals(p.name)) p.graspRadius=v.getY();
+            }
             if (i==2 && p.name.equals("monkey_king_spring") && v.getX()==v.getY() && v.getX()==v.getZ())
                 p.springCharge=v.getX();
             if (i==2 && p.name.equals("enigma_blackhole_target")) p.origin=world(v.getX(),v.getY());
@@ -1541,6 +1561,48 @@ public final class BattleExport {
             p.used=true;
         }
     }
+    // One static tell (+r,-r,-r in CP1) and one fired particle both
+    // independently encode the centre and radius of each arrow group.
+    // The pair is emitted before the combat-log cast and destroyed together
+    // when it lands, even when no hero was hit.
+    private void graspRing(int id,Particle p) {
+        if (!rules.enabled(GORGON) || p.origin==null || p.rx<=0 || p.rx>2000 ||
+                p.ry!=-p.rx || p.rz!=-p.rx || p.graspDelay<.7f || p.graspDelay>1.4f ||
+                !good(p.caster)) return;
+        Cast c=closest(GORGON,p.caster,0,150);
+        if (c==null || c.slot<0 || !"medusa".equals(game.heroNames[c.slot]) ||
+                Math.abs(c.time-p.created)>100) return;
+        int launch=-1;
+        for (var e:particles.entrySet()) {
+            Particle q=e.getValue();
+            if (q.used || !GORGON.equals(q.name) || p.caster!=q.caster ||
+                    q.binding!=q.caster || p.created!=q.created || !p.origin.near(q.end) ||
+                    Math.abs(p.graspDelay-q.graspDelay)>.001 || Math.abs(p.rx-q.graspRadius)>.01) continue;
+            if (launch!=-1) {note("gorgonAmbiguousTell");return;}
+            launch=e.getKey();
+        }
+        if (launch==-1) return;
+        int from=Math.max(c.time,p.created);
+        Area z=new Area(c,0,0,from,0,p.origin,
+            BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.WARNING|BattleRules.SPECIAL);
+        z.radius=Math.round(p.rx);z.measured=p.rx;
+        z.expected=radius(c)+50*Math.round((p.graspDelay-.8f)/.25f);
+        z.radiusAt=from;
+        p.used=true;
+        particles.get(launch).used=true;
+        graspRings.put(id,new GraspRing(z,launch,from+millis(p.graspDelay)));
+    }
+    private void graspLand(int id) throws IOException {
+        GraspRing ring=graspRings.remove(id);
+        if (ring==null) return;
+        if (!endedParticles.contains(ring.launch) || Math.abs(now-ring.expected)>120) {
+            note("gorgonUnconfirmedLand");return;
+        }
+        Area z=ring.area;
+        z.activated=now;
+        z.finish(now+420); // a brief landing cue, not the root's lifetime
+    }
+
     private static final String METEOR="invoker_chaos_meteor";
     private record MeteorDrop(int id,int caster,int from,Point point,int radius) {}
     private final List<MeteorDrop> meteorDrops=new ArrayList<>();
@@ -1556,6 +1618,8 @@ public final class BattleExport {
         return 275+talent+areaBonus(source);
     }
     private void particleStart(int id,Particle p) throws IOException {
+        if (GORGON_TELL.equals(p.name)) {graspRing(id,p);return;}
+        if (GORGON.equals(p.name)) return;
         if (p.name.equals("invoker_chaos_meteor_fly") && invokerMeteor(p.caster)) {
             // Each particle provides one landing point. Its CP0 is in
             // the air and unrelated to the place the meteor will land.
@@ -1830,7 +1894,9 @@ public final class BattleExport {
     private final class Tracking {
         final Launch launch;
         final Point origin;
-        final int from, actor, target, castId, name, visibility;
+        final int from, actor, target, castId, visibility;
+        int name;
+        Object[] emitted;
         final Path path=new Path();
         int last,impact=-1;
         Point pos;
@@ -1861,8 +1927,17 @@ public final class BattleExport {
             return true;
         }
         void finish(int end,int reason) throws IOException {
-            add(flights,from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
+            emitted=a(from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability);
+            add(flights,emitted);
+        }
+        void snakeArrival(Point destination,int destinationMask) throws IOException {
+            if (now<from) return;
+            // Point-blank legs can be emitted and complete within one
+            // packet. Keep the real hop without creating a visible frame.
+            path.at(now,destination,destinationMask,false);
+            if (emitted==null) finish(now,1);
+            else {emitted[1]=now;emitted[15]=1;}
         }
     }
 
@@ -1940,6 +2015,66 @@ public final class BattleExport {
     private final Map<Integer,Modifier> trollVision=new LinkedHashMap<>();
     private boolean endedUnit(int h) {
         return deleted.contains(h) || integer(n(entity(h),"m_iHealth"),0)<=0;
+    }
+    private static final String GAZE="medusa_stone_gaze", GAZE_SELF="modifier_"+GAZE,
+        GAZE_STONE=GAZE_SELF+"_stone", COLD_BLOODED="medusa_cold_blooded";
+    private final List<Object[]> medusaGazeRows=new ArrayList<>();
+    private final Map<Integer,MedusaGaze> medusaGazes=new LinkedHashMap<>();
+    private final class MedusaGaze {
+        final Modifier mod;
+        final int start=now,target,actor,source,targetMask,sourceMask,radius,kind;
+        // Duplicate hero classes have no selected-hero path. Keep only the
+        // unit's own sparse observations while this specific effect is live.
+        final List<Integer> positions=new ArrayList<>();
+        int lastX,lastY,lastMask=-1;
+        MedusaGaze(Modifier mod,int target,int actor,String ability,int kind) {
+            this.mod=mod;this.target=target;this.actor=actor;source=key(ability);this.kind=kind;
+            targetMask=mask(entity(mod.parent));sourceMask=mask(entity(mod.caster));
+            radius=kind==0?1200+areaBonus(mod.caster):0;
+        }
+        void sample() throws IOException {
+            if (kind!=2) return;
+            Entity e=entity(mod.parent);
+            Point p=position(e);
+            int mask=mask(e),x=x(p),y=y(p);
+            if (lastX==x && lastY==y && lastMask==mask) return;
+            if (++points>1900000) throw new SizeLimit();
+            positions.add(now);positions.add(x);positions.add(y);positions.add(mask);
+            lastX=x;lastY=y;lastMask=mask;
+        }
+        void finish(int end) throws IOException {
+            if (end>start && (kind!=2 || !positions.isEmpty()))
+                add(medusaGazeRows,start,end,kind,target,actor,mod.parent,mod.caster,mod.serial,
+                    source,mod.duration,targetMask,sourceMask,radius,positions);
+        }
+    }
+    private void updateMedusaGaze() throws IOException {
+        for (var it=medusaGazes.values().iterator();it.hasNext();) {
+            MedusaGaze mark=it.next();
+            if (endedMods.contains(mark.mod.serial) || endedUnit(mark.mod.parent)) {
+                mark.finish(now);it.remove();
+            } else mark.sample();
+        }
+        for (Modifier m:pendingMods) {
+            if ((!GAZE_SELF.equals(m.name) && !GAZE_STONE.equals(m.name)) || endedMods.contains(m.serial)
+                    || endedUnit(m.parent)) continue;
+            String ability=medusaShardStone(m)?COLD_BLOODED:spell(entity(m.ability));
+            int actor=slot(m.caster),target=slot(m.parent);
+            boolean self=GAZE_SELF.equals(m.name);
+            if (actor<0 || !"medusa".equals(game.heroNames[actor]) ||
+                    !(GAZE.equals(ability) || !self && COLD_BLOODED.equals(ability)) ||
+                    !rules.enabled(ability) || self!=(m.parent==m.caster)) continue;
+            int kind=self?0:1;
+            if (target<0) {
+                Entity parent=entity(m.parent);
+                if (!"meepo".equals(game.unitName(parent))) continue;
+                target=ownerSlot(parent);
+                if (target<0 || !"meepo".equals(game.heroNames[target])) continue;
+                kind=2;
+            }
+            MedusaGaze mark=new MedusaGaze(m,target,actor,ability,kind);
+            if (medusaGazes.putIfAbsent(m.serial,mark)==null) mark.sample();
+        }
     }
     private void updateTroll(int tick) throws IOException {
         if (rules.enabled(BattleRules.TROLL_TRANCE)) {
@@ -2109,6 +2244,96 @@ public final class BattleExport {
         }
     }
 
+    private static final String MEDUSA_SNAKE="medusa_mystic_snake", MEDUSA_COUNTER="medusa_cold_blooded";
+    private static final String MEDUSA_STONE="modifier_medusa_stone_gaze_stone";
+    private final class SnakeSequence {
+        final Cast activeCast;
+        final int owner, slot;
+        final List<Tracking> legs=new ArrayList<>();
+        boolean confirmed;
+        SnakeSequence(Cast cast,int owner,int slot,boolean confirmed) {
+            activeCast=cast;this.owner=owner;this.slot=slot;this.confirmed=confirmed;
+        }
+        String key() {return activeCast==null&&confirmed?MEDUSA_COUNTER:MEDUSA_SNAKE;}
+        void confirm() {
+            if (activeCast!=null || confirmed) return;
+            confirmed=true;
+            for (Tracking t:legs) {
+                t.name=BattleExport.this.key(MEDUSA_COUNTER);
+                if (t.emitted!=null) t.emitted[2]=t.name;
+            }
+        }
+    }
+    private record SnakeHop(Tracking track, SnakeSequence sequence) {}
+    private record SnakeArrival(SnakeHop previous, SnakeSequence sequence) {}
+    private final List<SnakeHop> snakeHops=new ArrayList<>();
+
+    private static boolean returningSnake(Launch l) {return l.resource.endsWith("_return");}
+    private boolean snakeParticle(Launch l) {
+        return !l.attack && l.resource.startsWith("medusa_") &&
+            (l.resource.endsWith("_projectile") || l.resource.endsWith("_projectile_return"));
+    }
+    private boolean counterLink(SnakeHop h,Launch next) {
+        Launch before=h.track.launch;
+        // A retarget packet has the same launch speed; a real hit then
+        // returns with one speed step. Full endpoint handles are mandatory.
+        return before.ability==next.ability && before.target==next.source &&
+            (returningSnake(next)?next.target==h.sequence.owner && next.speed==before.speed+200:
+             next.target!=h.sequence.owner && next.speed==before.speed);
+    }
+    private boolean directSnakeTrigger(Launch l) {
+        for (Cast c:recent) if (c.source==l.target && c.target==l.source &&
+                c.time<=now+70 && c.time>=now-3500 && good(c.ability)) return true;
+        return false;
+    }
+    private boolean medusaShardStone(Modifier m) {
+        if (!MEDUSA_STONE.equals(m.name) || m.duration<1 || m.duration>1000) return false;
+        // Retained ActiveModifiers prove actual impact, not position or a
+        // guessed countdown. A same-packet return distinguishes this from
+        // the identical modifier emitted by the normal ultimate.
+        SnakeHop proof=null;
+        for (SnakeHop h:snakeHops) {
+            if (h.sequence.activeCast!=null || h.sequence.owner!=m.caster ||
+                    h.track.launch.target!=m.parent || now-h.track.from>3500) continue;
+            for (Launch next:launches) if (snakeParticle(next) && returningSnake(next) && counterLink(h,next)) {
+                if (proof!=null) return false;
+                proof=h;
+            }
+        }
+        if (proof==null) return false;
+        proof.sequence.confirm();
+        return true;
+    }
+    private SnakeArrival medusaSnake(Launch l,String k) {
+        if (!MEDUSA_SNAKE.equals(k) || !rules.enabled(k) || l.attack) return null;
+        int j=slot(l.source);
+        if (j>=0 && sameSource("medusa",entity(l.source))) {
+            int owner=l.source;
+            if (returningSnake(l)) return null;
+            // Match an active cast on the same button. An automatic
+            // projectile uses that button too, but produces no active cast.
+            Cast c=closest(k,owner,l.ability,70);
+            if (c!=null && Math.abs(c.time-now)<=70 && c.ability==l.ability &&
+                    (!good(c.target) || c.target==l.target))
+                return new SnakeArrival(null,new SnakeSequence(c,owner,j,false));
+            if (!rules.enabled(MEDUSA_COUNTER) || !snakeParticle(l) ||
+                    integer(n(entity(l.target),"m_iTeamNum"),0)==integer(n(entity(owner),"m_iTeamNum"),0) ||
+                    !game.hasUpgrade(owner,false)) return null;
+            return new SnakeArrival(null,new SnakeSequence(null,owner,j,directSnakeTrigger(l)));
+        }
+        SnakeHop prior=null;
+        for (SnakeHop h:snakeHops) {
+            Launch before=h.track.launch;
+            if (before.ability!=l.ability || before.target!=l.source) continue;
+            if (h.sequence.activeCast==null) {
+                if (!snakeParticle(l) || !counterLink(h,l)) continue;
+            } else if (l.speed!=before.speed+200 || returningSnake(l)!=(l.target==h.sequence.owner)) continue;
+            if (prior!=null) return null;
+            prior=h;
+        }
+        return prior==null?null:new SnakeArrival(prior,prior.sequence);
+    }
+
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
@@ -2120,10 +2345,16 @@ public final class BattleExport {
         if (dest==null || p==null || position(dest)==null) {note("missingEndpoints");return;}
         int actor=slot(l.source),target=slot(l.target);
         Cast c=null;
+        SnakeArrival snake=null;
         if (!l.attack) {
             String bounce=l.origin!=null && l.source==0 && l.ability==0
                 ? rules.talentFlight(l.resource,l.speed,talents.values()) : null;
-            if (spark) {
+            snake=medusaSnake(l,k);
+            if (snake!=null) {
+                c=snake.sequence.activeCast;
+                k=snake.sequence.key();
+                actor=snake.sequence.slot;
+            } else if (spark) {
                 // Multiple traps from the same hero may be active. Match
                 // the emitting thinker, never the most recent placement.
                 Area wraith=active.get(l.source);
@@ -2173,7 +2404,18 @@ public final class BattleExport {
                 row[3]=-1;row[7]=0;row[16]=-1;row[17]=0;row[18]=0;
             }
         }
-        tracking.put(l.id,new Tracking(l,p,actor,target,c==null?-1:c.id,key(k),vis));
+        Tracking track=new Tracking(l,p,actor,target,c==null?-1:c.id,key(k),vis);
+        tracking.put(l.id,track);
+        if (snake!=null) {
+            if (snake.previous!=null) {
+                Tracking old=snake.previous.track;
+                tracking.remove(old.launch.id,old);
+                old.snakeArrival(p,mask(source));
+                snakeHops.remove(snake.previous);
+            }
+            if (snake.sequence.activeCast==null) snake.sequence.legs.add(track);
+            if (!returningSnake(l) && snakeHops.size()<32) snakeHops.add(new SnakeHop(track,snake.sequence));
+        }
     }
     private Cast lineCast(Linear l) {
         String k=rules.linear(l.resource);
@@ -2256,6 +2498,8 @@ public final class BattleExport {
     }
     private void updateFlights() throws IOException {
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
+        snakeHops.removeIf(h->now-h.track.from>3500);
+        for (Modifier m:pendingMods) if (MEDUSA_STONE.equals(m.name)) medusaShardStone(m);
         for (Launch l:launches) if (!movementMarkers.contains(l)) startTracking(l);
         movementMarkers.clear();
         meteorDrops.removeIf(q->now-q.from>1500);
@@ -2598,12 +2842,14 @@ public final class BattleExport {
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         updateTroll(tick);
+        updateMedusaGaze();
         for (int id:newUnits) unitStart(id,tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
         fingerBeams(tick);
         arrivals.clear();
         for (int id:endedParticles) {
+            graspLand(id);
             Particle p=particles.get(id);
             if (p!=null) {
                 // At point-blank range creation and destruction can be
@@ -2614,6 +2860,7 @@ public final class BattleExport {
             Area z=particleAreas.remove(id);
             if (z!=null) z.finish(now);
         }
+        graspRings.values().removeIf(ring->now>ring.expected+120);
         // Some CPs arrive in a subsequent packet. Retain only the
         // creation window. A consumed instance cannot prove another cast.
         for (var it=particles.entrySet().iterator();it.hasNext();) {
@@ -2631,7 +2878,7 @@ public final class BattleExport {
                 }
                 it.remove();continue;
             }
-            if (p.dirty) particleStart(pair.getKey(),p);
+            if (p.dirty || !p.used && GORGON_TELL.equals(p.name)) particleStart(pair.getKey(),p);
             p.dirty=false;
             if (p.shot!=null) {
                 if (now-p.shot.from>5000) {note("shotNoEnd");it.remove();}
@@ -2849,7 +3096,9 @@ public final class BattleExport {
             add(passives,s.start(),Math.min(now+1,s.end()),s.slot(),s.hero(),s.handle(),
                 ability,state,s.serial(),s.count());
         }
+        for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
+        if (!medusaGazeRows.isEmpty()) out.put("medusaGaze",medusaGazeRows);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection s:trollTrances.values()) s.close(now+1,true);

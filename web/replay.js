@@ -287,8 +287,28 @@ const invokerStates=new Map([
  ['modifier_invoker_deafening_blast_knockback','invoker_deafening_blast'],
  ['modifier_invoker_deafening_blast_disarm','invoker_deafening_blast']
 ]);
+const medusaGraspRoot='modifier_medusa_gorgon_grasp_root';
 const serialStates=new Map([[timeLockFreeze,'faceless_void_time_lock'],...invokerStates]);
 const serialStateKey=(target,actor,kind)=>target+':'+key(actor)+':'+kind;
+function packMedusaGaze(b){
+ if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.medusaGaze))return;
+ const self='modifier_medusa_stone_gaze',stone=self+'_stone';
+ // The combat log uses the same name for every Meepo unit. Rebuild selected
+ // hero details from full-entity records; never attach a clone's stone to it.
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--)
+  if([self,stone].includes(list[i].kind)&&key(list[i].actor)==='medusa')list.splice(i,1);
+ for(const r of b.medusaGaze){
+  const [from,end,type,target,actor,parent,caster,serial,source,duration,mask,sourceMask]=r;
+  const skill=b.names[source];
+  if(!(end>from)||![0,1].includes(type)||!statuses[target]||key(data.heroNames[actor])!=='medusa'||
+      !entityHandle(parent)||!entityHandle(caster)||(type===0?parent!==caster||actor!==target||
+      skill!=='medusa_stone_gaze':parent===caster||!['medusa_stone_gaze','medusa_cold_blooded'].includes(skill)))continue;
+  statuses[target].push({from:from/1000,end:end/1000,removed:end/1000,target,
+   kind:type===0?self:stone,actor:data.heroNames[actor],skill,benefit:type===0,
+   tag:type===0?'石化凝视':'石化',mask:mask&sourceMask,expectedEnd:duration>0?(from+duration)/1000:null,
+   flags:0,stacks:[],auraSerial:serial});
+ }
+}
 // A modifier may get reapplied before an older instance is removed. Match
 // each log add to its own observed modifier serial; links grant no visibility.
 function pairSerialStates(b,groups){
@@ -335,6 +355,30 @@ function pairSerialStates(b,groups){
     expectedEnd:l[10]>0?(start+l[10])/1000:null,flags:0,stacks:[]};
    statuses[target].push(s);
   }
+ }
+}
+// Combat log names can describe several Meepos in the same packet. The
+// parser only exports links for an exact selected-hero handle; when this
+// edition has inspected the raw modifiers use those links as authority.
+function graspSerialStates(b){
+ if(b?.version!==1||!b.diagnostics?.gorgonRootEvidence||!/^dota_v705[3-7]$/.test(data.mapBuild))return;
+ const skill='medusa_gorgon_grasp', actor=heroIndex('medusa'), seen=new Set();
+ if(actor<0)return;
+ for(const list of statuses){
+  for(let i=list.length-1;i>=0;i--)
+   if(list[i].kind===medusaGraspRoot&&key(list[i].actor)==='medusa')list.splice(i,1);
+ }
+ for(const l of b.links||[]){
+  const [at,target,kind,source,,serial,recipient,caster,ability,end,nominal,button,rawMask]=l;
+  if(source!==actor||!statuses[target]||b.names[kind]!==medusaGraspRoot||b.names[ability]!==skill||
+     !entityHandle(recipient)||!entityHandle(caster)||!entityHandle(button)||
+     !Number.isInteger(serial)||serial<0||seen.has(serial)||end!==-1&&end<=at)continue;
+  seen.add(serial);
+  const expectedEnd=nominal>0?(at+nominal)/1000:null,close=end>=0?end/1000:Math.min(data.duration+.001,expectedEnd??Infinity);
+  if(close<=at/1000)continue;
+  statuses[target].push({from:at/1000,end:close,removed:end>=0?close:null,target,kind:medusaGraspRoot,
+   actor:data.heroNames[actor],skill,benefit:false,tag:'缠绕',mask:Number.isInteger(rawMask)?rawMask:0,
+   expectedEnd,flags:2,stacks:[]});
  }
 }
 // These abilities apply immediately. Bind the actual modifier to a unique
@@ -613,6 +657,8 @@ function packState(){
  }
  pairAuras(data.battle,active);
  pairSerialStates(data.battle,serialGroups);
+ packMedusaGaze(data.battle);
+ graspSerialStates(data.battle);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind))continue;
   const death=deaths[s.target].find(t=>t>=s.from);

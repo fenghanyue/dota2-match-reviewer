@@ -56,7 +56,19 @@ function tests(){
  assert.equal(read(0).toggles.length,0);assert.equal(read(0).badges.get(j)[0].key,states[troll]);
  const focus=setup(archer);
  assert.equal(focus.at(551.799).casts.length,0);
- assert.equal(focus.at(552.56,'rad').toggles[0].key,split);
+ const medusa=focus.slot('medusa');
+ assert.ok(focus.at(551.8,'rad').casts.some(c=>c.key===split&&c.toggle===8));
+ for(const time of [552.56,553.3,556.366,556.367]){
+  const scene=focus.at(time,'rad');
+  assert.ok(!scene.toggles.some(c=>c.key===split));
+  assert.ok(!scene.badges.get(medusa)?.some(s=>s.key===states[split]));
+ }
+ assert.match(card(focus,medusa,553.3,'rad'),/已开启/);
+ assert.ok(focus.at(556.367,'rad').casts.some(c=>c.key===split&&c.toggle===16));
+ assert.doesNotMatch(card(focus,medusa,556.367,'rad'),/已开启/);
+ focus.index.p.overrides['skill:'+split]=false;
+ assert.ok(!focus.at(551.8,'rad').casts.some(c=>c.key===split));
+ assert.match(card(focus,medusa,553.3,'rad'),/已开启/);
  assert.equal(focus.at(552.56,'dire').toggles.length,0);
  assert.equal(focus.at(556.367).toggles.length,0);
  const w=setup(doctor),slot=w.slot('witch_doctor');
@@ -69,7 +81,8 @@ function tests(){
  assert.doesNotMatch(card(w,slot,886.2),/witch_doctor_voodoo_restoration/);
  const automatic=structuredClone(doctor);automatic.battle.casts.pop();
  assert.equal(setup(automatic).at(885.733).toggles.length,0);
- const shown=d=>setup(d).at(553).toggles.length;
+ const shown=d=>setup(d).run('statuses').flat().filter(s=>s.skill===split&&s.switchSerial!=null).length;
+ assert.equal(shown(archer),1,'split state evidence is still preserved');
  for(const mutate of [
   d=>d.mapBuild='dota_v7058',d=>d.battle.links.splice(0),d=>d.battle.links[0][6]++,
   d=>d.battle.links[0][7]++,d=>d.battle.links[0][11]++,d=>d.battle.links[0][4]=1,
@@ -129,8 +142,8 @@ function verify(d,raw){
   if(start<end){
    for(const t of [start,Math.floor((start+end)/2),end-1]){
     const live=m.index.alive(j,t);
-    assert.equal(pin(t,'all'),live,tag+' observer '+t);
-    assert.equal(pin(t,own),live,tag+' own '+t);
+    assert.equal(pin(t,'all'),k!==split&&live,tag+' observer '+t);
+    assert.equal(pin(t,own),k!==split&&live,tag+' own '+t);
     assert.ok(!pin(t,enemy),tag+' opponent '+t);
     assert.ok(!m.at(t/1000,enemy).badges.get(j)?.some(x=>x.key===s.kind),tag+' hidden state');
     r[8]++;
