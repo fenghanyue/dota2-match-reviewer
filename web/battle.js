@@ -4,6 +4,8 @@ const BattleIndex=(()=>{
  'use strict';
  const finite=Number.isFinite;
  const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
+ const perch='monkey_king_tree_dance',spring='monkey_king_primal_spring',army='monkey_king_wukongs_command',swap='monkey_king_transfiguration';
+ const springEnds=['','complete','early','interrupted'];
  const millis=t=>Math.floor(t*1000+.000001);
  const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
  const globals=Object.keys(globalNames);
@@ -18,7 +20,7 @@ const BattleIndex=(()=>{
  const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall abyssal_underlord_firestorm '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether').split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap).split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
@@ -200,9 +202,9 @@ const BattleIndex=(()=>{
  function validate(raw,players){
   const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
   const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
-   hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8],connections:[10,10]};
+   hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8],connections:[10,10],heroMarks:[4,4],swaps:[8,8]};
   for(const field of ['names','paths','life',...Object.keys(widths)]){
-   if((field==='actions'||field==='shields'||field==='innates'||field==='connections')&&raw[field]===undefined)continue;
+   if(['actions','shields','innates','connections','heroMarks','swaps'].includes(field)&&raw[field]===undefined)continue;
    if(!Array.isArray(raw[field]))fail(field);
   }
   if(raw.names.length>16384||raw.names.some(k=>!validKey(k)))fail('names');
@@ -230,7 +232,14 @@ const BattleIndex=(()=>{
    for(let i=0;i<rows.length;i++){
     const r=rows[i];
     if(!Array.isArray(r)||r.length<min||r.length>max||!stamp(r[0]))fail(field,i);
-    if(field==='innates'){
+    if(field==='heroMarks'){
+     if(!r.every(Number.isInteger)||!stamp(r[1])||r[1]<=r[0]||!ref(r[2],raw.life)||![0,1].includes(r[3]))fail(field,i);
+    }else if(field==='swaps'){
+     const c=raw.casts[r[2]];
+     if(!stamp(r[1])||r[1]<=r[0]||!ref(r[3],raw.life)||c?.[2]!==r[3]||
+        raw.names[c?.[1]]!==swap||r[0]<c[0]||r[1]-r[0]>1500||
+        !r.slice(4).every(x=>finite(x)&&x>0&&x<32768)||r[4]===r[6]&&r[5]===r[7])fail(field,i);
+    }else if(field==='innates'){
      if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[1]<=r[0]||!ref(r[2],raw.life)||
         r[3]<=0||r[3]>=16777215||r[4]<=0||r[4]>=16777215||
         !ref(r[5],raw.names)||!ref(r[6],raw.names)||r[7]<0)fail(field,i);
@@ -251,6 +260,8 @@ const BattleIndex=(()=>{
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
+     if(field==='channels'&&raw.names[raw.casts[r[2]]?.[1]]===spring&&r[9]!=null&&
+        (![0,1,2,3].includes(r[9])||r[1]<=r[0]||r[10]!=null&&(!stamp(r[10])||r[10]<r[1])))fail(field,i);
      if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
     }else if(field==='flights'){
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
@@ -263,7 +274,7 @@ const BattleIndex=(()=>{
   const raw=data.battle, enhanced=raw?.version===1;
   if(raw!=null&&!enhanced)throw Error('战斗数据版本暂不支持，请更新播放器');
   if(enhanced)validate(raw,data.heroNames.length);
-  const b=enhanced?raw:null, frames=data.frames,index=new Intervals();
+  const b=enhanced?raw:null, hasMonkeyKing=Array.isArray(b?.heroMarks), frames=data.frames,index=new Intervals();
   const skills=new Map(),effects=new Map(),correspondence=new Map(),trackCache=new WeakMap();
   const p=preferences(), paths=b?.paths.map(decode);
   const creeps=data.creeps==null?null:creepIndex(data.creeps,data.duration);
@@ -275,9 +286,16 @@ const BattleIndex=(()=>{
   const bearer=c=>/^npc_dota_lone_druid_bear[1-4]?$/.test(cfg(c[23]))?'熊灵':
     c[22]>=0&&c[22]===c[24]?'分身':'';
   const slot=j=>Number.isInteger(j)&&j>=0&&j<data.heroNames.length;
+  const monkey=j=>hasMonkeyKing&&Replay.key(data.heroNames[j])==='monkey_king';
   const same=(j,side)=>slot(j)&&(data.teams?.[j]===(side==='rad'?2:3));
+  const own=(j,side)=>side==='all'||(side==='rad'||side==='dire')&&same(j,side);
+  const hiddenSwaps=b?.heroMarks?.some(r=>r[3]===1)?new Intervals():null;
+  if(hiddenSwaps)for(const r of b.heroMarks)if(r[3]===1)hiddenSwaps.add('disguise',r,r[0],r[1]);
   const rowAt=(j,t)=>frames[Replay.frameIndex(frames,t/1000)]?.[2]?.[j];
-  const known=(j,t,side)=>side==='all'||same(j,side)||slot(j)&&Replay.visible(rowAt(j,t),side)===true;
+  const disguiseStart=(j,t,side)=>own(j,side)?null:
+   hiddenSwaps?.at(t).find(({row})=>row[2]===j)?.from??null;
+  const known=(j,t,side)=>own(j,side)||slot(j)&&Replay.visible(rowAt(j,t),side)===true&&
+   disguiseStart(j,t,side)===null;
   function alive(j,t){
    const log=b?.life[j];
    if(Array.isArray(log)){
@@ -325,7 +343,9 @@ const BattleIndex=(()=>{
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }
   for(const [i,heroName] of data.heroNames.entries()){
-   skills.set(i,new Set(BattleCatalog.heroes[Replay.key(heroName)]||[]));
+   const k=Replay.key(heroName);
+   skills.set(i,new Set(BattleCatalog.heroes[k]||[]));
+   if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
   }
   for(const [k,v] of Object.entries(Replay.effect))effects.set(k,v);
   for(const r of b?.links||[]){
@@ -433,6 +453,8 @@ const BattleIndex=(()=>{
    index.add('connections',r,r[0],r[1]);
    if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
   }
+  for(const r of b?.heroMarks||[])index.add('heroMark',r,r[0],r[1]);
+  for(const r of b?.swaps||[])index.add('swaps',r,r[0],r[1]);
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
    const c=b.casts[id],k=castKey(c),tolerance=k==='windrunner_powershot'?30:80;
    if(source===-3||end-from>=normal-tolerance)return false;
@@ -465,8 +487,13 @@ const BattleIndex=(()=>{
    // prolong the warning or identify any particular victim.
    if(kind==='regions'&&(r[9]&2048))index.add('impact',r,r[0],r[0]+275);
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
-   if(kind==='channels'&&r[3]>0&&(end>r[0]||r[7]===-1&&end===r[0])){
-    if(endedEarly(r))index.add('interrupted',r,end,end+700);
+   if(kind==='channels'&&(r[3]>0||monkey(b.casts[r[2]][2])&&castKey(b.casts[r[2]])===spring)&&(end>r[0]||r[7]===-1&&end===r[0])){
+    if(monkey(b.casts[r[2]][2])&&castKey(b.casts[r[2]])===spring){
+     if(springEnds[r[9]]){
+      const proof=Math.max(end,r[10]??end);
+      index.add('springEnd',r,proof,proof+700);
+     }
+    }else if(endedEarly(r))index.add('interrupted',r,end,end+700);
    }
   }
   // Trace Wind Waker only along observed positions through the playhead.
@@ -483,11 +510,25 @@ const BattleIndex=(()=>{
    return trails;
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],heroMarks:new Map(),swaps:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='heroMark'){
+     const actor=r[2],key=r[3]===0?perch:swap;
+     // The observer's true position and disguise must stay private.
+     if(!p.layers.states||!own(actor,side)||!allowedKey(key)||!hero(actor,t,side))continue;
+     let marks=out.heroMarks.get(actor);
+     if(!marks)out.heroMarks.set(actor,marks=[]);
+     if(!marks.includes(r[3]))marks.push(r[3]);
+     continue;
+    }
+    if(kind==='swaps'){
+     if(own(r[3],side)&&allowedKey(swap)&&hero(r[3],t,side))
+      out.swaps.push({key:swap,actor:r[3],origin:r.slice(4,6),dest:r.slice(6,8)});
+     continue;
+    }
     if(kind==='global'){
      if(allowed(p,'global',extra.g))out.globals.push({...extra,at:from});
      continue;
@@ -585,7 +626,11 @@ const BattleIndex=(()=>{
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
     const replica=kind==='regions'&&(r[9]&32768)?cfg(r[25]):null;
-    if(!showCast(c,side,t))continue;
+    // A Spring channel can start on the entity clock before the combat
+    // log. Only its owner/full view may see that exact first tick.
+    if(kind==='channels'&&monkey(c[2])&&k===spring){if(!own(c[2],side))continue;}
+    else if(!(kind==='regions'&&monkey(c[2])&&k===army&&(r[9]&8)&&own(c[2],side))&&
+        !showCast(c,side,t))continue;
     if(replica){
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
     }else if(!allowedKey(k))continue;
@@ -677,6 +722,8 @@ const BattleIndex=(()=>{
      // During a push expose only the distance already travelled.
      const dest=t<r[1]?hero(r[3],t,side):r.slice(6,8);
      if(dest)out.moves.push({key:k,cast:r[2],origin:r.slice(4,6),dest,actor:r[3]});
+    }else if(kind==='springEnd'){
+     if(own(actor,side))out.channels.push({key:k,actor,cast:r[2],outcome:springEnds[r[9]]});
     }else if(kind==='interrupted'){
      out.channels.push({key:k,actor,cast:r[2],interrupted:true});
     }else if(kind==='channels'){
@@ -703,11 +750,11 @@ const BattleIndex=(()=>{
   function playbackTime(from,to,side){
    const missed=index.missed(millis(from),millis(to),r=>{
     const c=b.casts[r[2]];
-    return allowedKey(castKey(c))&&showCast(c,side,r[0]);
+    return allowedKey(castKey(c))&&(monkey(c[2])&&castKey(c)===spring?own(c[2],side):showCast(c,side,r[0]));
    });
    return missed===null?to:missed/1000;
   }
-  return {at,hero,alive,known,enhanced,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+  return {at,hero,alive,known,disguiseStart,enhanced,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
  return {create,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,save,select,chosen,defaults,visible};
 })();

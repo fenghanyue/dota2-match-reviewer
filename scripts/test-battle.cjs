@@ -190,6 +190,14 @@ function real(d){
   assert.equal(hits[0][8],hits[2][8]);assert.equal(hits[1][8],hits[3][8]);assert.notEqual(hits[0][8],hits[1][8]);
   assert.equal(hits[1][3],-1);
  }
+ if(String(d.id)==='9168341861'){
+  const count=(hero,key,t)=>run('seekTime='+t+';view="all";statuses[data.heroNames.indexOf("'+hero+
+    '")].find(s=>s.kind.endsWith("'+key+'")&&s.from<=seekTime&&seekTime<s.end)?.stacks.filter(x=>x[0]<=seekTime).at(-1)?.[1]');
+  assert.equal(count('slark','quadruple_tap_counter',68.9),2,'recorded strike refreshes counter');
+  assert.equal(count('slark','quadruple_tap_counter',70.1),undefined);
+  assert.equal(count('monkey_king','quadruple_tap_bonuses',101.333),4,'same-packet charge precedes add');
+  assert.equal(count('monkey_king','quadruple_tap_bonuses',104.233),3);
+ }
  if(String(d.id)==='9165679765'){
   const r=b.regions.find(r=>r[0]===1827267&&b.names[b.casts[r[2]][1]]===storm);
   assert.ok(r&&(r[9]&32)&&r[12].length>4);
@@ -263,6 +271,46 @@ function synthetic(){
   assert.throws(()=>construct({...passive,innates:[row]},[[],[]]),/innates/);
  }
 
+ // Monkey King observer-only states, confirmed swap and channel outcomes
+ // are queried on the game clock, not the order of previous requests.
+ const spring='monkey_king_primal_spring',swap='monkey_king_transfiguration';
+ const monkey={...empty,names:[spring,swap],casts:[make(1000,0,1,41),make(2500,1,1,41),make(4000,0,1,41)],
+  heroMarks:[[400,2100,1,0],[2500,5000,1,1]],swaps:[[2533,3000,1,1,10100,15000,10600,15000]],
+  channels:[[1000,2050,0,1500,75,0,0,0,0,2],[4000,4500,2,1500,75,0,0,0,0,3]],
+  regions:[[2260,2260,0,0,10600,15000,375,0,15,2048,2260,[],[],0,2260,0]]};
+ const mk=load({...data,heroNames:['axe','monkey_king'],battle:monkey});
+ const atMk=(ms,side='all')=>mk.at(ms/1000,side);
+ const mark=(ms,side)=>atMk(ms,side).heroMarks.get(1)?.join();
+ assert.equal(mk.index.hasMonkeyKing,true);
+ assert.equal(mark(399),undefined);
+ assert.equal(mark(400,'all'),'0');
+ assert.equal(mark(1500,'dire'),'0');
+ assert.equal(mark(2000,'rad'),undefined,'a visible hero does not grant private state');
+ assert.equal(mark(2100),undefined);
+ assert.equal(mark(2500),'1');
+ assert.equal(mark(5000),undefined);
+ assert.equal(mark(1000),'0','seek backwards restores perch');
+ assert.equal(atMk(2532).swaps.length,0);
+ assert.equal(atMk(2533).swaps[0]?.dest[0],10600);
+ assert.equal(atMk(2700,'dire').swaps.length,1);
+ assert.equal(atMk(2700,'rad').swaps.length,0);
+ assert.equal(mk.index.hero(1,2700,'rad'),null,'the base map pin may not identify a disguised soldier');
+ assert.ok(mk.index.hero(1,2700,'dire'));
+ assert.equal(atMk(3000).swaps.length,0);
+ assert.equal(atMk(1000).channels[0]?.elapsed,0);
+ assert.equal(atMk(1500).channels[0]?.elapsed,500);
+ assert.equal(atMk(2049).channels[0]?.outcome,undefined);
+ assert.equal(atMk(2050).channels[0]?.outcome,'early');
+ assert.equal(atMk(4500).channels[0]?.outcome,'interrupted');
+ assert.equal(atMk(2259).areas.length,0);
+ assert.equal(atMk(2260).areas.filter(a=>a.key===spring).length,1);
+ assert.equal(atMk(2535).areas.length,0);
+ assert.equal(atMk(2260,'rad').areas.length,0);
+ assert.equal(legacy.hasMonkeyKing,false);
+ for(const [field,value] of [['heroMarks',[[400,400,1,0]]],['heroMarks',[[400,500,2,0]]],
+   ['swaps',[[2533,3000,1,0,10100,15000,10600,15000]]],['swaps',[[2533,3000,1,1,0,15000,10600,15000]]]]){
+   assert.throws(()=>load({...data,battle:{...monkey,[field]:value}}),new RegExp(field));
+ }
  const model=construct(b,states);
  assert.equal(model.hero(0,500,'all')[0],10050);
  assert.equal(model.hero(0,1500,'all')[0],10100,'no interpolation through blink');

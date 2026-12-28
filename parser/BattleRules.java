@@ -22,6 +22,8 @@ final class BattleRules {
         BUSH="hoodwink_bushwhack", PHANTOM="grimstroke_ink_creature",
         RIFT="puck_waning_rift", ARMY="monkey_king_wukongs_command",
         BOUNDLESS="monkey_king_boundless_strike", STAFF="monkey_king_strike",
+        TREE_DANCE="monkey_king_tree_dance", SPRING="monkey_king_primal_spring",
+        SPRING_EARLY="monkey_king_primal_spring_early", TRANSFIGURATION="monkey_king_transfiguration",
         SPIRIT="elder_titan_ancestral_spirit", COOKIE="snapfire_firesnap_cookie",
         SPARK="arc_warden_spark_wraith", BEDLAM="dark_willow_bedlam",
         OVERLOAD="storm_spirit_overload", MALEDICT="witch_doctor_maledict",

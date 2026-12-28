@@ -361,6 +361,7 @@ function packState(){
  let active=new Map();
  const replicas=replicaEvents(data.battle),toggles=toggleStarts(data.battle),controlFor=controlCasts(data.battle);
  const earlyEnds=new Map(),ambiguousAuras=[],pendingControls=new Map();
+ const jinguFirstCount=new Map();
  for(const e of events){
   if(replicas.has(e))continue;
   if(tracker?.record(e))continue;
@@ -488,6 +489,13 @@ function packState(){
     if((b.flags&8)&&early[0]===e[0]&&early[1]===e[1]&&early[7]===e[7]&&early[9]===e[9]&&early[12]===e[12])
      ambiguousAuras.push([k,b]);
    }
+   // Jingu's first charge can precede its own add record within the same
+   // packet. Keep the actual count, clock and visibility from that packet.
+   const first=jinguFirstCount.get(k);
+   if(first){
+    if(first[0]===e[0]&&first[1]===e[1])b.stacks.push([first[1],first[6],first[10],null]);
+    jinguFirstCount.delete(k);
+   }
    active.set(k,b);statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
    const standalone=stackOnly.get(e[5]);
@@ -501,6 +509,9 @@ function packState(){
      }
      prior.stacks.push([e[1],e[6],e[10],refreshedUntil]);
     }
+   }else if(e[5]==='modifier_monkey_king_quadruple_tap_bonuses'&&e[6]>0&&
+      key(e[3])==='monkey_king'&&key(e[4])==='monkey_king'){
+    jinguFirstCount.set(k,e);
    }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){
     const b={from:e[1],end:Infinity,target:j,actor:e[3],kind:e[5],skill:standalone[1],
      benefit:true,tag:standalone[0],mask:e[10],stacks:[[e[1],e[6],e[10]]],stackOnly:true};
@@ -529,7 +540,8 @@ function packState(){
 function setText(sel,v){$(sel).textContent=v}
 const teamOf=j=>data.teams?.[j]??(j<5?2:3);
 const color=j=>teamOf(j)===2?'var(--rad)':'var(--dire)';
-const canDraw=(j,row)=>view==='all'||teamside(teamOf(j))===view||visible(row,view)===true;
+const canDraw=(j,row)=>view==='all'||teamside(teamOf(j))===view||visible(row,view)===true&&
+ (battle?.disguiseStart(j,Math.floor(seekTime*1000+.000001),view)??null)===null;
 // The replay records the game's public whole-second timer. Do not interpolate guessed seconds.
 function respawnLabel(j,row,short=false){
  const entries=respawns[j]??[],frame=frames[idx];
@@ -741,12 +753,24 @@ function clockAtTick(tick){
 // fall back to the last visible sampled frame, not the final scoreboard.
 function observedHero(j,row){
  const own=view==='all'||teamside(teamOf(j))===view;
- const missing=!own&&visible(row,view)!==true;
- const frame=frames[idx], prior=missing?frames[last[view]?.[j]?.[idx]]:frame;
+ const missing=!canDraw(j,row);
+ const frame=frames[idx];
+ let prior=missing?frames[last[view]?.[j]?.[idx]]:frame;
+ // Ignore any visibly rendered soldier recorded during the disguise.
+ while(missing&&prior){
+  const start=battle?.disguiseStart(j,Math.floor(prior[1]*1000+.000001),view);
+  if(start==null)break;
+  if(!start){prior=null;break;}
+  const before=Replay.frameIndex(frames,(start-1)/1000);
+  const older=frames[last[view]?.[j]?.[before]];
+  if(!older||older[0]>=prior[0]){prior=null;break;}
+  prior=older;
+ }
  let shown=prior?.[2]?.[j], tick=prior?.[0], at=prior?.[1];
  if(missing){
   const precise=row?.[18]?.[view==='rad'?0:1];
-  if(Array.isArray(precise)&&valid(precise[0])&&precise[0]<=frame[0]&&(!valid(tick)||precise[0]>=tick)){
+  if(Array.isArray(precise)&&valid(precise[0])&&precise[0]<=frame[0]&&(!valid(tick)||precise[0]>=tick)&&
+      battle?.disguiseStart(j,Math.floor(clockAtTick(precise[0])*1000+.000001),view)==null){
    tick=precise[0];at=clockAtTick(tick);
    shown={6:precise[1],8:precise[2],19:precise[3]};
   }
@@ -880,8 +904,11 @@ function renderMap(){
  const time=Math.floor(seekTime*1000+.000001),scene=battle?.at(seekTime,view);
  if(zoom===1){panX=panY=0}
  else if(detail&&follow&&target&&canDraw(who,target)&&target[2]>0&&valid(target[0])&&valid(target[1])){
-  const [x,y]=pos(...(battle?.hero(who,time,view)??target.slice(0,2)));
-  panX=.5-x*zoom/100;panY=.5-y*zoom/100;
+  const loc=battle?.enhanced?battle.hero(who,time,view):target.slice(0,2);
+  if(loc){
+   const [x,y]=pos(...loc);
+   panX=.5-x*zoom/100;panY=.5-y*zoom/100;
+  }
  }
  panX=clamp(panX,1-zoom,0);panY=clamp(panY,1-zoom,0);
  $('.mapLayer').style.transform='translate('+panX*100+'%,'+panY*100+'%) scale('+zoom+')';

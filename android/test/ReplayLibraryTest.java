@@ -293,6 +293,22 @@ public final class ReplayLibraryTest {
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid connection "+bad);}
                 catch(IOException expected){}
             }
+            String marks="[100,400,0,0]";
+            String swap="[149,300,0,0,12000,13000,12100,13200]";
+            String monkey=mapped.replace("\"names\":[],\"casts\":[]",
+                    "\"names\":[\"monkey_king_transfiguration\"],\"casts\":[[100,0,0,-1,15,66,77,0,44,1,0,6,0,12000,13000,42]],"+
+                    "\"heroMarks\":["+marks+"],\"swaps\":["+swap+"]");
+            Files.writeString(file.toPath(),monkey);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("monkeyKing:1"),"record Monkey King layer");
+            for(String bad:List.of(monkey.replace(marks,"[100,100,0,0]"),
+                    monkey.replace(marks,"[100,400,1,0]"),monkey.replace(marks,"[100,400,0,9]"),
+                    monkey.replace(swap,"[149,300,1,0,12000,13000,12100,13200]"),
+                    monkey.replace(swap,"[149,300,0,0,0,13000,12100,13200]"))){
+                Files.writeString(file.toPath(),bad);
+                try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Monkey King layer");}
+                catch(IOException expected){}
+            }
             for(String bad:List.of(
                     versioned.replace("frameDeltas\":1","frameDeltas\":2"),
                     versioned.replace("\"frameDeltas\":1,",""),
@@ -321,6 +337,12 @@ public final class ReplayLibraryTest {
             }
             Files.writeString(file.toPath(),legacy);publish(lib,file,true,A);
             check(score(lib,A)==9&&card(lib,A).getDouble("resume")==40,"bad or poorer replacement protected");
+            Files.writeString(file.toPath(),monkey);
+            publish(lib,file,false,null);
+            Files.writeString(file.toPath(),mapped);
+            publish(lib,file,true,A);
+            check(Files.readString(stored.toPath()).equals(monkey)&&card(lib,A).getDouble("resume")==40,
+                    "older replay preserves Monkey King layer and progress");
             System.out.println("PASS battle capability, packed frames, malformed streams, downgrade and resume protection");
         }finally{
             try(java.util.stream.Stream<java.nio.file.Path> files=Files.walk(dir.toPath())){

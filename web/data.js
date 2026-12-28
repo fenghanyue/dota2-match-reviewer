@@ -86,6 +86,8 @@ const Replay=(()=>{
  // Shared by death recaps and the replay status panel. Each entry
  // contains the label, source, benefit flag and optional stack refresh.
  const effect={
+  modifier_monkey_king_quadruple_tap_counter:['如意棒法 · 命中层数','monkey_king_jingu_mastery',false,true],
+  modifier_monkey_king_quadruple_tap_bonuses:['如意棒法 · 剩余攻击','monkey_king_jingu_mastery',true],
   modifier_legion_commander_intimidate_slow:['减速','legion_commander_overwhelming_odds'],
   modifier_windrunner_windrun:['风行','windrunner_windrun'],
   modifier_stunned:['眩晕',null,false],

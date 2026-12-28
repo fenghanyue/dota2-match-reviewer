@@ -261,6 +261,7 @@ final class BattleCatalog {
             case "keeper_of_the_light_illuminate" -> 3000;
             case "lich_sinister_gaze" -> level <= 4 ? new int[]{1100,1400,1700,2000}[level-1] : 0;
             case "lion_mana_drain" -> 5100;
+            case BattleRules.SPRING -> 1750;
             case "puck_phase_shift" -> level <= 4 ? new int[]{1000,1750,2500,3250}[level-1] : 0;
             case "pudge_dismember" -> 2750;
             case "riki_tricks_of_the_trade" -> 2000;

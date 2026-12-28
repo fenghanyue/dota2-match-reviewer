@@ -42,6 +42,7 @@ public final class BattleExport {
     private final Point[] previous = new Point[10];
     private final int[] aegis = new int[10];
     private final List<Object[]> shields=new ArrayList<>(),actions=new ArrayList<>();
+    private final List<Object[]> heroMarks=new ArrayList<>(),swaps=new ArrayList<>();
     private final Set<Integer> groundShields=new HashSet<>();
     private final Set<Integer> triggered=new HashSet<>();
     private int points, facts;
@@ -657,6 +658,74 @@ public final class BattleExport {
     private final Map<DTClass,ButtonFields> buttonFields=new IdentityHashMap<>();
     private final Map<Integer,Set<String>> talents=new HashMap<>();
 
+    private static final String PERCHED="modifier_monkey_king_bounce_perch",
+        TRANSFORMED="modifier_monkey_king_transfiguration_hidden", LEAP="modifier_monkey_king_bounce_leap";
+    private record MonkeyMark(Modifier mod,int start,Cast cast) {}
+    private final MonkeyMark[][] monkeyMarks=new MonkeyMark[10][2];
+    private final boolean[] monkeyCuts=new boolean[10];
+    private boolean isMonkey(int j) {
+        return j>=0 && j<10 && "monkey_king".equals(game.heroNames[j]);
+    }
+    private boolean monkeySpring(Cast c) {
+        return c.key.equals(BattleRules.SPRING) && rules.enabled(c.key) && isMonkey(c.slot);
+    }
+    private boolean awake(Entity e) {
+        return e!=null && integer(n(e,"m_iHealth"),0)>0;
+    }
+    private void stopMonkeyMark(int j,int kind,int end,boolean confirmedRemoval) throws IOException {
+        MonkeyMark mark=monkeyMarks[j][kind];
+        monkeyMarks[j][kind]=null;
+        if (mark==null || end<=mark.start) return;
+        add(heroMarks,mark.start,end,j,kind);
+        // The start marker can reveal a proposed destination, not the
+        // actual swap. The terminal disguise pulse, the hidden modifier's
+        // removal and the true hero's two positions must agree.
+        if (kind!=1 || !confirmedRemoval || mark.cast==null || previous[j]==null) return;
+        Point dest=position(game.heroes[j]);
+        if (dest==null || dest.distance(previous[j])<=1) return;
+        for (Particle p:particles.values())
+            if (p.age==0 && p.name.equals("monkey_king_disguise") && p.owner==mark.mod.parent
+                    && p.caster==mark.mod.parent && dest.near(p.origin)) {
+                add(swaps,end,end+800,mark.cast.id,j,previous[j].x,previous[j].y,dest.x,dest.y);
+                monkeyCuts[j]=true;
+                break;
+            }
+    }
+    private void monkeyStates(int tick) throws IOException {
+        // Match the roster hero's full handle. Soldier and illusion
+        // copies may occupy the same class but do not own the annotation.
+        for (int j=0;j<10;j++) if (isMonkey(j)) {
+            Entity hero=game.heroes[j];
+            for (int kind=0;kind<2;kind++) {
+                MonkeyMark mark=monkeyMarks[j][kind];
+                if (mark==null) continue;
+                boolean live=awake(hero) && handle(hero)==mark.mod.parent;
+                boolean removed=endedMods.contains(mark.mod.serial);
+                // The field is absent in older builds. If present, -1 is
+                // the actual unperch, including a destroyed tree.
+                Number tree=kind==0?n(hero,"m_nPerchedTree"):null;
+                if (!live || removed || tree!=null && tree.intValue()<0)
+                    stopMonkeyMark(j,kind,now,live && removed);
+            }
+        }
+        for (Modifier m:pendingMods) {
+            int kind=m.name.equals(PERCHED)?0:m.name.equals(TRANSFORMED)?1:-1;
+            if (kind<0 || m.parent!=m.caster || m.isAura || endedMods.contains(m.serial)) continue;
+            int j=slot(m.parent);
+            Entity hero=entity(m.parent);
+            if (!isMonkey(j) || !awake(hero)) continue;
+            String skill=kind==0?BattleRules.TREE_DANCE:BattleRules.TRANSFIGURATION;
+            if (!rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) continue;
+            Number tree=kind==0?n(hero,"m_nPerchedTree"):null;
+            if (tree!=null && tree.intValue()<0) continue;
+            if (monkeyMarks[j][kind]!=null) stopMonkeyMark(j,kind,now,false);
+            Cast c=kind==0?null:byAbility.get(m.ability);
+            if (c!=null && (!c.key.equals(skill) || c.slot!=j || c.source!=m.parent || c.tick!=tick))
+                c=null;
+            monkeyMarks[j][kind]=new MonkeyMark(m,now,c);
+        }
+    }
+
     void modifier(int id,String k,CDOTAModifierBuffTableEntry entry) {
         innates.update(id,k,entry);
         if (entry!=null && ("modifier_rubick_curiosity".equals(k)
@@ -703,6 +772,8 @@ public final class BattleExport {
         connecting.clear();draining.clear();movementMarkers.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
+        for (MonkeyMark[] marks:monkeyMarks) Arrays.fill(marks,null);
+        springReleases.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
         active.clear();cloneBuffs.clear();beamAreas.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
         if (game.active) note("tableReset");
@@ -800,9 +871,14 @@ public final class BattleExport {
             // A glacier's parent is its centre. The exported start point
             // and endpoint come from the marker, never from parent motion.
             if ((evidence&BattleRules.GLACIER)!=0) return;
+            boolean fixedArmy=(evidence&BattleRules.SPECIAL)!=0 &&
+                BattleRules.ARMY.equals(cast.key) && isMonkey(cast.slot);
             Entity parentEntity=entity(parent);
             if (parentEntity==null) return;
-            Point p=(evidence & BattleRules.FOLLOW)!=0 ? position(entity(cast.target)) : position(parentEntity);
+            // For Wukong keep the ring's measured centre stationary;
+            // only the thinker's observed team mask can change.
+            Point p=fixedArmy?center:(evidence & BattleRules.FOLLOW)!=0 ?
+                position(entity(cast.target)) : position(parentEntity);
             int vis=mask(parentEntity);
             if (p==null) return;
             if (center==null) {center=p;observed=now;}
@@ -890,6 +966,16 @@ public final class BattleExport {
         String unit=game.unitName(parent);
         Cast c=byAbility.get(m.ability);
         if (c==null || c.source!=m.caster || now-c.time>4500) return;
+        // The point thinker is created during the charge. The eventual
+        // landing particle is the effect and may be absent on interruption.
+        if (monkeySpring(c) && m.name.equals("modifier_monkey_king_spring_thinker")) return;
+        if (isMonkey(c.slot) && BattleRules.ARMY.equals(c.key) && rules.enabled(c.key)
+                && "modifier_monkey_king_fur_army_thinker".equals(m.name)) {
+            if (c.tick==tick && m.duration>0)
+                active.putIfAbsent(m.parent,new Area(c,m.parent,m.serial,now,m.duration,null,
+                    BattleRules.ENTITY|BattleRules.SPECIAL));
+            return;
+        }
         if (c.key.equals(BattleRules.SPIRIT)) {
             // An active modifier, its exact cast and the spirit owner's
             // handle also identify copies made by Morphling or Rubick.
@@ -1017,7 +1103,7 @@ public final class BattleExport {
         final String name;
         final int caster,owner;
         Point origin,end,axis;
-        float rx,ry,rz,width,startZ,endZ,ux,uy,speed,fowRadius;
+        float rx,ry,rz,width,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
         int binding,victim,chain,age;
         boolean dirty=true,used;
         Curve curve;
@@ -1087,6 +1173,8 @@ public final class BattleExport {
             if (i==3) p.axis=world(v.getX(),v.getY());
             if (i==4 && BattleRules.AFTERIMAGE.equals(p.name)) p.origin=world(v.getX(),v.getY());
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
+            if (i==2 && p.name.equals("monkey_king_spring") && v.getX()==v.getY() && v.getX()==v.getZ())
+                p.springCharge=v.getX();
             if (i==2 && p.name.equals("enigma_blackhole_target")) p.origin=world(v.getX(),v.getY());
             if (i==BattleRules.radiusPoint(p.name)) {
                 p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();
@@ -1401,6 +1489,33 @@ public final class BattleExport {
         }
     }
     private void particleStart(int id,Particle p) throws IOException {
+        if (p.name.equals("monkey_king_spring") && isMonkey(slot(p.caster)) && rules.enabled(BattleRules.SPRING)) {
+            springLand(p);
+            return;
+        }
+        if (p.name.equals("monkey_king_furarmy_ring") && isMonkey(slot(p.caster)) && rules.enabled(BattleRules.ARMY)) {
+            // Wukong's exact boundary comes from the ring, and its
+            // lifetime from the same actor's thinker. The player's order
+            // can differ from the real centre, e.g. when cast from a tree.
+            Area army=null;
+            for (Area z:active.values()) {
+                if (!BattleRules.ARMY.equals(z.cast.key) || z.cast.source!=p.caster ||
+                        (z.evidence&BattleRules.SPECIAL)==0 || z.center!=null || now-z.from>70) continue;
+                if (army!=null) return;
+                army=z;
+            }
+            if (army!=null && p.origin!=null) {
+                int expected=radius(army.cast);
+                if (rules.size(army.cast.key,p.name,expected,p.rx,p.ry,p.rz)>0) {
+                    army.center=p.origin;army.observed=army.radiusAt=now;
+                    army.radius=army.expected=expected;army.measured=p.rx;
+                    army.evidence|=BattleRules.PARTICLE|BattleRules.SIZE;
+                    army.sample();
+                    p.used=true;
+                }
+            }
+            return;
+        }
         if (p.name.equals("broodmother_scepter_sticky_snare_telegraph") ||
                 p.name.equals("broodmother_scepter_sticky_snare")) {
             snare(id,p,p.name.endsWith("_telegraph"));
@@ -2031,9 +2146,74 @@ public final class BattleExport {
     }
     private record Channel(int start,Cast cast,int normal,Teleport tp,Packet packetStart) {}
     private final Map<Integer,Channel> openChannels=new LinkedHashMap<>();
+    private record SpringRelease(Channel channel,Object[] row,int end,boolean early,int radius) {}
+    private final Map<Integer,SpringRelease> springReleases=new HashMap<>();
+    private void finishSpring(Channel ch,int end,int handle) throws IOException {
+        Cast c=ch.cast;
+        int start=ch.packetStart.time;
+        if (end<=start) return;
+        Cast early=closest(BattleRules.SPRING_EARLY,c.source,0,70);
+        boolean manual=early!=null && Math.abs(early.time-end)<=70 && early.time>=start && early.slot==c.slot;
+        boolean launched=false, interrupted=!awake(entity(c.source));
+        for (Modifier m:pendingMods) {
+            if (m.parent!=c.source || endedMods.contains(m.serial)) continue;
+            if (m.caster==c.source && m.name.equals(LEAP) && !m.isAura) launched=true;
+            else if (BattleRules.control(m.name) || switch (m.name) {
+                case "modifier_stunned", "modifier_bashed", "modifier_nevermore_requiem_fear",
+                     "modifier_monkey_king_unperched_stunned", "modifier_lion_voodoo",
+                     "modifier_shadow_shaman_voodoo", "modifier_sheepstick_debuff" -> true;
+                default -> false;
+            }) interrupted=true;
+        }
+        // The actual control or death can occur in the same packet as
+        // an early command and a one-tick leap. The command alone never
+        // proves an outcome; a later landing carries its own evidence time.
+        int outcome=interrupted?3:launched && manual?2:0;
+        Object[] row=a(start,end,c.id,ch.normal,handle,0,0,0,ch.packetStart.tick,outcome,outcome==0?0:end);
+        add(channels,row);
+        springReleases.put(c.source,new SpringRelease(ch,row,end,manual,375+areaBonus(c)));
+    }
+    private void expireSpringReleases() {
+        for (var it=springReleases.values().iterator();it.hasNext();) {
+            SpringRelease release=it.next();
+            if (now-release.end>1800) it.remove();
+        }
+    }
+    private void springLand(Particle p) throws IOException {
+        SpringRelease release=springReleases.get(p.caster);
+        if (release==null || p.origin==null || p.age>1 || !Float.isFinite(p.springCharge) ||
+                p.springCharge<0 || p.springCharge>1.1 || now<release.end || now-release.end>1800) return;
+        Cast c=release.channel.cast;
+        // Shard-bound Boundless Strike reuses this very particle. A
+        // shot launched after our release belongs to a different move.
+        Cast boundless=closest(BattleRules.BOUNDLESS,c.source,0,1800);
+        if (boundless!=null && (boundless.flags&4)!=0 && boundless.time>=release.end) {
+            springReleases.remove(p.caster);
+            return;
+        }
+        // A confirmed position belongs to the independent landing packet,
+        // not the selected destination. The renderer only has a short
+        // instantaneous ring; the normal hits/slows are unchanged.
+        int currentRadius=375+areaBonus(c);
+        if (p.rx!=p.ry || p.rx!=p.rz || (p.rx!=release.radius && p.rx!=currentRadius)) return;
+        springReleases.remove(p.caster);
+        p.used=true;
+        if ((int)release.row[9]==0 || (int)release.row[9]==3) {
+            release.row[9]=release.early?2:p.springCharge>=.98f?1:2;
+            release.row[10]=now;
+        }
+        int at=now;
+        int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
+        add(regions,at,at,c.id,0,p.origin.x,p.origin.y,(int)p.rx,0,0,proof,at,List.of(),List.of(),
+            0,at,0,0,0,at,-1,p.rx,(int)p.rx,now,now,c.clickError(p.origin));
+    }
     private void channelEnd(int handle) throws IOException {
         Channel ch=openChannels.remove(handle);
         if (ch==null) return;
+        if (monkeySpring(ch.cast)) {
+            finishSpring(ch,now,handle);
+            return;
+        }
         boolean pull=BattleRules.HOLE.equals(ch.cast.key) && rules.enabled(ch.cast.key);
         Packet last=pull?packet():null;
         int end=pull?pullEnd(ch.start,ch.packetStart,last,ch.cast):now;
@@ -2094,7 +2274,7 @@ public final class BattleExport {
             Channel old=openChannels.get(id);
             if (old!=null && old.cast==c) continue;
             channelEnd(id);
-            int normal=BattleCatalog.channel(k,c.level);
+            int normal=BattleRules.SPRING.equals(k) && !monkeySpring(c)?0:BattleCatalog.channel(k,c.level);
             // TP time can vary with other teleports. A fixed base time is
             // not a promise that this specific channel finishes in 3 seconds.
             Teleport tp=tpEnds.remove(id);
@@ -2105,7 +2285,8 @@ public final class BattleExport {
         channelChanges.clear();
         for (int id:new ArrayList<>(openChannels.keySet())) {
             Channel ch=openChannels.get(id);
-            if (ch.tp!=null && endedMods.contains(ch.tp.serial)) channelEnd(id);
+            if (ch.tp!=null && endedMods.contains(ch.tp.serial) ||
+                    monkeySpring(ch.cast) && !awake(entity(ch.cast.source))) channelEnd(id);
         }
         tpEnds.clear();
         for (int h:deleted) {
@@ -2232,6 +2413,7 @@ public final class BattleExport {
     }
     private void updateObjects(int tick) throws IOException {
         updateConnections(tick);
+        monkeyStates(tick);
         for (int serial:endedMods) {
             Object[] link=heroEffects.remove(serial);
             if (link!=null) link[9]=now;
@@ -2305,10 +2487,12 @@ public final class BattleExport {
             }
         }
         endMotions();
+        expireSpringReleases();
         snareVectors.clear();pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
     }
     void tick(int t,int pickedUp) throws IOException {
         now=millis(game.estimatedClock);
+        Arrays.fill(monkeyCuts,false);
         slots.clear();
         for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
         if (t==game.startTick) pendingMods.addAll(modifiers.values());
@@ -2342,8 +2526,8 @@ public final class BattleExport {
             int alive=integer(n(e,"m_iHealth"),0)>0?1:0;
             boolean change=log.isEmpty()||log.get(log.size()-1)!=alive;
             if (change) {log.add(now);log.add(alive);}
-            if ((alive==1 && ((t&1)==0 || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
-                paths[j].at(now,p,game.previousMask[j],change || alive==0);
+            if ((alive==1 && ((t&1)==0 || monkeyCuts[j] || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
+                paths[j].at(now,p,game.previousMask[j],change || monkeyCuts[j] || alive==0);
             previous[j]=p;
             if ((t&1)==0 || pickedUp==j || triggered.contains(j)) {
                 int held=0;
@@ -2438,6 +2622,9 @@ public final class BattleExport {
     Map<String,Object> finish(List<Object> events) throws IOException {
         statusChannels(events);
         terminalTeleports();
+        for (Channel ch:openChannels.values()) if (monkeySpring(ch.cast) && now>=ch.packetStart.time)
+            add(channels,ch.packetStart.time,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3,ch.packetStart.tick,0,0);
+        for (int j=0;j<10;j++) for (int kind=0;kind<2;kind++) stopMonkeyMark(j,kind,now+1,false);
         for (Area z:active.values()) {
             z.evidence|=BattleRules.CLIPPED;
             z.finish(now+1);
@@ -2491,6 +2678,10 @@ public final class BattleExport {
         out.put("casts",casts);out.put("regions",regions);out.put("flights",flights);
         if (!actions.isEmpty()) out.put("actions",actions);
         out.put("moves",moves);out.put("channels",channels);out.put("links",links);
+        if ((rules.enabled(BattleRules.TREE_DANCE) || rules.enabled(BattleRules.SPRING) ||
+                rules.enabled(BattleRules.TRANSFIGURATION)) && Arrays.asList(game.heroNames).contains("monkey_king"))
+            out.put("heroMarks",heroMarks);
+        if (!swaps.isEmpty()) out.put("swaps",swaps);
         out.put("hits",hits);out.put("globals",globals);out.put("life",life);
         Map<String,Object> audit=new TreeMap<>(diagnostics);
         audit.put("unassigned",new ArrayList<>(unknown.values()));

@@ -128,8 +128,8 @@ final class ReplayEncoding {
         j.beginArray();
         int n=0;
         boolean flight=field.equals("flights"), hit=field.equals("hits"), innate=field.equals("innates");
-        boolean connection=field.equals("connections");
-        boolean child=field.equals("regions")||field.equals("moves")||field.equals("channels")||connection;
+        boolean connection=field.equals("connections"), mark=field.equals("heroMarks"), swap=field.equals("swaps");
+        boolean child=field.equals("regions")||field.equals("moves")||field.equals("channels")||connection||swap;
         while(j.hasNext()){
             if(++facts>350000||j.peek()!=JsonToken.BEGIN_ARRAY)throw invalid(field);
             j.beginArray();
@@ -149,6 +149,17 @@ final class ReplayEncoding {
                         if(col==0)start=(int)value;
                         if(col==2)maxPlayer=Math.max(maxPlayer,(int)value);
                         if(col==5||col==6)maxName=Math.max(maxName,(int)value);
+                    }
+                    if(mark||swap){
+                        if(col==0)start=(int)value;
+                        if(col==1&&(value!=(int)value||value<=start||value>86500000||swap&&value-start>1500))
+                            throw invalid(field);
+                        if(col==(mark?2:3)){
+                            if(value!=(int)value||value<0||value>=32)throw invalid(field);
+                            maxPlayer=Math.max(maxPlayer,(int)value);
+                        }
+                        if(mark&&col==3&&value!=0&&value!=1||swap&&col>=4&&(value<=0||value>=32768))
+                            throw invalid(field);
                     }
                     if(connection){
                         if(value!=(int)value || (col==4?value< -1:value<0) || col==1&&value<=start
@@ -280,6 +291,8 @@ final class ReplayEncoding {
                 case "channels": rows(j,field,7,12);break;
                 case "moves": rows(j,field,9,12);break;
                 case "connections": rows(j,field,10,10);break;
+                case "heroMarks": rows(j,field,4,4);break;
+                case "swaps": rows(j,field,8,8);break;
                 case "links": rows(j,field,9,14);break;
                 case "hits": rows(j,field,8,14);break;
                 case "globals": rows(j,field,6,8);break;

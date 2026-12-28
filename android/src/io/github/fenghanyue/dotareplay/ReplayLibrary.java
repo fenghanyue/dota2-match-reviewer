@@ -397,7 +397,14 @@ final class ReplayLibrary {
                         break;
                     case "battle":
                         // validate() has checked the complete v1 stream before publication.
-                        j.skipValue();entry.capabilities.add("battle:1");break;
+                        j.beginObject();
+                        while(j.hasNext()){
+                            String layer=j.nextName();
+                            if(layer.equals("heroMarks"))entry.capabilities.add("monkeyKing:1");
+                            j.skipValue();
+                        }
+                        j.endObject();
+                        entry.capabilities.add("battle:1");break;
                     case "creeps":
                         j.skipValue();entry.capabilities.add("creeps:1");break;
                     case "frames": frameCapabilities(j,entry.capabilities);break;

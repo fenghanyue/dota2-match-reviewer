@@ -7,10 +7,18 @@ const BattleView=(()=>{
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
+ const spring='monkey_king_primal_spring',springEarly='monkey_king_primal_spring_early',
+  army='monkey_king_wukongs_command',transfigure='monkey_king_transfiguration',perch='monkey_king_tree_dance';
+ const heroMarkArt=[
+  ['树上','#a5efaa','<path d="M7 2 3.9 6.2h1.5L2.3 10h9.4L8.6 6.2h1.5L7 2ZM7 10v2"/>'],
+  ['出神入化','#f5d690','<path d="M2 5h9.5M9 2.5 11.5 5 9 7.5M12 9H2.5M5 6.5 2.5 9 5 11.5"/>']
+ ];
+ const channelOutcomes={early:'提前跃出',complete:'蓄满跃出',interrupted:'蓄力打断'};
  const names={item_blink:'跳刀',item_mask_of_madness:'疯脸',item_black_king_bar:'黑皇杖',
   item_force_staff:'推推',item_cyclone:'吹风',item_wind_waker:'大吹风',item_sheepstick:'羊刀',item_tpscroll:'回城',
   item_hurricane_pike:'长戟',item_power_treads:'假腿',item_meteor_hammer:'陨星锤',item_diffusal_blade:'净魂之刃',sniper_shrapnel:'榴霰弹',zuus_cloud:'雷云',
-  zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴'};
+  zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴',
+  [spring]:'乾坤之跃',[springEarly]:'马上跃出'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
  // Reserve the final characters of the ten-character map label for 开/关.
  const switchNames={item_armlet:'臂章',item_berserkers_sabatons:'护足',
@@ -22,7 +30,8 @@ const BattleView=(()=>{
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
  const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
-  k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k.startsWith('item_')?'#ffcf79':'#99e9e6';
+  k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
+  k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
@@ -31,6 +40,7 @@ const BattleView=(()=>{
    (marks.length>1?'<sup>+'+(marks.length-1)+'</sup>':'')+'</span>';
  }
  function mount(model,data,review,render,clock){
+  const monkey=actor=>model.hasMonkeyKing&&Replay.key(data.heroNames[actor])==='monkey_king';
   const $=s=>document.querySelector(s),canvas=$('#battleCanvas'),ctx=canvas.getContext('2d');
   const labels=$('#battleLabels'),quick=$('#quickLayers'),button=$('#mapLayers'),p=model.p;
   let activeGroup='global';
@@ -172,6 +182,49 @@ const BattleView=(()=>{
    for(const {u,v} of points)reserve(u-size/2-1,v-size/2-4,size+6,size+10);
    reserve(0,0,109,39);reserve(w-81,0,81,40);
    if(!quick.hidden)reserve(quick.offsetLeft,quick.offsetTop,quick.offsetWidth,quick.offsetHeight);
+   // Keep pin annotations outside every portrait, its health bar and any
+   // control mark. Alternate sides when multiple heroes are close together.
+   function pinAnnotation(pin,bw,bh,cls,html,style,bar=false){
+    const {u,v}=pin,edge=size/2;
+    const offsets=bar?[[0,-edge-bh/2-15],[0,edge+bh/2+11],[-edge-bw/2-5,0],[edge+bw/2+8,0]]:
+     [[-edge-bw/2-4,0],[0,-edge-bh/2-15],[edge+bw/2+8,0],[0,edge+bh/2+11]];
+    for(const step of [0,9,18]){
+     for(const [dx,dy] of offsets){
+      const x=Math.round(u+dx+Math.sign(dx)*step-bw/2),y=Math.round(v+dy+Math.sign(dy)*step-bh/2);
+      if(!free(x,y,bw,bh)||points.some(({i,u,v})=>scene.badges.get(i)?.length&&
+       x<u+edge+16&&x+bw>u+edge-9&&y<v-edge+12&&y+bh>v-edge-9))continue;
+      place(cls,x,y,html,'width:'+bw+'px;height:'+bh+'px;'+style);
+      reserve(x,y,bw,bh);
+      return true;
+     }
+    }
+    return false;
+   }
+   function channelBar(pin,c){
+    const state=c.outcome||(c.interrupted?'interrupted':null);
+    const end=Object.hasOwn(channelOutcomes,state)?channelOutcomes[state]:c.truncated?'录像结束':'';
+    if(end){
+     const tint=state==='interrupted'?'#ffaaa4':color(c.key);
+     return pinAnnotation(pin,65,17,'battleChannelResult','<span data-outcome="'+esc(state||'truncated')+'">'+end+'</span>',
+      '--channel-color:'+tint+';',true);
+    }
+    const known=c.normal>0,percent=known?Math.round(clamp(c.elapsed/c.normal,0,1)*100):0;
+    const value=known?' aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"':'';
+    return pinAnnotation(pin,Math.round(size*1.45),8,'battleChannelBar',
+     '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
+     '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
+   }
+   for(const [actor,marks] of scene.heroMarks??[]){
+    const pin=points.find(q=>q.i===actor);
+    if(!pin)continue;
+    for(const kind of marks){
+     const mark=heroMarkArt[kind];
+     if(!mark)continue;
+     const [title,ink,glyph]=mark;
+     pinAnnotation(pin,16,16,'battleHeroMark',
+      '<svg viewBox="0 0 14 14" role="img" aria-label="'+title+'">'+glyph+'</svg>','--mark-color:'+ink+';');
+    }
+   }
    function path(coords,tint,width=1,dash=[]){
     ctx.beginPath();ctx.setLineDash(dash);
     ctx.moveTo(...coords[0]);for(let i=1;i<coords.length;i++)ctx.lineTo(...coords[i]);
@@ -323,6 +376,17 @@ const BattleView=(()=>{
      continue;
     }
     if(!inView([x,y],r+3))continue;
+    if(k===spring&&monkey(z.actor)){
+     if(z.warning||r<=0)continue;
+     // The jump has landed. Contrast the boundary against the terrain
+     // without adding a second cast caption or a fake airborne arc.
+     ctx.save();
+     ctx.globalAlpha=z.impact?1-z.phase*z.phase:1;
+     circle(x,y,r,null,'#162019',3.1);
+     circle(x,y,r,tint+'17',tint,1.5);
+     ctx.restore();
+     continue;
+    }
     if(z.impact){
      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
      if(r>0){
@@ -410,7 +474,7 @@ const BattleView=(()=>{
       path([[bx+2,by-6+t*7],[bx,by+t*7]],'#ffd28d77',.9);circle(bx,by+t*7,.9,'#ffda97');
      }
      const a=k===cloud?-.62:-.55;
-     if(zoom>=2.1)label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
+     if(zoom>=2.1&&!(k===army&&monkey(z.actor)))label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
     }
    }
    const drainCounts=new Map();
@@ -443,6 +507,21 @@ const BattleView=(()=>{
     const a=px(m.origin),b=px(m.dest);
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
     circle(...a,4,null,'#ffda8a',1.2);arrow(a,b,'#ffd282ad',1.3,true);circle(...b,4,'#ffda8a55','#ffda8a');
+   }
+   for(const m of scene.swaps??[]){
+    const a=px(m.origin),b=px(m.dest);
+    if(!inView(a,12)&&!inView(b,12))continue;
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy),tint=color(m.key);
+    if(length<3)continue;
+    // Stop the arrowhead just outside the real destination portrait when
+    // there is room, but always keep the measured endpoints on the map.
+    const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size/2)?
+     Math.min(size/2+2,Math.max(0,length-6)):0;
+    const tip=[b[0]-dx*trim/length,b[1]-dy*trim/length];
+    path([a,b],tint+'80',1,[3,3]);
+    path([a,tip],'#151e24',3.2);
+    arrow(a,tip,tint,1.45,true);
+    circle(...a,3.4,'#192627',tint,1.1);
    }
    // The use remains on the caster. The timed ring and caption follow
    // each affected hero, including extra targets and reflected effects.
@@ -477,6 +556,9 @@ const BattleView=(()=>{
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
+    if(k===perch&&monkey(c.actor))continue;
+    if(k===army&&monkey(c.actor))continue;
+    if((k===spring||k===springEarly||k===transfigure)&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
@@ -553,6 +635,10 @@ const BattleView=(()=>{
    }
    for(const c of scene.channels){
     const pin=points.find(q=>q.i===c.actor);
+    if(c.key===spring&&monkey(c.actor)){
+     if(pin)channelBar(pin,c);
+     continue;
+    }
     if(c.interrupted){
      if(pin)label(c.key,[pin.u,pin.v],2,-1,art(c.key),'提前结束');
      continue;
