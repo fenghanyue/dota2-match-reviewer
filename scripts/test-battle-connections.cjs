@@ -20,7 +20,7 @@ function check(d,log,packets){
    assert.ok(!began.has(key),key);
    states.push(s);began.set(key,s);
   }else if(began.has(key)){
-   began.get(key).end=ms;began.delete(key);
+   Object.assign(began.get(key),{end:ms,endX:x,endY:y});began.delete(key);
   }
  }
  for(const line of packets.split('\n')){
@@ -29,7 +29,7 @@ function check(d,log,packets){
   if(source||ability||kind!==1)continue;
   const key=tick+'/'+id;
   assert.ok(!markers.has(key));
-  markers.set(key,{ms,to,speed,x,y});
+  markers.set(key,{tick,ms,id,to,speed,x,y});
  }
  const {index,at,run}=load(d);
  run('BattleIndex').select(index.p,'skill','all');
@@ -53,6 +53,24 @@ function check(d,log,packets){
   if(own.length===1)row.bound++;
   if(!segments.length){
    let reason=own.length?'有自身状态，缺唯一目标或有效时长':'同帧自身状态数 '+own.length;
+   // A charge can end at its origin before the victim gains a tracking
+   // modifier. Audit the movement packet without creating a lasting line.
+   if(k===charge&&own.length===1&&c[11]===6&&c[16]===3&&c[7]>0){
+    const s=own[0];
+    if(s.end>s.ms&&s.end-s.ms<=70&&s.x>0&&s.y>0&&s.endX===s.x&&s.endY===s.y&&
+       tracks.get(c[7])?.some(u=>u[5]<=s.ms&&s.ms<u[4])&&
+       !states.some(t=>t.key===targets[k]&&ref(t)&&t.ms>=s.ms&&t.ms<s.end)){
+     const found=[...markers.values()].filter(p=>p.tick===s.tick&&p.ms===s.ms&&p.to===c[7]&&
+      Math.hypot(p.x-s.x,p.y-s.y)<1&&p.speed>0);
+     if(found.length===1){
+      const p=found[0],id=p.tick+'/'+p.id;
+      assert.ok(!used.has(id)&&!b.flights.some(f=>f[9]===p.id&&Math.abs(f[0]-p.ms)<=70),id);
+      used.add(id);
+      (row.stopped??=[]).push([p.tick,p.ms,p.id,0,p.to,1,p.speed,'-']);
+      reason='冲刺在起点结束，自身状态持续 '+(s.end-s.ms)+' 毫秒，移动消息 '+p.id+'，缺目标状态';
+     }
+    }
+   }
    if(k===charge&&c[3]>=0&&c[2]>=0&&c[7]>0&&c.slice(13,15).every(x=>x>0)&&
       c.slice(17,19).every(x=>x>0)&&b.hits.some(h=>h[0]===c[0]&&h[2]===c[2]&&h[3]===c[3]&&
        b.names[h[1]]==='spirit_breaker_greater_bash')){

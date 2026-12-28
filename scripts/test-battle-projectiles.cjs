@@ -3,6 +3,8 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const moon='luna_moon_glaive',acorn='hoodwink_acorn_shot';
+const bedlam='dark_willow_bedlam';
+const bedlamShots=new Set(['dark_willow_willowisp_base_attack','dw_2021_willow_wisp_bedlam_projectile']);
 const spark='arc_warden_spark_wraith',curse='witch_doctor_maledict',overload='storm_spirit_overload';
 const talents={[curse]:'special_bonus_unique_witch_doctor_maledict_spread',
  [overload]:'special_bonus_unique_storm_spirit_7'};
@@ -24,9 +26,9 @@ function check(d,lines){
  // handles with their serial numbers, speed, ability and attack flag.
  const signature=(id,from,to,ability,speed,type)=>[id,from,to,ability,speed,type].join('/');
  const raw=new Map(),markers=new Map(),damage=Object.fromEntries([moon,acorn,curse,spark,overload].map(k=>[k,[0,0]])),resources={};
- const special={};
+ const special={},wisps={seen:0,paired:0,creeps:0,removed:[]};
  const stats={shots:0,spells:0,attacks:0,connections:0,removed:0,curves:0,moon:0,acorn:0,endings:Array(7).fill(0),
-  damage,resources,special,errors:[],missing:[],maxTime:0,maxPosition:0};
+  damage,resources,special,wisps,errors:[],missing:[],maxTime:0,maxPosition:0};
  for(const s of lines.split('\n')){
   if(!s)continue;
   const fields=s.split(' ');
@@ -39,6 +41,7 @@ function check(d,lines){
   const key=signature(id,from,to,ability,speed,type);
   if(!raw.has(key))raw.set(key,[]);
   const r={tick,ms,from,to,id,type,speed,particle,ability,origin,x,y};
+  if(bedlamShots.has(particle))wisps.seen++;
   raw.get(key).push(r);
   if(!from&&!ability&&type===1&&origin==='position'&&particle==='-'){
    const idKey=tick+'/'+id;
@@ -68,7 +71,7 @@ function check(d,lines){
   if(f[5]===2||f[0]>=f[1])continue;
   const track=member(f[8],f[0]);
   const k=b.names[f[2]],key=signature(f[9],f[7],f[8],f[16],f[12],f[5]);
-  if(!track&&k!==curse&&k!==overload&&k!==spark)continue;
+  if(!track&&k!==curse&&k!==overload&&k!==spark&&k!==bedlam)continue;
   if(f[12]===0&&f[17]===2){if(track)stats.curves++;continue}
   const rows=raw.get(key)||[];
   const choices=rows.filter(r=>!r.used&&Math.abs(r.ms-f[0])<=70);
@@ -76,6 +79,18 @@ function check(d,lines){
    stats.errors.push([f[0],key,k,choices.length,rows[0]?.ms]);continue;
   }
   const [r]=choices;r.used=true;r.track=track;
+  if(k===bedlam){
+   const tag=d.id+' Bedlam '+r.tick;
+   assert.ok(bedlamShots.has(r.particle),tag);
+   assert.ok(r.type===1&&r.ability>0&&r.from>0&&r.speed===1500,tag);
+   assert.deepEqual([f[0],f[10],f[11]],[r.ms,r.x,r.y],tag);
+   wisps.paired++;
+   if(track)wisps.creeps++;
+   if(r.origin==='removed'){
+    assert.equal(f[6],-1,tag+' unproven owner');
+    wisps.removed.push([r.tick,r.ms,r.id,r.from,r.to,r.ability,r.x,r.y,f[1],f[15],+!!track,r.particle]);
+   }else assert.equal(r.origin,'entity',tag);
+  }
   const skill=effect(r);
   if(skill){
    assert.equal(k,skill,d.id+' launch '+r.tick);
@@ -120,6 +135,7 @@ function check(d,lines){
   stats.missing.push([r.tick,r.ms,r.id,r.from,r.to,r.type,r.speed,r.particle]);
  }
  stats.maxPosition=+stats.maxPosition.toFixed(3);
+ assert.equal(wisps.paired,wisps.seen,d.id+' Bedlam packets');
  for(const row of Object.values(special)){
   assert.equal(row.seen,row.paired+row.missing.length);
   assert.ok(row.maxTime<=70&&row.maxPosition<=1);

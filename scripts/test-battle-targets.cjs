@@ -6,6 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {load}=require('./test-battle.cjs'),{check}=require('./test-battle-projectiles.cjs');
 const file=path.join(__dirname,'fixtures/battle/targets.json');
 const falcon='kez_falcon_rush';
+const bedlam='dark_willow_bedlam';
 const cases=[
  ['9166909862','storm_spirit_overload',2987992,'超负荷',[1,3]],
  ['9167449899','witch_doctor_maledict',4050530,'巫蛊咒术',[0,0,0,0,1,1,2],8],
@@ -14,7 +15,9 @@ const cases=[
 ];
 // Two simultaneous shots at one hero have identical integer origins.
 // Keep the unrounded packet coordinates as a separate regression.
-const checks=[...cases,['9167449899',falcon,3195750,'天隼冲击',[],2]];
+const checks=[...cases,['9167449899',falcon,3195750,'天隼冲击',[],2],
+ ['9165679765',bedlam,1818175,'作祟',[4]],
+ ['9167099957',bedlam,1838717,'作祟',[3]]];
 function extract(folder,[id,key,t]){
  const d=JSON.parse(fs.readFileSync(path.join(folder,id+'.json'))),b=d.battle;
  const active=r=>r[0]<=t&&t<r[1];
@@ -72,6 +75,11 @@ function test([id,key,t,,kinds,total=kinds.length],{lines,echoes,replay:d}){
    const distance=Math.hypot(x[0]-y[0],x[1]-y[1]);
    assert.ok(distance>0&&distance<1);
   }
+ }else if(key===bedlam){
+  assert.deepEqual([result.wisps.seen,result.wisps.paired,result.wisps.creeps,result.wisps.removed.length],[1,1,1,1]);
+  const shot=d.battle.flights[0];
+  assert.equal(shot[14],0);
+  assert.equal(shot[9],id==='9165679765'?1073753220:1073757767);
  }else{
   assert.equal(result.special[key].seen,total);
   assert.equal(result.special[key].paired,total);
