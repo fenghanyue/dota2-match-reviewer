@@ -774,7 +774,8 @@ public final class BattleExport {
         innates.reset();
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
-        medusaGazes.clear();
+        medusaGazes.clear();maledicts.clear();maledictSounds.clear();
+        deathWardCues.clear();wardForms.clear();
         connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
@@ -782,6 +783,7 @@ public final class BattleExport {
         springReleases.clear();
         autoOrders.clear();autoChanges.clear();transfers.clear();strikes.clear();
         active.clear();cloneBuffs.clear();beamAreas.clear();particleAreas.clear();particles.clear();orders.clear();tracking.clear();linear.clear();
+        wardFlightOrigins.clear();wardTrail.clear();
         if (game.active) note("tableReset");
     }
     @OnEntityCreated
@@ -917,6 +919,51 @@ public final class BattleExport {
             add(regions,row);
         }
     }
+    private static final String MALEDICT_MOD="modifier_maledict";
+    private static final int MALEDICT_BURST_SOUND=322147376, MALEDICT_BURST_HIT=2048;
+    private record Maledict(Modifier mod,int from) {}
+    private final Map<Integer,Maledict> maledicts=new HashMap<>();
+    private final Map<Integer,Integer> maledictSounds=new HashMap<>();
+
+    @OnMessage(skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent.class)
+    public void maledictSound(Context ctx,skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent m) {
+        // This Source 2 event is emitted on the affected unit for the
+        // actual extra pulse. Neither the half-second DoT nor a zero-damage
+        // scheduled pulse emits it. Scope the observed hash to supported builds.
+        if (!game.active || m.getSoundeventHash()!=MALEDICT_BURST_SOUND || !rules.enabled(BattleRules.MALEDICT)) return;
+        int target=handle(index(m.getSourceEntityIndex()));
+        if (slot(target)>=0) maledictSounds.put(target,ctx.getTick());
+    }
+
+    private boolean exactMaledict(Modifier m,int victimSlot) throws IOException {
+        if (!MALEDICT_MOD.equals(m.name) || m.isAura || !rules.enabled(BattleRules.MALEDICT) ||
+                !BattleRules.MALEDICT.equals(spell(entity(m.ability)))) return false;
+        int actor=slot(m.caster);
+        if (actor<0 || !"witch_doctor".equals(game.heroNames[actor])) return false;
+        note("maledictEvidence");
+        if (victimSlot>=0) {
+            Object[] row=a(now,victimSlot,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+                key(BattleRules.MALEDICT),-1,m.duration,m.ability,mask(entity(m.parent))&mask(entity(m.caster)));
+            add(links,row);
+            heroEffects.put(m.serial,row);
+            maledicts.put(m.serial,new Maledict(m,now));
+        }
+        return true;
+    }
+
+    private boolean maledictPulse(Log l,int actor,int target,int victim) {
+        if (target<0 || actor<0 || !BattleRules.MALEDICT.equals(l.name) ||
+                !Objects.equals(maledictSounds.get(victim),l.tick)) return false;
+        int owner=handle(game.heroes[actor]),matched=0;
+        for (Maledict q:maledicts.values()) {
+            Modifier m=q.mod;
+            if (m.parent!=victim || m.caster!=owner || l.time<q.from ||
+                    (m.duration>0 && l.time>q.from+m.duration+70)) continue;
+            if (++matched>1) return false;
+        }
+        return matched==1;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         boolean graspRoot=false;
         if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
@@ -927,6 +974,7 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
+        if (exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
@@ -1138,6 +1186,7 @@ public final class BattleExport {
         String unit=game.unitName(e);
         if ("npc_dota_lone_druid_bear".equals(unit)) bears.add(handle);
         String specific=definition(e);
+        registerWardFlightOrigin(e,tick);
         Area attached=active.get(handle);
         if (attached!=null) {
             if ((attached.evidence&BattleRules.SUMMON)!=0 && specific!=null) attached.bindingName=key(specific);
@@ -1861,9 +1910,10 @@ public final class BattleExport {
     @OnMessage(CDOTAUserMsg_TE_Projectile.class)
     public void projectile(CDOTAUserMsg_TE_Projectile m) {
         if (!game.active || m.getMoveSpeed()<=0 || !good(m.getTarget()) || launches.size()>=4096) return;
-        if (m.getIsAttack() && slot(m.getSource())<0) return;
+        boolean ward=canonicalDeathWard(entity(m.getSource()));
+        if (m.getIsAttack() && slot(m.getSource())<0 && !ward) return;
         launches.add(new Launch(m.getHandle(),m.getSource(),m.getTarget(),m.getAbility(),m.getMoveSpeed(),
-            resource(m.getParticleSystemHandle()),null,m.getIsAttack(),m.getDodgeable()));
+            resource(m.getParticleSystemHandle()),ward?position(entity(m.getSource())):null,m.getIsAttack(),m.getDodgeable()));
     }
     @OnMessage(CDOTAUserMsg_TE_ProjectileLoc.class)
     public void projectileAt(CDOTAUserMsg_TE_ProjectileLoc m) {
@@ -1896,6 +1946,7 @@ public final class BattleExport {
         final Point origin;
         final int from, actor, target, castId, visibility;
         int name;
+        WardFlight ward;
         Object[] emitted;
         final Path path=new Path();
         int last,impact=-1;
@@ -1927,11 +1978,14 @@ public final class BattleExport {
             return true;
         }
         void finish(int end,int reason) throws IOException {
-            emitted=a(from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
+            if (ward!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
+                launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,
+                ward.ward,ward.prior);
+            else emitted=a(from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability);
             add(flights,emitted);
         }
-        void snakeArrival(Point destination,int destinationMask) throws IOException {
+        void nativeArrival(Point destination,int destinationMask) throws IOException {
             if (now<from) return;
             // Point-blank legs can be emitted and complete within one
             // packet. Keep the real hop without creating a visible frame.
@@ -2074,6 +2128,117 @@ public final class BattleExport {
             }
             MedusaGaze mark=new MedusaGaze(m,target,actor,ability,kind);
             if (medusaGazes.putIfAbsent(m.serial,mark)==null) mark.sample();
+        }
+    }
+    private static final String DEATH_WARD="witch_doctor_death_ward",
+        WARD_UNIT="npc_dota_"+DEATH_WARD, WARD_EFFECT="modifier_"+DEATH_WARD,
+        SWITCHEROO="witch_doctor_voodoo_switcheroo", SWITCHEROO_FORM="modifier_"+SWITCHEROO,
+        SWITCHEROO_SPEED=WARD_EFFECT+"_switcheroo_attackspeed_reduction";
+    private final Map<Integer,DeathWardCue> deathWardCues=new LinkedHashMap<>();
+    private final Map<Integer,Modifier> wardForms=new LinkedHashMap<>();
+    private final List<Object[]> deathWardRows=new ArrayList<>();
+    private boolean isWitchDoctorHandle(int handle) {
+        int j=slot(handle);
+        return j>=0 && "witch_doctor".equals(game.heroNames[j]);
+    }
+    private final class DeathWardCue {
+        final Modifier effect;
+        final Modifier form;
+        final int start=now,actor,ward,startMask,ownerMask,nominal;
+        final Cast cast;
+        final Point origin;
+        final List<Integer> track=new ArrayList<>();
+        int lastX,lastY,lastMask;
+        DeathWardCue(Modifier effect,Modifier form,Cast cast,Entity e,Point p) {
+            this.effect=effect;this.form=form;this.cast=cast;
+            actor=slot(effect.caster);ward=handle(e);origin=p;
+            startMask=lastMask=mask(e);ownerMask=mask(entity(effect.caster));
+            lastX=x(p);lastY=y(p);
+            nominal=form==null?0:form.duration;
+        }
+        void sample(Entity e) throws IOException {
+            Point p=position(e);int vis=mask(e);
+            if (p==null || (lastX==x(p) && lastY==y(p) && lastMask==vis)) return;
+            if (++points>1900000) throw new SizeLimit();
+            lastX=x(p);lastY=y(p);lastMask=vis;
+            track.add(now);track.add(lastX);track.add(lastY);track.add(lastMask);
+        }
+        void finish(int end) throws IOException {
+            if (end<=start) return;
+            while (track.size()>=4 && track.get(track.size()-4)>=end)
+                track.subList(track.size()-4,track.size()).clear();
+            add(deathWardRows,start,end,form==null?0:1,actor,ward,x(origin),y(origin),
+                nominal,startMask,ownerMask,track);
+        }
+    }
+    private void updateDeathWards(int tick) throws IOException {
+        for (var it=wardForms.values().iterator();it.hasNext();) {
+            Modifier m=it.next();
+            if (endedMods.contains(m.serial) || endedUnit(m.parent)) it.remove();
+        }
+        for (Modifier m:pendingMods) {
+            if (SWITCHEROO_FORM.equals(m.name) && m.parent==m.caster && isWitchDoctorHandle(m.caster) &&
+                    !endedMods.contains(m.serial) && rules.enabled(SWITCHEROO) &&
+                    DEATH_WARD.equals(spell(entity(m.ability))))
+                wardForms.put(m.caster,m);
+        }
+        // Self-applied ward stun is the observed cease-fire before the
+        // dead shell despawns. Enemy crowd control is not this event.
+        Set<Integer> disabled=null;
+        for (Modifier m:pendingMods) if (m.name.equals("modifier_stunned") && m.parent==m.caster) {
+            DeathWardCue cue=deathWardCues.get(m.parent);
+            if (cue!=null && cue.effect.ability==m.ability) {
+                if (disabled==null) disabled=new HashSet<>();
+                disabled.add(m.parent);
+            }
+        }
+        for (var it=deathWardCues.values().iterator();it.hasNext();) {
+            DeathWardCue d=it.next();
+            Channel ch=openChannels.get(d.effect.ability);
+            if (endedUnit(d.ward) || endedUnit(d.effect.caster) || endedMods.contains(d.effect.serial) ||
+                    disabled!=null && disabled.contains(d.ward) ||
+                    d.form!=null && (endedMods.contains(d.form.serial) || wardForms.get(d.effect.caster)!=d.form) ||
+                    d.form==null && d.cast!=null && (ch==null || ch.cast!=d.cast)) {
+                d.finish(now);it.remove();
+            } else d.sample(entity(d.ward));
+        }
+        for (Modifier m:pendingMods) {
+            if (!WARD_EFFECT.equals(m.name) || !isWitchDoctorHandle(m.caster) ||
+                    endedMods.contains(m.serial) || endedUnit(m.parent)) continue;
+            Entity ward=entity(m.parent);
+            if (!WARD_UNIT.equals(definition(ward)) ||
+                    handle(game.reference(ward,"m_hOwnerEntity"))!=m.caster) continue;
+            Point p=position(ward);
+            if (p==null) continue;
+            Modifier form=wardForms.get(m.caster);
+            String ability=spell(entity(m.ability));
+            Channel ch=openChannels.get(m.ability);
+            Cast cast=null;
+            if (form!=null && rules.enabled(SWITCHEROO)) {
+                // The hero transform and summon carry the ordinary Death
+                // Ward handle. The attack-speed modifier links this exact
+                // ward to the separate Switcheroo ability and cast.
+                Cast swap=closest(SWITCHEROO,m.caster,0,100);
+                boolean sameWard=false;
+                for (Modifier speed:pendingMods) {
+                    if (SWITCHEROO_SPEED.equals(speed.name) && speed.parent==m.parent && speed.caster==m.caster &&
+                            swap!=null && speed.ability==swap.ability && !endedMods.contains(speed.serial)) sameWard=true;
+                }
+                if (!sameWard || Math.abs(swap.tick-tick)>2 || form.ability!=m.ability ||
+                        !DEATH_WARD.equals(ability)) form=null;
+            }
+            if (form==null) {
+                if (!rules.enabled(DEATH_WARD) || !DEATH_WARD.equals(ability)) continue;
+                if (ch!=null && DEATH_WARD.equals(ch.cast.key) && ch.cast.source==m.caster &&
+                        Math.abs(ch.cast.tick-tick)<=2) cast=ch.cast;
+                else {
+                    Cast prior=closest(DEATH_WARD,m.caster,m.ability,100);
+                    if (prior==null || Math.abs(prior.tick-tick)>2) continue;
+                    // A same-tick start/stop may only expose the unit's own
+                    // modifier and subsequent self-stun, not an open channel.
+                }
+            }
+            deathWardCues.putIfAbsent(m.parent,new DeathWardCue(m,form,cast,ward,p));
         }
     }
     private void updateTroll(int tick) throws IOException {
@@ -2334,6 +2499,69 @@ public final class BattleExport {
         return prior==null?null:new SnakeArrival(prior,prior.sequence);
     }
 
+    private static final String WD_DEATH_WARD="witch_doctor_death_ward", WD_SWITCHEROO="witch_doctor_voodoo_switcheroo";
+    private static final String WD_WARD_UNIT="npc_dota_witch_doctor_death_ward";
+    private record WardFlight(Cast cast,int ward,int prior) {}
+    private final Map<Integer,WardFlight> wardFlightOrigins=new HashMap<>();
+    private final List<Tracking> wardTrail=new ArrayList<>();
+
+    private boolean canonicalDeathWard(Entity unit) {
+        return WD_WARD_UNIT.equals(game.unitName(unit));
+    }
+    private boolean witchDoctor(int j) {
+        return j>=0&&j<game.heroNames.length&&"witch_doctor".equals(game.heroNames[j]);
+    }
+    private void registerWardFlightOrigin(Entity ward,int tick) {
+        if (!canonicalDeathWard(ward)) return;
+        int j=ownerSlot(ward);
+        if (!witchDoctor(j)) return;
+        int owner=handle(game.heroes[j]);
+        Cast observed=null;
+        for (Cast c:recent) {
+            if (c.slot!=j || c.source!=owner || Math.abs(c.tick-tick)>1 || !rules.enabled(c.key) ||
+                    !WD_DEATH_WARD.equals(c.key) && !WD_SWITCHEROO.equals(c.key)) continue;
+            if (observed!=null) return;
+            observed=c;
+        }
+        if (observed!=null) wardFlightOrigins.put(ward.getHandle(),new WardFlight(observed,ward.getHandle(),0));
+    }
+    private WardFlight wardShot(Launch l) {
+        if (!l.attack) return null;
+        WardFlight evidence=wardFlightOrigins.get(l.source);
+        if (evidence!=null) return evidence;
+        // Existing exact summon binding is enough for an ordinary ward
+        // even if its initial appearance did not align to the cast packet.
+        Area summon=active.get(l.source);
+        if (summon==null || !WD_DEATH_WARD.equals(summon.cast.key) ||
+                !witchDoctor(summon.cast.slot) || !rules.enabled(WD_DEATH_WARD) ||
+                !canonicalDeathWard(entity(l.source))) return null;
+        return new WardFlight(summon.cast,l.source,0);
+    }
+
+    private boolean nativeWardBounce(Launch l) {
+        return !l.attack && l.origin!=null && !good(l.source) &&
+            l.resource.equals("witchdoctor_ward_attack") && rules.enabled(WD_DEATH_WARD);
+    }
+    private Tracking wardPredecessor(Launch l) {
+        if (!nativeWardBounce(l)) return null;
+        Tracking found=null;
+        for (Tracking old:wardTrail) {
+            if (!old.launch.resource.equals(l.resource) || old.launch.target==l.target ||
+                    old.ward==null || (old.ward.cast.flags&2)==0) continue;
+            Point target=position(entity(old.launch.target));
+            // Source-location packets carry a point rather than a caster
+            // handle. Require agreement with the PRECEDING target, as well
+            // as the timing/position of that independently recorded shot.
+            // Never select an enemy by its proximity to the original ward.
+            if (target==null || l.origin.distance(target)>42 ||
+                    (old.emitted!=null && Math.abs(now-(int)old.emitted[1])>170) ||
+                    l.origin.distance(old.pos)>old.launch.speed*.14f+16) continue;
+            if (found!=null) return null;
+            found=old;
+        }
+        return found;
+    }
+
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
@@ -2346,7 +2574,17 @@ public final class BattleExport {
         int actor=slot(l.source),target=slot(l.target);
         Cast c=null;
         SnakeArrival snake=null;
-        if (!l.attack) {
+        WardFlight ward=wardShot(l);
+        Tracking previousWard=wardPredecessor(l);
+        if (previousWard!=null) ward=new WardFlight(previousWard.ward.cast,previousWard.ward.ward,previousWard.launch.id);
+        if (ward!=null) {
+            c=ward.cast;k=c.key;actor=c.slot;
+        } else if (nativeWardBounce(l)) {
+            // No unique predecessor. The recorded origin and recipient
+            // still describe a real projectile; do not attach it to a
+            // guessed caster, ward, or earlier cast.
+            k=WD_DEATH_WARD;
+        } else if (!l.attack) {
             String bounce=l.origin!=null && l.source==0 && l.ability==0
                 ? rules.talentFlight(l.resource,l.speed,talents.values()) : null;
             snake=medusaSnake(l,k);
@@ -2405,12 +2643,19 @@ public final class BattleExport {
             }
         }
         Tracking track=new Tracking(l,p,actor,target,c==null?-1:c.id,key(k),vis);
+        track.ward=ward;
         tracking.put(l.id,track);
+        if (previousWard!=null) {
+            tracking.remove(previousWard.launch.id,previousWard);
+            previousWard.nativeArrival(p,mask(entity(previousWard.launch.target)));
+            wardTrail.remove(previousWard);
+        }
+        if (ward!=null && wardTrail.size()<256) wardTrail.add(track);
         if (snake!=null) {
             if (snake.previous!=null) {
                 Tracking old=snake.previous.track;
                 tracking.remove(old.launch.id,old);
-                old.snakeArrival(p,mask(source));
+                old.nativeArrival(p,mask(source));
                 snakeHops.remove(snake.previous);
             }
             if (snake.sequence.activeCast==null) snake.sequence.legs.add(track);
@@ -2498,6 +2743,7 @@ public final class BattleExport {
     }
     private void updateFlights() throws IOException {
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
+        wardTrail.removeIf(f->now-f.from>3000 || f.emitted!=null&&now-(int)f.emitted[1]>170);
         snakeHops.removeIf(h->now-h.track.from>3500);
         for (Modifier m:pendingMods) if (MEDUSA_STONE.equals(m.name)) medusaShardStone(m);
         for (Launch l:launches) if (!movementMarkers.contains(l)) startTracking(l);
@@ -2702,13 +2948,14 @@ public final class BattleExport {
             Teleport tp=tpEnds.remove(id);
             if (k.equals("item_tpscroll")) normal=tp==null?0:tp.normal;
             // A delayed destination becomes visible on the modifier clock.
-            openChannels.put(id,new Channel(delayed?now:c.time,c,normal,tp,packet()));
+            openChannels.put(id,new Channel(delayed||DEATH_WARD.equals(k)&&isWitchDoctorHandle(c.source)?now:c.time,c,normal,tp,packet()));
         }
         channelChanges.clear();
         for (int id:new ArrayList<>(openChannels.keySet())) {
             Channel ch=openChannels.get(id);
             if (ch.tp!=null && endedMods.contains(ch.tp.serial) ||
-                    monkeySpring(ch.cast) && !awake(entity(ch.cast.source))) channelEnd(id);
+                    (monkeySpring(ch.cast) || DEATH_WARD.equals(ch.cast.key)&&isWitchDoctorHandle(ch.cast.source)) &&
+                        !awake(entity(ch.cast.source))) channelEnd(id);
         }
         tpEnds.clear();
         for (int h:deleted) {
@@ -2784,6 +3031,7 @@ public final class BattleExport {
         return result;
     }
     private void recordLogs() throws IOException {
+        Map<Integer,List<Object[]>> pulses=maledictSounds.isEmpty()?null:new HashMap<>();
         if (!opening.isEmpty()) {
             for (OpeningCast p:opening) if (p.event.tick==game.startTick && p.stamp>=game.startTime)
                 cast(p.event,millis(p.stamp-game.startTime));
@@ -2812,6 +3060,8 @@ public final class BattleExport {
                         int id=key(l.name);
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
                             l.amount,l.category,slot(l.owner),l.flags,-1);
+                        if (pulses!=null && maledictPulse(l,actor,target,victim))
+                            pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
                         // a hull radius. Do not extend a dart past its victim.
                         if (BattleRules.direct(l.name)) {
@@ -2831,17 +3081,33 @@ public final class BattleExport {
                 }
             }
         }
+        if (pulses!=null) for (List<Object[]> rows:pulses.values()) {
+            // The hit attached to the pulse usually arrives before the
+            // ordinary DoT when both share one packet. Exact timestamp
+            // ties do not identify a damage amount: preserve both original
+            // damage rows and emit just one cue with unknown amount.
+            rows.sort(Comparator.comparingInt(r->(int)r[0]));
+            Object[] first=rows.get(0);
+            if (rows.size()>1 && first[0].equals(rows.get(1)[0])) {
+                first=first.clone();
+                first[9]=0;
+                add(hits,first);
+            }
+            first[12]=(int)first[12]|MALEDICT_BURST_HIT;
+        }
         logs.clear();
     }
     private void updateObjects(int tick) throws IOException {
         updateConnections(tick);
         monkeyStates(tick);
         for (int serial:endedMods) {
+            maledicts.remove(serial);
             Object[] link=heroEffects.remove(serial);
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         updateTroll(tick);
+        updateDeathWards(tick);
         updateMedusaGaze();
         for (int id:newUnits) unitStart(id,tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
@@ -2943,6 +3209,7 @@ public final class BattleExport {
         recordLogs();
         actions(t);
         updateChannels(t);
+        maledictSounds.clear();
         updateObjects(t);
         for (int j=0;j<10;j++) {
             Entity e=game.heroes[j];
@@ -2969,7 +3236,7 @@ public final class BattleExport {
             }
         }
         triggered.clear();
-        for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);}
+        for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);wardFlightOrigins.remove(h);}
         for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
         deleted.clear();
         removedThinkers.clear();removedWisps.clear();
@@ -3048,6 +3315,8 @@ public final class BattleExport {
     Map<String,Object> finish(List<Object> events) throws IOException {
         statusChannels(events);
         terminalTeleports();
+        for (Channel ch:openChannels.values()) if (DEATH_WARD.equals(ch.cast.key) && isWitchDoctorHandle(ch.cast.source) && now>=ch.start)
+            add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
         for (Channel ch:openChannels.values()) if (monkeySpring(ch.cast) && now>=ch.packetStart.time)
             add(channels,ch.packetStart.time,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3,ch.packetStart.tick,0,0);
         for (int j=0;j<10;j++) for (int kind=0;kind<2;kind++) stopMonkeyMark(j,kind,now+1,false);
@@ -3097,8 +3366,10 @@ public final class BattleExport {
                 ability,state,s.serial(),s.count());
         }
         for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
+        for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!medusaGazeRows.isEmpty()) out.put("medusaGaze",medusaGazeRows);
+        if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection s:trollTrances.values()) s.close(now+1,true);

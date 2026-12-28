@@ -5,7 +5,7 @@ const BattleView=(()=>{
  const {esc,img,name,spell,item}=Replay;
  const {layers,unitLayers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
- const blast='invoker_deafening_blast';
+ const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
  const spring='monkey_king_primal_spring',springEarly='monkey_king_primal_spring_early',
@@ -218,6 +218,17 @@ const BattleView=(()=>{
     }
     return false;
    }
+   function wardTimer(pin,c,label,tint,form=false){
+    const remaining=c.remaining>0?(Math.max(100,c.remaining)/1000).toFixed(1):'';
+    const percent=c.normal>0?Math.round(clamp((form?c.remaining:c.elapsed)/c.normal,0,1)*100):0;
+    const caption=label+(remaining?' · '+remaining+'秒':'');
+    const cls='battleWardTimer'+(form?' battleStatusTimer':'');
+    const content='<span role="progressbar" aria-label="'+esc(caption)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'">'+
+     (remaining?'<b>'+remaining+'秒</b>':'')+'<i></i></span>';
+    const ink='--mark-color:'+tint+';--channel-progress:'+percent+'%;';
+    return pinAnnotation(pin,form?42:72,form?18:19,cls,content,ink,!form,true)||
+     pinAnnotation(pin,form?34:49,18,cls,content,ink,!form,true);
+   }
    function channelBar(pin,c){
     const state=c.outcome||(c.interrupted?'interrupted':null);
     const end=Object.hasOwn(channelOutcomes,state)?channelOutcomes[state]:c.truncated?'录像结束':'';
@@ -232,6 +243,21 @@ const BattleView=(()=>{
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
    }
+   for(const w of scene.deathWards??[]){
+    const [x,y]=px(w.point);
+    if(!inView([x,y],11))continue;
+    const ink=w.form?'#91dfd1':'#efbd86',angle=w.form?45:0;
+    // A summon icon belongs to its observed world point, not a hero's pin.
+    const body='<span aria-label="'+(w.form?'魔晶守卫':'死亡守卫')+'">'+art(deathWard)+'</span>';
+    const placeAt=(a,b)=>place('battleWardMarker',a,b,body,'--ward-ink:'+ink+';--ward-angle:'+angle+'deg;');
+    if(free(x-10,y-10,20,20)){placeAt(x-10,y-10);reserve(x-10,y-10,20,20);}
+    else {
+     const anchor={u:x,v:y};
+     ctx.beginPath();ctx.arc(x,y,4,0,tau);ctx.strokeStyle=ink;ctx.lineWidth=1.5;ctx.stroke();
+     pinAnnotation(anchor,20,20,'battleWardMarker',body,'--ward-ink:'+ink+';--ward-angle:'+angle+'deg;',false,true);
+    }
+   }
+   for(const pin of points)if(pin.ward)wardTimer(pin,pin.ward,'魔晶守卫','#91dfd1',true);
    for(const m of scene.medusaStates?.values()??[]){
     const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v}})():points.find(p=>p.i===m.target);
     if(!pin||!inView([pin.u,pin.v],20))continue;
@@ -662,6 +688,8 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
+    if(k===switcheroo&&scene.wardForms.has(c.actor))continue;
     if(k===gaze&&[...scene.medusaStates?.values()??[]].some(m=>m.state===gazeSelf&&m.target===c.actor))continue;
     if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
     if(k===drain&&scene.connections.some(z=>z.cast===c.cast))continue;
@@ -671,7 +699,7 @@ const BattleView=(()=>{
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
     const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k==='medusa_split_shot'&&!!c.toggle?caption:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const c of scene.toggles){
@@ -738,7 +766,7 @@ const BattleView=(()=>{
      path([a,b],tint+'50',6);
      arrow(a,b,tint,2.1);circle(...b,2.3,'#fff');ctx.restore();
     }
-    if(zoom>=2&&inView(b,8)){
+    if(!f.wardFlight&&zoom>=2&&inView(b,8)){
      const group=trails.find(g=>g.key===f.key&&g.cast===f.cast&&g.actor===f.actor&&
       Math.hypot(g.point[0]-b[0],g.point[1]-b[1])<=64);
      if(group)group.count++;
@@ -750,7 +778,13 @@ const BattleView=(()=>{
     const [x,y]=px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.key===wrath||hit.key==='zuus_lightning_bolt'){
+    if(hit.burst){
+     const r=Math.max(size/2+3,10)+hit.phase*16;
+     ctx.shadowBlur=7;ctx.shadowColor='#9d52e8';
+     circle(x,y,r,null,'#d996ff',2.2);
+     ctx.shadowBlur=0;
+     circle(x,y,r*.66,null,'#9e5acc',1.2);
+    }else if(hit.key===wrath||hit.key==='zuus_lightning_bolt'){
      const s=(hit.target%2?-1:1),l=hit.key===wrath?1:.7;
      const bolt=[[0,0],[-7,-20],[3,-29],[-10,-40],[-5,-51],[-13,-57],[-7,-74]].map(([a,b])=>[x+s*a*l,y+b*l]);
      ctx.shadowBlur=8;ctx.shadowColor='#83c3ff';path(bolt,'#81b9ff99',4);path(bolt,'#e8faff',1.7);
@@ -764,6 +798,10 @@ const BattleView=(()=>{
    }
    for(const c of scene.channels){
     const pin=points.find(q=>q.i===c.actor);
+    if(c.key===deathWard&&c.remaining!=null){
+     if(pin&&!c.interrupted)wardTimer(pin,c,'死亡守卫引导','#efbd86');
+     continue;
+    }
     if(c.key===spring&&monkey(c.actor)){
      if(pin)channelBar(pin,c);
      continue;

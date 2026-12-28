@@ -54,6 +54,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
+  for(const r of b.deathWards||[]){
+   boundary(r[0]);boundary(r[1]);
+   if(Array.isArray(r[10]))for(let i=0;i<r[10].length;i+=4)boundary(r[10][i]);
+  }
   for(const row of b.medusaGaze||[]){
    boundary(row[0]);boundary(row[1]);
    if(Array.isArray(row[13]))for(let j=0;j<row[13].length;j+=4)boundary(row[13][j]);
@@ -81,6 +85,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  // packet clock one tick before the combat log. Require the matching
  // active source row; no exception for an opponent or future outcome.
  const observedBeforeCast=(item,c,t,team)=>{
+  if(c&&item.key==='witch_doctor_death_ward'&&c[0]-t<=70&&item.elapsed!=null&&
+     d.heroNames[c[2]]==='witch_doctor'&&(team==null||d.teams[c[2]]===team))
+   return b.channels.some(r=>r[2]===item.cast&&r[0]<=t&&t<r[1]&&t-r[0]===item.elapsed);
   if(!c||c[0]-t>70||!b.heroMarks||d.heroNames[c[2]]!=='monkey_king'||team!=null&&d.teams[c[2]]!==team)return false;
   if(item.key==='monkey_king_primal_spring'&&item.elapsed!=null&&item.outcome==null)
    return b.channels.some(r=>r[2]===item.cast&&r.length>=11&&r[0]<=t&&t<r[1]&&t-r[0]===item.elapsed);
@@ -143,6 +150,34 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(b.links.some(r=>r[0]===m.from&&r[1]===m.target&&b.names[r[8]]===m.key&&
       (r[9]<0||t<r[9])&&known(r[3],m.from,team)&&known(r[3],t,team)),d.id+' hidden Troll skill source');
    }
+   const wardTrack=r=>{
+    let i=-4;
+    for(let j=0;j<r[10].length&&r[10][j]<=t;j+=4)i=j;
+    return i<0?[r[5],r[6],r[8]]:r[10].slice(i+1,i+4);
+   };
+   for(const w of s.deathWards||[]){
+    const row=(b.deathWards||[]).find(r=>r[4]===w.handle&&r[0]<=t&&t<r[1]);
+    assert.ok(row,d.id+' ward without active entity '+t);
+    const [x,y,mask]=wardTrack(row),actor=row[3];
+    const own=d.teams[actor]===team;
+    assert.ok(own||visible(mask,team),d.id+' hidden active ward');
+    assert.deepEqual(Array.from(w.point),[x,y],d.id+' ward point mismatch');
+    if(w.actor===-1)assert.ok(!w.form&&w.remaining===0&&w.key==='witch_doctor_death_ward');
+    else assert.ok(w.actor===actor&&(own||visible(row[9],team)&&known(actor,row[0],team)),d.id+' hidden ward owner');
+   }
+   for(const [slot,form] of s.wardForms||[]){
+    if(!form.point){
+     assert.deepEqual([form.enabled,form.key,form.handle,form.remaining],[false,null,0,0],d.id+' hidden transformation details');
+     continue;
+    }
+    const row=(b.deathWards||[]).find(r=>r[2]===1&&r[3]===slot&&r[4]===form.handle&&r[0]<=t&&t<r[1]);
+    assert.ok(row,d.id+' Shard form without exact ward');
+    const [x,y,mask]=wardTrack(row);
+    assert.ok(d.teams[slot]===team||visible(mask,team)&&visible(row[9],team)&&known(slot,row[0],team),
+     d.id+' hidden transform');
+    assert.deepEqual(Array.from(form.point),[x,y],d.id+' wrong transformed position');
+    assert.ok(!s.deathWards.some(x=>x.handle===form.handle),d.id+' duplicate transformed ward');
+   }
    for(const [id,m] of s.medusaStates||[]){
     const row=(b.medusaGaze||[]).find(r=>r[0]===m.from&&r[0]<=t&&t<r[1]&&r[3]===m.target&&r[5]===m.handle&&
      (r[2]===2)===m.copy&&(r[2]===0)===(m.state==='modifier_medusa_stone_gaze'));
@@ -162,6 +197,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      known(row[4],m.from,team)&&known(row[4],t,team)),d.id+' hidden Medusa source');
    }
    for(const h of s.hits){
+    if(h.burst)assert.ok(b.hits.some(r=>r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&
+     b.names[r[1]]==='witch_doctor_maledict'&&(r[12]&2048)!==0),d.id+' unproven curse burst');
     assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&
       known(h.target,h.at,team)&&known(h.target,t,team),d.id+' hidden hit at '+t);
    }

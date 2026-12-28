@@ -326,6 +326,19 @@ public final class ReplayLibraryTest {
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Medusa layer");}
                 catch(IOException expected){}
             }
+            String ward="[100,500,0,0,22,12000,13000,400,15,15,[100,12000,13000,15]]";
+            String witch=medusa.replace("\"hits\":[]","\"deathWards\":["+ward+"],\"hits\":[]");
+            Files.writeString(file.toPath(),witch);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("witchDoctorWard:1"),"record Witch Doctor ward layer");
+            for(String bad:List.of(ward.replace("100,500","100,100"),ward.replace("100,500","100,10000000"),
+                    ward.replace("500,0,0","500,2,0"),ward.replace("500,0,0","500,0,3"),
+                    ward.replace(",22,",",16777215,"),ward.replace("[100,12000","[500,12000"),
+                    ward.replace("13000,15]","13000,16]"),ward.replace("13000,15]","13000]"))){
+                Files.writeString(file.toPath(),witch.replace(ward,bad));
+                try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Witch Doctor ward layer");}
+                catch(IOException expected){}
+            }
             for(String bad:List.of(
                     versioned.replace("frameDeltas\":1","frameDeltas\":2"),
                     versioned.replace("\"frameDeltas\":1,",""),
@@ -366,6 +379,12 @@ public final class ReplayLibraryTest {
             publish(lib,file,true,A);
             check(Files.readString(stored.toPath()).equals(medusa)&&card(lib,A).getDouble("resume")==40,
                     "older replay preserves Medusa layer and progress");
+            Files.writeString(file.toPath(),witch);
+            publish(lib,file,false,null);
+            Files.writeString(file.toPath(),medusa);
+            publish(lib,file,true,A);
+            check(Files.readString(stored.toPath()).equals(witch)&&card(lib,A).getDouble("resume")==40,
+                    "older replay preserves Witch Doctor ward layer and progress");
             System.out.println("PASS battle capability, packed frames, malformed streams, downgrade and resume protection");
         }finally{
             try(java.util.stream.Stream<java.nio.file.Path> files=Files.walk(dir.toPath())){

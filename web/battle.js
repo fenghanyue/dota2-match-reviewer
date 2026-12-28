@@ -7,12 +7,14 @@ const BattleIndex=(()=>{
  const perch='monkey_king_tree_dance',spring='monkey_king_primal_spring',army='monkey_king_wukongs_command',swap='monkey_king_transfiguration';
  const springEnds=['','complete','early','interrupted'];
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
- const blast='invoker_deafening_blast';
+ const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
+ const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
  const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
   trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
  const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze,stone=gazeSelf+'_stone',coldBlood='medusa_cold_blooded';
  const controlIcons=Object.freeze({modifier_faceless_void_timelock_freeze:'faceless_void_time_lock'});
+ const maledict='witch_doctor_maledict',maledictMod='modifier_maledict';
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -26,10 +28,10 @@ const BattleIndex=(()=>{
   'wind_waker black_king_bar sheepstick mask_of_madness sphere blade_mail satanic lotus_orb manta tpscroll '+
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
- const importantSkills=new Set((splitShot+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set((splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood).split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
@@ -86,9 +88,9 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return k===coldSnap||category(k,flags)!=='other';
+  if(g==='state')return k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
-  return importantSkills.has(k)||BattleCatalog.recommended.has(k);
+  return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
  function visible(mask,side){
@@ -489,6 +491,20 @@ const BattleIndex=(()=>{
        parent===caster||![gaze,coldBlood].includes(k)||kind===2&&Replay.key(data.heroNames[target])!=='meepo'))continue;
    index.add('medusaGaze',r,from,end);
   }
+  const exactWard=Array.isArray(b?.deathWards);
+  const wardChannels=new Set();
+  if(exactWard)for(const r of b?.channels||[]){
+   const c=b.casts[r[2]];
+   if(castKey(c)===deathWard&&Replay.key(data.heroNames[c[2]])==='witch_doctor')wardChannels.add(r[2]);
+  }
+  if(exactWard)for(const r of b.deathWards){
+   if(!Array.isArray(r))continue;
+   const [start,end,kind,actor,handle,x,y,normal,mask,source,track]=r;
+   if(!(end>start)||![0,1].includes(kind)||!slot(actor)||Replay.key(data.heroNames[actor])!=='witch_doctor'||
+     !Number.isInteger(handle)||handle<=0||handle>=16777215||![x,y].every(n=>finite(n)&&n>0&&n<32768)||
+     !Array.isArray(track)||track.length%4!==0)continue;
+   index.add('deathWard',r,start,end);
+  }
   for(const r of b?.heroMarks||[])index.add('heroMark',r,r[0],r[1]);
   for(const r of b?.swaps||[])index.add('swaps',r,r[0],r[1]);
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
@@ -560,7 +576,7 @@ const BattleIndex=(()=>{
    return trails;
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),swaps:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),deathWards:[],wardForms:new Map(),swaps:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
@@ -602,6 +618,24 @@ const BattleIndex=(()=>{
       reveal,label,normal,remaining,from});
      continue;
     }
+    if(kind==='deathWard'){
+     const [,,type,actor,handle,x,y,normal,initial,source,track]=r;
+     const form=type===1;
+     const i=last(track,t,4),mask=i>=0?track[i+3]:initial,point=i>=0?track.slice(i+1,i+3):[x,y];
+     if(!point.every(n=>finite(n)&&n>0&&n<32768))continue;
+     const folded=own(actor,side)||visible(source,side)&&known(actor,from,side);
+     const visibleWard=own(actor,side)||visible(mask,side);
+     // Filtering an anonymous enemy summon must not disclose its variant.
+     const key=form&&folded?switcheroo:deathWard,enabled=allowedKey(key,actor);
+     const canShowForm=folded&&visibleWard;
+     if(form)out.wardForms.set(actor,{point:canShowForm?point:null,enabled:canShowForm&&enabled,
+      key:canShowForm?key:null,handle:canShowForm?handle:0,remaining:canShowForm?Math.max(0,normal-(t-from)):0,
+      normal:canShowForm?normal:0});
+     if(!visibleWard||!enabled||form&&folded)continue;
+     out.deathWards.push({key,form:form&&folded,actor:folded?actor:-1,handle,point,
+      remaining:form&&folded?Math.max(0,normal-(t-from)):0});
+     continue;
+    }
     if(kind==='heroMark'){
      const actor=r[2],key=r[3]===0?perch:swap;
      // The observer's true position and disguise must stay private.
@@ -634,7 +668,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='toggle'){
      const key=r.skill,actor=r.target,item=key.startsWith('item_');
-     if(key===splitShot||!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
+     if(key===splitShot||key===restoration||!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
      const point=hero(actor,t,side);
      if(!point)continue;
      if(item)items.add(actor+':'+key);
@@ -642,7 +676,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(r.kind===splitShotState||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(r.kind===splitShotState||r.kind===restorationOn||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -672,7 +706,14 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(r.kind===graspRoot&&r.skill===grasp){
+     if(r.kind===maledictMod&&r.skill===maledict&&Replay.key(r.actor)==='witch_doctor'){
+      if(!reveal||!allowedKey(maledict))continue;
+      mark.detail='maledict';
+      if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const previous=holder.findIndex(m=>m.detail===mark.detail);
+      if(previous<0)holder.push(mark);else holder[previous]=mark;
+     }else if(r.kind===graspRoot&&r.skill===grasp){
       mark.family=r.kind;
       if(reveal){
        mark.detail='gorgon-root';
@@ -704,10 +745,12 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='hits'){
-     const k=cfg(r[1]);
+     const k=cfg(r[1]),burst=k===maledict&&!!(r[12]&2048);
+     if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
+     if(burst&&!p.layers.areas)continue;
      if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
-     out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from)});
+     out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:{})});
      continue;
     }
     if(kind==='flights'){
@@ -745,14 +788,21 @@ const BattleIndex=(()=>{
      }
      if(head&&tail&&head.every(finite)&&tail.every(finite))out.flights.push({key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9],
       from,targetHandle:r[5]!==2&&r[4]<0?r[8]:0,
+      ...((k==='witch_doctor_death_ward'||k==='witch_doctor_voodoo_switcheroo')&&r[5]===1
+       ?{wardFlight:true,wardHandle:r[17]??0,wardPrior:r[18]??0}:{}),
       ...(meteor?{meteorRadius:p.layers.areas?r[18]:0}:{})});
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
+    if(exactWard&&Replay.key(data.heroNames[c?.[2]])==='witch_doctor'&&
+       (kind==='regions'&&k===deathWard||kind==='cast'&&wardChannels.has(extra)||
+        kind==='cast'&&k===switcheroo&&b.deathWards.some(w=>w[2]===1&&w[3]===c[2]&&Math.abs(w[0]-c[0])<=70)||
+        kind==='interrupted'&&k===deathWard))continue;
     const replica=kind==='regions'&&(r[9]&32768)?cfg(r[25]):null;
     // A Spring channel can start on the entity clock before the combat
     // log. Only its owner/full view may see that exact first tick.
     if(kind==='channels'&&monkey(c[2])&&k===spring){if(!own(c[2],side))continue;}
+    else if(kind==='channels'&&k===deathWard&&Replay.key(data.heroNames[c[2]])==='witch_doctor'&&own(c[2],side)){}
     else if(!(kind==='regions'&&monkey(c[2])&&k===army&&(r[9]&8)&&own(c[2],side))&&
         !showCast(c,side,t))continue;
     if(replica){
@@ -863,6 +913,7 @@ const BattleIndex=(()=>{
      if(r[7]>0&&place&&p.layers.areas&&t>=r[8])
       out.areas.push({key:k,actor,cast:r[2],point:place,radius:r[7],warning:true,phase:(t-from)/1000});
      const cue={key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]};
+     if(k===deathWard&&Replay.key(data.heroNames[actor])==='witch_doctor')cue.remaining=Math.max(0,r[3]-cue.elapsed);
      if(r[7]===-3&&t===end-1)cue.truncated=true;
      out.channels.push(cue);
     }

@@ -86,6 +86,7 @@ const Replay=(()=>{
  // Shared by death recaps and the replay status panel. Each entry
  // contains the label, source, benefit flag and optional stack refresh.
  const effect={
+  modifier_maledict:['巫蛊咒术','witch_doctor_maledict',false],
   modifier_medusa_gorgon_grasp_root:['缠绕','medusa_gorgon_grasp',false],
   modifier_troll_warlord_whirling_axes_blind:['致盲','troll_warlord_whirling_axes_melee',false],
   modifier_troll_warlord_battle_trance:['战斗专注','troll_warlord_battle_trance',true],

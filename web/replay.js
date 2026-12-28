@@ -289,6 +289,8 @@ const invokerStates=new Map([
 ]);
 const medusaGraspRoot='modifier_medusa_gorgon_grasp_root';
 const serialStates=new Map([[timeLockFreeze,'faceless_void_time_lock'],...invokerStates]);
+const caskStun='witch_doctor_paralyzing_cask';
+const isCaskStun=(kind,skill)=>kind==='modifier_stunned'&&skill===caskStun;
 const serialStateKey=(target,actor,kind)=>target+':'+key(actor)+':'+kind;
 function packMedusaGaze(b){
  if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.medusaGaze))return;
@@ -315,7 +317,7 @@ function pairSerialStates(b,groups){
  if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.links))return;
  const links=new Map();
  for(const l of b.links){
-  const kind=b.names[l[2]],skill=serialStates.get(kind);
+  const kind=b.names[l[2]],declared=b.names[l[8]],skill=isCaskStun(kind,declared)?caskStun:serialStates.get(kind);
   if(!skill||b.names[l[8]]!==skill||
      !entityHandle(l[6])||!entityHandle(l[7])||!entityHandle(l[11])||!statuses[l[1]]||!statuses[l[3]]||
      !Number.isInteger(l[5])||l[5]<0||!(l[9]>=l[0]))continue;
@@ -379,6 +381,28 @@ function graspSerialStates(b){
   statuses[target].push({from:at/1000,end:close,removed:end>=0?close:null,target,kind:medusaGraspRoot,
    actor:data.heroNames[actor],skill,benefit:false,tag:'缠绕',mask:Number.isInteger(rawMask)?rawMask:0,
    expectedEnd,flags:2,stacks:[]});
+ }
+}
+// Only the applied curse is a user-facing debuff. The separate DoT
+// modifier shares its displayed interval; it does not get a second timer.
+function exactMaledictStates(b,deaths){
+ if(b?.version!==1||!b.diagnostics?.maledictEvidence)return;
+ const kind='modifier_maledict',skill='witch_doctor_maledict',actor=heroIndex('witch_doctor'),seen=new Set();
+ if(actor<0)return;
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--)
+  if(key(list[i].actor)==='witch_doctor'&&(list[i].kind===kind||list[i].kind===kind+'_dot'))list.splice(i,1);
+ for(const l of b.links||[]){
+  const [at,target,mod,source,,serial,recipient,caster,ability,end,nominal,button,rawMask]=l;
+  if(source!==actor||!statuses[target]||b.names[mod]!==kind||b.names[ability]!==skill||
+     !entityHandle(recipient)||!entityHandle(caster)||!entityHandle(button)||
+     !Number.isInteger(serial)||seen.has(serial)||end!==-1&&end<=at)continue;
+  seen.add(serial);
+  const from=at/1000,expectedEnd=nominal>0?(at+nominal)/1000:null;
+  const death=deaths[target].find(t=>t>=from)??Infinity;
+  const close=Math.min(death,end>=0?end/1000:expectedEnd??from,data.duration+.001);
+  if(close<=from)continue;
+  statuses[target].push({from,end:close,removed:close,target,kind,actor:data.heroNames[actor],skill,
+   benefit:false,tag:'巫蛊咒术',mask:Number.isInteger(rawMask)?rawMask:0,expectedEnd,flags:0,stacks:[]});
  }
 }
 // These abilities apply immediately. Bind the actual modifier to a unique
@@ -478,7 +502,7 @@ function packState(){
   }
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
-  const serial=serialStates.has(e[5]),serialKey=serialStateKey(j,e[3],e[5]);
+  const serial=serialStates.has(e[5])||isCaskStun(e[5],e[9]),serialKey=serialStateKey(j,e[3],e[5]);
   if(e[2]==='modifier_remove'){
    if(serial){
     // Keep each old instance until its own removal. For old exports with
@@ -659,8 +683,9 @@ function packState(){
  pairSerialStates(data.battle,serialGroups);
  packMedusaGaze(data.battle);
  graspSerialStates(data.battle);
+ exactMaledictStates(data.battle,deaths);
  for(const list of statuses)for(const s of list){
-  if(!invokerStates.has(s.kind))continue;
+  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
   const death=deaths[s.target].find(t=>t>=s.from);
   if(valid(death))s.end=Math.min(s.end,death);
  }
@@ -1051,8 +1076,9 @@ function renderMap(){
  const fixed=towers.map(t=>tower(t,towerRows)).join('');
  const points=[];
  rows.forEach((r,i)=>{
-  if(!r||!valid(r[0])||!valid(r[1])||!canDraw(i,r))return;
-  const location=battle?.enhanced?battle.hero(i,time,view):r[2]>0?r.slice(0,2):null;
+  const ward=scene?.wardForms?.get(i);
+  if(ward?!ward.enabled:!r||!valid(r[0])||!valid(r[1])||!canDraw(i,r))return;
+  const location=ward?ward.point:battle?.enhanced?battle.hero(i,time,view):r[2]>0?r.slice(0,2):null;
   if(!location)return;
   const [u,v]=project(...location);
   const x=u*w/100,y=v*h/100;
@@ -1061,20 +1087,20 @@ function renderMap(){
   // The world point and the manually cropped viewport stay unchanged.
   const edge=battle?.enhanced&&zoom===1?size/2:0;
   if(x< -edge||x>w+edge||y< -edge||y>h+edge)return;
-  points.push({x,y,u:x,v:y,i});
+  points.push({x,y,u:x,v:y,i,ward});
  });
  spreadPins(points,w,h,size);
  const lines=points.filter(p=>Math.hypot(p.u-p.x,p.v-p.y)>size*.35).map(p=>
   '<g style="color:'+color(p.i)+'"><path d="M'+p.x+' '+p.y+'L'+p.u+' '+p.v+'" stroke="currentColor" stroke-width="1.4"/><circle cx="'+p.x+'" cy="'+p.y+'" r="2.3" fill="currentColor"/></g>'
  ).join('');
  const pins=points.map(p=>{
-  const r=rows[p.i],marks=scene?.badges.get(p.i);
-  const hp=r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
+  const r=rows[p.i],marks=p.ward?null:scene?.badges.get(p.i);
+  const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
   const mark=marks?.length?BattleView.badge(marks):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
-  const cls='marker '+(detail&&p.i===who?'chosen':''),label='选择'+name(data.heroNames[p.i])+state;
+  const cls='marker '+(p.ward?'battleWardForm ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
-  const html=Replay.minimapIcon(data.heroNames[p.i])+hp+mark;
+  const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};
  });
  const background=fixed+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>';

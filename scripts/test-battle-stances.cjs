@@ -74,7 +74,12 @@ function tests(){
  const w=setup(doctor),slot=w.slot('witch_doctor');
  assert.match(card(w,slot,882),/已开启 · 自身生效/);
  assert.equal((card(w,slot,882).match(/class="statusIcon /g)||[]).length,1);
- assert.equal(w.at(885.732).toggles[0].key,restore);
+ assert.ok(w.at(880.467).casts.some(c=>c.key===restore&&c.toggle===8));
+ assert.ok(w.at(885.733).casts.some(c=>c.key===restore&&c.toggle===16));
+ for(const t of [882,885.732,885.733,886.199]){
+  assert.ok(!w.at(t).toggles.some(c=>c.key===restore));
+  assert.ok(!w.at(t).badges.get(slot)?.some(m=>m.key===states[restore]));
+ }
  assert.equal(w.at(885.733).toggles.length,0);
  assert.doesNotMatch(card(w,slot,886),/已开启/);
  assert.match(card(w,slot,886.199),/witch_doctor_voodoo_restoration/);
@@ -142,8 +147,8 @@ function verify(d,raw){
   if(start<end){
    for(const t of [start,Math.floor((start+end)/2),end-1]){
     const live=m.index.alive(j,t);
-    assert.equal(pin(t,'all'),k!==split&&live,tag+' observer '+t);
-    assert.equal(pin(t,own),k!==split&&live,tag+' own '+t);
+    assert.equal(pin(t,'all'),k!==split&&k!==restore&&live,tag+' observer '+t);
+    assert.equal(pin(t,own),k!==split&&k!==restore&&live,tag+' own '+t);
     assert.ok(!pin(t,enemy),tag+' opponent '+t);
     assert.ok(!m.at(t/1000,enemy).badges.get(j)?.some(x=>x.key===s.kind),tag+' hidden state');
     r[8]++;
