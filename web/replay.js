@@ -916,6 +916,24 @@ function bindMap(){
  let gesture=null,blockClick=false;
  const b=$('#zoomMap');
  b.onclick=()=>setZoom(zoom===1?2.6:1);
+ // After a pinch or fling Chromium can deliver touchend without a click.
+ // Handle a single tap once, leaving mouse and keyboard activation intact.
+ let zoomTap=null;
+ b.addEventListener?.('touchstart',e=>{
+  const t=e.touches[0];
+  zoomTap=e.touches.length===1?{x:t.clientX,y:t.clientY,start:e.timeStamp}:null;
+ },{passive:true});
+ b.addEventListener?.('touchmove',e=>{
+  const t=e.touches[0];
+  if(zoomTap&&(e.touches.length!==1||Math.hypot(t.clientX-zoomTap.x,t.clientY-zoomTap.y)>10))zoomTap=null;
+ },{passive:true});
+ b.addEventListener?.('touchcancel',()=>{zoomTap=null});
+ b.addEventListener?.('touchend',e=>{
+  const tap=zoomTap;zoomTap=null;
+  if(!e.cancelable)return;
+  e.preventDefault();
+  if(tap&&!e.touches.length&&e.timeStamp-tap.start<500)b.click();
+ },{passive:false});
  const read=e=>{
   const r=m.getBoundingClientRect();
   return [e.clientX-r.left,e.clientY-r.top];
@@ -926,6 +944,7 @@ function bindMap(){
  }
  const start=()=>{gesture={base:metric(),z:zoom,x:panX,y:panY}};
  m.onpointerdown=e=>{
+  if(e.isPrimary===false)zoomTap=null;
   if(e.target.closest('#vision,#zoomMap,#mapLayers,#quickLayers')||pointers.size>=2)return;
   if(!pointers.size)blockClick=false;
   pointers.set(e.pointerId,read(e));

@@ -208,6 +208,23 @@ async function checkLayout() {
   check(player.getComputedStyle(terrain).filter===player.getComputedStyle(find('.map-bg')).filter,'tile brightness');
   tap('#zoomMap');check(layer.style.transform.includes('scale(1)'),'one tap reset');
   check(terrain.hidden&&!terrain.width&&!terrain.height,'HD canvas not released on zoom reset');
+  mapElement.setPointerCapture=()=>{};
+  send('pointerdown',14,.47,.5);send('pointerdown',15,.53,.5);
+  send('pointermove',14,.07,.5);send('pointermove',15,.93,.5);
+  send('pointerup',14,.07,.5);send('pointerup',15,.93,.5);
+  mapElement.setPointerCapture=capture;
+  check(layer.style.transform.includes('scale(10)'),'pinch exceeded 10x limit');
+  // A tap after a drag may arrive without a compatibility click.
+  const zoomButton=find('#zoomMap');
+  const touchZoom=(type,...xs)=>zoomButton.dispatchEvent(new player.TouchEvent(type,{
+    bubbles:true,cancelable:true,touches:xs.map((clientX,identifier)=>
+      new player.Touch({target:zoomButton,clientX,clientY:20,identifier}))
+  }));
+  touchZoom('touchstart',10);touchZoom('touchmove',35);touchZoom('touchend');
+  check(layer.style.transform.includes('scale(10)'),'sliding off zoom triggered a tap');
+  touchZoom('touchstart',10);
+  check(!touchZoom('touchend')&&terrain.hidden&&layer.style.transform.includes('scale(1)'),
+    'touch reset or duplicate click suppression failed');
   for(const [w,h] of [[320,640],[360,800],[393,852],[412,915]]){
     frame.width=w;frame.height=h;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
