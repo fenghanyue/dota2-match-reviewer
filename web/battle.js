@@ -36,7 +36,12 @@ const BattleIndex=(()=>{
  const importantSkills=new Set(([callDown,flak,missile].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
+ // Reusable targeted channeled disables (horizontal caster bar + target lock).
+ // Future heroes such as bane_fiends_grip can opt in here once verified.
+ const targetedChannels={
+  pudge_dismember:{label:'肢解',color:'#ff5d73'}
+ };
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
@@ -49,8 +54,8 @@ const BattleIndex=(()=>{
   if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
   if(flags&2)return 'root';
   if(flags&4)return 'silence';
-  if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|night_stalker_crippling_fear|drow_ranger_wave_of_silence_buff)$/.test(k))return 'other';
-  if(/stun|bashed|shackle|berserkers_call|freeze|hexed|sheepstick|cyclone|duel$|fiends_grip|dismember|tornado$|ravage$|nightmare$|sleep$|taunt|fear$|vortex_pull|sprout_trap|knockback|lion_impale$/.test(k))return 'stun';
+  if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|night_stalker_crippling_fear|drow_ranger_wave_of_silence_buff|pudge_dismember_pull|pudge_meat_hook_followthrough|pudge_meat_hook_reveal)$/.test(k))return 'other';
+  if(/stun|bashed|shackle|berserkers_call|freeze|hexed|sheepstick|cyclone|duel$|fiends_grip|dismember|tornado$|ravage$|nightmare$|sleep$|taunt|fear$|vortex_pull|sprout_trap|knockback|lion_impale$|pudge_meat_hook$/.test(k))return 'stun';
   if(/_silence($|_)|disarm|orchid_malevolence|bloodthorn_debuff|doom_bringer_doom$/.test(k))return 'silence';
   if(/root|ensnare|overgrowth|frostbite|entangle/.test(k))return 'root';
   if(/black_king_bar_immune|mask_of_madness_berserk|satanic_unholy|blade_mail_reflect|lotus_orb_active|shallow_grave|borrowed_time|false_promise|enrage$|guardian_angel|_rage$|blade_fury|lion_mana_drain_immunity$|lion_finger_punch$/.test(k))return 'buff';
@@ -273,7 +278,7 @@ const BattleIndex=(()=>{
         !ref(c[2],raw.life)||r[3]<=0||r[3]>=16777215||r[3]===c[5]||r[4]===c[2]||
         r[4]!==-1&&!ref(r[4],raw.life)||r[5]<0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
         (k==='huskar_life_break'?r[5]<=0||r[6]!==0||!r[8]:
-         k==='lion_mana_drain'?r[6]<=0||r[8]!==0:
+         k==='lion_mana_drain'||k==='pudge_meat_hook'?r[6]<=0||r[8]!==0:
          r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'&&k!==trollTrance||k===trollTrance&&r[8]!==0))
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
@@ -472,6 +477,7 @@ const BattleIndex=(()=>{
   // caster and ability. Keep the original order and every flight intact.
   const firstLaunch=new Map();
   const firstConnection=new Map();
+  const hookCatch=new Map();
   for(const r of b?.connections||[]){
    index.add('connections',r,r[0],r[1]);
    if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
@@ -560,6 +566,18 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
    const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+1450,untilNextWalk.get(r)??Infinity):r[1];
    index.add(kind,r,r[0],end);
+   if(kind==='regions'&&castKey(b.casts[r[2]])==='pudge_meat_hook'&&(r[9]&2048)){
+    const info=hookCatch.get(r[2])||{slot:-1,handle:0,catchUnit:null};
+    info.handle=r[3];
+    info.catchUnit=r.length>25?cfg(r[25]):null;
+    hookCatch.set(r[2],info);
+   }
+   if(kind==='flights'&&r[5]===2&&cfg(r[2])==='pudge_meat_hook'&&r[6]>=0&&(r[4]>=0||r[8]>0)){
+    const info=hookCatch.get(r[6])||{slot:-1,handle:0,catchUnit:null};
+    if(r[4]>=0)info.slot=r[4];
+    if(r[8]>0)info.handle=r[8];
+    hookCatch.set(r[6],info);
+   }
    if(kind==='flights'&&r[5]===1&&r[6]>=0){
     const c=b.casts[r[6]];
     if(c[3]<0&&c[16]===3&&c[6]>0&&c[6]<16777215&&r[7]===c[5]&&r[16]===c[6]&&
@@ -827,11 +845,26 @@ const BattleIndex=(()=>{
       const path=trackCache.get(r);
       head=sample(path,t);tail=sample(path,Math.max(from,t-(attack?95:180)));
      }
-     if(head&&tail&&head.every(finite)&&tail.every(finite))out.flights.push({key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9],
-      from,targetHandle:r[5]!==2&&r[4]<0?r[8]:0,
-      ...((k==='witch_doctor_death_ward'||k==='witch_doctor_voodoo_switcheroo')&&r[5]===1
-       ?{wardFlight:true,wardHandle:r[17]??0,wardPrior:r[18]??0}:{}),
-      ...(meteor?{meteorRadius:p.layers.areas?r[18]:0}:{})});
+     if(head&&tail&&head.every(finite)&&tail.every(finite)){
+      const hook=k==='pudge_meat_hook'&&r[5]===2;
+      const retract=hook&&r[18]===0&&r[19]===0;
+      const entry={key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9],
+       from,targetHandle:(r[5]!==2||hook)&&r[4]<0?r[8]:0,
+       ...((k==='witch_doctor_death_ward'||k==='witch_doctor_voodoo_switcheroo')&&r[5]===1
+        ?{wardFlight:true,wardHandle:r[17]??0,wardPrior:r[18]??0}:{}),
+       ...(meteor?{meteorRadius:p.layers.areas?r[18]:0}:{})};
+      if(hook){
+       entry.origin=r.slice(10,12);
+       entry.retract=retract;
+       entry.casterPoint=hero(r[3],t,side);
+       if(retract){
+        if(slot(r[4]))entry.targetPoint=hero(r[4],t,side);
+        entry.ally=slot(r[4])&&data.teams?.[r[3]]===data.teams?.[r[4]];
+        entry.catchUnit=hookCatch.get(r[6])?.catchUnit??null;
+       }
+      }
+      out.flights.push(entry);
+     }
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
@@ -854,7 +887,13 @@ const BattleIndex=(()=>{
     if(gyroPulseOnly.has(k)&&kind!=='cast')continue;
     if(kind==='impact'){
      if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
-     const mark={key:k,actor,cast:r[2],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
+     const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
+     if(k==='pudge_meat_hook'){
+      const info=hookCatch.get(r[2]);
+      mark.catchUnit=r.length>25?cfg(r[25]):null;
+      mark.target=info?.slot??-1;
+      mark.ally=slot(mark.target)&&data.teams?.[actor]===data.teams?.[mark.target];
+     }
      if((r[9]&512)&&(r[9]&2048)){
       if(r[13]!==3||![r[4],r[5],r[16],r[17]].every(x=>finite(x)&&x>0&&x<32768)||
          !finite(r[6])||r[6]<0||r[6]>4000)continue;
@@ -945,11 +984,17 @@ const BattleIndex=(()=>{
      }
      // During a push expose only the distance already travelled.
      const dest=t<r[1]?hero(r[3],t,side):r.slice(6,8);
-     if(dest)out.moves.push({key:k,cast:r[2],origin:r.slice(4,6),dest,actor:r[3]});
+     if(dest)out.moves.push({key:k,cast:r[2],origin:r.slice(4,6),dest,actor:r[3],ended:t>=r[1],
+      ally:slot(actor)&&slot(r[3])&&data.teams?.[actor]===data.teams?.[r[3]]});
     }else if(kind==='springEnd'){
      if(own(actor,side))out.channels.push({key:k,actor,cast:r[2],outcome:springEnds[r[9]]});
     }else if(kind==='interrupted'){
-     out.channels.push({key:k,actor,cast:r[2],interrupted:true});
+     const cue={key:k,actor,cast:r[2],interrupted:true};
+     if(Object.hasOwn(targetedChannels,k)){
+      cue.bar=true;
+      cue.reason=slot(target)&&!alive(target,r[1])?'target_dead':'interrupted';
+     }
+     out.channels.push(cue);
     }else if(kind==='channels'){
      const place=(side==='all'||same(actor,side))&&r[5]>0?r.slice(5,7):null;
      const dest=r[7]>0?null:place;
@@ -958,6 +1003,16 @@ const BattleIndex=(()=>{
      const cue={key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]};
      if(k===deathWard&&Replay.key(data.heroNames[actor])==='witch_doctor')cue.remaining=Math.max(0,r[3]-cue.elapsed);
      if(r[7]===-3&&t===end-1)cue.truncated=true;
+     if(Object.hasOwn(targetedChannels,k)){
+      cue.bar=true;
+      cue.target=target;
+      cue.targetHandle=c[7];
+      if(slot(target))cue.targetPoint=hero(target,t,side);
+      else if(c[7]>0){
+       const u=creeps?.(t,p.layers,null,[r[0],r[1],r[2],c[7]])[0];
+       if(u)cue.targetPoint=[u.x,u.y];
+      }
+     }
      out.channels.push(cue);
     }
    }
@@ -983,5 +1038,5 @@ const BattleIndex=(()=>{
   }
   return {at,hero,alive,known,disguiseStart,enhanced,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
- return {create,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,save,select,chosen,defaults,visible};
+ return {create,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
 })();

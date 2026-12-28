@@ -42,6 +42,10 @@
 .battleChannelResult{font-size:11px;font-weight:650}
 .battleLabel,.battleCard{display:flex;align-items:center;justify-content:center;gap:4px;background:#0b111ded;border:1px solid var(--accent,#8a81b9ad);color:var(--accent,#ecf0ff);font-size:11px;font-weight:650;border-radius:5px;box-shadow:0 1px 4px #0008;overflow:hidden}
 .battleLabel .replay-art,.mapCheck .replay-art{display:block;width:18px;height:18px;border-radius:4px;flex:none}
+.battleLabel.channelBar{justify-content:flex-start;padding:2px 6px 5px;gap:4px;background:#140d18f2}
+.battleLabel.channelBar span{font-size:11px;line-height:1.1;font-variant-numeric:tabular-nums}
+.channelTrack{position:absolute;left:4px;right:4px;bottom:2px;height:3px;border-radius:2px;background:#ffffff24;overflow:hidden}
+.channelTrack i{display:block;height:100%;background:linear-gradient(90deg,#ffd5dc,var(--accent,#ff5d73));border-radius:2px}
 .battleCard{padding:4px 9px;gap:9px;background:linear-gradient(110deg,#171935f5,#0b101df2);border-radius:8px;font-size:14px;justify-content:flex-start}
 .battleCard.compact{font-size:12px;gap:6px}
 .battleCard .replay-art{display:block;flex:none;width:29px;height:29px;border:1px solid #c4b5ff9c;border-radius:6px}

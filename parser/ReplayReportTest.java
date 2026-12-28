@@ -243,6 +243,10 @@ public final class ReplayReportTest {
         for (String lane : new String[]{"top","mid","bot"})
           assert ReplayExport.BARRACKS.matcher("npc_dota_"+side+"_"+type+"_rax_"+lane).matches();
     assert !ReplayExport.BARRACKS.matcher("npc_dota_badguys_tower3_top").matches();
+    assert "modifier_pudge_dismember".equals(BattleRules.channelModifier(BattleRules.DISMEMBER));
+    assert BattleRules.channelModifier("unknown_channel") == null;
+    assert BattleRules.pullMotion(BattleRules.DISMEMBER, "modifier_pudge_dismember_pull");
+    assert !BattleRules.pullMotion(BattleRules.DISMEMBER, "modifier_pudge_dismember");
     System.out.println("OK permanent modifier mappings, display names and barracks keys");
   }
 }

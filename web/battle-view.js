@@ -3,7 +3,7 @@
 const BattleView=(()=>{
  'use strict';
  const {esc,img,name,spell,item}=Replay;
- const {layers,unitLayers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
+ const {layers,unitLayers,groupKeys,categories,globalNames,targetedChannels,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
@@ -29,8 +29,10 @@ const BattleView=(()=>{
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
-  voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
- const color=k=>k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
+  hook='pudge_meat_hook',dismember='pudge_dismember';
+ const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+  k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
@@ -351,14 +353,100 @@ const BattleView=(()=>{
      path([offset(mid,-start*.7),offset(mid,start*.7)],'#e1f9fece',1.5);
     }
    }
+   function drawChain(a,b,tint){
+    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+    if(len<1)return;
+    path([a,b],'#130d0ecc',3.4);
+    path([a,b],tint+'c4',1.25);
+    const step=7,n=Math.floor(len/step),ux=dx/len,uy=dy/len,pxv=-uy,pyv=ux;
+    for(let i=1;i<n;i++){
+     const cx=a[0]+ux*i*step,cy=a[1]+uy*i*step,lw=i%2?2.1:1.3;
+     path([[cx-pxv*lw,cy-pyv*lw],[cx+pxv*lw,cy+pyv*lw]],i%2?'#ffe6d2d8':tint,i%2?1.25:1.05);
+    }
+   }
+   function drawHookHead(tip,angle,tint){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const pt=(x,y)=>[tip[0]+x*c-y*s,tip[1]+x*s+y*c];
+    const spine=[pt(-7,0),pt(3.5,0)];
+    const sickle=[pt(3.5,0),pt(1,5.2),pt(-4.8,6.2),pt(-6.2,3.1)];
+    const barb=[pt(1.2,0),pt(-2.8,-3.8)];
+    for(const [stroke,lw] of [['#140d0e',3.6],[tint,1.85]]){
+     path(spine,stroke,lw);path(sickle,stroke,lw);path(barb,stroke,lw*.9);
+    }
+    circle(...pt(3.5,0),1.5,'#fff4eb');
+   }
+   function hookUnitLabel(catchUnit,ally,target){
+    if(target>=0)return ally?'肉钩 · 救队友':'肉钩拉回';
+    if(catchUnit==='dota_item_rune')return '肉钩 · 神符';
+    if(catchUnit==='npc_dota_creep_siege')return '肉钩 · 攻城车';
+    if(catchUnit==='npc_dota_creep_lane')return '肉钩 · 小兵';
+    if(catchUnit==='npc_dota_creep_neutral')return '肉钩 · 野怪';
+    if(catchUnit&&!catchUnit.startsWith('npc_dota_'))return '肉钩 · 幻象';
+    if(catchUnit)return '肉钩 · 单位';
+    return '肉钩命中';
+   }
+   function drawChannelBar(c,pin){
+    const tint=color(c.key),spec=targetedChannels[c.key],nameText=spec?.label||title(c.key);
+    if(c.interrupted){
+     const dead=c.reason==='target_dead';
+     label(c.key,[pin.u,pin.v],2,-1.2,art(c.key),nameText+' · '+(dead?'目标阵亡':'提前中断'),dead?'#ffc299':tint);
+     return;
+    }
+    circle(pin.u,pin.v,size/2+3,null,tint+'cc',1.9);
+    const frac=c.normal>0?clamp(c.elapsed/c.normal,0,1):.33;
+    const timeText=c.normal>0?(c.elapsed/1000).toFixed(1)+'/'+(c.normal/1000).toFixed(1)+'秒':(c.elapsed/1000).toFixed(1)+'秒';
+    const caption=nameText+' '+timeText;
+    ctx.font='bold 11px sans-serif';
+    const bw=Math.max(100,Math.ceil(ctx.measureText(caption).width)+40),bh=28,at=[pin.u,pin.v];
+    let placedBar=false;
+    for(const dist of [26,42,60,82]){
+     for(const delta of [0,.6,-.6,1.2,-1.2,2.1,-2.1,Math.PI]){
+      const ang=-Math.PI/2+delta;
+      const x=clamp(at[0]+(dist+bw*.22)*Math.cos(ang)-bw/2,4,w-bw-4);
+      const y=clamp(at[1]+(dist+bh*.45)*Math.sin(ang)-bh/2,4,h-bh-4);
+      if(!free(x,y,bw,bh))continue;
+      const b=[clamp(at[0],x+4,x+bw-4),clamp(at[1],y+4,y+bh-4)];
+      path([at,b],tint+'c8',1);
+      reserve(x,y,bw,bh);
+      place('battleLabel channelBar',x,y,
+       art(c.key)+'<span>'+esc(caption)+'</span><em class="channelTrack"><i style="width:'+Math.round(frac*100)+'%"></i></em>',
+       '--accent:'+tint+';width:'+bw+'px;height:'+bh+'px');
+      placedBar=true;break;
+     }
+     if(placedBar)break;
+    }
+    if(c.truncated)label(c.key,at,1,1.1,art(c.key),'录像结束',tint);
+   }
+   function drawChannelTarget(c,pin){
+    if(!c.targetPoint)return;
+    const tint=color(c.key),tPin=c.target>=0?points.find(q=>q.i===c.target):null;
+    const b=tPin?[tPin.u,tPin.v]:px(c.targetPoint);
+    if(!inView(b,20))return;
+    const a=pin?[pin.u,pin.v]:null;
+    if(a){
+     const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),r=tPin?size/2+4:7;
+     if(len>r+size/2-2){
+      const pt=d=>[a[0]+dx*d/len,a[1]+dy*d/len];
+      const start=pt(Math.min(size/2,len*.35)),end=pt(Math.max(len-r,len*.65));
+      path([start,end],'#140b12b8',3.4);
+      path([start,end],tint,1.7,[4,3]);
+      guides.push({a,b,r});
+     }
+    }
+    if(c.target<0){
+     circle(...b,7.5,tint+'28',tint,1.8);
+     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]])
+      path([[b[0]+dx*6,b[1]+dy*6],[b[0]+dx*10.5,b[1]+dy*10.5]],tint,1.5);
+    }
+   }
    function label(k,at,priority,tilt,icon='',text=title(k),tint=color(k),cast=null){
     if(inView(at,8))requests.push({k,at,priority,tilt,icon,text,tint,cast});
    }
    ctx.lineCap='round';ctx.lineJoin='round';
    // Keep units below casts, controls and hero pins. Project true positions,
    // including pulls and stacked camps, through the same camera as the map.
-   const targets=[];
-   for(const creep of model.unitsAt(time,scene.flights)){
+   const targets=[],units=model.unitsAt(time,scene.flights);
+   for(const creep of units){
     const [x,y]=px([creep.x,creep.y]);
     if(!inView([x,y],14))continue;
     const {kind,team,hp}=creep,wild=kind>=4,boss=kind>=6;
@@ -512,6 +600,19 @@ const BattleView=(()=>{
     }
     if(z.impact){
      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
+     if(k===hook){
+      const ink=z.ally?'#74ffb8':z.catchUnit==='dota_item_rune'?'#ffd866':z.target>=0?tint:'#f5be78';
+      const br=6+z.phase*13;
+      circle(x,y,br,ink+'28',ink,1.8);
+      circle(x,y,4.5,'#140d0e',ink,1.4);
+      path([[x-5,y-5],[x+5,y+5]],'#fff2e4',1.5);
+      path([[x-5,y+5],[x+5,y-5]],'#fff2e4',1.5);
+      ctx.restore();
+      if(zoom>=1.8&&!scene.flights.some(f=>f.key===hook&&f.retract&&f.cast===z.cast)&&
+         !scene.connections.some(c=>c.key===hook&&c.cast===z.cast))
+       label(k,[x,y],4,-.75,art(k),hookUnitLabel(z.catchUnit,z.ally,z.target),ink,z.cast);
+      continue;
+     }
      if(r>0){
       circle(x,y,r,tint+'36',tint,1.8,k===avalanche?[7,2]:[]);
       circle(x,y,r*(.45+.55*z.phase),null,tint,1.2);
@@ -603,10 +704,23 @@ const BattleView=(()=>{
    const drainCounts=new Map();
    for(const c of scene.connections)if(c.key===drain)drainCounts.set(c.cast,(drainCounts.get(c.cast)||0)+1);
    for(const c of scene.connections){
+    const hookPull=c.key===hook;
+    if(hookPull&&scene.flights.some(f=>f.key===hook&&f.retract&&f.cast===c.cast))continue;
     const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether',siphon=c.key===drain;
     if(!inView(a,12)&&!inView(b,12))continue;
-    const tint=siphon?(c.ally?'#74ffb8':'#5cf2ff'):rope?'#71eeff':'#ffbd64',r=c.target<0?clamp(unit*58,5,8):size/2+3;
+    const tint=hookPull?(c.ally?'#74ffb8':color(hook)):siphon?(c.ally?'#74ffb8':'#5cf2ff'):rope?'#71eeff':'#ffbd64';
+    const r=c.target<0?clamp(unit*58,5,8):size/2+3;
     const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    if(hookPull){
+     if(length>1){
+      drawChain(a,b,tint);
+      drawHookHead(b,Math.atan2(dy,dx),tint);
+     }
+     circle(...b,r,null,tint,1.8);
+     guides.push({a,b,r});
+     if(zoom>=1.8)label(c.key,b,3,-.9,art(c.key),c.ally?'肉钩 · 救队友':'肉钩拉回',tint,c.cast);
+     continue;
+    }
     if(length>r+size/2){
      const point=d=>[a[0]+dx*d/length,a[1]+dy*d/length];
      const start=point(size/2),end=point(length-r);
@@ -634,8 +748,26 @@ const BattleView=(()=>{
     }
    }
    for(const m of scene.moves){
-    const a=px(m.origin),b=px(m.dest);
-    if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
+    const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(dist<(m.key===dismember?2.5:4))continue;
+    if(m.key===hook){
+     const tint=m.ally?'#74ffb8':color(hook);
+     circle(...a,4,null,tint+'c0',1.3);
+     arrow(a,b,tint+'d4',1.6,true);
+     if(m.ended){
+      circle(...b,5.5,tint+'38',tint,1.8);
+      circle(...b,2,'#fff');
+      if(zoom>=2)label(m.key,b,4,.85,'',m.ally?'救回落点':'拉回落点',tint);
+     }else circle(...b,4,tint+'55',tint);
+     continue;
+    }
+    if(m.key===dismember){
+     const tint=color(dismember);
+     circle(...a,3,null,tint+'a0',1.1);
+     arrow(a,b,tint+'cc',1.4,true);
+     circle(...b,3.2,tint+'44',tint);
+     continue;
+    }
     const retreat=m.key===reverse, stroke=retreat?'#dfbdfb':m.key===blast?color(blast):'#ffda8a';
     circle(...a,4,null,stroke,1.2);
     if(retreat){
@@ -668,18 +800,20 @@ const BattleView=(()=>{
    for(const m of scene.itemControls){
     if(scene.itemControls.some(n=>n.target===m.target&&n.key===m.key&&!n.ended&&
        (m.ended||n.remaining>m.remaining)))continue;
-    const pin=points.find(p=>p.i===m.target),lionHex=m.key===voodoo,hex=m.key==='item_sheepstick'||lionHex;
+    const pin=points.find(p=>p.i===m.target),targeted=Object.hasOwn(targetedChannels,m.key);
+    const lionHex=m.key===voodoo,hex=m.key==='item_sheepstick'||lionHex;
     const a=pin&&!m.ended?[pin.u,pin.v]:px(m.point);
-    const tint=m.purged?'#b3ffe3':lionHex?'#e7a6ff':hex?'#f3c1ff':'#90e6ff';
+    const tint=m.purged?'#b3ffe3':targeted?targetedChannels[m.key].color:lionHex?'#e7a6ff':hex?'#f3c1ff':'#90e6ff';
     for(const leg of m.trails)if(leg.length>1){
      const trail=leg.map(px);
      path(trail,'#113546cf',4);path(trail,tint,1.8);
      if(leg===m.trails[0])circle(...trail[0],3,'#113546',tint);
     }
     if(!inView(a,24))continue;
+    const effect=targeted?targetedChannels[m.key].label:lionHex?'妖术':hex?'变羊':m.role==='self'?'自吹':m.role==='ally'?'队友吹起':'吹起';
     if(m.ended){
      circle(...a,7,null,tint,1.5);
-     label(m.key,a,2,-1.4,art(m.key),m.purged?'已驱散':lionHex?'妖术结束':hex?'变羊结束':'落地',tint);
+     label(m.key,a,2,-1.4,art(m.key),m.purged?'已驱散':targeted||hex?effect+'结束':'落地',tint);
      continue;
     }
     const r=size/2+4;
@@ -688,10 +822,13 @@ const BattleView=(()=>{
      ctx.beginPath();ctx.arc(...a,r,-tau/4,tau*(m.remaining/m.normal-.25));
      ctx.strokeStyle=tint;ctx.lineWidth=2.3;ctx.stroke();
     }
-    const effect=lionHex?'妖术':hex?'变羊':m.role==='self'?'自吹':m.role==='ally'?'队友吹起':'吹起';
+    if(targeted){
+     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]])
+      path([[a[0]+dx*(r-1.5),a[1]+dy*(r-1.5)],[a[0]+dx*(r+3.5),a[1]+dy*(r+3.5)]],tint,1.6);
+    }
     const tight=w<260&&scene.itemControls.length>1;
     const timer=m.remaining>0?(tight?'':' ')+Math.max(.1,m.remaining/1000).toFixed(1)+'秒':'';
-    label(m.key,a,2,-1.4,tight&&hex?'':art(m.key),(m.role==='reverse'?'反弹':'')+effect+timer,tint);
+    label(m.key,a,2,targeted?1.15:-1.4,tight&&hex?'':art(m.key),(m.role==='reverse'?'反弹':'')+effect+timer,tint);
    }
    for(const c of scene.casts){
     if(c.superseded)continue;
@@ -708,7 +845,8 @@ const BattleView=(()=>{
     if(k===switcheroo&&scene.wardForms.has(c.actor))continue;
     if(k===gaze&&[...scene.medusaStates?.values()??[]].some(m=>m.state===gazeSelf&&m.target===c.actor))continue;
     if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
-    if(k===drain&&scene.connections.some(z=>z.cast===c.cast))continue;
+    if((k===drain||k===hook)&&scene.connections.some(z=>z.cast===c.cast))continue;
+    if(scene.channels.some(ch=>ch.bar&&!ch.interrupted&&ch.cast===c.cast&&ch.key===k))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
     }
@@ -777,6 +915,50 @@ const BattleView=(()=>{
      circle(...b,2.8,'#ffeead',tint,1);
      continue;
     }
+    if(f.key===hook){
+     const origin=px(f.origin??f.tail);
+     const cPin=points.find(q=>q.i===f.actor);
+     const anchor=cPin?[cPin.u,cPin.v]:f.casterPoint?px(f.casterPoint):origin;
+     if(!f.retract){
+      if(Math.hypot(anchor[0]-origin[0],anchor[1]-origin[1])>3)path([origin,b],tint+'66',1.1,[3,3]);
+      drawChain(anchor,b,tint);
+      if(f.cone&&zoom>=1.5&&Math.hypot(b[0]-origin[0],b[1]-origin[1])>.5){
+       const d=Math.atan2(b[1]-origin[1],b[0]-origin[0]),rad=f.cone[3]*unit;
+       const ox=Math.sin(d)*rad,oy=Math.cos(d)*rad;
+       path([[b[0]-ox,b[1]+oy],[b[0]+ox,b[1]-oy]],tint+'b0',1.3,[3,3]);
+      }
+      const ang=Math.atan2(b[1]-origin[1],b[0]-origin[0]);
+      drawHookHead(b,ang,tint);
+      if(zoom>=1.8&&inView(b,8))label(f.key,b,3,-.9,art(f.key),title(f.key),tint,f.cast);
+     }else{
+      const caught=f.target>=0||f.targetHandle>0;
+      const tPin=f.target>=0?points.find(q=>q.i===f.target):null;
+      const deadHero=f.target>=0&&!tPin&&!f.targetPoint;
+      const ink=deadHero?'#b9c8d8':f.ally?'#74ffb8':f.catchUnit==='dota_item_rune'?'#ffd866':caught?tint:'#b9c8d8';
+      let tip=b;
+      if(f.target>=0){
+       if(tPin)tip=[tPin.u,tPin.v];
+       else if(f.targetPoint)tip=px(f.targetPoint);
+      }else if(f.targetHandle>0){
+       const creep=units.find(u=>u.handle===f.targetHandle);
+       if(creep)tip=px([creep.x,creep.y]);
+      }
+      if(Math.hypot(origin[0]-tip[0],origin[1]-tip[1])>3)path([origin,tip],ink+'55',1.1,[3,3]);
+      drawChain(anchor,tip,ink);
+      const ang=Math.hypot(tip[0]-anchor[0],tip[1]-anchor[1])>1?Math.atan2(tip[1]-anchor[1],tip[0]-anchor[0])
+       :Math.atan2(origin[1]-anchor[1],origin[0]-anchor[0]);
+      drawHookHead(tip,ang,ink);
+      if(caught&&!deadHero){
+       const lr=f.target>=0?size/2+3:7;
+       circle(...tip,lr,null,ink,1.8);
+       guides.push({a:anchor,b:tip,r:lr});
+      }
+      if(zoom>=1.8&&inView(tip,8)){
+       label(f.key,tip,3,-.9,art(f.key),deadHero?'肉钩收回':caught?hookUnitLabel(f.catchUnit,f.ally,f.target):'空钩收回',ink,f.cast);
+      }
+     }
+     continue;
+    }
     if(f.cone){
      const near=f.cone[2]*unit,far=f.cone[3]*unit;
      if(near!==far)band(px(f.cone.slice(0,2)),b,near,far,tint);
@@ -839,6 +1021,11 @@ const BattleView=(()=>{
     }
     if(c.key===spring&&monkey(c.actor)){
      if(pin)channelBar(pin,c);
+     continue;
+    }
+    if(c.bar){
+     if(pin)drawChannelBar(c,pin);
+     if(!c.interrupted)drawChannelTarget(c,pin);
      continue;
     }
     if(c.interrupted){
