@@ -62,6 +62,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  for(const t of [...times].sort((a,b)=>a-b)){
   const all=at(t/1000);
   for(const item of [...all.casts,...all.toggles,...all.channels,...all.areas,...all.moves,...all.connections]){
+   if(item.cast===null&&all.toggles.includes(item)){
+    assert.ok(b.links.some(l=>l[0]===0&&l[1]===item.actor&&b.names[l[8]]===item.key),d.id+' opening source');
+    continue;
+   }
    const c=b.casts[item.cast];
    assert.ok(c&&c[0]<=t,d.id+' early observer cue at '+t);
    if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
@@ -117,6 +121,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      d.id+' absent global connection at '+t);
    }
    for(const item of [...s.casts,...s.toggles,...s.channels,...s.areas,...s.moves,...s.connections]){
+    if(item.cast===null&&s.toggles.includes(item)){
+     assert.equal(d.teams[item.actor],team,d.id+' enemy opening switch');
+     continue;
+    }
     const c=b.casts[item.cast];
     assert.ok(c&&c[0]<=t,d.id+' early cue at '+t);
     assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
@@ -127,7 +135,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }
     cues++;
    }
-   for(const c of s.toggles)assert.ok(index.alive(c.actor,t)&&all.toggles.some(q=>q.cast===c.cast),d.id+' hidden switch at '+t);
+   for(const c of s.toggles)assert.ok(index.alive(c.actor,t)&&
+    all.toggles.some(q=>q.cast===c.cast&&q.actor===c.actor&&q.key===c.key),d.id+' hidden switch at '+t);
    for(const c of [...all.casts,...all.toggles])if(!known(c.actor,t,team))hidden++;
   }
  }

@@ -77,7 +77,7 @@ const connections=new Set(['spirit_breaker_charge_of_darkness','wisp_tether','hu
 const orbs=['invoker_quas','invoker_wex','invoker_exort'];
 const switches=new Set(['pudge_rot','morphling_morph_str','morphling_morph_agi','leshrac_pulse_nova',
  'largo_amphibian_rhapsody','winter_wyvern_arctic_burn','muerta_gunslinger','doom_bringer_scorched_earth',
- 'item_armlet','item_berserkers_sabatons']);
+ 'item_armlet','item_berserkers_sabatons','witch_doctor_voodoo_restoration','medusa_split_shot','troll_warlord_switch_stance']);
 // Independent of the player's modifier queue: the third following orb
 // cast displaces this one. A repeated Invoke still consumes a log entry.
 function checkElements(d,run,scene){
@@ -258,7 +258,7 @@ function auditMap(d,model,group,out,tested){
    if(mode!==8&&mode!==16)return '普通施放形态另查';
    if(scene(c[0]).casts.find(x=>x.cast===i)?.toggle!==mode)return '开关方向';
    if(mode===16){
-    if(scene(c[0]).toggles.some(x=>b.casts[x.cast][6]===c[6]))return '关闭后持续图标残留';
+    if(scene(c[0]).toggles.some(x=>b.casts[x.cast]?.[6]===c[6]))return '关闭后持续图标残留';
     return;
    }
    const s=starts.get(i);

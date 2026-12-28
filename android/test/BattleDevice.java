@@ -153,7 +153,7 @@ public class BattleDevice extends Instrumentation {
         if(!legacy)checkMapUnits();
         checkPlayback(window);
         if(!legacy){checkConnections();checkBlocks();checkAim();}
-        if(!legacy&&id.equals("9165034472")){checkInvoker();checkAuras();}
+        if(!legacy&&id.equals("9165034472")){checkInvoker();checkAuras();checkStances();}
         runOnMainSync(activity::finish);
     }
     private void checkInvoker()throws Exception{
@@ -224,6 +224,29 @@ public class BattleDevice extends Instrumentation {
             while((n=in.read(bytes))!=-1)fixture.write(bytes,0,n);
         }
         return org.json.JSONObject.quote(fixture.toString("UTF-8"));
+    }
+    private void checkStances()throws Exception{
+        String result=js("""
+            (raw=>{
+              const samples=JSON.parse(raw);
+              if(samples.length!==3)return 'FAIL stance fixtures';
+              for(const [i,d] of samples.entries()){
+                const [key]=d.battle.names,rows=d.heroNames.map(()=>[]);
+                packSourceToggles(d,rows);
+                const m=BattleIndex.create(d,rows,[],[]),actor=d.battle.casts[0][2];
+                const team=d.teams[actor]===2?'rad':'dire';
+                BattleIndex.select(m.p,'skill','all');
+                const on=(t,side='all')=>m.at(t,side).toggles.some(x=>x.key===key&&x.actor===actor);
+                const [start,end]=[[0,39.6],[552.56,556.367],[881.227,885.733]][i];
+                if(!on(start)||!on(end-.001,team)||on(end)||!on(start))return 'FAIL interval '+key;
+                if(on(start,team==='rad'?'dire':'rad'))return 'FAIL private source '+key;
+                if(!i&&m.at(0,'all').casts.length)return 'FAIL opening cast';
+              }
+              return 'PASS Stances';
+            })(
+            """+fixture("stances.json")+")");
+        report(result);
+        if(!result.startsWith("\"PASS Stances"))throw new IOException(result);
     }
     private void checkConnections()throws Exception{
         String result=js("""

@@ -662,7 +662,14 @@ public final class BattleExport {
             int[] stacks=curiosity.computeIfAbsent(entry.getParent(),h->new int[2]);
             stacks[k.endsWith("_tracker")?1:0]=entry.getStackCount();
         }
-        if (!game.active) return;
+        // The first post-horn action can be a switch OFF. Keep the live
+        // pregame entry by recyclable table index until heroes are selected.
+        if (!game.active) {
+            if (game.startTick>=0) return;
+            modifiers.remove(id);
+            if (entry==null || k==null || entry.getParent()!=entry.getCaster() ||
+                    entry.getAura() || rules.toggleSource(k)==null) return;
+        }
         Modifier old=modifiers.get(id);
         if (old!=null && entry!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent()) return;
         if (entry!=null && "modifier_broodmother_sticky_snare".equals(k) && rules.enabled(BattleRules.SNARE)
@@ -685,7 +692,7 @@ public final class BattleExport {
         Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
             entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
         modifiers.put(id,mod);
-        pendingMods.add(mod);
+        if (game.active) pendingMods.add(mod);
     }
     void reset() {
         innates.reset();
@@ -845,7 +852,11 @@ public final class BattleExport {
             }
             // The modifier's parent must be a selected hero. Do not count
             // illusions, wards, bears or the caster merely standing inside.
-            if (BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
+            String toggle=m.caster==m.parent && !m.isAura?rules.toggleSource(m.name):null;
+            boolean switched=toggle!=null && toggle.equals(spell(entity(m.ability))) &&
+                (tick==game.startTick || c!=null && c.tick==tick && c.source==m.parent &&
+                    (c.flags&24)==8 && toggle.equals(c.key));
+            if (switched || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
                     m.name.equals("modifier_stunned") || m.name.equals("modifier_teleporting") ||
                     m.name.contains("silence") || m.name.endsWith("_root") || m.name.endsWith("_hex") ||
                     m.name.endsWith("_black_king_bar_immune") || m.name.endsWith("_active") ||
@@ -2144,6 +2155,7 @@ public final class BattleExport {
         now=millis(game.estimatedClock);
         slots.clear();
         for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
+        if (t==game.startTick) pendingMods.addAll(modifiers.values());
         innates.tick(game,entities,slots,deleted,now);
         while (!orders.isEmpty() && t-orders.peekFirst().tick>200) orders.removeFirst();
         while (!recent.isEmpty() && now-recent.peekFirst().time>10000) {

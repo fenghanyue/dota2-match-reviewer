@@ -347,7 +347,7 @@ const BattleIndex=(()=>{
     if(s.switchCast!=null){
      switchEnds.set(s.switchCast,end);
      index.add('toggle',s,from+castDuration(s.skill),end,s.switchCast);
-    }
+    }else if(s.openingSwitch)index.add('toggle',s,0,end,null);
     if(s.purged&&finite(s.removed))index.add('purge',s,millis(s.removed),millis(s.removed)+450);
    }
   }
@@ -486,7 +486,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='toggle'){
      const key=r.skill,actor=r.target,item=key.startsWith('item_');
-     if(!allowedKey(key)||!showCast(b.casts[extra],side,t)||!stateAllowed(r,side,t))continue;
+     if(!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
      const point=hero(actor,t,side);
      if(!point)continue;
      if(item)items.add(actor+':'+key);

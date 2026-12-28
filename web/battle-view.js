@@ -16,6 +16,7 @@ const BattleView=(()=>{
  const switchNames={item_armlet:'臂章',item_berserkers_sabatons:'护足',
   morphling_morph_str:'转力量',morphling_morph_agi:'转敏捷'};
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
+ const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen';
  const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
@@ -421,7 +422,7 @@ const BattleView=(()=>{
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
-    const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8?' · 开':c.toggle===16?' · 关':c.trigger?' · 触发':'';
+    const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
     const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
     label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
@@ -429,7 +430,7 @@ const BattleView=(()=>{
    for(const c of scene.toggles){
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     const a=pin?[pin.u,pin.v]:px(c.point);
-    label(k,a,c.item?3:7,c.item?1.95:-1.1,art(k),zoom>=2?switchName(k)+' · 开':'开','#93ffcb');
+    label(k,a,c.item?3:7,c.item?1.95:-1.1,art(k),(zoom>=2?switchName(k)+' · ':'')+switchText(k,true),'#93ffcb');
    }
    for(const action of scene.actions){
     const pin=points.find(q=>q.i===action.actor),k=action.key;

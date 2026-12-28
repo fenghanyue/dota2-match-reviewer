@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const [normal,disabled,out,only='*']=process.argv.slice(2);
 if(!out)throw Error('node scripts/compare-battle-rules.cjs normal-dir disabled-dir report.tsv [disabled-name]');
 const read=(dir,file)=>JSON.parse(fs.readFileSync(path.join(dir,file)));
-const columns=['施放','区域','尺寸','波次','弹道段','位移','引导','命中','假腿属性','矢量','跟随','躲避','预警','瞬发','曲线','分身状态','已关联弹道段','直线宽度','独立触发','持续连线','其中带移动消息'];
+const columns=['施放','区域','尺寸','波次','弹道段','位移','引导','命中','假腿属性','矢量','跟随','躲避','预警','瞬发','曲线','分身状态','已关联弹道段','直线宽度','独立触发','持续连线','其中带移动消息','本人开关状态'];
 function summarize(d){
  const b=d.battle,lookup=new Map();
  const name=i=>b.names[b.casts[i]?.[1]];
@@ -36,6 +36,8 @@ function summarize(d){
  for(const r of b.moves)add(name(r[2]),5);
  for(const r of b.channels)add(name(r[2]),6);
  for(const r of b.hits)add(b.names[r[1]],7);
+ for(const r of b.links)if(r[6]===r[7]&&['modifier_troll_warlord_melee','modifier_medusa_split_shot',
+  'modifier_voodoo_restoration_aura'].includes(b.names[r[2]]))add(b.names[r[8]],21);
  return lookup;
 }
 // Turning off Ancestral Spirit also removes its ownership check. An
