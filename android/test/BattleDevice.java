@@ -234,13 +234,21 @@ public class BattleDevice extends Instrumentation {
                 const [key]=d.battle.names,rows=d.heroNames.map(()=>[]);
                 packSourceToggles(d,rows);
                 const m=BattleIndex.create(d,rows,[],[]),actor=d.battle.casts[0][2];
-                const team=d.teams[actor]===2?'rad':'dire';
+                const team=d.teams[actor]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
                 BattleIndex.select(m.p,'skill','all');
                 const on=(t,side='all')=>m.at(t,side).toggles.some(x=>x.key===key&&x.actor===actor);
-                const [start,end]=[[0,39.6],[552.56,556.367],[881.227,885.733]][i];
-                if(!on(start)||!on(end-.001,team)||on(end)||!on(start))return 'FAIL interval '+key;
-                if(on(start,team==='rad'?'dire':'rad'))return 'FAIL private source '+key;
-                if(!i&&m.at(0,'all').casts.length)return 'FAIL opening cast';
+                const cue=(t,flag,side='all')=>m.at(t,side).casts.some(x=>x.key===key&&x.actor===actor&&x.toggle===flag);
+                const [open,start,end]=[[0,0,39.6],[551.8,552.56,556.367],[880.467,881.227,885.733]][i];
+                const state=rows[actor].find(s=>s.skill===key&&s.switchSerial!=null);
+                if(!state||state.from!==open||state.end!==end)return 'FAIL state '+key;
+                if(i===0){
+                  if(!on(start)||!on(end-.001,team)||on(end)||on(start,enemy))return 'FAIL interval '+key;
+                  if(m.at(0,'all').casts.length)return 'FAIL opening cast';
+                }else{
+                  if(on(start)||on(end-.001,team)||on(end)||on(start,enemy))return 'FAIL hidden toggle '+key;
+                  if(!cue(open,8,team)||!cue(end,16,team))return 'FAIL switch cue '+key;
+                  if(cue(open,8,enemy)||cue(end,16,enemy))return 'FAIL private cue '+key;
+                }
               }
               return 'PASS Stances';
             })(
