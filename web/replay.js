@@ -279,6 +279,35 @@ function pairAuras(b,active){
   }
  }
 }
+const timeLockFreeze='modifier_faceless_void_timelock_freeze';
+// The log can remove an older bash after a newer independent bash began
+// (for example when a Scepter jump follows an attack). Match each log add
+// to its own observed modifier serial; a link doesn't grant visibility.
+function pairTimeLocks(b,groups){
+ if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.links))return;
+ const links=new Map(),keyFor=(t,a)=>t+':'+a;
+ for(const l of b.links){
+  if(b.names[l[2]]!==timeLockFreeze||b.names[l[8]]!=='faceless_void_time_lock'||
+     !entityHandle(l[6])||!entityHandle(l[7])||!entityHandle(l[11])||l[3]<0||
+     !Number.isInteger(l[5])||l[5]<0||!(l[9]>=l[0]))continue;
+  const k=keyFor(l[1],key(data.heroNames[l[3]]));
+  if(!links.has(k))links.set(k,[]);
+  links.get(k).push(l);
+ }
+ for(const [k,states] of groups){
+  const source=links.get(k);
+  if(!source)continue;
+  const stamps=states.map(s=>Math.round(s.from*1000));
+  for(const [i,s] of states.entries()){
+   const nearby=source.filter(l=>Math.abs(l[0]-stamps[i])<=70);
+   const exact=nearby.filter(l=>l[0]===stamps[i]);
+   const l=exact.length===1?exact[0]:nearby.length===1?nearby[0]:null;
+   if(!l||stamps.some((t,j)=>i!==j&&Math.abs(t-l[0])<=Math.abs(stamps[i]-l[0])))continue;
+   s.from=Math.max(s.from,l[0]/1000);
+   s.end=s.removed=Math.max(s.from,l[9]/1000);
+  }
+ }
+}
 // These abilities apply immediately. Bind the actual modifier to a unique
 // cast in the same packet and on the same clock, never to a nearby click.
 const itemControls=new Map([
@@ -360,7 +389,7 @@ function packState(){
  invocations=tracker?.state;
  let active=new Map();
  const replicas=replicaEvents(data.battle),toggles=toggleStarts(data.battle),controlFor=controlCasts(data.battle);
- const earlyEnds=new Map(),ambiguousAuras=[],pendingControls=new Map();
+ const earlyEnds=new Map(),ambiguousAuras=[],pendingControls=new Map(),timeLocks=new Map();
  const jinguFirstCount=new Map();
  for(const e of events){
   if(replicas.has(e))continue;
@@ -374,7 +403,21 @@ function packState(){
   }
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
+  const bash=e[5]===timeLockFreeze,bashKey=j+':'+key(e[3]);
   if(e[2]==='modifier_remove'){
+   if(bash){
+    // Keep each old instance until its own removal. For old exports with
+    // no serial, prefer the unmatched instance whose expiry is closest.
+    const candidates=(timeLocks.get(bashKey)||[]).filter(s=>s.removed==null);
+    const closeness=s=>Math.abs((s.expectedEnd??e[1])-e[1]);
+    candidates.sort((a,b)=>closeness(a)-closeness(b));
+    if(candidates.length){
+     const s=candidates[0];
+     s.removed=e[1];
+     s.end=e[1];
+    }
+    continue;
+   }
    // A hero and a double can hex the same victim before the first
    // hex expires. A removal names the hero, not the caster handle.
    // During overlap only an unambiguous expiry identifies the instance.
@@ -433,7 +476,7 @@ function packState(){
    if(e[5]==='modifier_tidehunter_leviathans_catch_counter'||
       e[5]==='modifier_lion_finger_of_death_kill_counter'&&key(e[3])==='lion'&&key(e[4])==='lion')continue;
    const control=controlFor(e,j);
-   if(!control&&prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
+   if(!bash&&!control&&prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
    if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
     const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
     if(normal){normal.end=e[1];active.delete(id)}
@@ -496,7 +539,11 @@ function packState(){
     if(first[0]===e[0]&&first[1]===e[1])b.stacks.push([first[1],first[6],first[10],null]);
     jinguFirstCount.delete(k);
    }
-   active.set(k,b);statuses[j].push(b);
+   if(bash){
+    if(!timeLocks.has(bashKey))timeLocks.set(bashKey,[]);
+    timeLocks.get(bashKey).push(b);
+   }else active.set(k,b);
+   statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
    const standalone=stackOnly.get(e[5]);
    if(prior){
@@ -530,6 +577,7 @@ function packState(){
   if(!live)s.end=s.from;
  }
  pairAuras(data.battle,active);
+ pairTimeLocks(data.battle,timeLocks);
  if(data.battle?.version===1&&/^dota_v705[3-7]$/.test(data.mapBuild)&&valid(data.duration)&&
     Array.isArray(data.battle.casts)&&Array.isArray(data.battle.names))packSourceToggles(data,statuses);
  // Unknown lifetime plus absent removal is unsafe for a current-status indicator.

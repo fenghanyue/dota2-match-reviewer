@@ -756,6 +756,11 @@ public final class BattleExport {
         }
         if (old!=null) {
             endedMods.add(old.serial);
+            Motion motion=forced.get(old.serial);
+            if (motion!=null && BattleRules.WALK_REVERSE.equals(motion.cast.key)) {
+                Point point=position(entity(old.parent));
+                if (point!=null) reverseEnds.put(old.serial,point);
+            }
             modifiers.remove(id);
         }
         if (entry==null || k==null || !good(entry.getParent())) return;
@@ -769,7 +774,7 @@ public final class BattleExport {
         innates.reset();
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
-        connecting.clear();draining.clear();movementMarkers.clear();
+        connecting.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         for (MonkeyMark[] marks:monkeyMarks) Arrays.fill(marks,null);
@@ -924,9 +929,24 @@ public final class BattleExport {
                 boolean push=BattleRules.PUSH.contains(c.key) && !c.key.equals("item_tpscroll")
                     && now-c.time<300 && (c.target==m.parent || c.source==m.parent)
                     && BattleRules.motion(m.name);
-                if ((hop||push) && previous[j]!=null)
-                    forced.put(m.serial,new Motion(c,j,hop?Math.max(now,c.time):c.time,
-                        previous[j],mask(game.heroes[j])));
+                boolean reverse=BattleRules.WALK_REVERSE.equals(c.key) &&
+                    "faceless_void".equals(game.heroNames[j]) &&
+                    c.tick==tick && c.source==m.parent && c.ability==m.ability &&
+                    m.name.equals("modifier_faceless_void_time_walk");
+                if ((hop||push||reverse) && previous[j]!=null) {
+                    Point origin=previous[j], requested=null;
+                    if (reverse) {
+                        // CP0 corroborates the last observed location before
+                        // this return; CP1 is a goal, never an observed end.
+                        for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source &&
+                                p.name.equals("faceless_void_time_walk_preimage") && origin.near(p.origin)) {
+                            if (requested!=null && !requested.near(p.end)) {requested=null;break;}
+                            requested=p.end;
+                        }
+                    }
+                    forced.put(m.serial,new Motion(c,j,hop||reverse?Math.max(now,c.time):c.time,
+                        origin,mask(game.heroes[j]),requested));
+                }
             }
             // The modifier's parent must be a selected hero. Do not count
             // illusions, wards, bears or the caster merely standing inside.
@@ -935,6 +955,8 @@ public final class BattleExport {
                 (tick==game.startTick || c!=null && c.tick==tick && c.source==m.parent &&
                     (c.flags&24)==8 && toggle.equals(c.key));
             if (switched || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
+                    (m.name.equals("modifier_faceless_void_timelock_freeze") &&
+                        "faceless_void_time_lock".equals(spell(entity(m.ability)))) ||
                     m.name.equals("modifier_stunned") || m.name.equals("modifier_teleporting") ||
                     m.name.contains("silence") || m.name.endsWith("_root") || m.name.endsWith("_hex") ||
                     m.name.endsWith("_black_king_bar_immune") || m.name.endsWith("_active") ||
@@ -2106,7 +2128,8 @@ public final class BattleExport {
         dodges.clear();launches.clear();starts.clear();stops.clear();
     }
 
-    private record Motion(Cast cast,int target,int start,Point from,int visibility) {}
+    private record Motion(Cast cast,int target,int start,Point from,int visibility,Point requested) {}
+    private final Map<Integer,Point> reverseEnds=new HashMap<>();
     private final Map<Integer,Motion> forced=new LinkedHashMap<>();
     private void endMotions() throws IOException {
         for (var it=forced.entrySet().iterator();it.hasNext();) {
@@ -2114,12 +2137,23 @@ public final class BattleExport {
             Motion m=entry.getValue();
             if (!endedMods.contains(entry.getKey()) && now-m.start<4000) continue;
             it.remove();
-            Point p=position(game.heroes[m.target]);
+            Entity hero=game.heroes[m.target];
+            Point p=position(hero);
+            if (BattleRules.WALK_REVERSE.equals(m.cast.key)) {
+                if (handle(hero)!=m.cast.source || integer(n(hero,"m_iHealth"),0)<=0) continue;
+                Point terminal=reverseEnds.get(entry.getKey());
+                // The removal packet can contain a normal movement step.
+                // Prefer the actual return destination before that step
+                // when either snapshot independently matches its particle.
+                if (previous[m.target]!=null && previous[m.target].near(m.requested)) p=previous[m.target];
+                else if (terminal!=null && (p==null || !p.near(m.requested))) p=terminal;
+            }
             if (p==null || m.from.distance(p)<1 || !endedMods.contains(entry.getKey())) continue;
             if (BattleRules.COOKIE.equals(m.cast.key) && now<=m.start) continue;
             add(moves,m.start,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
-                m.visibility & mask(game.heroes[m.target]));
+                m.visibility & mask(hero));
         }
+        reverseEnds.clear();
     }
     private record Warning(Point point,int radius,int observed) {}
     private final Map<Integer,Warning> hammerWarnings=new HashMap<>();

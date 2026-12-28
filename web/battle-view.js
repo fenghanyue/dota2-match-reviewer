@@ -32,11 +32,13 @@ const BattleView=(()=>{
   k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
+ const reverse='faceless_void_time_walk_reverse';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
   const m=marks[0],label=Replay.effect[m.key]?.[0]||BattleIndex.generic(m.rank);
-  return '<span class="mapState state'+m.rank+'" aria-label="'+esc(label)+'">'+symbols[m.rank]+
+  return '<span class="mapState state'+m.rank+(m.icon?' mapStateIcon':'')+'" aria-label="'+esc(label)+'">'+
+   (m.icon?art(m.icon):symbols[m.rank])+
    (marks.length>1?'<sup>+'+(marks.length-1)+'</sup>':'')+'</span>';
  }
  function mount(model,data,review,render,clock){
@@ -506,7 +508,17 @@ const BattleView=(()=>{
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest);
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
-    circle(...a,4,null,'#ffda8a',1.2);arrow(a,b,'#ffd282ad',1.3,true);circle(...b,4,'#ffda8a55','#ffda8a');
+    const retreat=m.key===reverse, stroke=retreat?'#dfbdfb':'#ffda8a';
+    circle(...a,4,null,stroke,1.2);
+    if(retreat){
+     const length=Math.hypot(a[0]-b[0],a[1]-b[1]);
+     const occupied=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.6);
+     const trim=occupied?Math.min(size/2+4,length*.45):0;
+     const tip=[b[0]+(a[0]-b[0])*trim/length,b[1]+(a[1]-b[1])*trim/length];
+     path([a,tip],'#161928',3.4);
+     arrow(a,tip,'#e0bdfb',1.65,true);
+    }else arrow(a,b,'#ffd282ad',1.3,true);
+    circle(...b,4,stroke+'55',stroke);
    }
    for(const m of scene.swaps??[]){
     const a=px(m.origin),b=px(m.dest);
