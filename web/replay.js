@@ -8,7 +8,7 @@ let pos=Replay.schematicPosition;
 const review=typeof Review==='undefined'?null:Review, icon=(k,fill)=>review?.I(k,fill)??'';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 let zoom=1,panX=0,panY=0,follow=true,localRange=null;
-let battle=null,mapUI=null,manualCamera=false;
+let battle=null,mapUI=null,manualCamera=false,invocations=null;
 let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,opponent=-1,windowAt=null;
 let clips=[],detail=false,nearbyRows=[];
 const isTower=e=>e[2]==='tower'||e[2]==='tower_death';
@@ -63,6 +63,81 @@ function replicaEvents(b){
  }
  return skip;
 }
+// Each orb occupies its own slot, even three of the same kind. Use combat-log
+// order within a packet: Invoke may precede the next orb with the same clock.
+const elements=new Map([['invoker_quas','Q'],['invoker_wex','W'],['invoker_exort','E']]);
+const recipes={
+ QQQ:'cold_snap',QQW:'ghost_walk',EQQ:'ice_wall',QWW:'tornado',EQW:'deafening_blast',
+ EEQ:'forge_spirit',WWW:'emp',EWW:'alacrity',EEW:'chaos_meteor',EEE:'sun_strike'
+};
+function invokerTrack(){
+ const j=slots.get('invoker'),b=data.battle;
+ if(j===undefined||b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||
+    !Array.isArray(b.casts)||!Array.isArray(b.names)||!valid(data.duration)||
+    data.heroNames.filter(h=>key(h)==='invoker').length!==1)return null;
+ const queue=[],history=[],byCast=new Map(),casts=[];
+ for(const [i,c] of b.casts.entries()){
+  if(c?.[2]!==j)continue;
+  const skill=b.names[c[1]];
+  if(elements.has(skill)||skill==='invoker_invoke')casts.push(i);
+ }
+ const initial=frames[0]?.[2]?.[j]?.[9];
+ const opening=frames[0]?.[1]===0&&initial?.[5]?.[0]==='invoker_invoke'&&initial[3]?.[0]&&initial[4]?.[0]?
+  [initial[3][0],initial[4][0]]:null;
+ let cursor=0,pending=null,hand=opening,owner=null;
+ function reset(time){
+  for(const o of queue)o.end=time;
+  queue.length=0;pending=null;
+ }
+ function record(e){
+  const [tick,time,action,actor,target,kind]=e;
+  if(actor!=='invoker')return false;
+  if(action==='ability'&&time>=0&&(elements.has(kind)||kind==='invoker_invoke')){
+   while(cursor<casts.length&&b.casts[casts[cursor]][8]<tick)cursor++;
+   const i=casts[cursor],c=b.casts[i];
+   const paired=c&&c[8]===tick&&c[0]===Math.round(time*1000)&&b.names[c[1]]===kind;
+   if(paired)cursor++;
+   const match=paired&&c[5]>0&&c[5]<16777215&&c[6]>0&&c[6]<16777215&&c[9]>0&&
+    !(c[10]&33)&&!e[11]&&(owner===null||c[5]===owner);
+   if(match)owner=c[5];
+   if(pending!==null||!match&&elements.has(kind))reset(time);
+   pending=match?i:null;
+   if(kind==='invoker_invoke'){
+    const orbs=queue.map(o=>o.orb),result=match&&recipes[orbs.slice().sort().join('')];
+    const spell=result?'invoker_'+result:null;
+    if(spell)byCast.set(i,spell);
+    if(!spell)hand=null;
+    else if(hand&&spell!==hand[0])hand=[spell,hand[0]];
+    history.push([time,spell,orbs.join(''),hand,tick]);
+    pending=null;
+   }
+   return true;
+  }
+  if(target!=='invoker'||(action!=='modifier_add'&&action!=='modifier_remove')||
+     !/^modifier_invoker_(quas|wex|exort)_instance$/.test(kind))return false;
+  const skill=e[9],cast=pending,c=b.casts[cast];
+  // Pregame casts are outside battle.casts. Their logged instances still
+  // seed the opening hand. After the horn require a matching native cast.
+  if(!elements.has(skill)||kind!=='modifier_'+skill+'_instance'||e[11]||e[7]!==-1||
+     (action==='modifier_add'&&time>=0&&(!c||b.names[c[1]]!==skill||c[8]!==tick||c[0]!==Math.round(time*1000)))){
+   reset(time);
+   return true;
+  }
+  if(action==='modifier_remove'){
+   if(queue[0]?.kind===kind){
+    const first=queue.shift();
+    first.end=first.removed=time;
+   }else if(queue.length===3)reset(time);
+   return true;
+  }
+  if(queue.length===3)reset(time);
+  const o={from:time,end:data.duration+.001,target:j,expectedEnd:null,actor,kind,skill,benefit:true,
+   mask:e[10],flags:e[12]|0,stacks:[],orb:elements.get(skill),cast};
+  queue.push(o);statuses[j].push(o);pending=null;
+  return true;
+ }
+ return {record,state:{slot:j,history,byCast,opening}};
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -81,11 +156,14 @@ function packState(){
  }
  towers=packTowers(data.towers,frames,events);
  statuses=Array.from({length:data.heroNames.length},()=>[]);
+ const tracker=invokerTrack();
+ invocations=tracker?.state;
  let active=new Map();
  const replicas=replicaEvents(data.battle);
  const earlyEnds=new Map(),ambiguousAuras=[];
  for(const e of events){
   if(replicas.has(e))continue;
+  if(tracker?.record(e))continue;
   const j=slots.get(key(e[4])); if(j===undefined)continue;
   if(e[2]==='death'&&key(e[4])==='juggernaut'){
    for(const mod of ['modifier_juggernaut_bladeform','modifier_juggernaut_bladeform_linger']){
@@ -279,15 +357,19 @@ function icons(values,group,showCooldown=true){
  return '<button class="slot '+(group==='spell'?'spell':'')+'" data-label="'+esc(desc)+'" aria-label="'+esc(desc)+'">'+img(group,k)+pips+(cd>0?'<em>'+cd.toFixed(1)+'</em>':'')+'</button>'
  }).join('')+'</div>';
 }
-function lastChangeAt(track,time){
- if(!Array.isArray(track)||!valid(time))return null;
+function lastChangeIndex(track,time){
+ if(!Array.isArray(track)||!valid(time))return -1;
  let l=0,r=track.length;
  while(l<r){
   const m=(l+r)>>1;
-  if(!valid(track[m]?.[0]))return null;
+  if(!valid(track[m]?.[0]))return -1;
   if(track[m][0]<=time)l=m+1;else r=m;
  }
- return track[l-1];
+ return l-1;
+}
+function lastChangeAt(track,time){
+ const i=lastChangeIndex(track,time);
+ return i<0?null:track[i];
 }
 // Local glyph: no standalone Valve artwork is present for the tower aura.
 const towerAuraGlyph='<svg class="tower-aura-glyph" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#b6dcb8" d="M5 4h3v3h2V4h4v3h2V4h3v6l-2 2v6h2v2H5v-2h2v-6l-2-2z"/><path fill="#27483c" d="M10 13h4v5h-4z"/><path d="M3 22h18" stroke="#8fc39a" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -318,8 +400,18 @@ function innateButtons(j,visible){
  }
  return buttons.join('');
 }
+const orbLabel={Q:'冰',W:'雷',E:'火'};
+function lastInvoke(j){
+ if(invocations?.slot!==j)return '';
+ const [from,result,orbs]=lastChangeAt(invocations.history,seekTime)||[];
+ if(!result)return '';
+ const title=spell(result),combo=[...orbs].map(k=>orbLabel[k]).join('');
+ const meta={title,combo,from},label=esc('上次祈唤 · '+combo+' · '+title);
+ return '<button class="lastInvoke" data-status="'+esc(JSON.stringify(meta))+'" data-label="'+label+'" aria-label="'+label+'">'+
+  img('spell',result)+'<span><small>上次祈唤</small>'+esc(title)+'</span></button>';
+}
 function statusIcons(j){
- const stablePriority=o=>o.benefit===false?0:o.benefit===true?1:2;
+ const stablePriority=o=>o.benefit===false?0:o.orb?1:o.benefit===true?2:3;
  const k=view==='rad'?1:2;
  const allowed=m=>(m&(k<<2))!==0&&(m&k)!==0;
  const entitled=view==='all'||teamside(teamOf(j))===view;
@@ -334,9 +426,9 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   ))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
- const innates=entitled?innateButtons(j,a):'';
- if(!a.length&&!innates)return '';
- return '<div class="effects" aria-label="当前增益和减益">'+a.map(({o,st})=>{
+ const innates=entitled?innateButtons(j,a):'',invoked=entitled?lastInvoke(j):'';
+ if(!a.length&&!innates&&!invoked)return '';
+ const buttons=a.map(({o,st})=>{
   const count=st&&st[0]<=seekTime&&(entitled||allowed(st[2]))?st[1]:null;
   const reveal=!battle?.enhanced||battle.sourceKnown(o,view,ms);
   const sourceKey=reveal?o.skill:null;
@@ -349,8 +441,15 @@ function statusIcons(j){
   const desc=[actor,skill,title===skill?null:title,unknownControlSource?'技能来源未记录':null,
     count>0?integer(count)+' 层':null,remaining?'剩余 '+remaining+' 秒':null].filter(Boolean).join(' · ');
   const info={title:title||skill||'状态效果',actor,skill,from:o.from,count,remaining};
+  if(o.orb&&reveal){
+   const label=esc(orbLabel[o.orb]+'球 · '+prettyTime(o.from));
+   return '<button class="statusIcon orb" data-status="'+esc(JSON.stringify(info))+'" aria-label="'+label+'" data-label="'+label+'">'+
+    img(type,s)+'<small aria-hidden="true">'+orbLabel[o.orb]+'</small></button>';
+  }
   return '<button data-status="'+esc(JSON.stringify(info))+'" class="statusIcon '+(o.benefit===false?'bad':o.benefit===true?'good':'neutral')+'" aria-label="'+esc(desc)+'" data-label="'+esc(desc)+'">'+(o.kind==='modifier_tower_aura_bonus'?towerAuraGlyph:(Replay.statusArtwork?.(reveal?o.kind:'',sourceKey,o.benefit)??(sourceKey&&asset(type,s)?img(type,s):'<span aria-hidden="true">◇</span>')))+(count>0?'<em>'+integer(count)+'</em>':'')+(remaining?'<span class="statusTimer" aria-hidden="true">'+remaining+'</span>':'')+'</button>';
- }).join('')+innates+'</div>';
+ });
+ if(invoked)buttons.splice(a.filter(({o})=>stablePriority(o)<=1).length,0,invoked);
+ return '<div class="effects" aria-label="当前增益和减益">'+buttons.join('')+innates+'</div>';
 }
 function clockAtTick(tick){
  let l=0,r=frames.length;
@@ -394,6 +493,24 @@ function lamp(signal){
   signal==='unlearned'?['off','未学习大招']:['unknown','大招状态未知'];
  return `<span class="lamp ${style}" aria-label="${label}" title="${label}">${style==='unknown'?'?':''}</span>`;
 }
+// Bridge the interval between a successful Invoke and the next hero
+// snapshot. Keep cooldowns with the same spell, never with its old slot.
+function invokedSkills(j,rows,tick,time,own){
+ if(invocations?.slot!==j||rows?.[5]?.[0]!=='invoker_invoke'||!rows[3]||!rows[4])return rows;
+ const track=invocations.history,i=lastChangeIndex(track,time);
+ // A snapshot can lead or lag the combat clock. Never reconstruct an
+ // enemy's private hand; suppress a packet that arrived ahead of its log.
+ if(!own){
+  if(track[i+1]?.[4]<=tick)return rows.filter((_,n)=>n!==3&&n!==4);
+  return rows;
+ }
+ const hand=i<0?invocations.opening:track[i][3];
+ if(!hand||hand[0]===rows[3][0]&&hand[1]===rows[4][0])return rows;
+ const next=rows.slice();
+ for(const [n,skill] of hand.entries())
+  next[n+3]=rows.slice(3,5).find(r=>r[0]===skill)||[skill,null,null];
+ return next;
+}
 function details(row){
  const h=data.heroNames[who];
  const {shown,missing,own,hist,cooldowns,signal,agh}=observedHero(who,row);
@@ -407,7 +524,8 @@ function details(row){
  if(!shown)return body;
  const equip=(items,offset)=>Array.isArray(items)?items.map((k,i)=>k&&cooldowns.has(i+offset)?[k,null,cooldowns.get(i+offset)]:k):null;
  const items=Array.isArray(shown[8])?shown[8]:null;
- body+='<div class="slotrow skills">'+(missing?'<small>此视角下看不到实时技能和状态</small>':'<small>技能</small>'+(icons(cooldownSlots(shown[9]),'spell',own)||'<small>暂无</small>'))+'</div>';
+ const skills=invokedSkills(who,shown[9],frames[idx][0],seekTime,own);
+ body+='<div class="slotrow skills">'+(missing?'<small>此视角下看不到实时技能和状态</small>':'<small>技能</small>'+(icons(cooldownSlots(skills),'spell',own)||'<small>暂无</small>'))+'</div>';
  body+='<div class="slotrow gear"><small>装备</small>'+icons(equip(items?.slice(0,6),0),'item',own)+'</div>';
  // Even when visible, an enemy's backpack and cooldowns remain private.
  const bag=own&&items&&items.length>6?equip(items.slice(6,9),6):null;
@@ -640,16 +758,17 @@ function showInfo(button){
  const label=button.dataset.label;
  const title=meta?.title||label.split(' · ')[0];
  const art=button.querySelector('.replay-art, svg')?.outerHTML??'';
- const info=meta?.innate?[['当前英雄',name(data.heroNames[who])],['记录于',prettyTime(meta.from)],
+ const info=meta?.combo?[['祈唤时的元素',meta.combo],['祈唤时间',prettyTime(meta.from)]]:
+  meta?.innate?[['当前英雄',name(data.heroNames[who])],['记录于',prettyTime(meta.from)],
    ['本人状态',meta.states+' 项'],...(meta.count>0?[['状态计数',meta.count]]:[])]:meta?[['施加者',meta.actor||'未记录'],['来源',meta.skill||'未记录'],['开始于',prettyTime(meta.from)],
    ...(meta.remaining?[['剩余时间',meta.remaining+' 秒']]:[]),...(meta.count>0?[['层数',meta.count]]:[])]
    :[['当前英雄',name(data.heroNames[who])],['比赛时间',prettyTime(seekTime)]];
  const lead=meta?name(data.heroNames[who])+' · '+prettyTime(seekTime):label.split(' · ').slice(1).join(' · ');
  const missing=button.querySelector('.missing-art')?'<small>图标未收录</small>':'';
- review.show(meta?.innate?'先天技能':meta?'状态详情':button.classList.contains('spell')?'技能详情':'装备详情',
+ review.show(meta?.combo?'上次祈唤':meta?.innate?'先天技能':meta?'状态详情':button.classList.contains('spell')?'技能详情':'装备详情',
   '<div class="sheetplayer">'+(art?'<div class="detailArt">'+art+'</div>':'')+'<div><h2>'+esc(title)+'</h2><small>'+esc(lead)+'</small>'+missing+'</div></div>'+
   '<div class="grid2">'+info.map(([k,v])=>review.kv(k,esc(v))).join('')+'</div>'+
-  (meta&&valid(meta.from)&&meta.from>=frames[0][1]?review.btn(meta.innate?'定位到这次记录':'定位到效果开始','goto:'+meta.from,'history','primary wide'):''));
+  (meta&&valid(meta.from)&&meta.from>=frames[0][1]?review.btn(meta.combo?'定位到这次祈唤':meta.innate?'定位到这次记录':'定位到效果开始','goto:'+meta.from,'history','primary wide'):''));
 }
 
 // The selected event is independent of the playhead. A nearby kill must
@@ -1026,7 +1145,7 @@ function loadMap(){
   const state=review?.start(data);
   if(state){restoreContext(state);clips=review.clips(data)}
   if(typeof BattleIndex!=='undefined'){
-   battle=BattleIndex.create(data,statuses,highlights,towers);
+   battle=BattleIndex.create(data,statuses,highlights,towers,invocations?.byCast);
    if(typeof BattleView!=='undefined')mapUI=BattleView.mount(battle,data,review,renderMap,()=>[seekTime,view]);
   }
   const t=state?.t??Number(new URLSearchParams(location.search).get('t'));

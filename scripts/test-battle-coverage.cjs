@@ -405,6 +405,19 @@ for(const hero of ['17','30','113'])
 assert.equal(all.size,manifest.size+more.size);
 assert.equal(new Set([...all.values()].map(r=>r.sha256)).size,all.size);
 const unitRows=by(supplement('units'),'比赛'),games=by(supplement('matches'),'比赛');
+const invoker=read(path.join(dir,'../invoker.tsv')),baseInvoker=invoker.filter(r=>manifest.has(r.比赛));
+assert.equal(by(invoker,'比赛').size,17);
+assert.equal(baseInvoker.length,14);
+for(const r of invoker){
+ assert.equal(r.构建,unitRows.get(r.比赛).构建);
+ assert.equal(+r.首格改变 + +r.首格重复,+r.祈唤);
+ assert.match(r.开局,/^(?:[QWE]{3}|—)$/);
+ assert.ok(+r.按帧末会误判<=+r.同帧切球与祈唤);
+}
+for(const [k,col] of [['quas','冰'],['wex','雷'],['exort','火'],['invoke','祈唤']])
+ assert.equal(sum(baseInvoker,col),+measurements.get('invoker_'+k).阵容日志);
+assert.deepEqual(['冰','雷','火','祈唤','同帧切球与祈唤','按帧末会误判','旧球延迟移除','同刻替换','快照滞后','快照提前'].map(k=>sum(invoker,k)),
+ [12331,12083,18947,5920,865,52,2,1,4799,274]);
 const shots=by(supplement('projectiles'),'比赛');
 const equipment=by(supplement('items'),'比赛'),objects=supplement('objects'),open=supplement('gaps');
 for(const rows of [unitRows,games,equipment,shots])assert.deepEqual(new Set(rows.keys()),new Set(all.keys()));

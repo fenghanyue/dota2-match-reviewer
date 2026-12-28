@@ -418,7 +418,8 @@ const BattleView=(()=>{
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8?' · 开':c.toggle===16?' · 关':c.trigger?' · 触发':'';
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?(c.bearer?c.bearer+' · ':'')+title(k)+suffix:'',
+    const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+title(k)+suffix;
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const action of scene.actions){

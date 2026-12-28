@@ -74,7 +74,36 @@ const many=new Set(['item_demonicon','invoker_forge_spirit','lycan_summon_wolves
  'rattletrap_power_cogs','furion_force_of_nature','beastmaster_summon_raptor','enigma_demonic_conversion',
  'visage_summon_familiars','venomancer_plague_ward']);
 const connections=new Set(['spirit_breaker_charge_of_darkness','wisp_tether','huskar_life_break']);
+const orbs=['invoker_quas','invoker_wex','invoker_exort'];
+// Independent of the player's modifier queue: the third following orb
+// cast displaces this one. A repeated Invoke still consumes a log entry.
+function checkElements(d,run,scene){
+ const {casts,names}=d.battle,j=d.heroNames.indexOf('invoker');
+ const states=run('statuses')[j]?.filter(s=>s.orb)||[];
+ const status=new Map(states.filter(s=>s.cast!=null).map(s=>[s.cast,s]));
+ const sequence=states.filter(s=>s.from<0&&s.end>0).map(s=>s.skill);
+ const spells=['cold_snap','ghost_walk','ice_wall','tornado','deafening_blast','forge_spirit','emp','alacrity','chaos_meteor','sun_strike'];
+ const combinations=['000','001','002','011','012','022','111','112','122','222'];
+ const times=casts.filter(c=>c[2]===j&&orbs.includes(names[c[1]])).map(c=>c[0]);
+ let n=0;
+ return (i,c,k)=>{
+  if(c[2]!==j||j<0||(c[10]&33))return '非主英雄';
+  if(k==='invoker_invoke'){
+   const combo=sequence.slice(-3).map(s=>orbs.indexOf(s)).sort().join('');
+   const result=spells[combinations.indexOf(combo)];
+   if(!result||scene(c[0]).casts.find(v=>v.cast===i)?.invoked!=='invoker_'+result)return '祈唤结果';
+   return;
+  }
+  sequence.push(k);
+  const s=status.get(i),until=times[n+3];
+  n++;
+  if(!s||s.skill!==k||s.from!==c[0]/1000||s.kind!=='modifier_'+k+'_instance')return '元素施加';
+  if(until==null?s.removed!=null||s.end<=d.duration:s.end!==until/1000||s.removed!==s.end)return '元素替换时刻';
+ };
+}
 const signatures={
+ ...Object.fromEntries(orbs.map(k=>[k,'每个元素的生效与替换，含终场保留'])),
+ invoker_invoke:'按施放先后核对三个元素和祈唤结果',
  ...Object.fromEntries([...connections].map(k=>[k,'自身状态、每段目标和连线起止'])),
  ...Object.fromEntries(Object.keys(spawned).map(k=>[k,k==='item_ward_dispenser'?'切换或放置，守卫类型与显示时段':'生成单位名、句柄、位置与独立区间'])),
  ...Object.fromEntries([...blink].map(k=>[k,'实际移动起点与终点'])),
@@ -213,10 +242,12 @@ function auditMap(d,model,group,out,tested){
   if(!segments.has(r[2]))segments.set(r[2],[]);
   segments.get(r[2]).push(r);
  }
+ const checkOrbs=d.heroNames.includes('invoker')?checkElements(d,run,scene):null;
  function check(i,c,k){
   const {areas,channels,moves,flights,errors}=cells[i],z=areas[0];
   if(errors.length)return errors[0];
   if(!c[5]||!c[6])return '缺少行为实体';
+  if(orbs.includes(k)||k==='invoker_invoke')return checkOrbs?checkOrbs(i,c,k):'非主英雄';
   if(connections.has(k)){
    const parts=segments.get(i);
    if(!parts)return '缺少持续连线';

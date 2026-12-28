@@ -255,7 +255,7 @@ const BattleIndex=(()=>{
    }
   }
  }
- function create(data,statuses,publicEvents,towers){
+ function create(data,statuses,publicEvents,towers,invoked){
   const raw=data.battle, enhanced=raw?.version===1;
   if(raw!=null&&!enhanced)throw Error('战斗数据版本暂不支持，请更新播放器');
   if(enhanced)validate(raw,data.heroNames.length);
@@ -590,6 +590,8 @@ const BattleIndex=(()=>{
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
      out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,bearer:item&&actor<0?bearer(c):'',
       toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
+     if(k==='invoker_invoke'&&invoked?.has(extra)&&(side==='all'||same(actor,side)))
+      out.casts.at(-1).invoked=invoked.get(extra);
      if(treads){
       // Keep every log event for review. Draw one label per actual item,
       // selecting only among switches visible at the requested instant.
