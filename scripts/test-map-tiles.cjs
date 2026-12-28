@@ -32,7 +32,7 @@ async function testMapTiles(){
  };
  // Independent intersection test across the grid, including both padded
  // edges, exactly aligned boundaries and the partial bottom row.
- for(const z of [1.5,1.75,2,2.6,3.4,4,5,6,7.5,7.66,8,9,10]){
+ for(const z of [1.5,1.75,2,2.6,3.4,4,5,6,7.5,7.66,7.99,8]){
   for(let a=0;a<=12;a++)for(let b=0;b<=12;b++){
    const x=(1-z)*a/12,y=(1-z)*b/12;
    const {cells,size}=tiles.plan(1440,1355,z,x,y);
@@ -47,15 +47,15 @@ async function testMapTiles(){
  const renderer=tiles.mount(canvas,'assets/map742/');
  const move=(z,x,y)=>renderer.update(360,339,z,x,y);
  move(1,0,0);reset();assert.equal(reads.length,0);
- move(10,-4.5,-4.5);await flush();
+ move(8,-3.5,-3.5);await flush();
  assert.equal(canvas.width,1080);assert.equal(canvas.height,1017);
  assert.equal(peak,2);assert.equal(live.size,4);assert.equal(draws.length,4);
  assert.equal([...live].reduce((n,b)=>n+b.width*b.height*4,0),16*1024**2);
  const firstX=draws[0][1];
- move(10,-4.49,-4.5);
+ move(8,-3.49,-3.5);
  assert.notEqual(firstX,draws[0][1],'cached terrain moves in the current frame');
  await flush();assert.equal(reads.length,4,'same tiles decoded twice');
- move(10,-9,-9);await flush();
+ move(8,-7,-7);await flush();
  assert.equal(live.size,2);assert(draws.every(([k])=>k.endsWith('-7')));
  const [,l,t,w,h]=draws.find(([k])=>k==='7-7');
  assert.equal(l+w,canvas.width);assert.equal(t+h,canvas.height);
@@ -64,17 +64,17 @@ async function testMapTiles(){
  move(2.6,-.8,-.8);await flush();
  assert([...live].every(b=>b.width===384));assert.equal(live.size,16);
  env.document.hidden=true;move(2.6,-.8,-.8);reset();env.document.hidden=false;
- failed.add('0-0');move(10,0,0);await flush();
+ failed.add('0-0');move(8,0,0);await flush();
  assert.equal(draws.length,0);assert.equal(live.size,0);
  const count=reads.length;
- move(10,-.01,0);await flush();assert.equal(reads.length,count,'error retried every frame');
+ move(8,0,-.01);await flush();assert.equal(reads.length,count,'error retried every frame');
  failed.clear();
  let release;
  hold=new Promise(r=>{release=r});
- move(10,-4.5,-4.5);await flush();assert.equal(active,2);
- move(10,-9,-9);move(1,0,0);release();await flush();
+ move(8,-3.5,-3.5);await flush();assert.equal(active,2);
+ move(8,-7,-7);move(1,0,0);release();await flush();
  reset();assert.equal(peak,2);assert.equal(frames.size,0);
- move(10,0,0);await flush();assert.equal(live.size,1);
+ move(8,0,0);await flush();assert.equal(live.size,1);
  renderer.clear();reset();
  console.log('PASS 8K tile coverage, resolution, memory budget, cancellation, fallback and release');
 }

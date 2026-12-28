@@ -337,9 +337,10 @@ public class BattleDevice extends Instrumentation {
                 };
                 try{
                   const probe=document.createElement('canvas'),reader=probe.getContext('2d',{willReadFrequently:true});
-                  for(const z of [4,10]){
-                    setZoom(z);
-                    if(z===10){panX=panY=1-z;renderMap()}
+                  for(const z of [4,8]){
+                    setZoom(z===8?12:z);
+                    if(zoom!==z)throw Error('zoom limit '+zoom);
+                    if(z===8){panX=panY=1-z;renderMap()}
                     const limit=performance.now()+30000;
                     for(;;){
                       await new Promise(resolve=>setTimeout(resolve,100));

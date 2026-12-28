@@ -7,6 +7,7 @@ const sideName={rad:'天辉',dire:'夜魇',all:'全图'};
 let pos=Replay.schematicPosition;
 const review=typeof Review==='undefined'?null:Review, icon=(k,fill)=>review?.I(k,fill)??'';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const clampZoom=z=>clamp(Number(z)||1,1,8);
 let zoom=1,panX=0,panY=0,follow=true,localRange=null;
 let battle=null,mapUI=null,terrain=null,manualCamera=false,invocations=null;
 let highlights=[],playlist=[],anchor=null,filter='all',focus=-1,opponent=-1,windowAt=null;
@@ -904,11 +905,11 @@ function renderMap(){
  if(scene)mapUI?.draw(scene,points,project,w,h,size,zoom,time);
 }
 function setZoom(z){
- zoom=z;follow=true;manualCamera=false;
+ zoom=clampZoom(z);follow=true;manualCamera=false;
  panX=panY=(1-zoom)/2;
  const b=$('#zoomMap');
- b.innerHTML=icon(z===1?'zoom':'zoomout');
- b.setAttribute?.('aria-label',z===1?'放大地图':'还原地图');
+ b.innerHTML=icon(zoom===1?'zoom':'zoomout');
+ b.setAttribute?.('aria-label',zoom===1?'放大地图':'还原地图');
  renderMap();
 }
 function bindMap(){
@@ -961,7 +962,7 @@ function bindMap(){
   if(pointers.size<2&&(!blockClick&&Math.hypot(x-u,y-v)<5||zoom===1))return;
   if(!blockClick)m.setPointerCapture?.(e.pointerId);
   blockClick=true;follow=false;manualCamera=true;
-  zoom=clamp(z*d/dist,1,10);
+  zoom=clampZoom(z*d/dist);
   panX=u/m.clientWidth-(x/m.clientWidth-px)*zoom/z;
   panY=v/m.clientHeight-(y/m.clientHeight-py)*zoom/z;
   b.innerHTML=icon(zoom===1?'zoom':'zoomout');

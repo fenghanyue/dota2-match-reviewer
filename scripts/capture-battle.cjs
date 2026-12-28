@@ -8,6 +8,19 @@ const [file='data/replay.json',dir='artifacts',samples]=process.argv.slice(2);
 const out=path.resolve(dir),web=path.resolve(__dirname,'../web');
 const origin='http://localhost';
 const errors=[];
+// WebP tiles are decoded asynchronously outside document.images.
+async function waitForArtwork(page){
+ await page.waitForFunction(()=>{
+  if(![...document.images].every(i=>i.complete))return false;
+  const c=document.querySelector('#mapTiles');
+  if(!c||c.hidden)return true;
+  const copy=document.createElement('canvas');
+  copy.width=c.width;copy.height=c.height;
+  const g=copy.getContext('2d',{willReadFrequently:true});
+  g.drawImage(c,0,0);
+  return g.getImageData(0,0,c.width,c.height).data.every((v,i)=>i%4!==3||v===255);
+ },null,{polling:100});
+}
 async function testGestures(page,client){
  const box=await page.locator('.map').boundingBox();
  const cx=box.x+box.width/2,cy=box.y+box.height/2;
@@ -141,8 +154,8 @@ async function testUnits(browser,tmp){
    if(name==='bear')battle.p.overrides['state:modifier_item_phase_boots_active']=true;
    seek(t);setZoom(z);
    if(z>1){
-    zoom=z;const [u,v]=pos(x,y);
-    manualCamera=true;follow=false;panX=.5-u/100*z;panY=.5-v/100*z;renderMap();
+    const [u,v]=pos(x,y);
+    manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
    }
    const scene=battle.at(t,view),ms=Math.round(t*1000);
    const visible=battle.unitsAt(ms,scene.flights).filter(u=>project(u.x,u.y).every(v=>v>=0&&v<=100));
@@ -150,7 +163,7 @@ async function testUnits(browser,tmp){
     labels:Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent),
     flights:scene.flights.filter(f=>f.key==='luna_moon_glaive').length};
   },{name,t,x,y,z});
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await waitForArtwork(page);
   await page.locator('.map').screenshot({path:path.join(out,'units-'+name+'.png')});
   return state;
  };
@@ -163,7 +176,7 @@ async function testUnits(browser,tmp){
  const bounce=await frame('glaives',1408.683,17254,20550);
  assert.ok(bounce.targeted>=2&&bounce.flights>=3);
  assert.ok(bounce.labels.some(x=>/^月刃 ×[2-9]/.test(x)),JSON.stringify(bounce));
- const spirit=await frame('bear',1072.567,16042,15842,8.5);
+ const spirit=await frame('bear',1072.567,16042,15842,8);
  assert.ok(spirit.labels.some(x=>x.includes('熊灵')),JSON.stringify(spirit));
  if(process.env.UNIT_VIDEO==='1'){
   await frame('pull',441.5,21662,12675,5);
@@ -192,7 +205,7 @@ async function testObjects(browser){
    return Array.from(document.querySelectorAll('.battleLabel'),e=>e.textContent);
   },{at,k});
   assert.ok(labels.some(s=>s.includes(caption)),JSON.stringify(labels));
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await waitForArtwork(page);
   await page.locator('.map').screenshot({path:path.join(out,k+'.png')});
   await page.close();
  };
@@ -227,7 +240,7 @@ async function testProjectiles(browser){
    if(JSON.stringify(visible)!==JSON.stringify(flights()))throw Error('Rewind '+key);
    const points=visible.map(f=>f.tail).concat(targets.map(u=>[u.x,u.y]));
    const center=i=>points.reduce((n,p)=>n+p[i],0)/points.length;
-   setZoom(key==='kez_falcon_rush'?10:8);
+   setZoom(8);
    const [u,v]=pos(center(0),center(1));
    manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
    if(targets.some(q=>project(q.x,q.y).some(x=>x<0||x>100)))throw Error('Off-screen target');
@@ -235,7 +248,7 @@ async function testProjectiles(browser){
   },{at,key,count});
   assert.ok(labels.some(s=>s.includes(caption)),JSON.stringify(labels));
   if(key==='witch_doctor_maledict')assert.ok(labels.includes('巫蛊咒术 ×8'),JSON.stringify(labels));
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await waitForArtwork(page);
   await page.locator('.map').screenshot({path:path.join(out,key+'.png')});
   await page.close();
  };
@@ -265,7 +278,7 @@ async function testAim(browser){
    if(!cast||!paths.length)throw Error('Missing paths '+ms);
    const positions=[cast.origin,...paths.map(f=>f.head)];
    const center=i=>(Math.min(...positions.map(p=>p[i]))+Math.max(...positions.map(p=>p[i])))/2;
-   setZoom(10);const [u,v]=pos(center(0),center(1));
+   setZoom(8);const [u,v]=pos(center(0),center(1));
    manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
    if(positions.some(p=>project(...p).some(x=>x<0||x>100)))throw Error('Off-screen path');
    const earlier=JSON.stringify(read());
@@ -280,7 +293,7 @@ async function testAim(browser){
   assert.deepEqual(result.aim,hero<0?null:result.point);
   assert.equal(result.handles.length,count);
   assert.equal(new Set(result.handles).size,count);
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await waitForArtwork(page);
   await page.locator('.map').screenshot({path:path.join(out,'lion-'+name+'.png')});
  }
  await page.close();
@@ -300,13 +313,13 @@ async function testAim(browser){
     stroke.axis[1]-stroke.point[1])-1100)>.01)throw Error('Missing Boundless Strike geometry');
   const points=[cast.point,stroke.point,stroke.axis,...hits.map(h=>h.point)];
   const center=i=>(Math.min(...points.map(p=>p[i]))+Math.max(...points.map(p=>p[i])))/2;
-  setZoom(10);const [u,v]=pos(center(0),center(1));
+  setZoom(8);const [u,v]=pos(center(0),center(1));
   manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
   if(points.some(p=>project(...p).some(x=>x<0||x>100)))throw Error('Off-screen strike');
   return [row[0],row[11],row[3],cast.aim,hits.map(h=>data.heroNames[h.target]).sort()];
  });
  assert.deepEqual(strike,[104233,5,-1,null,['slark','spirit_breaker']]);
- await mk.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+ await waitForArtwork(mk);
  await mk.locator('.map').screenshot({path:path.join(out,'monkey-king-point.png')});
  await mk.close();
 }
@@ -335,7 +348,7 @@ async function testBlocks(browser){
  },time/1000);
  assert.ok(result.some(s=>s.includes('林肯法球')&&s.includes('抵挡')),JSON.stringify(result));
  assert.ok(result.some(s=>s.includes('暗影冲刺')),JSON.stringify(result));
- await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+ await waitForArtwork(page);
  await page.locator('.map').screenshot({path:path.join(out,'item_sphere.png')});
  await page.close();
 }
@@ -363,7 +376,7 @@ async function testConnections(browser){
    seek(at+8);seek(at);
    if(JSON.stringify(links()[0])!==JSON.stringify(line))throw Error(key+' rewind');
    const [a,b]=[line.origin,line.dest];
-   setZoom(key==='spirit_breaker_charge_of_darkness'?8:10);
+   setZoom(8);
    const [u,v]=pos((a[0]+b[0])/2,(a[1]+b[1])/2);
    manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
    if([a,b].some(q=>project(...q).some(x=>x<0||x>100)))throw Error('Off-screen connection');
@@ -379,7 +392,7 @@ async function testConnections(browser){
    });
   },{key,at,handle});
   assert.ok(labels.some(s=>s.includes(caption)),JSON.stringify(labels));
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await waitForArtwork(page);
   await page.locator('.map').screenshot({path:path.join(out,key+'.png')});
   await page.close();
  }
@@ -421,10 +434,9 @@ async function testEffects(browser){
  }
  async function frame(page,t,side,x,y,name){
   const state=await page.evaluate(({t,side,x,y})=>{
-   stop();setView(side);seek(t);setZoom(2.6);
+   stop();setView(side);seek(t);setZoom(7.2);
    for(const k of ['tiny_avalanche','crystal_maiden_crystal_nova'])battle.p.overrides['skill:'+k]=true;
    const scene=battle.at(t,view);
-   zoom=7.2;
    const [u,v]=pos(x,y);
    manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
    const captions=[...document.querySelectorAll('.battleLabel')].flatMap(el=>
@@ -434,7 +446,7 @@ async function testEffects(browser){
     avalanche:radius('tiny_avalanche'),nova:radius('crystal_maiden_crystal_nova')};
   },{t,side,x,y});
   if(name){
-   await page.waitForFunction(()=>[...document.images].every(i=>i.complete));
+   await waitForArtwork(page);
    await page.locator('.map').screenshot({path:path.join(out,name+'.png')});
   }
   return state;
@@ -518,14 +530,13 @@ async function main(){
   await testGestures(page,client);
   await testClock(page);
   await page.evaluate(()=>{
-   stop();seek(1848.565);setZoom(2.6);
-   zoom=18322*(2400/2259)/2540;
+   stop();seek(1848.565);setZoom(18322*(2400/2259)/2540);
    const [u,v]=pos(14282,18125);
    manualCamera=true;follow=false;panX=.5-u/100*zoom;panY=.5-v/100*zoom;renderMap();
   });
   assert.equal(await page.locator('.mapState.state0').count(),5);
   assert.equal(await page.locator('#decimal').textContent(),'30:48.565');
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete));
+  await waitForArtwork(page);
   await page.screenshot({path:path.join(out,'battle-30m48.png')});
   await page.locator('.map').screenshot({path:path.join(out,'battle-30m48-map.png')});
   if(!process.env.STILL_ONLY)await record(page,client,tmp);

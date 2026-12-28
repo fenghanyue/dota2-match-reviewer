@@ -78,7 +78,10 @@ async function load(data,search,android) {
   assert.match(node('#card').innerHTML,/black_king_bar/);
   assert.match(node('#dots').innerHTML,/data-pick="1"/);
   assert.match(node('#dots').innerHTML,/<path |<circle /,'displaced map icons use leader lines');
-  click('zoomMap');assert.equal(read('zoom>1'),true);
+  read('setZoom(12)');assert.equal(read('zoom'),8,'programmatic zoom stops at 8x');
+  read('setZoom(.5)');assert.equal(read('zoom'),1);
+  assert.equal(node('#zoomMap')['aria-label'],'放大地图');
+  click('zoomMap');assert.equal(read('zoom'),2.6);
   read("setView('rad')");assert.equal(read('zoom'),1);
   click('prev');assert.equal(read('idx'),1,'previous frame at duplicate clock');
   click('next');assert.equal(read('idx'),2,'next frame at duplicate clock');

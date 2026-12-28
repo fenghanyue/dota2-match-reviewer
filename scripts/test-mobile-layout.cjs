@@ -213,7 +213,7 @@ async function checkLayout() {
   send('pointermove',14,.07,.5);send('pointermove',15,.93,.5);
   send('pointerup',14,.07,.5);send('pointerup',15,.93,.5);
   mapElement.setPointerCapture=capture;
-  check(layer.style.transform.includes('scale(10)'),'pinch exceeded 10x limit');
+  check(layer.style.transform.includes('scale(8)'),'pinch should stop at 8x');
   // A tap after a drag may arrive without a compatibility click.
   const zoomButton=find('#zoomMap');
   const touchZoom=(type,...xs)=>zoomButton.dispatchEvent(new player.TouchEvent(type,{
@@ -221,7 +221,7 @@ async function checkLayout() {
       new player.Touch({target:zoomButton,clientX,clientY:20,identifier}))
   }));
   touchZoom('touchstart',10);touchZoom('touchmove',35);touchZoom('touchend');
-  check(layer.style.transform.includes('scale(10)'),'sliding off zoom triggered a tap');
+  check(layer.style.transform.includes('scale(8)'),'sliding off zoom triggered a tap');
   touchZoom('touchstart',10);
   check(!touchZoom('touchend')&&terrain.hidden&&layer.style.transform.includes('scale(1)'),
     'touch reset or duplicate click suppression failed');
