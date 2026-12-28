@@ -277,6 +277,56 @@ function pairAuras(b,active){
   }
  }
 }
+// These items apply immediately. Bind the actual modifier to a unique
+// cast in the same packet and on the same clock, never to a nearby click.
+const itemControls=new Map([
+ ['modifier_sheepstick_debuff','item_sheepstick'],
+ ['modifier_eul_cyclone','item_cyclone'],
+ ['modifier_wind_waker','item_wind_waker']
+]);
+function controlCasts(b){
+ const packets=new Map(),items=new Set(itemControls.values());
+ const handle=x=>Number.isInteger(x)&&x>0&&x<16777215;
+ if(b?.version!==1||!Array.isArray(b.casts)||!/^dota_v705[3-7]$/.test(data.mapBuild))return ()=>null;
+ for(const [i,c] of b.casts.entries()){
+  const skill=b.names?.[c?.[1]];
+  if(!items.has(skill)||!Number.isInteger(c[8])||!handle(c[5])||!handle(c[6])||!handle(c[7])||
+     c[2]>=0&&c[3]>=0&&(c[2]===c[3])!==(c[5]===c[7]))continue;
+  const id=c[8]+':'+c[0]+':'+skill;
+  if(!packets.has(id))packets.set(id,[]);
+  packets.get(id).push(i);
+ }
+ return (e,target)=>{
+  const skill=itemControls.get(e[5]);
+  if(!skill||skill!==e[9])return;
+  const ids=packets.get(e[0]+':'+Math.round(e[1]*1000)+':'+skill);
+  const actor=heroIndex(e[3]);
+  if(!ids||actor<0)return;
+  const source=ids.filter(i=>{
+   const c=b.casts[i];
+   return c[2]===actor||c[2]===-1&&c[22]===actor&&c[24]===actor;
+  });
+  const direct=source.filter(i=>b.casts[i][3]===target);
+  if(direct.length===1){
+   const cast=direct[0],double=b.casts[cast][2]===-1;
+   const role=actor===target&&!double?'self':data.teams?.[actor]&&data.teams[actor]===data.teams[target]?'ally':'enemy';
+   return {cast,role,double};
+  }
+  // A reflected effect has its own reversed log entry. Do not turn
+  // an opponent's simultaneous independent cast into a reflection.
+  if(!source.length&&actor!==target&&statuses[actor].some(s=>s.kind==='modifier_item_lotus_orb_active'&&
+     s.from<=e[1]&&e[1]<s.end)){
+   const reverse=ids.filter(i=>b.casts[i][2]===target&&b.casts[i][3]===actor);
+   if(reverse.length===1)return {cast:reverse[0],role:'reverse'};
+  }
+  // A unit order corroborates a target outside the ten hero handles,
+  // even when the log calls that unit Arc Warden or Meepo.
+  if(source.length===1){
+   const c=b.casts[source[0]];
+   if(c[3]===-1&&c[16]===3)return {otherUnit:true};
+  }
+ };
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -298,8 +348,8 @@ function packState(){
  const tracker=invokerTrack();
  invocations=tracker?.state;
  let active=new Map();
- const replicas=replicaEvents(data.battle),toggles=toggleStarts(data.battle);
- const earlyEnds=new Map(),ambiguousAuras=[];
+ const replicas=replicaEvents(data.battle),toggles=toggleStarts(data.battle),controlFor=controlCasts(data.battle);
+ const earlyEnds=new Map(),ambiguousAuras=[],pendingControls=new Map();
  for(const e of events){
   if(replicas.has(e))continue;
   if(tracker?.record(e))continue;
@@ -313,6 +363,27 @@ function packState(){
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
   if(e[2]==='modifier_remove'){
+   // A hero and a double can hex the same victim before the first
+   // hex expires. A removal names the hero, not the caster handle.
+   // During overlap only an unambiguous expiry identifies the instance.
+   let pending=pendingControls.get(k);
+   if(!e[3]&&itemControls.has(e[5])&&!prior){
+    const candidates=[...pendingControls.values()].filter(list=>list.some(s=>
+     s.target===j&&s.kind===e[5]&&s.end>=e[1]-.07));
+    if(candidates.length===1)pending=candidates[0];
+   }
+   if(pending?.length){
+    const due=pending.filter(s=>valid(s.expectedEnd)&&Math.abs(s.expectedEnd-e[1])<=.07);
+    const s=pending.length===1?pending[0]:due.length===1?due[0]:null;
+    if(s){
+     pending.splice(pending.indexOf(s),1);
+     s.removed=e[1];
+     s.end=due.includes(s)?e[1]:Math.min(s.end,e[1]);
+     if(e[9]===s.skill)s.control.removeMask=e[10];
+     if(e[12]&1)s.purged=true;
+    }
+    continue;
+   }
    // Some removals omit the actor. Pair only if the target+modifier
    // identifies exactly one still-active application, never across known actors.
    let instance=prior, matched=k;
@@ -340,14 +411,16 @@ function packState(){
     instance.end=refreshedAuras.has(instance.kind)||paired?e[1]:Math.min(instance.end,e[1]);
     active.delete(matched);
    }else if(data.battle?.version===1&&e[9]&&slots.has(key(e[3]))&&
-      ((e[12]&8)&&refreshedAuras.has(e[5])||toggleEffects.has(e[9])&&heroIndex(e[3])===j)){
+      ((e[12]&8)&&refreshedAuras.has(e[5])||toggleEffects.has(e[9])&&heroIndex(e[3])===j||
+       (e[12]&1)&&itemControls.get(e[5])===e[9])){
     earlyEnds.set(k,e);
    }
   }else if(e[2]==='modifier_add'){
    // The counter's count, provenance and positive presence come from its
    // stack event; an unclassified duration-less add by itself reveals nothing.
    if(e[5]==='modifier_tidehunter_leviathans_catch_counter')continue;
-   if(prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
+   const control=controlFor(e,j);
+   if(!control&&prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
    if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
     const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
     if(normal){normal.end=e[1];active.delete(id)}
@@ -361,6 +434,22 @@ function packState(){
    let b={from:e[1],end:expectedEnd??Infinity,target:j,expectedEnd,
      refreshWithStack:info?.[3]===true,actor:e[3],kind:e[5],skill:sk,benefit:typeof e[8]==='boolean'?e[8]:info?.[2]??null,
      tag:info?info[0]:(sk?null:spell(e[5])),mask:e[10],stolen:e[11],flags:e[12]|0,stacks:[]};
+   if(control){
+    b.control=control;
+    const off=earlyEnds.get(k);
+    if(off&&off[0]===e[0]&&off[1]===e[1]&&off[9]===sk){
+     earlyEnds.delete(k);
+     b.end=b.removed=b.from;b.purged=true;control.removeMask=off[10];
+    }else{
+     if(!pendingControls.has(k))pendingControls.set(k,[]);
+     pendingControls.get(k).push(b);
+    }
+    if(control.otherUnit)continue;
+    b.tag=sk==='item_sheepstick'?'变羊':control.role==='self'?'自吹':control.role==='ally'?'队友吹起':'吹起';
+    b.benefit=control.role==='self'||control.role==='ally';
+    statuses[j].push(b);
+    continue;
+   }
    const early=earlyEnds.get(k);
    if(toggleEffects.has(sk)&&sk===e[9]&&heroIndex(e[3])===j&&e[5]==='modifier_'+toggleEffects.get(sk)&&
       (e[7]===null||e[7]===-1)&&!(b.flags&8)){
@@ -534,6 +623,8 @@ const towerAuraGlyph='<svg class="tower-aura-glyph" width="22" height="22" viewB
 function statusRemaining(o,t,canRead){
  if(o.stackOnly||(o.flags&8)||refreshedAuras.has(o.kind))return null;
  let deadline=o.expectedEnd;
+ if(o.control&&valid(deadline)&&deadline>t)
+  return Math.max(.1,Math.round((deadline-t)*1000)/1000).toFixed(1);
  if(o.refreshWithStack)for(const [at,,mask,until] of o.stacks){
   if(at>t)break;
   if(canRead(mask)&&Number.isFinite(until))deadline=Number.isFinite(deadline)?Math.max(deadline,until):until;
@@ -598,7 +689,7 @@ function statusIcons(j){
   const sourceKey=reveal?o.skill:null;
   let [type,s]=safeIcon(sourceKey), skill=sourceKey?(type==='item'?item(s):spell(s)):null;
   const actor=!reveal?null:o.actor==='npc_dota_beastmaster_hawk'?'兽王的猛禽':o.actor==='dota_fountain'?'泉水':/^npc_dota_(goodguys|badguys)_tower[1-4]/.test(o.actor)
-   ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor):null;
+   ?(o.actor.includes('goodguys')?'天辉防御塔':'夜魇防御塔'):o.actor?name(o.actor)+(o.control?.double?'的分身':''):null;
   const remaining=reveal?statusRemaining(o,seekTime,mask=>entitled||allowed(mask)):null;
   const unknownControlSource=!skill&&['modifier_stunned','modifier_bashed','modifier_rooted'].includes(o.kind);
   const on=reveal&&(o.switchCast!=null||o.openingSwitch);
