@@ -133,7 +133,7 @@ final class ReplayEncoding {
         while(j.hasNext()){
             if(++facts>350000||j.peek()!=JsonToken.BEGIN_ARRAY)throw invalid(field);
             j.beginArray();
-            int col=0,kind=-1,name=-1,start=-1;
+            int col=0,kind=-1,name=-1,start=-1,casterSerial=-1;
             while(j.hasNext()){
                 if(col>=max)throw invalid(field);
                 if(field.equals("regions")&&(col==11||col==12))track(j,4,field);
@@ -152,10 +152,12 @@ final class ReplayEncoding {
                     }
                     if(connection){
                         if(value!=(int)value || (col==4?value< -1:value<0) || col==1&&value<=start
-                                || col==3&&(value==0||value>=16777215) || col==5&&value==0
+                                || col==3&&(value==0||value>=16777215)
+                                || col==6&&casterSerial==0&&value==0
                                 || col==7&&value>500000 || col==9&&value>1)throw invalid(field);
                         if(col==0)start=(int)value;
                         if(col==4)maxPlayer=Math.max(maxPlayer,(int)value);
+                        if(col==5)casterSerial=(int)value;
                     }
                     if(field.equals("actions")&&(value!=(int)value || col==2&&(value<0||value>=10)
                             || col==5&&(value<0||value>3) || col==6&&(value< -1||value>=10)))

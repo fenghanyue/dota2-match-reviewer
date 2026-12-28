@@ -17,7 +17,7 @@ const BattleIndex=(()=>{
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall abyssal_underlord_firestorm '+
-  'witch_doctor_paralyzing_cask lion_impale mirana_arrow sven_storm_bolt '+
+  'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether').split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
@@ -25,15 +25,15 @@ const BattleIndex=(()=>{
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
   if(Object.hasOwn(groupControl,k))return 'control';
-  // Sheepstick also sets the silence bit. The full effect is a hex.
-  if(k==='modifier_sheepstick_debuff'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
+  // Hexes also set the silence bit. The full effect is a hex.
+  if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
   if(flags&2)return 'root';
   if(flags&4)return 'silence';
   if(/_counter$|_cast_illusion$|_precastroot$|^modifier_(pangolier_swashbuckle_stunned|item_basher_cd|axe_berserkers_call_armor|lone_druid_spirit_bear_entangle|night_stalker_crippling_fear|drow_ranger_wave_of_silence_buff)$/.test(k))return 'other';
-  if(/stun|bashed|shackle|berserkers_call|freeze|hexed|sheepstick|cyclone|duel$|fiends_grip|dismember|tornado$|ravage$|nightmare$|sleep$|taunt|fear$|vortex_pull|sprout_trap|knockback/.test(k))return 'stun';
+  if(/stun|bashed|shackle|berserkers_call|freeze|hexed|sheepstick|cyclone|duel$|fiends_grip|dismember|tornado$|ravage$|nightmare$|sleep$|taunt|fear$|vortex_pull|sprout_trap|knockback|lion_impale$/.test(k))return 'stun';
   if(/_silence($|_)|disarm|orchid_malevolence|bloodthorn_debuff|doom_bringer_doom$/.test(k))return 'silence';
   if(/root|ensnare|overgrowth|frostbite|entangle/.test(k))return 'root';
-  if(/black_king_bar_immune|mask_of_madness_berserk|satanic_unholy|blade_mail_reflect|lotus_orb_active|shallow_grave|borrowed_time|false_promise|enrage$|guardian_angel|_rage$|blade_fury/.test(k))return 'buff';
+  if(/black_king_bar_immune|mask_of_madness_berserk|satanic_unholy|blade_mail_reflect|lotus_orb_active|shallow_grave|borrowed_time|false_promise|enrage$|guardian_angel|_rage$|blade_fury|lion_mana_drain_immunity$|lion_finger_punch$/.test(k))return 'buff';
   return 'other';
  }
  function defaults(){
@@ -244,8 +244,10 @@ const BattleIndex=(()=>{
      const c=raw.casts[r[2]],k=raw.names[c?.[1]];
      if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[0]>=r[1]||!ref(r[2],raw.casts)||r[0]<c[0]||
         !ref(c[2],raw.life)||r[3]<=0||r[3]>=16777215||r[3]===c[5]||r[4]===c[2]||
-        r[4]!==-1&&!ref(r[4],raw.life)||r[5]<=0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
-        (k==='huskar_life_break'?r[6]!==0||!r[8]:r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'))
+        r[4]!==-1&&!ref(r[4],raw.life)||r[5]<0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
+        (k==='huskar_life_break'?r[5]<=0||r[6]!==0||!r[8]:
+         k==='lion_mana_drain'?r[6]<=0||r[8]!==0:
+         r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'))
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
@@ -606,6 +608,7 @@ const BattleIndex=(()=>{
      const change=last(r[11],t,4);
      const mask=change<0?r[8]:r[11][change+3];
      if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
+     if(side!=='all'&&k==='lion_finger_of_death'&&(r[9]&256)&&!visible(r[8],side))continue;
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
      const wave=last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
@@ -615,6 +618,7 @@ const BattleIndex=(()=>{
      if(!point.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius,replica,bearer:replica?bearer(c):null,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
       axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
+      reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-from)/1000,normal:r[7],from});
     }else if(kind==='cast'){
@@ -665,7 +669,8 @@ const BattleIndex=(()=>{
       const u=creeps?.(t,p.layers,null,r)[0];
       if(u)dest=[u.x,u.y];
      }
-     if(dest)out.connections.push({key:k,cast:r[2],actor,target:recipient,handle:r[3],origin,dest,from});
+     if(dest)out.connections.push({key:k,cast:r[2],actor,target:recipient,handle:r[3],origin,dest,from,
+      ally:slot(recipient)&&data.teams?.[actor]===data.teams?.[recipient]});
     }else if(kind==='moves'){
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!same(r[3],side)||!same(actor,side)))continue;

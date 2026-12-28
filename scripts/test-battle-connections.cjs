@@ -162,7 +162,8 @@ function check(d,log,packets){
    delete index.p.overrides[pref];
   }
  }
- assert.equal(Object.values(stats).reduce((n,r)=>n+r.segments,0),tracked.length);
+ assert.equal(Object.values(stats).reduce((n,r)=>n+r.segments,0),
+  tracked.filter(r=>Object.hasOwn(sources,key(b.casts[r[2]]))).length);
  return stats;
 }
 

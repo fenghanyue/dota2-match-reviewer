@@ -88,6 +88,7 @@ jobs:
           node scripts/test-battle-auras.cjs
           node scripts/test-battle-stances.cjs
           node scripts/test-battle-item-controls.cjs
+          node scripts/test-battle-lion.cjs
           node scripts/test-battle-coverage.cjs
           node scripts/test-frame-deltas.cjs
           node --check web/library.js

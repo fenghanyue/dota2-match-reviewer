@@ -282,8 +282,12 @@ public final class ReplayLibraryTest {
                     "\"connections\":["+connection+"]");
             Files.writeString(file.toPath(),tether);
             ReplayLibrary.validate(file);
+            String drain=tether.replace("wisp_tether","lion_mana_drain").replace(connection,"[100,500,0,321,-1,0,203,44,0,0]");
+            Files.writeString(file.toPath(),drain);
+            ReplayLibrary.validate(file);
             for(String bad:List.of(connection.replace("500","100"),connection.replace(",0,321",",1,321"),
                     connection.replace("-1","1"),connection.replace("321","16777215"),connection.replace("44","1.5"),
+                    connection.replace(",202,203,",",0,0,"),
                     connection.replace(",0]",",2]"),connection.replace(",1054,0]",",0]"))){
                 Files.writeString(file.toPath(),tether.replace(connection,bad));
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid connection "+bad);}
