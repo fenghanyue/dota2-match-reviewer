@@ -774,7 +774,7 @@ public final class BattleExport {
         innates.reset();
         Arrays.fill(pendingAim,null);
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
-        connecting.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
+        connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
         removedThinkers.clear();removedWisps.clear();
         modifiers.clear();snareVectors.clear();pendingMods.clear();endedMods.clear();heroEffects.clear();curiosity.clear();
         for (MonkeyMark[] marks:monkeyMarks) Arrays.fill(marks,null);
@@ -920,6 +920,13 @@ public final class BattleExport {
         int j=slot(m.parent);
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
+            if (BattleRules.blastModifier(m.name) && !m.isAura &&
+                    rules.enabled(BattleRules.BLAST) && BattleRules.BLAST.equals(spell(entity(m.ability)))) {
+                Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+                    key(BattleRules.BLAST),-1,m.duration,m.ability,mask(entity(m.parent)) & mask(entity(m.caster)));
+                add(links,row);
+                heroEffects.put(m.serial,row);
+            }
             if (c!=null && c.source==m.caster && !m.isAura && rules.enabled(c.key)) {
                 // Self-cast cookies hop directly. An ally first receives a
                 // projectile. Only the recipient's hop starts the movement.
@@ -933,7 +940,12 @@ public final class BattleExport {
                     "faceless_void".equals(game.heroNames[j]) &&
                     c.tick==tick && c.source==m.parent && c.ability==m.ability &&
                     m.name.equals("modifier_faceless_void_time_walk");
-                if ((hop||push||reverse) && previous[j]!=null) {
+                // A serial proves the victim entered this specific motion
+                // controller. Never derive the push from direction or damage.
+                boolean blast=BattleRules.BLAST.equals(c.key) && c.source!=m.parent &&
+                    m.name.equals("modifier_invoker_deafening_blast_knockback") &&
+                    now>=c.time && now-c.time<=1500;
+                if ((hop||push||reverse||blast) && previous[j]!=null) {
                     Point origin=previous[j], requested=null;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
@@ -944,9 +956,19 @@ public final class BattleExport {
                             requested=p.end;
                         }
                     }
-                    forced.put(m.serial,new Motion(c,j,hop||reverse?Math.max(now,c.time):c.time,
+                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast?Math.max(now,c.time):c.time,
                         origin,mask(game.heroes[j]),requested));
                 }
+            }
+
+            if (m.caster==m.parent && c!=null && rules.enabled(BattleRules.TROLL_AXES)
+                    && c.source==m.parent && Math.abs(c.tick-tick)<=2 && BattleRules.TROLL_AXES.equals(c.key)
+                    && m.name.equals("modifier_"+BattleRules.TROLL_AXES) && !m.isAura
+                    && "troll_warlord".equals(game.heroNames[j])) {
+                Area axes=new Area(c,m.parent,m.serial,now,m.duration,position(entity(m.parent)),
+                    BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE);
+                axes.radius=radius(c);
+                if (axes.radius>0) trollAxes.put(m.serial,axes);
             }
             // The modifier's parent must be a selected hero. Do not count
             // illusions, wards, bears or the caster merely standing inside.
@@ -954,16 +976,25 @@ public final class BattleExport {
             boolean switched=toggle!=null && toggle.equals(spell(entity(m.ability))) &&
                 (tick==game.startTick || c!=null && c.tick==tick && c.source==m.parent &&
                     (c.flags&24)==8 && toggle.equals(c.key));
-            if (switched || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
+            String ability=spell(entity(m.ability));
+            boolean coldSnap=(m.name.equals("modifier_invoker_cold_snap") ||
+                    m.name.equals("modifier_invoker_cold_snap_freeze")) &&
+                    "invoker_cold_snap".equals(ability);
+            boolean ghostWalk=m.name.equals("modifier_invoker_ghost_walk_self") &&
+                    m.caster==m.parent && "invoker_ghost_walk".equals(ability);
+            if (switched || coldSnap || ghostWalk || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
                     (m.name.equals("modifier_faceless_void_timelock_freeze") &&
                         "faceless_void_time_lock".equals(spell(entity(m.ability)))) ||
                     m.name.equals("modifier_stunned") || m.name.equals("modifier_teleporting") ||
                     m.name.contains("silence") || m.name.endsWith("_root") || m.name.endsWith("_hex") ||
                     m.name.endsWith("_black_king_bar_immune") || m.name.endsWith("_active") ||
                     (c!=null && c.source==m.parent && c.source==m.caster && rules.selfBuff(c.key,m.name))) {
-                String ability=spell(entity(m.ability));
                 Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
                     key(ability),-1,m.duration,m.ability);
+                if (coldSnap || ghostWalk) {
+                    row=Arrays.copyOf(row,13);
+                    row[12]=mask(entity(m.parent)) & mask(entity(m.caster));
+                }
                 add(links,row);
                 heroEffects.put(m.serial,row);
             }
@@ -1510,7 +1541,30 @@ public final class BattleExport {
             p.used=true;
         }
     }
+    private static final String METEOR="invoker_chaos_meteor";
+    private record MeteorDrop(int id,int caster,int from,Point point,int radius) {}
+    private final List<MeteorDrop> meteorDrops=new ArrayList<>();
+    private boolean invokerMeteor(int source) {
+        int j=slot(source);
+        return j>=0 && "invoker".equals(game.heroNames[j]) && rules.enabled(METEOR);
+    }
+    private int meteorRadius(int source) {
+        // Valve 7.42 ability specials. CP1 contains the destination, not
+        // its size. Sample AoE bonuses when the falling particle begins.
+        int talent=talents.getOrDefault(source,Set.of())
+            .contains("special_bonus_unique_invoker_chaos_meteor_size")?25:0;
+        return 275+talent+areaBonus(source);
+    }
     private void particleStart(int id,Particle p) throws IOException {
+        if (p.name.equals("invoker_chaos_meteor_fly") && invokerMeteor(p.caster)) {
+            // Each particle provides one landing point. Its CP0 is in
+            // the air and unrelated to the place the meteor will land.
+            if (p.end!=null) {
+                meteorDrops.add(new MeteorDrop(id,p.caster,now,p.end,meteorRadius(p.caster)));
+                p.used=true;
+            }
+            return;
+        }
         if (p.name.equals("monkey_king_spring") && isMonkey(slot(p.caster)) && rules.enabled(BattleRules.SPRING)) {
             springLand(p);
             return;
@@ -1881,6 +1935,64 @@ public final class BattleExport {
     // Charge and Tether identify both actors with modifiers. The status
     // called "charge_of_darkness_target" is on Spirit Breaker himself.
     // Only the vision modifier identifies the unit he actually pursues.
+    private final Map<Integer,Area> trollAxes=new LinkedHashMap<>();
+    private final Map<Integer,Connection> trollTrances=new LinkedHashMap<>();
+    private final Map<Integer,Modifier> trollVision=new LinkedHashMap<>();
+    private boolean endedUnit(int h) {
+        return deleted.contains(h) || integer(n(entity(h),"m_iHealth"),0)<=0;
+    }
+    private void updateTroll(int tick) throws IOException {
+        if (rules.enabled(BattleRules.TROLL_TRANCE)) {
+            for (int serial:endedMods) trollVision.remove(serial);
+            // Same ability, caster and full entity handle; never use
+            // display names, damage (including cleave) or proximity.
+            for (Modifier m:pendingMods) {
+                if (m.caster==m.parent && m.name.equals("modifier_"+BattleRules.TROLL_TRANCE)
+                        && !m.isAura && !endedMods.contains(m.serial)) {
+                    Cast c=byAbility.get(m.ability);
+                    if (c!=null && BattleRules.TROLL_TRANCE.equals(c.key) && c.source==m.caster
+                            && c.slot>=0 && "troll_warlord".equals(game.heroNames[c.slot])
+                            && Math.abs(c.tick-tick)<=2) {
+                        Connection old=trollTrances.put(m.ability,new Connection(c,m.serial));
+                        if (old!=null) old.close(now,false);
+                        trollVision.values().removeIf(v->v.ability==m.ability);
+                    }
+                }
+            }
+            if (!trollTrances.isEmpty()) {
+                for (Modifier m:pendingMods) {
+                    Connection c=trollTrances.get(m.ability);
+                    if (c!=null && m.caster==c.cast.source && m.caster!=m.parent && !m.isAura
+                            && !endedMods.contains(m.serial) && m.name.equals("modifier_"+BattleRules.TROLL_TRANCE+"_vision"))
+                        trollVision.put(m.serial,m);
+                }
+                for (var it=trollTrances.values().iterator();it.hasNext();) {
+                    Connection c=it.next();
+                    if (endedMods.contains(c.serial) || endedUnit(c.cast.source)) {
+                        c.close(now,false);it.remove();continue;
+                    }
+                    Modifier target=null;
+                    boolean ambiguous=false;
+                    for (Modifier v:trollVision.values()) {
+                        if (v.ability!=c.cast.ability || v.caster!=c.cast.source || endedUnit(v.parent)) continue;
+                        if (target!=null && target.parent!=v.parent) {ambiguous=true;break;}
+                        target=v;
+                    }
+                    // Repeated vision refreshes with new serials on the
+                    // same exact unit do not start a new leg or timer.
+                    if (ambiguous || target==null) {
+                        if (c.target!=0) c.close(now,false);
+                    } else if (c.target!=target.parent) c.attach(tick,target.parent,target.serial);
+                }
+            }
+            if (trollTrances.isEmpty()) trollVision.clear();
+        }
+        for (var it=trollAxes.values().iterator();it.hasNext();) {
+            Area z=it.next();
+            if (endedMods.contains(z.serial) || endedUnit(z.parent)) {z.finish(now);it.remove();}
+            else z.sample();
+        }
+    }
     private final Map<Integer,Connection> connecting=new LinkedHashMap<>();
     private record DrainLeg(Cast cast,int target,int targetSlot,int casterSerial,int recipient,int started,int tick) {}
     private final Map<Integer,DrainLeg> draining=new LinkedHashMap<>();
@@ -2095,7 +2207,7 @@ public final class BattleExport {
         }
         return matchResource(l.resource,l.source,3500);
     }
-    private void startLine(Linear l) {
+    private void startLine(Linear l) throws IOException {
         Cast cast=lineCast(l);
         String k=cast==null?rules.linear(l.resource):cast.key;
         if (k==null) {unknown("linearNoSpell",l.resource,game.unitName(entity(l.source)));return;}
@@ -2103,18 +2215,50 @@ public final class BattleExport {
         if (linear.size()>4096) {note("linearOverflow");return;}
         BattleRules.Width width=cast==null?null:rules.width(k,l.distance);
         int bonus=width==null?0:areaBonus(cast);
+        if (BattleRules.BLAST.equals(k)) {
+            // FOW radius is an independent corroboration, not itself
+            // hit geometry. A different resource or payload keeps a thin trace.
+            if (!l.resource.equals(BattleRules.BLAST) || !(Math.abs(l.fowRadius-(225+bonus))<=1) ||
+                    !(Math.abs(l.distance-(1000+bonus))<=1) ||
+                    !(Math.abs(Math.hypot(l.vx,l.vy)-1100)<=1) ||
+                    !(Math.hypot(l.ax,l.ay)<=1)) width=null;
+        }
         if (width!=null && BattleRules.IMPALE.equals(k)
                 && !(l.fowRadius>0 && Math.abs(l.fowRadius-(width.near()+bonus))<=1))
             width=null;
+        int meteorSize=0;
+        if (METEOR.equals(k) && l.resource.equals(METEOR) && invokerMeteor(l.source)) {
+            meteorSize=meteorRadius(l.source);
+            MeteorDrop drop=null;
+            for (MeteorDrop q:meteorDrops) {
+                int dt=now-q.from;
+                if (q.caster!=l.source || dt<1100 || dt>1500 || q.point.distance(l.origin)>1) continue;
+                if (drop!=null) {drop=null;break;}
+                drop=q;
+            }
+            if (drop!=null && cast!=null && Math.abs(drop.from-cast.time)<=100 && cast.source==l.source) {
+                meteorDrops.remove(drop);
+                meteorSize=drop.radius;
+                int from=Math.max(drop.from,cast.time);
+                // Reuse the terminal-region contract: show the warning
+                // until radiusAt, then a short impact at that same point.
+                Area ring=new Area(cast,0,drop.id,from,0,drop.point,
+                    BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.WARNING|BattleRules.TERMINAL);
+                ring.radius=meteorSize;
+                ring.activated=ring.radiusAt=now;
+                ring.finish(now);
+            }
+        }
         if (linear.put(l.id,a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
                 l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
-                width==null?0:width.near()+bonus,width==null?0:width.far()+bonus))!=null)
+                width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus))!=null)
             note("linearReuse");
     }
     private void updateFlights() throws IOException {
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
         for (Launch l:launches) if (!movementMarkers.contains(l)) startTracking(l);
         movementMarkers.clear();
+        meteorDrops.removeIf(q->now-q.from>1500);
         for (Linear l:starts) startLine(l);
         for (int h:stops) {
             Object[] row=linear.remove(h);
@@ -2453,6 +2597,7 @@ public final class BattleExport {
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        updateTroll(tick);
         for (int id:newUnits) unitStart(id,tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
@@ -2706,6 +2851,8 @@ public final class BattleExport {
         }
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!passives.isEmpty()) out.put("innates",passives);
+        for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+        for (Connection s:trollTrances.values()) s.close(now+1,true);
         for (Connection s:connecting.values()) s.close(now+1,true);
         for (DrainLeg leg:draining.values()) closeDrain(leg,now+1,true);
         if (!connections.isEmpty()) out.put("connections",connections);

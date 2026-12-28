@@ -54,6 +54,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const h of b.hits){boundary(h[0]);boundary(h[0]+360)}
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
+  for(const row of b.links)if(b.names[row[2]]?.startsWith('modifier_troll_warlord_')){
+   boundary(row[0]);boundary(row[9]);
+  }
  }
  let globals=0,pins=0,marks=0,cues=0,hidden=0,redacted=0;
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
@@ -90,7 +93,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
-   assert.equal(s.flights.length,0,'observer trajectory in '+side);
+   for(const f of s.flights){
+    assert.ok(['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&
+      d.heroNames[f.actor]==='invoker'&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&
+      b.flights.some(r=>r[5]===2&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]),
+      d.id+' observer trajectory in '+side);
+   }
    for(const a of s.actions){
     assert.ok(a.at<=t&&d.teams[a.actor]===team&&!('target' in a),d.id+' private action');
    }
@@ -111,6 +119,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       d.id+' hidden status source at '+t+' '+m.key);
     }
    }
+   for(const [id,m] of s.trollStates||[]){
+    assert.ok(known(m.target,t,team)&&index.alive(m.target,t),d.id+' hidden/dead Troll state');
+    const active=all.trollStates.get(id);
+    assert.ok(active,d.id+' Troll state without observer evidence');
+    if(!m.reveal){assert.equal(m.key,null);assert.equal(m.remaining,0);continue}
+    assert.ok(b.links.some(r=>r[0]===m.from&&r[1]===m.target&&b.names[r[8]]===m.key&&
+      (r[9]<0||t<r[9])&&known(r[3],m.from,team)&&known(r[3],t,team)),d.id+' hidden Troll skill source');
+   }
    for(const h of s.hits){
     assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&
       known(h.target,h.at,team)&&known(h.target,t,team),d.id+' hidden hit at '+t);
@@ -123,8 +139,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(all.areas.some(a=>a.cast===z.cast&&a.owner===z.owner&&a.from===z.from&&a.radius===z.radius&&
      a.point[0]===z.point[0]&&a.point[1]===z.point[1]),d.id+' unknown area at '+t);
    }
-   for(const m of s.moves)assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
+   for(const m of s.moves){
+    if(m.key==='invoker_deafening_blast'){
+     const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
+       r[4]===m.origin[0]&&r[5]===m.origin[1]);
+     assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
+       (t<r[1]||known(m.actor,r[1],team)),d.id+' unknown blast movement path');
+    }else assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
+   }
    for(const m of s.connections){
+    if(m.key==='troll_warlord_battle_trance')assert.ok(m.target>=0,d.id+' unseen nonhero target');
     assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
     assert.ok(all.connections.some(v=>v.cast===m.cast&&v.handle===m.handle&&v.from===m.from),

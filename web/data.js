@@ -82,10 +82,13 @@ const Replay=(()=>{
  const meta=(m,k)=>owns(catalog?.[kinds[m]],k)?catalog[kinds[m]][k]:null;
  const hNames={npc_dota_roshan:'肉山',windrunner:'风行者',zuus:'宙斯',dragon_knight:'龙骑士',techies:'炸弹人',enchantress:'魅惑魔女',spectre:'幽鬼',sniper:'狙击手',slardar:'斯拉达',crystal_maiden:'水晶室女',nyx_assassin:'司夜刺客',legion_commander:'军团指挥官',invoker:'祈求者',juggernaut:'剑圣',rubick:'拉比克',nevermore:'影魔',magnataur:'马格纳斯',abaddon:'亚巴顿',drow_ranger:'卓尔游侠',ringmaster:'百戏大王',shadow_demon:'暗影恶魔',lich:'巫妖',lion:'莱恩',skywrath_mage:'天怒法师',sven:'斯温',axe:'斧王',tiny:'小小',viper:'冥界亚龙',tusk:'巨牙海民',earthshaker:'撼地者',storm_spirit:'风暴之灵',queenofpain:'痛苦女王',pudge:'帕吉',shadow_shaman:'暗影萨满',ember_spirit:'灰烬之灵',faceless_void:'虚空假面',phantom_assassin:'幻影刺客'};
  const itemNames={wraith_band:'怨灵系带',magic_wand:'魔棒',boots:'速度之靴',tango:'树之祭祀',blink:'闪烁匕首',black_king_bar:'黑皇杖',power_treads:'动力鞋',bottle:'魔瓶',circlet:'头环',branches:'铁树枝干',slippers:'敏捷便鞋',quelling_blade:'补刀斧',ward_observer:'侦察守卫'};
- const spellNames={windrunner_shackleshot:'束缚击',windrunner_powershot:'强力击',windrunner_windrun:'风行',windrunner_focusfire:'集中火力',legion_commander_overwhelming_odds:'压倒性优势',legion_commander_press_the_attack:'强攻',legion_commander_duel:'决斗',zuus_lightning_bolt:'雷击',zuus_arc_lightning:'弧形闪电'};
+ const spellNames={invoker_cold_snap:'急速冷却',invoker_ghost_walk:'幽灵漫步',windrunner_shackleshot:'束缚击',windrunner_powershot:'强力击',windrunner_windrun:'风行',windrunner_focusfire:'集中火力',legion_commander_overwhelming_odds:'压倒性优势',legion_commander_press_the_attack:'强攻',legion_commander_duel:'决斗',zuus_lightning_bolt:'雷击',zuus_arc_lightning:'弧形闪电'};
  // Shared by death recaps and the replay status panel. Each entry
  // contains the label, source, benefit flag and optional stack refresh.
  const effect={
+  modifier_troll_warlord_whirling_axes_blind:['致盲','troll_warlord_whirling_axes_melee',false],
+  modifier_troll_warlord_battle_trance:['战斗专注','troll_warlord_battle_trance',true],
+  modifier_troll_warlord_berserkers_rage_ensnare:['缠绕','troll_warlord_berserkers_rage',false],
   modifier_monkey_king_quadruple_tap_counter:['如意棒法 · 命中层数','monkey_king_jingu_mastery',false,true],
   modifier_monkey_king_quadruple_tap_bonuses:['如意棒法 · 剩余攻击','monkey_king_jingu_mastery',true],
   modifier_legion_commander_intimidate_slow:['减速','legion_commander_overwhelming_odds'],
@@ -268,11 +271,12 @@ const Replay=(()=>{
    ['void_spirit_aether_remnant_pull','void_spirit_aether_remnant'],
    ['void_spirit_astral_step_debuff','void_spirit_astral_step'],
    ['invoker_chaos_meteor_burn','invoker_chaos_meteor'],
-   ['invoker_cold_snap','invoker_cold_snap'],
+   ['invoker_cold_snap','invoker_cold_snap','持续减益'],
+   ['invoker_cold_snap_freeze','invoker_cold_snap','短暂眩晕'],
    ['invoker_tornado','invoker_tornado'],
    ['invoker_ghost_walk_enemy','invoker_ghost_walk'],
-   ['invoker_deafening_blast_disarm','invoker_deafening_blast'],
-   ['invoker_deafening_blast_knockback','invoker_deafening_blast'],
+   ['invoker_deafening_blast_disarm','invoker_deafening_blast','超震声波缴械'],
+   ['invoker_deafening_blast_knockback','invoker_deafening_blast','超震声波击退'],
    ['earthshaker_fissure_stun','earthshaker_fissure'],
    ['storm_spirit_electric_vortex_pull','storm_spirit_electric_vortex'],
    ['dark_seer_vacuum','dark_seer_vacuum'],

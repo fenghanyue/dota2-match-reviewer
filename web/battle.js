@@ -6,8 +6,12 @@ const BattleIndex=(()=>{
  const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
  const perch='monkey_king_tree_dance',spring='monkey_king_primal_spring',army='monkey_king_wukongs_command',swap='monkey_king_transfiguration';
  const springEnds=['','complete','early','interrupted'];
+ const blast='invoker_deafening_blast';
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
+ const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
+  trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
  const controlIcons=Object.freeze({modifier_faceless_void_timelock_freeze:'faceless_void_time_lock'});
+ const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
  const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
  const globals=Object.keys(globalNames);
@@ -20,14 +24,15 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
-  'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall abyssal_underlord_firestorm '+
+  'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse).split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage).split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===ghostWalk||k===trollBuff)return 'buff';
   if(Object.hasOwn(groupControl,k))return 'control';
   // Hexes also set the silence bit. The full effect is a hex.
   if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
@@ -77,7 +82,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return category(k,flags)!=='other';
+  if(g==='state')return k===coldSnap||category(k,flags)!=='other';
   if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
   return importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
@@ -258,7 +263,7 @@ const BattleIndex=(()=>{
         r[4]!==-1&&!ref(r[4],raw.life)||r[5]<0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
         (k==='huskar_life_break'?r[5]<=0||r[6]!==0||!r[8]:
          k==='lion_mana_drain'?r[6]<=0||r[8]!==0:
-         r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'))
+         r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'&&k!==trollTrance||k===trollTrance&&r[8]!==0))
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
@@ -336,6 +341,7 @@ const BattleIndex=(()=>{
    return [...seen.values()];
   }
   function stateAllowed(s,side,t){
+   if(s.kind===ghostWalk&&side!=='all'&&!same(s.target,side))return false;
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
   }
@@ -459,6 +465,14 @@ const BattleIndex=(()=>{
    index.add('connections',r,r[0],r[1]);
    if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
   }
+  const exactTroll=new Set();
+  for(const r of b?.links||[]){
+   const mod=cfg(r[2]),k=cfg(r[8]),target=r[1],actor=r[3],from=r[0],end=r[9];
+   if(!((mod===trollRoot&&k===trollRage)||(mod===trollBuff&&k===trollTrance&&target===actor))
+     ||Replay.key(data.heroNames[actor])!=='troll_warlord'||end!==-1&&end<=from)continue;
+   exactTroll.add(target+':'+mod);
+   index.add('trollState',r,from,end>=0?end:Math.min(millis(data.duration)+1,r[10]>0?from+r[10]:Infinity));
+  }
   for(const r of b?.heroMarks||[])index.add('heroMark',r,r[0],r[1]);
   for(const r of b?.swaps||[])index.add('swaps',r,r[0],r[1]);
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
@@ -530,11 +544,24 @@ const BattleIndex=(()=>{
    return trails;
   }
   function at(seconds,side){
-   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],heroMarks:new Map(),swaps:[]};
+   const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),heroMarks:new Map(),swaps:[]};
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='trollState'){
+     const target=r[1],actor=r[3],mod=cfg(r[2]),k=cfg(r[8]);
+     if(!p.layers.states||!allowedKey(k,actor)||!hero(target,t,side)||
+         !allowed(p,'state',mod)||!known(target,from,side))continue;
+     // Visible victim may reveal it is rooted, but never identify a hidden attacker.
+     const reveal=own(actor,side)||known(actor,from,side)&&known(actor,t,side);
+     if(!reveal&&mod!==trollRoot)continue;
+     const label=mod===trollRoot?'缠绕':'战斗专注',nominal=reveal?r[10]:0;
+     const mark={key:reveal?k:null,target,reveal,label,normal:nominal,remaining:Math.max(0,nominal-(t-from)),from};
+     const id=target+':'+mod,prior=out.trollStates.get(id);
+     if(!prior||prior.from<=from)out.trollStates.set(id,mark);
+     continue;
+    }
     if(kind==='heroMark'){
      const actor=r[2],key=r[3]===0?perch:swap;
      // The observer's true position and disguise must stay private.
@@ -596,6 +623,7 @@ const BattleIndex=(()=>{
       }
      }
      if(ended)continue;
+     if(exactTroll.has(r.target+':'+r.kind))continue;
      const pr=priority(r.kind,r.flags);
      let holder=out.badges.get(r.target);
      if(!holder){holder=[];out.badges.set(r.target,holder)}
@@ -603,7 +631,15 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(icon){
+     if(reveal&&(r.kind===coldSnap||r.kind===coldFreeze||r.kind===ghostWalk)){
+      mark.detail=r.kind===coldSnap?'cold-snap':r.kind===coldFreeze?'cold-freeze':'ghost-walk';
+      if(r.kind===coldSnap&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      // Re-applied instances need only one icon, with the newest known timer.
+      const previous=holder.findIndex(m=>m.detail===mark.detail);
+      if(previous<0)holder.push(mark);
+      else holder[previous]=mark;
+     }else if(icon){
       if(reveal&&r.skill===icon&&Replay.key(r.actor)==='faceless_void')mark.icon=icon;
       const existing=holder.findIndex(m=>m.family===r.kind);
       mark.family=r.kind; // local only, stripped before returning the scene
@@ -625,10 +661,16 @@ const BattleIndex=(()=>{
     }
     if(kind==='flights'){
      const k=cfg(r[2]),attack=r[5]===0;
+     const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      if(!p.layers.flights||!(attack?p.layers.attacks:allowedKey(k)))continue;
-     // Observer-only trajectories have no team field. Only interpolate
-     // in full vision. A side may see a confirmed targeted cast separately.
-     if(side!=='all')continue;
+     // Generic observer trajectories have no team field. The two
+     // Invoker exceptions show an own spell's native flight only, not
+     // enemy targets or hidden hit records.
+     const ownMeteor=meteor&&Replay.key(data.heroNames[r[3]])==='invoker'&&same(r[3],side);
+     const originCast=k===blast&&r[5]===2&&r[6]>=0?b.casts[r[6]]:null;
+     const ownBlast=originCast&&r[7]===originCast[5]&&r[3]===originCast[2]&&r[18]>=175&&r[19]-r[18]===50&&
+      Replay.key(data.heroNames[r[3]])==='invoker'&&same(r[3],side)&&showCast(originCast,side,t);
+     if(side!=='all'&&!ownMeteor&&!ownBlast)continue;
      const elapsed=(t-from)/1000;
      let head,tail,cone;
      if(r[5]===2){
@@ -641,7 +683,7 @@ const BattleIndex=(()=>{
        return [r[10]+x*f,r[11]+y*f];
       };
       head=line(elapsed);tail=line(Math.max(0,elapsed-.24));
-      if(p.layers.areas&&r[18]>0&&r[19]>0&&r[16]>0){
+      if(!meteor&&p.layers.areas&&r[18]>0&&r[19]>0&&r[16]>0){
        const fraction=Math.min(1,Math.hypot(head[0]-r[10],head[1]-r[11])/r[16]);
        cone=[r[10],r[11],r[18],r[18]+(r[19]-r[18])*fraction];
       }
@@ -651,7 +693,8 @@ const BattleIndex=(()=>{
       head=sample(path,t);tail=sample(path,Math.max(from,t-(attack?95:180)));
      }
      if(head&&tail&&head.every(finite)&&tail.every(finite))out.flights.push({key:k,actor:r[3],target:r[4],attack,head,tail,cone,cast:r[6],handle:r[9],
-      from,targetHandle:r[5]!==2&&r[4]<0?r[8]:0});
+      from,targetHandle:r[5]!==2&&r[4]<0?r[8]:0,
+      ...(meteor?{meteorRadius:p.layers.areas?r[18]:0}:{})});
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
@@ -687,10 +730,10 @@ const BattleIndex=(()=>{
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
      const wave=last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
-     const point=freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
+     const point=k===trollAxes?hero(actor,t,side):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
      if((r[9]&1024)&&t>=r[18])continue;
-     const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)?0:r[6];
-     if(!point.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
+     const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)&&k!=='invoker_chaos_meteor'?0:r[6];
+     if(!point?.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius,replica,bearer:replica?bearer(c):null,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
       axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
@@ -742,14 +785,20 @@ const BattleIndex=(()=>{
      if(slot(recipient)){
       if(known(recipient,from,side))dest=hero(recipient,t,side);
      }else{
-      const u=creeps?.(t,p.layers,null,r)[0];
+      const u=k===trollTrance&&side!=='all'?null:creeps?.(t,p.layers,null,r)[0];
       if(u)dest=[u.x,u.y];
      }
      if(dest)out.connections.push({key:k,cast:r[2],actor,target:recipient,handle:r[3],origin,dest,from,
       ally:slot(recipient)&&data.teams?.[actor]===data.teams?.[recipient]});
     }else if(kind==='moves'){
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
-     if(side!=='all'&&(!same(r[3],side)||!same(actor,side)))continue;
+     if(k===blast&&!p.layers.flights)continue;
+     if(side!=='all'){
+      if(k===blast){
+       if(!visible(r[8],side)||!showCast(c,side,from)||!showCast(c,side,t)||
+          t>=r[1]&&!known(r[3],r[1],side))continue;
+      }else if(!same(r[3],side)||!same(actor,side))continue;
+     }
      // During a push expose only the distance already travelled.
      const dest=t<r[1]?hero(r[3],t,side):r.slice(6,8);
      if(dest)out.moves.push({key:k,cast:r[2],origin:r.slice(4,6),dest,actor:r[3]});

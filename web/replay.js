@@ -280,17 +280,27 @@ function pairAuras(b,active){
  }
 }
 const timeLockFreeze='modifier_faceless_void_timelock_freeze';
-// The log can remove an older bash after a newer independent bash began
-// (for example when a Scepter jump follows an attack). Match each log add
-// to its own observed modifier serial; a link doesn't grant visibility.
-function pairTimeLocks(b,groups){
+const invokerStates=new Map([
+ ['modifier_invoker_cold_snap','invoker_cold_snap'],
+ ['modifier_invoker_cold_snap_freeze','invoker_cold_snap'],
+ ['modifier_invoker_ghost_walk_self','invoker_ghost_walk'],
+ ['modifier_invoker_deafening_blast_knockback','invoker_deafening_blast'],
+ ['modifier_invoker_deafening_blast_disarm','invoker_deafening_blast']
+]);
+const serialStates=new Map([[timeLockFreeze,'faceless_void_time_lock'],...invokerStates]);
+const serialStateKey=(target,actor,kind)=>target+':'+key(actor)+':'+kind;
+// A modifier may get reapplied before an older instance is removed. Match
+// each log add to its own observed modifier serial; links grant no visibility.
+function pairSerialStates(b,groups){
  if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.links))return;
- const links=new Map(),keyFor=(t,a)=>t+':'+a;
+ const links=new Map();
  for(const l of b.links){
-  if(b.names[l[2]]!==timeLockFreeze||b.names[l[8]]!=='faceless_void_time_lock'||
-     !entityHandle(l[6])||!entityHandle(l[7])||!entityHandle(l[11])||l[3]<0||
+  const kind=b.names[l[2]],skill=serialStates.get(kind);
+  if(!skill||b.names[l[8]]!==skill||
+     !entityHandle(l[6])||!entityHandle(l[7])||!entityHandle(l[11])||!statuses[l[1]]||!statuses[l[3]]||
      !Number.isInteger(l[5])||l[5]<0||!(l[9]>=l[0]))continue;
-  const k=keyFor(l[1],key(data.heroNames[l[3]]));
+  if(kind==='modifier_invoker_ghost_walk_self'&&(l[1]!==l[3]||l[6]!==l[7]))continue;
+  const k=serialStateKey(l[1],data.heroNames[l[3]],kind);
   if(!links.has(k))links.set(k,[]);
   links.get(k).push(l);
  }
@@ -305,6 +315,25 @@ function pairTimeLocks(b,groups){
    if(!l||stamps.some((t,j)=>i!==j&&Math.abs(t-l[0])<=Math.abs(stamps[i]-l[0])))continue;
    s.from=Math.max(s.from,l[0]/1000);
    s.end=s.removed=Math.max(s.from,l[9]/1000);
+  }
+ }
+ // Some brief states never reach the event log (Cold Snap's short freeze).
+ // A bounded, named modifier with a valid serial and matching skill proves
+ // an actual interval. Never create these states from damage or a cast alone.
+ for(const [k,rows] of links){
+  const kind=b.names[rows[0][2]];
+  if(!invokerStates.has(kind))continue;
+  const stamps=(groups.get(k)||[]).map(s=>Math.round(s.from*1000));
+  const seen=new Set();
+  for(const l of rows){
+   if(l[9]<=l[0]||seen.has(l[5])||stamps.some(t=>Math.abs(t-l[0])<=70))continue;
+   seen.add(l[5]);
+   const [start,target,,actor]=l,info=effect[kind];
+   const s={from:start/1000,end:l[9]/1000,removed:l[9]/1000,target,kind,
+    actor:data.heroNames[actor],skill:invokerStates.get(kind),benefit:kind==='modifier_invoker_ghost_walk_self',
+    tag:info?.[0]??null,mask:Number.isInteger(l[12])&&l[12]>=0&&l[12]<=15?l[12]:0,
+    expectedEnd:l[10]>0?(start+l[10])/1000:null,flags:0,stacks:[]};
+   statuses[target].push(s);
   }
  }
 }
@@ -389,12 +418,14 @@ function packState(){
  invocations=tracker?.state;
  let active=new Map();
  const replicas=replicaEvents(data.battle),toggles=toggleStarts(data.battle),controlFor=controlCasts(data.battle);
- const earlyEnds=new Map(),ambiguousAuras=[],pendingControls=new Map(),timeLocks=new Map();
+ const earlyEnds=new Map(),ambiguousAuras=[],pendingControls=new Map(),serialGroups=new Map();
+ const deaths=statuses.map(()=>[]);
  const jinguFirstCount=new Map();
  for(const e of events){
   if(replicas.has(e))continue;
   if(tracker?.record(e))continue;
   const j=slots.get(key(e[4])); if(j===undefined)continue;
+  if(e[2]==='death')deaths[j].push(e[1]);
   if(e[2]==='death'&&key(e[4])==='juggernaut'){
    for(const mod of ['modifier_juggernaut_bladeform','modifier_juggernaut_bladeform_linger']){
     const id=j+':juggernaut:'+mod, alive=active.get(id);
@@ -403,12 +434,16 @@ function packState(){
   }
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
-  const bash=e[5]===timeLockFreeze,bashKey=j+':'+key(e[3]);
+  const serial=serialStates.has(e[5]),serialKey=serialStateKey(j,e[3],e[5]);
   if(e[2]==='modifier_remove'){
-   if(bash){
+   if(serial){
     // Keep each old instance until its own removal. For old exports with
     // no serial, prefer the unmatched instance whose expiry is closest.
-    const candidates=(timeLocks.get(bashKey)||[]).filter(s=>s.removed==null);
+    let candidates=(serialGroups.get(serialKey)||[]).filter(s=>s.removed==null);
+    if(!candidates.length&&invokerStates.has(e[5])){
+     const matching=statuses[j].filter(s=>s.kind===e[5]&&s.removed==null&&s.end>=e[1]&&(!e[3]||!s.actor));
+     if(matching.length===1)candidates=matching;
+    }
     const closeness=s=>Math.abs((s.expectedEnd??e[1])-e[1]);
     candidates.sort((a,b)=>closeness(a)-closeness(b));
     if(candidates.length){
@@ -476,7 +511,7 @@ function packState(){
    if(e[5]==='modifier_tidehunter_leviathans_catch_counter'||
       e[5]==='modifier_lion_finger_of_death_kill_counter'&&key(e[3])==='lion'&&key(e[4])==='lion')continue;
    const control=controlFor(e,j);
-   if(!bash&&!control&&prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
+   if(!serial&&!control&&prior){prior.end=refreshedAuras.has(prior.kind)?e[1]:Math.min(prior.end,e[1]);active.delete(k)}
    if(e[5]==='modifier_juggernaut_bladeform_linger'&&key(e[3])==='juggernaut'&&key(e[4])==='juggernaut'){
     const id=j+':juggernaut:modifier_juggernaut_bladeform', normal=active.get(id);
     if(normal){normal.end=e[1];active.delete(id)}
@@ -539,9 +574,9 @@ function packState(){
     if(first[0]===e[0]&&first[1]===e[1])b.stacks.push([first[1],first[6],first[10],null]);
     jinguFirstCount.delete(k);
    }
-   if(bash){
-    if(!timeLocks.has(bashKey))timeLocks.set(bashKey,[]);
-    timeLocks.get(bashKey).push(b);
+   if(serial){
+    if(!serialGroups.has(serialKey))serialGroups.set(serialKey,[]);
+    serialGroups.get(serialKey).push(b);
    }else active.set(k,b);
    statuses[j].push(b);
   }else if(Number.isInteger(e[6])&&e[6]>=0){
@@ -577,7 +612,12 @@ function packState(){
   if(!live)s.end=s.from;
  }
  pairAuras(data.battle,active);
- pairTimeLocks(data.battle,timeLocks);
+ pairSerialStates(data.battle,serialGroups);
+ for(const list of statuses)for(const s of list){
+  if(!invokerStates.has(s.kind))continue;
+  const death=deaths[s.target].find(t=>t>=s.from);
+  if(valid(death))s.end=Math.min(s.end,death);
+ }
  if(data.battle?.version===1&&/^dota_v705[3-7]$/.test(data.mapBuild)&&valid(data.duration)&&
     Array.isArray(data.battle.casts)&&Array.isArray(data.battle.names))packSourceToggles(data,statuses);
  // Unknown lifetime plus absent removal is unsafe for a current-status indicator.
@@ -742,7 +782,7 @@ function statusIcons(j){
  const allowed=m=>(m&(k<<2))!==0&&(m&k)!==0;
  const entitled=view==='all'||teamside(teamOf(j))===view;
  const ms=Math.floor(seekTime*1000+.000001);
- let a=statuses[j].filter(o=>o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask))&&
+ let a=statuses[j].filter(o=>(o.kind!=='modifier_invoker_ghost_walk_self'||entitled)&&o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask))&&
    (!battle?.enhanced||battle.stateAllowed(o,view,ms)))
   .map(o=>({o,st:lastChangeAt(o.stacks,seekTime)}))
   // For an enemy the replay must also prove this count was observable.

@@ -5,6 +5,7 @@ const BattleView=(()=>{
  const {esc,img,name,spell,item}=Replay;
  const {layers,unitLayers,groupKeys,categories,globalNames,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+ const blast='invoker_deafening_blast';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
  const spring='monkey_king_primal_spring',springEarly='monkey_king_primal_spring_early',
@@ -28,18 +29,27 @@ const BattleView=(()=>{
  const art=k=>img(k.startsWith('item_')?'item':'spell',k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
- const color=k=>k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
-  k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
+ const color=k=>k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
   k===cloud||k===wrath?'#8bdeff':k==='monkey_king_boundless_strike'?'#ffce70':k===spring?'#ffe096':
   k===transfigure?'#f5d690':k.startsWith('item_')?'#ffcf79':'#99e9e6';
- const reverse='faceless_void_time_walk_reverse';
+ const reverse='faceless_void_time_walk_reverse',trollTrance='troll_warlord_battle_trance',trollAxes='troll_warlord_whirling_axes_melee';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
  function badge(marks){
   if(!marks?.length)return '';
-  const m=marks[0],label=Replay.effect[m.key]?.[0]||BattleIndex.generic(m.rank);
-  return '<span class="mapState state'+m.rank+(m.icon?' mapStateIcon':'')+'" aria-label="'+esc(label)+'">'+
+  const regular=marks.filter(m=>!m.detail),m=regular[0];
+  const details=marks.filter(m=>m.detail).map(r=>{
+   const freeze=r.detail==='cold-freeze';
+   const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
+   const label=Replay.spell(r.skill)+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':'');
+   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:art(r.skill))+
+    (r.remaining?'<small>'+esc(r.remaining)+'</small>':'')+'</span>';
+  }).join('');
+  if(!m)return details;
+  const label=Replay.effect[m.key]?.[0]||BattleIndex.generic(m.rank);
+  return details+'<span class="mapState state'+m.rank+(m.icon?' mapStateIcon':'')+'" aria-label="'+esc(label)+'">'+
    (m.icon?art(m.icon):symbols[m.rank])+
-   (marks.length>1?'<sup>+'+(marks.length-1)+'</sup>':'')+'</span>';
+   (regular.length>1?'<sup>+'+(regular.length-1)+'</sup>':'')+'</span>';
  }
  function mount(model,data,review,render,clock){
   const monkey=actor=>model.hasMonkeyKing&&Replay.key(data.heroNames[actor])==='monkey_king';
@@ -216,6 +226,26 @@ const BattleView=(()=>{
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
    }
+   const trollMarks=[...(scene.trollStates?.values()??[])].sort((a,b)=>Number(b.key===trollTrance)-Number(a.key===trollTrance));
+   for(const m of trollMarks){
+    const pin=points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    const tint=m.key===trollTrance?'#ffab60':'#ffd593',clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    const glyph=m.reveal?art(m.key):'⌁';
+    const drawn=pinAnnotation(pin,clock?42:18,18,'battleHeroMark battleStatusTimer',
+     '<span aria-label="'+m.label+(clock?' '+clock+'秒':'')+'">'+glyph+(clock?'<b>'+clock+'</b>':'')+'</span>',
+     '--mark-color:'+tint+';');
+    if(!drawn&&m.key===trollTrance){
+     pinAnnotation(pin,18,18,'battleHeroMark battleStatusTimer',
+      '<span aria-label="'+m.label+(clock?' '+clock+'秒':'')+'">'+glyph+'</span>','--mark-color:'+tint+';');
+    }
+    // Keep the remaining-duration ring even when a crowded fight
+    // leaves no room for the textual timer beside a portrait.
+    if(m.normal>0&&m.remaining>0){
+     ctx.beginPath();ctx.arc(pin.u,pin.v,size/2+4,-tau/4,tau*(m.remaining/m.normal-.25));
+     ctx.strokeStyle=tint;ctx.lineWidth=1.8;ctx.stroke();
+    }
+   }
    for(const [actor,marks] of scene.heroMarks??[]){
     const pin=points.find(q=>q.i===actor);
     if(!pin)continue;
@@ -323,6 +353,19 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k==='invoker_chaos_meteor'&&r>0){
+     if(!inView([x,y],r+4))continue;
+     ctx.save();
+     ctx.globalAlpha=z.impact?1-z.phase*.85:1;
+     circle(x,y,r,tint+(z.impact?'4a':'13'),tint,z.impact?2:1.4,z.warning?[4,4]:[]);
+     if(z.impact)circle(x,y,r*Math.max(.1,z.phase),null,'#ffe4a3',1.25);
+     ctx.restore();
+     continue;
+    }
+    if(k===trollAxes){
+     circle(x,y,r,'#ffd59318','#ffd593',1.5);
+     continue;
+    }
     if(z.axis){
      const end=px(z.axis);
      if(k===finger){
@@ -496,10 +539,17 @@ const BattleView=(()=>{
       else arrow(end,start,tint,1.6);
      }else if(rope)path([start,end],tint,1.7);
      else arrow(start,end,tint,1.5,true);
+    }else if(c.key===trollTrance&&length>0.1){
+     // At melee range the portrait circles can occlude the whole
+     // shaft. Draw the same observed bearing on the outside of both pins.
+     const anchor=[b[0]+dx*r/length,b[1]+dy*r/length];
+     const tip=[anchor[0]+dx*8/length,anchor[1]+dy*8/length];
+     arrow(anchor,tip,'#101a21',3);
+     arrow(anchor,tip,tint,1.65);
     }
     circle(...b,r,null,tint,1.6);
     guides.push({a,b,r});
-    if(siphon||!scene.casts.some(z=>z.cast===c.cast)){
+    if(c.key!==trollTrance&&(siphon||!scene.casts.some(z=>z.cast===c.cast))){
      const n=siphon?drainCounts.get(c.cast):1;
      const text=siphon?(c.ally?'法力吸取 · 传蓝':n>1?title(c.key)+' ×'+n:title(c.key)):title(c.key);
      label(c.key,a,6,-1.1,art(c.key),zoom>=2?text:'',tint,c.cast);
@@ -508,7 +558,7 @@ const BattleView=(()=>{
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest);
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
-    const retreat=m.key===reverse, stroke=retreat?'#dfbdfb':'#ffda8a';
+    const retreat=m.key===reverse, stroke=retreat?'#dfbdfb':m.key===blast?color(blast):'#ffda8a';
     circle(...a,4,null,stroke,1.2);
     if(retreat){
      const length=Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -517,7 +567,7 @@ const BattleView=(()=>{
      const tip=[b[0]+(a[0]-b[0])*trim/length,b[1]+(a[1]-b[1])*trim/length];
      path([a,tip],'#161928',3.4);
      arrow(a,tip,'#e0bdfb',1.65,true);
-    }else arrow(a,b,'#ffd282ad',1.3,true);
+    }else arrow(a,b,m.key===blast?stroke+'ad':'#ffd282ad',1.3,true);
     circle(...b,4,stroke+'55',stroke);
    }
    for(const m of scene.swaps??[]){
@@ -576,6 +626,7 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
     if(k===drain&&scene.connections.some(z=>z.cast===c.cast))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
@@ -601,6 +652,35 @@ const BattleView=(()=>{
    const trails=[];
    for(const f of scene.flights){
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.key===blast&&f.cone){
+     // A forward-moving band with a bright front. Keep the world
+     // dimensions at all zooms and leave the swept area unfilled.
+     const origin=f.cone.slice(0,2), dx=f.head[0]-origin[0],dy=f.head[1]-origin[1];
+     const travelled=Math.hypot(dx,dy);
+     if(travelled>1){
+      const d=Math.atan2(b[1]-px(origin)[1],b[0]-px(origin)[0]),u=-Math.sin(d),v=Math.cos(d);
+      const far=f.cone[3]*unit,tailDist=Math.hypot(f.head[0]-f.tail[0],f.head[1]-f.tail[1]);
+      const near=(f.cone[3]-(f.cone[3]-f.cone[2])*Math.min(1,tailDist/travelled))*unit;
+      const offset=([x,y],r)=>[x+u*r,y+v*r],front=[offset(b,-far),offset(b,far)];
+      ctx.beginPath();ctx.moveTo(...front[0]);ctx.lineTo(...front[1]);
+      ctx.lineTo(...offset(a,near));ctx.lineTo(...offset(a,-near));ctx.closePath();
+      ctx.fillStyle=tint+'29';ctx.fill();
+      path(front,tint,2.3);
+      path([offset(a,-near),front[0]],tint+'86',1);
+      path([offset(a,near),front[1]],tint+'86',1);
+      if(Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.4);
+     }
+     continue;
+    }
+    if(f.meteorRadius!==undefined){
+     const r=f.meteorRadius*unit;
+     if(!inView(b,r+8))continue;
+     if(r>0)circle(...b,r,tint+'2c',tint+'dc',1.5);
+     path([a,b],tint+'8a',3.5);
+     arrow(a,b,'#ffd09b',1.35);
+     circle(...b,2.8,'#ffeead',tint,1);
+     continue;
+    }
     if(f.cone){
      const near=f.cone[2]*unit,far=f.cone[3]*unit;
      if(near!==far)band(px(f.cone.slice(0,2)),b,near,far,tint);

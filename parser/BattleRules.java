@@ -7,13 +7,15 @@ import java.util.*;
  * provides a desktop differential test without changing the input DEM. */
 final class BattleRules {
     static final Set<String> BLINK=Set.of("item_blink","item_overwhelming_blink","item_swift_blink","item_arcane_blink");
+    static final String TROLL_AXES="troll_warlord_whirling_axes_melee", TROLL_TRANCE="troll_warlord_battle_trance",
+        TROLL_ENSNARE="modifier_troll_warlord_berserkers_rage_ensnare";
     static final String WALK_REVERSE="faceless_void_time_walk_reverse";
     static final Set<String> PUSH=Set.of("item_force_staff","item_hurricane_pike","item_force_boots",
         "item_psychic_headband","item_tpscroll","furion_teleportation","antimage_blink","queenofpain_blink",
         "pangolier_swashbuckle","faceless_void_time_walk","slark_pounce","mirana_leap");
     static final String CHRONO="faceless_void_chronosphere", HOLE="enigma_black_hole",
         CLOUD="zuus_cloud", SHRAPNEL="sniper_shrapnel", STORM="abyssal_underlord_firestorm",
-        CASK="witch_doctor_paralyzing_cask", WALL="invoker_ice_wall",
+        CASK="witch_doctor_paralyzing_cask", WALL="invoker_ice_wall", BLAST="invoker_deafening_blast",
         SLASH="pangolier_swashbuckle", CRASH="pangolier_shield_crash", FIRE="dragon_knight_breathe_fire",
         WHIP="ringmaster_tame_the_beasts", REPLICA="dark_seer_wall_of_replica",
         ORB="puck_illusory_orb", SHIP="kunkka_ghostship", SEEKER="necrolyte_death_seeker",
@@ -62,6 +64,10 @@ final class BattleRules {
     static String normal(String key) {
         return key.replace("item_","").replace("_","").replace("zuus","zeus")
             .replace("abyssalunderlord","underlord");
+    }
+    static boolean blastModifier(String modifier) {
+        return modifier.equals("modifier_invoker_deafening_blast_knockback")
+            || modifier.equals("modifier_invoker_deafening_blast_disarm");
     }
     static boolean matches(String resource,String key) {
         if (resource.isEmpty() || key==null) return false;
@@ -182,6 +188,7 @@ final class BattleRules {
             case "mirana_spell_arrow","mirana_arrow" -> "mirana_arrow";
             case "lion_spell_impale","lion_spell_impale_shard" -> "lion_impale";
             case "windrunner_spell_powershot","windrunner_spell_powershot_channel" -> "windrunner_powershot";
+            case BLAST -> BLAST;
             case "pudge_meathook" -> "pudge_meat_hook";
             case "witchdoctor_cask", "wd_ti8_immortal_bonkers_cask" -> CASK;
             case "earthshaker_slugger" -> "earthshaker_slugger";
@@ -274,6 +281,8 @@ final class BattleRules {
             case "lina_dragon_slave" -> distance>=1074 ? new Width(275,200) : null;
             case "snapfire_scatterblast" -> distance>=799 ? new Width(250,400) : null;
             case IMPALE -> new Width(140,140);
+            // Valve Invoker 7.42 hero data sha256 fc1e0b7… (skills-coverage-7.42.json).
+            case BLAST -> new Width(175,225);
             case "mirana_arrow" -> Math.abs(distance-3000)<1 ? new Width(115,115) : null;
             case "shadow_demon_shadow_poison", "clinkz_burning_barrage" -> new Width(200,200);
             case "drow_ranger_wave_of_silence" -> new Width(250,250);
@@ -383,6 +392,7 @@ final class BattleRules {
             case "item_mask_of_madness" -> modifier.equals("modifier_item_mask_of_madness_berserk");
             case "item_blade_mail" -> modifier.equals("modifier_item_blade_mail_reflect");
             case "item_satanic" -> modifier.equals("modifier_item_satanic_unholy");
+            case TROLL_TRANCE -> modifier.equals("modifier_"+TROLL_TRANCE);
             default -> false;
         };
     }
@@ -406,7 +416,7 @@ final class BattleRules {
     }
     static boolean control(String mod) {
         return mod.equals("modifier_faceless_void_chronosphere_freeze") ||
-            mod.equals("modifier_enigma_black_hole_pull");
+            mod.equals("modifier_enigma_black_hole_pull") || mod.equals(TROLL_ENSNARE);
     }
     static int delay(String k) {
         return switch (k) {
