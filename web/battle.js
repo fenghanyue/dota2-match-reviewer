@@ -4,6 +4,8 @@ const BattleIndex=(()=>{
  'use strict';
  const finite=Number.isFinite;
  const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
+ const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
+ const controlIcons=Object.freeze({modifier_faceless_void_timelock_freeze:'faceless_void_time_lock'});
  const millis=t=>Math.floor(t*1000+.000001);
  const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
  const globals=Object.keys(globalNames);
@@ -18,7 +20,7 @@ const BattleIndex=(()=>{
  const importantSkills=new Set(('sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall abyssal_underlord_firestorm '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
-  'spirit_breaker_charge_of_darkness wisp_tether').split(' '));
+  'spirit_breaker_charge_of_darkness wisp_tether '+walk+' '+reverse).split(' '));
  const groupControl={modifier_faceless_void_chronosphere_freeze:'faceless_void_chronosphere',
   modifier_enigma_black_hole_pull:'enigma_black_hole'};
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
@@ -293,7 +295,10 @@ const BattleIndex=(()=>{
   }
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
-  const allowedKey=k=>validKey(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):allowed(p,'skill',k));
+  const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
+  const allowedKey=(k,j)=>validKey(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+   allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
+    Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
   // never grants access to the hero's hidden counters or future values.
   const innateByHero=new Map();
@@ -325,7 +330,9 @@ const BattleIndex=(()=>{
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }
   for(const [i,heroName] of data.heroNames.entries()){
-   skills.set(i,new Set(BattleCatalog.heroes[Replay.key(heroName)]||[]));
+   const owner=Replay.key(heroName);
+   skills.set(i,new Set(BattleCatalog.heroes[owner]||[]));
+   if(owner==='faceless_void')skills.get(i).add(reverse);
   }
   for(const [k,v] of Object.entries(Replay.effect))effects.set(k,v);
   for(const r of b?.links||[]){
@@ -447,10 +454,24 @@ const BattleIndex=(()=>{
     (source!==-2||c[8]===tick&&l[5]===serial&&l[0]===from&&l[7]===c[5]));
    return same.length===1&&end-same[0][0]<normal-tolerance;
   }
+  // Treat overlapping out/return/next-out arrows as one passage. A new
+  // observed movement supersedes an older arrow only at its own start.
+  const walks=new Map(),untilNextWalk=new WeakMap(),hasReturn=new Set();
+  for(const r of b?.moves||[]){
+   const k=castKey(b.casts[r[2]]);
+   if(!faceless(r[3])||(k!==walk&&k!==reverse))continue;
+   if(k===reverse)hasReturn.add(r[2]);
+   if(!walks.has(r[3]))walks.set(r[3],[]);
+   walks.get(r[3]).push(r);
+  }
+  for(const records of walks.values()){
+   records.sort((a,b)=>a[0]-b[0]||a[2]-b[2]);
+   for(let i=1;i<records.length;i++)untilNextWalk.set(records[i-1],records[i][0]);
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
-   const end=kind==='hits'?r[0]+360:kind==='moves'?Math.max(r[0],r[1])+1450:r[1];
+   const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+1450,untilNextWalk.get(r)??Infinity):r[1];
    index.add(kind,r,r[0],end);
    if(kind==='flights'&&r[5]===1&&r[6]>=0){
     const c=b.casts[r[6]];
@@ -538,7 +559,17 @@ const BattleIndex=(()=>{
      const pr=priority(r.kind,r.flags);
      let holder=out.badges.get(r.target);
      if(!holder){holder=[];out.badges.set(r.target,holder)}
-     holder.push({key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit});
+     const icon=Object.hasOwn(controlIcons,r.kind)?controlIcons[r.kind]:null;
+     const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
+     // A single affected target has one badge for a particular control
+     // family. Keep overlapping/refreshed intervals without counting twice.
+     if(icon){
+      if(reveal&&r.skill===icon&&Replay.key(r.actor)==='faceless_void')mark.icon=icon;
+      const existing=holder.findIndex(m=>m.family===r.kind);
+      mark.family=r.kind; // local only, stripped before returning the scene
+      if(existing<0)holder.push(mark);
+      else if(mark.icon&&!holder[existing].icon)holder[existing]=mark;
+     }else holder.push(mark);
      if(extra&&Object.hasOwn(groupControl,r.kind)){
       if(!controls.has(extra))controls.set(extra,new Set());
       controls.get(extra).add(r.target);
@@ -588,7 +619,7 @@ const BattleIndex=(()=>{
     if(!showCast(c,side,t))continue;
     if(replica){
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
-    }else if(!allowedKey(k))continue;
+    }else if(!allowedKey(k,c[2]))continue;
     const actor=c[2],target=c[3];
     if(kind==='impact'){
      if(!p.layers.areas||side!=='all'&&!same(actor,side))continue;
@@ -622,6 +653,7 @@ const BattleIndex=(()=>{
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-from)/1000,normal:r[7],from});
     }else if(kind==='cast'){
+     if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
      const point=hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
      if(!point)continue;
@@ -690,7 +722,9 @@ const BattleIndex=(()=>{
     }
    }
    for(const [j,marks] of out.badges){
-    const display=marks.filter(m=>!items.has(j+':'+m.skill)).sort((a,b)=>a.rank-b.rank);
+    const display=marks.filter(m=>!items.has(j+':'+m.skill))
+     .sort((a,b)=>a.rank-b.rank||Number(!!b.icon)-Number(!!a.icon));
+    for(const mark of display)delete mark.family;
     if(display.length)out.badges.set(j,display);else out.badges.delete(j);
    }
    for(const z of out.areas){

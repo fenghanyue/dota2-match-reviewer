@@ -7,6 +7,7 @@ import java.util.*;
  * provides a desktop differential test without changing the input DEM. */
 final class BattleRules {
     static final Set<String> BLINK=Set.of("item_blink","item_overwhelming_blink","item_swift_blink","item_arcane_blink");
+    static final String WALK_REVERSE="faceless_void_time_walk_reverse";
     static final Set<String> PUSH=Set.of("item_force_staff","item_hurricane_pike","item_force_boots",
         "item_psychic_headband","item_tpscroll","furion_teleportation","antimage_blink","queenofpain_blink",
         "pangolier_swashbuckle","faceless_void_time_walk","slark_pounce","mirana_leap");
