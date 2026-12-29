@@ -684,8 +684,13 @@ public final class BattleExport {
     private boolean isMonkey(int j) {
         return j>=0 && j<10 && "monkey_king".equals(game.heroNames[j]);
     }
+    // Morphling keeps his selected hero handle when he copies these two
+    // basic spells. Keep the original hero restriction for ultimate effects.
+    private boolean monkeyBasics(int j) {
+        return isMonkey(j) || (j>=0 && j<10 && "morphling".equals(game.heroNames[j]));
+    }
     private boolean monkeySpring(Cast c) {
-        return c.key.equals(BattleRules.SPRING) && rules.enabled(c.key) && isMonkey(c.slot);
+        return c.key.equals(BattleRules.SPRING) && rules.enabled(c.key) && monkeyBasics(c.slot);
     }
     private boolean awake(Entity e) {
         return e!=null && integer(n(e,"m_iHealth"),0)>0;
@@ -712,7 +717,7 @@ public final class BattleExport {
     private void monkeyStates(int tick) throws IOException {
         // Match the roster hero's full handle. Soldier and illusion
         // copies may occupy the same class but do not own the annotation.
-        for (int j=0;j<10;j++) if (isMonkey(j)) {
+        for (int j=0;j<10;j++) if (monkeyBasics(j)) {
             Entity hero=game.heroes[j];
             for (int kind=0;kind<2;kind++) {
                 MonkeyMark mark=monkeyMarks[j][kind];
@@ -731,7 +736,7 @@ public final class BattleExport {
             if (kind<0 || m.parent!=m.caster || m.isAura || endedMods.contains(m.serial)) continue;
             int j=slot(m.parent);
             Entity hero=entity(m.parent);
-            if (!isMonkey(j) || !awake(hero)) continue;
+            if (!(kind==0?monkeyBasics(j):isMonkey(j)) || !awake(hero)) continue;
             String skill=kind==0?BattleRules.TREE_DANCE:BattleRules.TRANSFIGURATION;
             if (!rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) continue;
             Number tree=kind==0?n(hero,"m_nPerchedTree"):null;
@@ -1648,6 +1653,37 @@ public final class BattleExport {
         return true;
     }
 
+    private static final String MORPH="morphling_replicate", WAVE="morphling_waveform",
+        ADAPTIVE="morphling_adaptive_strike_agi";
+    private boolean morphlingState(Modifier m, int j, Cast c) throws IOException {
+        if (c==null || m.isAura || c.slot<0 || !"morphling".equals(game.heroNames[c.slot])) return false;
+        // The engine stores Morphling as the parent, and the copied hero
+        // as the caster. The manager stays up across many shorter forms.
+        boolean manager=m.name.equals("modifier_"+MORPH+"_manager");
+        if ((manager || m.name.equals("modifier_"+MORPH)) && MORPH.equals(c.key) &&
+                c.source==m.parent && good(c.target) && c.target==m.caster &&
+                (slot(m.caster)>=0 || (c.flags&128)!=0) && rules.enabled(MORPH)) {
+            // An illusion has its own handle and no roster slot. The
+            // manager's log still identifies the copied hero type.
+            Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+                key(c.key),-1,m.duration,m.ability,mask(entity(m.parent)),c.id);
+            add(links,row);
+            heroEffects.put(m.serial,row);
+            return true;
+        }
+        boolean wave=WAVE.equals(c.key) && m.parent==c.source && m.name.equals("modifier_"+WAVE) &&
+            Math.abs(now-c.time)<=70;
+        boolean strike=ADAPTIVE.equals(c.key) && c.target==m.parent && m.name.equals("modifier_morphling_adaptive_strike") &&
+            now>=c.time && now-c.time<=4000;
+        if (!(wave || strike) || m.caster!=c.source || !rules.enabled(c.key)) return false;
+        // Waveform already advances in the launch packet. Adaptive Strike
+        // acquires a moving target at the impact position before pushing it.
+        Point origin=wave?previous[j]:position(game.heroes[j]);
+        if (origin!=null && previousHeroHandle[j]==m.parent && previousHeroAlive[j])
+            forced.put(m.serial,new Motion(c,j,Math.max(now,c.time),origin,mask(game.heroes[j]),null));
+        return true;
+    }
+
     private boolean batriderStatus(Modifier m,int target) throws IOException {
         boolean fly=("modifier_"+FIREFLY).equals(m.name);
         if (target<0 || m.isAura || !fly && !("modifier_"+LASSO).equals(m.name)) return false;
@@ -1686,6 +1722,7 @@ public final class BattleExport {
         if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
+            if (morphlingState(m,j,c)) return;
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
                     rules.enabled(BattleRules.BLAST) && BattleRules.BLAST.equals(spell(entity(m.ability)))) {
                 Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
@@ -1777,7 +1814,8 @@ public final class BattleExport {
                     (c!=null && c.source==m.parent && c.source==m.caster && rules.selfBuff(c.key,m.name))) {
                 Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
                     key(ability),-1,m.duration,m.ability);
-                if (coldSnap || ghostWalk || graspRoot || weaverSwarm) {
+                if (coldSnap || ghostWalk || graspRoot || weaverSwarm ||
+                        m.name.equals("modifier_stunned") && ADAPTIVE.equals(ability) && rules.enabled(ADAPTIVE)) {
                     row=Arrays.copyOf(row,13);
                     row[12]=weaverSwarm ? mask(entity(m.parent)) : mask(entity(m.parent)) & mask(entity(m.caster));
                 }
@@ -2665,7 +2703,7 @@ public final class BattleExport {
             }
             return;
         }
-        if (p.name.equals("monkey_king_spring") && isMonkey(slot(p.caster)) && rules.enabled(BattleRules.SPRING)) {
+        if (p.name.equals("monkey_king_spring") && monkeyBasics(slot(p.caster)) && rules.enabled(BattleRules.SPRING)) {
             springLand(p);
             return;
         }
@@ -4039,6 +4077,12 @@ public final class BattleExport {
             it.remove();
             Entity hero=game.heroes[m.target];
             Point p=position(hero);
+            if (ADAPTIVE.equals(m.cast.key)) {
+                // The first unstunned packet can include a walking step.
+                // Use the last position still under the motion controller.
+                if (handle(hero)!=m.cast.target || now<=m.start) continue;
+                p=previous[m.target];
+            }
             if (BattleRules.WALK_REVERSE.equals(m.cast.key)) {
                 if (handle(hero)!=m.cast.source || integer(n(hero,"m_iHealth"),0)<=0) continue;
                 Point terminal=reverseEnds.get(entry.getKey());

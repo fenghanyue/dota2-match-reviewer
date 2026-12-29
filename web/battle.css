@@ -116,3 +116,16 @@
 .marker.battleShukuchi>.mapPortrait{opacity:.56}
 .mapState.mapStateDetail-weaver-shukuchi{top:13px;border-color:#83e4df;background:#154447}
 .mapState.mapStateDetail-weaver-swarm{top:13px;border-color:#cde28a;background:#34411d}
+
+/* Change the selected portrait only. The copied hero, HP and effects stay legible. */
+.marker.battleWaveform>img,.marker.battleWaveform>.replay-art{opacity:.48}
+.mapState.mapStateDetail-morph-str,.mapState.mapStateDetail-morph-agi{left:auto;right:-6px;top:12px;z-index:1}
+.mapState.mapStateDetail-morph-str{border-color:#ff9f89;background:#b72520}
+.mapState.mapStateDetail-morph-agi{border-color:#a3ff92;background:#157538}
+.mapState.mapStateDetail-morph-copy,.mapState.mapStateDetail-morph-base{width:18px;height:18px;left:-10px;top:-8px;z-index:1;border-color:#6cf1fc}
+.mapStateDetail-morph-copy small,.mapStateDetail-morph-base small{right:17px;top:2px}
+.mapState.mapStateDetail-morph-base{border-color:#9bacbc}
+.mapStateDetail-morph-base .replay-art{filter:grayscale(1);opacity:.42}
+.mapStateDetail-morph-base:after{content:"本";position:absolute;color:#fff;text-shadow:0 1px 2px #001}
+.mapState.mapStateDetail-morph-stun{border-color:#a4dcff;background:#224b67;top:-6px}
+.mapStateDetail-morph-stun small{right:14px}
