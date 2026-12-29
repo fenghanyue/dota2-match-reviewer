@@ -286,6 +286,7 @@ const Replay=(()=>{
    ['jakiro_dual_breath_burn','jakiro_dual_breath'],
    ['jakiro_ice_path_stun','jakiro_ice_path'],
    ['jakiro_macropyre_burn','jakiro_macropyre'],
+   ['jakiro_macropyre_ice_edge_slow','jakiro_macropyre','冰墙减速'],
    ['windrunner_powershot_slow','windrunner_powershot'],
    ['night_stalker_crippling_fear','night_stalker_crippling_fear'],
    ['night_stalker_void','night_stalker_void'],

@@ -149,6 +149,9 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
+ const breath='jakiro_dual_breath',icePath='jakiro_ice_path',pyre='jakiro_macropyre',
+  iceStun='modifier_jakiro_ice_path_stun',pyreBurn='modifier_jakiro_macropyre_burn',iceSlow='modifier_jakiro_macropyre_ice_edge_slow';
+ const jakiroAxis=k=>k===breath||k===icePath||k===pyre;
  const importantSkills=new Set(([scatter,cookie,shredder,kisses,gobble,spit,napalm,flame,firefly,lasso,swarm,shukuchi,lapse,allyLapse,edge,cart,mount,ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
@@ -158,6 +161,7 @@ const BattleIndex=(()=>{
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [clap,cinder])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
+ for(const k of [breath,icePath,pyre])importantSkills.add(k);
  for(const k of [timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
@@ -248,6 +252,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
+  if(g==='state'&&(k===pyreBurn||k===iceSlow))return true;
   if(g==='state')return k===wet||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(k===silGlaives||k==='silencer_brain_drain')return false;
@@ -1970,7 +1975,7 @@ const BattleIndex=(()=>{
      if(r.kind===wet||r.kind==='modifier_'+clap)continue;
      if(baneKinds.includes(r.kind)&&(baneNative.has(r.target+':'+r.kind)||
        !allowedKey(r.kind.startsWith(sleep)?nightmare:grip)))continue;
-     if(sawState(r))continue;
+     if(sawState(r)||r.skill===breath)continue;
      if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
@@ -1987,6 +1992,9 @@ const BattleIndex=(()=>{
      if((speared||batStatus||undeadStatus)&&(!reveal||!allowedKey(r.skill)))continue;
      if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&r.skill===manaVoid&&!allowedKey(manaVoid))continue;
+     if(r.kind===iceStun||r.kind===pyreBurn||r.kind===iceSlow){
+      if(!reveal&&r.kind!==iceStun||reveal&&!allowedKey(r.skill))continue;
+     }
      if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
      const ended=kind==='controlEnd';
      if(r.control&&reveal&&allowedKey(r.skill)){
@@ -2023,6 +2031,15 @@ const BattleIndex=(()=>{
        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
       const old=holder.findIndex(m=>m.detail===mark.detail);
       if(old<0)holder.push(mark);else holder[old]=mark;
+     }else if(reveal&&(r.kind===iceStun||r.kind===pyreBurn||r.kind===iceSlow)){
+      const stun=r.kind===iceStun;
+      mark.detail=stun?'jakiro-stun':r.kind===iceSlow?'jakiro-slow':'jakiro-burn';
+      mark.label=stun?'冰封路径 · 眩晕':r.kind===iceSlow?'冰墙减速':'烈焰焚身 · 灼烧';
+      // Damage and edge slow refresh without a new cast. Neither is a
+      // second stun; do not advertise their linger as total time left.
+      if(stun&&finite(r.expectedEnd))mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const i=holder.findIndex(m=>m.detail===mark.detail);
+      if(i<0)holder.push(mark);else holder[i]=mark;
      }else if(shiftSkill(r.skill)&&r.kind==='modifier_'+r.skill&&water(r.target)){
       // A tap followed by an immediate off event must not leave a
       // 760 ms cast caption. Only the active toggle receives an icon.
@@ -2216,6 +2233,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(jakiroAxis(k))continue; // statuses and axes already carry the map cues
      if(k===cinder||k===clap&&(clapHits.has(r[2]+':'+r[3]+':'+from)||Replay.key(data.heroNames[r[3]])==='meepo'))continue;
      if(k===timber||k===whirl||k===chakram||k===clap){
       if(!slot(r[2])||!slot(r[3])||r[12]&(32|128)||!(r[9]>0)||data.teams[r[2]]===data.teams[r[3]]||
@@ -2592,6 +2610,20 @@ const BattleIndex=(()=>{
       const [hp,max,on]=r[12].slice(i+1,i+4);
       if(hp>0&&hp<=max)out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius:r[6],from,
        pips:Math.ceil(8*hp/max),lit:on===1});
+      continue;
+     }
+     if(jakiroAxis(k)){
+      const point=r.slice(4,6),axis=r.slice(16,18),radius=r[6],normal=r[7],secondary=!!(r[9]&256);
+      // A particle does not establish the enemy's vision along the axis.
+      if(!own(actor,side)||(r[9]&522)!==522||r[13]!== (k===breath?4:3)||axis.length!==2||
+         !worldPoint(point)||!worldPoint(axis)||!(normal>0&&normal<=15000&&radius>=0&&radius<=1000))continue;
+      const elapsed=t-from;
+      // Macropyre's sweep is a visual transition into its first 0.5s
+      // burn check. Target effects are sourced exclusively from modifiers.
+      const progress=Math.min(1,k===breath?elapsed/normal:k===pyre?elapsed/500:1);
+      const front=axis.map((v,i)=>point[i]+(v-point[i])*progress);
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],from,point,axis,radius,normal,secondary,front,
+       warning:t<r[10],remaining:Math.max(0,normal-elapsed),frontRadius:k===breath?radius+125*progress:radius});
       continue;
      }
      if(k===cgCogs||k===cgHook){

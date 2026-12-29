@@ -29,6 +29,8 @@ const stackOnly=new Map([
 // These auras report a small refresh/linger value on application. If the
 // exact application has a recorded removal, that pair supplies its full interval.
 const refreshedAuras=new Set(['modifier_faceless_void_chronosphere_freeze','modifier_enigma_black_hole_pull','modifier_sniper_shrapnel_slow','modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
+refreshedAuras.add('modifier_jakiro_macropyre_burn');
+refreshedAuras.add('modifier_jakiro_macropyre_ice_edge_slow');
 function towerAuraSourceTeam(actor){
  const faction=/^npc_dota_(goodguys|badguys)_tower[1-4](?:_(?:top|mid|bot))?$/.exec(actor)?.[1];
  return faction==='goodguys'?2:faction==='badguys'?3:null;
@@ -430,6 +432,21 @@ function recordedDebuffImmunity(b){
   if(!immune[j].some(([start])=>Math.abs(start-at)<=70))immune[j].push([at,Math.round(s.end*1000)]);
  }
  return immune;
+}
+// Ice Path may freeze a late entrant for only a fraction of the usual
+// stun. Keep the log's per-victim times, including early removal on purge.
+function jakiroStatuses(b,deaths){
+ if(b?.version!==1)return;
+ let immune;
+ for(const list of statuses)for(const s of list){
+  const stun=s.kind==='modifier_jakiro_ice_path_stun';
+  if(!stun&&s.kind!=='modifier_jakiro_macropyre_burn'&&s.kind!=='modifier_jakiro_macropyre_ice_edge_slow')continue;
+  s.end=Math.min(s.end,deaths[s.target].find(t=>t>=s.from)??Infinity);
+  if(stun){
+   immune??=recordedDebuffImmunity(b);
+   s.nonPiercingImmunity=immune[s.target];
+  }
+ }
 }
 function exactNightStalkerStates(b,deaths){
  if(b?.version!==1||!b.diagnostics?.nightStalkerEvidence)return;
@@ -1180,6 +1197,7 @@ function packState(){
  graspSerialStates(data.battle);
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
+ jakiroStatuses(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
  exactBrewStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);

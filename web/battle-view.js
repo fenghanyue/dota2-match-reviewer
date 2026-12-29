@@ -13,6 +13,7 @@ const BattleView=(()=>{
   form=light+'spirit_form',ignis=light+'will_o_wisp';
  const napalm='batrider_sticky_napalm',flame='batrider_flamebreak',firefly='batrider_firefly',lasso='batrider_flaming_lasso';
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
+ const breath='jakiro_dual_breath',icePath='jakiro_ice_path',pyre='jakiro_macropyre';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const timber='shredder_timber_chain',whirl='shredder_whirling_death',chakram='shredder_chakram';
  const ball='storm_spirit_ball_lightning',remnant='storm_spirit_static_remnant',vortex='storm_spirit_electric_vortex';
@@ -91,14 +92,14 @@ const BattleView=(()=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
-   const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
+   const icon=r.detail==='jakiro-slow'?'❄':r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
     freeze||r.detail==='wr-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
+   if(pin&&(r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='jakiro-stun')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -617,6 +618,46 @@ const BattleView=(()=>{
      path([offset(mid,-start*.7),offset(mid,start*.7)],'#e1f9fece',1.5);
     }
    }
+   function drawJakiro(z){
+    const a=px(z.point),b=px(z.front),axis=px(z.axis),k=z.key;
+    const angle=Math.atan2(axis[1]-a[1],axis[0]-a[0]),ux=Math.cos(angle),uy=Math.sin(angle);
+    const offset=([x,y],across,along=0)=>[x+ux*along-uy*across,y+uy*along+ux*across];
+    const start=z.radius*unit,r=z.frontRadius*unit,len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const cone=k===breath,ice=k===icePath,edge=k===pyre&&z.secondary;
+    const tint=cone?z.secondary?'#ff6844':'#64caff':edge?'#a5ffee':ice?'#86e6ff':'#ff7134';
+    const polygon=[offset(a,start),offset(b,r),offset(b,-r),offset(a,-start)];
+    path([...polygon,polygon[0]],tint+'c0',1.15,z.warning?[4,3]:[]);
+    ctx.fillStyle=tint+(z.warning?'13':cone?'36':ice?'2d':'26');ctx.fill();
+    if(cone){
+     // Both cones share a bearing. Keep each advancing rim distinct
+     // even when the later fire has swept over most of the ice.
+     const rim=[offset(b,-r),offset(b,0,Math.min(4,r*.25)),offset(b,r)];
+     path(rim,'#122234',3.7);path(rim,tint,2.3);
+     if(len>6)arrow(offset(b,0,-Math.min(18,len)),b,z.secondary?'#ffbd85':'#caf4ff',1.7);
+     if(zoom>=2.1&&(!z.secondary||!scene.areas.some(q=>q.cast===z.cast&&!q.secondary)))
+      label(k,offset(b,r*.7),4,.7,art(k),title(k),tint,z.cast);
+     return;
+    }
+    if(ice||edge){
+     path([a,b],'#102c45',3,z.warning?[5,4]:[]);
+     path([a,b],tint,1.7,z.warning?[5,4]:[]);
+     if(!z.warning&&r>0)for(let d=5;d<len;d+=edge?11:9){
+      const mid=offset(a,0,d);
+      path([offset(mid,-.72*r),offset(mid,.72*r)],edge?'#d8ffff':'#b2eaffaa',1.25);
+     }
+    }else{
+     // Dark underlay keeps the burning lane legible on river and grass.
+     path([a,b],'#602118b0',3.5);path([a,b],'#ffad53',1.6);
+     for(let d=8;d<len;d+=15){
+      const mid=offset(a,0,d),rise=Math.min(r*.55,8)*(1+.22*Math.sin(time*.007+d));
+      path([offset(mid,-rise,-3),offset(mid,0,3),offset(mid,rise,-3)],'#ffad53c0',1.55);
+     }
+    }
+    if(!edge&&zoom>=2.1){
+     const caption=z.warning?'冰封路径 · 预警':title(k)+' '+(Math.max(100,z.remaining)/1000).toFixed(1)+'秒';
+     label(k,b,4,ice?-.75:.75,art(k),caption,tint,z.cast);
+    }
+   }
    function drawChain(a,b,tint){
     const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
     if(len<1)return;
@@ -826,6 +867,10 @@ const BattleView=(()=>{
    }
    const unitGroups=new Set();
    for(const z of scene.areas){
+    if(z.key===breath||z.key===icePath||z.key===pyre){
+     if(z.front)drawJakiro(z);
+     continue;
+    }
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
@@ -1582,6 +1627,7 @@ const BattleView=(()=>{
     if(shift(c.actor,k)||k===waveform&&scene.moves.some(m=>m.cast===c.cast)||
        k==='morphling_morph_replicate'&&scene.badges.get(c.actor)?.some(m=>m.copy))continue;
     if((k===perch||k===spring||k===springEarly)&&monkeyBasics(c.actor))continue;
+    if((k===breath||k===icePath||k===pyre)&&scene.areas.some(z=>z.cast===c.cast))continue;
     if(k===army&&monkey(c.actor))continue;
     if(k===powershot&&scene.channels.some(q=>q.key===k&&q.cast===c.cast))continue;
     if((k===roar||k===roar+'_bear'||k==='lone_druid_entangle')&&scene.areas.some(z=>z.cast===c.cast))continue;
