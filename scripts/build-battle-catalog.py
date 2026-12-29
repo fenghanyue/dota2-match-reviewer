@@ -158,8 +158,10 @@ def traits(a):
 
 def build(heroes, abilities, items):
     ult = sorted(k for k, a in abilities.items() if a['type'] == 1)
+    special_recommended = {'dazzle_poison_touch', 'dazzle_shallow_grave',
+                           'dazzle_shadow_wave', 'dazzle_through_the_realm'}
     default = sorted(k for k, a in abilities.items() if k not in NOISE and
-                     (a['type'] == 1 or CONTROL.search(a['desc_loc'])))
+                     (k in special_recommended or a['type'] == 1 or CONTROL.search(a['desc_loc'])))
     variants_by_name = {}
     radii, channels, bonuses = {}, {}, {}
     # Confirmed non-standard fields have a corresponding particle/thinker

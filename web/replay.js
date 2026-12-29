@@ -747,6 +747,45 @@ function exactWeaverStates(b,deaths){
 // The combat log gives the copy window and the hero being copied. The
 // native form modifier turns on/off inside that window, independently of
 // its remaining time. A target dying does not end Morphling's own form.
+function exactDazzleStates(b,deaths){
+ const source=heroIndex('dazzle');
+ if(source<0)return;
+ const grave='dazzle_shallow_grave',touch='dazzle_poison_touch',hex='modifier_hexxed';
+ const native=new Map();
+ for(const r of b?.links??[]){
+  const [from,target,mode,actor,,serial,parent,caster,spell,end,normal,,mask]=r;
+  const kind=b.names[mode],skill=b.names[spell];
+  if(actor!==source||!statuses[target]||!entityHandle(parent)||!entityHandle(caster)||serial<0||
+     !(kind==='modifier_'+grave&&skill===grave||kind===hex&&skill===touch)||end>=0&&end<=from)continue;
+  const id=target+':'+kind;
+  if(!native.has(id))native.set(id,[]);
+  native.get(id).push({from,target,kind,skill,end,normal,mask,serial});
+ }
+ for(const [target,list] of statuses.entries()){
+  for(let i=list.length-1;i>=0;i--){
+   const s=list[i];
+   if(key(s.actor)!=='dazzle'||s.stolen||
+      !(s.kind==='modifier_'+grave||s.kind===hex&&s.skill===touch))continue;
+   // Keep combat-log fallback for old files. An exact native modifier
+   // replaces only its independent interval, not another hero's hex.
+   const r=native.get(target+':'+s.kind)?.find(r=>Math.abs(r.from-Math.round(s.from*1000))<=70);
+   if(r)list.splice(i,1);
+   else if(s.kind===hex){s.tag='剧毒之触 · 妖术';s.benefit=false;}
+  }
+ }
+ const seen=new Set();
+ for(const rows of native.values())for(const r of rows){
+  const {target,kind,skill,normal,mask,serial}=r,from=r.from/1000,
+    nominal=normal>0?(r.from+normal)/1000:null;
+  const end=Math.min(r.end>=0?r.end/1000:nominal??Infinity,
+    deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  const id=target+':'+serial+':'+r.from;
+  if(end<=from||seen.has(id))continue;
+  seen.add(id);
+  statuses[target].push({from,end,target,kind,skill,actor:'dazzle',tag:skill===grave?'薄葬':'剧毒之触 · 妖术',
+   benefit:skill===grave,expectedEnd:nominal,mask,flags:skill===touch?4:0,stacks:[]});
+ }
+}
 function packMorphling(b,deaths){
  const j=heroIndex('morphling');
  if(j<0||b?.version!==1)return;
@@ -1067,6 +1106,7 @@ function packState(){
  exactNightStalkerStates(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);
+ exactDazzleStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  exactBatriderStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);

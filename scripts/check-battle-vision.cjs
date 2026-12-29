@@ -74,6 +74,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    boundary(r[0]);boundary(r[1]);
    if(Array.isArray(r[10]))for(let i=0;i<r[10].length;i+=4)boundary(r[10][i]);
   }
+  for(const row of b.dazzleProjection||[]){
+   boundary(row[0]);boundary(row[1]);
+   for(let j=0;j<row[7].length;j+=7)boundary(row[7][j]);
+  }
   for(const row of b.silencerStates||[]){
    boundary(row[0]);boundary(row[1]);
    for(let j=0;j<row[11].length;j+=4)boundary(row[11][j]);
@@ -159,6 +163,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
    for(const f of s.flights){
+    if(f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'){
+     const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[5]===1&&r[3]===f.actor&&r[4]===f.target&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
+     assert.ok(row&&d.teams[f.actor]===team&&f.target>=0&&!f.targetHandle&&visible(row[14],team),
+      d.id+' hidden Dazzle flight source');
+     assert.ok(known(f.target,row[0],team)&&known(f.target,t,team),d.id+' hidden Dazzle projectile destination');
+     for(let i=frameIndex(d.frames,row[0]/1000);i<=frameIndex(d.frames,t/1000);i++)
+      assert.ok(d.teams[f.target]===team||visible(d.frames[i][2]?.[f.target]?.[7],team),
+       d.id+' Dazzle flight through an unseen target at '+t);
+     continue;
+    }
     if(['ringmaster_impalement','ringmaster_wheel','ringmaster_strongman_tonic'].includes(f.key)){
      assert.equal(d.teams[f.actor],team,d.id+' hidden Ringmaster flight source');
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);
@@ -308,7 +322,30 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      }
     }
    }
+   for(const z of s.dazzleSpirits||[]){
+    const row=b.dazzleProjection?.find(r=>r[0]===z.from&&r[2]===z.actor&&r[4]===z.soul&&r[5]===z.phase&&r[0]<=t&&t<r[1]);
+    assert.ok(row&&row[3]!==row[4],d.id+' inferred Dazzle entity');
+    if(d.teams[z.actor]!==team){
+     let k=0;while(k+7<row[7].length&&row[7][k+7]<=t)k+=7;
+     assert.ok(z.phase===0&&!z.start&&visible(row[7][k+6],team),d.id+' hidden Dazzle spirit or transit');
+     if(z.body)assert.ok(visible(row[7][k+3],team)&&known(z.actor,t,team),d.id+' hidden Dazzle body');
+    }
+   }
+   for(const m of s.dazzleStates?.values()??[]){
+    const rows=records[m.target].get(m.mode==='grave'?'modifier_dazzle_shallow_grave':'modifier_hexxed')||[];
+    assert.ok(known(m.target,t,team)&&index.alive(m.target,t)&&rows.some(r=>
+     Math.abs(r.from-m.since)<=1&&r.from<=t&&t<r.end&&
+     (d.teams[m.target]===team||visible(r.mask,team)&&known(m.target,r.from,team))),d.id+' hidden Dazzle badge');
+   }
    for(const h of s.hits){
+    if(h.dazzle){
+     const r=b.hits.find(r=>b.names[r[1]]===h.key&&r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&
+        (h.key==='dazzle_poison_touch'?r[12]&(1<<21):r[9]>0&&h.heal===!!(r[12]&(1<<20))));
+     assert.ok(r&&h.at<=t&&h.target>=0&&(d.teams[h.target]===team||
+      visible(r[4],team)&&known(h.target,h.at,team)&&known(h.target,t,team)),d.id+' hidden or unsupported Dazzle hit');
+     assert.deepEqual(Array.from(h.point),r.slice(5,7));
+     continue;
+    }
     if(h.target===-1&&['silencer_last_word','silencer_curse_of_the_silent'].includes(h.key)){
      const mode=h.key==='silencer_last_word'?1:3;
      const row=b.silencerStates?.find(r=>r[2]===mode&&r[4]===h.actor&&r[5]===h.handle&&
@@ -391,7 +428,15 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(observedGaze(item,t,team)||observedOrbit(item,t,team)){cues++;continue}
     const c=b.casts[item.cast];
     assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
-    assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
+    if(item.spirit){
+     const row=b.dazzleProjection?.find(r=>r[2]===c[2]&&r[4]===c[5]&&r[0]<=c[0]&&c[0]<r[1]&&r[5]!==1);
+     assert.ok(row&&d.heroNames[c[2]]==='dazzle',d.id+' unbound projection cast');
+     if(d.teams[c[2]]!==team)for(const at of [c[0],t]){
+      let k=0;while(k+7<row[7].length&&row[7][k+7]<=at)k+=7;
+      assert.ok(at<row[1]&&visible(row[7][k+6],team),d.id+' hidden projection cast');
+     }
+     assert.deepEqual(Array.from(item.point),c.slice(13,15),d.id+' projection cast origin');
+    }else assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
     if(d.teams[c[2]]!==team)assert.ok(visible(c[4],team),d.id+' unknown cast mask');
     if(item.key==='batrider_firefly'&&item.trails)assert.equal(d.teams[item.actor],team,d.id+' private fire path');
     if(item.aim){

@@ -355,6 +355,18 @@ public final class ReplayLibraryTest {
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Silencer interval "+bad);}
                 catch(IOException expected){}
             }
+            String dazzle="[100,500,1,22,23,0,12000,[100,12000,13000,13,14000,15000,15]]";
+            String withProjection=silencerBattle.replace("\"hits\":[]","\"hits\":[],\"dazzleProjection\":["+dazzle+"]");
+            playerFixture(file,withProjection);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("dazzle:1"),"record Dazzle projection layer");
+            for(String bad:List.of(dazzle.replace("22,23,0","22,22,0"),dazzle.replace("22,23,0","22,23,3"),
+                    dazzle.replace("15000,15","15000,16"),dazzle.replace("[100,12000","[101,12000"),
+                    dazzle.replace("100,500","100,125502"))){
+                playerFixture(file,withProjection.replace(dazzle,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Dazzle phase "+bad);}
+                catch(IOException expected){}
+            }
             String tomb="[100,500,41,0,22,12000,13000,30000,15,777,[100,12000,13000,15]]";
             String undead=medusa.replace("\"hits\":[]","\"deathTombs\":["+tomb+"],\"hits\":[]");
             Files.writeString(file.toPath(),undead);

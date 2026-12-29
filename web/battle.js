@@ -75,6 +75,10 @@ const BattleIndex=(()=>{
   ['modifier_ringmaster_unicycle_movement',[rmRide,'rm-ride','独轮车']],
  ]);
  const rmMapHidden=s=>!rmBadges.has(s.kind)&&(s.skill?.startsWith(rm)||s.kind.startsWith('modifier_'+rm));
+ const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzWave='dazzle_shadow_wave',
+  dzSpirit='dazzle_nothl_projection',dzEnd=dzSpirit+'_end',dzRealm='dazzle_through_the_realm',
+  dzPoisonMod='modifier_'+dzPoison,dzGraveMod='modifier_'+dzGrave,dzHex='modifier_hexxed',
+  dzHeal=1<<20,dzTouch=1<<21;
  const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent',
   silGlaives='silencer_glaives_of_wisdom';
  const silKinds=['modifier_'+silLast,'modifier_'+silLast+'_disarm','modifier_'+silGlobal,'modifier_'+silCurse];
@@ -173,7 +177,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return k===dzGraveMod||k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(k===silGlaives||k==='silencer_brain_drain')return false;
   return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
@@ -403,6 +407,21 @@ const BattleIndex=(()=>{
    }
   }
 
+  if(raw.dazzleProjection!==undefined){
+   const field='dazzleProjection',rows=raw[field];
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==8||!r.slice(0,7).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,actor,body,soul,phase,normal,path]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(actor,raw.life)||
+       body<=0||body>=16777215||soul<=0||soul>=16777215||body===soul||phase<0||phase>2||
+       normal<=0||normal>86500000||!track(path,7)||!path.length||path[0]!==from)fail(field,i);
+    for(let j=0;j<path.length;j+=7)
+     if(path[j]>=end||!path.slice(j+1,j+7).every(Number.isSafeInteger)||
+       [path[j+1],path[j+2],path[j+4],path[j+5]].some(n=>n<=0||n>=32768)||
+       path[j+3]<0||path[j+3]>15||path[j+6]<0||path[j+6]>15)fail(field,i);
+   }
+  }
   if(raw.silencerStates!==undefined){
    const field='silencerStates',rows=raw[field];
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
@@ -463,6 +482,34 @@ const BattleIndex=(()=>{
   }
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
+  const dazzle=j=>slot(j)&&Replay.key(data.heroNames[j])==='dazzle';
+  const projectionTracks=new Map(),realms=new Map();
+  for(const row of b?.dazzleProjection||[]){
+   const [from,end,actor,body,soul,phase]=row;
+   if(!dazzle(actor))continue;
+   const id=actor+':'+soul;
+   if(!projectionTracks.has(id))projectionTracks.set(id,new Intervals());
+   projectionTracks.get(id).add('dazzleProjection',row,from,end);
+   index.add('dazzleProjection',row,from,end);
+   if(phase===2){
+    if(!realms.has(actor))realms.set(actor,new Intervals());
+    realms.get(actor).add('realm',row,from-70,end+70);
+   }
+  }
+  function dzSample(row,t,offset,lerp=true){
+   const path=row[7],i=last(path,t,7);
+   if(i<0||t>=row[1])return null;
+   const xy=path.slice(i+offset,i+offset+2),mask=path[i+offset+2];
+   if(lerp&&i+7<path.length&&path[i+offset+9]===mask&&path[i+7]-path[i]<=100){
+    const next=path.slice(i+offset+7,i+offset+9),f=(t-path[i])/(path[i+7]-path[i]);
+    if(Math.hypot(next[0]-xy[0],next[1]-xy[1])<180)
+     return {point:xy.map((x,k)=>x+(next[k]-x)*f),mask};
+   }
+   return {point:xy,mask};
+  }
+  const trackSpirit=(actor,soul,t)=>projectionTracks.get(actor+':'+soul)?.at(t)
+    .find(e=>e.row[5]!==1)?.row??null;
+  const spiritSeen=(row,t,side)=>own(row[2],side)||visible(dzSample(row,t,4,false)?.mask,side);
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
   const allowedKey=(k,j)=>validKey(k)&&k!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!==resin&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
@@ -524,6 +571,11 @@ const BattleIndex=(()=>{
    const i=last(curseCastTimes,from+35,1);
    return i>=0&&from-curseCastTimes[i]<=70;
   };
+  const realmCasts=new Map();
+  for(const c of b?.casts||[])if(castKey(c)===dzRealm&&dazzle(c[2])){
+   const phase=realms.get(c[2])?.at(c[0]).find(e=>[e.row[3],e.row[4]].includes(c[5]));
+   if(phase){const old=realmCasts.get(phase.row);if(!old||c[0]<old[0])realmCasts.set(phase.row,c);}
+  }
   const lassoTargets=new Map(),switchEnds=new Map(),
    castDuration=k=>k===silGlobal?1450:k.startsWith('item_')?1450:760;
   for(const list of statuses)for(const s of list){
@@ -828,7 +880,19 @@ const BattleIndex=(()=>{
   }
   const whipStrikes=new Map((b?.regions||[]).filter(z=>castKey(b.casts[z[2]])===rmWhip&&(z[9]&2048))
    .map(z=>[z[2],z[0]]));
-  const rewinds=new Map();
+  const rewinds=new Map(),dazzleFlightUntil=new WeakMap();
+  function seenDazzleFlight(row,side,t){
+   const target=row[4],from=row[0];
+   if(!slot(target)||!visible(row[14],side)||!known(target,from,side)||!known(target,t,side))return false;
+   if(!dazzleFlightUntil.has(row)){
+    let limit=row[1];
+    for(let i=Replay.frameIndex(frames,from/1000)+1;i<frames.length&&frames[i][1]*1000<=limit;i++)
+     if(!same(target,side)&&(Replay.visible(frames[i][2]?.[target],side)!==true||
+         !known(target,millis(frames[i][1]),side))){limit=millis(frames[i][1]);break;}
+    dazzleFlightUntil.set(row,limit); // only ever queried by the caster's team
+   }
+   return t<dazzleFlightUntil.get(row);
+  }
   const weaver=j=>slot(j)&&Replay.key(data.heroNames[j])==='weaver';
   const validRewind=(r,c,k)=>weaver(c?.[2])&&slot(r[3])&&r[0]===r[1]&&
    r[0]>=c[0]&&r[0]-c[0]<=70&&worldPoint(r.slice(4,6))&&worldPoint(r.slice(6,8))&&
@@ -922,11 +986,37 @@ const BattleIndex=(()=>{
   }
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
+   out.dazzleSpirits=[];out.dazzleStates=new Map();
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='dazzleProjection'){
+     const [, ,actor,body,soul,phase,normal]=r;
+     const key=phase===2?dzRealm:dzSpirit;
+     if(!allowedKey(key,actor)||!(phase===0?p.layers.states:p.layers.flights)||!alive(actor,t))continue;
+     // The travelling return has no world-vision stream. Enemies may
+     // see a native spirit while it's independently visible, not its path
+     // to an unseen body, or an observer-only endpoint.
+     if(!own(actor,side)&&(phase!==0||!spiritSeen(r,t,side)))continue;
+     const anchor=dzSample(r,t,1),ghost=dzSample(r,t,4);
+     if(!ghost||!anchor)continue;
+     const bodyPoint=own(actor,side)||visible(anchor.mask,side)&&known(actor,t,side)?anchor.point:null;
+     const offset=phase===1?4:1,start=phase===0?null:dzSample(r,from,offset,false)?.point;
+     const trail=[];
+     if(phase!==0){
+      for(let i=0;i<r[7].length&&r[7][i]<=t;i+=7){
+       const point=r[7].slice(i+offset,i+offset+2),prev=trail.at(-1);
+       if(!prev||point[0]!==prev[0]||point[1]!==prev[1])trail.push(point);
+      }
+      const head=phase===1?ghost.point:anchor.point,prev=trail.at(-1);
+      if(!prev||head[0]!==prev[0]||head[1]!==prev[1])trail.push(head);
+     }
+     out.dazzleSpirits.push({actor,soul,phase,key,point:ghost.point,body:bodyPoint,start,trail,
+      remaining:phase===0?Math.max(0,normal-(t-from)):0,from});
+     continue;
+    }
     if(kind==='silencerState'||kind==='silencerCurse'){
      const [start,,mode,target,actor,handle,,normal,mask,,copy,samples]=r,key=silSkills[mode];
      if(!allowedKey(key,actor)||kind==='silencerCurse'&&!p.layers.areas||
@@ -1139,6 +1229,19 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
+     if(!r.stolen&&Replay.key(r.actor)==='dazzle'&&
+        (r.kind===dzGraveMod||r.kind===dzHex&&r.skill===dzPoison)){
+      if(kind!=='state'||!p.layers.states||!allowedKey(r.skill)||!allowed(p,'state',r.kind,r.flags)||
+        !stateAllowed(r,side,t))continue;
+      const key=r.skill,mode=key===dzGrave?'grave':'hex',id=r.target+':'+mode;
+      const since=millis(r.from),prior=out.dazzleStates.get(id);
+      if(!prior||prior.since<=since)out.dazzleStates.set(id,{target:r.target,key,mode,since,
+       remaining:finite(r.expectedEnd)?Math.max(0,millis(r.expectedEnd)-t):0});
+      continue;
+     }
+     if(!r.stolen&&Replay.key(r.actor)==='dazzle'&&
+        (r.kind.startsWith('modifier_'+dzSpirit)||r.kind===dzPoisonMod||r.kind==='modifier_'+dzRealm||
+          r.kind===dzPoisonMod+'_self'||r.skill==='dazzle_innate_weave'))continue;
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
      if(morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
@@ -1348,6 +1451,16 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(dazzle(r[2])&&[dzPoison,dzWave,dzGrave,dzSpirit].includes(k)){
+      const heal=!!(r[12]&dzHeal),touch=!!(r[12]&dzTouch),target=r[3];
+      if(k===dzSpirit||k===dzPoison&&!touch||k===dzGrave&&!heal||k!==dzPoison&&!(r[9]>0)||
+         !slot(target)||!!(r[12]&(1|32|128))||!p.layers.areas||!allowedKey(k,r[2])||
+         heal!==(data.teams[r[2]]===data.teams[target])||
+         side!=='all'&&!same(target,side)&&(!visible(r[4],side)||!known(target,from,side)||!known(target,t,side)))continue;
+      if(!out.hits.some(h=>h.key===k&&h.target===target&&h.actor===r[2]&&h.at===from&&!!h.heal===heal))
+       out.hits.push({key:k,actor:r[2],at:from,target,point:r.slice(5,7),phase:(t-from)/(end-from),heal,dazzle:true});
+      continue;
+     }
      if((k===silCurse||k===silGlaives||k==='silencer_brain_drain')&&silencer(r[2]))continue; // keep periodic and attack damage in details
      if(k===silLast&&silencer(r[2])){
       if(!(r[9]>0)||r[12]&(32|128)||!p.layers.areas||!worldPoint(r.slice(5,7)))continue;
@@ -1410,7 +1523,7 @@ const BattleIndex=(()=>{
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
      const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
-     if(gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(boxDagger?rmBox:k)))continue;
+     if(dazzle(r[3])&&[dzWave,dzSpirit,dzRealm].includes(k)||gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(boxDagger?rmBox:k)))continue;
      // Generic observer trajectories have no team field. The two
      // Invoker exceptions show an own spell's native flight only, not
      // enemy targets or hidden hit records.
@@ -1429,7 +1542,8 @@ const BattleIndex=(()=>{
      const shot=k===flame&&r[5]===2&&r[4]===-1?b.casts[r[6]]:null;
      const ownFlame=shot&&castKey(shot)===flame&&r[3]===shot[2]&&r[7]===shot[5]&&
       same(r[3],side)&&showCast(shot,side,t);
-     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
+     const ownDazzle=side!=='all'&&k===dzPoison&&r[5]===1&&same(r[3],side)&&dazzle(r[3])&&seenDazzleFlight(r,side,t);
+     if(side!=='all'&&!ownDazzle&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -1452,7 +1566,12 @@ const BattleIndex=(()=>{
      }else{
       if(!trackCache.has(r))trackCache.set(r,decode(r[13]));
       const path=trackCache.get(r);
-      head=sample(path,t);tail=sample(path,Math.max(from,t-(attack?95:180)));
+      const follow=at=>{
+       const i=ownDazzle&&path?last(path,at,4):-1;
+       if(i>=0&&i+4<path.length&&!known(r[4],path[i+4],side))return [path[i+1],path[i+2]];
+       return sample(path,at);
+      };
+      head=follow(t);tail=follow(Math.max(from,t-(attack?95:180)));
      }
      if(head&&tail&&head.every(finite)&&tail.every(finite)){
       const hook=k==='pudge_meat_hook'&&r[5]===2;
@@ -1484,6 +1603,15 @@ const BattleIndex=(()=>{
      if(allowedKey(k,c[2])&&!out.spellAlerts.some(a=>a.key===k))out.spellAlerts.push({key:k,at:from});
      continue;
     }
+    const spiritCast=kind==='cast'&&dazzle(c?.[2])?trackSpirit(c[2],c[5],from):null;
+    if(kind==='cast'&&k===dzRealm&&dazzle(c[2])){
+     const phase=realms.get(c[2])?.at(from).find(e=>[e.row[3],e.row[4]].includes(c[5]));
+     // On new streams only the motion controller's first cast is drawn.
+     if(b.dazzleProjection&&(!phase||realmCasts.get(phase.row)!==c||!own(c[2],side)))continue;
+    }
+    if(kind==='cast'&&dazzle(c[2])&&(c[10]&(1<<19)))continue;
+    if(kind==='cast'&&k===dzEnd&&dazzle(c[2])&&b.dazzleProjection)continue;
+    if((kind==='regions'||kind==='impact')&&dazzle(c?.[2])&&[dzPoison,dzGrave,dzWave,dzSpirit,dzRealm].includes(k))continue;
     if(kind==='regions'&&k===silLast&&!own(c[2],side))continue;
     if(kind==='impact'&&k===silLast&&(!own(c[2],side)||c[11]!==5||!(r[9]&8)))continue;
     if(kind==='regions'&&(k===missile||k===ssWards&&!(r[9]&16)))continue;
@@ -1506,7 +1634,10 @@ const BattleIndex=(()=>{
     // log. Only its owner/full view may see that exact first tick.
     if(kind==='channels'&&monkey(c[2],k)&&k===spring){if(!own(c[2],side))continue;}
     else if(kind==='channels'&&k===deathWard&&Replay.key(data.heroNames[c[2]])==='witch_doctor'&&own(c[2],side)){}
-    else if(!(kind==='regions'&&monkey(c[2],k)&&k===army&&(r[9]&8)&&own(c[2],side))&&
+    else if(spiritCast){
+     if(!spiritSeen(spiritCast,from,side)||!own(c[2],side)&&
+        (!visible(c[4],side)||!spiritSeen(spiritCast,t,side)))continue;
+    }else if(!(kind==='regions'&&monkey(c[2],k)&&k===army&&(r[9]&8)&&own(c[2],side))&&
         !showCast(c,side,t))continue;
     if(replica){
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
@@ -1571,7 +1702,8 @@ const BattleIndex=(()=>{
      if(k===ssShock&&(c[10]&256))continue;
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
-     const point=hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
+     const projectionPoint=spiritCast&&worldPoint(c.slice(13,15))?c.slice(13,15):null;
+     const point=projectionPoint??hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
      if(!point)continue;
      if(item)items.add(actor+':'+k);
      const aimAt=c[19]??from;
@@ -1595,7 +1727,7 @@ const BattleIndex=(()=>{
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
-     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,bearer:item&&actor<0?bearer(c):'',
+     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,...(projectionPoint?{spirit:true}:{}),bearer:item&&actor<0?bearer(c):'',
       toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
      if(k===tombstone&&p.layers.areas&&tombPoint(placedTombs.get(extra),t,side))out.casts.at(-1).deployed=true;
      if(k==='invoker_invoke'&&invoked?.has(extra)&&(side==='all'||same(actor,side)))

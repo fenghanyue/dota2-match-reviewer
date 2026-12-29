@@ -53,6 +53,16 @@ public final class BattleExport {
     private record Shukuchi(Modifier modifier,int start,int slot) {}
     private final Map<Integer,Shukuchi> shukuchi=new HashMap<>();
 
+    private static final String DZ_POISON="dazzle_poison_touch", DZ_GRAVE="dazzle_shallow_grave",
+        DZ_WAVE="dazzle_shadow_wave", DZ_PROJECTION="dazzle_nothl_projection", DZ_END=DZ_PROJECTION+"_end",
+        DZ_REALM="dazzle_through_the_realm", DZ_SOUL="modifier_"+DZ_PROJECTION+"_soul_debuff",
+        DZ_BODY="modifier_"+DZ_PROJECTION+"_physical_body_debuff", DZ_RETURN="modifier_"+DZ_PROJECTION+"_projectile_return",
+        DZ_SHIFT="modifier_"+DZ_REALM, DZ_HIT_MOD="modifier_"+DZ_POISON;
+    private static final int DZ_UNBOUND=1<<19,DZ_HEAL=1<<20,DZ_TOUCH=1<<21;
+    private final Map<Integer,DazzleProjection> dazzleLive=new LinkedHashMap<>();
+    private final List<Object[]> dazzleProjection=new ArrayList<>();
+    private final Map<Long,Integer> dazzleTouch=new HashMap<>();
+    private boolean dazzleRoster;
     private static final String UD_TOMB="undying_tombstone", UD_RIP="undying_soul_rip";
     private static final String UD_BUNKER="modifier_undying_tombstone_bunker";
     private static final int UD_RIP_HEAL=32768;
@@ -397,7 +407,7 @@ public final class BattleExport {
             (realTarget||k.equals("witch_doctor_paralyzing_cask")||UD_RIP.equals(k)&&realActor);
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
-        boolean measuredHeal=type.equals("heal") && realActor && (SD_CLEANSE.equals(k)&&realTarget||UD_RIP.equals(k))
+        boolean measuredHeal=type.equals("heal") && realActor && ((SD_CLEANSE.equals(k)||DZ_GRAVE.equals(k)||DZ_WAVE.equals(k))&&realTarget||UD_RIP.equals(k))
             && e.hasValue() && e.getValue()>0;
         boolean poisonBoundary=realActor && realTarget && SD_POISON_MOD.equals(k)
             && (type.equals("modifier_add") || type.equals("modifier_remove") || type.equals("modifier_stack_event"));
@@ -545,6 +555,7 @@ public final class BattleExport {
         int source=handle(unit);
         // A successful combat log is mandatory. An order can bind an entity,
         // but the last point in a queued order is never a confirmed destination.
+        DazzleProjection dz=dazzleLive.get(source);
         Order order=null;
         for (Iterator<Order> it=orders.descendingIterator();it.hasNext();) {
             Order o=it.next();
@@ -555,13 +566,34 @@ public final class BattleExport {
             if (o.source!=source) {
                 Entity other=entity(o.source);
                 if (other==null || !sameSource(l.actor,other)) continue;
-                if (actor>=0 && !l.actor.equals("meepo") && !l.actor.equals("arc_warden")) continue;
+                if (actor>=0 && !l.actor.equals("meepo") && !l.actor.equals("arc_warden") &&
+                        (dz==null||dz.soul!=o.source||dz.phase!=0||handle(findButton(other,l.name))!=o.ability)) continue;
             }
             order=o;
             break;
         }
         if (order!=null && order.source!=source) {
-            source=order.source;unit=entity(source);actor=slot(source);
+            source=order.source;unit=entity(source);
+            actor=dz!=null&&source==dz.soul?dz.actor:slot(source);
+        }
+        boolean dazzleUnbound=false;
+        if (dz!=null&&order==null && !DZ_PROJECTION.equals(l.name)) {
+            boolean confirmed=DZ_END.equals(l.name)&&dz.phase==1;
+            Entity spirit=entity(dz.soul);
+            int button=handle(findButton(spirit,l.name));
+            if (dz.phase==0&&good(button)) {
+                for (Launch launch:launches) if (launch.source==dz.soul&&launch.ability==button) confirmed=true;
+                for (Modifier m:pendingMods) if (m.caster==dz.soul&&m.ability==button&&
+                        (slot(l.target)>=0&&m.parent==handle(game.heroes[slot(l.target)])||sameSource(l.target,entity(m.parent))))
+                    confirmed=true;
+                // A successful combat log is still required. Of the two
+                // native buttons, only the one used this packet can serve
+                // as a fallback when the replay did not record the order.
+                Entity press=entity(button),bodyButton=findButton(unit,l.name);
+                if (dz.spent.contains(handle(press))&&!dz.spent.contains(handle(bodyButton))) confirmed=true;
+            }
+            if (confirmed&&good(button)) {unit=spirit;source=dz.soul;}
+            else if (dz.phase==0) dazzleUnbound=true;
         }
         Modifier auto=source==0&&!l.realActor?automatic(l):null;
         if (auto!=null) {source=auto.caster;unit=entity(source);}
@@ -588,7 +620,7 @@ public final class BattleExport {
             target=-1;
             if (slot(targetHandle)>=0) {targetHandle=0;proof=0;}
         }
-        int flags=l.flags;
+        int flags=l.flags|(dazzleUnbound?DZ_UNBOUND:0);
         Entity button=entity(ability);
         if (Boolean.TRUE.equals(p(button,"m_bStolen"))) flags|=1;
         if (game.hasUpgrade(source,true)) flags|=2;
@@ -862,7 +894,7 @@ public final class BattleExport {
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
-        weaverCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();
+        weaverCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
@@ -1801,6 +1833,17 @@ public final class BattleExport {
         }
         int j=slot(m.parent);
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
+        if (j>=0&&!m.isAura&&(m.name.equals("modifier_"+DZ_GRAVE)||m.name.equals("modifier_hexxed"))) {
+            String k=m.name.equals("modifier_hexxed")?DZ_POISON:DZ_GRAVE;
+            DazzleProjection projection=dazzleSpirit(m.caster);
+            int actor=projection==null?slot(m.caster):projection.actor;
+            if (actor>=0&&"dazzle".equals(game.heroNames[actor])&&k.equals(spell(entity(m.ability)))&&
+                    rules.enabled(k)&&m.duration>0&&(k.equals(DZ_GRAVE)||projection!=null)) {
+                Object[] row=a(now,j,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+                    key(k),-1,m.duration,m.ability,mask(entity(m.parent)));
+                add(links,row);heroEffects.put(m.serial,row);return;
+            }
+        }
         if (batriderStatus(m,j)) return;
         if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || exactMaledict(m,j)) return;
         if (j>=0) {
@@ -3187,6 +3230,123 @@ public final class BattleExport {
     private boolean endedUnit(int h) {
         return deleted.contains(h) || integer(n(entity(h),"m_iHealth"),0)<=0;
     }
+    private final class DazzleProjection {
+        final int actor,body,soul,bodySerial,soulSerial,ability,normal;
+        final List<Integer> track=new ArrayList<>();
+        final Map<Integer,Float> cooldowns=new HashMap<>();
+        final Set<Integer> spent=new HashSet<>();
+        int start,phase,phaseSerial,last,returnSpeed;
+        void updateButtons() {
+            spent.clear();
+            for (int h:new int[]{body,soul}) for (String list:new String[]{"m_hItems.","m_vecAbilities."}) {
+                Entity unit=entity(h);
+                if(unit==null)continue;
+                for (int i=0;i<(list.equals("m_hItems.")?18:32);i++) {
+                    Entity button=game.reference(unit,list+SHORT[i]);
+                    if(button==null)continue;
+                    float cd=real(n(button,"m_fCooldown"),-1);
+                    Float old=cooldowns.put(button.getHandle(),cd);
+                    if(old!=null&&old>=0&&cd>old+.05f)spent.add(button.getHandle());
+                }
+            }
+        }
+        Point returnPoint;
+        DazzleProjection(int actor,Modifier body,Modifier soul) {
+            this.actor=actor;this.body=body.parent;this.soul=soul.parent;bodySerial=body.serial;soulSerial=soul.serial;
+            ability=body.ability;normal=soul.duration;start=now;
+        }
+        void sample() throws IOException {
+            Entity host=entity(body),spirit=entity(soul);
+            Point a=position(host),b=position(spirit);
+            if (phase==1&&a!=null&&returnPoint!=null) {
+                // Native homing return has its own projectile, while the
+                // hidden clone's position can stay at the takeoff point.
+                double step=Math.max(0,now-last)*returnSpeed/1000d,dist=returnPoint.distance(a);
+                double f=Math.min(1,step/Math.max(.01,dist));
+                b=returnPoint=new Point((float)(returnPoint.x+(a.x-returnPoint.x)*f),
+                    (float)(returnPoint.y+(a.y-returnPoint.y)*f));
+                last=now;
+            }
+            if (a==null || b==null || x(a)<=0 || y(a)<=0 || x(b)<=0 || y(b)<=0) return;
+            trimAfter(track,7,now-1);
+            int len=track.size(),sm=phase==1?0:mask(spirit),bm=mask(host);
+            if (len>=7&&track.get(len-6)==x(a)&&track.get(len-5)==y(a)&&track.get(len-4)==bm&&
+                track.get(len-3)==x(b)&&track.get(len-2)==y(b)&&track.get(len-1)==sm) return;
+            if (++points>1900000) throw new SizeLimit();
+            Collections.addAll(track,now,x(a),y(a),bm,x(b),y(b),sm);
+        }
+        void finish(int end) throws IOException {
+            trimAfter(track,7,end-1);
+            if (end>start&&!track.isEmpty()) add(dazzleProjection,track.get(0),end,actor,body,soul,phase,normal,new ArrayList<>(track));
+            track.clear();
+        }
+    }
+    private DazzleProjection dazzleSpirit(int h) {
+        for (DazzleProjection z:dazzleLive.values()) if (z.soul==h) return z;
+        return null;
+    }
+    private static long dazzlePair(int a,int b) {return ((long)a<<24)|b;}
+    private void updateDazzle(int tick) throws IOException {
+        for (var it=dazzleLive.values().iterator();it.hasNext();) {
+            DazzleProjection z=it.next();
+            if (endedUnit(z.body)||endedMods.contains(z.bodySerial)||z.phase!=0&&endedMods.contains(z.phaseSerial)) {
+                z.finish(now);it.remove();continue;
+            }
+            Modifier shift=null,returning=null;
+            Launch launch=null;
+            if (z.phase==0) {
+                for (Modifier m:pendingMods) {
+                    if (DZ_SHIFT.equals(m.name)&&m.parent==z.body&&m.caster==z.soul&&
+                            DZ_REALM.equals(spell(entity(m.ability)))) shift=m;
+                    if (DZ_RETURN.equals(m.name)&&m.parent==z.soul&&m.caster==z.body&&m.ability==z.ability) returning=m;
+                }
+                for (Launch l:launches) if (l.source==z.soul&&l.target==z.body&&l.ability==z.ability&&
+                        l.speed>0&&"dazzle_nothl_voyage_soul_ride".equals(l.resource)) { launch=l;break; }
+                if (shift!=null || returning!=null && launch!=null) {
+                    z.finish(now);
+                    z.phase=shift!=null?2:1;
+                    z.phaseSerial=(shift!=null?shift:returning).serial;
+                    z.start=now;
+                    if (z.phase==1) {
+                        z.returnSpeed=launch.speed;z.last=now;
+                        z.returnPoint=launch.origin!=null?launch.origin:position(entity(z.soul));
+                    }
+                } else if (endedMods.contains(z.soulSerial)||endedUnit(z.soul)) {
+                    z.finish(now);it.remove();continue;
+                }
+            }
+            z.sample();
+            if(z.phase==0) z.updateButtons();
+        }
+        for (Modifier soul:pendingMods) if (DZ_SOUL.equals(soul.name)&&!endedMods.contains(soul.serial)&&
+                rules.enabled(DZ_PROJECTION)&&soul.parent!=soul.caster&&soul.duration>0&&
+                DZ_PROJECTION.equals(spell(entity(soul.ability)))) {
+            int actor=slot(soul.caster);
+            Entity spirit=entity(soul.parent);
+            if (actor<0||!"dazzle".equals(game.heroNames[actor])||slot(soul.parent)>=0||
+                    !"CDOTA_Unit_Hero_Dazzle".equals(name(spirit))||ownerSlot(spirit)!=actor||
+                    endedUnit(soul.caster)||endedUnit(soul.parent)||dazzleLive.containsKey(soul.caster)) continue;
+            for (Modifier body:pendingMods) if (DZ_BODY.equals(body.name)&&body.parent==soul.caster&&body.caster==body.parent&&
+                    body.ability==soul.ability&&!endedMods.contains(body.serial)) {
+                DazzleProjection z=new DazzleProjection(actor,body,soul);
+                dazzleLive.put(z.body,z);z.sample();z.updateButtons();break;
+            }
+        }
+        dazzleTouch.values().removeIf(at->now-at>3000);
+        for (Launch l:launches) if (good(l.source)&&good(l.target)&&DZ_POISON.equals(spell(entity(l.ability))))
+            dazzleTouch.put(dazzlePair(l.source,l.target),now);
+        for (Modifier m:pendingMods) if (DZ_HIT_MOD.equals(m.name)&&slot(m.parent)>=0&&rules.enabled(DZ_POISON)&&
+                DZ_POISON.equals(spell(entity(m.ability))) &&
+                dazzleTouch.remove(dazzlePair(m.caster,m.parent))!=null) {
+            DazzleProjection z=dazzleSpirit(m.caster);
+            int actor=z==null?slot(m.caster):z.actor,target=slot(m.parent);
+            Point at=position(entity(m.parent));
+            if (actor>=0 && "dazzle".equals(game.heroNames[actor]) && at!=null &&
+                    !Objects.equals(game.teams[actor],game.teams[target]))
+                add(hits,now,key(DZ_POISON),actor,target,mask(entity(m.parent)),x(at),y(at),tick,m.parent,
+                    0,-1,-1,DZ_TOUCH,-1);
+        }
+    }
     private static final String SIL_LAST="silencer_last_word", SIL_GLOBAL="silencer_global_silence",
         SIL_CURSE="silencer_curse_of_the_silent", SIL_AREA_TALENT="special_bonus_unique_silencer_4";
     private final List<Object[]> silencerStates=new ArrayList<>();
@@ -4007,6 +4167,11 @@ public final class BattleExport {
             p=removedWisps.get(l.source);
         if (dest==null || p==null || position(dest)==null) {note("missingEndpoints");return;}
         int actor=slot(l.source),target=slot(l.target);
+        DazzleProjection projection=dazzleSpirit(l.source);
+        if (projection!=null) {
+            if ("dazzle_nothl_voyage_soul_ride".equals(l.resource)) return; // rendered as the matched return phase
+            if (projection.phase==0) actor=projection.actor;
+        }
         Cast c=null;
         SnakeArrival snake=null;
         WardFlight ward=wardShot(l);
@@ -4677,7 +4842,7 @@ public final class BattleExport {
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
-                            l.amount,l.category,slot(l.owner),l.flags|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)
+                            l.amount,l.category,slot(l.owner),l.flags|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name))?DZ_HEAL:0)
                             |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
@@ -4871,6 +5036,8 @@ public final class BattleExport {
             add(globals,now,5,pickedUp,x(p),y(p),t);
         }
         lightningHands(t);
+        if (t==game.startTick || !dazzleRoster) dazzleRoster=Arrays.asList(game.heroNames).contains("dazzle");
+        if (dazzleRoster) updateDazzle(t);
         recordLogs();
         actions(t);
         updateChannels(t);
@@ -5050,6 +5217,8 @@ public final class BattleExport {
         }
         for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
         for (SilencerState state:silencerActive.values()) state.close(now+1);
+        for (DazzleProjection z:dazzleLive.values()) z.finish(now+1);
+        if (!dazzleProjection.isEmpty()) out.put("dazzleProjection",dazzleProjection);
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!medusaGazeRows.isEmpty()) out.put("medusaGaze",medusaGazeRows);
