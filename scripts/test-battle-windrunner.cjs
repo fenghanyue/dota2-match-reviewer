@@ -1,4 +1,4 @@
-// node scripts/test-battle-windrunner.cjs [directory with the three compact DEM exports]
+// node scripts/test-battle-windrunner.cjs [directory with the three compact DEM exports] [match IDs...]
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {load}=require('./test-battle.cjs');
@@ -96,9 +96,6 @@ function synthetic(){
  assert.equal(watch.at(5.9).focusTargets.length,1);
  assert.ok(badge(watch.at(5.9,'rad'),0,focus));
 }
-synthetic();
-console.log('Windrunner synthetic controls, visibility, charge, filters and rewind passed');
-
 function audit(dir,id){
  const d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),b=d.battle,{index,slot,at}=load(d);
  const actor=slot('windrunner'),team=d.teams[actor]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
@@ -238,8 +235,15 @@ function audit(dir,id){
  }
  console.log(counts);
 }
-if(process.argv[2]){
- const ids=process.argv.length>3?process.argv.slice(3):['9165034472','9166189874','9168899966'];
- if(process.argv.length===3&&fs.existsSync(path.join(process.argv[2],'9167099957.json')))ids.push('9167099957');
- for(const id of ids)audit(process.argv[2],id);
+module.exports={synthetic};
+if(require.main===module){
+ synthetic();
+ console.log('Windrunner synthetic controls, visibility, charge, filters and rewind passed');
+ const dir=process.argv[2];
+ if(dir){
+  const ids=process.argv.length>3?process.argv.slice(3):['9165034472','9166189874','9168899966'];
+  if(process.argv.length===3&&fs.existsSync(path.join(dir,'9167099957.json')))ids.push('9167099957');
+  for(const id of ids)assert.ok(fs.existsSync(path.join(dir,id+'.json')),'Missing Windrunner replay '+id+'.json');
+  for(const id of ids)audit(dir,id);
+ }
 }
