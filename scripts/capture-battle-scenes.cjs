@@ -128,12 +128,15 @@ module.exports=async function capture(cases){
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
   let page,id,clocks=0,views=0,switches=0;
-  for(const [match,t,stem,z,focus,key] of cases){
+  for(const [match,t,stem,z,focus,option] of cases){
+   const perspective=['all','rad','dire'].includes(option)?option:null;
+   const key=perspective?null:option;
    if(id!==match){
     if(page)await page.close();
     page=await pageFor(browser,match);id=match;
    }
    await observe(page,t,'all',z,focus);
+   if(perspective)await page.evaluate(side=>setView(side),perspective);
    await artReady(page);
    await page.screenshot({path:path.join(out,stem+'.jpg'),quality:90,animations:'disabled'});
    if(key){await controls(page,t,key);switches++}

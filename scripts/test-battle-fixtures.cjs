@@ -729,6 +729,7 @@ require("./test-battle-clockwerk.cjs").synthetic();
 require("./test-battle-keeper.cjs").synthetic();
 require("./test-battle-huskar.cjs").synthetic();
 require("./test-battle-wyvern.cjs").synthetic();
+require("./test-battle-lancer-ember-chaos.cjs").synthetic();
 require("./test-battle-sniper.cjs").synthetic();
 require("./test-battle-tusk.cjs").synthetic();
 require("./test-battle-venomancer.cjs").synthetic();
