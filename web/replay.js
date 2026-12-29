@@ -894,7 +894,7 @@ function exactDazzleStates(b,deaths){
 function timedHeroStates(b,deaths){
  if(typeof BattleIndex==='undefined')return;
  if(b?.version!==1||!b.names)return;
- const tbImmunity=b.names.includes('modifier_terrorblade_reflection_slow')||b.names.includes('modifier_terrorblade_fear')?
+ const immunity=b.names.includes('lina_light_strike_array')||b.names.includes('modifier_terrorblade_reflection_slow')||b.names.includes('modifier_terrorblade_fear')?
   recordedDebuffImmunity(b):null;
  const replaced=new Set();
  for(const [start,target,id,actor,,serial,parent,source,button,stop,duration,ability,mask] of b.links||[]){
@@ -918,7 +918,7 @@ function timedHeroStates(b,deaths){
   const end=Math.min(stop<0?expectedEnd:stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
   if(end>from)statuses[target].push({from,end,removed:stop<0?null:end,expectedEnd,actor:data.heroNames[actor],
    target,kind,skill,tag:spec.label,benefit:spec.buff,flags:spec.stun?1:0,stacks:[],mask,serial,
-   nonPiercingImmunity:spec.detail?.startsWith('tb-')?tbImmunity?.[target]:undefined});
+   nonPiercingImmunity:spec.detail?.startsWith('tb-')||spec.detail==='lina-stun'?immunity?.[target]:undefined});
  }
 }
 function windrunnerStatuses(b,deaths){
@@ -1280,11 +1280,11 @@ function packState(){
  exactStormPulls(data.battle,deaths);
  exactTidehunterStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
- if(data.battle?.phases||data.battle?.version===1&&data.heroNames.some(k=>k==='leshrac'||k==='riki')){
+ if(data.battle?.phases||data.battle?.version===1&&data.heroNames.some(k=>k==='leshrac'||k==='riki'||k==='lina')){
   const immunity=recordedDebuffImmunity(data.battle);
   for(const list of statuses)for(const s of list)if(s.kind==='modifier_ember_spirit_searing_chains'||
       s.kind==='modifier_riki_smoke_screen'||s.kind==='modifier_leshrac_decrepify'||s.kind==='modifier_stunned'&&
-      (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'))s.nonPiercingImmunity=immunity[s.target];
+      (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'||s.skill==='lina_light_strike_array'))s.nonPiercingImmunity=immunity[s.target];
  }
  exactBatriderStates(data.battle,deaths);
  timedHeroStates(data.battle,deaths);

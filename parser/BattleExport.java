@@ -475,7 +475,8 @@ public final class BattleExport {
             realActor && "clinkz".equals(actor) && e.isSpellGeneratedAttack() && !e.isTargetIllusion() &&
             target!=null && e.hasValue() && e.getValue()>0;
         boolean damage=type.equals("damage")&&k!=null&&e.hasValue()&&e.getValue()>0&&
-            (realTarget||k.equals("witch_doctor_paralyzing_cask")||CG_HOOK.equals(k)&&realActor&&rules.enabled(k)||UD_RIP.equals(k)&&realActor);
+            (realTarget||BattleRules.LAGUNA.equals(k)&&realActor&&rules.enabled(k)||
+             k.equals("witch_doctor_paralyzing_cask")||CG_HOOK.equals(k)&&realActor&&rules.enabled(k)||UD_RIP.equals(k)&&realActor);
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
         boolean measuredHeal=type.equals("heal") && realActor && ((SD_CLEANSE.equals(k)||DZ_GRAVE.equals(k)||DZ_WAVE.equals(k)||BattleRules.COOKIE.equals(k))&&realTarget||UD_RIP.equals(k))
@@ -1234,7 +1235,7 @@ public final class BattleExport {
                 return;
             }
         }
-        if (entry!=null && (silencerKind(k)>=0 || PRESS_MOD.equals(k)) && entry.hasCreationTime()) {
+        if (entry!=null && (silencerKind(k)>=0 || PRESS_MOD.equals(k) || CLOAK_MOD.equals(k)) && entry.hasCreationTime()) {
             Float before=silencerCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
             // creation time, not a stack packet, restarts the advertised clock.
@@ -3684,6 +3685,14 @@ public final class BattleExport {
                 return;
             }
         }
+        if (!m.isAura && m.duration>0 && slot(m.parent)>=0 && slot(m.caster)>=0 &&
+                (CLOAK_MOD.equals(m.name) && m.parent==m.caster || "modifier_stunned".equals(m.name))) {
+            String skill=CLOAK_MOD.equals(m.name)?FLAME_CLOAK:LIGHT_STRIKE;
+            if (skill.equals(spell(entity(m.ability))) && rules.enabled(skill)) {
+                timedLink(m,slot(m.parent),slot(m.caster),skill,tick);
+                return;
+            }
+        }
         if (terrorRoster && terrorModifier(m,tick)) return;
         kunkkaState(m,slot(m.parent),tick);
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
@@ -3978,6 +3987,11 @@ public final class BattleExport {
         if (rules.auxiliary(c.key,m.name)) return;
         if ((c.key.equals(BattleRules.WALL) || c.key.equals(BattleRules.REPLICA)) && rules.enabled(c.key)) return; // use both measured endpoints
         Area z=new Area(c,m.parent,serial,start,m.duration,position(parent),evidence);
+        // The thinker gives a warning even if the terminal particle is absent.
+        // Leave radius and radiusAt to the independently measured explosion.
+        if (LIGHT_STRIKE.equals(c.key) && thinker && ("modifier_"+LIGHT_STRIKE).equals(m.name) &&
+                rules.enabled(c.key) && c.tick==tick && c.radius>0)
+            z.expected=radius(c);
         if (leshrac>=0 && c.slot==leshrac && c.tick==tick && EARTH.equals(c.key) && rules.enabled(EARTH) &&
                 m.name.equals("modifier_"+EARTH+"_thinker")) {
             z.radius=z.expected=leshracRadius(c.source,c.radius);
@@ -4557,7 +4571,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if ((ROAR.equals(p.name) || BOLT_FX.equals(p.name) || RIKI_BLINK.equals(p.name) || lickParticle(p.name) ||
+                if ((LAGUNA_FX.equals(p.name) || ROAR.equals(p.name) || BOLT_FX.equals(p.name) || RIKI_BLINK.equals(p.name) || lickParticle(p.name) ||
                         FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
@@ -4884,6 +4898,97 @@ public final class BattleExport {
                 0,at,0,0,0,at,-1,0,expected,now,now,0);
         }
     }
+    private static final String DRAGON_SLAVE="lina_dragon_slave", LIGHT_STRIKE="lina_light_strike_array",
+        FLAME_CLOAK="lina_flame_cloak", CLOAK_MOD="modifier_"+FLAME_CLOAK,
+        LAGUNA_FX="lina_spell_laguna_blade", LAGUNA_MOD="modifier_"+BattleRules.LAGUNA,
+        COUNTERSPELL="antimage_counterspell";
+
+    // Beam direction comes from CP0 and CP1, never the target name. A block
+    // without a beam and delay modifier must not create a forward strike.
+    static boolean lagunaPair(int source,int target,int from,int to,boolean reverse) {
+        if (!good(from) || !good(to) || from==to) return false;
+        return reverse ? source==to && target==from : source==from && (target==0 || target==to);
+    }
+    private String lagunaReflection(int tick,int from,int to) {
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick<tick) break;
+            if (c.tick==tick && COUNTERSPELL.equals(c.key) && (c.flags&256)!=0 &&
+                    c.source==from && c.target==to) return COUNTERSPELL;
+        }
+        return lotusActive(from)?"item_lotus_orb":null;
+    }
+    private void lagunaBeams(int tick) {
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick<tick) break;
+            if (c.tick!=tick || !BattleRules.LAGUNA.equals(c.key) || !rules.enabled(c.key) || c.slot<0) continue;
+            for (Particle p:particles.values()) {
+                if (p.age!=0 || p.used || !LAGUNA_FX.equals(p.name) || p.caster!=p.binding) continue;
+                boolean reverse=p.binding!=c.source;
+                if (!lagunaPair(c.source,c.target,p.binding,p.victim,reverse)) continue;
+                String reflection=reverse?lagunaReflection(tick,p.binding,p.victim):null;
+                if (reverse && reflection==null) continue;
+                Entity source=entity(p.binding),target=entity(p.victim);
+                Point from=p.origin!=null?p.origin:position(source),to=p.end!=null?p.end:position(target);
+                if (from==null || to==null) continue;
+                for (Modifier m:pendingMods) {
+                    if (!LAGUNA_MOD.equals(m.name) || m.caster!=p.binding || m.parent!=p.victim ||
+                            m.duration<=0 || endedMods.contains(m.serial) || beamAreas.containsKey(m.serial) ||
+                            !reverse && good(c.ability) && c.ability!=m.ability) continue;
+                    Area z=new Area(c,m.parent,m.serial,c.time,m.duration,from,
+                        BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.VECTOR);
+                    z.axisEnd=to;z.firstMask=mask(source)&mask(target);
+                    if (reverse) z.bindingName=key(reflection);
+                    beamAreas.put(m.serial,z);
+                    p.used=true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Slow Burn can report the original spell as inflictor, even in the
+    // impact packet. Consume each actual impact or delay removal only once.
+    private record LinaHit(int cast,int victim) {}
+    private LinaHit linaHit(Log l,int source,int victim) {
+        if (BattleRules.LAGUNA.equals(l.name)) {
+            Area match=null;
+            for (Area z:beamAreas.values()) {
+                if (!BattleRules.LAGUNA.equals(z.cast.key) || !endedMods.contains(z.serial) ||
+                        (z.bindingName>=0?z.cast.target:z.cast.source)!=source) continue;
+                if (good(victim) ? z.parent!=victim :
+                        slot(z.parent)>=0 || !Objects.equals(z.cast.targetName,l.target) || ((z.cast.flags^l.flags)&128)!=0)
+                    continue;
+                if (match!=null) return null;
+                match=z;
+            }
+            if (match==null) return null;
+            for (int i=hits.size()-1;i>=0;i--) {
+                Object[] h=hits.get(i);
+                if ((int)h[7]!=l.tick) break;
+                if ((int)h[13]==match.cast.id && (int)h[8]==match.parent) return null;
+            }
+            return new LinaHit(match.cast.id,match.parent);
+        }
+        Cast c=closest(DRAGON_SLAVE,source,0,1200);
+        if (c==null || !good(victim)) return null;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !"lina_spell_dragon_slave_impact".equals(p.name) || p.caster!=source) continue;
+            if (p.owner!=victim) {
+                // Tempest Double shares a combat-log name with its owner.
+                if (!"arc_warden".equals(l.target)) continue;
+                boolean clone=false;
+                for (Modifier m:modifiers.values()) if ("modifier_arc_warden_tempest_double".equals(m.name) &&
+                        m.parent==p.owner && m.caster==victim) {clone=true;break;}
+                if (!clone) continue;
+            }
+            p.used=true;
+            return new LinaHit(c.id,p.owner);
+        }
+        return null;
+    }
+
     // Finger of Death emits one particle per struck unit and a 0.25s delay
     // modifier. CP3 distinguishes the primary beam (CP3==caster) from Scepter
     // splash branches (CP3==primary target). Lotus reflections share the packet.
@@ -8038,6 +8143,15 @@ public final class BattleExport {
                     // proximity alone. Keep the hit at the observed target.
                     boolean rip=UD_RIP.equals(l.name);
                     int victim=target>=0?handle(game.heroes[target]):rip?ripUnit(l,actor):CG_HOOK.equals(l.name)?clockVictim(l,actor):caskRelay(l,actor);
+                    int linaCast=-1;
+                    if (actor>=0 && (DRAGON_SLAVE.equals(l.name) || BattleRules.LAGUNA.equals(l.name)) && rules.enabled(l.name)) {
+                        LinaHit strike=linaHit(l,handle(game.heroes[actor]),victim);
+                        if (strike!=null) {
+                            linaCast=strike.cast;
+                            victim=strike.victim;
+                            target=slot(victim);
+                        } else if (target<0) continue;
+                    }
                     boolean silMeepo=actor>=0&&"silencer".equals(game.heroNames[actor])&&"meepo".equals(l.target)
                         &&SIL_LAST.equals(l.name)&&rules.enabled(SIL_LAST);
                     if (silMeepo) {
@@ -8053,7 +8167,7 @@ public final class BattleExport {
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
                             l.amount,l.category,slot(l.owner),l.flags|hookContact(l,actor)|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name)||BattleRules.COOKIE.equals(l.name))?DZ_HEAL:0)
-                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
+                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),linaCast);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -8746,6 +8860,7 @@ public final class BattleExport {
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
         fingerBeams(tick);
+        lagunaBeams(tick);
         updateHooks(tick);
         if (!launches.isEmpty() && rules.enabled(CHAKRAM))
             for (var pair:particles.entrySet()) if (CHAKRAM_RETURN.equals(pair.getValue().name) && !pair.getValue().used)
@@ -8849,7 +8964,9 @@ public final class BattleExport {
         for (Iterator<Area> it=beamAreas.values().iterator();it.hasNext();) {
             Area z=it.next();
             if (endedMods.contains(z.serial) || deleted.contains(z.parent)) {
-                z.finish(now);it.remove();
+                int end=BattleRules.LAGUNA.equals(z.cast.key)?statusTime(tick,slot(z.parent),
+                    slot(z.bindingName>=0?z.cast.target:z.cast.source),LAGUNA_MOD,false,now):now;
+                z.finish(end);it.remove();
             }
         }
         // The strike particle often arrives in the very packet deleting
@@ -9188,6 +9305,8 @@ public final class BattleExport {
         if (!swaps.isEmpty()) out.put("swaps",swaps);
         out.put("hits",hits);out.put("globals",globals);out.put("life",life);
         Map<String,Object> audit=new TreeMap<>(diagnostics);
+        if (Arrays.asList(game.heroNames).contains("lina") && rules.enabled(DRAGON_SLAVE) &&
+                rules.enabled(BattleRules.LAGUNA)) audit.put("linaEvidence",1);
         if (rules.enabled(NIGHT_VOID) && rules.enabled(NIGHT_FEAR) && rules.enabled(NIGHT_DARKNESS) &&
                 Arrays.asList(game.heroNames).contains("night_stalker")) audit.put("nightStalkerEvidence",1);
         audit.put("unassigned",new ArrayList<>(unknown.values()));

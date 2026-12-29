@@ -38,6 +38,7 @@ const BattleView=(()=>{
   largo_song_good_vibrations:['#7bffac',[2,3]]
  };
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
+ const dragon='lina_dragon_slave',strikeArray='lina_light_strike_array',laguna='lina_laguna_blade',flameCloak='lina_flame_cloak';
  const plasma='razor_plasma_field',staticLink='razor_static_link',eye='razor_eye_of_the_storm';
  const tideGush='tidehunter_gush',tideKraken='tidehunter_kraken_shell',tideAnchor='tidehunter_anchor_smash',
   tideRavage='tidehunter_ravage',tideDead='tidehunter_dead_in_the_water';
@@ -93,6 +94,7 @@ const BattleView=(()=>{
   k===timber?'#ffd483':k===whirl?'#f7f49d':k===chakram?'#ff965a':
   k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
   k===tricks?'#ecb5ff':k===blinkStrike?'#87eeff':
+  k===dragon?'#ff742e':k===strikeArray?'#ffbf57':k===laguna?'#ff343f':k===flameCloak?'#ff883a':
   k===plasma?'#63dcff':k===staticLink?'#9cd9ff':k===eye?'#90bbff':
   k===tideGush?'#4ce4ff':k===tideKraken?'#6af2dd':k===tideAnchor?'#7ee8c4':k===tideRavage?'#46f0de':k===tideDead?'#8ecad8':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
@@ -122,13 +124,13 @@ const BattleView=(()=>{
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='jakiro-slow'?'❄':r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
-    freeze||r.detail==='earth-stun'||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
+    freeze||r.detail==='lina-stun'||r.detail==='earth-stun'||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='earth-stun'||r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='tb-slow'||r.detail==='jakiro-stun')&&blocked(-1)){
+   if(pin&&(r.detail==='lina-stun'||r.detail==='earth-stun'||r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='tb-slow'||r.detail==='jakiro-stun')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -1414,6 +1416,18 @@ const BattleView=(()=>{
      }
      continue;
     }
+    if(k===strikeArray){
+     if(z.warning){
+      circle(x,y,r,'#ff83121e','#51220c',3.6,[5,3]);
+      circle(x,y,r,null,tint,1.9,[5,3]);
+     }else{
+      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
+      circle(x,y,r,'#ff5b1777','#ff792a',3);
+      circle(x,y,r*(.6+.4*z.phase),'#ffe58249','#fff9b4',2.1);
+      ctx.restore();
+     }
+     continue;
+    }
     if(k===smoke){
      circle(x,y,r,'#b37ee223',tint,1.5,[3,4]);
      const text=z.remaining>0?(Math.max(100,z.remaining)/1000).toFixed(1)+'秒':'';
@@ -1530,9 +1544,9 @@ const BattleView=(()=>{
     }
     if(z.axis){
      const end=px(z.axis);
-     if(k===finger){
+     if(k===finger||k===laguna){
       if(!inView([x,y],r+16)&&!inView(end,r+16))continue;
-      const beam=z.reflected?'#ff86a4':tint;
+      const beam=z.reflected&&k===finger?'#ff86a4':tint;
       if(!z.secondary&&r>0)circle(...end,r,beam+'1f',beam,1.4,[5,3]);
       ctx.save();
       if(z.secondary){
@@ -1546,7 +1560,7 @@ const BattleView=(()=>{
        path([[x,y],end],'#ffe4ec',1.1);
        circle(...end,3.4,'#fff0f4',beam,1.3);
        if(zoom>=2)label(k,z.reflected?[(x+end[0])/2,(y+end[1])/2]:end,4,-.65,art(k),
-        z.reflected?'反弹 · 死亡之指':title(k),beam,z.reflected?null:z.cast);
+        z.reflected?'反弹 · '+title(k):title(k),beam,z.reflected?null:z.cast);
       }
       ctx.restore();
       continue;
@@ -2435,7 +2449,7 @@ const BattleView=(()=>{
      circle(...b,4.5,'#ffe273',tint,2);
      continue;
     }
-    if((f.key===blast||f.key===tideGush)&&f.cone){
+    if((f.key===blast||f.key===tideGush||f.key===dragon)&&f.cone){
      // A forward-moving band with a bright front. Keep the world
      // dimensions at all zooms and leave the swept area unfilled.
      const origin=f.cone.slice(0,2), dx=f.head[0]-origin[0],dy=f.head[1]-origin[1];
@@ -2447,11 +2461,22 @@ const BattleView=(()=>{
       const offset=([x,y],r)=>[x+u*r,y+v*r],front=[offset(b,-far),offset(b,far)];
       ctx.beginPath();ctx.moveTo(...front[0]);ctx.lineTo(...front[1]);
       ctx.lineTo(...offset(a,near));ctx.lineTo(...offset(a,-near));ctx.closePath();
-      ctx.fillStyle=tint+(f.key===tideGush?'36':'29');ctx.fill();
-      path(front,f.key===tideGush?'#aaf6ff':tint,2.5);
+      if(f.key===dragon){
+       const heat=ctx.createLinearGradient(...a,...b);
+       heat.addColorStop(0,'#f82f0908');heat.addColorStop(.8,'#ff6613ae');heat.addColorStop(1,'#ffe57fd9');
+       ctx.fillStyle=heat;ctx.fill();
+       path(front,tint,5);path(front,'#fff4b5',2);
+       for(let i=-2;i<=2;i++){
+        const mid=[a[0]+(b[0]-a[0])*.4,a[1]+(b[1]-a[1])*.4];
+        path([offset(i%2?mid:a,i*near/3),offset(b,i*far/3)],'#ffb030d9',1.6);
+       }
+      }else{
+       ctx.fillStyle=tint+(f.key===tideGush?'36':'29');ctx.fill();
+       path(front,f.key===tideGush?'#aaf6ff':tint,2.5);
+      }
       path([offset(a,-near),front[0]],tint+'8c',1.1);
       path([offset(a,near),front[1]],tint+'8c',1.1);
-      if(Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.6);
+      if(f.key!==dragon&&Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.6);
      }
      continue;
     }
@@ -2548,11 +2573,16 @@ const BattleView=(()=>{
     if(inView(a,8))label(dagger,a,2,-1,art(dagger),d.dodged?'短匕被躲避':'短匕失效','#bce9f9',d.handle);
    }
    for(const hit of scene.hits){
-    const pin=(hit.kezFlash||hit.key===tricks||hit.key===plasma||hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.kezFlash||hit.key===dragon||hit.key===laguna||hit.key===tricks||hit.key===plasma||hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.key===tricks){
+    if(hit.key===dragon||hit.key===laguna){
+     const radius=(pin?size/2+3:7)+hit.phase*11;
+     circle(x,y,radius,tint+'55',tint,3.6);
+     circle(x,y,radius,null,'#fff7ba',1.75);
+     if(hit.key===laguna&&zoom>=2)label(hit.key,[x,y],3,1.3,'','−'+hit.amount,'#ffb9ae');
+    }else if(hit.key===tricks){
      const r=size/2+3+hit.phase*7;
      circle(x,y,r,'#e1baff38','#ffe8ff',2.5);
      path([[x-r,y+r],[x+r,y-r]],tint,2.6);

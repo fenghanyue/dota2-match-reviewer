@@ -38,6 +38,23 @@ public final class ReplayReportTest {
     assert rikiRules.size(trade,"riki_tricks",425,450,450,450)==0;
     assert BattleCatalog.radius("riki_smoke_screen",1)+
         BattleCatalog.radiusBonus("riki_smoke_screen",java.util.Set.of("special_bonus_unique_riki_7"))==450;
+    // Laguna Blade uses the actual CP handles. A reflected particle cannot
+    // authorize a forward beam, or a hit on the illusion's owner.
+    assert BattleExport.lagunaPair(101,202,101,202,false);
+    assert !BattleExport.lagunaPair(101,202,101,203,false);
+    assert !BattleExport.lagunaPair(101,202,202,101,false);
+    assert BattleExport.lagunaPair(101,202,202,101,true);
+    assert !BattleExport.lagunaPair(101,0,202,101,true);
+    assert !BattleExport.lagunaPair(101,202,0,0,false);
+    assert !BattleExport.lagunaPair(101,0,101,16777215,false);
+    BattleRules linaRules=new BattleRules("dota_v7055");
+    assert linaRules.shape(BattleRules.LAGUNA)==BattleRules.BAND;
+    assert new BattleRules("unknown").shape(BattleRules.LAGUNA)==0;
+    assert linaRules.width("lina_dragon_slave",1075).equals(new BattleRules.Width(275,200));
+    assert linaRules.width("lina_dragon_slave",1275).equals(new BattleRules.Width(275,200));
+    assert BattleCatalog.radius("lina_light_strike_array",1)==250;
+    assert linaRules.size("lina_light_strike_array","lina_spell_light_strike_array",250,250,250,250)==250;
+    assert linaRules.size("lina_light_strike_array","lina_spell_light_strike_array",250,0,0,0)==0;
     var clock = new ReplayExport("1", 2, 0, null, null, 0);
     clock.startTick=clock.previousTick=100;
     clock.updateClock(100,false,20);

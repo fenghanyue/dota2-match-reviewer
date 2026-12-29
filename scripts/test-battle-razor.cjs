@@ -14,7 +14,7 @@ const fixture=()=>({id:'9500000000',duration:45,mapBuild:'dota_v7055',heroNames:
   phases:[[1000,6000,0,0,501,1,12000,13000,12300,13000,15,1000,0]],
   links:[1000,4000].map((t,i)=>[t,0,3,0,0,i+1,500,500,2,t+30000,30000,602,15]),
   life:[[0,1],[0,1]],paths:[[],[]],hits:[],regions:[],flights:[],moves:[],channels:[],globals:[],shields:[]}});
-{
+function synthetic(){
  const {at,index}=load(fixture());
  assert.equal(beams(at(2,'rad')).length,1);
  assert.equal(beams(at(3,'rad')).length,0);
@@ -110,6 +110,10 @@ function refresher(dir){
   assert.deepEqual(clocks,active.map(r=>r[0]+r[10]-t),t+' '+side);
  }
 }
-if(process.argv[3]==='--refresher')refresher(process.argv[2]);
-else if(process.argv[2])check(process.argv[2]);
-console.log('Razor OK');
+module.exports={synthetic};
+if(require.main===module){
+ synthetic();
+ if(process.argv[3]==='--refresher')refresher(process.argv[2]);
+ else if(process.argv[2])check(process.argv[2]);
+ console.log('Razor OK');
+}

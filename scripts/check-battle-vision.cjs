@@ -385,7 +385,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     const ownThrown=['batrider_flamebreak','brewmaster_cinder_brew'].includes(f.key)&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
-    const ownGush=f.key==='tidehunter_gush'&&flight&&b.names[flight[2]]===f.key&&
+    const ownGush=(f.key==='tidehunter_gush'||f.key==='lina_dragon_slave')&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
     const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';

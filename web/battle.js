@@ -51,8 +51,10 @@ const BattleIndex=(()=>{
  const smoke='riki_smoke_screen',blinkStrike='riki_blink_strike',tricks='riki_tricks_of_the_trade',
   cloak='riki_backstab',backstab='riki_innate_backstab',rikiFade='modifier_riki_backstab';
  const plasma='razor_plasma_field',staticLink='razor_static_link',eye='razor_eye_of_the_storm';
+ const dragon='lina_dragon_slave',strikeArray='lina_light_strike_array',laguna='lina_laguna_blade',flameCloak='lina_flame_cloak';
  const razorAux=k=>/^modifier_razor_(?:plasma_field|static_link|eye_of_the_storm_)/.test(k);
  const timers=new Map([
+  ['modifier_'+flameCloak,[flameCloak,'腾焰斗篷','buff']],
   ['modifier_'+eye,[eye,'风暴之眼','buff']],
   ['modifier_'+ignis,[ignis,'牵引','control']],
   ['modifier_'+form,[form,'灵魂形态','buff']],
@@ -84,6 +86,7 @@ const BattleIndex=(()=>{
  const runeKinds={0:'doubledamage',1:'haste',3:'invis',4:'regen',6:'arcane',9:'shield'};
  const songs=new Set(['largo_song_fight_song','largo_song_double_time','largo_song_good_vibrations']);
  const timedStates=new Map([
+  [strikeArray,{kind:'modifier_stunned',detail:'lina-stun',label:'光击阵 · 眩晕',stun:true}],
   [tbReflect,{kind:tbSlow,detail:'tb-slow',label:'倒影'}],
   [tbWave,{kind:tbFear,detail:'tb-fear',label:'恐惧',stun:true}],
   [torrent,{kind:'modifier_'+torrent,label:'升空',stun:true}],
@@ -236,7 +239,7 @@ const BattleIndex=(()=>{
  for(const k of [illuminate,blind,form,ignis,inner,spear,leap,burn,ice,curse,splinter])importantSkills.add(k);
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
- for(const k of [smoke,blinkStrike,tricks,cloak,plasma,staticLink,eye,clap,cinder])importantSkills.add(k);
+ for(const k of [dragon,strikeArray,laguna,flameCloak,smoke,blinkStrike,tricks,cloak,plasma,staticLink,eye,clap,cinder])importantSkills.add(k);
  for(const k of [brewSplit,...brewActions.keys()])importantSkills.add(k);
  for(const k of [wolves,howl,wolfShift,wolfBite])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
@@ -858,6 +861,7 @@ const BattleIndex=(()=>{
   // A channel hides the body even with its artwork switched off. Track
   // this separately from player vision, so a visible cast can still show
   // its ground effect. Ground targeting never identifies a host.
+  const linaEffects=new Set();
   const trickLives=new Intervals(),trickChannels=new Map(),trickZones=new Map();
   const rikiCuts=new Map(),smokeCasts=new Set();
   if(data.heroNames.includes('riki'))effects.set(rikiFade,['刀光谍影 · 隐身',cloak,true]);
@@ -1317,7 +1321,7 @@ const BattleIndex=(()=>{
   for(const [kind,[key,label,group]] of timers)effects.set(kind,[label,key,group==='buff']);
   for(const r of b?.links||[]){
    const kind=cfg(r[2]),key=cfg(r[8]),target=r[1],actor=r[3];
-   if(key===eye&&(actor!==target||r[6]!==r[7]||!(r[5]>0)))continue;
+   if((key===eye||key===flameCloak)&&(actor!==target||r[6]!==r[7]||!(r[5]>0)))continue;
    if(!timers.has(kind)||timers.get(kind)[0]!==key||!slot(actor)||!slot(target)||!Number.isInteger(r[12])||
       ![r[6],r[7],r[11]].every(h=>Number.isInteger(h)&&h>0&&h<16777215))continue;
    const end=r[9]===-1?millis(data.duration)+1:r[9];
@@ -2075,6 +2079,12 @@ const BattleIndex=(()=>{
   }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
+   if(kind==='flights'&&cfg(r[2])===dragon){
+    const c=b.casts[r[6]];
+    if(castKey(c)!==dragon||r[5]!==2||r[4]!==-1||r[3]!==c[2]||r[7]!==c[5]||
+       !(r[16]>0&&r[18]>0&&r[19]>0&&r[1]>c[0])||!worldPoint(r.slice(10,12)))continue;
+    linaEffects.add(r[6]);
+   }
    if(kind==='flights'&&cfg(r[2])===ship&&hulls.get(r[6]+':'+r[9])!==r)continue;
    if(kind==='regions'&&castKey(b.casts[r[2]])===xMark){
     const c=b.casts[r[2]];
@@ -2093,6 +2103,32 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    if(kind==='regions'){
     const c=b.casts[r[2]],key=castKey(c);
+    if(key===strikeArray){
+     // The entity identifies the landing site. Only its release particle
+     // authorizes a flash. Never use a later particle to size the warning.
+     if(!slot(c[2])||!(r[9]&1)||!worldPoint(r.slice(4,6)))continue;
+     const burst=!!(r[9]&1024)&&r[18]>=c[0]&&r[6]>0&&r[6]<4000;
+     const start=Math.max(c[0],r[0],r[14]),stop=burst?r[18]:r[1];
+     if(start<stop&&r[21]>0&&r[21]<4000){
+      index.add('strikeWarning',r,start,stop,c);
+      linaEffects.add(r[2]);
+     }
+     if(burst){
+      index.add('strikeBurst',r,r[18],r[18]+400,c);
+      linaEffects.add(r[2]);
+     }
+     continue;
+    }
+    if(key===laguna){
+     const reflected=cfg(r[25])===counter||cfg(r[25])==='item_lotus_orb';
+     if(r[13]===3&&slot(c[2])&&r[3]>0&&r[3]===(reflected?c[5]:c[7])&&(!reflected||slot(c[3]))&&
+        worldPoint(r.slice(4,6))&&worldPoint(r.slice(16,18))){
+      const start=Math.max(c[0],r[0]);
+      index.add('laguna',r,start,r[1]>start?r[1]:start+250,reflected);
+      linaEffects.add(r[2]);
+     }
+     continue;
+    }
     if(key===smoke)smokeCasts.add(r[2]);
     if(key===tricks){
      if(r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6))&&(r[9]&6)===6){
@@ -2397,6 +2433,23 @@ const BattleIndex=(()=>{
       if(p.layers.flights)for(let n=i;n>=0&&path[n]>=t-230;n-=4)trail.unshift(path.slice(n+1,n+3));
       out.remnants.push({actor,handle,point,trail,death:source===2,remaining:Math.max(0,start+normal-t)});
      }
+     continue;
+    }
+    if(kind==='strikeWarning'||kind==='strikeBurst'){
+     const c=extra,actor=c[2],warning=kind==='strikeWarning';
+     if(!p.layers.areas||!allowedKey(strikeArray)||!showCast(c,side,t)||
+        !own(actor,side)&&(warning||!visible(r[8],side)||!known(actor,from,side)))continue;
+     out.areas.push({key:strikeArray,actor,cast:r[2],owner:r[3],point:r.slice(4,6),
+      radius:warning?r[21]:r[6],warning,from,phase:(t-from)/(end-from)});
+     continue;
+    }
+    if(kind==='laguna'){
+     const c=b.casts[r[2]],reflected=extra,actor=reflected?c[3]:c[2],target=reflected?c[2]:c[3];
+     if(!p.layers.flights||!allowedKey(laguna)||!showCast(c,side,t))continue;
+     if(side!=='all'&&(!slot(c[3])||!visible(r[8],side)||!known(c[3],c[0],side)||
+        !known(c[3],from,side)||!known(c[3],t,side)))continue;
+     out.areas.push({key:laguna,actor,target,cast:r[2],owner:r[3],point:r.slice(4,6),axis:r.slice(16,18),
+      radius:0,reflected,from});
      continue;
     }
     if(kind==='tricks'||kind==='trickZone'){
@@ -3150,11 +3203,11 @@ const BattleIndex=(()=>{
      }
      continue;
     }
-    if(kind==='state'&&r.kind==='modifier_'+eye&&r.skill===eye){
+    if(kind==='state'&&(r.skill===eye||r.skill===flameCloak)&&r.kind==='modifier_'+r.skill){
      const id=r.target+':'+r.kind;
-     if(!exactTimers.has(id)&&p.layers.states&&allowedKey(eye)&&allowed(p,'state',r.kind)&&
+     if(!exactTimers.has(id)&&p.layers.states&&allowedKey(r.skill)&&allowed(p,'state',r.kind)&&
         stateAllowed(r,side,t)&&sourceKnown(r,side,t))
-      out.skillTimers.set(id,{key:eye,label:'风暴之眼',target:r.target,from,
+      out.skillTimers.set(id,{key:r.skill,label:timers.get(r.kind)[1],target:r.target,from,
        remaining:finite(r.expectedEnd)?Math.max(0,millis(r.expectedEnd)-t):0});
      continue;
     }
@@ -3528,6 +3581,19 @@ const BattleIndex=(()=>{
      if(k===blinkStrike||k===cloak||k===backstab&&inTricks(r[2],from))continue;
      if(k===tricks&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3])))continue;
+     if(k===strikeArray||k===flameCloak||k==='lina_slow_burn'||k==='lina_fiery_soul')continue;
+     if(k===dragon||k===laguna){
+      const direct=b?.diagnostics?.linaEvidence===1,cast=b.casts[r[13]];
+      if(!p.layers.flights||!allowedKey(k)||!(r[9]>0)||!slot(r[2])||
+         direct&&castKey(cast)!==k||!direct&&!(r[12]&512)||
+         (k===dragon||side!=='all'||!direct)&&(!slot(r[3])||r[12]&(32|128))||
+         !visible(r[4],side)||!known(r[2],from,side)||!known(r[2],t,side)||
+         !known(r[3],from,side)||!known(r[3],t,side)||!worldPoint(r.slice(5,7))||
+         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from))continue;
+      out.hits.push({key:k,actor:r[2],target:r[3],handle:r[8],point:r.slice(5,7),at:from,
+       amount:r[9],phase:(t-from)/(end-from)});
+      continue;
+     }
      if(k===eye||k===staticLink)continue;
      if(k===plasma&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
         data.teams[r[2]]===data.teams[r[3]]||out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]&&h.actor===r[2])))continue;
@@ -3705,8 +3771,9 @@ const BattleIndex=(()=>{
      const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k==='clinkz_burning_barrage')&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
-     const gushCast=k===tideGush&&r[5]===2&&r[4]===-1&&r[6]>=0?b.casts[r[6]]:null;
-     const ownGush=gushCast&&castKey(gushCast)===tideGush&&r[3]===gushCast[2]&&r[7]===gushCast[5]&&
+     if(k===dragon&&t<b.casts[r[6]][0])continue;
+     const gushCast=(k===tideGush||k===dragon)&&r[5]===2&&r[4]===-1&&r[6]>=0?b.casts[r[6]]:null;
+     const ownGush=gushCast&&castKey(gushCast)===k&&r[3]===gushCast[2]&&r[7]===gushCast[5]&&
       same(r[3],side)&&showCast(gushCast,side,t);
      const tideTrackCast=(k===tideGush||k===tideDead)&&r[5]===1&&r[6]>=0?b.casts[r[6]]:null;
      const ownTideTrack=tideTrackCast&&castKey(tideTrackCast)===k&&r[3]===tideTrackCast[2]&&
@@ -3826,6 +3893,7 @@ const BattleIndex=(()=>{
     if(kind==='cast'&&(songs.has(k)||k===lick&&onTongue.has(extra)))continue;
     if(k===tricks&&(kind!=='cast'||trickChannels.has(extra)||trickZones.has(extra)))continue;
     if(kind==='cast'&&(k===blinkStrike||k===smoke&&smokeCasts.has(extra)))continue;
+    if(kind==='cast'&&(linaEffects.has(extra)||k===flameCloak||k==='lina_fiery_soul'||k==='lina_slow_burn'))continue;
     if(kind==='cast'&&(k===rush||k===staticLink||k===eye||k===plasma&&plasmaCasts.has(extra)))continue;
     if(kind==='cast'&&(k==='terrorblade_demon_zeal'||k==='terrorblade_dark_unity'))continue;
     if(kind==='cast'&&(k===ship||k===tidal||k===torrent||k==='kunkka_return'))continue;
@@ -4128,7 +4196,7 @@ const BattleIndex=(()=>{
       if(info&&t-from<430&&(p.layers.states||p.layers.flights)){
        const visiblePair=visible(c[4],side)&&known(target,from,side)&&known(target,t,side);
        const spell=visiblePair&&p.layers.flights&&info.keys.size===1&&(!info.flight||t>=info.flight[0])?[...info.keys][0]:null;
-       const aim=spell&&!info.flight&&worldPoint(c.slice(17,19))&&worldPoint(c.slice(13,15));
+       const aim=spell&&spell!==laguna&&!info.flight&&worldPoint(c.slice(17,19))&&worldPoint(c.slice(13,15));
        out.reflections.push({actor,at:from,cast:extra,spell,flash:p.layers.states,
         target:aim?target:null,origin:aim?c.slice(13,15):null,aim:aim?c.slice(17,19):null});
       }
@@ -4163,7 +4231,7 @@ const BattleIndex=(()=>{
      if(rewind){
       aim=own(actor,side)&&t>=rewind[0]?rewind.slice(4,6):null;
      }
-     if(k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning)aim=null;
+     if(k===laguna||k===dragon||k===strikeArray||k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning)aim=null;
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
