@@ -219,10 +219,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
      continue;
     }
-    if(f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
+    if(f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
      const r=b.flights.find(r=>r[5]===2&&r[3]===f.actor&&r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(r&&b.names[r[2]]===f.key&&b.casts[r[6]]?.[5]===r[7]&&d.teams[f.actor]===team&&
-      f.target===-1&&!f.targetHandle,d.id+' hidden Clockwerk flight or latch');
+      f.target===-1&&!f.targetHandle,d.id+' hidden linear flight or latch');
      continue;
     }
     if(['ringmaster_impalement','ringmaster_wheel','ringmaster_strongman_tonic'].includes(f.key)){
@@ -495,7 +495,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       if(m.ended)assert.ok(row[1]<=t&&known(m.actor,row[1],team),d.id+' premature ball endpoint');
      }else assert.ok(s.badges.get(m.actor)?.some(v=>v.detail==='storm-pull'),d.id+' unconfirmed vortex');
      if(!m.ended)assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
-    }else if(m.key==='rattletrap_power_cogs'||m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
+    }else if(m.key==='keeper_of_the_light_blinding_light'||m.key==='rattletrap_power_cogs'||m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
      const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
        r[4]===m.origin[0]&&r[5]===m.origin[1]);
      assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
