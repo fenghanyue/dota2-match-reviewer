@@ -440,7 +440,7 @@ function serve(replay,done) {
   const files = new Map([['/import/'+id+'/replay.json',replay]]);
   for (const file of ['index.html','replay.html','art.css','common.css','report.css','replay.css',
     'library.html','library.css','landscape.webp','library.js',
-    'data.js','common.js','battle-catalog.js','battle.js','battle-view.js','battle.css','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','map-tiles.js','replay.js']) files.set('/'+file,path.join(web,file));
+    'data.js','common.js','battle-catalog.js','battle-legion.js','battle-kez.js','battle-clinkz.js','battle.js','battle-view.js','battle.css','battle-kez.css','report.js','report-player.js','report-player.css','talents.js','equipment.js','equipment.css','breakdown.js','breakdown.css','map-tiles.js','replay.js']) files.set('/'+file,path.join(web,file));
   const types = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',
     jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',png:'image/png',svg:'image/svg+xml'};
   return http.createServer((req,res) => {

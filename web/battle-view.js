@@ -1118,6 +1118,10 @@ const BattleView=(()=>{
     arrow(step(.43),step(Math.max(.58,1-(size/2+6)/len)), '#ffedff',2);
    }
    const unitGroups=new Set();
+   for(const rule of BattleIndex.heroRules)rule.draw({
+    scene,points,ctx,path,circle,px,unit,size,pinAnnotation,art,label,clamp,inView,
+    arrow,band,place,reserve,zoom,time,free,w,h,drawHookHead,drawChain
+   });
    for(const z of scene.areas){
     if(z.key===breath||z.key===icePath||z.key===pyre){
      if(z.front)drawJakiro(z);
@@ -2184,6 +2188,7 @@ const BattleView=(()=>{
    }
    const trails=[];
    for(const f of scene.flights){
+    if(f.key==='clinkz_burning_barrage'&&f.barrage)continue;
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':f.stolen&&f.key===ship?'#bdfb79':color(f.key);
     if(f.key===ship||f.key===tidal){
@@ -2414,7 +2419,7 @@ const BattleView=(()=>{
     if(inView(a,8))label(dagger,a,2,-1,art(dagger),d.dodged?'短匕被躲避':'短匕失效','#bce9f9',d.handle);
    }
    for(const hit of scene.hits){
-    const pin=(hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.kezFlash||hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;

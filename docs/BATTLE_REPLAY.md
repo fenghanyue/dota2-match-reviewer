@@ -4,6 +4,8 @@
 
 **从 00:00 到比赛结束**　拖到任意时刻，切到己方视角看当时谁露了头。再切全图慢放，能逐个看技能范围、物品、弹道、控制和死亡的先后。原有收藏与进度会保留。
 
+[军团指挥官、凯和克林克兹](battle/full-map/legion-kez-clinkz.md)可逐帧看决斗结算、强攻受益人、爪钩落点、猛禽之舞、两种弓手和中途收条后仍在飞行的火箭。
+
 [恐怖利刃、昆卡和拉比克实录](battle/full-map/tb-kunkka-rubick.md)可对照换血前后、洪流双方视角、两队船只相遇、能流经过野怪和窃取短提示。
 
 [拉席克](battle/full-map/leshrac.md)可以看魔晶三轮落点和死后敕令。[狼人](battle/full-map/lycan.md)可以跟踪每只精灵狼，分别看狼人和队友的变身。[朗戈](battle/full-map/largo.md)可以看神符被拉动和同拍双曲。见[三位英雄的实录、前后对照与复测](battle/full-map/leshrac-lycan-largo.md)。

@@ -142,6 +142,18 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   if(d.teams[owner]!==team&&!visible(mask,team))return null;
   return {handle,owner,from,point:[x,y],hp:sample(hp,2)[0]};
  }
+ // Dance immunity starts before the formal cast. Check its actual
+ // modifier packet and both visibility samples rather than a future cast.
+ const observedDance=(item,t,team)=>{
+  if(item.key!=='kez_raptor_dance'||item.cast!=null||!item.bar)return false;
+  const from=t-item.elapsed,j=item.actor;
+  const matches=b.links.filter(r=>r[1]===j&&r[3]===j&&r[0]===from&&
+   b.names[r[2]]==='modifier_kez_raptor_dance_immune'&&b.names[r[8]]===item.key);
+  const seen=mask=>team==null||d.teams[j]===team||visible(mask,team)&&known(j,from,team)&&known(j,t,team);
+  if(matches.length)return matches.some(r=>(r[9]<0||r[9]>t)&&seen(r[12]));
+  return records[j].get('modifier_kez_raptor_dance_immune')?.some(r=>
+   r.actor===j&&r.from===from&&t<r.end&&seen(r.mask));
+ };
  // Gaze is indexed as an active self state rather than inferred from
  // the cast log. Require that exact state row and independently compare its
  // live location; the opposing team must know the owner from start to now.
@@ -189,6 +201,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   return item.key==='monkey_king_wukongs_command'&&item.from!=null&&
    b.regions.some(r=>r[2]===item.cast&&(r[9]&10)===10&&r[0]<=t&&t<r[1]&&r[14]<=t);
  };
+ const kez=d.heroNames.indexOf('kez'),clinkz=d.heroNames.indexOf('clinkz');
+ const archers=new Map();
+ for(const r of b.regions)if(b.names[r[25]]==='npc_dota_clinkz_skeleton_archer'){
+  if(!archers.has(r[3]))archers.set(r[3],[]);
+  archers.get(r[3]).push(r);
+ }
  for(const t of [...times].sort((a,b)=>a-b)){
   const all=at(t/1000);
   for(const item of [...all.casts,...all.toggles,...all.channels,...all.areas,...all.moves,...all.connections]){
@@ -196,7 +214,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(b.links.some(l=>l[0]===0&&l[1]===item.actor&&b.names[l[8]]===item.key),d.id+' opening source');
     continue;
    }
-   if(observedGaze(item,t)||observedOrbit(item,t))continue;
+   if(observedDance(item,t)||observedGaze(item,t)||observedOrbit(item,t))continue;
    const c=b.casts[item.cast];
    assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t)),d.id+' early observer cue at '+t);
    if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
@@ -211,6 +229,30 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
+   for(const cue of s.legion||[]){
+    for(const slot of [cue.actor,cue.target])if(slot!=null)
+     assert.ok(known(slot,t,team),d.id+' hidden Legion participant at '+t);
+   }
+   for(const cue of s.kez||[]){
+    if(cue.target>=0)assert.ok(known(cue.target,t,team),d.id+' hidden Kez target at '+t);
+    if(cue.kind==='weapon')assert.ok(known(kez,t,team),d.id+' hidden weapon at '+t);
+    else if(cue.kind==='state'){
+     if(cue.key)assert.ok(known(kez,t,team)&&known(kez,cue.from,team),d.id+' hidden state source at '+t);
+     if(cue.text==='隐身')assert.equal(d.teams[kez],team,d.id+' private invisibility');
+    }else assert.equal(d.teams[kez],team,d.id+' private Kez geometry at '+t);
+   }
+   if(d.teams[clinkz]!==team){
+    assert.ok(!s.flights.some(f=>f.barrage)&&!s.clinkzUnitHits?.length,d.id+' private barrage at '+t);
+    for(const a of s.clinkzArchers||[]){
+     const row=archers.get(a.handle)?.find(r=>r[0]<=t&&r[14]<=t&&t<r[1]);
+     assert.ok(row,d.id+' absent archer at '+t);
+     let mask=row[8];
+     for(let i=0;i<row[11].length&&row[11][i]<=t;i+=4)mask=row[11][i+3];
+     assert.ok(visible(mask,team),d.id+' hidden archer at '+t);
+     if(a.key)assert.ok(visible(row[8],team)&&a.cast===row[2]&&known(clinkz,t,team)&&
+      known(clinkz,b.casts[row[2]][0],team),d.id+' hidden archer source at '+t);
+    }
+   }
    for(const m of s.skillTimers?.values()||[])
     assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
    for(const m of s.spellSteals){
@@ -297,7 +339,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
      continue;
     }
-    if(f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
+    if(f.key==='clinkz_burning_barrage'||f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
      const r=b.flights.find(r=>r[5]===2&&r[3]===f.actor&&r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(r&&b.names[r[2]]===f.key&&b.casts[r[6]]?.[5]===r[7]&&d.teams[f.actor]===team&&
       f.target===-1&&!f.targetHandle,d.id+' hidden linear flight or latch');
@@ -753,7 +795,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.equal(d.teams[item.actor],team,d.id+' enemy opening switch');
      continue;
     }
-    if(observedGaze(item,t,team)||observedOrbit(item,t,team)){cues++;continue}
+    if(observedDance(item,t,team)||observedGaze(item,t,team)||observedOrbit(item,t,team)){cues++;continue}
     const c=b.casts[item.cast];
     assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
     const bearCast=c[2]===-1&&/^npc_dota_lone_druid_bear[1-4]?$/.test(b.names[c[23]]);
@@ -774,7 +816,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(item.key==='batrider_firefly'&&item.trails)assert.equal(d.teams[item.actor],team,d.id+' private fire path');
     if(item.aim){
      const click=c[19]??c[0];
-     if(item.key==='undying_soul_rip'&&c[3]===-1){
+     if(item.key==='clinkz_burning_barrage'){
+      assert.ok(s.channels.includes(item)&&d.teams[c[2]]===team&&c[3]===-1,d.id+' private barrage direction');
+      const arrow=b.flights.find(r=>r[6]===item.cast&&r[5]===2&&r[0]<=t);
+      const channel=b.channels.find(r=>r[2]===item.cast&&r[0]<=t&&t<r[1]);
+      assert.ok(arrow||channel?.[8]>0&&channel[9]>0,d.id+' unobserved direction');
+     }else if(item.key==='undying_soul_rip'&&c[3]===-1){
       const tomb=visibleTomb(c[7],t);
       assert.ok(c[16]===3&&click<=t&&visibleTomb(c[7],click)&&tomb,d.id+' hidden Soul Rip tombstone');
       assert.deepEqual(Array.from(item.aim),tomb.point);
