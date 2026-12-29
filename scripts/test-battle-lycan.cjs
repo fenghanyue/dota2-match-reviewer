@@ -84,6 +84,10 @@ function verify(dir,id){
  const {at,index,slot,run}=load(d),actor=slot('lycan'),team=d.teams[actor]===2?'rad':'dire',enemy=team==='rad'?'dire':'rad';
  const casts=key=>b.casts.filter(c=>c[2]===actor&&b.names[c[1]]===key);
  const summons=casts(wolves),shards=summons.filter(c=>c[10]&4).length;
+ for(const key of [wolves,howl,shift,bite]){
+  const log=d.events.filter(e=>e[2]==='ability'&&e[3]==='lycan'&&e[5]===key&&e[1]>=0);
+  assert.equal(casts(key).length,log.length,id+' '+key+' combat log');
+ }
  const rows=b.regions.filter(r=>b.names[b.casts[r[2]][1]]===wolves&&b.casts[r[2]][2]===actor);
  const groups=new Map();
  assert.equal(rows.length,new Set(rows.map(r=>r[3]+':'+r[0])).size);
@@ -156,6 +160,9 @@ function verify(dir,id){
   assert.deepEqual(ids(1173733),[6556613]);
   assert.deepEqual(ids(1182332),[6556613]);
   assert.deepEqual(ids(1182333),[2247241,4180775,13503364]);
+  assert.deepEqual(forms(at(1384)),[[actor,shift,false,25000]]);
+  assert.ok(d.events.some(e=>e[1]===1389.7&&e[2]==='death'&&e[4]==='lycan'));
+  assert.deepEqual(forms(at(1389.7)),[]);
   const techies=slot('techies');
   for(const [time,mod,kind] of [[1232.533,mark,'add'],[1237.3,'modifier_invisible','add'],
     [1238.533,mark,'remove'],[1241.767,'modifier_invisible','remove']])
@@ -197,6 +204,11 @@ function verify(dir,id){
   index.p.overrides['skill:'+shift]=false;index.p.overrides['skill:'+bite]=true;
   assert.deepEqual(forms(at(2158.167)),[[troll,bite,false,17933]]);
  }
+ if(id==='9167618065'){
+  assert.ok(d.events.some(e=>e[1]===1996.634&&e[2]==='ability'&&e[5]==='luna_eclipse'));
+  assert.ok(calls.find(c=>c[0]===1997500)[10]&(1<<26));
+  assert.deepEqual(howls(at(1997.5)),['全图']);
+ }
  if(id==='9167599490'){
   const weaver=slot('weaver');
   assert.ok(d.events.some(e=>e[1]===1073.733&&e[2]==='modifier_add'&&e[4]==='weaver'&&e[5]===mark));
@@ -213,6 +225,6 @@ if(require.main===module&&process.argv[2]){
  const ids=['9166799960','9167647966','9167599490','9168299964','9167229937','9169129975','9167618065'];
  const sum=[];
  for(const id of ids)verify(process.argv[2],id).forEach((x,i)=>sum[i]=(sum[i]||0)+x);
- assert.deepEqual(sum.slice(0,3),[175,206,968]);
+ assert.deepEqual(sum.slice(0,9),[175,206,968,298,7,91,2,93,93]);
  console.log('PASS 381 Lycan summons in 7 replays:',sum.join(' '));
 }
