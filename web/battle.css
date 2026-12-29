@@ -141,6 +141,10 @@
 .mapStateDetail-morph-base:after{content:"本";position:absolute;color:#fff;text-shadow:0 1px 2px #001}
 .mapState.mapStateDetail-morph-stun{border-color:#a4dcff;background:#224b67;top:-6px}
 .mapStateDetail-morph-stun small{right:14px}
+.mapState.mapStateDetail-jakiro-stun{border-color:#9cefff;background:#193e5c;z-index:1}
+.mapStateDetail-jakiro-stun small{right:13px;background:#13344d;color:#c7faff;font-weight:bold}
+.mapState.mapStateDetail-jakiro-burn{top:58%;left:-11px;border-color:#ffad66;background:#702a13}
+.mapState.mapStateDetail-jakiro-slow{top:58%;left:auto;right:-11px;border-color:#a5ffee;background:#0d454e;color:#cafff8}
 
 .mapState.mapStateDetail-storm-pull{border-color:#bdabff;background:#403c90;z-index:1}
 .mapStateDetail-storm-pull small{right:13px;background:#201947;color:#eee6ff;font-weight:bold}
@@ -166,10 +170,20 @@
 .dazzleSpiritPortrait { position:absolute; opacity:.74; pointer-events:none; }
 .dazzleSpiritPortrait span,.dazzleSpiritPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
 .dazzleSpiritPortrait img { object-fit:cover; filter:saturate(.6) brightness(1.14); }
+.brewSpirit { background:#14212a; border-radius:50%; }
+.spiritBearPortrait.brewSpirit span { box-shadow:0 0 0 1.6px var(--element),0 1px 4px 2px #101820; }
+.brewSpirit b { position:absolute; right:-4px; bottom:-3px; padding:1px 2px; border-radius:4px; color:#101820; background:var(--element); font:700 10px/11px sans-serif; box-shadow:0 0 0 1px #101820; }
 .spiritBearPortrait { position:absolute; pointer-events:none; }
 .spiritBearPortrait span,.spiritBearPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
 .spiritBearPortrait span { box-shadow:0 0 0 1.5px var(--team),0 1px 4px 2px #101820; }
 .spiritBearPortrait i { position:absolute; left:0; top:-6px; width:100%; height:3px; border-radius:1px; background:linear-gradient(to right,var(--team) var(--hp),#141a20 var(--hp)); box-shadow:0 0 0 1px #141a20; }
+
+.baneCopy{width:20px;height:25px;pointer-events:none}
+.baneCopy span,.baneCopy img{display:block;width:20px;height:20px;border-radius:50%}
+.baneCopy span{box-shadow:0 0 0 1px #e4c9ff,0 1px 4px #100621}
+.baneCopy img{object-fit:cover;filter:saturate(.5) brightness(1.16)}
+.baneCopy em{position:absolute;bottom:4px;right:-2px;background:#4f2879;color:white;border-radius:2px;font:9px/10px sans-serif}
+.baneCopy i{position:absolute;left:0;bottom:0;width:20px;height:3px;background:linear-gradient(to right,#d1a0ff var(--channel-progress),#211630 var(--channel-progress));box-shadow:0 0 0 1px #0d0912}
 .marker.battleReplica{z-index:1;opacity:.76;border-width:1.3px;border-style:dashed}
 .marker.battleReplica .pinHealth{height:4px;bottom:-5px}
 .fistAnchor{position:absolute;z-index:5;pointer-events:none;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:#fff3ad;border:2px solid #ff701c;box-shadow:0 0 0 1px #441808,0 0 8px 2px #ff792b}

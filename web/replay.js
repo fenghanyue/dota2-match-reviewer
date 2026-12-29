@@ -29,6 +29,8 @@ const stackOnly=new Map([
 // These auras report a small refresh/linger value on application. If the
 // exact application has a recorded removal, that pair supplies its full interval.
 const refreshedAuras=new Set(['modifier_faceless_void_chronosphere_freeze','modifier_enigma_black_hole_pull','modifier_sniper_shrapnel_slow','modifier_item_ring_of_basilius_effect','modifier_item_headdress_aura','modifier_tower_aura_bonus','modifier_fountain_aura_buff']);
+refreshedAuras.add('modifier_jakiro_macropyre_burn');
+refreshedAuras.add('modifier_jakiro_macropyre_ice_edge_slow');
 function towerAuraSourceTeam(actor){
  const faction=/^npc_dota_(goodguys|badguys)_tower[1-4](?:_(?:top|mid|bot))?$/.exec(actor)?.[1];
  return faction==='goodguys'?2:faction==='badguys'?3:null;
@@ -431,6 +433,21 @@ function recordedDebuffImmunity(b){
  }
  return immune;
 }
+// Ice Path may freeze a late entrant for only a fraction of the usual
+// stun. Keep the log's per-victim times, including early removal on purge.
+function jakiroStatuses(b,deaths){
+ if(b?.version!==1)return;
+ let immune;
+ for(const list of statuses)for(const s of list){
+  const stun=s.kind==='modifier_jakiro_ice_path_stun';
+  if(!stun&&s.kind!=='modifier_jakiro_macropyre_burn'&&s.kind!=='modifier_jakiro_macropyre_ice_edge_slow')continue;
+  s.end=Math.min(s.end,deaths[s.target].find(t=>t>=s.from)??Infinity);
+  if(stun){
+   immune??=recordedDebuffImmunity(b);
+   s.nonPiercingImmunity=immune[s.target];
+  }
+ }
+}
 function exactNightStalkerStates(b,deaths){
  if(b?.version!==1||!b.diagnostics?.nightStalkerEvidence)return;
  const prefix='night_stalker_',fear=prefix+'crippling_fear',dark=prefix+'darkness',voidSkill=prefix+'void';
@@ -694,6 +711,33 @@ function shamanStatuses(b,deaths){
 }
 // Replace name-only reports with selected-hero native intervals. The
 // other Meepos get separate map marks, never the roster hero's status list.
+function exactBrewStates(b,deaths){
+ if(b?.version!==1||!Array.isArray(b.brewStates))return;
+ const brew='brewmaster_cinder_brew',clap='brewmaster_thunder_clap';
+ const purges=[];
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--){
+  const s=list[i];
+  if(s.kind!=='modifier_'+brew&&s.kind!=='modifier_'+clap)continue;
+  const stomp=s.kind==='modifier_'+clap;
+  // Replace only a corresponding report. An unmatched hero log can
+  // still supply details if part of the native stream is missing.
+  if(!b.brewStates.some(r=>Array.isArray(r)&&r[3]===s.target&&(r[2]===2)===stomp&&
+      Math.abs(r[0]-s.from*1000)<=70&&(!s.actor||key(s.actor)===data.heroNames[r[4]])))continue;
+  if(s.purged)purges.push(s);
+  list.splice(i,1);
+ }
+ for(const r of b.brewStates){
+  if(!Array.isArray(r)||r.length!==12)continue;
+  const [start,stop,phase,target,source,handle,,normal,mask,sourceMask,copy]=r;
+  if(copy!==0||!statuses[target]||!entityHandle(handle)||!data.heroNames[source])continue;
+  const skill=phase===2?clap:brew,from=start/1000,end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  const purge=purges.find(s=>s.target===target&&s.kind==='modifier_'+skill&&Math.abs(stop-s.removed*1000)<=70);
+  if(end>from)statuses[target].push({from,end,removed:end,target,kind:'modifier_'+skill,skill,
+   brewNative:true,purged:!!purge,quietPurge:purge?.quietPurge,
+   tag:['浸酒','余烬佳酿 · 已点燃','雷霆一击减速'][phase],actor:data.heroNames[source],
+   benefit:false,mask:mask&sourceMask,flags:0,expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
+ }
+}
 function exactSilencerStates(b,deaths){
  if(b?.version!==1||!Array.isArray(b.silencerStates))return;
  const actor=heroIndex('silencer');
@@ -1191,7 +1235,9 @@ function packState(){
  graspSerialStates(data.battle);
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
+ jakiroStatuses(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
+ exactBrewStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
@@ -1389,6 +1435,13 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   )))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
+ // Multiple Grip emitters share one victim control clock. Only deadlines
+ // advertised by the currently observable, still-active instances count.
+ const grip=({o})=>o.bane&&o.bane[3]>=2;
+ if(a.some(grip)){
+  const longest=a.filter(grip).reduce((x,y)=>x.o.expectedEnd>=y.o.expectedEnd?x:y);
+  a=a.filter(entry=>!grip(entry)||entry===longest);
+ }
  const restoration=a.find(({o})=>o.switchSerial&&o.kind==='modifier_voodoo_restoration_aura');
  if(restoration){
   const self=a.find(({o})=>o.kind==='modifier_voodoo_restoration_heal'&&o.actor===restoration.o.actor);

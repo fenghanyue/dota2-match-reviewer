@@ -738,4 +738,8 @@ require("./test-battle-clockwerk.cjs").synthetic();
 require("./test-battle-keeper.cjs").synthetic();
 require("./test-battle-huskar.cjs").synthetic();
 require("./test-battle-wyvern.cjs").synthetic();
+require("./test-battle-brewmaster.cjs").synthetic();
+require("./test-battle-cinder.cjs").synthetic();
+require("./test-battle-jakiro.cjs").synthetic();
+require("./test-battle-bane.cjs").synthetic();
 require("./test-battle-lancer-ember-chaos.cjs").synthetic();
