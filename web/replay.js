@@ -722,6 +722,44 @@ function exactWeaverStates(b,deaths){
    expectedEnd:duration>0?(start+duration)/1000:null,weaverNative:true});
  }
 }
+// A Napalm refresh carries the actual count even for talent attacks,
+// Flamebreak and Shard. Never synthesize a count from damage packets.
+// Replace only the corresponding holder's log rows in enhanced exports.
+function exactBatriderStates(b,deaths){
+ if(b?.version!==1)return;
+ const oil='batrider_sticky_napalm',lasso='batrider_flaming_lasso',groups=new Map();
+ for(const r of b.links??[]){
+  const [start,target,id,source,,serial,parent,caster,spell,stop,duration,button,mask,value]=r;
+  const kind=b.names[id],skill=b.names[spell];
+  if((skill!==oil&&skill!==lasso)||kind!=='modifier_'+skill||!statuses[target]||!statuses[source]||
+     source===target||!entityHandle(parent)||!entityHandle(caster)||parent===caster||!entityHandle(button)||
+     !Number.isInteger(serial)||!Number.isInteger(value)||value<0||!Number.isInteger(stop))continue;
+  const from=start/1000,end=Math.min(stop<0?data.duration+.001:stop/1000,deaths[target].find(t=>t>=from)??Infinity);
+  if(!(end>from))continue;
+  const cast=skill===lasso?b.casts[value]:null;
+  if(skill===lasso&&(!cast||b.names[cast[1]]!==skill||cast[2]!==source||cast[5]!==caster||cast[6]!==button||
+     start<cast[0]||start-cast[0]>100)||skill===oil&&!value)continue;
+  const actor=data.heroNames[source],group=target+':'+source+':'+kind;
+  if(!groups.has(group))groups.set(group,[]);
+  groups.get(group).push({from,end,removed:end,target,kind,skill,actor,tag:effect[kind][0],benefit:false,mask,
+   expectedEnd:duration>0?(start+duration)/1000:null,flags:0,stacks:cast?[]:[[from,value,mask]],
+   ...(cast?{lassoCast:value,handle:parent}:{})});
+ }
+ for(const rows of groups.values()){
+  const {target,kind,actor}=rows[0],list=statuses[target];
+  for(let i=list.length-1;i>=0;i--){
+   const s=list[i];
+   if(s.kind!==kind||key(s.actor)!==actor)continue;
+   // ActiveModifiers sampling starts at the horn. Keep a pregame
+   // stack until its first native update, including a level-one fight.
+   if(s.from<0&&s.skill===oil){
+    s.stacks=s.stacks.filter(([t])=>t<0);
+    s.end=Math.min(s.end,rows[0].from,s.stacks.at(-1)?.[3]??s.expectedEnd??Infinity);
+   }else list.splice(i,1);
+  }
+  list.push(...rows);
+ }
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -914,13 +952,14 @@ function packState(){
     if(prior.stackOnly&&e[6]===0){prior.end=e[1];active.delete(k)}
     else if(e[1]<prior.end){
      let refreshedUntil=null;
-     if(prior.refreshWithStack&&e[6]>0&&e[6]>(prior.stacks.at(-1)?.[1]??0)&&valid(e[7])&&e[7]>0){
+     if(prior.refreshWithStack&&e[6]>0&&valid(e[7])&&e[7]>0&&
+        (e[5]==='modifier_batrider_sticky_napalm'||e[6]>(prior.stacks.at(-1)?.[1]??0))){
       refreshedUntil=e[1]+e[7];
       prior.end=Math.max(prior.end,refreshedUntil);
      }
      prior.stacks.push([e[1],e[6],e[10],refreshedUntil]);
     }
-   }else if(e[6]>0&&(e[5]==='modifier_'+sdPoison||
+   }else if(e[6]>0&&(e[5]==='modifier_'+sdPoison||e[5]==='modifier_batrider_sticky_napalm'||
       e[5]==='modifier_monkey_king_quadruple_tap_bonuses'&&key(e[3])==='monkey_king'&&key(e[4])==='monkey_king')){
     jinguFirstCount.set(k,e);
    }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){
@@ -948,6 +987,7 @@ function packState(){
  exactNightStalkerStates(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
+ exactBatriderStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);

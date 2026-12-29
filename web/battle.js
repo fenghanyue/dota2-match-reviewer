@@ -12,6 +12,10 @@ const BattleIndex=(()=>{
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
  const relocate='wisp_relocate';
+ const napalm='batrider_sticky_napalm',flame='batrider_flamebreak',firefly='batrider_firefly',lasso='batrider_flaming_lasso',
+  oilState='modifier_'+napalm,lassoState='modifier_'+lasso,resin='batrider_smoldering_resin';
+ const batHidden=s=>s.kind!==oilState&&s.kind!==lassoState&&
+  (s.kind.startsWith('modifier_batrider_')||s.kind.startsWith('modifier_flamebreak_')||s.skill?.startsWith('batrider_'));
  const swarm='weaver_the_swarm',shukuchi='weaver_shukuchi',lapse='weaver_time_lapse',allyLapse=lapse+'_ally',
   swarmState='modifier_weaver_swarm_debuff',shukuchiState='modifier_weaver_shukuchi';
  const isLapse=k=>k===lapse||k===allyLapse;
@@ -76,7 +80,7 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- const importantSkills=new Set(([swarm,shukuchi,lapse,allyLapse,edge,cart,mount,ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([napalm,flame,firefly,lasso,swarm,shukuchi,lapse,allyLapse,edge,cart,mount,ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -91,6 +95,7 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===lassoState)return 'stun';
   if(k===ssChicken||k===ssChickenSpeed)return 'buff';
   if(k==='modifier_'+ssHex||k==='modifier_'+ssShackles)return 'stun';
   if(k===ssFriend)return 'other';
@@ -151,7 +156,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
@@ -411,7 +416,7 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!==resin&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
@@ -451,7 +456,7 @@ const BattleIndex=(()=>{
   }
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
-   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter)));
+   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter&&sk!==resin)));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
    if(k==='faceless_void')skills.get(i).add(reverse);
    if(k==='centaur')skills.get(i).add(mount);
@@ -463,7 +468,7 @@ const BattleIndex=(()=>{
    if(!correspondence.has(k))correspondence.set(k,[]);
    correspondence.get(k).push(r);
   }
-  const switchEnds=new Map(),castDuration=k=>k.startsWith('item_')?1450:760;
+  const lassoTargets=new Map(),switchEnds=new Map(),castDuration=k=>k.startsWith('item_')?1450:760;
   for(const list of statuses)for(const s of list){
    const from=millis(s.from);
    let owner=0;
@@ -477,6 +482,10 @@ const BattleIndex=(()=>{
    }
    if(enhanced&&validKey(s.kind)){
     const end=millis(finite(s.end)?s.end:data.duration);
+    if(s.lassoCast!=null){
+     const c=b.casts[s.lassoCast];
+     if(c[3]===s.target&&c[7]===s.handle)lassoTargets.set(s.lassoCast,s);
+    }
     index.add('state',s,Math.max(0,from),end,owner);
     if(s.control&&Object.hasOwn(s.control,'removeMask')&&s.removed===s.end&&end>=from)
      index.add('controlEnd',s,end,end+450);
@@ -497,7 +506,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(!validKey(k)||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter)continue;
+    if(!validKey(k)||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter||k===resin)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
      // A clone can share the selected hero's name but never its handle.
@@ -508,7 +517,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||batHidden(s)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -546,6 +555,11 @@ const BattleIndex=(()=>{
   for(const [i,c] of (b?.casts||[]).entries()){
    if(!Array.isArray(c)||!castKey(c))continue;
    const at=c[0];
+   if(castKey(c)===firefly&&slot(c[2])){
+    const trail=correspondence.get(c[2]+':modifier_'+firefly)?.find(r=>r[3]===c[2]&&r[6]===c[5]&&r[7]===c[5]&&
+     r[11]===c[6]&&r[8]===c[1]&&r[0]>=at&&r[0]-at<=100&&r[10]>0&&r[10]<=60000&&r[13]>=100&&r[13]<=1500);
+    if(trail)index.add('firefly',trail,trail[0],trail[0]+trail[10],i);
+   }
    if(castKey(c)==='item_power_treads'&&c[6]>0){
     const id=treadPacket(c),prev=treadPackets.get(id);
     if(!prev||prev[0]<=at)treadPackets.set(id,c);
@@ -770,6 +784,19 @@ const BattleIndex=(()=>{
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='firefly'){
+     const actor=r[3];
+     if(!p.layers.areas||!allowedKey(firefly)||!own(actor,side))continue;
+     // Fire remains on the ground through the original expiry. Stop
+     // extending it on death, even when buyback happens within the spell.
+     const life=b.life[actor],next=last(life,from)+2;
+     const death=life[next+1]===0?life[next]:Infinity;
+     const until=Math.min(t,death-1,r[9]>=0?r[9]-1:Infinity);
+     if(until<from)continue;
+     const trails=windTrails(actor,from,until,side);
+     if(trails[0]?.length)out.areas.push({key:firefly,cast:extra,actor,point:trails[0][0],trails,radius:r[13],from});
+     continue;
+    }
     if(kind==='ioRelocate'){
      const [start,end,cast,phase,actor,passenger,ox,oy,dx,dy,,,normal,,px0,py0,px1,py1]=r;
      if(!own(actor,side)||!allowedKey(relocate,actor)||!alive(actor,t))continue;
@@ -920,7 +947,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(batHidden(r)||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -929,7 +956,9 @@ const BattleIndex=(()=>{
       r.kind===shukuchiState&&r.skill===shukuchi;
      // The affected team can see its own beetle without learning where
      // Weaver is. Any enemy specialist badge still requires real vision.
-     const reveal=weaverStatus&&own(r.target,side)||sourceKnown(r,side,t);
+     const batStatus=r.kind===oilState&&r.skill===napalm||r.kind===lassoState&&r.skill===lasso;
+     const reveal=(weaverStatus||batStatus)&&own(r.target,side)||sourceKnown(r,side,t);
+     if(batStatus&&(!reveal||!allowedKey(r.skill)))continue;
      if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
      const ended=kind==='controlEnd';
@@ -956,7 +985,29 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(centaurBadge(r)){
+     if(batStatus){
+      if(r.kind===oilState){
+       const stack=[...r.stacks].reverse().find(([when])=>millis(when)<=t);
+       if(!stack||stack[1]<=0||!own(r.target,side)&&!visible(stack[2],side))continue;
+       mark.detail='bat-oil';mark.count=stack[1];
+      }else{
+       mark.detail='bat-lasso';
+       if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+       const cast=r.lassoCast,c=b.casts[cast],main=lassoTargets.get(cast);
+       // A second leash starts at the primary victim. It requires a
+       // simultaneous native mark from this same Scepter cast.
+       if(main&&own(c[2],side)&&alive(c[2],t)&&showCast(c,side,t)&&
+          stateAllowed(main,side,t)&&known(main.target,from,side)&&
+          millis(main.from)<=t&&t<millis(main.end)&&(main===r||c[10]&2&&r.handle!==main.handle)){
+        const source=main===r?c[2]:main.target,origin=hero(source,t,side),dest=hero(r.target,t,side);
+        if(origin&&dest)out.connections.push({key:lasso,cast,actor:c[2],target:r.target,handle:r.handle,
+         origin,dest,from,source});
+       }
+      }
+      const previous=holder.findIndex(m=>m.detail===mark.detail);
+      if(previous<0)holder.push(mark);else holder[previous]=mark;
+     }else if(centaurBadge(r)){
       if(reveal&&!allowedKey(r.skill)||!reveal&&r.skill!==stomp)continue;
       mark.family=r.kind;
       if(reveal){
@@ -1074,6 +1125,7 @@ const BattleIndex=(()=>{
      if(k.startsWith(rm)&&(r[3]<0||r[9]<=0||
        ![rmWhip,rmBox,rmDagger,rmWheel].includes(k)||
        !(r[12]&rmHit)&&k!==rmWhip&&k!==rmBox))continue;
+     if(k.startsWith('batrider_'))continue; // ongoing burn and passive damage
      if(k===swarm||k===shukuchi&&(!shukuchiHits.has(r)||!p.layers.flights))continue;
      const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
@@ -1111,7 +1163,10 @@ const BattleIndex=(()=>{
      const swarmCast=k===swarm?b.casts[r[6]]:null;
      const ownSwarm=k===swarm&&r[5]===2&&r[4]===-1&&weaver(r[3])&&same(r[3],side)&&
       swarmCast?.[2]===r[3]&&swarmCast[5]===r[7]&&swarmCast[0]<=t;
-     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm)continue;
+     const shot=k===flame&&r[5]===2&&r[4]===-1?b.casts[r[6]]:null;
+     const ownFlame=shot&&castKey(shot)===flame&&r[3]===shot[2]&&r[7]===shot[5]&&
+      same(r[3],side)&&showCast(shot,side,t);
+     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -1251,7 +1306,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0){
@@ -1316,9 +1371,9 @@ const BattleIndex=(()=>{
        rewind:true,ally:k===allyLapse,at:from,phase:(t-from)/(end-from)});
       continue;
      }
-     if(k===blast&&!p.layers.flights)continue;
+     if((k===blast||k===flame)&&!p.layers.flights)continue;
      if(side!=='all'){
-      if(k===blast){
+      if(k===blast||k===flame){
        if(!visible(r[8],side)||!showCast(c,side,from)||!showCast(c,side,t)||
           t>=r[1]&&!known(r[3],r[1],side))continue;
       }else if(!same(r[3],side)||!same(actor,side))continue;

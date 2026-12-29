@@ -6,6 +6,7 @@ const BattleView=(()=>{
  const {layers,unitLayers,groupKeys,categories,globalNames,targetedChannels,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const napalm='batrider_sticky_napalm',flame='batrider_flamebreak',firefly='batrider_firefly',lasso='batrider_flaming_lasso';
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const relocate='wisp_relocate';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
@@ -39,6 +40,7 @@ const BattleView=(()=>{
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
+  k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k==='shadow_shaman_ether_shock'?'#ead76e':k==='shadow_shaman_urnaconda'?'#b8ef79':
   k==='shadow_demon_shadow_poison_release'||k==='shadow_demon_demonic_cleanse'?'#82fa82':
@@ -455,6 +457,18 @@ const BattleView=(()=>{
    ctx.lineCap='round';ctx.lineJoin='round';
    // Keep units below casts, controls and hero pins. Project true positions,
    // including pulls and stacked camps, through the same camera as the map.
+   for(const z of scene.areas)if(z.key===firefly&&z.trails){
+    // Draw the real burn width below the units. Never bridge two
+    // segments separated by a blink or a discontinuity in the replay.
+    const width=2*z.radius*unit;
+    for(const track of z.trails){
+     const line=track.map(px);
+     if(line.length===1)line.push(line[0]);
+     path(line,'#fe542840',width);
+     path(line,'#ee442592',clamp(width*.22,2,8));
+     path(line,'#ffc277d6',clamp(width*.08,1,2.8));
+    }
+   }
    const targets=[],units=model.unitsAt(time,scene.flights);
    for(const creep of units){
     const [x,y]=px([creep.x,creep.y]);
@@ -502,6 +516,15 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k===firefly&&z.trails)continue;
+    if((k===napalm||k===flame)&&z.impact&&r>0){
+     ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
+     circle(x,y,r,tint+(k===flame?'4b':'26'),tint,1.8);
+     if(k===flame)circle(x,y,r*(.32+.68*z.phase),null,'#ffe499',1.3);
+     else circle(x,y,2.5,tint);
+     ctx.restore();
+     continue;
+    }
     if(z.orbit&&k==='wisp_spirits'){
      if(inView([x,y],r+4))circle(x,y,r,null,'#9fe6ff86',1.35);
      continue;
@@ -750,6 +773,22 @@ const BattleView=(()=>{
     if(hookPull&&scene.flights.some(f=>f.key===hook&&f.retract&&f.cast===c.cast))continue;
     const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether',siphon=c.key===drain;
     if(!inView(a,12)&&!inView(b,12))continue;
+    if(c.key===lasso){
+     const from=points.find(p=>p.i===c.source),to=points.find(p=>p.i===c.target);
+     const start=from?[from.u,from.v]:a,end=to?[to.u,to.v]:b,tint=color(lasso);
+     // Bend the rope around two touching portraits to keep it legible.
+     const dx=end[0]-start[0],dy=end[1]-start[1],len=Math.hypot(dx,dy);
+     const line=len>0&&len<size+10?Array.from({length:9},(_,i)=>{
+      const a=i/8,b=size*.7*Math.sin(a*Math.PI)/len;
+      return [start[0]+dx*a-dy*b,start[1]+dy*a+dx*b];
+     }):[start,end];
+     path(line,'#37150e',4.4);
+     path(line,tint,2.7);
+     path(line,'#fff3cc',1.1,[3,4]);
+     circle(...end,size/2+2,null,tint,1.8);
+     guides.push({a:start,b:end,r:size/2+2});
+     continue;
+    }
     if(c.key===cartRide){
      // Ride endpoints are usually closer than two portraits; retain a
      // small dashed tie without displaying another label or fake aim.
@@ -828,6 +867,13 @@ const BattleView=(()=>{
      continue;
     }
     if(dist<(m.key===dismember?2.5:4))continue;
+    if(m.key===flame){
+     const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.45)/dist:0;
+     const tip=[b[0]+(a[0]-b[0])*trim,b[1]+(a[1]-b[1])*trim];
+     path([a,tip],'#341614',3.7);
+     arrow(a,tip,color(flame),2);
+     continue;
+    }
     if(m.key===hook){
      const tint=m.ally?'#74ffb8':color(hook);
      circle(...a,4,null,tint+'c0',1.3);
@@ -925,7 +971,7 @@ const BattleView=(()=>{
     if(k===nightDark&&scene.badges.get(c.actor)?.some(m=>m.detail==='night-darkness'))continue;
     if(k===gaze&&[...scene.medusaStates?.values()??[]].some(m=>m.state===gazeSelf&&m.target===c.actor))continue;
     if(k===trollTrance&&[...scene.trollStates.values()].some(m=>m.key===k&&m.target===c.actor))continue;
-    if((k===drain||k===hook)&&scene.connections.some(z=>z.cast===c.cast))continue;
+    if((k===drain||k===hook||k===lasso)&&scene.connections.some(z=>z.cast===c.cast))continue;
     if(scene.channels.some(ch=>ch.bar&&!ch.interrupted&&ch.cast===c.cast&&ch.key===k))continue;
     if(c.item&&pin){
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
@@ -966,6 +1012,11 @@ const BattleView=(()=>{
    const trails=[];
    for(const f of scene.flights){
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.key===flame){
+     path([a,b],'#ff653fa6',3);
+     circle(...b,4.5,'#ffe273',tint,2);
+     continue;
+    }
     if(f.key===blast&&f.cone){
      // A forward-moving band with a bright front. Keep the world
      // dimensions at all zooms and leave the swept area unfilled.

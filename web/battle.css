@@ -106,6 +106,12 @@
 .mapState.mapStateDetail-sd-cleanse{border-color:#79f5a4}
 .mapState.mapStateDetail-sd-break{left:auto;right:-6px;top:12px;border-color:#e6b49e;z-index:1}
 
+.mapState.mapStateDetail-bat-oil{top:13px;border-color:#f5d56b;background:#593914}
+.mapState.mapStateDetail-bat-oil small{color:#ffe899;font-weight:bold}
+.mapState.mapStateDetail-bat-lasso{border-color:#ffac42;background:#823213}
+.mapStateDetail-bat-lasso~.mapState.mapStateDetail-bat-oil{left:auto;right:-5px}
+.mapStateDetail-bat-lasso~.mapState.mapStateDetail-bat-oil small{left:9px;right:auto}
+
 /* Weaver: only fade the portrait, keeping HP and control badges legible. */
 .marker.battleShukuchi>.mapPortrait{opacity:.56}
 .mapState.mapStateDetail-weaver-shukuchi{top:13px;border-color:#83e4df;background:#154447}

@@ -146,6 +146,8 @@ const Replay=(()=>{
   modifier_windrunner_tailwind_counter:['顺风',null,true],
   modifier_legion_commander_press_the_attack:['强攻','legion_commander_press_the_attack',true],
   modifier_legion_commander_overwhelming_odds:['压倒性优势','legion_commander_overwhelming_odds',true],
+  modifier_batrider_sticky_napalm:['粘性燃油','batrider_sticky_napalm',false,true],
+  modifier_batrider_flaming_lasso:['燃烧枷锁','batrider_flaming_lasso',false],
   modifier_shadow_demon_shadow_poison:['暗影剧毒','shadow_demon_shadow_poison',false,true],
   modifier_shadow_demon_disruption:['崩裂禁锢','shadow_demon_disruption',false],
   modifier_shadow_demon_purge_slow:['邪恶净化','shadow_demon_demonic_purge',false],
