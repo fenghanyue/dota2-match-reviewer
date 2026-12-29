@@ -473,7 +473,12 @@ function test(){
    const handles=new Set(balls.map(f=>f[9]));
    const active=ms=>at(ms/1000).flights.filter(f=>handles.has(f.handle));
    assert.equal(active(1328532).length,0);
-   assert.equal(active(1328533).length,10);
+   assert.equal(active(1328533).length,0);
+   const fleet=t=>at(t).flights.filter(f=>f.key===ship);
+   assert.equal(fleet(1328.533).length,1);
+   assert.equal(fleet(1330.4).length,2);
+   assert.equal(fleet(1330.8).length,1);
+   assert.equal(fleet(1333.267).length,0);
    assert.equal(active(Math.max(...balls.map(f=>f[1]))).length,0);
   }else if(key===immune){
    const c=b.casts[0],z=b.regions.find(z=>z[9]&32768);
@@ -720,6 +725,7 @@ require("./test-battle-shredder.cjs").synthetic();
 require("./test-battle-storm-spirit.cjs").synthetic();
 require("./test-battle-earthshaker.cjs").synthetic();
 require("./test-battle-dark-seer.cjs").synthetic();
+require("./test-battle-kunkka.cjs").synthetic();
 require("./test-battle-phantom-assassin.cjs").synthetic();
 require("./test-battle-windrunner.cjs").synthetic();
 require("./test-battle-antimage.cjs").synthetic();

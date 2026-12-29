@@ -53,12 +53,14 @@ const BattleView=(()=>{
  const vacuum='dark_seer_vacuum',wall='dark_seer_wall_of_replica',shell='dark_seer_ion_shell',
   surge='dark_seer_surge',punch='dark_seer_normal_punch';
  const strike='phantom_assassin_phantom_strike',fan='phantom_assassin_fan_of_knives',dagger='phantom_assassin_stifling_dagger';
+ const torrent='kunkka_torrent',xMark='kunkka_x_marks_the_spot',ship='kunkka_ghostship',tidal='kunkka_tidal_wave';
  const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
  const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+  k===torrent?'#67dcff':k===xMark?'#ff6966':k===ship?'#7effd2':k===tidal?'#6ce6ff':
   k===wrShackle?'#ffd772':k===powershot||k===windrun?'#9df587':k===gale?'#8df9e4':k===focus?'#ff7160':
   k===cgHook?'#ffb85e':k===cgCogs?'#67f5ff':k===cgFlare?'#ffd574':
   k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
@@ -859,6 +861,40 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k===xMark){
+     const pos=z.dest&&px(z.dest),distance=pos&&Math.hypot(pos[0]-x,pos[1]-y);
+     if(distance>size*.6+9){
+      path([[x,y],pos],'#220808bb',3.6);
+      path([[x,y],pos],tint,1.9,[4,3]);
+     }
+     // Keep the ends of the X outside a portrait still on its mark.
+     const extent=distance!=null&&distance<size*.6?size*.46:6;
+     for(const sign of [-1,1]){
+      const bar=[[x-extent,y-extent*sign],[x+extent,y+extent*sign]];
+      path(bar,'#350e1a',5.4);path(bar,tint,3);
+     }
+     continue;
+    }
+    if(k===torrent){
+     if(!inView([x,y],r+5))continue;
+     if(r>0){
+      circle(x,y,r,z.warning?'#3fb8ff22':'#48caff50',tint,z.warning?1.6:2.5,z.warning?[5,3]:[]);
+      if(z.warning){
+       for(const [dx,dy,s] of [[-.4,.12,2],[.3,.34,2.4],[.1,-.4,1.7]])
+        circle(x+dx*r,y+dy*r,s,'#51d6f866','#dbffff',1.1);
+      }else for(const dx of [-.58,0,.58]){
+       arrow([x+r*dx,y+r*.48],[x+r*dx,y-r*(dx?.42:.72)],'#defcff',2);
+      }
+     }else circle(x,y,3,tint);
+     const countdown=z.remaining?' '+(z.remaining/1000).toFixed(1)+'秒':'';
+     label(k,[x,y],3,-.9,art(k),z.warning?'洪流'+countdown:'喷发',tint,z.cast);
+     continue;
+    }
+    if(k===ship&&z.impact){
+     circle(x,y,r,'#48ffd12e',tint,2.2);
+     circle(x,y,r*(.5+z.phase*.5),null,'#dfffff',1.2,[5,3]);
+     continue;
+    }
     if(k===fissure&&z.axis){
      const b=px(z.axis),d=Math.hypot(b[0]-x,b[1]-y),width=clamp(unit*112,4,18);
      ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b[1]-y,b[0]-x));
@@ -1452,6 +1488,16 @@ const BattleView=(()=>{
    }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(m.key===xMark||m.key===tidal){
+     if(dist<1)continue;
+     const ink=color(m.key),gap=Math.min(.4,(size*.5+3)/dist);
+     const tip=b.map((v,i)=>v+(a[i]-v)*gap);
+     path([a,tip],'#171429',4.8);
+     arrow(a,tip,ink,2.5);
+     circle(...a,3.6,ink,'#171429',1.6);
+     if(m.key===xMark)label(xMark,a,2,-1.2,art(xMark),'送回',ink,m.cast);
+     continue;
+    }
     if(m.key===strike){
      const ink=m.relation==='ally'?'#66ff9a':m.relation==='enemy'?'#ff554f':'#e5ded0';
      if(dist>1){
@@ -1743,6 +1789,36 @@ const BattleView=(()=>{
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.key===ship||f.key===tidal){
+     const origin=px(f.origin),end=px(f.dest),angle=Math.atan2(end[1]-origin[1],end[0]-origin[0]);
+     ctx.save();
+     if(f.key===ship){
+      // The wake ends exactly at this hull. Its sailing line can overlap
+      // that of a later launch, including another caster's stolen ship.
+      path([origin,b],'#194b57',4);
+      path([origin,b],tint,1.9);
+      path([b,end],'#92ffe9d9',1.4,[5,4]);
+      ctx.translate(...b);ctx.rotate(angle);
+      const scale=clamp(unit*115,.64,1.3);
+      ctx.scale(scale,scale);
+      const hull=[[-13,-6],[4,-6],[15,0],[4,6],[-13,6],[-11,0],[-13,-6]];
+      path(hull,'#0c2639',4);ctx.fillStyle='#087d78';ctx.fill();path(hull,tint,1.8);
+      for(const dx of [-6,2]){
+       path([[dx,-7],[dx+3,0],[dx,7]],'#ebfff7',3);
+      }
+      arrow([18,0],[25,0],tint,1.8);
+     }else{
+      ctx.translate(...b);ctx.rotate(angle);
+      const r=(f.width||0)*unit;
+      if(r){
+       const crest=Array.from({length:41},(_,i)=>[Math.sin(i*Math.PI/4)*Math.min(3,r*.12),r*(i/20-1)]);
+       path(crest,'#146daa99',12);path(crest,tint,5);path(crest,'#efffff',1.7);
+       for(const y of [-.7,0,.7])arrow([-12,r*y],[8,r*y],'#bfffff',1.8);
+      }else arrow([-12,0],[3,0],tint,2);
+     }
+     ctx.restore();
+     continue;
+    }
     if(f.key===dagger){
      path([a,b],'#16263d',4);
      arrow(a,b,'#aefffc',2);

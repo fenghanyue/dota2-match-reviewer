@@ -1054,6 +1054,7 @@ public final class BattleExport {
         terrorRoster=false;reflectionStart.clear();mirrors.clear();otherHealthChanges.clear();sunderHealth.clear();healthTick=-1;
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
+        ships.clear();xMarks.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
@@ -2580,6 +2581,115 @@ public final class BattleExport {
         }
     }
 
+    private static final String TORRENT="kunkka_torrent", MARK="kunkka_x_marks_the_spot", TIDAL="kunkka_tidal_wave";
+    private int kunkkaBonus(Cast c) {
+        return areaBonus(c)+(talents.getOrDefault(c.source,Set.of()).contains("special_bonus_spell_aoe_75")?75:0);
+    }
+    private final Map<Integer,Area> xMarks=new LinkedHashMap<>();
+    private void kunkkaState(Modifier m,int j,int tick) throws IOException {
+        String skill=switch(m.name) {
+            case "modifier_kunkka_torrent" -> TORRENT;
+            case "modifier_kunkka_x_marks_the_spot" -> MARK;
+            case "modifier_knockback" -> TIDAL;
+            default -> null;
+        };
+        if (skill==null || j<0 || m.isAura || m.duration<=0 || !rules.enabled(skill)) return;
+        Cast c=byAbility.get(m.ability);
+        if (c==null || c.slot<0 || c.source!=m.caster || !skill.equals(c.key) ||
+                !skill.equals(spell(entity(m.ability))) || now-c.time>4000) return;
+        if (MARK.equals(skill) && (c.tick!=tick || c.target!=m.parent)) return;
+        timedLink(m,j,c.slot,skill,tick);
+        Entity hero=game.heroes[j];
+        Point at=position(hero);
+        if (TIDAL.equals(skill) && at!=null) {
+            // Disarm and motion are independent. Only the knockback serial
+            // owns displacement, including when it is removed early.
+            forced.put(m.serial,new Motion(c,j,now,at,mask(hero),null));
+        }
+        if (!MARK.equals(skill)) return;
+        // A moving target may have taken a step by the end of the packet.
+        // The CP0 fallback in the X tether is the actual position marked.
+        for (Particle p:particles.values()) if (p.age==0 && p.caster==m.caster && p.binding==m.parent &&
+                "kunkka_spell_x_spot".equals(p.name) && p.origin!=null) {
+            int start=(int)heroEffects.get(m.serial)[0];
+            Area z=new Area(c,m.parent,m.serial,start,m.duration,p.origin,
+                BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL);
+            z.firstMask=mask(hero);
+            xMarks.put(m.serial,z);
+            break;
+        }
+    }
+    private void closeMark(Area z,int end,int tick) throws IOException {
+        z.finish(end);
+        int j=slot(z.parent);
+        if (j<0 || previousHeroHandle[j]!=z.parent || !previousHeroAlive[j] || !awake(game.heroes[j])) return;
+        Point before=previous[j],after=position(game.heroes[j]);
+        if (before==null || after==null || before.near(after)) return;
+        // The one-second return marker exists on actual returns, including
+        // natural expiry. Dispel, death or a Return order alone is insufficient.
+        for (Modifier marker:pendingMods) if (marker.parent==z.parent && marker.caster==z.cast.source &&
+                marker.ability==z.cast.ability && "modifier_kunkka_x_marks_the_spot_marker".equals(marker.name)) {
+            Cast button=closest("kunkka_return",z.cast.source,0,100);
+            int manual=button!=null && button.tick==tick ? button.id : -1;
+            int vis=previousHeroMask[j]&mask(game.heroes[j]);
+            add(moves,end,end,z.cast.id,j,before.ix(),before.iy(),after.ix(),after.iy(),vis,z.serial,manual);
+            paths[j].at(end,after,mask(game.heroes[j]),true);
+            instantCuts.add(j);
+            return;
+        }
+    }
+    private void torrentSplash(Particle p) {
+        if (p.origin==null) return;
+        Area candidate=null;
+        for (Area z:active.values()) {
+            if (!TORRENT.equals(z.cast.key) || z.cast.source!=p.caster || !p.origin.near(z.center) ||
+                    Math.abs(now-z.from-1600)>150 || (z.evidence&BattleRules.PARTICLE)!=0) continue;
+            if (candidate!=null) return;
+            candidate=z;
+        }
+        if (candidate!=null) {
+            candidate.activated=now;
+            candidate.residual=Math.round(p.origin.distance(candidate.center)*1000);
+            candidate.evidence|=BattleRules.PARTICLE;
+            p.used=true;
+        }
+    }
+
+    // The Aghanim's hull resource itself is called "...ship_cannons".
+    // Each launch has its own marker; the cannonballs have none. Keep
+    // the first hull alive to bind a second even after a refresh or steal.
+    private record Ship(Cast cast,Point origin,Point end,int radius,int start) {}
+    private final Map<Integer,Ship> ships=new HashMap<>();
+    private void shipLaunch(Linear l,int tick) {
+        boolean upgraded="kunkka_ghost_ship_cannons".equals(l.resource);
+        if (!upgraded && !"kunkka_ghost_ship".equals(l.resource)) return;
+        double speed=Math.hypot(l.vx,l.vy);
+        if (Math.abs(speed-650)>1 || Math.abs(l.distance-2000)>1 || l.ax!=0 || l.ay!=0) return;
+        Point end=position((float)(l.origin.x+l.distance*l.vx/speed),(float)(l.origin.y+l.distance*l.vy/speed));
+        if (end==null) return;
+        Cast c=closest(BattleRules.SHIP,l.source,0,100);
+        if (c!=null && (c.tick!=tick || ((c.flags&2)!=0)!=upgraded)) c=null;
+        if (upgraded) for (Ship prior:ships.values()) if (prior.cast.source==l.source && (prior.cast.flags&2)!=0 &&
+                Math.abs(now-prior.start-2500)<100 && prior.origin.near(l.origin) && prior.end.near(end)) {
+            if (c!=null) return;
+            c=prior.cast;
+        }
+        if (c==null || c.slot<0 || c.source!=l.source || !good(c.ability)) return;
+        for (Particle p:particles.values()) if (!p.used && p.age==0 && p.caster==c.source &&
+                "kunkka_ghostship_marker".equals(p.name) && end.near(p.origin) &&
+                p.rx>=450 && p.rx<2000 && p.rx==p.ry && p.rx==p.rz && Math.abs(l.fowRadius-p.rx)<1) {
+            ships.put(l.id,new Ship(c,l.origin,p.origin,Math.round(p.rx),now));
+            p.used=true;
+            return;
+        }
+    }
+    private void shipImpact(Ship ship,int id) throws IOException {
+        if (Math.abs(now-ship.start-2000000d/650)>100) return;
+        int flags=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.INSTANT;
+        add(regions,now,now,ship.cast.id,id,ship.end.x,ship.end.y,ship.radius,0,0,flags,now,
+            List.of(),List.of(),0,now,0,0,0,now,-1,ship.radius,ship.radius,ship.start,now,-1);
+    }
+
     private void heroLink(Modifier m,int target,String ability) throws IOException {
         Object[] row=a(now,target,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
             key(ability),-1,m.duration,m.ability,mask(entity(m.parent)));
@@ -2727,6 +2837,7 @@ public final class BattleExport {
             }
         }
         if (terrorRoster && terrorModifier(m,tick)) return;
+        kunkkaState(m,slot(m.parent),tick);
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
@@ -2988,6 +3099,12 @@ public final class BattleExport {
         if (rules.auxiliary(c.key,m.name)) return;
         if ((c.key.equals(BattleRules.WALL) || c.key.equals(BattleRules.REPLICA)) && rules.enabled(c.key)) return; // use both measured endpoints
         Area z=new Area(c,m.parent,serial,start,m.duration,position(parent),evidence);
+        if (TORRENT.equals(c.key) && thinker && "modifier_kunkka_torrent_thinker".equals(m.name) &&
+                rules.enabled(TORRENT) && c.tick==tick && c.radius>0) {
+            z.radius=z.expected=c.radius+kunkkaBonus(c);
+            z.evidence|=BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.WARNING;
+            z.activated=Integer.MAX_VALUE; // wait for the splash at this thinker
+        }
         Warning warning=hammerWarnings.get(c.id);
         if (warning!=null && m.name.equals("modifier_item_meteor_hammer_land") && warning.point.near(z.center)) {
             z.radius=warning.radius;
@@ -4172,6 +4289,7 @@ public final class BattleExport {
     }
 
     private void particleStart(int id,Particle p) throws IOException {
+        if ("kunkka_spell_torrent_splash".equals(p.name) && rules.enabled(TORRENT)) {torrentSplash(p);return;}
         if (TRAIL.equals(p.name) && rules.enabled(SURGE)) {surgePatch(id,p);return;}
         if ((FISSURE.equals(p.name)||SHOCK.equals(p.name)) && rules.enabled(p.name)) {shakerParticle(id,p);return;}
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
@@ -5751,7 +5869,8 @@ public final class BattleExport {
     }
     private void startLine(Linear l) throws IOException {
         BoxPop pop=boxProjectile(l);
-        Cast cast=pop==null?lineCast(l):pop.box.cast;
+        Ship ship=ships.get(l.id);
+        Cast cast=ship!=null?ship.cast:pop==null?lineCast(l):pop.box.cast;
         String k=pop!=null?RM_DAGGER:cast==null?rules.linear(l.resource):cast.key;
         if (k==null) {unknown("linearNoSpell",l.resource,game.unitName(entity(l.source)));return;}
         if (RM_DAGGER.equals(k) && pop==null && cast==null && l.distance<1500) {
@@ -5803,6 +5922,12 @@ public final class BattleExport {
         Object[] line=a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
                 l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
                 width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus);
+        if (cast!=null && TIDAL.equals(k) && cast.source==l.source && rules.enabled(k) &&
+                "kunkka_shard_tidal_wave".equals(l.resource) && Math.abs(l.distance-1800)<1 &&
+                Math.abs(Math.hypot(l.vx,l.vy)-700)<1) {
+            int radius=750+kunkkaBonus(cast);
+            if (Math.abs(radius-l.fowRadius)<1) line[18]=line[19]=radius;
+        }
         if (cast!=null && CHAKRAM.equals(k) && rules.enabled(k)) {
             if (!stops.contains(l.id)) line[0]=Math.min(now,cast.time);
             line[18]=line[19]=radius(cast);
@@ -5828,12 +5953,14 @@ public final class BattleExport {
         for (Linear l:starts) startLine(l);
         for (int h:stops) {
             Object[] row=linear.remove(h);
+            Ship ship=ships.remove(h);
             FlameLanding landing=flameLandings.remove(h);
             if (row!=null && (int)row[0]<=now) {
                 // A same-tick destroy still proves a launch. A zero length
                 // interval must not invent visible travel or a hit.
                 row[1]=chakramTurns.getOrDefault((int)row[6],now);
                 add(flights,row);
+                if (ship!=null && ship.cast.id==(int)row[6]) shipImpact(ship,h);
                 if (landing!=null) flameImpact(landing);
             }
         }
@@ -5989,6 +6116,7 @@ public final class BattleExport {
             it.remove();
             Entity hero=game.heroes[m.target];
             Point p=position(hero);
+            if (TIDAL.equals(m.cast.key) && (p==null || !awake(hero) || now<=m.start || m.from.distance(p)>650)) continue;
             if (TIMBER.equals(m.cast.key)) {
                 paths[m.target].timberSpeed=0;
                 if (handle(hero)==m.cast.source && p!=null && ended) {
@@ -6896,12 +7024,18 @@ public final class BattleExport {
             Object[] link=heroEffects.remove(serial);
             Modifier exact=timedMods.remove(serial);
             if (link!=null) link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
+            Area mark=xMarks.remove(serial);
+            if (mark!=null) closeMark(mark,link==null?now:(int)link[9],tick);
         }
         for (Modifier m:pendingMods) if (m.name.equals("modifier_stunned") && PUNCH.equals(spell(entity(m.ability)))) {
             int model=slot(m.parent)>=0?m.parent:integer(n(entity(m.parent),"m_hReplicatingOtherHeroModel"),0);
             if (slot(model)>=0) punchTriggers.add(new PunchTrigger(now,m,model));
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        for (Linear l:starts) {
+            ships.remove(l.id);
+            if (rules.enabled(BattleRules.SHIP)) shipLaunch(l,tick);
+        }
         seerPacket(tick);
         // A talent remnant can be created in the packet ending its flight.
         shakerPacket(tick);
@@ -7275,6 +7409,7 @@ public final class BattleExport {
         }
         for (SeerUnit u:seerLive.values()) u.finish(now+1);
         if (!seerUnits.isEmpty()) out.put("seerUnits",seerUnits);
+        for (Area z:xMarks.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Area z:ridges.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Area z:stompWarnings.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection passenger:centaurPassengers.values()) passenger.close(now+1,true);

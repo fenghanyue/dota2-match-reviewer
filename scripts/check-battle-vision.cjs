@@ -201,6 +201,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(known(l.source,t,team)&&known(l.target,t,team),d.id+' hidden forced attack at '+t);
    for(const z of s.iceRings||[])assert.ok(z.target!=null?known(z.target,t,team):d.teams[z.actor]===team);
    for(const f of s.flights){
+    if(f.key==='kunkka_ghostship'||f.key==='kunkka_tidal_wave'){
+     const c=b.casts[f.cast],r=b.flights.find(a=>a[6]===f.cast&&a[9]===f.handle&&a[0]<=t&&t<a[1]);
+     assert.ok(r&&r[5]===2&&c&&c[0]<=t+70&&c[5]===r[7]&&c[2]===f.actor&&d.teams[f.actor]===team);
+     assert.equal(f.target,-1);
+     assert.ok(!f.targetHandle);
+     if(f.key==='kunkka_ghostship')assert.equal(r[16],2000,d.id+' unwanted cannonball');
+     continue;
+    }
     if(f.key==='winter_wyvern_splinter_blast'){
      const c=b.casts[f.cast],r=b.flights.find(a=>a[6]===f.cast&&a[9]===f.handle&&a[0]<=t);
      assert.ok(r&&d.teams[f.actor]===team&&r[4]===f.target&&b.names[r[2]]===f.key);
@@ -506,6 +514,13 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    for(const z of s.areas){
     if(observedOrbit(z,t,team))continue;
     assert.ok(!z.replica,d.id+' clone in team view');
+    if(z.key==='kunkka_torrent'&&z.warning||z.key==='kunkka_ghostship')
+     assert.equal(d.teams[z.actor],team,d.id+' hidden Torrent warning or ship impact');
+    if(z.key==='kunkka_x_marks_the_spot'){
+     const c=b.casts[z.cast],zone=b.regions.find(r=>r[2]===z.cast&&r[0]===z.from);
+     assert.ok(zone&&zone[3]===c[7]&&known(c[3],z.from,team)&&known(c[3],t,team)&&
+      (d.teams[c[3]]===team||visible(zone[8],team)),d.id+' hidden X anchor or target');
+    }
     if(z.key==='rattletrap_rocket_flare'||z.key==='rattletrap_hookshot'&&(z.impact||z.latch)){
      assert.equal(d.teams[z.actor],team,d.id+' hidden Clockwerk endpoint');
      if(z.latch&&z.target>=0)assert.ok(known(z.target,z.from,team)&&known(z.target,t,team),d.id+' hidden anchor');
@@ -552,7 +567,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }else assert.equal(d.teams[actor],team,d.id+' private replica or trail');
    }
    for(const m of s.moves){
-    if(m.key==='dark_seer_vacuum'){
+    if(m.key==='kunkka_x_marks_the_spot'||m.key==='kunkka_tidal_wave'){
+     const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+650);
+     assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team));
+     if(m.ended)assert.ok(row[1]<=t&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[1],team));
+     else assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
+    }else if(m.key==='dark_seer_vacuum'){
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]);
      assert.ok(row&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[0],team)&&known(m.actor,t,team));
      assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));

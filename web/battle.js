@@ -32,7 +32,10 @@ const BattleIndex=(()=>{
  const wyvern='winter_wyvern_',burn=wyvern+'arctic_burn',ice=wyvern+'cold_embrace',
   curse=wyvern+'winters_curse',splinter=wyvern+'splinter_blast';
  const forced='modifier_'+curse,frozen=forced+'_aura';
+ const torrent='kunkka_torrent',xMark='kunkka_x_marks_the_spot',ship='kunkka_ghostship',tidal='kunkka_tidal_wave';
  const statusClocks=new Map([
+  ['modifier_'+torrent,[torrent,'升空','stun']],
+  ['modifier_'+xMark,[xMark,'标记','control']],
   ['modifier_'+burn+'_flight',[burn,'飞行','buff']],
   ['modifier_'+ice,[ice,'物免','buff']],
   ['modifier_'+inner+'_disarm',[inner,'沉默','silence']],
@@ -68,6 +71,9 @@ const BattleIndex=(()=>{
  const timedStates=new Map([
   [tbReflect,{kind:tbSlow,detail:'tb-slow',label:'倒影'}],
   [tbWave,{kind:tbFear,detail:'tb-fear',label:'恐惧',stun:true}],
+  [torrent,{kind:'modifier_'+torrent,label:'升空',stun:true}],
+  [xMark,{kind:'modifier_'+xMark,label:'X 标记'}],
+  [tidal,{kind:'modifier_knockback',label:'卷走',stun:true}],
   [fan,{kind:'modifier_'+fan,detail:'pa-break',label:'破坏'}],
   [surge,{kind:'modifier_'+surge,detail:'surge',label:'奔腾',buff:true}],
   [shell,{kind:'modifier_'+shell,detail:'shell',label:'离子外壳',buff:true}],
@@ -190,6 +196,7 @@ const BattleIndex=(()=>{
  for(const k of [tbReflect,tbWave,tbSunder,tbMeta,tbImage])importantSkills.add(k);
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
+ for(const k of [torrent,xMark,ship,tidal])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
@@ -1507,8 +1514,31 @@ const BattleIndex=(()=>{
     if(end>stop)index.add('snow',f,stop,end,{ball});
    }
   }
+  // Both broadsides and forward cannonballs use the Ghostship skill
+  // name. Filter before indexing so no display preference can revive them.
+  // Older exports already have unambiguous 7.42 kinematics for the hull.
+  const hulls=new Map(),anchors=new Map();
+  for(const f of b?.flights||[])if(cfg(f[2])===ship&&f[5]===2&&f[4]===-1&&f[9]>0){
+   const c=b.casts[f[6]],speed=Math.hypot(f[12],f[13]);
+   if(c&&c[1]===f[2]&&c[2]===f[3]&&slot(c[2])&&c[5]===f[7]&&c[5]>0&&c[5]<16777215&&
+      c[6]>0&&c[6]<16777215&&f[1]>f[0]&&
+      worldPoint(f.slice(10,12))&&Math.abs(f[16]-2000)<1&&Math.abs(speed-650)<1&&!f[14]&&!f[15])
+    hulls.set(f[6]+':'+f[9],f);
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
+   if(kind==='flights'&&cfg(r[2])===ship&&hulls.get(r[6]+':'+r[9])!==r)continue;
+   if(kind==='regions'&&castKey(b.casts[r[2]])===xMark){
+    const c=b.casts[r[2]];
+    if(!slot(c[3])||!(c[7]>0&&c[7]<16777215)||c[7]!==r[3]||!(r[15]>0)||(r[9]&11)!==11||
+       !worldPoint(r.slice(4,6)))continue;
+    anchors.set(r[2],r);
+   }
+   if(kind==='regions'&&castKey(b.casts[r[2]])===ship){
+    const hull=hulls.get(r[2]+':'+r[3]);
+    if(!hull||hull[20]&4096||hull[1]!==r[0]||(r[9]&2062)!==2062||!worldPoint(r.slice(4,6))||
+       !(r[6]>=450&&r[6]<2000))continue;
+   }
    if(kind==='flights'&&cfg(r[2])===dagger&&r[5]===1&&(r[15]===2||r[15]===3))
     index.add('daggerEnd',r,r[1],r[1]+420);
    if(kind==='flights'&&cfg(r[2])===splinter)continue;
@@ -1542,6 +1572,7 @@ const BattleIndex=(()=>{
         !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||(key===ball)!==(r[3]===c[2]))continue;
      hold=key===ball?320:0;
     }
+    if(key===xMark||key===tidal)hold=650;
     if(key===totem||key===vacuum)hold=0;
     if(key===amBlink||key===strike)hold=600;
     if(key===cookie||key===spit)hold=380;
@@ -2172,6 +2203,13 @@ const BattleIndex=(()=>{
     }
     if(kind==='state'&&(winterStates.has(r)||r.skill===burn&&r.kind!=='modifier_'+burn+'_flight'||
        r.skill===ice&&r.kind!=='modifier_'+ice))continue;
+    if(kind==='state'&&r.skill===tidal&&r.kind==='modifier_knockback'){
+     if(p.layers.states&&allowedKey(tidal)&&allowed(p,'state',r.kind,r.flags)&&
+        stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))
+      out.skillTimers.set(r.target+':'+tidal,{key:tidal,label:'卷走',target:r.target,from,caption:true,
+       remaining:finite(r.expectedEnd)?Math.max(0,millis(r.expectedEnd)-t):0});
+     continue;
+    }
     if(kind==='state'&&statusClocks.has(r.kind)){
      const [key,label]=statusClocks.get(r.kind);
      if(key!==r.skill||key===inner&&!(r.flags&4)||!p.layers.states||!allowedKey(key)||
@@ -2511,6 +2549,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===ship||k===torrent||k===tidal||k==='kunkka_tidebringer')continue;
      if(k===shell||k==='phantom_assassin_coup_de_grace')continue;
      if(k===dagger&&(!p.layers.flights||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from)))continue;
@@ -2642,6 +2681,11 @@ const BattleIndex=(()=>{
      // Generic observer trajectories have no team field. The two
      // Invoker exceptions show an own spell's native flight only, not
      // enemy targets or hidden hit records.
+     const naval=k===ship||k===tidal;
+     const launchCast=naval?b.casts[r[6]]:null;
+     if(naval&&(!launchCast||launchCast[1]!==r[2]||r[5]!==2||r[4]!==-1||launchCast[2]!==r[3]||
+         launchCast[5]!==r[7]||!own(r[3],side)||launchCast[0]>r[0]+70||!worldPoint(r.slice(10,12))||
+         !(Math.hypot(r[12],r[13])>0&&r[16]>0)))continue;
      const ownMeteor=meteor&&Replay.key(data.heroNames[r[3]])==='invoker'&&same(r[3],side);
      const originCast=k===blast&&r[5]===2&&r[6]>=0?b.casts[r[6]]:null;
      const ownJar=k===ssUrn&&r[5]===2&&same(r[3],side)&&showCast(b.casts[r[6]],side,t);
@@ -2668,7 +2712,7 @@ const BattleIndex=(()=>{
      const clockShot=(k===cgHook||k===cgFlare||k===illuminate)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
-     if(side!=='all'&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
+     if(side!=='all'&&!naval&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -2684,7 +2728,7 @@ const BattleIndex=(()=>{
        return [r[10]+x*f,r[11]+y*f];
       };
       head=line(elapsed);tail=line(Math.max(0,elapsed-.24));
-      if(k!==illuminate&&!meteor&&k!==chakram&&p.layers.areas&&r[18]>0&&r[19]>0&&r[16]>0){
+      if(!naval&&k!==illuminate&&!meteor&&k!==chakram&&p.layers.areas&&r[18]>0&&r[19]>0&&r[16]>0){
        const fraction=Math.min(1,Math.hypot(head[0]-r[10],head[1]-r[11])/r[16]);
        cone=[r[10],r[11],r[18],r[18]+(r[19]-r[18])*fraction];
       }
@@ -2729,6 +2773,11 @@ const BattleIndex=(()=>{
        }
       }
       if(r[5]===2&&(k===cookie||k===kisses))entry.fireball=true;
+      if(naval){
+       entry.origin=r.slice(10,12);
+       entry.dest=[r[10]+r[12]*r[16]/Math.hypot(r[12],r[13]),r[11]+r[13]*r[16]/Math.hypot(r[12],r[13])];
+       if(k===tidal&&p.layers.areas&&r[18]===r[19]&&r[18]>=750&&r[18]<2000)entry.width=r[18];
+      }
       if(k===illuminate&&p.layers.areas)entry.width=r[18];
       if(clockShot){entry.origin=r.slice(10,12);entry.target=-1;}
       out.flights.push(entry);
@@ -2739,6 +2788,17 @@ const BattleIndex=(()=>{
     if((kind==='impact'||kind==='regions')&&(k===guard||k===chains||k===fire&&b.remnants||k===activate&&b.phases))continue;
     if(kind==='cast'&&k===rush)continue;
     if(kind==='cast'&&(k==='terrorblade_demon_zeal'||k==='terrorblade_dark_unity'))continue;
+    if(kind==='cast'&&(k===ship||k===tidal||k===torrent||k==='kunkka_return'))continue;
+    if(kind==='moves'&&(k===xMark||k===tidal)){
+     const target=r[3],ended=t>=r[1],anchor=anchors.get(r[2]);
+     if(!p.layers.flights||!allowedKey(k)||!showCast(c,side,t)||!slot(target)||!known(target,from,side)||
+        !hero(target,t,side)||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
+        k===xMark&&(target!==c[3]||r[0]!==r[1]||!anchor||anchor[15]!==r[9]||anchor[1]!==r[0]||
+         !known(target,anchor[0],side)||!own(target,side)&&!visible(anchor[8],side))||
+        !own(target,side)&&ended&&(!visible(r[8],side)||!known(target,r[1],side)))continue;
+     out.moves.push({key:k,actor:target,cast:r[2],origin:r.slice(4,6),dest:ended?r.slice(6,8):hero(target,t,side),ended});
+     continue;
+    }
     if(kind==='cast'&&(k===shell||k===surge||k===blur||k===strike&&strikes.has(extra)||k===fan||k===dagger))continue;
     if(kind==='moves'&&k===strike){
      const actor=c[2],team=r[9];
@@ -2870,6 +2930,18 @@ const BattleIndex=(()=>{
      if(!(r[9]&8)||k===nightVoid&&kind!=='impact'||k===nightFear&&kind!=='regions')continue;
      if(k===nightVoid&&(!(r[9]&2048)||!r.slice(4,6).every(x=>finite(x)&&x>0&&x<32768)||r[6]!==400))continue;
     }
+    if(kind==='impact'&&k===ship){
+     if(p.layers.areas&&own(actor,side))
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from),from});
+     continue;
+    }
+    if(kind==='regions'&&k===xMark){
+     const dest=hero(target,t,side);
+     if(p.layers.areas&&dest&&known(target,from,side)&&(own(target,side)||visible(r[8],side)))
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],target,point:r.slice(4,6),radius:0,
+       dest:p.layers.flights?dest:null,from});
+     continue;
+    }
     if(kind==='impact'&&k===manaVoid){
      if(p.layers.areas&&(r[9]&2056)===2056&&worldPoint(r.slice(4,6))&&r[6]>=400&&r[6]<=1200&&
         (side==='all'||visible(r[8],side)&&known(target,from,side)&&known(target,t,side)))
@@ -2917,6 +2989,15 @@ const BattleIndex=(()=>{
      const mask=change<0?r[8]:r[11][change+3];
      if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
      if(side!=='all'&&k==='lion_finger_of_death'&&(r[9]&256)&&!visible(r[8],side))continue;
+     if(k===torrent){
+      // Old exports contain a thinker position but no splash clock. Never
+      // reveal its location to opponents based on the thinker's mask alone.
+      const measured=(r[9]&74)===74&&r[10]>from&&r[10]<r[1],start=measured?r[10]:from+1600,warning=t<start;
+      if(!measured&&!warning||warning&&!own(actor,side)||!worldPoint(r.slice(4,6)))continue;
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),from,warning,
+       radius:r[6]>0&&r[6]<2000?r[6]:0,remaining:warning?start-t:0});
+      continue;
+     }
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
      if(k===ignis&&unitKey==='npc_dota_ignis_fatuus'&&r[12].length){
       const i=last(r[12],t,4),point=change<0?r.slice(4,6):r[11].slice(change+1,change+3);
@@ -2959,7 +3040,7 @@ const BattleIndex=(()=>{
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
-     if(k===wrShackle&&t>=shackleImpact.get(extra))continue;
+     if(k===wrShackle&&t>=shackleImpact.get(extra)||k===xMark&&anchors.has(extra))continue;
      if(k==='windrunner_tailwind'||(k===windrun||k===focus)&&b.windTargets&&Replay.key(data.heroNames[actor])==='windrunner')continue;
      if(k===amBlink||k===totem||k===shock||k===echo&&echoHits.has(extra))continue;
      if(k===counter&&actor===am){
