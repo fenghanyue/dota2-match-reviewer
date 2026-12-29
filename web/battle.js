@@ -736,13 +736,31 @@ const BattleIndex=(()=>{
        k===brewCyclone&&cfg(r[2])==='modifier_'+brewCyclone))continue;
     const [from,end]=timed(c,r[0],r[9]===-1?millis(data.duration)+1:r[9]);
     if(k===brewRock)brewStops.set(id,from);
-    index.add('brewControl',r,from,end,c);
+    index.add('brewControl',r,from,end,{unit:brewCast.get(id),c,mask:r[12]});
+   }
+   // A verified tracking shot can outlive or lack the cast event.
+   // Bind such a stun only if the independent projectile, modifier
+   // and log all agree. Keep the cast count and source slot intact.
+   const loose=b.flights.filter(f=>f[6]===-1&&f[5]===1&&cfg(f[2])===brewRock&&slot(f[4]));
+   if(loose.length)for(const r of b.links){
+    if(r.length!==12||cfg(r[2])!=='modifier_stunned'||cfg(r[8])!==brewRock||r[10]<=0)continue;
+    const shots=loose.filter(f=>f[4]===r[1]&&f[7]===r[7]&&f[8]===r[6]&&f[16]===r[11]&&
+     f[0]<=r[0]&&r[0]<=f[1]+70);
+    if(shots.length!==1)continue;
+    const f=shots[0],unit=brewLives.get(f[7])?.find(u=>u.kind==='earth'&&u.z[0]<=f[0]&&f[0]<u.z[1]);
+    if(!unit)continue;
+    const matches=logs.get(brewRock)?.filter(s=>s.target===r[1]&&s.actor===cfg(unit.z[25])&&
+     Math.abs(millis(s.from)-r[0])<=70&&Math.abs(millis(s.end)-r[9])<=70);
+    if(matches?.length!==1)continue;
+    const s=matches[0],from=Math.max(f[0],millis(s.from));
+    brewDetails.add(s);brewStops.set(f,from);
+    index.add('brewControl',r,from,millis(s.end),{unit,mask:s.mask});
    }
    for(const r of b.brewPulls||[]){
     const c=b.casts[r[2]];
     if(!brewCast.has(r[2]))continue;
     const [from,end]=timed(c,r[0],r[1]);
-    index.add('brewDrag',r,from,end,c);
+    index.add('brewDrag',r,from,r[8]?end:Math.min(r[1],end),c);
     if(r[8])index.add('brewLand',r,Math.max(end,r[1]),Math.max(end,r[1])+380,c);
    }
   }
@@ -770,17 +788,17 @@ const BattleIndex=(()=>{
      out.brewControls.push({key:brewSplit,target:r,label:extra?'提前合体':'合体'});
     return;
    }
-   const c=extra,k=castKey(c),target=c[3],unit=brewCast.get(kind==='brewControl'?r[13]:r[2]);
-   if(!allowedKey(k))return;
    if(kind==='brewControl'){
-    if(!p.layers.states||!allowed(p,'state',cfg(r[2]))||!hero(target,t,side)||
-       !own(target,side)&&(!visible(r[12],side)||!known(target,from,side)))return;
-    const reveal=seeBrew(unit,c,t,side);
+    const k=cfg(r[8]),target=r[1],{unit,c,mask}=extra;
+    if(!allowedKey(k)||!p.layers.states||!allowed(p,'state',cfg(r[2]))||!hero(target,t,side)||
+       !own(target,side)&&(!visible(mask,side)||!known(target,from,side)))return;
+    const reveal=c?seeBrew(unit,c,t,side):own(unit.owner,side);
     out.brewControls.push({key:reveal?k:null,target,label:k===brewRock?'眩晕':'滞空',
      remaining:Math.max(0,r[10]-(t-from))});
     return;
    }
-   if(!p.layers.flights||!seeBrew(unit,c,t,side))return;
+   const c=extra,target=c[3],unit=brewCast.get(r[2]);
+   if(!allowedKey(brewPull)||!p.layers.flights||!seeBrew(unit,c,t,side))return;
    const landed=kind==='brewLand',a=r[11],i=last(a,t,7),fire=[],trail=[];
    if(i<0||slot(target)&&!alive(target,t)||side!=='all'&&(!slot(target)||!known(target,from,side)||!known(target,t,side)))return;
    for(let j=0;j<=i;j+=7){
@@ -2552,6 +2570,7 @@ const BattleIndex=(()=>{
      if(!saw&&(k===timber||k===chakram)&&(r[5]===1||r[6]>=0))continue;
      if(saw&&(!own(r[3],side)||!showCast(b.casts[r[6]],side,t)))continue;
      const rock=k===brewRock&&r[5]===1&&brewCast.has(r[6])?b.casts[r[6]]:null;
+     if(k===brewRock&&t>=brewStops.get(r))continue;
      if(rock&&(t>=brewStops.get(r[6])||t<rock[0]||rock[5]!==r[7]||rock[7]!==r[8]||rock[6]!==r[16]))continue;
      const ownTracked=side!=='all'&&r[5]===1&&(rock?same(rock[24],side)&&r[4]===rock[3]:
       (reflected||k===dzPoison&&dazzle(r[3]))&&same(r[3],side))&&seenTrackingFlight(r,side,t);
