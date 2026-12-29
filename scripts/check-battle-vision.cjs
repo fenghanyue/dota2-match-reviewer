@@ -22,6 +22,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   }
  };
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
+ // In 9166565166 a single Shadow Wave can log two heals at the
+ // same position and time, with different masks. Exercise both teams.
+ for(const r of b.hits)if(b.names[r[1]]==='dazzle_shadow_wave'&&(r[12]&(1<<20)))times.add(r[0]);
  // Include the last live packet and the removal, even in the short run.
  for(const r of b.windTargets||[])for(const ms of [r[0]-1,r[0],r[1]-1,r[1]])if(ms>=0)times.add(ms);
  const tombs=[...(b.deathTombs||[])];
@@ -420,11 +423,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const h of s.hits){
     if(h.dazzle){
+     const own=d.teams[h.target]===team;
      const r=b.hits.find(r=>b.names[r[1]]===h.key&&r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&
+        !(r[12]&(1|32|128))&&(own||visible(r[4],team))&&r[5]===h.point[0]&&r[6]===h.point[1]&&
         (h.key==='dazzle_poison_touch'?r[12]&(1<<21):r[9]>0&&h.heal===!!(r[12]&(1<<20))));
-     assert.ok(r&&h.at<=t&&h.target>=0&&(d.teams[h.target]===team||
-      visible(r[4],team)&&known(h.target,h.at,team)&&known(h.target,t,team)),d.id+' hidden or unsupported Dazzle hit');
-     assert.deepEqual(Array.from(h.point),r.slice(5,7));
+     assert.ok(r&&h.at<=t&&h.target>=0&&(own||known(h.target,h.at,team)&&known(h.target,t,team)),
+      d.id+' hidden or unsupported Dazzle hit at '+t);
      continue;
     }
     if(h.target===-1&&['silencer_last_word','silencer_curse_of_the_silent'].includes(h.key)){
