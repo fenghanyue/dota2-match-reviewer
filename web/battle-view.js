@@ -40,6 +40,11 @@ const BattleView=(()=>{
   largo_song_fight_song:['#ff676a',[]],largo_song_double_time:['#65caff',[8,4]],
   largo_song_good_vibrations:['#7bffac',[2,3]]
  };
+ const dkBreath='dragon_knight_breathe_fire',dkTail='dragon_knight_dragon_tail',dkGround='dragon_knight_fireball';
+ const dkInk=['','#a8eb86','#ff8274','#83caff','#c4a9ff'];
+ const sbCharge='spirit_breaker_charge_of_darkness',sbBash='spirit_breaker_greater_bash',
+  sbNet='spirit_breaker_nether_strike',sbPocket='spirit_breaker_planar_pocket';
+ const alchAcid='alchemist_acid_spray',alchMix='alchemist_unstable_concoction',alchThrow=alchMix+'_throw';
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
  const dragon='lina_dragon_slave',strikeArray='lina_light_strike_array',laguna='lina_laguna_blade',flameCloak='lina_flame_cloak';
  const plasma='razor_plasma_field',staticLink='razor_static_link',eye='razor_eye_of_the_storm';
@@ -770,10 +775,10 @@ const BattleView=(()=>{
     if(copy&&!copyAnchors.has(m.handle))continue;
     const pin=copy?{u:px(m.point)[0],v:px(m.point)[1],anchorColor:color(grenade)+'a8'}:points.find(p=>p.i===m.target);
     if(!pin)continue;
-    const tint=m.hot?'#ff7459':m.key?color(m.key):'#bec6dc';
+    const tint=m.level&&dkInk[m.level]?dkInk[m.level]:m.hot?'#ff7459':m.key?color(m.key):'#bec6dc';
     const clock=(m.clocks||[m.remaining]).filter(n=>n>0).map(n=>(Math.max(100,n)/1000).toFixed(1)).join(' / ');
     const markup=withTime=>'<span aria-label="'+esc((copy?'米波分身 · ':'')+m.label+(clock?' '+clock+'秒':''))+'">'+
-     (m.key?art(m.key):'✦')+(withTime&&(clock||m.hot||m.caption)?'<b>'+(m.hot?'过热 ':m.caption?esc(m.label)+' ':'')+clock+'</b>':'')+'</span>';
+     (m.level&&dkInk[m.level]?'<i class="dkFormMark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 5l1-4 4 3 4-3 1 4 3 2-2 4-4-1-2 4-1-4-3-1z"/><circle cx="10.5" cy="6.5" r="1"/></svg><small>'+['','Ⅰ','Ⅱ','Ⅲ','Ⅳ'][m.level]+'</small></i>':m.key?art(m.key):'✦')+(withTime&&(clock||m.hot||m.caption)?'<b>'+(m.hot?'过热 ':m.caption?esc(m.label)+' ':'')+clock+'</b>':'')+'</span>';
     const cls='battleHeroMark battleStatusTimer clockTimer',ink='--mark-color:'+tint+';';
     if(!pinAnnotation(pin,m.clocks?77:m.caption?(clock?66:43):m.hot?63:clock?42:18,18,cls,markup(true),ink,false,true))
      pinAnnotation(pin,18,18,cls,markup(false),ink,false,true);
@@ -1560,6 +1565,28 @@ const BattleView=(()=>{
      ctx.restore();
      continue;
     }
+    if((k===dkGround||k===dkTail)&&r>0){
+     if(!inView([x,y],r+5))continue;
+     const impact=k===dkTail,ink=impact?'#ffe4a6':'#ff955e';
+     ctx.save();
+     if(impact)ctx.globalAlpha=1-clamp(z.phase,0,1)*.88;
+     circle(x,y,Math.max(impact?3:0,r),ink+(impact?'3d':'18'),ink,impact?2.2:1.5,impact?undefined:[5,3]);
+     if(!impact&&r>12)circle(x,y,r*.95,null,'#ffbc8b61',1,[2,5]);
+     ctx.restore();
+     if(z.remaining>0)label(k,[x,y],4,-.85,art(k),(z.remaining/1000).toFixed(1)+'秒',ink,z.cast);
+     continue;
+    }
+    if((k===alchAcid||k===alchMix||k===alchThrow)&&r>0){
+     if(!inView([x,y],r+4))continue;
+     const ink=z.self?'#ff975a':k===alchAcid?'#aff388':'#f4db79';
+     ctx.save();
+     if(z.impact)ctx.globalAlpha=1-clamp(z.phase,0,1)*.92;
+     circle(x,y,r,ink+(z.impact?'42':'14'),ink,z.impact?2.2:1.3,z.impact?undefined:[5,3]);
+     if(z.impact)circle(x,y,r*(.55+.45*clamp(z.phase,0,1)),null,ink,1.2);
+     ctx.restore();
+     if(k===alchAcid&&z.remaining>0)label(k,[x,y],4,-.85,art(k),(z.remaining/1000).toFixed(1)+'秒',ink,z.cast);
+     continue;
+    }
     if((k===nightFear||k===nightVoid||k===stomp||k===tideAnchor)&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
@@ -1857,6 +1884,11 @@ const BattleView=(()=>{
      guides.push({a:start,b:end,r:radius});
      continue;
     }
+    if(c.redirect&&c.key===sbPocket){
+     arrow(a,b,'#bfa1ff',2.4,true);circle(...a,5,null,'#c3b2ff',1.4);
+     continue;
+    }
+    if(c.pursuit&&c.key===sbCharge)circle(...b,c.target>=0?size/2+3:6,null,'#ffd078',1.5,[3,3]);
     if(c.key===cartRide){
      // Ride endpoints are usually closer than two portraits; retain a
      // small dashed tie without displaying another label or fake aim.
@@ -2628,7 +2660,7 @@ const BattleView=(()=>{
      circle(...b,4.5,'#ffe273',tint,2);
      continue;
     }
-    if((f.key===blast||f.key===tideGush||f.key===dragon)&&f.cone){
+    if((f.key===blast||f.key===tideGush||f.key===dragon||f.key===dkBreath)&&f.cone){
      // A forward-moving band with a bright front. Keep the world
      // dimensions at all zooms and leave the swept area unfilled.
      const origin=f.cone.slice(0,2), dx=f.head[0]-origin[0],dy=f.head[1]-origin[1];
@@ -2640,7 +2672,7 @@ const BattleView=(()=>{
       const offset=([x,y],r)=>[x+u*r,y+v*r],front=[offset(b,-far),offset(b,far)];
       ctx.beginPath();ctx.moveTo(...front[0]);ctx.lineTo(...front[1]);
       ctx.lineTo(...offset(a,near));ctx.lineTo(...offset(a,-near));ctx.closePath();
-      if(f.key===dragon){
+      if(f.key===dragon||f.key===dkBreath){
        const heat=ctx.createLinearGradient(...a,...b);
        heat.addColorStop(0,'#f82f0908');heat.addColorStop(.8,'#ff6613ae');heat.addColorStop(1,'#ffe57fd9');
        ctx.fillStyle=heat;ctx.fill();
@@ -2655,7 +2687,7 @@ const BattleView=(()=>{
       }
       path([offset(a,-near),front[0]],tint+'8c',1.1);
       path([offset(a,near),front[1]],tint+'8c',1.1);
-      if(f.key!==dragon&&Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.6);
+      if(f.key!==dragon&&f.key!==dkBreath&&Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.6);
      }
      continue;
     }
@@ -2932,6 +2964,16 @@ const BattleView=(()=>{
        label(relocate,a,9,-1.1,'','目的地',ink);
       }
      }
+     continue;
+    }
+    if(c.sbPrep){if(pin)wardTimer(pin,c,'幽冥一击','#cbb8ff');continue;}
+    if(c.alch){
+     const pct=Math.round(clamp(c.elapsed/c.normal,0,1)*100),ink=c.danger?'#ff8880':'#f4db79';
+     const time=(c.remaining/1000).toFixed(1)+'秒';
+     const name=c.danger?'满蓄 · 自爆 '+time:'摇药 '+time;
+     if(pin)pinAnnotation(pin,82,21,'battleWardTimer battleRelocatePrep',
+      '<span role="progressbar" aria-label="'+esc(name)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'">'+
+      art(c.key)+'<b>'+esc(name)+'</b><i></i></span>','--mark-color:'+ink+';--channel-progress:'+pct+'%;',true,true);
      continue;
     }
     if(c.key===kisses){

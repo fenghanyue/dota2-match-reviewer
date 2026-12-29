@@ -848,6 +848,12 @@ public final class BattleExport {
             }
             casts.set(c.id,row);
         }
+        if (actor>=0 && good(source) && "alchemist".equals(game.heroNames[actor]) &&
+                (flags&(1|32|256))==0 && (c.key.equals("alchemist_unstable_concoction") ||
+                c.key.equals("alchemist_unstable_concoction_throw"))) {
+            int bonus=areaBonus(c)+(talents.getOrDefault(source,Set.of()).contains("special_bonus_unique_alchemist")?150:0);
+            phase(time,time+1,actor,c.key,source,-1,null,null,l.mask,c.id,250+bonus);
+        }
         if (TB_SUNDER.equals(c.key)) sunder(c);
         if (TB_REFLECT.equals(c.key)) reflection(c);
         if (UD_RIP.equals(c.key)&&actor>=0&&target<0&&at!=null) {
@@ -3871,7 +3877,134 @@ public final class BattleExport {
         if (!lifts.isEmpty()) updateLifts(tick);
     }
 
+    private static final String DK_FIREBALL="dragon_knight_fireball", DK_TAIL="dragon_knight_dragon_tail",
+        DK_FORM="dragon_knight_elder_dragon_form", DK_DRAGON="modifier_dragon_knight_dragon_form";
+    private int dkSlot=-1;
+    private boolean dragonModifier(Modifier m,int tick) throws IOException {
+        if (dkSlot<0 || m.isAura || m.caster!=handle(game.heroes[dkSlot])) return false;
+        String skill=spell(entity(m.ability));
+        if (DK_FORM.equals(skill) && m.parent==m.caster && DK_DRAGON.equals(m.name) && rules.enabled(DK_FORM)) {
+            timedLink(m,dkSlot,dkSlot,DK_FORM,tick);
+            return true;
+        }
+        if (!DK_TAIL.equals(skill) || !"modifier_stunned".equals(m.name) || !rules.enabled(DK_TAIL)) return false;
+        int victim=slot(m.parent);
+        if (victim>=0) timedLink(m,victim,dkSlot,DK_TAIL,tick);
+        Cast c=byAbility.get(m.ability);
+        Point point=position(entity(m.parent));
+        if (point!=null && c!=null && DK_TAIL.equals(c.key) && c.source==m.caster && c.target==m.parent &&
+                c.time<=now && now-c.time<=2500 && flashes.add(c.id)) {
+            int at=statusTime(tick,victim,dkSlot,m.name,true,now),radius=50+areaBonus(c);
+            at=Math.max(at,c.time);
+            add(regions,at,at,c.id,m.parent,point.x,point.y,radius,0,mask(entity(m.parent))&mask(entity(m.caster)),
+                BattleRules.INSTANT|BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE,at,
+                List.of(),List.of(),0,at,m.serial,0,0,at,-1,0,radius,now,now,-1);
+        }
+        return victim>=0;
+    }
+    private void dragonFireballs(int tick) throws IOException {
+        if (dkSlot<0 || !rules.enabled(DK_FIREBALL)) return;
+        final int h=handle(game.heroes[dkSlot]);
+        Modifier born=null;
+        Cast c=null;
+        for (Modifier m:pendingMods) {
+            if (!("modifier_"+DK_FIREBALL).equals(m.name)||m.duration<=0||!good(m.parent)||endedMods.contains(m.serial)) continue;
+            Cast candidate=byAbility.get(m.ability);
+            if (candidate==null || !DK_FIREBALL.equals(candidate.key) || candidate.source!=m.caster ||
+                    Math.abs(candidate.time-now)>100 || (candidate.flags&4)==0) continue;
+            // A copy or stolen cast in the same packet makes an unbound
+            // ground particle ambiguous. Do not assign it by proximity.
+            if (born!=null) return;
+            born=m;c=candidate;
+        }
+        if (born==null || c.source!=h || active.containsKey(born.parent)) return;
+        Particle ground=null;
+        boolean castMarker=false;
+        int particle=-1;
+        for (var e:particles.entrySet()) {
+            Particle p=e.getValue();
+            if (p.age!=0 || p.origin==null) continue;
+            if ("dragon_knight_shard_fireball_cast".equals(p.name) && p.caster==h && p.binding==h)
+                castMarker=true;
+            if (!"dragon_knight_shard_fireball".equals(p.name) || p.used ||
+                    p.end==null || !p.origin.near(p.end) || endedParticles.contains(e.getKey())) continue;
+            if (ground!=null) return;
+            ground=p;particle=e.getKey();
+        }
+        if (!castMarker || ground==null) return;
+        int at=Math.max(c.time,now),radius=radius(c);
+        if (radius<275 || radius>900) return;
+        Area zone=new Area(c,born.parent,born.serial,at,born.duration,ground.origin,
+            BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL);
+        zone.radius=zone.expected=radius;
+        zone.threadParticle=particle;
+        active.put(born.parent,zone);
+        ground.used=true;
+    }
+
+    private static final String SB_CHARGE="spirit_breaker_charge_of_darkness",
+        SB_BASH="spirit_breaker_greater_bash", SB_NET="spirit_breaker_nether_strike",
+        SB_POCKET="spirit_breaker_planar_pocket";
+    private int sbSlot=-1,sbWindup=-1,sbWindHandle;
+    private Point sbPrevious;
+    private int sbPreviousMask;
+
+    private boolean breakerModifier(Modifier m,int tick) throws IOException {
+        if (sbSlot<0 || m.isAura || m.caster!=handle(game.heroes[sbSlot])) return false;
+        String key=switch(m.name) {
+            case "modifier_spirit_breaker_charge_of_darkness" -> SB_CHARGE;
+            case "modifier_spiritbreaker_greater_bash_knockback" -> SB_BASH;
+            case "modifier_spirit_breaker_planar_pocket" -> SB_POCKET;
+            default -> null;
+        };
+        int target=slot(m.parent);
+        if (key==null || target<0 || !rules.enabled(key) || !key.equals(spell(entity(m.ability)))) return false;
+        timedLink(m,target,sbSlot,key,tick);
+        return true;
+    }
+    private void breakerPacket(int tick) throws IOException {
+        Entity hero=game.heroes[sbSlot],ability=findButton(hero,SB_NET);
+        int h=handle(hero);
+        if (!good(h) || !rules.enabled(SB_NET)) return;
+        Point pt=position(hero);
+        int vis=mask(hero);
+        boolean preparing=Boolean.TRUE.equals(p(ability,"m_bInAbilityPhase")) &&
+            integer(n(hero,"m_iHealth"),0)>0;
+        Cast cast=byAbility.get(handle(ability));
+        if (cast!=null && cast.source==h && SB_NET.equals(cast.key) && cast.tick==tick) {
+            if (sbWindup>=0 && sbWindHandle==h && cast.time>sbWindup)
+                phase(sbWindup,cast.time,sbSlot,SB_NET,h,-1,null,null,0,1000,0);
+            if (slot(cast.target)>=0 && sbPrevious!=null && pt!=null && sbPrevious.distance(pt)>=22 &&
+                    (sbWindHandle==h || previousHeroHandle[sbSlot]==h))
+                phase(cast.time,cast.time+1,sbSlot,SB_NET,h,slot(cast.target),sbPrevious,pt,
+                    sbPreviousMask&vis,cast.id,1);
+            sbWindup=-1;
+        } else if (preparing) {
+            if (sbWindup<0 || sbWindHandle!=h) {sbWindup=now;sbWindHandle=h;}
+        } else if (sbWindup>=0) {
+            if (sbWindHandle==h && now>sbWindup)
+                phase(sbWindup,now,sbSlot,SB_NET,h,-1,null,null,vis,1000,0);
+            sbWindup=-1;
+        }
+        sbPrevious=pt;sbPreviousMask=vis;
+    }
+
+    private boolean alchemistModifier(Modifier m,int tick) throws IOException {
+        int actor=slot(m.caster),target=slot(m.parent);
+        if (actor<0 || target<0 || m.isAura || !"alchemist".equals(game.heroNames[actor])) return false;
+        String skill=spell(entity(m.ability));
+        if (skill==null || !rules.enabled(skill)) return false;
+        boolean self=target==actor && m.parent==m.caster;
+        if (!(self && (skill.equals("alchemist_unstable_concoction") && m.name.equals("modifier_"+skill) ||
+                        skill.equals("alchemist_chemical_rage") && m.name.equals("modifier_"+skill)) ||
+              m.name.equals("modifier_stunned") && (skill.equals("alchemist_unstable_concoction_throw") ||
+                        self && skill.equals("alchemist_unstable_concoction")))) return false;
+        timedLink(m,target,actor,skill,tick);
+        return true;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (alchemistModifier(m,tick) || breakerModifier(m,tick) || dragonModifier(m,tick)) return;
         if (WOLF_PREP.equals(m.name) || WOLF_FORM.equals(m.name)) {
             wolfShift(m,tick);
             return;
@@ -9188,6 +9321,7 @@ public final class BattleExport {
             int model=slot(m.parent)>=0?m.parent:integer(n(entity(m.parent),"m_hReplicatingOtherHeroModel"),0);
             if (slot(model)>=0) punchTriggers.add(new PunchTrigger(now,m,model));
         }
+        if (dkSlot>=0) dragonFireballs(tick);
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         for (Linear l:starts) {
             ships.remove(l.id);
@@ -9343,13 +9477,14 @@ public final class BattleExport {
         // the warning thinker. Associate it before closing that interval.
         for (Iterator<Area> it=active.values().iterator();it.hasNext();) {
             Area z=it.next();
-            if ((z.serial!=0 && endedMods.contains(z.serial)) || deleted.contains(z.parent)
+            if (DK_FIREBALL.equals(z.cast.key) && (z.evidence&BattleRules.SPECIAL)!=0 && now>=z.from+z.normal ||
+                    (z.serial!=0 && endedMods.contains(z.serial)) || deleted.contains(z.parent)
                     || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
                     || ((z.serial==0 || ((z.evidence&BattleRules.SUMMON)!=0 &&
                             (SKELETON_WALK.equals(z.cast.key) || BURNING_ARMY.equals(z.cast.key))))
                         && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
                 wheelDurations.remove(z.parent);
-                z.finish(chakramTurns.getOrDefault(z.cast.id,now));it.remove();
+                z.finish(chakramTurns.getOrDefault(z.cast.id,DK_FIREBALL.equals(z.cast.key)?Math.min(now,z.from+z.normal):now));it.remove();
             }
         }
         if (!snapArcs.isEmpty()) snapArcs.values().removeIf(a->endedMods.contains(a.serial)||deleted.contains(a.handle)||now-a.cast.time>6000);
@@ -9392,7 +9527,7 @@ public final class BattleExport {
         if (!clockRoster && t==game.startTick) clockRoster=Arrays.asList(game.heroNames).contains("rattletrap");
         if (t==game.startTick) {
             lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);terrorRoster=slot("terrorblade")>=0;
-            leshrac=slot("leshrac");
+            leshrac=slot("leshrac");sbSlot=slot("spirit_breaker");dkSlot=slot("dragon_knight");
         }
         recordLogs();
         if (!livePhases.isEmpty()) finishPhases(now,false);
@@ -9403,6 +9538,7 @@ public final class BattleExport {
             if (dash!=null) paths[ember].at(now,position(game.heroes[ember]),mask(game.heroes[ember]),false);
         }
         if (leshrac>=0) leshracTick(t);
+        if (sbSlot>=0 && !synthetic) breakerPacket(t);
         stateTimes.clear();
         actions(t);
         updateChannels(t);

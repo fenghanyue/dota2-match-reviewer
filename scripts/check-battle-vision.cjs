@@ -96,7 +96,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const list of b.life)for(let j=0;j<list.length;j+=2)boundary(list[j]);
   for(const a of b.actions||[]){boundary(a[0]);boundary(a[0]+760)}
   for(const c of b.casts){boundary(c[0]);boundary(c[19]);boundary(c[0]+(b.names[c[1]].startsWith('item_')?1450:760))}
-  for(const r of b.links)if(b.names[r[8]]?.startsWith('rattletrap_')){boundary(r[0]);boundary(r[9]);}
+  for(const r of b.links)if(/^(rattletrap|alchemist|spirit_breaker|dragon_knight)_/.test(b.names[r[8]])){boundary(r[0]);boundary(r[9]);}
+  for(const r of b.phases||[])if(b.names[r[3]]==='spirit_breaker_nether_strike'){boundary(r[0]);boundary(r[1]);}
   for(const z of b.regions){
    for(const col of [0,1,10,14,18])boundary(z[col]);
    for(const col of [11,12])for(let j=0;j<z[col].length;j+=4)boundary(z[col][j]);
@@ -246,6 +247,26 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   if(!archers.has(r[3]))archers.set(r[3],[]);
   archers.get(r[3]).push(r);
  }
+ const breaker=d.heroNames.indexOf('spirit_breaker');
+ function observedBreaker(item,t,team){
+  if(item.sbPrep){
+   const row=(b.phases||[]).find(r=>r[0]===item.from&&r[0]<=t&&t<r[1]&&r[2]===breaker&&
+    b.names[r[3]]==='spirit_breaker_nether_strike'&&r[12]===0);
+   assert.ok(row&&item.elapsed===t-row[0]&&item.actor===breaker,d.id+' unobserved Nether Strike wind-up');
+   if(team)assert.ok(d.teams[breaker]===team&&known(breaker,t,team),d.id+' private Nether Strike wind-up');
+   return true;
+  }
+  if(item.key==='spirit_breaker_greater_bash'&&item.source===breaker&&item.origin){
+   const row=b.links.find(r=>r[0]===item.from&&r[1]===item.actor&&r[3]===breaker&&
+    b.names[r[2]]==='modifier_spiritbreaker_greater_bash_knockback');
+   const hit=b.hits.find(r=>Math.abs(r[0]-item.from)<=35&&r[2]===breaker&&r[3]===item.actor&&
+    b.names[r[1]]==='spirit_breaker_greater_bash'&&!(r[12]&(32|128)));
+   assert.ok((row||hit)&&item.from<=t,d.id+' unobserved Greater Bash');
+   if(team)assert.ok(d.teams[breaker]===team&&known(item.actor,item.from,team)&&known(item.actor,t,team),d.id+' hidden Bash movement');
+   return true;
+  }
+  return false;
+ }
  for(const t of [...times].sort((a,b)=>a-b)){
   const all=at(t/1000);
   for(const item of [...all.casts,...all.toggles,...all.channels,...all.areas,...all.moves,...all.connections]){
@@ -253,7 +274,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(b.links.some(l=>l[0]===0&&l[1]===item.actor&&b.names[l[8]]===item.key),d.id+' opening source');
     continue;
    }
-   if(observedDance(item,t)||observedGaze(item,t)||observedOrbit(item,t)||observedTideAuto(item,t))continue;
+   if(observedBreaker(item,t)||observedDance(item,t)||observedGaze(item,t)||observedOrbit(item,t)||observedTideAuto(item,t))continue;
    const c=b.casts[item.cast];
    assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t)),d.id+' early observer cue at '+t);
    if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
@@ -393,7 +414,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(r[5]===2&&f.target===-1&&!f.targetHandle,d.id+' unverified outgoing saw');
      continue;
     }
-    if(f.key==='phantom_lancer_spirit_lance'||f.key==='chaos_knight_chaos_bolt'||f.key==='venomancer_noxious_plague'||f.key==='sniper_assassinate'||f.key==='phantom_assassin_stifling_dagger'||f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
+    if(f.key==='alchemist_unstable_concoction_throw'||f.key==='dragon_knight_dragon_tail'||f.key==='phantom_lancer_spirit_lance'||f.key==='chaos_knight_chaos_bolt'||f.key==='venomancer_noxious_plague'||f.key==='sniper_assassinate'||f.key==='phantom_assassin_stifling_dagger'||f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[5]===1&&r[3]===f.actor&&r[4]===f.target&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(row&&d.teams[f.actor]===team&&f.target>=0&&!f.targetHandle&&visible(row[14],team),
       d.id+' hidden tracking projectile source');
@@ -443,7 +464,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     const ownThrown=['batrider_flamebreak','brewmaster_cinder_brew'].includes(f.key)&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
-    const ownGush=(f.key==='tidehunter_gush'||f.key==='lina_dragon_slave')&&flight&&b.names[flight[2]]===f.key&&
+    const ownGush=(f.key==='tidehunter_gush'||f.key==='lina_dragon_slave'||f.key==='dragon_knight_breathe_fire')&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
     const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';
@@ -797,6 +818,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.equal(d.teams[z.actor],team,d.id+' hidden Clockwerk endpoint');
      if(z.latch&&z.target>=0)assert.ok(known(z.target,z.from,team)&&known(z.target,t,team),d.id+' hidden anchor');
     }
+    if(z.key==='dragon_knight_fireball'){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner&&(r[9]&15)===15&&r[0]<=t&&t<r[1]);
+     assert.ok(row&&d.teams[z.actor]===team,d.id+' unverified Fireball point');
+     assert.deepEqual(Array.from(z.point),row.slice(4,6));
+    }
     if(z.key==='tusk_ice_shards')assert.equal(d.teams[z.actor],team,d.id+' hidden ice wall');
     if(z.key==='tusk_walrus_kick'){
      const row=b.moves.find(r=>r[2]===z.cast&&r[9]===z.owner&&Math.abs(r[1]-z.from)<=70);
@@ -845,6 +871,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }else assert.equal(d.teams[actor],team,d.id+' private replica or trail');
    }
    for(const m of s.moves){
+    if(observedBreaker(m,t,team))continue;
     if(m.key==='riki_blink_strike'){
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[0]+420);
      assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team)&&
@@ -974,7 +1001,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.equal(d.teams[item.actor],team,d.id+' enemy opening switch');
      continue;
     }
-    if(observedDance(item,t,team)||observedGaze(item,t,team)||observedOrbit(item,t,team)||observedTideAuto(item,t,team)){cues++;continue}
+    if(observedBreaker(item,t,team)||observedDance(item,t,team)||observedGaze(item,t,team)||observedOrbit(item,t,team)||observedTideAuto(item,t,team)){cues++;continue}
     const c=b.casts[item.cast];
     assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
     const bearCast=c[2]===-1&&/^npc_dota_lone_druid_bear[1-4]?$/.test(b.names[c[23]]);
