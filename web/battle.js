@@ -110,6 +110,9 @@ const BattleIndex=(()=>{
   ['modifier_ringmaster_unicycle_movement',[rmRide,'rm-ride','独轮车']],
  ]);
  const rmMapHidden=s=>!rmBadges.has(s.kind)&&(s.skill?.startsWith(rm)||s.kind.startsWith('modifier_'+rm));
+ const brewSplit='brewmaster_primal_split',brewRock='brewmaster_earth_hurl_boulder',
+  brewCyclone='brewmaster_storm_cyclone',brewPull='brewmaster_fire_pull';
+ const brewActions=new Map([[brewRock,'earth'],[brewCyclone,'storm'],[brewPull,'fire']]);
  const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar',
   bearRoar=roar+'_bear',entangle='lone_druid_entangle',trueForm='lone_druid_true_form';
  const druidEffects=new Map([
@@ -160,6 +163,7 @@ const BattleIndex=(()=>{
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [clap,cinder])importantSkills.add(k);
+ for(const k of [brewSplit,...brewActions.keys()])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  for(const k of [breath,icePath,pyre])importantSkills.add(k);
  for(const k of [timber,whirl,chakram])importantSkills.add(k);
@@ -183,6 +187,7 @@ const BattleIndex=(()=>{
   if(statusClocks.has(k))return statusClocks.get(k)[2];
   if(timers.has(k))return timers.get(k)[2];
   if(k===invulnerable||k===gripCopy)return 'buff';
+  if(k==='modifier_'+brewCyclone)return 'stun';
   if(k==='modifier_'+trueForm)return 'buff';
   if(k==='modifier_'+roar)return 'stun';
   if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
@@ -519,6 +524,31 @@ const BattleIndex=(()=>{
    }
   }
 
+  for(const field of ['brewSpirits','brewPulls'])if(raw[field]!==undefined){
+   const rows=raw[field],pull=field==='brewPulls',seen=new Set();
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==(pull?12:6)||!r.slice(0,-1).every(Number.isInteger))fail(field,i);
+    const [from,end,id,a,b]=r,c=raw.casts[id],path=r.at(-1),stride=pull?7:2;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       raw.names[c[1]]!==(pull?brewPull:brewSplit)||!Array.isArray(path)||path[0]!==from||path.length%stride||
+       (points+=path.length/stride)>2600000||!path.every(Number.isSafeInteger))fail(field,i);
+    const token=pull?id:id+':'+a;
+    if(seen.has(token))fail(field,i);
+    seen.add(token);
+    if(pull){
+     if(c[2]!==-1||from!==c[0]||a<=0||b<=0||a===b||r[5]<0||r[5]>1||r[10]<0||r[10]>15||
+       r.slice(6,10).some(v=>v<0||v>=32768)||!r[6]!==!r[7]||!r[8]!==!r[9])fail(field,i);
+    }else if(!ref(c[2],raw.life)||a<=0||a>=16777215||b<0||b>3)fail(field,i);
+    for(let n=0;n<path.length;n+=stride){
+     if(n&&path[n]<=path[n-stride]||path[n]>=end)fail(field,i);
+     if(pull){
+      for(const j of [n+1,n+4])if(path[j]<=0||path[j]>=32768||path[j+1]<=0||path[j+1]>=32768||
+          path[j+2]<0||path[j+2]>15)fail(field,i);
+     }else if(path[n+1]<=0||path[n+1]>100)fail(field,i);
+    }
+   }
+  }
   if(raw.spiritBears!==undefined){
    const field='spiritBears',rows=raw[field],ends=new Map();
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
@@ -637,6 +667,142 @@ const BattleIndex=(()=>{
    }
    return null;
   }
+  // A Split belongs to the caster, each action to one living Brewling.
+  // The owner can be invisible while one of the units is in plain sight.
+  const brewLives=new Map(),brewGroups=new Map(),brewCast=new Map(),brewStops=new Map();
+  const brewHealth=new Map((b?.brewSpirits||[]).map(r=>[r[2]+':'+r[3],r]));
+  const brewDetails=new Set(),brewBodies=new Map();
+  for(const z of b?.regions||[]){
+   const c=b.casts[z[2]],kind=/^npc_dota_brewmaster_(earth|storm|fire)_[1-4]$/.exec(cfg(z[25]))?.[1];
+   if(!kind||castKey(c)!==brewSplit||!slot(c[2])||(z[9]&17)!==17||z[0]<c[0]||z[0]>=z[1]||
+      !Array.isArray(z[11])||z[3]<=0||z[3]>=16777215)continue;
+   const row=brewHealth.get(z[2]+':'+z[3]),life=row?.[0]===z[0]&&row[1]===z[1]?row:null;
+   const unit={z,kind,life,owner:c[2]};
+   if(!brewLives.has(z[3]))brewLives.set(z[3],[]);
+   brewLives.get(z[3]).push(unit);
+   if(!brewGroups.has(z[2]))brewGroups.set(z[2],[]);
+   brewGroups.get(z[2]).push(unit);
+  }
+  if(brewGroups.size){
+   for(const r of b.links){
+    const c=b.casts[r[13]];
+    if(castKey(c)===brewSplit&&r[2]>=0&&cfg(r[2])==='modifier_'+brewSplit&&r[6]===c[5]&&r[7]===c[5]&&
+       r[1]===c[2]&&r[8]===c[1]&&r[11]===c[6]&&r[0]>=c[0]&&r[10]>0)brewBodies.set(r[13],r);
+   }
+   for(const [cast,group] of brewGroups){
+    const state=brewBodies.get(cast),owner=group[0].owner;
+    // Keep portrait priority independent of the future order of deaths.
+    const order=['earth','storm','fire'];
+    group.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
+    const start=state?.[0]??Math.min(...group.map(u=>u.z[0]));
+    const end=state?(state[9]===-1?millis(data.duration)+1:state[9]):Math.max(...group.map(u=>u.z[1]));
+    if(end<=start)continue;
+    if(!sheltered.has(owner))sheltered.set(owner,[]);
+    sheltered.get(owner).push([start,end]);
+    const normal=state?.[10]??group[0].z[7];
+    index.add('splitUnits',group,start,end,{cast,normal});
+    const cancel=group.some(u=>u.life?.[4]===3&&u.z[1]===end);
+    if(state&&group.some(u=>u.life?.[4]>=2&&u.z[1]===end))
+     index.add('splitReturn',owner,end,end+650,cancel);
+   }
+   for(const [id,c] of b.casts.entries()){
+    const kind=brewActions.get(castKey(c));
+    if(!kind||c[2]!==-1||!slot(c[24]))continue;
+    const unit=brewLives.get(c[5])?.find(u=>u.kind===kind&&u.owner===c[24]&&
+     u.z[0]<=c[0]&&c[0]<u.z[1]&&cfg(u.z[25])===cfg(c[23]));
+    if(unit)brewCast.set(id,unit);
+   }
+   // The combat clock can differ from the packet by one tick. Require
+   // the same spell, target, source and matching application or removal.
+   const logs=new Map();
+   for(const list of statuses)for(const s of list)if(brewActions.has(s.skill)){
+    if(!logs.has(s.skill))logs.set(s.skill,[]);
+    logs.get(s.skill).push(s);
+   }
+   function timed(c,from,end){
+    const matches=logs.get(castKey(c))?.filter(s=>s.target===c[3]&&s.actor===cfg(c[23])&&
+      Math.abs(millis(s.from)-from)<=70);
+    if(matches?.length===1){
+     const s=matches[0];
+     brewDetails.add(s);
+     return [Math.max(c[0],millis(s.from)),s.end>s.from&&Math.abs(millis(s.end)-end)<=70?millis(s.end):end];
+    }
+    return [Math.max(c[0],from),end];
+   }
+   for(const r of b.links){
+    const id=r[13],c=b.casts[id],k=castKey(c);
+    if(!brewCast.has(id)||!slot(r[1])||r[1]!==c[3]||r[6]!==c[7]||r[7]!==c[5]||r[8]!==c[1]||
+       r[11]!==c[6]||r[10]<=0||!(k===brewRock&&cfg(r[2])==='modifier_stunned'||
+       k===brewCyclone&&cfg(r[2])==='modifier_'+brewCyclone))continue;
+    const [from,end]=timed(c,r[0],r[9]===-1?millis(data.duration)+1:r[9]);
+    if(k===brewRock)brewStops.set(id,from);
+    index.add('brewControl',r,from,end,c);
+   }
+   for(const r of b.brewPulls||[]){
+    const c=b.casts[r[2]];
+    if(!brewCast.has(r[2]))continue;
+    const [from,end]=timed(c,r[0],r[1]);
+    index.add('brewDrag',r,from,end,c);
+    if(r[8])index.add('brewLand',r,Math.max(end,r[1]),Math.max(end,r[1])+380,c);
+   }
+  }
+  function brewAt(unit,t,side){
+   const {owner,kind,z,life}=unit;
+   if(t<z[0]||t<z[14]||t>=z[1])return null;
+   const a=z[11],i=last(a,t,4);
+   if(!own(owner,side)&&!visible(i<0?z[8]:a[i+3],side))return null;
+   const point=i<0?z.slice(4,6):a.slice(i+1,i+3),j=life?last(life[5],t):-1;
+   return {owner,kind,point,handle:z[3],hp:j<0?null:life[5][j+1]};
+  }
+  const seeBrew=(unit,c,t,side)=>own(unit.owner,side)||
+   visible(c[4],side)&&brewAt(unit,c[0],side)&&brewAt(unit,t,side);
+  function brewScene(out,ev,t,side){
+   const {kind,row:r,from,extra}=ev;
+   if(kind==='splitUnits'){
+    if(!p.layers.areas||!allowedKey(brewSplit))return;
+    const c=b.casts[extra.cast],units=r.map(u=>brewAt(u,t,side)).filter(Boolean);
+    const clock=own(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side);
+    if(units.length)out.brewSpirits.push({units,remaining:clock?Math.max(0,extra.normal-(t-from)):0});
+    return;
+   }
+   if(kind==='splitReturn'){
+    if(p.layers.areas&&allowedKey(brewSplit)&&own(r,side)&&hero(r,t,side))
+     out.brewControls.push({key:brewSplit,target:r,label:extra?'提前合体':'合体'});
+    return;
+   }
+   const c=extra,k=castKey(c),target=c[3],unit=brewCast.get(kind==='brewControl'?r[13]:r[2]);
+   if(!allowedKey(k))return;
+   if(kind==='brewControl'){
+    if(!p.layers.states||!allowed(p,'state',cfg(r[2]))||!hero(target,t,side)||
+       !own(target,side)&&(!visible(r[12],side)||!known(target,from,side)))return;
+    const reveal=seeBrew(unit,c,t,side);
+    out.brewControls.push({key:reveal?k:null,target,label:k===brewRock?'眩晕':'滞空',
+     remaining:Math.max(0,r[10]-(t-from))});
+    return;
+   }
+   if(!p.layers.flights||!seeBrew(unit,c,t,side))return;
+   const landed=kind==='brewLand',a=r[11],i=last(a,t,7),fire=[],trail=[];
+   if(i<0||slot(target)&&!alive(target,t)||side!=='all'&&(!slot(target)||!known(target,from,side)||!known(target,t,side)))return;
+   for(let j=0;j<=i;j+=7){
+    if(!own(unit.owner,side)&&!visible(a[j+3],side)||!own(target,side)&&
+       (!visible(a[j+6],side)||!known(target,a[j],side)))return;
+    fire.push(a.slice(j+1,j+3));trail.push(a.slice(j+4,j+6));
+   }
+   if(landed){
+    if(!visible(r[10],side))return;
+    // A simultaneous displacement may put the target well beyond
+    // one final server tick of the charge. Mark the observed release
+    // point, but never connect that discontinuity to the carried path.
+    const lastPoint=trail.at(-1);
+    if(Math.hypot(r[8]-lastPoint[0],r[9]-lastPoint[1])>180)trail.length=0;
+    trail.push(r.slice(8,10));
+   }
+   // Never expose the future release position. Only the owner and
+   // observer receive the selected direction, without the click distance.
+   const dx=r[6]-fire[0][0],dy=r[7]-fire[0][1],len=Math.hypot(dx,dy);
+   const direction=!landed&&r[6]&&len&&own(unit.owner,side)?[dx/len,dy/len]:null;
+   out.brewDrags.push({target,handle:c[5],ally:!!r[5],landed,fire,trail,direction});
+  }
   const bearCast=c=>c[2]<0&&bearer(c)==='熊灵'&&data.heroNames[c[24]]==='lone_druid'&&
    (castKey(c)?.startsWith('item_')||castKey(c)===bearRoar||castKey(c)===bearReturn);
   function observedBear(c,t,side){
@@ -718,11 +884,13 @@ const BattleIndex=(()=>{
    const k=Replay.key(heroName);
    skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>sk!==boomstick&&sk!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter&&sk!==resin)));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
+   if(k==='brewmaster')for(const sk of brewActions.keys())skills.get(i).add(sk);
    if(k==='lone_druid'){skills.get(i).add(bearReturn);skills.get(i).add(bearRoar)}
    if(k==='faceless_void')skills.get(i).add(reverse);
    if(k==='centaur')skills.get(i).add(mount);
   }
   for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k)&&!snapHidden(k))effects.set(k,v);
+  if(data.heroNames.includes('brewmaster'))effects.set('modifier_'+brewCyclone,['龙卷风 · 滞空',brewCyclone,false]);
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
    const k=r[1]+':'+cfg(r[2]);
@@ -1512,6 +1680,7 @@ const BattleIndex=(()=>{
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
    out.baneStates=new Map();out.grips=[];out.baneTransfers=[];out.baneWakes=[];
+   out.brewSpirits=[];out.brewCasts=[];out.brewControls=[];out.brewDrags=[];
    out.focusTargets=[];
    out.shields=new Map();out.reflections=[];
    out.druidStates=new Map();
@@ -1530,6 +1699,10 @@ const BattleIndex=(()=>{
     if(kind==='bane'||kind==='wake'||kind==='transfer'){
      (baneEvents??=[]).push(ev);continue;
     }
+    if(kind==='splitUnits'||kind==='splitReturn'||kind==='brewControl'||kind==='brewDrag'||kind==='brewLand'){
+     brewScene(out,ev,t,side);continue;
+    }
+    if((kind==='state'||kind==='purge'||kind==='controlEnd')&&brewDetails.has(r))continue;
     if(kind==='gobble'||kind==='snapStun'){
      const actor=r[3],key=cfg(r[8]);
      if(!p.layers.states||!own(actor,side)||!allowedKey(key)||!showCast(extra,side,t))continue;
@@ -2378,7 +2551,10 @@ const BattleIndex=(()=>{
      const saw=sawFlights.has(r);
      if(!saw&&(k===timber||k===chakram)&&(r[5]===1||r[6]>=0))continue;
      if(saw&&(!own(r[3],side)||!showCast(b.casts[r[6]],side,t)))continue;
-     const ownTracked=side!=='all'&&(reflected||k===dzPoison&&dazzle(r[3]))&&r[5]===1&&same(r[3],side)&&seenTrackingFlight(r,side,t);
+     const rock=k===brewRock&&r[5]===1&&brewCast.has(r[6])?b.casts[r[6]]:null;
+     if(rock&&(t>=brewStops.get(r[6])||t<rock[0]||rock[5]!==r[7]||rock[7]!==r[8]||rock[6]!==r[16]))continue;
+     const ownTracked=side!=='all'&&r[5]===1&&(rock?same(rock[24],side)&&r[4]===rock[3]:
+      (reflected||k===dzPoison&&dazzle(r[3]))&&same(r[3],side))&&seenTrackingFlight(r,side,t);
      const launch=(k===kisses||k===cookie||k===scatter)?b.casts[r[6]]:null;
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
@@ -2450,6 +2626,15 @@ const BattleIndex=(()=>{
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
+    if(kind==='cast'&&k===brewSplit&&inTomb(c[2],t))continue;
+    if(kind==='regions'&&k===brewSplit&&brewGroups.has(r[2]))continue;
+    if(kind==='cast'&&brewCast.has(extra)){
+     const unit=brewCast.get(extra);
+     if(!allowedKey(k)||!seeBrew(unit,c,t,side)||!worldPoint(c.slice(13,15)))continue;
+     const target=c[3],aim=slot(target)&&known(target,from,side)?hero(target,t,side):null;
+     out.brewCasts.push({key:k,point:c.slice(13,15),handle:c[5],target:aim?target:-1,aim,cast:extra});
+     continue;
+    }
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;
     if(kind==='cast'&&storm(c?.[2])&&(k===remnant||k===ball&&ballCasts.size||k===overload&&
        (!(c[10]&4)||c[10]&(1|32|256))))continue;

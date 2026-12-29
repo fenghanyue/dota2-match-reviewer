@@ -20,6 +20,8 @@ const BattleView=(()=>{
  const wrShackle='windrunner_shackleshot',powershot='windrunner_powershot',windrun='windrunner_windrun',
   gale='windrunner_gale_force',focus='windrunner_focusfire';
  const relocate='wisp_relocate';
+ const brewSplit='brewmaster_primal_split',brewRock='brewmaster_earth_hurl_boulder',
+  brewCyclone='brewmaster_storm_cyclone',brewPull='brewmaster_fire_pull';
  const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
  const cgHook='rattletrap_hookshot',cgCogs='rattletrap_power_cogs',cgFlare='rattletrap_rocket_flare';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
@@ -61,6 +63,7 @@ const BattleView=(()=>{
   k===cgHook?'#ffb85e':k===cgCogs?'#67f5ff':k===cgFlare?'#ffd574':
   k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
   k===counter||k===manaVoid?'#dc9cff':k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
+  k===brewRock?'#ffce7a':k===brewCyclone?'#82dbff':k===brewPull?'#ff9665':
   k===roar||k===roar+'_bear'?'#ffbd75':k==='lone_druid_entangle'?'#b9f685':k==='lone_druid_true_form'?'#ffdc81':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
@@ -350,6 +353,49 @@ const BattleView=(()=>{
     const anchor={...pin,anchorColor:'#ffbe65'},cls='battleHeroMark battleStatusTimer snapPassenger',ink='--mark-color:#ffbe65;';
     if(!pinAnnotation(anchor,72,20,cls,body(true),ink,true,true))
      pinAnnotation(anchor,38,20,cls,body(false),ink,false,true);
+   }
+   const brewPins=new Map();
+   for(const group of scene.brewSpirits??[]){
+    let clockPin;
+    for(const u of group.units){
+     const [x,y]=px(u.point),r=Math.round(size*.39);
+     if(!inView([x,y],r))continue;
+     const [word,ink]={earth:['大地','#ffce7a'],storm:['狂风','#82dbff'],fire:['烈火','#ff8062']}[u.kind];
+     // The anchor stays at the unit's true position. Only its portrait
+     // moves out of the way of a hero or another elemental.
+     let a=x,b=y;
+     find:for(let ring=0;ring<=4;ring++)for(let i=0;i<Math.max(1,ring*8);i++){
+      const angle=Math.PI*2*i/(ring*8||1),d=ring*(r*2+9);
+      const h=x+Math.cos(angle)*d,v=y+Math.sin(angle)*d;
+      if(free(h-r,v-r-6,r*2+5,r*2+10)){a=h;b=v;break find}
+     }
+     if(a!==x||b!==y){
+      path([[x,y],[a,b]],ink,1.3,[3,2]);circle(x,y,2.2,ink,'#101820',1);
+     }
+     const hp=u.hp==null?'':'<i style="--hp:'+u.hp+'%"></i>',hero=data.heroNames[u.owner];
+     const desc=esc(name(hero)+' · '+word+(hp?' · 生命 '+u.hp+'%':''));
+     const mark='<span aria-label="'+desc+'">'+Replay.minimapIcon(hero)+hp+'<b>'+word[1]+'</b></span>';
+     const team=data.teams[u.owner]===2?'#78edaa':'#ff9288';
+     place('spiritBearPortrait brewSpirit',a-r,b-r,mark,
+      'width:'+r*2+'px;height:'+r*2+'px;--team:'+team+';--element:'+ink+';');
+     reserve(a-r,b-r-6,r*2+5,r*2+10);
+     const pin={u:a,v:b};
+     brewPins.set(u.handle,pin);
+     if(!clockPin||u.kind==='earth')clockPin=pin;
+    }
+    if(clockPin&&group.remaining>0){
+     const time=(Math.max(100,group.remaining)/1000).toFixed(1);
+     pinAnnotation(clockPin,48,18,'battleHeroMark battleStatusTimer brewClock',
+      '<span aria-label="元素分离剩余 '+time+' 秒">'+art(brewSplit)+'<b>'+time+'</b></span>','--mark-color:#ffe3af;',true,true);
+    }
+   }
+   for(const m of scene.brewControls??[]){
+    const pin=points.find(q=>q.i===m.target);
+    if(!pin)continue;
+    const time=m.remaining>0?' '+(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    const mark='<span>'+(m.key?art(m.key):'')+'<b>'+m.label+time+'</b></span>';
+    pinAnnotation(pin,m.key?65:48,19,'battleHeroMark battleStatusTimer brewControl',mark,
+     '--mark-color:'+(m.key===brewCyclone?'#82dbff':'#ffe3af')+';',true,true);
    }
    let bearPin;
    if(scene.spiritBear){
@@ -1686,6 +1732,31 @@ const BattleView=(()=>{
     circle(...a,2.7,m.moving?'#e6faff':'#78c6dd');
     if(!scene.casts.some(c=>c.cast===m.cast))label(m.key,a,2,-1.1,art(m.key),m.moving?'追踪中':'蓄势中',ink,m.cast);
    }
+   for(const c of scene.brewCasts??[]){
+    if(c.key===brewPull&&scene.brewDrags.some(d=>d.handle===c.handle))continue;
+    const pin=brewPins.get(c.handle),a=pin?[pin.u,pin.v]:px(c.point);
+    const tint=color(c.key),target=points.find(q=>q.i===c.target);
+    if(c.aim&&c.key!==brewRock)arrow(a,target?[target.u,target.v]:px(c.aim),tint,1.6,true);
+    if(pin)circle(...a,size*.39+3,null,tint,1.7);
+    label(c.key,a,2,-1,art(c.key),zoom>=2?title(c.key):'',tint,c.cast);
+   }
+   for(const d of scene.brewDrags??[]){
+    const tint=d.ally?'#83f5ce':'#ff9665',trail=d.trail.map(px),fire=d.fire.map(px),tip=trail.at(-1);
+    const pin=points.find(q=>q.i===d.target),unit=brewPins.get(d.handle);
+    if(trail.length>1){
+     path(trail,'#381d18',5);path(trail,tint,2.7);
+     path(fire,'#ffe47a',1.6,[3,2]);
+    }
+    if(d.direction){
+     const [dx,dy]=d.direction,start=fire.at(-1);
+     arrow(start,[start[0]+dx*38,start[1]-dy*38],'#fff4ce',2,true);
+    }
+    if(!d.landed&&pin&&unit)path([[unit.u,unit.v],[pin.u,pin.v]],tint,2.5);
+    const cue=pin&&!d.landed?[pin.u,pin.v]:tip;
+    circle(...cue,pin?size/2+3:7,d.landed?tint+'40':null,tint,2);
+    const text=d.landed?'松开':d.ally?'冲刺 · 友军':'冲刺 · 敌军';
+    label(brewPull,cue,1,-1,art(brewPull),text,tint);
+   }
    const trails=[];
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
@@ -1702,6 +1773,11 @@ const BattleView=(()=>{
      path([a,b],tint,2);
      if(f.shard)arrow(a,b,'#ddfaff',1.6);
      else circle(...b,5,'#dcfcff','#58bdf9',2);
+     continue;
+    }
+    if(f.key===brewRock){
+     path([a,b],'#372519',4);arrow(a,b,tint,2);
+     circle(...b,5,'#8d5d33','#ffdb9c',1.5);circle(b[0]-1.2,b[1]-1.2,1.8,'#eed39c');
      continue;
     }
     if(f.key===timber){

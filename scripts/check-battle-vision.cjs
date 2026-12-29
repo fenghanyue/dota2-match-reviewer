@@ -207,6 +207,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      }else if(f.shard)assert.ok(known(c[3],r[0],team));
      continue;
     }
+    if(f.key==='brewmaster_earth_hurl_boulder'){
+     const c=b.casts[f.cast],row=b.flights.find(r=>r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
+     assert.ok(c&&row&&row[7]===c[5]&&row[8]===c[7]&&row[16]===c[6]&&c[3]===f.target&&
+      d.teams[c[24]]===team&&visible(row[14],team)&&known(f.target,t,team),d.id+' hidden Brewling flight');
+     for(let i=frameIndex(d.frames,row[0]/1000);i<=frameIndex(d.frames,t/1000);i++)
+      assert.ok(d.teams[f.target]===team||visible(d.frames[i][2]?.[f.target]?.[7],team),d.id+' hidden boulder target');
+     continue;
+    }
     if(f.key==='shredder_timber_chain'||f.key==='shredder_chakram'){
      const c=b.casts[f.cast];
      const r=b.flights.find(a=>a[9]===f.handle&&a[6]===f.cast&&a[3]===f.actor&&a[0]<=t&&t<a[1]);
