@@ -1138,6 +1138,7 @@ function packState(){
      prior.stacks.push([e[1],e[6],e[10],refreshedUntil]);
     }
    }else if(e[6]>0&&(e[5]==='modifier_'+sdPoison||e[5]==='modifier_batrider_sticky_napalm'||
+      e[5]==='modifier_huskar_burning_spear_debuff'||
       e[5]==='modifier_monkey_king_quadruple_tap_bonuses'&&key(e[3])==='monkey_king'&&key(e[4])==='monkey_king')){
     jinguFirstCount.set(k,e);
    }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){

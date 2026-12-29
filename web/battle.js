@@ -27,6 +27,13 @@ const BattleIndex=(()=>{
   morphHidden=s=>s.kind==='modifier_morphling_adaptive_strike'||s.skill==='morphling_ebb_and_flow';
  const light='keeper_of_the_light_',illuminate=light+'illuminate',blind=light+'blinding_light',
   form=light+'spirit_form',ignis=light+'will_o_wisp';
+ const inner='huskar_inner_fire',leap='huskar_life_break',spear='huskar_burning_spear';
+ const spearState='modifier_'+spear+'_debuff';
+ const statusClocks=new Map([
+  ['modifier_'+inner+'_disarm',[inner,'沉默','control']],
+  ['modifier_'+leap+'_taunt',[leap,'嘲讽','control']],
+  ['modifier_'+leap+'_slow',[leap,'减速','debuff']],
+ ]);
  const timers=new Map([
   ['modifier_'+ignis,[ignis,'牵引','control']],
   ['modifier_'+form,[form,'灵魂形态','buff']],
@@ -140,7 +147,7 @@ const BattleIndex=(()=>{
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
- for(const k of [illuminate,blind,form,ignis])importantSkills.add(k);
+ for(const k of [illuminate,blind,form,ignis,inner,spear,leap])importantSkills.add(k);
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
@@ -158,6 +165,7 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(statusClocks.has(k))return statusClocks.get(k)[2];
   if(timers.has(k))return timers.get(k)[2];
   if(k==='modifier_'+trueForm)return 'buff';
   if(k==='modifier_'+roar)return 'stun';
@@ -228,7 +236,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(k===silGlaives||k==='silencer_brain_drain')return false;
   return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
@@ -881,7 +889,14 @@ const BattleIndex=(()=>{
   const hookCatch=new Map();
   const ioFacts=new Map((b?.ioTethers||[]).map(r=>[r.slice(0,4).join(':'),r]));
   for(const r of b?.connections||[]){
-   index.add('connections',r,r[0],r[1]);
+   let end=r[1];
+   const c=b.casts[r[2]];
+   if(castKey(c)===leap){
+    const charge=statuses[c[2]]?.find(s=>s.kind==='modifier_'+leap+'_charge'&&s.skill===leap&&
+     Math.abs(millis(s.from)-r[0])<=70&&finite(s.removed)&&Math.abs(millis(s.removed)-end)<=70);
+    if(charge)end=millis(charge.removed);
+   }
+   index.add('connections',r,r[0],end);
    if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
   }
   // Never keep the rope after either hero was freed. A player slot
@@ -1200,7 +1215,7 @@ const BattleIndex=(()=>{
     if(key===amBlink)hold=600;
     if(key===cookie||key===spit)hold=380;
     if(key===bearReturn)hold=760;
-    if(key===cgHook||key===cgCogs||key===blind)hold=360;
+    if(key===cgHook||key===cgCogs||key===blind||key===inner)hold=360;
     if(key===waveform||key===adaptive){
      hold=key===waveform?760:420;
      if(!water(c[2])||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
@@ -1212,6 +1227,16 @@ const BattleIndex=(()=>{
     }
    }
    const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+hold,untilNextWalk.get(r)??Infinity):r[1];
+   if(kind==='moves'&&castKey(b.casts[r[2]])===inner){
+    // Motion packets may lead the combat clock by one simulation step.
+    const state=statuses[r[3]]?.find(s=>s.kind==='modifier_'+inner+'_knockback'&&s.skill===inner&&
+     millis(s.from)===r[0]&&finite(s.removed)&&Math.abs(millis(s.removed)-r[1])<=70);
+    if(state){
+     const stop=millis(state.removed);
+     index.add(kind,[r[0],stop,...r.slice(2)],r[0],stop+hold);
+     continue;
+    }
+   }
    index.add(kind,r,r[0],end);
    if(kind==='regions'&&castKey(b.casts[r[2]])===whirl&&(r[9]&2048))sawCasts.add(r[2]);
    if(kind==='flights'&&cfg(r[2])===cgHook&&r[5]===2)latches.set(r[6],r);
@@ -1576,6 +1601,16 @@ const BattleIndex=(()=>{
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
+    if(kind==='state'&&statusClocks.has(r.kind)){
+     const [key,label]=statusClocks.get(r.kind);
+     if(key!==r.skill||key===inner&&!(r.flags&4)||!p.layers.states||!allowedKey(key)||
+        !allowed(p,'state',r.kind,r.flags)||!stateAllowed(r,side,t)||!own(r.target,side)&&!sourceKnown(r,side,t))continue;
+     const remaining=finite(r.expectedEnd)?Math.max(1,millis(r.expectedEnd)-t):0;
+     out.skillTimers.set(r.target+':'+r.kind,{key,label,target:r.target,from,remaining,caption:true});
+     continue;
+    }
+    if(kind==='state'&&(r.kind==='modifier_'+inner+'_knockback'||r.kind==='modifier_'+leap+'_charge'||
+        r.skill===spear&&r.kind!==spearState))continue;
     if(kind==='state'&&r.kind==='modifier_'+ignis){
      if(p.layers.states&&allowedKey(ignis)&&allowed(p,'state',r.kind)&&stateAllowed(r,side,t)&&
         (own(r.target,side)||sourceKnown(r,side,t)))
@@ -1645,10 +1680,11 @@ const BattleIndex=(()=>{
       r.kind===shukuchiState&&r.skill===shukuchi;
      // The affected team can see its own beetle without learning where
      // Weaver is. Any enemy specialist badge still requires real vision.
+     const speared=r.kind===spearState&&r.skill===spear;
      const batStatus=r.kind===oilState&&r.skill===napalm||r.kind===lassoState&&r.skill===lasso;
      const undeadStatus=r.kind===golemState&&r.skill===fleshGolem||r.kind===biteState&&r.skill===bite;
-     const reveal=(pulling||weaverStatus||batStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
-     if((batStatus||undeadStatus)&&(!reveal||!allowedKey(r.skill)))continue;
+     const reveal=(pulling||weaverStatus||speared||batStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
+     if((speared||batStatus||undeadStatus)&&(!reveal||!allowedKey(r.skill)))continue;
      if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&r.skill===manaVoid&&!allowedKey(manaVoid))continue;
      if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
@@ -1714,11 +1750,11 @@ const BattleIndex=(()=>{
         mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
       }
       holder.push(mark);
-     }else if(batStatus){
-      if(r.kind===oilState){
+     }else if(speared||batStatus){
+      if(speared||r.kind===oilState){
        const stack=[...r.stacks].reverse().find(([when])=>millis(when)<=t);
        if(!stack||stack[1]<=0||!own(r.target,side)&&!visible(stack[2],side))continue;
-       mark.detail='bat-oil';mark.count=stack[1];
+       mark.detail=speared?'spear':'bat-oil';mark.count=stack[1];
       }else{
        mark.detail='bat-lasso';
        if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
@@ -1886,6 +1922,9 @@ const BattleIndex=(()=>{
       // The stationary pulse has exactly the same inflictor as both passes.
       if(k===chakram&&!sawPasses.at(from).some(e=>e.row[3]===r[2]&&(e.kind==='pass'||e.extra===r[7])))continue;
      }
+     if(k===spear||k===leap&&(r[2]===r[3]||!p.layers.flights)||k===inner&&(r[2]===r[3]||!p.layers.areas))continue;
+     if((k===inner||k===leap)&&(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
+        out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&h.at===from)))continue;
      if(k===ignis||k===illuminate||k===kisses||k===shredder||k===boomstick)continue;
      if(k===cookie&&r[12]&dzHeal){
       if(p.layers.areas&&allowedKey(k)&&r[9]>0&&slot(r[3])&&data.teams[r[2]]===data.teams[r[3]]&&visible(r[4],side)&&
@@ -2105,7 +2144,7 @@ const BattleIndex=(()=>{
       from,phase:(t-from)/(end-from)});
      continue;
     }
-    if(kind==='cast'&&(k===illuminate+'_end'||k===form&&exactTimers.has(c[2]+':modifier_'+form)))continue;
+    if(kind==='cast'&&(k===spear||k===leap&&firstConnection.has(extra)||k===illuminate+'_end'||k===form&&exactTimers.has(c[2]+':modifier_'+form)))continue;
     if(k===illuminate&&kind==='channels'&&r[7]===-4){
      if(own(c[2],side)&&showCast(c,side,t)&&p.layers.states&&allowedKey(k)&&worldPoint(r.slice(5,7)))
       out.channels.push({key:k,actor:c[2],cast:r[2],point:r.slice(5,7),detached:r[8]!==c[5],
@@ -2213,7 +2252,7 @@ const BattleIndex=(()=>{
     if(kind==='impact'){
      if(!p.layers.areas)continue;
      if(side!=='all'&&!same(actor,side)){
-      if(k===blind||k===stomp||k===whirl){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
+      if(k===inner||k===blind||k===stomp||k===whirl){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
       else if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
      }
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
@@ -2368,6 +2407,7 @@ const BattleIndex=(()=>{
      const boost=extraIo&&allowedKey(ioOvercharge,actor)?last(extraIo[5],t,2):-1;
      if(dest)out.connections.push({key:k,cast:r[2],actor,target:recipient,handle:r[3],origin,dest,from,
       ally:slot(recipient)&&data.teams?.[actor]===data.teams?.[recipient],
+      ...(k===leap&&p.layers.flights?{trails:windTrails(actor,from,t,side)}:{}),
       ...(boost>=0&&t<extraIo[5][boost+1]?{overcharged:true}:{})});
     }else if(kind==='moves'){
      if(k===timber){
@@ -2404,9 +2444,9 @@ const BattleIndex=(()=>{
        rewind:true,ally:k===allyLapse,at:from,phase:(t-from)/(end-from)});
       continue;
      }
-     if((k===blast||k===adaptive||k===flame||k===waveform||k===cgHook||k===cgCogs||k===blind)&&!p.layers.flights)continue;
+     if((k===blast||k===adaptive||k===flame||k===waveform||k===cgHook||k===cgCogs||k===blind||k===inner)&&!p.layers.flights)continue;
      if(side!=='all'){
-      if(k===blast||k===adaptive||k===flame||k===cgCogs||k===blind){
+      if(k===blast||k===adaptive||k===flame||k===cgCogs||k===blind||k===inner){
        if(!visible(r[8],side)||!showCast(c,side,from)||!showCast(c,side,t)||
           t>=r[1]&&!known(r[3],r[1],side))continue;
       }else if(!same(r[3],side)||!same(actor,side))continue;

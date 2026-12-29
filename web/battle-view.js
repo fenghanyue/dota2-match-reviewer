@@ -6,6 +6,7 @@ const BattleView=(()=>{
  const {layers,unitLayers,groupKeys,categories,globalNames,targetedChannels,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const inner='huskar_inner_fire',leap='huskar_life_break',spear='huskar_burning_spear';
  const light='keeper_of_the_light_',illuminate=light+'illuminate',blind=light+'blinding_light',
   form=light+'spirit_form',ignis=light+'will_o_wisp';
  const napalm='batrider_sticky_napalm',flame='batrider_flamebreak',firefly='batrider_firefly',lasso='batrider_flaming_lasso';
@@ -63,7 +64,7 @@ const BattleView=(()=>{
   k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
-  k===illuminate||k===blind||k===form?'#ffe89a':k===ignis?'#87efff':
+  k===inner||k===leap||k===spear?'#ff964a':k===illuminate||k===blind||k===form?'#ffe89a':k===ignis?'#87efff':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k==='shadow_shaman_ether_shock'?'#ead76e':k==='shadow_shaman_urnaconda'?'#b8ef79':
@@ -528,9 +529,9 @@ const BattleView=(()=>{
     const tint=m.hot?'#ff7459':m.key?color(m.key):'#bec6dc';
     const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
     const markup=withTime=>'<span aria-label="'+esc(m.label+(clock?' '+clock+'秒':''))+'">'+
-     (m.key?art(m.key):'✦')+(withTime&&(clock||m.hot)?'<b>'+(m.hot?'过热 ':'')+clock+'</b>':'')+'</span>';
+     (m.key?art(m.key):'✦')+(withTime&&(clock||m.hot||m.caption)?'<b>'+(m.hot?'过热 ':m.caption?esc(m.label)+' ':'')+clock+'</b>':'')+'</span>';
     const cls='battleHeroMark battleStatusTimer clockTimer',ink='--mark-color:'+tint+';';
-    if(!pinAnnotation(pin,m.hot?63:clock?42:18,18,cls,markup(true),ink,false,true))
+    if(!pinAnnotation(pin,m.caption?(clock?66:43):m.hot?63:clock?42:18,18,cls,markup(true),ink,false,true))
      pinAnnotation(pin,18,18,cls,markup(false),ink,false,true);
    }
    for(const m of scene.silencerStates?.values()??[]){
@@ -786,7 +787,7 @@ const BattleView=(()=>{
      reserve(x-17,y-16,34,26);
      continue;
     }
-    if(k===blind&&z.impact){
+    if((k===blind||k===inner)&&z.impact){
      circle(x,y,r,tint+'26',tint,1.8);
      circle(x,y,r*(.6+z.phase*.4),null,tint+'ae',1.1);
      continue;
@@ -1129,6 +1130,10 @@ const BattleView=(()=>{
     if(hookPull&&scene.flights.some(f=>f.key===hook&&f.retract&&f.cast===c.cast))continue;
     const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether',siphon=c.key===drain;
     if(!inView(a,12)&&!inView(b,12))continue;
+    if(c.key===leap)for(const trail of c.trails||[])if(trail.length>1){
+     path(trail.map(q=>px(q)),'#451f18',4.5);
+     path(trail.map(q=>px(q)),color(leap),2.4);
+    }
     if(c.key===lasso||c.key===wrShackle){
      const from=points.find(p=>p.i===c.source),to=points.find(p=>p.i===c.target);
      const start=from?[from.u,from.v]:a,end=to?[to.u,to.v]:b,tint=color(c.key);
@@ -1314,7 +1319,7 @@ const BattleView=(()=>{
       drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':color(m.key));
      }
     }
-    if(m.key===blind||m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
+    if(m.key===inner||m.key===blind||m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
      const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.45)/dist:0;
      const tip=[b[0]+(a[0]-b[0])*trim,b[1]+(a[1]-b[1])*trim];
      path([a,tip],'#341614',3.7);
@@ -1448,7 +1453,7 @@ const BattleView=(()=>{
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
-    if(k===illuminate&&scene.channels.some(q=>q.cast===c.cast)||(k===blind||k===ignis)&&scene.areas.some(q=>q.cast===c.cast))continue;
+    if(k===illuminate&&scene.channels.some(q=>q.cast===c.cast)||(k===inner||k===blind||k===ignis)&&scene.areas.some(q=>q.cast===c.cast))continue;
     if(k===kisses&&scene.channels.some(q=>q.cast===c.cast)||k==='snapfire_gobble_up'&&scene.passengers?.some(m=>m.actor===c.actor))continue;
     if(shift(c.actor,k)||k===waveform&&scene.moves.some(m=>m.cast===c.cast)||
        k==='morphling_morph_replicate'&&scene.badges.get(c.actor)?.some(m=>m.copy))continue;

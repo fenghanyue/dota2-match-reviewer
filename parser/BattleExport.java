@@ -2126,7 +2126,7 @@ public final class BattleExport {
     }
 
     private static final String LIGHT="keeper_of_the_light_", ILLUMINATE=LIGHT+"illuminate",
-        BLIND=LIGHT+"blinding_light", FORM=LIGHT+"spirit_form", WISP=LIGHT+"will_o_wisp";
+        INNER="huskar_inner_fire", BLIND=LIGHT+"blinding_light", FORM=LIGHT+"spirit_form", WISP=LIGHT+"will_o_wisp";
     private record Charge(Cast cast,Modifier mod,Point origin,Point aim,int from) {}
     private final Map<Integer,Charge> charges=new LinkedHashMap<>();
     private final Map<Integer,Object[]> lightWaves=new LinkedHashMap<>();
@@ -2289,7 +2289,8 @@ public final class BattleExport {
                     now>=c.time && now-c.time<=1500;
                 boolean pull=BattleRules.pullMotion(c.key,m.name) && c.target==m.parent
                     && Math.abs(now-c.time)<300;
-                boolean knock=BLIND.equals(c.key) && "modifier_blinding_light_knockback".equals(m.name)
+                boolean knock=(BLIND.equals(c.key) && "modifier_blinding_light_knockback".equals(m.name)
+                    || INNER.equals(c.key) && "modifier_huskar_inner_fire_knockback".equals(m.name) && c.ability==m.ability)
                     && c.source!=m.parent && c.tick==tick;
                 if ((hop||push||reverse||blast||flame||pull||cushion||knock) && previous[j]!=null) {
                     Point origin=knock?position(game.heroes[j]):previous[j], requested=null;
@@ -2846,6 +2847,7 @@ public final class BattleExport {
                 wheelDurations.put(p.owner,millis(v.getY()));
             if (i==1 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")
                     || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
+            if (i==1 && INNER.equals(p.name)) p.width=v.getX();
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
                 p.graspDelay=v.getX();
@@ -3638,12 +3640,16 @@ public final class BattleExport {
 
     private void particleStart(int id,Particle p) throws IOException {
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
-        if ((BLIND+"_aoe").equals(p.name) && rules.enabled(BLIND) && p.end!=null && good(p.caster)) {
-            Cast c=closest(BLIND,p.caster,0,100);
-            if (c!=null && c.slot>=0 && p.width>=425 && p.width<=1500) {
+        if (((BLIND+"_aoe").equals(p.name) || INNER.equals(p.name)) && good(p.caster)) {
+            boolean inner=INNER.equals(p.name);
+            String skill=inner?INNER:BLIND;
+            if (!rules.enabled(skill)) return;
+            Point center=inner?p.origin:p.end;
+            Cast c=closest(skill,p.caster,0,100);
+            if (c!=null && c.slot>=0 && center!=null && p.width>=425 && p.width<=1500) {
                 int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE;
-                add(regions,c.time,c.time,c.id,0,p.end.x,p.end.y,Math.round(p.width),0,c.mask,proof,
-                    c.time,List.of(),List.of(),0,c.time,id,0,0,c.time,-1,p.width,radius(c),now,now,c.clickError(p.end));
+                add(regions,c.time,c.time,c.id,0,center.x,center.y,Math.round(p.width),0,c.mask,proof,
+                    c.time,List.of(),List.of(),0,c.time,id,0,0,c.time,-1,p.width,radius(c),now,now,c.clickError(center));
                 p.used=true;
             }
             return;
@@ -5466,7 +5472,7 @@ public final class BattleExport {
                 else if (terminal!=null && (p==null || !p.near(m.requested))) p=terminal;
             }
             if (p==null || m.from.distance(p)<1 || !endedMods.contains(entry.getKey())) continue;
-            if (BLIND.equals(m.cast.key) && (now<=m.start || m.from.distance(p)>650 ||
+            if ((BLIND.equals(m.cast.key)||INNER.equals(m.cast.key)) && (now<=m.start || m.from.distance(p)>650 ||
                     slot(handle(hero))!=m.target)) continue;
             if (BattleRules.COOKIE.equals(m.cast.key) && now<=m.start) continue;
             add(moves,m.start,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
