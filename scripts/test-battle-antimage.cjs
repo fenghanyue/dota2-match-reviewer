@@ -42,8 +42,9 @@ function synthetic(){
  assert.ok(!replay.at(2.9).badges.has(0));
  console.log('Anti-Mage synthetic checks passed');
 }
-synthetic();
-for(const id of process.argv[2]?['9165658871','9166522899','9166399965']:[]){
+module.exports={synthetic};
+if(require.main===module)synthetic();
+for(const id of require.main===module&&process.argv[2]?['9165658871','9166522899','9166399965']:[]){
  const d=JSON.parse(fs.readFileSync(path.join(process.argv[2],id+'.json'))),b=d.battle;
  const {at,slot,index,run}=load(d),j=slot('antimage'),p=index.p;
  const jumps=b.moves.filter(r=>b.names[b.casts[r[2]][1]]===blink&&r[3]===j);
@@ -65,6 +66,12 @@ for(const id of process.argv[2]?['9165658871','9166522899','9166399965']:[]){
  };
  if(id==='9165658871'){
   assert.deepEqual([...at(77.8).moves[0].origin,...at(77.8).moves[0].dest],[10673,20276,10863,20467]);
+  const talent=d.skillUpgrades.find(u=>u[2]===j&&u[3]==='special_bonus_unique_antimage_3');
+  assert.equal(talent[1],1965.133);
+  for(const [time,distance] of [[1961.767,1099],[1969.267,1226],[1990.633,1282]]){
+   const {origin,dest}=of(at(time).moves,blink)[0];
+   assert.equal(Math.round(Math.hypot(origin[0]-dest[0],origin[1]-dest[1])),distance);
+  }
   assert.equal(at(303.7).shields.get(j).remaining,1300);assert.equal(at(304).reflections.length,0);
   assert.equal(at(305).shields.size,0);
   checkUlt(566.067,'omniknight',400,{omniknight:264});

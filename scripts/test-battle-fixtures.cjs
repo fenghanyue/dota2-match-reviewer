@@ -716,3 +716,7 @@ require("./test-battle-batrider.cjs").synthetic();
 require("./test-battle-morphling.cjs").synthetic();
 require("./test-battle-undying.cjs").synthetic();
 require("./test-battle-silencer.cjs").synthetic();
+require("./test-battle-antimage.cjs").synthetic();
+require("./test-battle-snapfire.cjs").synthetic();
+require("./test-battle-lone-druid.cjs").synthetic();
+require("./test-battle-clockwerk.cjs").synthetic();

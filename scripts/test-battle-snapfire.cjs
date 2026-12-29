@@ -117,5 +117,8 @@ function real(dir,id){
  }
  console.log('PASS DEM',id,'Kisses shots',counts.join('/'),'Shard shots',balls(cookie).length,'spit pools',pools(spit).length);
 }
-simulated();
-if(process.argv[2])for(const id of ids)real(process.argv[2],id);
+module.exports={synthetic:simulated};
+if(require.main===module){
+ simulated();
+ if(process.argv[2])for(const id of ids)real(process.argv[2],id);
+}
