@@ -29,6 +29,8 @@ function synthetic(){
  b.flights.push([13000,15567,3,0,-1,2,waterline,500,0,91,11800,13000,700,0,0,0,1800,0,750,750]);
  b.links.push([13400,1,6,0,0,99,501,500,3,13700,1000,603,15]);
  b.moves.push([13400,13700,waterline,1,12010,13000,12200,13000,15]);
+ b.links.push([13400,2,6,0,0,100,502,500,3,13700,1000,603,15]);
+ b.moves.push([13400,13700,waterline,2,12010,13000,12010,13300,15]);
  const {at,index,run}=load(d);
  assert.equal(area(at(1.1,'rad'),x).target,1);
  assert.ok(!area(at(1.2,'rad'),x)&&!timer(at(1.2,'rad'),x,1));
@@ -47,7 +49,7 @@ function synthetic(){
   assert.equal(by(at(t).areas,ship).length,+(t>12));
   assert.equal(hulls(at(t,'rad')).length,0);
  }
- assert.ok(!timer(at(13.7),wave,1));
+ assert.ok(!timer(at(13.7),wave,1)&&!move(at(13.7),wave,2),'sideways displacement');
  assert.ok(timer(at(13.6),wave,1)&&!move(at(13.6),wave,1).ended);
  assert.ok(move(at(13.7),wave,1).ended&&!move(at(14.36),wave,1));
  assert.deepEqual(Array.from(at(13.6).flights[0].dest),[13600,13000]);
@@ -74,6 +76,8 @@ function mainGame(b,{at,index,run}){
  assert.equal(b.moves.find(r=>r[0]===354600)[10],-1);
  assert.ok(!move(at(354.6),x,6).manual&&move(at(523.567),x,6).manual);
  assert.equal(area(at(521.1),x).target,6);
+ assert.ok(area(at(1907.07),x,3)&&!area(at(1907.07),x,9),'existing self-mark survives a stolen cast');
+ assert.ok(!area(at(3972.3),x,3),'cast without a bound hero modifier');
  assert.equal(hulls(at(522.267)).length,1);
  for(const ms of [523566,523567,523566,523567]){
   assert.deepEqual(Array.from(index.hero(6,ms,'all')),ms===523566?[10375,21713]:[10206,21749]);
@@ -125,6 +129,10 @@ function mainGame(b,{at,index,run}){
  const push=move(at(3817.3),wave,6);
  assert.deepEqual(Array.from(push.origin),[13880,12596]);assert.deepEqual(Array.from(push.dest),[14436,12821]);
  assert.ok(!move(at(3978.6),wave,6)&&!timer(at(3978.6),wave,6),'disarm without displacement');
+ assert.ok(move(at(4618.9),wave,9)&&!move(at(4618.9),wave,7));
+ assert.ok(move(at(4619.034),wave,7)&&move(at(4619.034),wave,9));
+ assert.ok(!move(at(4619.1,'rad'),wave,9),'knockback began out of sight');
+ assert.ok(!timer(at(4619.9),wave,9)&&timer(at(4619.9),wave,7));
  for(const mode of ['all','none']){
   run("BattleIndex.select(battle.p,'skill','"+mode+"')");
   if(mode==='none')index.p.overrides['skill:'+ship]=true;

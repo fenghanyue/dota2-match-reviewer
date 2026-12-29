@@ -1517,7 +1517,7 @@ const BattleIndex=(()=>{
   // Both broadsides and forward cannonballs use the Ghostship skill
   // name. Filter before indexing so no display preference can revive them.
   // Older exports already have unambiguous 7.42 kinematics for the hull.
-  const hulls=new Map(),anchors=new Map();
+  const hulls=new Map(),anchors=new Map(),waveStarts=new Map();
   for(const f of b?.flights||[])if(cfg(f[2])===ship&&f[5]===2&&f[4]===-1&&f[9]>0){
    const c=b.casts[f[6]],speed=Math.hypot(f[12],f[13]);
    if(c&&c[1]===f[2]&&c[2]===f[3]&&slot(c[2])&&c[5]===f[7]&&c[5]>0&&c[5]<16777215&&
@@ -1571,6 +1571,17 @@ const BattleIndex=(()=>{
      if(!stormCast(c)||!slot(r[3])||r[0]<c[0]||r[1]<=r[0]||
         !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||(key===ball)!==(r[3]===c[2]))continue;
      hold=key===ball?320:0;
+    }
+    if(key===tidal){
+     // A later blink or another motion controller can move the hero on
+     // removal. Keep only displacement along this wave, never the disarm.
+     const wave=b.flights.find(f=>f[6]===r[2]&&f[5]===2&&f[7]===c[5]&&f[0]<=r[0]&&r[0]<=f[1]);
+     const push=b.links.find(l=>l[1]===r[3]&&l[7]===c[5]&&l[11]===c[6]&&cfg(l[8])===tidal&&
+      cfg(l[2])==='modifier_knockback'&&Math.abs(l[0]-r[0])<=80&&Math.abs(l[9]-r[1])<=80);
+     const dx=r[6]-r[4],dy=r[7]-r[5];
+     if(!wave||!push||r[1]<=r[0]||dx*wave[12]+dy*wave[13]<=0||
+        Math.abs(dx*wave[13]-dy*wave[12])>32*Math.hypot(wave[12],wave[13]))continue;
+     waveStarts.set(r,push[12]);
     }
     if(key===xMark||key===tidal)hold=650;
     if(key===totem||key===vacuum)hold=0;
@@ -2796,6 +2807,7 @@ const BattleIndex=(()=>{
         !hero(target,t,side)||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
         k===xMark&&(target!==c[3]||r[0]!==r[1]||!anchor||anchor[15]!==r[9]||anchor[1]!==r[0]||
          !known(target,anchor[0],side)||!own(target,side)&&!visible(anchor[8],side))||
+        k===tidal&&!own(target,side)&&!visible(waveStarts.get(r),side)||
         !own(target,side)&&ended&&(!visible(r[8],side)||!known(target,r[1],side)))continue;
      const button=k===xMark?b.casts[r[10]]:null;
      const manual=castKey(button)==='kunkka_return'&&button[5]===c[5]&&showCast(button,side,t);
