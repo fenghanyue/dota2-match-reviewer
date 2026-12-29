@@ -1400,7 +1400,7 @@ const BattleView=(()=>{
    }
    for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
-    const pin=(hit.key===soulRip||hit.key===ball||hit.key===remnant||hit.key===powershot)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.key===soulRip||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
