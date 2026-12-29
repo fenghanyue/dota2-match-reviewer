@@ -31,7 +31,7 @@ public final class BattleExport {
     private final ReplayExport game;
     private final BattleRules rules;
     private final BattleInnates innates=new BattleInnates();
-    private int now;
+    private int now,packetTick;
     private final Map<String,Integer> names = new LinkedHashMap<>();
     private final Map<String,Integer> diagnostics = new TreeMap<>();
     private final List<Object[]> casts = new ArrayList<>(), regions = new ArrayList<>(),
@@ -701,6 +701,11 @@ public final class BattleExport {
             l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null,l.target);
         recent.addLast(c);
         if (good(ability)) byAbility.put(ability,c);
+        if (ECHO.equals(c.key) && actor>=0 && start!=null && rules.enabled(ECHO)) {
+            int radius=700+areaBonus(c);
+            add(regions,time,time,c.id,source,start.x,start.y,radius,0,mask(unit),
+                BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.INSTANT,time,List.of(),List.of(),BattleRules.RING,time,0);
+        }
         int controller=integer(n(unit,"m_iPlayerID"),-1);
         Point at=position(entity(targetHandle));
         // A delayed order can corroborate a known target or identify a
@@ -1007,6 +1012,7 @@ public final class BattleExport {
     }
     void reset() {
         stormMoves.clear();
+        timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
         innates.reset();
@@ -2104,7 +2110,132 @@ public final class BattleExport {
             return;
         }
     }
+    private static final String FISSURE="earthshaker_fissure", TOTEM="earthshaker_enchant_totem",
+        SHOCK="earthshaker_aftershock", ECHO="earthshaker_echo_slam";
+    private final Map<Integer,Area> ridges=new LinkedHashMap<>();
+    private final Map<Integer,Motion> leaps=new HashMap<>();
+
+    // Modifier serials determine identity. Use the combat clock only when the
+    // event in this packet agrees with the source, victim and modifier.
+    private int statusTime(int tick,int target,int actor,String kind,boolean start,int fallback) {
+        if (target<0 || actor<0) return fallback;
+        for (int i=game.events.size()-1;i>=0;i--) {
+            Object[] e=(Object[])game.events.get(i);
+            if ((int)e[0]!=tick) break;
+            if (kind.equals(e[5]) && Objects.equals(game.heroNames[actor],e[3]) &&
+                    Objects.equals(game.heroNames[target],e[4]) &&
+                    (start?"modifier_add":"modifier_remove").equals(e[2])) {
+                int t=millis(((Number)e[1]).doubleValue()-game.startTime);
+                if (Math.abs(t-now)<=80) return t;
+            }
+        }
+        return fallback;
+    }
+    private final Map<Integer,Modifier> timedMods=new HashMap<>();
+    private void timedLink(Modifier m,int j,int actor,String skill,int tick) throws IOException {
+        int from=statusTime(tick,j,actor,m.name,true,now);
+        Object[] prior=heroEffects.get(m.serial);
+        if (prior!=null) prior[9]=from;
+        Object[] row=a(from,j,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+            key(skill),-1,m.duration,m.ability,mask(entity(m.parent)));
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        timedMods.put(m.serial,m);
+    }
+
+    private boolean shakerModifier(Modifier m,int j,int tick) throws IOException {
+        String skill=switch(m.name) {
+            case "modifier_earthshaker_fissure_stun","modifier_earthshaker_fissure_shard" -> FISSURE;
+            case "modifier_earthshaker_enchant_totem","modifier_earthshaker_enchant_totem_leap" -> TOTEM;
+            case "modifier_stunned" -> SHOCK;
+            default -> null;
+        };
+        if (skill==null || m.isAura || !rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) return false;
+        int actor=slot(m.caster);
+        if (actor<0) return false;
+        if (m.name.endsWith("_shard")) return true; // the thinker anchors the wall, not an extra circle
+        if (j<0) return false;
+        if (m.name.endsWith("_leap")) {
+            Cast c=byAbility.get(m.ability);
+            if (c!=null && c.source==m.parent && c.tick==tick && c.slot==j && (c.flags&2)!=0 &&
+                    c.target!=c.source && c.origin!=null)
+                leaps.put(m.serial,new Motion(c,j,c.time,c.origin,mask(entity(m.parent)),null));
+        } else if (m.duration>0) timedLink(m,j,actor,skill,tick);
+        return true;
+    }
+    private void shakerPacket(int tick) throws IOException {
+        for (var it=leaps.entrySet().iterator();it.hasNext();) {
+            var pair=it.next();
+            Motion m=pair.getValue();
+            if (!endedMods.contains(pair.getKey()) && now-m.start<3000) continue;
+            it.remove();
+            Point to=position(entity(m.cast.source));
+            int end=statusTime(tick,m.target,m.target,"modifier_"+TOTEM,true,now);
+            if (endedMods.contains(pair.getKey()) && to!=null && end>m.start && m.from.distance(to)>1)
+                add(moves,m.start,end,m.cast.id,m.target,x(m.from),y(m.from),x(to),y(to),m.visibility);
+        }
+        for (var it=ridges.entrySet().iterator();it.hasNext();) {
+            var pair=it.next();
+            Area z=pair.getValue();
+            if (now>=z.from+z.normal || endedMods.contains(z.serial) || endedParticles.contains(pair.getKey())) {
+                z.finish(Math.min(now,z.from+z.normal));
+                it.remove();
+            }
+        }
+    }
+    private void shakerParticle(int id,Particle p) throws IOException {
+        if (!good(p.caster)) return;
+        if (FISSURE.equals(p.name)) {
+            if (p.origin==null || p.end==null || p.origin.distance(p.end)<1 || p.speed<=0 || p.speed>15) return;
+            Cast c=closest(FISSURE,p.caster,0,100);
+            if (c==null || c.slot<0) return;
+            Modifier shard=null;
+            for (Modifier m:pendingMods) if (m.caster==c.source && m.ability==c.ability &&
+                    m.name.equals("modifier_earthshaker_fissure_shard")) shard=m;
+            // CP0/1 span the rocks, CP2 is their lifetime. FOW radius is
+            // not the obstruction width or a list of stunned victims.
+            Area z=new Area(c,shard==null?0:shard.parent,shard==null?0:shard.serial,c.time,
+                millis(p.speed),p.origin,BattleRules.VECTOR|BattleRules.PARTICLE|BattleRules.SPECIAL);
+            z.axisEnd=p.end;
+            z.measured=p.fowRadius;
+            z.firstMask=mask(entity(z.parent));
+            ridges.put(id,z);
+        } else {
+            if (p.rx<=0 || p.rx>2000 || p.rx!=p.ry) return;
+            if (p.origin!=null && p.owner!=p.caster) {
+                // A line of ground pulses starts at the exact CP0 of a
+                // live Shard thinker. Coalesce them without refreshing it.
+                for (Area z:ridges.values()) if (z.cast.source==p.caster && z.serial>0 && p.origin.near(z.center))
+                    z.waves.addAll(List.of(now,x(p.origin),y(p.origin),Math.round(p.rx)));
+            } else if (p.owner==p.caster) {
+                Cast trigger=null;
+                for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+                    Cast c=it.next();
+                    if (c.source!=p.caster || c.slot<0) continue;
+                    if ((FISSURE.equals(c.key)||ECHO.equals(c.key)) && Math.abs(c.time-now)<=80 ||
+                            TOTEM.equals(c.key) && (Math.abs(c.time-now)<=80 ||
+                            now-c.time<3000 && pendingMods.stream().anyMatch(m->m.caster==c.source &&
+                                m.ability==c.ability && m.name.equals("modifier_"+TOTEM)))) {
+                        trigger=c;break;
+                    }
+                }
+                Point point=position(entity(p.owner));
+                if (trigger==null || point==null) return;
+                int at=TOTEM.equals(trigger.key)?statusTime(packetTick,trigger.slot,trigger.slot,
+                    "modifier_"+TOTEM,true,Math.max(now,trigger.time)):trigger.time;
+                if (!Objects.equals(lastShock.put(p.owner,at),at)) {
+                    add(regions,at,at,trigger.id,p.owner,point.x,point.y,Math.round(p.rx),0,mask(entity(p.owner)),
+                        BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SECONDARY,
+                        at,List.of(),List.of(),BattleRules.RING,at,0,0,0,at,-1,p.rx,0,now,now,-1,key(SHOCK));
+                }
+            }
+        }
+        p.used=true;
+    }
+    private final Map<Integer,Integer> lastShock=new HashMap<>();
+
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (shakerModifier(m,slot(m.parent),tick)) return;
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
         if ("modifier_tombstone_hp".equals(m.name)&&deathTomb(m,tick)) return;
@@ -2671,7 +2802,7 @@ public final class BattleExport {
         Particle p=particles.get(id);
         if (p==null || p.used) return;
         p.dirty=true;
-        if (m.hasSetParticleFowProperties() && BattleRules.STAFF.equals(p.name)) {
+        if (m.hasSetParticleFowProperties() && (BattleRules.STAFF.equals(p.name)||FISSURE.equals(p.name))) {
             var f=m.getSetParticleFowProperties();
             if (f.hasFowControlPoint() && f.getFowControlPoint()==0 && f.getFowControlPoint2()==1
                     && f.getFowRadius()>0 && f.getFowRadius()<4000)
@@ -2699,6 +2830,7 @@ public final class BattleExport {
             if (i==2 && (p.name.startsWith("invoker_glacierwall") ||
                     p.name.equals("hoodwink_bushwhack_projectile") || SNAP_BLOB.equals(p.name) || SNAP_LINGER.equals(p.name))) p.speed=v.getX();
             if (i==1 && (p.end==null || !p.name.equals(CG_HOOK))) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
+            if (i==2 && FISSURE.equals(p.name)) p.speed=v.getX();
             if (i==2 && (CG_HOOK.equals(p.name)||CG_FLARE.equals(p.name))) p.speed=v.getX();
             if (i==1 && CG_LIGHT.equals(p.name)) p.rx=v.getX();
             if (CHAIN_PARTICLE.equals(p.name)) {
@@ -3508,6 +3640,7 @@ public final class BattleExport {
     }
 
     private void particleStart(int id,Particle p) throws IOException {
+        if ((FISSURE.equals(p.name)||SHOCK.equals(p.name)) && rules.enabled(p.name)) {shakerParticle(id,p);return;}
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
         if (SNAP_BLOB.equals(p.name)||SNAP_LINGER.equals(p.name)||SNAP_LAND.equals(p.name)) {
             snapParticle(id,p);return;
@@ -5811,10 +5944,12 @@ public final class BattleExport {
             napalmTimes.remove(serial);
             maledicts.remove(serial);
             Object[] link=heroEffects.remove(serial);
-            if (link!=null) link[9]=now;
+            Modifier exact=timedMods.remove(serial);
+            if (link!=null) link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         // A talent remnant can be created in the packet ending its flight.
+        shakerPacket(tick);
         finishStormPacket();
         clearStormPacket();
         updateWindTargets();
@@ -5926,6 +6061,7 @@ public final class BattleExport {
     }
     void tick(int t,int pickedUp) throws IOException {
         now=millis(game.estimatedClock);
+        packetTick=t;
         Arrays.fill(monkeyCuts,false);
         slots.clear();
         for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
@@ -6156,6 +6292,7 @@ public final class BattleExport {
             Object[] row=heroEffects.get(serial);
             if (row!=null) row[9]=now+1;
         }
+        for (Area z:ridges.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Area z:stompWarnings.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection passenger:centaurPassengers.values()) passenger.close(now+1,true);
         for (CentaurMark mark:centaurMarks.values()) mark.row[9]=now+1;

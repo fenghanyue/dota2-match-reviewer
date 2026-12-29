@@ -4,13 +4,34 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out,only]=process.argv.slice(2);
-if(!dir||!out)throw Error('Usage: node scripts/capture-battle-31.cjs <exports> <out> [shredder|storm_spirit|windrunner]');
+if(!dir||!out)throw Error('Usage: node scripts/capture-battle-31.cjs <exports> <out> [hero key]');
 const web=path.resolve(__dirname,'../web'),origin='http://localhost';
 const results=[],errors=[];
 fs.mkdirSync(out,{recursive:true});
 // The fourth field is an optional fixed camera centre or a hero to follow.
 // The fifth selects a frame for the controls. The last selects a team view.
 const matches=[
+ ['earthshaker','9165149911',[
+  [1104.060,'fissure-before',7,[9430,18030]],
+  [1104.180,'fissure-form',7,[9430,18030],'fissure'],
+  [1108.380,'fissure-shock',7,[9430,18030],'aftershock'],
+  [1111.570,'fissure-end',7,[9430,18030]],
+ ]],
+ ['earthshaker','9166522960',[
+  [1482.433,'totem-start',7,[22520,21500]],
+  [1482.970,'totem-leap',7,[22520,21500],'enchant_totem'],
+  [1483.590,'totem-land',7,[22520,21500]],
+  [1502.530,'totem-self',8],
+  [1503.170,'totem-spent',8],
+  [2193.840,'totem-interrupted',7,[14708,12147]],
+ ]],
+ ['earthshaker','9165769863',[
+  [1818.600,'echo-blink',6],
+  [1818.685,'echo-start',6],
+  [1818.850,'echo-hits',6,null,'echo_slam'],
+  [1818.940,'echo-late',6],
+  [1820.330,'echo-end',6],
+ ]],
  ['shredder','9166565166',[
   [514.70,'chakram-launch',6,[10360,19850]],
   [516,'chakram-spin',6,[10360,19850],'chakram'],
@@ -143,6 +164,8 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
   const ui={ball:count('.battleLightning'),pull:count('.mapStateDetail-storm-pull small'),immune:count('.mapStateDetail-storm-immune small'),
    focus:count('.battleFocusTarget'),run:count('.mapStateDetail-wr-run small'),
    shackle:count('.mapStateDetail-wr-shackle small'),stun:count('.mapStateDetail-wr-stun'),
+   leap:count('.battleLeap'),totem:count('.mapStateDetail-totem'),quake:count('.mapStateDetail-shaker-stun'),
+   echo:document.querySelector('.map').textContent.includes('回音击命中 4 人'),
    charge:count('.battleChannelBar [role="progressbar"]')};
   return {centre,keys,marks,ui,side};
  },{hero,t:time,z:zoom,focus,side});
@@ -163,6 +186,11 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
 // Test drawn badges as well as the indexed canvas data. Check both sides
 // of expiry and ensure all three recall commands share one physical disc.
 function verify(stem,{ui,keys}){
+ if(stem==='totem-leap'){assert.equal(ui.leap,1);assert.equal(ui.totem,0)}
+ if(stem==='totem-self'||stem==='totem-land'){assert.equal(ui.leap,0);assert.equal(ui.totem,1)}
+ if(stem==='totem-spent')assert.equal(ui.totem,0);
+ if(stem==='echo-hits'||stem==='echo-late'){assert.equal(ui.quake,1);assert.ok(ui.echo,stem)}
+ if(stem==='fissure-form')assert.equal(ui.quake,1);
  const count=(layer,key)=>keys[layer]?.filter(k=>k===key).length||0;
  const saw='shredder_chakram',chain='shredder_timber_chain',remnant='storm_spirit_static_remnant';
  const disc=count('flights',saw)+count('areas',saw);

@@ -39,6 +39,16 @@ const BattleIndex=(()=>{
  const isLapse=k=>k===lapse||k===allyLapse;
  const hiddenWeaverState=k=>k==='modifier_shukuchi_geminate_attack_mark'||k==='modifier_shukuchi_slow'||
   /^modifier_weaver_(?:threads_of_fate|geminate_attack)(?:_|$)/.test(k);
+ const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
+ const timedStates=new Map([
+  [fissure,{kind:'modifier_'+fissure+'_stun',detail:'shaker-stun',label:'眩晕',stun:true}],
+  [shock,{kind:'modifier_stunned',detail:'shaker-stun',label:'眩晕',stun:true}],
+  [totem,{kind:'modifier_'+totem,detail:'totem',label:'强化图腾',buff:true}],
+ ]);
+ function timedState(skill,kind){
+  const spec=timedStates.get(skill);
+  return spec?.kind===kind?spec:null;
+ }
  const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
  const ball='storm_spirit_ball_lightning',remnant='storm_spirit_static_remnant',
@@ -137,7 +147,7 @@ const BattleIndex=(()=>{
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
- for(const k of [timber,whirl,chakram])importantSkills.add(k);
+ for(const k of [fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
@@ -155,6 +165,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_'+roar)return 'stun';
   if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
   if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
+  if(k==='modifier_'+totem)return 'buff';
   if(k===windrunMod||k===focusMod)return 'buff';
   if(k==='modifier_'+counter)return 'buff';
   if(k===lassoState)return 'stun';
@@ -1144,6 +1155,20 @@ const BattleIndex=(()=>{
   const validRewind=(r,c,k)=>weaver(c?.[2])&&slot(r[3])&&r[0]===r[1]&&
    r[0]>=c[0]&&r[0]-c[0]<=70&&worldPoint(r.slice(4,6))&&worldPoint(r.slice(6,8))&&
    (k===lapse?r[3]===c[2]:r[3]===c[3]&&r[3]!==c[2]&&data.teams[r[3]]===data.teams[c[2]]);
+  // Attribute positive damage, including late reflections, to a single
+  // release by the same real caster. Only count targets already hit.
+  const echoHits=new Map(),slams=new Map();
+  for(const [id,c] of (b?.casts||[]).entries())if(castKey(c)===echo&&slot(c[2])){
+   if(!slams.has(c[2]))slams.set(c[2],[]);
+   slams.get(c[2]).push(id);
+  }
+  if(slams.size)for(const h of b.hits)if(cfg(h[1])===echo&&h[9]>0&&!(h[12]&(32|128))&&
+      slot(h[3])&&data.teams[h[3]]!==data.teams[h[2]]){
+   const id=slams.get(h[2])?.findLast(i=>b.casts[i][0]<=h[0]);
+   if(id==null||h[0]-b.casts[id][0]>1600)continue;
+   if(!echoHits.has(id))echoHits.set(id,[]);
+   echoHits.get(id).push(h);
+  }
   const shukuchiWindows=[];
   for(const c of b?.casts||[])if(castKey(c)===shukuchi&&weaver(c[2]))shukuchiWindows.push(c);
   shukuchiWindows.sort((a,b)=>a[0]-b[0]);
@@ -1167,6 +1192,11 @@ const BattleIndex=(()=>{
    // CP0-only region then spans the returning projectile and has no
    // thinker. Keep just the native flight for this immediate turnaround.
    if(kind==='regions'&&castKey(b.casts[r[2]])===chakram&&!r[3])continue;
+   if(kind==='regions'&&(r[9]&2048)&&(cfg(r[25])===shock||castKey(b.casts[r[2]])===echo)){
+    const key=cfg(r[25])===shock?shock:echo;
+    index.add('quake',r,r[0],r[0]+(key===echo?1600:410),key);
+    continue;
+   }
    let hold=1450;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
@@ -1178,6 +1208,7 @@ const BattleIndex=(()=>{
         !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||(key===ball)!==(r[3]===c[2]))continue;
      hold=key===ball?320:0;
     }
+    if(key===totem)hold=0;
     if(key===amBlink)hold=600;
     if(key===cookie||key===spit)hold=380;
     if(key===bearReturn)hold=760;
@@ -1271,6 +1302,17 @@ const BattleIndex=(()=>{
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='quake'){
+     const c=b.casts[r[2]],actor=c[2];
+     if(!p.layers.areas||!allowedKey(extra)||!showCast(c,side,t)||!worldPoint(r.slice(4,6))||
+        !own(actor,side)&&(!visible(r[8],side)||!known(actor,from,side)))continue;
+     const targets=new Set();
+     if(extra===echo)for(const h of echoHits.get(r[2])||[])
+      if(h[0]<=t&&visible(h[4],side)&&known(h[3],h[0],side)&&known(h[3],t,side))targets.add(h[3]);
+     out.areas.push({key:extra,actor,cast:r[2],point:r.slice(4,6),radius:r[6],from,
+      phase:(t-from)/(extra===echo?650:410),count:targets.size,impact:true});
+     continue;
+    }
     if(kind==='gobble'||kind==='snapStun'){
      const actor=r[3],key=cfg(r[8]);
      if(!p.layers.states||!own(actor,side)||!allowedKey(key)||!showCast(extra,side,t))continue;
@@ -1640,7 +1682,16 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if((r.kind===wrShackleMod||r.kind==='modifier_stunned')&&r.skill===wrShackle||
+     const timed=timedState(r.skill,r.kind);
+     if(timed){
+      if(!allowedKey(r.skill)||!reveal&&!timed.stun)continue;
+      mark.label=timed.label;mark.detail=timed.detail;
+      if(timed.detail!=='totem'&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const old=holder.findIndex(m=>m.detail===mark.detail);
+      if(old<0)holder.push(mark);
+      else if(Number(mark.remaining||0)>=Number(holder[old].remaining||0))holder[old]=mark;
+     }else if((r.kind===wrShackleMod||r.kind==='modifier_stunned')&&r.skill===wrShackle||
          r.kind===windrunMod&&r.skill===windrun||r.kind===focusMod&&r.skill===focus){
       if(!allowedKey(r.skill))continue;
       const stun=r.skill===wrShackle&&(r.kind==='modifier_stunned'||!reveal);
@@ -2053,6 +2104,14 @@ const BattleIndex=(()=>{
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
+    if(kind==='regions'&&k===fissure){
+     if(!p.layers.areas||!allowedKey(k)||!showCast(c,side,t)||r[13]!==2||!worldPoint(r.slice(16,18))||
+         !own(c[2],side))continue;
+     const wave=last(r[12],t,4);
+     out.areas.push({key:k,cast:r[2],actor:c[2],point:r.slice(4,6),axis:r.slice(16,18),from,
+      glow:wave>=0&&allowedKey(shock)&&t-r[12][wave]<380});
+     continue;
+    }
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;
     if(kind==='cast'&&storm(c?.[2])&&(k===remnant||k===ball&&ballCasts.size||k===overload&&
        (!(c[10]&4)||c[10]&(1|32|256))))continue;
@@ -2232,7 +2291,7 @@ const BattleIndex=(()=>{
     }else if(kind==='cast'){
      if(k===wrShackle&&t>=shackleImpact.get(extra))continue;
      if(k==='windrunner_tailwind'||(k===windrun||k===focus)&&b.windTargets&&Replay.key(data.heroNames[actor])==='windrunner')continue;
-     if(k===amBlink)continue;
+     if(k===amBlink||k===totem||k===shock||k===echo&&echoHits.has(extra))continue;
      if(k===counter&&actor===am){
       const info=returns.get(c);
       if(info&&t-from<430&&(p.layers.states||p.layers.flights)){
@@ -2325,6 +2384,12 @@ const BattleIndex=(()=>{
       continue;
      }
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
+     if(k===totem){
+      const dest=hero(actor,t,side);
+      if(p.layers.flights&&dest&&own(actor,side)&&r[3]===actor)
+       out.moves.push({key:k,cast:r[2],actor,origin:r.slice(4,6),dest,trail:windTrails(actor,from,t,side).at(-1)||[]});
+      continue;
+     }
      if(k===ball){
       if(!p.layers.flights||!alive(actor,t)||!own(actor,side)&&!visible(r[8],side))continue;
       const ended=t>=r[1],now=Math.min(t,r[1]),dest=ended?r.slice(6,8):hero(actor,t,side);
@@ -2440,5 +2505,5 @@ const BattleIndex=(()=>{
   }
   return {at,hero,alive,known,disguiseStart,enhanced,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
- return {create,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
+ return {create,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
 })();

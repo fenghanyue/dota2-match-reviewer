@@ -814,6 +814,29 @@ function exactDazzleStates(b,deaths){
 // Preserve exact combat-log boundaries when a packet contains both heroes.
 // Native handles distinguish the actual victims, and duration changes are
 // separate intervals so a later Windrun refresh never lengthens an earlier bar.
+// Serial-bound states replace the combat log's name-based pairs. Two
+// stuns from the same caster may be added and removed in the same packet.
+function timedHeroStates(b,deaths){
+ if(typeof BattleIndex==='undefined')return;
+ if(b?.version!==1||!b.names)return;
+ const replaced=new Set();
+ for(const [start,target,id,actor,,serial,parent,source,button,stop,duration,ability,mask] of b.links||[]){
+  const skill=b.names[button],kind=b.names[id];
+  if(!Number.isInteger(mask)||!statuses[target]||!statuses[actor]||!entityHandle(parent)||
+     !entityHandle(source)||!entityHandle(ability)||!(serial>0)||!(duration>0))continue;
+  const spec=BattleIndex.timedState(skill,kind);
+  if(!spec)continue;
+  const family=[actor,target,skill,kind].join('/');
+  if(!replaced.has(family)){
+   statuses[target]=statuses[target].filter(s=>!(s.kind===kind&&s.skill===skill&&heroIndex(s.actor)===actor));
+   replaced.add(family);
+  }
+  const from=start/1000,expectedEnd=(start+duration)/1000;
+  const end=Math.min(stop<0?expectedEnd:stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(end>from)statuses[target].push({from,end,removed:stop<0?null:end,expectedEnd,actor:data.heroNames[actor],
+   target,kind,skill,tag:spec.label,benefit:spec.buff,flags:spec.stun?1:0,stacks:[],mask,serial});
+ }
+}
 function windrunnerStatuses(b,deaths){
  const actor=heroIndex('windrunner');
  if(actor<0||b?.version!==1||!Array.isArray(b.windTargets)||!Array.isArray(b.names))return;
@@ -1170,6 +1193,7 @@ function packState(){
  exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  exactBatriderStates(data.battle,deaths);
+ timedHeroStates(data.battle,deaths);
  windrunnerStatuses(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
@@ -1593,7 +1617,8 @@ function renderMap(){
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
   const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
-  const cls='marker '+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const jumping=scene?.moves.some(m=>m.actor===p.i&&m.key==='earthshaker_enchant_totem');
+  const cls='marker '+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};

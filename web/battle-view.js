@@ -45,6 +45,7 @@ const BattleView=(()=>{
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k===allyLapse?lapse:k);
+ const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
  const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
@@ -83,13 +84,13 @@ const BattleView=(()=>{
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
-    freeze||r.detail==='wr-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
+    freeze||r.detail==='wr-stun'||r.detail==='shaker-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
+   if(pin&&(r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -766,6 +767,27 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k===fissure&&z.axis){
+     const b=px(z.axis),d=Math.hypot(b[0]-x,b[1]-y),width=clamp(unit*112,4,18);
+     ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b[1]-y,b[0]-x));
+     path([[0,0],[d,0]],z.glow?'#ffae24':'#291a16',width+3);
+     const count=Math.max(1,Math.ceil(d/width)),step=d/count;
+     for(let i=0;i<count;i++){
+      const a=i*step,h=width*(i%3===1?.38:.5);
+      path([[a,-h*.35],[a+step*.38,-h*.46],[a+step*.85,0]],z.glow?'#fff9b8':'#f3bc6a',width*.54);
+      path([[a,h*.34],[a+step*.52,h*.5],[a+step*.85,h*.2]],z.glow?'#ffcb54':'#936042',width*.44);
+     }
+     ctx.restore();continue;
+    }
+    if((k===shock||k===echo)&&z.impact){
+     const slam=k===echo;
+     if(z.phase<1){
+      circle(x,y,r,slam?'#ff812522':'#ffdf6644',slam?'#ff9856':'#ffef9e',1.8,slam?[]:[4,3]);
+      circle(x,y,r*(.15+.85*z.phase),null,slam?'#ff762d':'#fff5a3',3);
+     }
+     if(slam&&z.count)label(k,[x,y],0,-1,'','回音击命中 '+z.count+' 人','#ffc479',z.cast);
+     continue;
+    }
     if((k===cookie||k===spit||k===kisses)&&r>0){
      if(!inView([x,y],r+6))continue;
      ctx.save();
@@ -1322,6 +1344,10 @@ const BattleView=(()=>{
      if(inView(b,20))label(m.key,b,3,-1,art(m.key),zoom>=2?'回归':'',ink);
      continue;
     }
+    if(m.key===totem){
+     if(m.trail.length>1)path(m.trail.map(px),'#ffc468',2.6,[4,3]);
+     circle(...b,size*.62,null,'#ffda85',2.2,[6,3]);continue;
+    }
     if(m.key===amBlink){
      const ink='#dc9aff',cut=Math.min(size/2+8,dist*.65);
      circle(...a,4,'#bf72ff50',ink,1.5);
@@ -1645,7 +1671,7 @@ const BattleView=(()=>{
      else trails.push({key:f.key,cast:f.cast,actor:f.actor,point:b,count:1});
     }
    }
-   for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
+   for(const g of trails)if(g.key!==echo)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
     const pin=(hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);

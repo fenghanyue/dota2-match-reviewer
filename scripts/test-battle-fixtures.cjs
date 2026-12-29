@@ -718,6 +718,7 @@ require("./test-battle-undying.cjs").synthetic();
 require("./test-battle-silencer.cjs").synthetic();
 require("./test-battle-shredder.cjs").synthetic();
 require("./test-battle-storm-spirit.cjs").synthetic();
+require("./test-battle-earthshaker.cjs").synthetic();
 require("./test-battle-windrunner.cjs").synthetic();
 require("./test-battle-antimage.cjs").synthetic();
 require("./test-battle-snapfire.cjs").synthetic();
