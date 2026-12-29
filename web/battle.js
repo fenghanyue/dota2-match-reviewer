@@ -888,7 +888,17 @@ const BattleIndex=(()=>{
   // A channel hides the body even with its artwork switched off. Track
   // this separately from player vision, so a visible cast can still show
   // its ground effect. Ground targeting never identifies a host.
-  const linaEffects=new Set();
+  const linaEffects=new Set(),legacyLaguna=new Set(),legacyWaves=new Map();
+  const directLina=b?.diagnostics?.linaEvidence===1;
+  if(!directLina&&b?.names.includes(laguna))for(const e of data.events||[]){
+   if(e[2]==='modifier_remove'&&e[5]==='modifier_'+laguna&&e[9]===laguna)
+    legacyLaguna.add([millis(e[1]),Replay.key(e[3]),Replay.key(e[4])].join('/'));
+  }
+  if(!directLina&&b?.names.includes(dragon))for(const f of b.flights){
+   if(cfg(f[2])!==dragon||f[5]!==2||castKey(b.casts[f[6]])!==dragon)continue;
+   if(!legacyWaves.has(f[3]))legacyWaves.set(f[3],new Intervals());
+   legacyWaves.get(f[3]).add('wave',f,f[0],f[1]+1);
+  }
   const trickLives=new Intervals(),trickChannels=new Map(),trickZones=new Map();
   const rikiCuts=new Map(),smokeCasts=new Set();
   if(data.heroNames.includes('riki'))effects.set(rikiFade,['刀光谍影 · 隐身',cloak,true]);
@@ -2352,7 +2362,7 @@ const BattleIndex=(()=>{
     }
     if(key===laguna){
      const reflected=cfg(r[25])===counter||cfg(r[25])==='item_lotus_orb';
-     if(r[13]===3&&slot(c[2])&&r[3]>0&&r[3]===(reflected?c[5]:c[7])&&(!reflected||slot(c[3]))&&
+     if(r[13]===3&&slot(c[2])&&r[3]>0&&(reflected?r[3]===c[5]&&slot(c[3]):!c[7]||r[3]===c[7])&&
         worldPoint(r.slice(4,6))&&worldPoint(r.slice(16,18))){
       const start=Math.max(c[0],r[0]);
       index.add('laguna',r,start,r[1]>start?r[1]:start+250,reflected);
@@ -2680,8 +2690,9 @@ const BattleIndex=(()=>{
     }
     if(kind==='laguna'){
      const c=b.casts[r[2]],reflected=extra,actor=reflected?c[3]:c[2],target=reflected?c[2]:c[3];
-     if(!p.layers.flights||!allowedKey(laguna)||!showCast(c,side,t))continue;
-     if(side!=='all'&&(!slot(c[3])||!visible(r[8],side)||!known(c[3],c[0],side)||
+     if(!p.layers.flights||!allowedKey(laguna)||!showCast(c,side,t)||!hero(actor,t,side)||
+        slot(target)&&!hero(target,t,side))continue;
+     if(side!=='all'&&(!c[7]||!slot(c[3])||!visible(r[8],side)||!known(c[3],c[0],side)||
         !known(c[3],from,side)||!known(c[3],t,side)))continue;
      out.areas.push({key:laguna,actor,target,cast:r[2],owner:r[3],point:r.slice(4,6),axis:r.slice(16,18),
       radius:0,reflected,from});
@@ -3561,6 +3572,7 @@ const BattleIndex=(()=>{
       out.skillTimers.set(r.target+':'+r.kind,{key:ignis,label:'牵引',target:r.target,from,remaining:0});
      continue;
     }
+    if(kind==='state'&&(r.kind==='modifier_'+laguna||r.skill==='lina_slow_burn'||r.skill==='lina_fiery_soul'))continue;
     if(kind==='state'&&r.kind==='modifier_invisible'&&r.skill===cloak&&Replay.key(r.actor)==='riki'&&
        data.heroNames[r.target]==='riki'){
      // A sentry may grant sight long after fade. Test the present
@@ -3952,10 +3964,14 @@ const BattleIndex=(()=>{
         out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3])))continue;
      if(k===strikeArray||k===flameCloak||k==='lina_slow_burn'||k==='lina_fiery_soul')continue;
      if(k===dragon||k===laguna){
-      const direct=b?.diagnostics?.linaEvidence===1,cast=b.casts[r[13]];
+      const cast=b.casts[r[13]],target=r[3],actor=r[2];
+      // Old damage rows can include a periodic tick under the same spell
+      // name. Require a live wave or a recorded discharge in that packet.
+      if(!directLina&&(k===dragon?!legacyWaves.get(actor)?.at(from).length:
+         !legacyLaguna.has([from,data.heroNames[actor],data.heroNames[target]].join('/'))))continue;
       if(!p.layers.flights||!allowedKey(k)||!(r[9]>0)||!slot(r[2])||
-         direct&&castKey(cast)!==k||!direct&&!(r[12]&512)||
-         (k===dragon||side!=='all'||!direct)&&(!slot(r[3])||r[12]&(32|128))||
+         directLina&&castKey(cast)!==k||
+         (k===dragon||side!=='all'||!directLina)&&(!slot(r[3])||r[12]&(32|128))||
          !visible(r[4],side)||!known(r[2],from,side)||!known(r[2],t,side)||
          !known(r[3],from,side)||!known(r[3],t,side)||!worldPoint(r.slice(5,7))||
          out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from))continue;

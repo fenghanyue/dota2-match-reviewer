@@ -577,6 +577,11 @@ public final class BattleExport {
     private int radius(Cast c) {
         if (c.radius==0 || !rules.enabled(c.key)) return c.radius;
         int bonus=areaBonus(c);
+        // Dezun Bloodrite amplifies the learned radius, including Smoke's
+        // talent. Both fields must still match their measured particle CP.
+        if ((TRICKS.equals(c.key) || "riki_smoke_screen".equals(c.key)) && riki(c)
+                && "dezun_bloodrite".equals(game.entityKey(game.reference(entity(c.source),"m_hItems."+SHORT[16]),"item")))
+            return Math.round((c.radius+bonus)*1.2f);
         if (c.key.equals("lone_druid_entangle") && (c.flags&2)!=0) bonus+=100;
         if (BattleRules.ARMY.equals(c.key) && talents.getOrDefault(c.source,Set.of()).contains("special_bonus_unique_monkey_king_6"))
             return 1100+bonus;
@@ -8046,7 +8051,8 @@ public final class BattleExport {
     private int startTricks(Cast c,int normal) {
         // The cast particle can be at the clicked point while the actual
         // field is displaced by collision resolution. Match CP0 against
-        // the phased caster, and CP1 against the radius at release.
+        // the phased caster: its same-packet position can be just over
+        // four units past CP0. Still require the measured CP1 radius.
         Modifier phase=null,host=null;
         for (Modifier m:pendingMods) if (m.caster==c.source && m.ability==c.ability && !m.isAura) {
             if ("modifier_riki_tricks_of_the_trade_phase".equals(m.name) && m.parent==c.source && m.duration>0)
@@ -8062,7 +8068,7 @@ public final class BattleExport {
         int parent=follow?host.parent:c.source;
         for (Particle p:particles.values()) {
             if (p.age!=0 || p.used || !"riki_tricks".equals(p.name) || p.caster!=c.source ||
-                    p.origin==null || !p.origin.near(c.origin)) continue;
+                    p.origin==null || c.origin==null || p.origin.distance(c.origin)>5) continue;
             int size=rules.size(c.key,p.name,radius(c),p.rx,p.ry,p.rz);
             if (size<=0) continue;
             int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;

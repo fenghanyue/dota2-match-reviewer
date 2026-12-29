@@ -30,6 +30,11 @@ function synthetic(){
  assert.equal(jumps(at(5)).length,0);
  index.p.overrides['skill:'+tricks]=false;
  assert.ok(!bars(at(2)).length&&!rings(at(2)).length);
+ const death=fixture();death.battle.life[1].push(2200,0);
+ death.battle.channels[0][1]=death.battle.regions[0][1]=2200;
+ const model=load(death);
+ assert.equal(bars(model.at(2.199)).length,1);
+ assert.ok(!bars(model.at(2.2)).length&&!rings(model.at(2.2)).length&&model.index.hero(0,2200,'all'));
  const legacy=fixture();legacy.battle.regions=[];
  assert.equal(rings(load(legacy).at(2)).length,0);
 }
@@ -112,6 +117,12 @@ function audit(dir,matches){
    assert.equal(rings(at(1718.6)).length,0);
   }
   if(id==='9165424925')assert.equal(jumps(at(2487.7)).length,0);
+  if(id==='9166019027'){
+   const s=at(3442.5);
+   assert.equal(bars(s)[0].host,slot('legion_commander'));assert.equal(bars(s)[0].normal,3000);
+   assert.equal(rings(s)[0].radius,510);assert.equal(rings(at(3444.534)).length,0);
+   assert.ok(b.regions.some(z=>mine(z[2],smoke)&&z[6]===540));
+  }
   if(id==='9169097400'){
    assert.equal(bars(at(3034.2))[0].host,slot('skywrath_mage'));
    assert.equal(bars(at(3034.834)).length,0);
@@ -124,9 +135,10 @@ module.exports={synthetic,audit};
 if(require.main===module){
  synthetic();
  if(process.argv[2]){
- const t=audit(process.argv[2],ids);
- assert.deepEqual([t.casts,...t.targets,t.tricks],[722,469,37,216,603]);
- if(process.argv[3])assert.ok(audit(process.argv[3],['9169097400','9166019027']).hosts>0);
+  const t=audit(process.argv[2],ids);
+  assert.deepEqual([t.casts,...t.targets,t.moves,...t.kinds],[722,469,37,216,720,469,37,143,59,3,9]);
+  assert.deepEqual([t.tricks,t.channels,t.zones,t.smoke],[603,601,602,357]);
+  if(process.argv[3])assert.ok(audit(process.argv[3],['9169097400','9166019027']).hosts>0);
  }
  console.log('Riki OK');
 }

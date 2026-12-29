@@ -755,3 +755,6 @@ require("./test-battle-leshrac.cjs").synthetic();
 require("./test-battle-lycan.cjs").synthetic();
 require("./test-battle-largo.cjs").synthetic();
 require("./test-battle-tidehunter.cjs").synthetic();
+require("./test-battle-razor.cjs").synthetic();
+require("./test-battle-riki.cjs").synthetic();
+require("./test-battle-lina.cjs").synthetic();

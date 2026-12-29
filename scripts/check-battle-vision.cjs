@@ -755,6 +755,21 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const c of s.cards)assert.ok(c.count<=s.badges.size,d.id+' inferred group size');
    for(const z of s.areas){
+    if(z.key==='lina_laguna_blade'){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner&&r[13]===3);
+     assert.ok(row&&visible(row[8],team)&&z.target>=0&&known(z.target,z.from,team)&&known(z.target,t,team)&&
+      known(z.actor,z.from,team)&&known(z.actor,t,team),d.id+' hidden Laguna Blade endpoint');
+     assert.deepEqual(Array.from(z.axis),row.slice(16,18));
+    }
+    if(z.key==='lina_light_strike_array'&&d.teams[z.actor]!==team){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner);
+     assert.ok(row&&visible(row[8],team)&&!z.warning&&row[18]<=t&&(row[9]&1024),d.id+' private LSA warning');
+    }
+    if(z.key==='riki_tricks_of_the_trade'){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner),c=b.casts[z.cast];
+     assert.ok(row&&row[0]<=t&&t<row[1],d.id+' expired Tricks area');
+     if(row[9]&32&&c[3]>=0)assert.deepEqual(Array.from(z.point),Array.from(index.hero(c[3],t,side)));
+    }
     if(z.key==='lycan_summon_wolves'&&z.unit){
      const row=b.regions.find(r=>r[3]===z.owner&&r[0]<=t&&t<r[1]&&(r[9]&17)===17&&
       b.names[b.casts[r[2]][1]]===z.key);
