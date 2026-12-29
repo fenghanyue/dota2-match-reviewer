@@ -456,6 +456,38 @@ function exactNightStalkerStates(b,deaths){
    expectedEnd,flags:benefit?0:stun?1:4,stacks:[],nightImmunity:skill===fear&&immune[target].length?immune[target]:null});
  }
 }
+// Exact instances are separated from Work Horse's personal Stampede
+// even though the replay uses the same modifier and ability on Centaur.
+function exactCentaurStates(b,deaths){
+ if(b?.version!==1||!b.diagnostics?.centaurEvidence)return;
+ const actor=heroIndex('centaur'),stomp='centaur_hoof_stomp',stamp='centaur_stampede',
+  horse='centaur_work_horse',mount='centaur_mount',stun='modifier_stunned',ride='modifier_centaur_hitched_into_cart',rider='modifier_centaur_mounted';
+ if(actor<0)return;
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--){
+  const s=list[i];
+  if(key(s.actor)==='centaur'&&(s.kind==='modifier_'+stamp||s.kind===ride||s.kind===rider||s.kind===stun&&s.skill===stomp))
+   list.splice(i,1);
+ }
+ const seen=new Set();
+ for(const r of b.links||[]){
+  const [at,target,mod,source,,serial,parent,caster,ability,end,nominal,button,rawMask]=r;
+  const kind=b.names[mod],skill=b.names[ability];
+  if(source!==actor||!statuses[target]||!entityHandle(parent)||!entityHandle(caster)||
+     !entityHandle(button)||!Number.isInteger(serial)||serial<=0||seen.has(serial)||!(end>at))continue;
+  const control=kind===stun&&skill===stomp,teamStamp=kind==='modifier_'+stamp&&skill===stamp,
+   cart=kind===ride&&skill===horse&&target===actor&&parent===caster,
+   passenger=kind===rider&&skill===mount&&target!==actor&&parent!==caster;
+  if(!control&&!teamStamp&&!cart&&!passenger||
+     (data.teams[actor]===data.teams[target])===control)continue;
+  const from=at/1000,expectedEnd=nominal>0?(at+nominal)/1000:null;
+  const close=Math.min(data.duration+.001,end/1000,deaths[target].find(t=>t>=from)??Infinity);
+  if(close<=from)continue;
+  seen.add(serial);
+  statuses[target].push({from,end:close,removed:close,target,kind,skill,
+   actor:data.heroNames[actor],tag:control?'眩晕':teamStamp?'奔袭冲撞':cart?'马到成功':'便车',
+   benefit:!control,expectedEnd,mask:Number.isInteger(rawMask)?rawMask:0,flags:control?1:0,stacks:[]});
+ }
+}
 // These abilities apply immediately. Bind the actual modifier to a unique
 // cast in the same packet and on the same clock, never to a nearby click.
 const itemControls=new Map([
@@ -878,6 +910,7 @@ function packState(){
  graspSerialStates(data.battle);
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
+ exactCentaurStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);

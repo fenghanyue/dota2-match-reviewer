@@ -22,6 +22,13 @@ const BattleIndex=(()=>{
  const gyroMapHidden=new Set(['gyrocopter_rocket_barrage','gyrocopter_side_gunner_spawn_ability','gyrocopter_afterburner']);
  const gyroPulseOnly=new Set([flak]);
  const gyroHiddenState=k=>typeof k==='string'&&/^modifier_gyrocopter_(?:rocket_barrage|flak_cannon|call_down|side_gunner|afterburner)(?:_|$)/.test(k);
+ const centaur='centaur_',stomp=centaur+'hoof_stomp',edge=centaur+'double_edge',stampede=centaur+'stampede',
+  cart=centaur+'work_horse',mount=centaur+'mount',stampState='modifier_'+stampede,cartState='modifier_centaur_hitched_into_cart',mountState='modifier_centaur_mounted';
+ const centaurPassive=new Set([centaur+'return',centaur+'horsepower']);
+ const centaurHidden=s=>centaurPassive.has(s.skill)||s.kind==='modifier_'+stomp+'_windup'||
+  s.kind==='modifier_centaur_mount_toss'||s.kind==='modifier_'+stampede+'_slow'||s.kind.startsWith('modifier_'+edge);
+ const centaurBadge=s=>s.kind===stampState&&s.skill===stampede||s.kind===cartState&&s.skill===cart||s.kind===mountState&&s.skill===mount||
+  s.kind==='modifier_stunned'&&s.skill===stomp;
  const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
  const nightAura='modifier_'+nightFear+'_aura',nightSilence='modifier_'+nightFear,nightBuff='modifier_'+nightDark;
  const nightHunter='night_stalker_hunter_in_the_night',nightVoidSlow=k=>k==='modifier_'+nightVoid||k==='modifier_'+nightVoid+'_slow';
@@ -64,7 +71,7 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- const importantSkills=new Set(([ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([edge,cart,mount,ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -88,7 +95,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_shadow_demon_cleanse')return 'buff';
   if(k===nightAura||nightVoidSlow(k))return 'other';
   if(k===nightBuff)return 'buff';
-  if(k===ghostWalk||k===trollBuff||k===gazeSelf)return 'buff';
+  if(k===ghostWalk||k===trollBuff||k===gazeSelf||k===stampState||k===cartState||k===mountState)return 'buff';
   if(k===stone)return 'stun';
   if(Object.hasOwn(groupControl,k))return 'control';
   // Hexes also set the silence bit. The full effect is a hex.
@@ -139,7 +146,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
   return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
@@ -320,7 +327,7 @@ const BattleIndex=(()=>{
         r[4]!==-1&&!ref(r[4],raw.life)||r[5]<0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
         (k==='huskar_life_break'?r[5]<=0||r[6]!==0||!r[8]:
          k==='lion_mana_drain'||k==='pudge_meat_hook'?r[6]<=0||r[8]!==0:
-         r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'&&k!==trollTrance||k===trollTrance&&r[8]!==0))
+         r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'&&k!==trollTrance&&k!==mount||(k===trollTrance||k===mount)&&r[8]!==0||k===mount&&(r[4]<0||r[5]!==r[6])))
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
@@ -399,7 +406,7 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
@@ -439,9 +446,10 @@ const BattleIndex=(()=>{
   }
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
-   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&sk!==nightHunter)));
+   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter)));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
    if(k==='faceless_void')skills.get(i).add(reverse);
+   if(k==='centaur')skills.get(i).add(mount);
   }
   for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k))effects.set(k,v);
   for(const r of b?.links||[]){
@@ -495,7 +503,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||rmMapHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -879,7 +887,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(rmMapHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -903,13 +911,25 @@ const BattleIndex=(()=>{
      if(ended)continue;
      if(exactTroll.has(r.target+':'+r.kind)||(r.kind===gazeSelf+'_facing'||r.kind===gazeSelf+'_slow')||exactGaze&&Replay.key(r.actor)==='medusa'&&(r.kind===gazeSelf||r.kind===stone))continue;
      const pr=priority(r.kind,r.flags);
+     if(r.kind===mountState&&!own(r.target,side))continue;
      let holder=out.badges.get(r.target);
      if(!holder){holder=[];out.badges.set(r.target,holder)}
      const icon=Object.hasOwn(controlIcons,r.kind)?controlIcons[r.kind]:null;
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(ssDetailed.has(r.kind)){
+     if(centaurBadge(r)){
+      if(reveal&&!allowedKey(r.skill)||!reveal&&r.skill!==stomp)continue;
+      mark.family=r.kind;
+      if(reveal){
+       mark.detail=r.skill===stomp?'centaur-stun':r.skill===cart?'centaur-cart':r.skill===mount?'centaur-passenger':'centaur-stampede';
+       mark.label=r.skill===stomp?'马蹄践踏 · 眩晕':r.skill===cart?'马到成功':r.skill===mount?'便车':'奔袭冲撞';
+       if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      }
+      const previous=holder.findIndex(m=>m.family===r.kind);
+      if(previous<0)holder.push(mark);else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
+     }else if(ssDetailed.has(r.kind)){
       const fowl=r.kind===ssChicken||r.kind===ssChickenSpeed;
       if(fowl&&(!reveal||!own(r.target,side)))continue;
       if(reveal&&!allowedKey(r.skill))continue;
@@ -1011,6 +1031,9 @@ const BattleIndex=(()=>{
        !(r[12]&rmHit)&&k!==rmWhip&&k!==rmBox))continue;
      const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
+     if((k===stomp||k===edge||k===stampede)&&(!slot(r[2])||!slot(r[3])||
+        r[9]<=0||r[12]&32||r[12]&128||data.teams?.[r[2]]===data.teams?.[r[3]]))continue;
+     if((k===stomp||k===edge||k===stampede)&&out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]&&h.actor===r[2]))continue;
      if(k===ssShackles||((k===ssShock||k===ssUrn)&&(!slot(r[3])||!(r[9]>0)||
         r[12]&32||data.teams?.[r[2]]===data.teams?.[r[3]])))continue;
      if(k===ioSpirits||k===nightFear||k===nightFeast||k===nightDark||gyroPulseOnly.has(k)||((burst||flash||k===callDown)&&!p.layers.areas))continue;
@@ -1112,6 +1135,10 @@ const BattleIndex=(()=>{
     }else if(!allowedKey(k,c[2]))continue;
     const actor=c[2],target=c[3];
     if((gyroPulseOnly.has(k)||k===nightFeast||k===nightDark)&&kind!=='cast')continue;
+    if(kind==='regions'||kind==='impact'){
+     if(k===edge||k===stampede||k===cart||k===mount)continue;
+     if(k===stomp&&(!(r[9]&8)||!(own(actor,side)||visible(r[8],side)&&known(actor,t,side))))continue;
+    }
     if(k===relocate&&exactRelocates.has(kind==='cast'?extra:r[2]))continue;
     if((kind==='regions'||kind==='impact')&&(k===nightVoid||k===nightFear)){
      if(!(r[9]&8)||k===nightVoid&&kind!=='impact'||k===nightFear&&kind!=='regions')continue;
@@ -1120,7 +1147,8 @@ const BattleIndex=(()=>{
     if(kind==='impact'){
      if(!p.layers.areas)continue;
      if(side!=='all'&&!same(actor,side)){
-      if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
+      if(k===stomp){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
+      else if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
      }
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
      if(k===nightVoid||k===rmBox||k===rmWheel)mark.from=from;
@@ -1149,7 +1177,7 @@ const BattleIndex=(()=>{
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
      const wave=last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
-     const point=k===trollAxes||k===nightFear?hero(actor,t,side):k===rmWheel?r.slice(4,6):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
+     const point=k===trollAxes||k===nightFear||k===stomp?hero(actor,t,side):k===rmWheel?r.slice(4,6):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
      if((r[9]&1024)&&t>=r[18])continue;
      const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)&&k!=='invoker_chaos_meteor'?0:r[6];
      if(!point?.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
@@ -1161,7 +1189,7 @@ const BattleIndex=(()=>{
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
-     if(ioRadiusButtons.has(k)||k===ssFowl)continue;
+     if(ioRadiusButtons.has(k)||k===ssFowl||k===mount)continue;
      if(k===ssShock&&(c[10]&256))continue;
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
@@ -1202,6 +1230,7 @@ const BattleIndex=(()=>{
      // Unit locations are global. A hero's pursuit or tether still
      // belongs to that hero's side and requires a live, visible endpoint.
      if(side!=='all'&&!same(actor,side))continue;
+     if(k===mount&&(!p.layers.states||!allowed(p,'state',mountState)||!slot(r[4])||data.teams?.[r[4]]!==data.teams?.[actor]))continue;
      const origin=hero(actor,t,side),recipient=r[4];
      if(!origin)continue;
      let dest;

@@ -8,6 +8,7 @@ const BattleView=(()=>{
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const relocate='wisp_relocate';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
+ const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
  const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
@@ -37,7 +38,7 @@ const BattleView=(()=>{
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
-  k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k==='shadow_shaman_ether_shock'?'#ead76e':k==='shadow_shaman_urnaconda'?'#b8ef79':
   k==='shadow_demon_shadow_poison_release'||k==='shadow_demon_demonic_cleanse'?'#82fa82':
   k==='shadow_demon_demonic_purge'||k==='shadow_demon_disruption'?'#ca8bff':
@@ -514,11 +515,12 @@ const BattleView=(()=>{
      if(z.remaining>0)label(k,[x,y],4,-.85,art(k),(z.wheel?'爆炸':'聚光灯')+' · '+(z.remaining/1000).toFixed(1)+'秒',tint,z.cast);
      continue;
     }
-    if((k===nightFear||k===nightVoid)&&r>0){
+    if((k===nightFear||k===nightVoid||k===stomp)&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
      if(z.impact)ctx.globalAlpha=1-clamp(z.phase,0,1)*.90;
-     circle(x,y,r,tint+(z.impact?'32':'16'),tint,z.impact?2:1.35);
+     circle(x,y,r,tint+(z.impact?(k===stomp?'42':'32'):'16'),tint,z.impact?2:1.35,k===stomp&&!z.impact?[5,3]:undefined);
+     if(k===stomp&&z.impact)circle(x,y,r*(.55+.45*clamp(z.phase,0,1)),null,'#ffe2ad',1.2);
      ctx.restore();
      continue;
     }
@@ -747,6 +749,12 @@ const BattleView=(()=>{
     if(hookPull&&scene.flights.some(f=>f.key===hook&&f.retract&&f.cast===c.cast))continue;
     const a=px(c.origin),b=px(c.dest),rope=c.key==='wisp_tether',siphon=c.key===drain;
     if(!inView(a,12)&&!inView(b,12))continue;
+    if(c.key===cartRide){
+     // Ride endpoints are usually closer than two portraits; retain a
+     // small dashed tie without displaying another label or fake aim.
+     path([a,b],'#f3c382',2,[4,3]);guides.push({a,b,r:4});
+     continue;
+    }
     const boost=rope&&c.overcharged;
     const tint=hookPull?(c.ally?'#74ffb8':color(hook)):siphon?(c.ally?'#74ffb8':'#5cf2ff'):boost?'#e1f9ff':rope?'#71eeff':'#ffbd64';
     const r=c.target<0?clamp(unit*58,5,8):size/2+3;

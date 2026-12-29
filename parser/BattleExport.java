@@ -785,6 +785,7 @@ public final class BattleExport {
         boxes.clear();boxPops.clear();emittedBoxPops.clear();wheelDurations.clear();spotlights.clear();
         nightFearStarts.clear();nightFearAreas.clear();nightEndsOnDeath.clear();
         nightVoidHits.clear();nightVoidDone.clear();
+        centaurMarks.clear();stompWarnings.clear();centaurPassengers.clear();
         callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
         deathWardCues.clear();wardForms.clear();
         ioOvercharge.clear();
@@ -1338,6 +1339,127 @@ public final class BattleExport {
         }
     }
 
+    private static final String CENTAUR_STOMP="centaur_hoof_stomp", CENTAUR_STAMPEDE="centaur_stampede",
+        CENTAUR_HORSE="centaur_work_horse", CENTAUR_MOUNT="centaur_mount",
+        STOMP_WINDUP="modifier_"+CENTAUR_STOMP+"_windup", STOMP_IMPACT="centaur_warstomp",
+        STAMPEDE_BUFF="modifier_"+CENTAUR_STAMPEDE, HORSE_BUFF="modifier_centaur_hitched_into_cart", MOUNT_BUFF="modifier_centaur_mounted";
+
+    private record CentaurMark(Modifier mod,Object[] row) {}
+    private final Map<Integer,CentaurMark> centaurMarks=new LinkedHashMap<>();
+    private final Map<Integer,Area> stompWarnings=new LinkedHashMap<>();
+    private final Map<Integer,Connection> centaurPassengers=new LinkedHashMap<>();
+
+    private boolean centaur(int handle) {
+        int actor=slot(handle);
+        return actor>=0 && "centaur".equals(game.heroNames[actor]);
+    }
+
+    private boolean centaurModifier(Modifier m,int target,int tick) throws IOException {
+        if (m.isAura || !switch (m.name) {
+            case STOMP_WINDUP,"modifier_stunned",STAMPEDE_BUFF,HORSE_BUFF,MOUNT_BUFF -> true;
+            default -> false;
+        } || !centaur(m.caster)) return false;
+        String ability=spell(entity(m.ability));
+        if (ability==null || !rules.enabled(ability)) return false;
+        if (STOMP_WINDUP.equals(m.name) && CENTAUR_STOMP.equals(ability)) {
+            if (m.parent!=m.caster || target<0 || endedUnit(m.parent)) return true;
+            Cast cast=byAbility.get(m.ability);
+            Point origin=position(entity(m.parent));
+            if (cast==null || cast.source!=m.caster || !CENTAUR_STOMP.equals(cast.key) ||
+                    Math.abs(now-cast.time)>70 || origin==null) return true;
+            Area z=new Area(cast,m.parent,m.serial,Math.max(now,cast.time),m.duration,origin,
+                BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.WARNING);
+            z.radius=z.expected=325+areaBonus(m.caster);
+            z.activated=z.from+Math.max(0,m.duration);
+            z.firstMask=z.lastMask=mask(entity(m.parent));
+            z.lastX=origin.ix();z.lastY=origin.iy();
+            stompWarnings.put(m.serial,z);
+            note("centaurWindups");
+            return true;
+        }
+        boolean stomp=CENTAUR_STOMP.equals(ability) && "modifier_stunned".equals(m.name);
+        boolean stampede=STAMPEDE_BUFF.equals(m.name) && CENTAUR_STAMPEDE.equals(ability);
+        boolean horse=HORSE_BUFF.equals(m.name) && CENTAUR_HORSE.equals(ability) && m.parent==m.caster;
+        boolean passenger=MOUNT_BUFF.equals(m.name) && CENTAUR_MOUNT.equals(ability);
+        if (!stomp && !stampede && !horse && !passenger) return false;
+        if (target<0 || endedUnit(m.parent) || (stomp||passenger)&&m.parent==m.caster) return true;
+        Entity rider=entity(m.parent),source=entity(m.caster);
+        boolean ally=integer(n(rider,"m_iTeamNum"),0)==integer(n(source,"m_iTeamNum"),-1);
+        if (ally==stomp) return true;
+        if (stampede) {
+            Cast cast=byAbility.get(m.ability);
+            if (cast==null || cast.source!=m.caster || !CENTAUR_STAMPEDE.equals(cast.key) ||
+                    Math.abs(now-cast.time)>100) return true; // Work Horse's personal application is not a team cast.
+        }
+        if (passenger) {
+            Cast cast=byAbility.get(m.ability);
+            // A confirmed allied passenger modifier binds the full entity, a
+            // cast click or coincident motion alone can never make a ride.
+            if (cast==null || !CENTAUR_MOUNT.equals(cast.key) || cast.source!=m.caster ||
+                    Math.abs(now-cast.time)>1000 || good(cast.target)&&cast.target!=m.parent ||
+                    !activeCentaurCart(m.caster)) return true;
+            Connection link=new Connection(cast,m.serial);
+            link.attach(tick,m.parent,m.serial);
+            centaurPassengers.put(m.serial,link);
+        }
+        Object[] row=a(now,target,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+            key(ability),-1,m.duration,m.ability,mask(rider)&mask(source));
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        centaurMarks.put(m.serial,new CentaurMark(m,row));
+        return true;
+    }
+
+    private boolean activeCentaurCart(int source) {
+        for (CentaurMark mark:centaurMarks.values()) {
+            Modifier m=mark.mod;
+            if (m.parent==source && m.caster==source && HORSE_BUFF.equals(m.name) && !endedMods.contains(m.serial))
+                return true;
+        }
+        return false;
+    }
+
+    private void updateCentaur() throws IOException {
+        // A successfully finished Stomp, even a miss, has a native impact
+        // particle. An expired/interrupted windup alone proves no impact.
+        if (!stompWarnings.isEmpty()) for (Particle p:particles.values()) {
+            if (p.used || p.age>2 || !STOMP_IMPACT.equals(p.name) || !centaur(p.owner) || p.owner!=p.caster) continue;
+            for (Area z:stompWarnings.values()) {
+                if (z.parent!=p.owner || !endedMods.contains(z.serial) || p.created<z.from || now-z.from>700) continue;
+                Point at=position(entity(z.parent));
+                if (at==null) break;
+                int measured=Math.round(p.rx),radius=measured>=325&&measured<=1600&&p.rx==p.ry?measured:z.radius;
+                int evidence=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
+                add(regions,now,now,z.cast.id,z.parent,at.x,at.y,radius,0,mask(entity(z.parent)),evidence,
+                    now,List.of(),List.of(),0,now,z.serial,0,0,now,-1,measured,z.expected,now,now,-1);
+                p.used=true;
+                note("centaurStomps");
+                break;
+            }
+        }
+        for (var it=stompWarnings.values().iterator();it.hasNext();) {
+            Area z=it.next();
+            if (endedMods.contains(z.serial) || endedUnit(z.parent)) {
+                z.activated=now;
+                z.finish(now);
+                it.remove();
+            } else z.sample();
+        }
+        for (var it=centaurMarks.entrySet().iterator();it.hasNext();) {
+            var e=it.next();
+            Modifier m=e.getValue().mod;
+            Connection link=centaurPassengers.get(m.serial);
+            if (!endedMods.contains(m.serial) && !endedUnit(m.parent) && (link==null||!endedUnit(m.caster)&&activeCentaurCart(m.caster))) continue;
+            Object[] row=heroEffects.remove(m.serial);
+            if (row!=null) row[9]=now;
+            if (link!=null) {
+                link.close(now,false);
+                centaurPassengers.remove(m.serial);
+            }
+            it.remove();
+        }
+    }
+
     private static final String MALEDICT_MOD="modifier_maledict";
     private static final int MALEDICT_BURST_SOUND=322147376, MALEDICT_BURST_HIT=2048;
     private static final String SD_DISRUPTION="shadow_demon_disruption",
@@ -1489,7 +1611,7 @@ public final class BattleExport {
         }
         int j=slot(m.parent);
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
-        if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || exactMaledict(m,j)) return;
+        if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
@@ -4199,6 +4321,7 @@ public final class BattleExport {
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         updateNightModifiers();
+        updateCentaur();
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
@@ -4499,6 +4622,9 @@ public final class BattleExport {
             Object[] row=heroEffects.get(serial);
             if (row!=null) row[9]=now+1;
         }
+        for (Area z:stompWarnings.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+        for (Connection passenger:centaurPassengers.values()) passenger.close(now+1,true);
+        for (CentaurMark mark:centaurMarks.values()) mark.row[9]=now+1;
         for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection s:trollTrances.values()) s.close(now+1,true);
         for (Connection s:connecting.values()) s.close(now+1,true);
@@ -4517,6 +4643,9 @@ public final class BattleExport {
         if (rules.enabled(NIGHT_VOID) && rules.enabled(NIGHT_FEAR) && rules.enabled(NIGHT_DARKNESS) &&
                 Arrays.asList(game.heroNames).contains("night_stalker")) audit.put("nightStalkerEvidence",1);
         audit.put("unassigned",new ArrayList<>(unknown.values()));
+        if (Arrays.asList(game.heroNames).contains("centaur") &&
+                (rules.enabled(CENTAUR_STOMP)||rules.enabled(CENTAUR_STAMPEDE)||rules.enabled(CENTAUR_HORSE)))
+            audit.put("centaurEvidence",1);
         out.put("paths",tracks);out.put("shields",shields);out.put("diagnostics",audit);
         return out;
     }

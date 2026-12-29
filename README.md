@@ -4,6 +4,8 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**v0.7.10 半人马战行者回放**　马蹄践踏的预警圈随蓄力移动，眩晕和奔袭冲撞逐人计时；马车与真实乘客独立显示。[实录与复测](docs/battle/full-map/centaur.md)
+
 **v0.7.9 百戏大王回放**　地图分开显示开箱飞刀与手动飞刀；奇观轮从实际魅惑开始计时，聚光灯显示整体覆盖边界。小歪的枷锁在持续引导时只保留一条连线。[实录与复测](docs/battle/full-map/ringmaster.md)
 
 **v0.7.8 暗影萨满回放**　枷锁显示真实连线和引导进度，友军不再误判为受控；普通蛇棒与魔晶巨蛇分别跟踪，保留变鸡、破坏及实录命中。[实录与复测](docs/battle/full-map/shadow-shaman.md)
