@@ -2220,7 +2220,8 @@ public final class BattleExport {
             if (creator!=null ? !creator.equals(c.key) : !BattleRules.mapObject(c.key,unit,m.name)) return;
             if (handle(game.reference(parent,"m_hOwnerEntity"))!=m.caster) return;
         }
-        int start=Math.abs(c.time-now)<=70?c.time:now;
+        // The last few units of a short throw are still in flight.
+        int start=CHAKRAM.equals(c.key)&&rules.enabled(CHAKRAM)?now:Math.abs(c.time-now)<=70?c.time:now;
         Area old=active.get(m.parent);
         if (old!=null) {
             if (old.cast==c && m.name.equals("modifier_kill") && m.duration>0) old.normal=m.duration;
@@ -2424,7 +2425,7 @@ public final class BattleExport {
                 if (i==1 && p.axis==null) p.axis=p.end;
                 if (i==2) p.speed=v.getX();
             }
-            if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
+            else if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
             if (i==5 && FLAMEBREAK.equals(p.name)) {
                 p.axis=world(v.getX(),v.getY());
                 flameStarts.add(p); // point-blank shots can be destroyed in this packet
@@ -3049,7 +3050,7 @@ public final class BattleExport {
         if (!missed) {
             for (Modifier m:pendingMods) if (m.parent==c.source && m.caster==c.source && m.ability==c.ability &&
                     ("modifier_"+TIMBER).equals(m.name)) pull=m;
-            if (pull==null) return;
+            if (pull==null && !endedParticles.contains(id)) return;
         }
         float distance=p.axis.distance(p.origin);
         if (!(distance>0 && distance<8000)) return;
@@ -3058,7 +3059,7 @@ public final class BattleExport {
         add(flights,c.time,turn,key(TIMBER),c.slot,-1,2,c.id,c.source,0,id,p.origin.x,p.origin.y,
             (p.axis.x-p.origin.x)*scale,(p.axis.y-p.origin.y)*scale,0,0,distance,0,0,0,BattleRules.PARTICLE,missed?1:0);
         flashes.add(c.id);p.used=true;
-        if (missed || previous[c.slot]==null || p.end==null) return;
+        if (pull==null || previous[c.slot]==null || p.end==null) return;
         for (Particle tree:particles.values()) if (tree.age==0 && (TIMBER+"_tree").equals(tree.name) &&
                 tree.caster==c.source && p.end.near(tree.origin)) {
             paths[c.slot].timberSpeed=p.speed;
@@ -3395,11 +3396,11 @@ public final class BattleExport {
         at=Math.max(at,c.time);
         chakramTurns.put(c.id,at);
         movementMarkers.add(shot);
-        if (endedParticles.contains(id)) return;
         Launch bound=new Launch(shot.id,c.source,shot.target,c.ability,shot.speed,CHAKRAM_RETURN,shot.origin,false,false);
         Tracking track=new Tracking(bound,shot.origin,c.slot,c.slot,c.id,key(CHAKRAM),0,at);
         track.saw=new ChakramReturn(id,Math.round(p.rx));
-        tracking.put(shot.id,track);
+        if (endedParticles.contains(id)) track.finish(at,1);
+        else tracking.put(shot.id,track);
     }
     private final class Tracking {
         final Launch launch;
