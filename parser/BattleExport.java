@@ -392,6 +392,14 @@ public final class BattleExport {
         // game start. Hold one packet, then classify on the real horn.
         boolean closing=!game.active && closingLog(t,game.endTick,e.getTimestamp(),game.endTime);
         if (!game.active && !closing && (game.startTick>=0 || !cast || !realActor)) return;
+        if (game.active && realActor && "storm_spirit".equals(actor)) {
+            if (type.equals("damage") && REMNANT.equals(k) && e.getValue()>0)
+                remnantDamageTime=logTime(e); // includes creeps and neutrals
+            if (realTarget && (BALL_MOD.equals(k) || VORTEX_PULL.equals(k))) {
+                if (type.equals("modifier_add")) stormStarts.put(target,logTime(e));
+                if (type.equals("modifier_remove")) stormEnds.put(target,logTime(e));
+            }
+        }
         if (game.active && e.hasValue()) {
             if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 &&
                     transfers.size()<128 && rules.enabled(BattleRules.JINADA))
@@ -629,6 +637,14 @@ public final class BattleExport {
         int normal=BattleCatalog.radius(l.name,l.level);
         if (normal>0 && rules.enabled(l.name)) normal+=BattleCatalog.radiusBonus(l.name,talents.get(source));
         Point start=position(unit);
+        if (actor>=0 && "storm_spirit".equals(l.actor) && rules.enabled(l.name)) {
+            // The launch particle precedes movement. The Vortex sound
+            // records the caster at release, even inside Ball Lightning.
+            if (BALL.equals(l.name)) for (Particle p:particles.values())
+                if (p.age==0 && p.owner==source && p.binding==source && p.origin!=null &&
+                        "stormspirit_ball_lightning".equals(p.name)) {start=p.origin;break;}
+            if (VORTEX.equals(l.name) && vortexSounds.containsKey(source)) start=vortexSounds.get(source);
+        }
         Cast c=new Cast(casts.size(),time,l.tick,l.name,actor,source,ability,targetHandle,
             l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null,l.target);
         recent.addLast(c);
@@ -674,6 +690,14 @@ public final class BattleExport {
             }
         }
         if (WEAVER_LAPSE.equals(c.key)||WEAVER_ALLY.equals(c.key)) weaverRewind(c,l,target);
+        if (VORTEX.equals(c.key) && c.slot>=0 && "storm_spirit".equals(l.actor) &&
+                (flags&2)!=0 && (flags&(1|32|256))==0 && start!=null && rules.enabled(VORTEX)) {
+            int size=475+areaBonus(c);
+            add(regions,time,time,c.id,source,start.x,start.y,size,0,c.mask&mask(unit),
+                BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT,time,
+                List.of(),List.of(),0,time,0);
+            paths[c.slot].at(time,start,mask(unit),false);
+        }
         if (actor>=0 && l.name.equals("lone_druid_spirit_bear") && rules.enabled(l.name)) {
             Entity bear=bear(actor);
             if (bear!=null) {
@@ -890,6 +914,8 @@ public final class BattleExport {
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        stormMoves.clear();
+        clearStormPacket();
         innates.reset();
         Arrays.fill(pendingAim,null);
         Arrays.fill(previousHeroHandle,0);
@@ -1623,6 +1649,9 @@ public final class BattleExport {
             return;
         }
         if (m.getSoundeventHash()==CALL_DOWN_IMPACT_SOUND) {callDownSound(ctx,m);return;}
+        if (m.getSoundeventHash()==REMNANT_SOUND || m.getSoundeventHash()==VORTEX_SOUND) {
+            stormSound(m);return;
+        }
         if (m.getSoundeventHash()!=MALEDICT_BURST_SOUND || !rules.enabled(BattleRules.MALEDICT)) return;
         int target=handle(index(m.getSourceEntityIndex()));
         if (slot(target)>=0) maledictSounds.put(target,ctx.getTick());
@@ -1825,6 +1854,8 @@ public final class BattleExport {
         return false;
     }
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
+                && stormModifier(m,tick)) return;
         if ("modifier_tombstone_hp".equals(m.name)&&deathTomb(m,tick)) return;
         boolean graspRoot=false;
         if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
@@ -2647,14 +2678,17 @@ public final class BattleExport {
     private void callDownSound(Context ctx,
             skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent m) {
         if (!rules.enabled(CALL_DOWN) || !m.hasSourceEntityIndex()) return;
+        Point center=soundPoint(m);
+        if (center!=null) callDownSounds.add(new CallDownSound(ctx.getTick(),m.getSourceEntityIndex(),center));
+    }
+    private static Point soundPoint(skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent m) {
         // SOS packed parameter vector: tag 0x5a7cce4d, vector type 10,
         // uint16 little-endian payload size 12, then three float32 coordinates.
-        // Only decode this exact shape for the observed missile impact sound.
+        // Only decode this exact shape for recognised sound events.
         var params=m.getPackedParams().asReadOnlyByteBuffer().order(ByteOrder.LITTLE_ENDIAN);
         if (params.remaining()!=19 || params.getInt()!=0x5a7cce4d ||
-                params.get()!=10 || params.getShort()!=12) return;
-        Point center=world(params.getFloat(),params.getFloat());
-        if (center!=null) callDownSounds.add(new CallDownSound(ctx.getTick(),m.getSourceEntityIndex(),center));
+                params.get()!=10 || params.getShort()!=12) return null;
+        return world(params.getFloat(),params.getFloat());
     }
     private void callDownMarker(Particle p) {
         if (!rules.enabled(CALL_DOWN) || !good(p.caster) || p.origin==null ||
@@ -4549,6 +4583,109 @@ public final class BattleExport {
         add(moves,at,at,c.id,j,x(from),y(from),x(to),y(to),previousHeroMask[j]&mask(unit));
         if (from.distance(to)>=48) weaverCuts.add(j);
     }
+    private static final String BALL="storm_spirit_ball_lightning", BALL_MOD="modifier_"+BALL,
+        VORTEX="storm_spirit_electric_vortex", VORTEX_PULL="modifier_"+VORTEX+"_pull",
+        REMNANT="storm_spirit_static_remnant", REMNANT_THINKER="modifier_"+REMNANT+"_thinker",
+        REMNANT_UNIT="npc_dota_stormspirit_remnant";
+    private static final int REMNANT_SOUND=1514823966, VORTEX_SOUND=2069496485;
+    private record StormMove(Modifier mod,Motion move,Object[] link) {}
+    private final Map<Integer,StormMove> stormMoves=new LinkedHashMap<>();
+    private final Map<String,Integer> stormStarts=new HashMap<>(),stormEnds=new HashMap<>();
+    private final Map<Integer,Point> vortexSounds=new HashMap<>(),remnantSounds=new HashMap<>();
+    private final Set<Integer> remnantBursts=new HashSet<>();
+    private int remnantDamageTime=-1;
+
+    private void clearStormPacket() {
+        stormStarts.clear();stormEnds.clear();vortexSounds.clear();
+        remnantSounds.clear();remnantBursts.clear();remnantDamageTime=-1;
+    }
+    private void stormSound(skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent m) {
+        if (!m.hasSourceEntityIndex()) return;
+        Point p=soundPoint(m);
+        if (p==null) return;
+        int i=m.getSourceEntityIndex();
+        if (m.getSoundeventHash()==VORTEX_SOUND) {
+            int h=handle(index(i));
+            if (slot(h)>=0) vortexSounds.put(h,p);
+        } else if (p.near(remnantSounds.put(i,p))) {
+            // 7.42 sends one sound on expiry, two at the same point on
+            // detonation. The sound index still needs a live full handle.
+            remnantBursts.add(i);
+        }
+    }
+    private boolean stormModifier(Modifier m,int tick) throws IOException {
+        int actor=slot(m.caster),victim=slot(m.parent);
+        if (actor<0 || !"storm_spirit".equals(game.heroNames[actor]) || m.isAura) return false;
+        Cast c=byAbility.get(m.ability);
+        if (REMNANT_THINKER.equals(m.name)) {
+            Entity e=entity(m.parent);
+            if (!rules.enabled(REMNANT) || !REMNANT_UNIT.equals(definition(e)) ||
+                    handle(game.reference(e,"m_hOwnerEntity"))!=m.caster ||
+                    !REMNANT.equals(spell(entity(m.ability)))) return false;
+            // Auto remnants have no cast log. Associate them only with a
+            // live native flight and the actual talent, never a previous Q.
+            boolean manual=c!=null && c.tick==tick && c.source==m.caster && REMNANT.equals(c.key);
+            if (!manual) {
+                if (!talents.getOrDefault(m.caster,Set.of()).contains("special_bonus_unique_storm_spirit_4")) return false;
+                c=null;
+                for (StormMove move:stormMoves.values())
+                    if (move.mod.parent==m.caster && BALL_MOD.equals(move.mod.name)) c=move.move.cast;
+                if (c==null) return false;
+            }
+            Area z=new Area(c,m.parent,m.serial,manual?c.time:now,m.duration,position(e),
+                BattleRules.ENTITY|BattleRules.SUMMON|(manual?0:BattleRules.SECONDARY));
+            z.bindingName=key(REMNANT_UNIT);
+            active.put(m.parent,z);
+            return true;
+        }
+        boolean flight=BALL_MOD.equals(m.name);
+        if (victim<0 || flight!=(m.caster==m.parent) || c==null || c.source!=m.caster ||
+                c.tick!=tick || !(flight?BALL:VORTEX).equals(c.key) || !rules.enabled(c.key)) return false;
+        int from=Math.max(c.time,stormStarts.getOrDefault(game.heroNames[victim],c.time));
+        int vis=mask(entity(m.parent));
+        Point origin=flight?c.origin:previous[victim];
+        Object[] link=a(from,victim,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+            key(c.key),-1,m.duration,m.ability,vis,c.id);
+        add(links,link);
+        if (flight && origin!=null) paths[victim].at(from,origin,vis,false);
+        stormMoves.put(m.serial,new StormMove(m,new Motion(c,victim,from,origin,vis,null),link));
+        return true;
+    }
+    private void finishStormPacket() throws IOException {
+        for (var it=stormMoves.values().iterator();it.hasNext();) {
+            StormMove s=it.next();
+            Modifier mod=s.mod;
+            if (!endedMods.contains(mod.serial) && !deleted.contains(mod.parent) && game.active) continue;
+            it.remove();
+            Motion m=s.move;
+            int end=stormEnds.getOrDefault(game.heroNames[m.target],game.active?now:now+1);
+            s.link[9]=end;
+            Entity unit=entity(mod.parent);
+            Point to=position(unit);
+            if (m.from==null || to==null || end<=m.start || slot(mod.parent)!=m.target) continue;
+            if (BALL.equals(m.cast.key) && end<=now) paths[m.target].at(end,to,mask(unit),false);
+            add(moves,m.start,end,m.cast.id,m.target,x(m.from),y(m.from),x(to),y(to),m.visibility);
+        }
+        if (!remnantSounds.isEmpty()) for (int h:deleted) {
+            Area z=active.get(h);
+            if (z==null || z.serial<=0 || !endedMods.contains(z.serial) ||
+                    !Objects.equals(names.get(REMNANT_UNIT),z.bindingName)) continue;
+            int i=h&0x3fff;
+            Point point=remnantSounds.get(i);
+            // A moving remnant can travel one more sample before deletion.
+            // Use the final sound position, not the last sampled location.
+            if (point==null || z.lastMask<0 || point.distance(new Point(z.lastX,z.lastY))>45) continue;
+            int at=remnantDamageTime>=0?remnantDamageTime:now;
+            if (!remnantBursts.contains(i) && !(remnantDamageTime>=0 && remnantSounds.size()==1)) {
+                note("stormRemnantNoBurst");continue;
+            }
+            int size=300+areaBonus(z.cast);
+            add(regions,at,at,z.cast.id,h,point.x,point.y,size,0,z.lastMask,
+                BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT|
+                (z.evidence&BattleRules.SECONDARY),at,List.of(),List.of(),0,at,z.serial,
+                0,0,at,-1,0,size,now,now,-1,z.bindingName);
+        }
+    }
     private record Motion(Cast cast,int target,int start,Point from,int visibility,Point requested) {}
     private final Map<Integer,Point> reverseEnds=new HashMap<>();
     private final Map<Integer,Motion> forced=new LinkedHashMap<>();
@@ -5049,6 +5186,7 @@ public final class BattleExport {
         }
     }
     private void updateObjects(int tick) throws IOException {
+        finishStormPacket();
         updateConnections(tick);
         updateIoTethers();
         updateRelocates(tick);
@@ -5060,6 +5198,7 @@ public final class BattleExport {
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        clearStormPacket();
         updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
