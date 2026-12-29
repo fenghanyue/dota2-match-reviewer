@@ -946,6 +946,16 @@ public final class BattleExport {
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
         Modifier old=modifiers.get(id);
+        // A new victim extends the existing aura in place. Preserve the
+        // packet that advertised the new total, including non-hero joins.
+        if (entry!=null && FROZEN.equals(k) && old!=null && old.serial==entry.getSerialNum() &&
+                old.parent==entry.getParent() && entry.hasDuration() && old.duration!=millis(entry.getDuration())) {
+            Modifier next=new Modifier(old.serial,old.parent,old.caster,old.ability,old.aura,
+                old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
+            modifiers.put(id,next);
+            pendingMods.add(next);
+            return;
+        }
         if (entry!=null && WR_CONTROL.equals(k) && entry.hasCreationTime())
             windTimes.put(entry.getSerialNum(),entry.getCreationTime());
         if (entry!=null && (("modifier_"+WR_RUN).equals(k)||("modifier_"+WR_FOCUS).equals(k)) &&
@@ -1206,6 +1216,7 @@ public final class BattleExport {
         Point center;
         final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
         final List<Integer> health;
+        int glowParticle=-1;
         int lastMask=-1,lastX,lastY,tombHealth=-1;
         Area(Cast cast,int parent,int serial,int start,int duration,Point center,int flags) {
             this.cast=cast;this.parent=parent;this.serial=serial;this.from=start;this.packetStart=now;
@@ -1238,6 +1249,25 @@ public final class BattleExport {
                 BattleRules.ARMY.equals(cast.key) && isMonkey(cast.slot);
             Entity parentEntity=entity(parent);
             if (parentEntity==null) return;
+            if (WISP.equals(cast.key) && (evidence&BattleRules.SUMMON)!=0 && rules.enabled(WISP)) {
+                if (endedParticles.contains(glowParticle)) glowParticle=-1;
+                for (var entry:particles.entrySet()) {
+                    Particle effect=entry.getValue();
+                    if (effect.age!=0 || effect.owner!=parent) continue;
+                    if ("keeper_dazzling_on".equals(effect.name) && !endedParticles.contains(entry.getKey()))
+                        glowParticle=entry.getKey();
+                    if ("keeper_dazzling".equals(effect.name) && effect.rx>=500 && effect.rx<2000)
+                        radius=Math.round(effect.rx);
+                }
+                if (radius==0) radius=radius(cast);
+                int hp=integer(n(parentEntity,"m_iHealth"),0),max=integer(n(parentEntity,"m_iMaxHealth"),0);
+                int on=glowParticle>=0?1:0, i=waves.size();
+                if (hp>0 && max>=hp && max<=32768 && (i==0 || waves.get(i-3)!=hp ||
+                        waves.get(i-2)!=max || waves.get(i-1)!=on)) {
+                    if (++points>1900000) throw new SizeLimit();
+                    waves.add(Math.max(from,now));waves.add(hp);waves.add(max);waves.add(on);
+                }
+            }
             if (UD_TOMB.equals(cast.key)) tombHealth=integer(n(parentEntity,"m_iHealth"),-1);
             // For Wukong keep the ring's measured centre stationary;
             // only the thinker's observed team mask can change.
@@ -2104,9 +2134,126 @@ public final class BattleExport {
             return;
         }
     }
+
+    private static final String SPLINTER="winter_wyvern_splinter_blast", CURSE="winter_wyvern_winters_curse",
+        CONTROLLED="modifier_"+CURSE, FROZEN=CONTROLLED+"_aura";
+    private static final String LIGHT="keeper_of_the_light_", ILLUMINATE=LIGHT+"illuminate",
+        INNER="huskar_inner_fire", BLIND=LIGHT+"blinding_light", FORM=LIGHT+"spirit_form", WISP=LIGHT+"will_o_wisp";
+    private record Charge(Cast cast,Modifier mod,Point origin,Point aim,int from) {}
+    private final Map<Integer,Charge> charges=new LinkedHashMap<>();
+    private final Map<Integer,Object[]> lightWaves=new LinkedHashMap<>();
+
+    private void startCharge(Modifier m,int tick) {
+        Cast c=byAbility.get(m.ability);
+        Point origin=position(entity(m.parent));
+        if (origin==null || c==null || c.tick!=tick || !ILLUMINATE.equals(c.key) ||
+                c.slot<0 || c.source!=m.caster || m.duration<=0) return;
+        Point aim=c.click;
+        if (m.parent!=c.source) {
+            // The independent charge has its own ground anchor and forward vector.
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source &&
+                    (ILLUMINATE+"_charge_spirit_form").equals(p.name) && origin.near(p.end) &&
+                    Math.abs(Math.hypot(p.ux,p.uy)-1)<.01)
+                aim=position(origin.x+p.ux*1000,origin.y+p.uy*1000);
+        }
+        charges.put(m.serial,new Charge(c,m,origin,aim,Math.max(c.time,now)));
+    }
+
+    private boolean waveOf(Particle p,Cast c,Point origin) {
+        double speed=Math.hypot(p.ux,p.uy);
+        return p.age==0 && !p.used && ILLUMINATE.equals(p.name) && p.caster==c.source &&
+            origin!=null && origin.near(p.origin) && p.width>0 && p.width<=2000 &&
+            p.waveDuration>0 && p.waveDuration<=8 && speed>0 && speed<5000;
+    }
+    private void emitWave(Cast c,int id,Particle p,int start) throws IOException {
+        p.used=true;
+        Object[] row=a(start,start+millis(p.waveDuration),key(ILLUMINATE),c.slot,-1,2,c.id,c.source,0,id,
+            p.origin.x,p.origin.y,p.ux,p.uy,0,0,Math.round(Math.hypot(p.ux,p.uy)*p.waveDuration),0,p.width,p.width);
+        add(flights,row);
+        lightWaves.put(id,row);
+    }
+
+    // A stop order does not create a projectile. Only accept the wave emitted
+    // by this caster at this charge's anchor, even when the channel was cut.
+    private void updateLight(int tick) throws IOException {
+        for (var it=charges.values().iterator();it.hasNext();) {
+            Charge q=it.next();
+            Cast c=q.cast;
+            boolean ended=endedMods.contains(q.mod.serial)||deleted.contains(q.mod.parent);
+            int release=0,close=now;
+            for (var pair:particles.entrySet()) {
+                Particle p=pair.getValue();
+                if (!waveOf(p,c,q.origin)) continue;
+                boolean manual=orders.stream().anyMatch(o->o.source==c.source && o.tick>=tick-1 &&
+                    o.tick>=c.tick && (ILLUMINATE+"_end").equals(o.key));
+                release=now-q.from>=q.mod.duration-35?1:manual?2:3;
+                Cast stop=manual?closest(ILLUMINATE+"_end",c.source,0,70):null;
+                int start=stop!=null && stop.tick==tick?Math.max(now,stop.time):now;
+                emitWave(c,pair.getKey(),p,start);
+                close=start;
+                break;
+            }
+            if (!ended && release==0 && now-q.from<=q.mod.duration+100) continue;
+            it.remove();
+            if (close>q.from) add(channels,q.from,close,c.id,q.mod.duration,c.ability,x(q.origin),y(q.origin),
+                -4,q.mod.parent,x(q.aim),y(q.aim),release);
+        }
+        // Spirit Form can expire in the cast packet. Match both anchors
+        // before the particle loop advances the age of either particle.
+        for (var pair:particles.entrySet()) {
+            Particle p=pair.getValue();
+            if (p.age!=0 || p.used || !ILLUMINATE.equals(p.name) || !good(p.caster)) continue;
+            Cast c=closest(ILLUMINATE,p.caster,0,70);
+            if (c==null || c.slot<0 || c.tick!=tick || !waveOf(p,c,c.origin)) continue;
+            for (Particle q:particles.values()) if (q.age==0 && q.caster==c.source &&
+                    (ILLUMINATE+"_charge_spirit_form").equals(q.name) && p.origin.near(q.end)) {
+                emitWave(c,pair.getKey(),p,Math.max(now,c.time));
+                break;
+            }
+        }
+        for (var it=lightWaves.entrySet().iterator();it.hasNext();) {
+            var pair=it.next();
+            Object[] wave=pair.getValue();
+            if (endedParticles.contains(pair.getKey())) wave[1]=now;
+            if ((int)wave[1]<=now) it.remove();
+        }
+    }
+
+    private void heroLink(Modifier m,int target,String ability) throws IOException {
+        Object[] row=a(now,target,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+            key(ability),-1,m.duration,m.ability,mask(entity(m.parent)));
+        if (FROZEN.equals(m.name)) {
+            row=java.util.Arrays.copyOf(row,14);
+            row[13]=525+areaBonus(m.caster);
+        }
+        add(links,row);
+        heroEffects.put(m.serial,row);
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
+        if ((FROZEN.equals(m.name)||CONTROLLED.equals(m.name)) && slot(m.parent)>=0 && slot(m.caster)>=0 &&
+                rules.enabled(CURSE) && CURSE.equals(spell(entity(m.ability)))) {
+            if (FROZEN.equals(m.name)) {
+                Cast cast=byAbility.get(m.ability);
+                if (cast==null || !CURSE.equals(cast.key) || cast.source!=m.caster || cast.target!=m.parent ||
+                        Math.abs(cast.time-now)>6500) return;
+            } else if (!m.isAura || !good(m.aura) || m.aura==m.parent) return;
+            Object[] prior=heroEffects.get(m.serial);
+            if (prior!=null) prior[9]=now;
+            heroLink(m,slot(m.parent),CURSE);
+            return;
+        }
+        if (("modifier_"+ILLUMINATE).equals(m.name) && rules.enabled(ILLUMINATE)) {
+            startCharge(m,tick);
+            return;
+        }
+        if (("modifier_"+FORM).equals(m.name) && m.parent==m.caster && slot(m.parent)>=0 &&
+                FORM.equals(spell(entity(m.ability))) && rules.enabled(FORM)) {
+            heroLink(m,slot(m.parent),FORM);
+            return;
+        }
         if ("modifier_tombstone_hp".equals(m.name)&&deathTomb(m,tick)) return;
         boolean graspRoot=false;
         if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
@@ -2170,8 +2317,12 @@ public final class BattleExport {
                     now>=c.time && now-c.time<=1500;
                 boolean pull=BattleRules.pullMotion(c.key,m.name) && c.target==m.parent
                     && Math.abs(now-c.time)<300;
-                if ((hop||push||reverse||blast||flame||pull||cushion) && previous[j]!=null) {
-                    Point origin=previous[j], requested=null;
+                boolean knock=(BLIND.equals(c.key) && "modifier_blinding_light_knockback".equals(m.name)
+                    || INNER.equals(c.key) && "modifier_huskar_inner_fire_knockback".equals(m.name) && c.ability==m.ability)
+                    && c.source!=m.parent && c.tick==tick;
+                if ((hop||push||reverse||blast||flame||pull||cushion||knock) && previous[j]!=null) {
+                    Point origin=knock?position(game.heroes[j]):previous[j], requested=null;
+                    if (origin==null) return;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
                         // this return; CP1 is a goal, never an observed end.
@@ -2406,7 +2557,7 @@ public final class BattleExport {
         final String name;
         final int caster,owner;
         Point origin,end,axis;
-        float rx,ry,rz,width,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
+        float rx,ry,rz,width,waveDuration,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
         int binding,victim,chain,age,created;
         float graspDelay,graspRadius;
         boolean dirty=true,used;
@@ -2686,6 +2837,13 @@ public final class BattleExport {
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
             int i=cp.getControlPoint();
+            if (ILLUMINATE.equals(p.name)) {
+                if (i==1) {p.ux=v.getX();p.uy=v.getY();}
+                if (i==2) p.width=v.getX();
+                if (i==10) p.waveDuration=v.getX();
+            } else if (i==2 && (ILLUMINATE+"_charge_spirit_form").equals(p.name)) {
+                p.ux=v.getX();p.uy=v.getY();
+            }
             // The afterimage requires CP4 and CP7. CP0 must neither
             // supply a missing value nor overwrite either one.
             if (i==0 && !BattleRules.AFTERIMAGE.equals(p.name)) {
@@ -2700,7 +2858,7 @@ public final class BattleExport {
                     p.name.equals("hoodwink_bushwhack_projectile") || SNAP_BLOB.equals(p.name) || SNAP_LINGER.equals(p.name))) p.speed=v.getX();
             if (i==1 && (p.end==null || !p.name.equals(CG_HOOK))) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
             if (i==2 && (CG_HOOK.equals(p.name)||CG_FLARE.equals(p.name))) p.speed=v.getX();
-            if (i==1 && CG_LIGHT.equals(p.name)) p.rx=v.getX();
+            if (i==1 && (CG_LIGHT.equals(p.name)||"keeper_dazzling".equals(p.name))) p.rx=v.getX();
             if (CHAIN_PARTICLE.equals(p.name)) {
                 if (i==1 && p.axis==null) p.axis=p.end;
                 if (i==2) p.speed=v.getX();
@@ -2717,6 +2875,7 @@ public final class BattleExport {
                 wheelDurations.put(p.owner,millis(v.getY()));
             if (i==1 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")
                     || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
+            if (i==1 && INNER.equals(p.name)) p.width=v.getX();
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
                 p.graspDelay=v.getX();
@@ -3509,6 +3668,20 @@ public final class BattleExport {
 
     private void particleStart(int id,Particle p) throws IOException {
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
+        if (((BLIND+"_aoe").equals(p.name) || INNER.equals(p.name)) && good(p.caster)) {
+            boolean inner=INNER.equals(p.name);
+            String skill=inner?INNER:BLIND;
+            if (!rules.enabled(skill)) return;
+            Point center=inner?p.origin:p.end;
+            Cast c=closest(skill,p.caster,0,100);
+            if (c!=null && c.slot>=0 && center!=null && p.width>=425 && p.width<=1500) {
+                int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE;
+                add(regions,c.time,c.time,c.id,0,center.x,center.y,Math.round(p.width),0,c.mask,proof,
+                    c.time,List.of(),List.of(),0,c.time,id,0,0,c.time,-1,p.width,radius(c),now,now,c.clickError(center));
+                p.used=true;
+            }
+            return;
+        }
         if (SNAP_BLOB.equals(p.name)||SNAP_LINGER.equals(p.name)||SNAP_LAND.equals(p.name)) {
             snapParticle(id,p);return;
         }
@@ -3838,6 +4011,7 @@ public final class BattleExport {
         final int from, actor, target, castId, visibility;
         int name;
         WardFlight ward;
+        int splitRadius;
         ChakramReturn saw;
         Object[] emitted;
         final Path path=new Path();
@@ -3881,6 +4055,8 @@ public final class BattleExport {
         void finish(int end,int reason) throws IOException {
             if (saw!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,saw.particle,saw.radius);
+            else if (splitRadius>0) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
+                launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,splitRadius);
             else if (ward!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,
                 ward.ward,ward.prior);
@@ -4986,7 +5162,14 @@ public final class BattleExport {
                 row[3]=-1;row[7]=0;row[16]=-1;row[17]=0;row[18]=0;
             }
         }
+        // Secondary shards have a native launch location but no source
+        // entity. Check vision at both the actual pivot and destination.
+        boolean split=c!=null && SPLINTER.equals(k) && !l.attack && c.slot==actor;
+        if (split && l.source==0 && l.origin!=null && good(c.target))
+            vis=mask(entity(c.target))&mask(dest);
         Tracking track=new Tracking(l,p,actor,target,c==null?-1:c.id,key(k),vis);
+        if (split) track.splitRadius=500+areaBonus(c)+(talents.getOrDefault(c.source,Set.of())
+            .contains("special_bonus_unique_winter_wyvern_2")?175:0);
         track.ward=ward;
         tracking.put(l.id,track);
         if (previousWard!=null) {
@@ -5327,6 +5510,8 @@ public final class BattleExport {
                 else if (terminal!=null && (p==null || !p.near(m.requested))) p=terminal;
             }
             if (p==null || m.from.distance(p)<1 || !endedMods.contains(entry.getKey())) continue;
+            if ((BLIND.equals(m.cast.key)||INNER.equals(m.cast.key)) && (now<=m.start || m.from.distance(p)>650 ||
+                    slot(handle(hero))!=m.target)) continue;
             if (BattleRules.COOKIE.equals(m.cast.key) && now<=m.start) continue;
             add(moves,m.start,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
                 m.visibility & mask(hero));
@@ -5532,7 +5717,7 @@ public final class BattleExport {
             float value=real(n(button,"m_flChannelStartTime"),0);
             if (!(value>0)) {channelEnd(id);continue;}
             String k=spell(button);
-            if (k==null) continue;
+            if (k==null || ILLUMINATE.equals(k) && rules.enabled(k)) continue;
             Cast c=byAbility.get(id);
             if (c==null || !c.key.equals(k) || now-c.time>200)
                 c=closest(k,handle(game.reference(button,"m_hCaster")),id,200);
@@ -5818,6 +6003,8 @@ public final class BattleExport {
         finishStormPacket();
         clearStormPacket();
         updateWindTargets();
+        if (!charges.isEmpty() || !lightWaves.isEmpty() || rules.enabled(ILLUMINATE) &&
+                !recent.isEmpty() && recent.peekLast().tick==tick) updateLight(tick);
         updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
