@@ -24,6 +24,16 @@
 .mapState.state4{background:#18755e}
 .mapState.state5{background:#3b5366}
 .mapState.mapStateDetail{right:auto;left:-6px;border-radius:4px;border-color:#b6eeff;background:#293f52}
+.mapState.mapStateDetail-wr-shackle{border-color:#ffd772;background:#593718}
+.mapState.mapStateDetail-wr-stun{border-radius:50%;background:#af4232;color:#fff4cf}
+.mapState.mapStateDetail-wr-run{top:13px;border-color:#9df587;background:#1a541e}
+.mapStateDetail-wr-run small{color:#b5ffa4}
+.mapState.mapStateDetail-wr-focus{border-color:#ff7160;background:#7e2118}
+.mapStateDetail-wr-focus small{color:#ffd8c8}
+.mapState[class*="mapStateDetail-wr-"] small{right:13px;font-weight:bold}
+.mapState.mapStateDetail.wrRight{left:auto;right:-6px}
+.mapState.mapStateDetail.wrRight small{left:13px;right:auto}
+.battleFocusTarget svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1px #000)}
 .mapState.mapStateDetail-maledict{top:13px;border-color:#d996ff;background:#492564}
 .mapState.mapStateDetail-ghost-walk{top:10px;border-color:#dccaff;background:#473762}
 .mapState.mapStateFreezeShift{top:10px}
@@ -131,6 +141,19 @@
 .mapStateDetail-morph-base:after{content:"本";position:absolute;color:#fff;text-shadow:0 1px 2px #001}
 .mapState.mapStateDetail-morph-stun{border-color:#a4dcff;background:#224b67;top:-6px}
 .mapStateDetail-morph-stun small{right:14px}
+
+.mapState.mapStateDetail-storm-pull{border-color:#bdabff;background:#403c90;z-index:1}
+.mapStateDetail-storm-pull small{right:13px;background:#201947;color:#eee6ff;font-weight:bold}
+.mapState.mapStateDetail-storm-immune{border-color:#d1d5df;background:#303744;z-index:1}
+.mapStateDetail-storm-immune .replay-art{filter:grayscale(1);opacity:.45}
+.mapStateDetail-storm-immune:after{content:"免";position:absolute;color:white;text-shadow:0 1px 2px #001}
+.mapStateDetail-storm-immune small{right:13px;background:#293440;color:#e9eff9}
+.marker:has(>.mapStateDetail-storm-pull,>.mapStateDetail-storm-immune){z-index:3}
+.mapState.mapStateDetail.stormLower{top:13px}
+.mapState.mapStateDetail.stormAbove,.mapState.mapStateDetail.stormBelow{left:calc(50% - 16px);top:-20px}
+.mapState.mapStateDetail.stormBelow{top:calc(100% + 8px)}
+.mapState.mapStateDetail:is(.stormAbove,.stormBelow) small{right:auto;left:13px}
+.marker.battleLightning>.mapPortrait{box-shadow:0 0 8px 4px #30adff;filter:brightness(1.3) saturate(1.2)}
 
 /* A gold clock means pending; a violet crossed corner means actually silent. */
 .battleLabel.battleSpellAlert{font-size:13px;background:#2c152bef;border:1px solid #ff9fc7;box-shadow:0 2px 9px #1b071acc}

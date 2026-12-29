@@ -714,6 +714,31 @@ function exactSilencerStates(b,deaths){
    expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
  }
 }
+// The victim's own modifier determines effective Vortex control. Keep
+// nominal duration separate from observed removal or death.
+function exactStormPulls(b,deaths){
+ const actor=heroIndex('storm_spirit'),skill='storm_spirit_electric_vortex',kind='modifier_'+skill+'_pull';
+ if(actor<0||b?.version!==1||!Array.isArray(b.names)||!b.names.includes(kind)||
+    !Array.isArray(b.links)||!Array.isArray(b.casts))return;
+ const immune=recordedDebuffImmunity(b);
+ for(const row of b.links){
+  const [at,target,id,source,,serial,parent,caster,button,stop,duration,ability,mask,ref]=row;
+  const c=b.casts[ref];
+  if(source!==actor||b.names[id]!==kind||b.names[button]!==skill||!statuses[target]||
+     data.teams[target]===data.teams[source]||!entityHandle(parent)||!entityHandle(ability)||
+     !entityHandle(caster)||!Number.isInteger(serial)||c?.[2]!==source||c[5]!==caster||
+     c[6]!==ability||c[1]!==button||at<c[0]||!(stop>at))continue;
+  const list=statuses[target],from=at/1000;
+  const end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  for(let i=list.length-1;i>=0;i--){
+   const s=list[i];
+   if(s.kind===kind&&!s.stolen&&key(s.actor)==='storm_spirit'&&Math.abs(s.from-from)<.1)list.splice(i,1);
+  }
+  if(end>from)list.push({from,end,removed:end,target,kind,skill,tag:'电子涡流 · 牵引',
+   actor:data.heroNames[source],benefit:false,mask,flags:16,stacks:[],stormImmunity:immune[target],
+   expectedEnd:duration>0?(at+duration)/1000:null});
+ }
+}
 // Native spell intervals distinguish an attached beetle from its damage
 // ticks, and the invisible part of Shukuchi from its earlier fade.
 function exactWeaverStates(b,deaths){
@@ -784,6 +809,41 @@ function exactDazzleStates(b,deaths){
   seen.add(id);
   statuses[target].push({from,end,target,kind,skill,actor:'dazzle',tag:skill===grave?'薄葬':'剧毒之触 · 妖术',
    benefit:skill===grave,expectedEnd:nominal,mask,flags:skill===touch?4:0,stacks:[]});
+ }
+}
+// Preserve exact combat-log boundaries when a packet contains both heroes.
+// Native handles distinguish the actual victims, and duration changes are
+// separate intervals so a later Windrun refresh never lengthens an earlier bar.
+function windrunnerStatuses(b,deaths){
+ const actor=heroIndex('windrunner');
+ if(actor<0||b?.version!==1||!Array.isArray(b.windTargets)||!Array.isArray(b.names))return;
+ const specs={
+  modifier_windrunner_shackle_shot:['windrunner_shackleshot','束缚',false],
+  modifier_stunned:['windrunner_shackleshot','眩晕',false],
+  modifier_windrunner_windrun:['windrunner_windrun','风行',true],
+  modifier_windrunner_focusfire:['windrunner_focusfire','集中火力',true]
+ };
+ for(const l of b.links||[]){
+  const [start,target,id,source,,serial,parent,caster,ability,stop,duration,button,mask]=l;
+  const kind=b.names[id],skill=b.names[ability],spec=specs[kind];
+  if(!spec||spec[0]!==skill||source!==actor||!statuses[target]||!entityHandle(parent)||!entityHandle(caster)||
+     !entityHandle(button)||!Number.isInteger(serial)||serial<=0||!(duration>0)||stop===start||
+     (spec[2]?target!==actor||parent!==caster:target===actor||parent===caster))continue;
+  const candidates=statuses[target].filter(s=>s.kind===kind&&s.skill===skill&&key(s.actor)==='windrunner'&&
+   !s.windSerial&&Math.abs(Math.round(s.from*1000)-start)<=70);
+  let s=candidates.length===1?candidates[0]:null;
+  const from=s?.from??start/1000;
+  const expectedEnd=from+duration/1000;
+  const removed=stop>start?stop/1000:expectedEnd;
+  const end=Math.min(valid(s?.removed)&&Math.abs(s.removed-removed)<=.071?s.removed:removed,
+   deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(!(end>from))continue;
+  if(!s){
+   s={from,target,kind,skill,actor:'windrunner',tag:spec[1],benefit:spec[2],flags:spec[2]?0:1,stacks:[]};
+   statuses[target].push(s);
+  }
+  Object.assign(s,{end,removed:end,expectedEnd,windSerial:serial,windCaster:caster,windButton:button,handle:parent,
+   mask:Number.isInteger(mask)&&mask>=0&&mask<=15?mask&(s.mask??15):0});
  }
 }
 function packMorphling(b,deaths){
@@ -1107,8 +1167,10 @@ function packState(){
  exactCentaurStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);
  exactDazzleStates(data.battle,deaths);
+ exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  exactBatriderStates(data.battle,deaths);
+ windrunnerStatuses(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
@@ -1527,10 +1589,11 @@ function renderMap(){
  const pins=points.map(p=>{
   const r=rows[p.i],marks=p.ward?null:scene?.badges.get(p.i);
   const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
-  const mark=marks?.length?BattleView.badge(marks):'';
+  const mark=marks?.length?BattleView.badge(marks,scene,p,points,size,w,h):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
-  const cls='marker '+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
+  const cls='marker '+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};
