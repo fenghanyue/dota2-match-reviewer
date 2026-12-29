@@ -95,8 +95,16 @@ function audit(file,legacy=false){
   const m=scene.brewStates.get(handle);
   assert.equal(m?.burning,phase===1);
   assert.equal(m.remaining,normal);
-  // A death packet can precede the modifier removal by one server tick.
-  assert.equal(at((end-1)/1000).brewStates.has(handle),!!r[10]||index.alive(r[3],end-1));
+  // Death can precede removal by one tick. A Phantasm dispel instead
+  // hides the body for half a second and purges the brew on reappearance.
+  const vanish=b.phases?.find(q=>q[4]===handle&&q[2]===r[3]&&b.names[q[3]]==='chaos_knight_phantasm'&&
+     q[0]>start&&q[0]<end&&q[1]===end);
+  if(vanish){
+   assert.ok(at((vanish[0]-1)/1000).brewStates.has(handle));
+   for(const side of ['all','rad','dire'])assert.ok(!at(vanish[0]/1000,side).brewStates.has(handle));
+   assert.ok(index.alive(r[3],end-1));
+  }
+  assert.equal(at((end-1)/1000).brewStates.has(handle),!vanish&&(!!r[10]||index.alive(r[3],end-1)));
   assert.notEqual(at(end/1000).brewStates.get(handle)?.from,start);
  }
  for(const e of d.events.filter(e=>e[2]==='modifier_remove'&&e[5]===wet&&(e[12]&1))){
