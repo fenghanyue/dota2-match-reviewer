@@ -38,11 +38,12 @@ const BattleView=(()=>{
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k===allyLapse?lapse:k);
+ const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
-  k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
+  k===counter||k===manaVoid?'#dc9cff':k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
@@ -363,6 +364,14 @@ const BattleView=(()=>{
     place('battleLabel battleSpellAlert',x,y,art(notice.key)+'<b>'+esc(title(notice.key))+'</b>',
      'width:'+bw+'px;height:'+bh+'px;--accent:'+color(notice.key));
     reserve(x,y,bw,bh);
+   }
+   for(const [actor,m] of scene.shields??[]){
+    const pin=points.find(q=>q.i===actor);
+    if(!pin)continue;
+    const ink='#cf92ff',clock=(Math.max(m.remaining,100)/1000).toFixed(1);
+    circle(pin.u,pin.v,size/2+4,'#bf71ff30',ink,2.3);
+    const mark='<span aria-label="法术反制 '+clock+' 秒">'+art(counter)+'<b>'+clock+'</b></span>';
+    pinAnnotation(pin,42,18,'battleHeroMark battleStatusTimer counterTimer',mark,'--mark-color:'+ink+';',true,true);
    }
    for(const m of scene.dazzleStates?.values()??[]){
     const pin=points.find(q=>q.i===m.target);
@@ -787,7 +796,7 @@ const BattleView=(()=>{
       path([[x-4,y],[x+4,y]],tint,2);path([[x,y-4],[x,y+4]],tint,2);
      }
      ctx.restore();
-     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),title(k),tint,z.cast);
+     if(zoom>=2.1&&k!==manaVoid)label(k,[x,y],5,-.6,art(k),title(k),tint,z.cast);
      continue;
     }
     if(z.replica){
@@ -1019,6 +1028,18 @@ const BattleView=(()=>{
      circle(...b,3.2,tint+'44',tint);
      continue;
     }
+    if(m.key===amBlink){
+     const ink='#dc9aff',cut=Math.min(size/2+8,dist*.65);
+     circle(...a,4,'#bf72ff50',ink,1.5);
+     if(dist>1){
+      const tip=b.map((v,i)=>v+(a[i]-v)*cut/dist);
+      path([a,tip],'#271331',3.5);
+      arrow(a,tip,ink,2,true);
+     }
+     ctx.save();ctx.globalAlpha=1-m.phase;
+     circle(...b,size/2+3+m.phase*10,'#b756ff42','#efcaff',2.3);ctx.restore();
+     continue;
+    }
     const retreat=m.key===reverse, stroke=retreat?'#dfbdfb':m.key===blast?color(blast):'#ffda8a';
     circle(...a,4,null,stroke,1.2);
     if(retreat){
@@ -1080,6 +1101,30 @@ const BattleView=(()=>{
     const tight=w<260&&scene.itemControls.length>1;
     const timer=m.remaining>0?(tight?'':' ')+Math.max(.1,m.remaining/1000).toFixed(1)+'秒':'';
     label(m.key,a,2,targeted?1.15:-1.4,tight&&hex?'':art(m.key),(m.role==='reverse'?'反弹':'')+effect+timer,tint);
+   }
+   for(const m of scene.reflections??[]){
+    const pin=points.find(q=>q.i===m.actor),phase=(time-m.at)/430;
+    if(pin&&m.flash){
+     ctx.save();ctx.globalAlpha=1-phase;
+     circle(pin.u,pin.v,size/2+5+phase*18,'#e6baff50','#fff0ff',2.6);ctx.restore();
+    }
+    if(!m.aim)continue;
+    const a=px(m.origin),b=px(m.aim),d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(d>1){
+     // A brief direction cue can bend around a third hero. This
+     // never changes a projectile path or follows a subsequent blink.
+     const dx=(b[0]-a[0])/d,dy=(b[1]-a[1])/d;
+     const room=q=>Math.min(...points.map(p=>Math.hypot(p.u-q[0],p.v-q[1])));
+     const mid=offset=>[(a[0]+b[0])/2-dy*offset,(a[1]+b[1])/2+dx*offset];
+     const via=[0,size,-size,1.55*size,-1.55*size].map(mid).find(q=>room(q)>size*.6)??mid(0);
+     const length=Math.hypot(via[0]-b[0],via[1]-b[1]);
+     const tip=b.map((v,i)=>v+(via[i]-v)*Math.min(.7,(size/2+4)/length));
+     path([a,via,tip],'#3c1c57',4.5);
+     path([a,via],'#f2beff',2.3);
+     arrow(via,tip,'#f2beff',2.3);
+    }
+    const hit=scene.hits.find(h=>h.countered&&h.target===m.target&&h.key===m.spell&&h.at===m.at);
+    label(m.spell,b,1,-.85,art(m.spell),hit?'反弹 −'+hit.amount:'反弹','#f2beff');
    }
    for(const c of scene.casts){
     if(c.superseded)continue;
@@ -1145,6 +1190,11 @@ const BattleView=(()=>{
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.reflected){
+     arrow(a,b,'#f2beff',2.4);circle(...b,4,'#f2beff','#844bd1');
+     label(f.key,b,1,-.85,art(f.key),'反弹','#f2beff');
+     continue;
+    }
     if(f.key===flame){
      path([a,b],'#ff653fa6',3);
      circle(...b,4.5,'#ffe273',tint,2);
@@ -1262,7 +1312,10 @@ const BattleView=(()=>{
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.dazzle&&hit.heal){
+    if(hit.amount>0&&(hit.key===manaVoid||hit.countered)){
+     circle(x,y,size/2+4+hit.phase*13,'#d072ff28','#ffbcfb',2.2);
+     if(zoom>=2&&!scene.reflections?.some(m=>m.aim&&m.target===hit.target&&m.spell===hit.key&&m.at===hit.at))label(hit.key,[x,y],2,1.4,'','−'+hit.amount,'#ffbacb');
+    }else if(hit.dazzle&&hit.heal){
      const ink='#72efa1',r=Math.max(size/2,9)+hit.phase*12;
      circle(x,y,r,ink+'24',ink,2.1);
      path([[x-3,y],[x+3,y]],ink,1.5);path([[x,y-3],[x,y+3]],ink,1.5);

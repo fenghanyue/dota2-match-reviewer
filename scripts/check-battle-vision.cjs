@@ -163,14 +163,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
    for(const f of s.flights){
-    if(f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'){
+    if(f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[5]===1&&r[3]===f.actor&&r[4]===f.target&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(row&&d.teams[f.actor]===team&&f.target>=0&&!f.targetHandle&&visible(row[14],team),
-      d.id+' hidden Dazzle flight source');
-     assert.ok(known(f.target,row[0],team)&&known(f.target,t,team),d.id+' hidden Dazzle projectile destination');
+      d.id+' hidden tracking projectile source');
+     assert.ok(known(f.target,row[0],team)&&known(f.target,t,team),d.id+' hidden tracking projectile destination');
      for(let i=frameIndex(d.frames,row[0]/1000);i<=frameIndex(d.frames,t/1000);i++)
       assert.ok(d.teams[f.target]===team||visible(d.frames[i][2]?.[f.target]?.[7],team),
-       d.id+' Dazzle flight through an unseen target at '+t);
+       d.id+' tracking flight through an unseen target at '+t);
      continue;
     }
     if(['ringmaster_impalement','ringmaster_wheel','ringmaster_strongman_tonic'].includes(f.key)){
@@ -330,6 +330,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.ok(z.phase===0&&!z.start&&visible(row[7][k+6],team),d.id+' hidden Dazzle spirit or transit');
      if(z.body)assert.ok(visible(row[7][k+3],team)&&known(z.actor,t,team),d.id+' hidden Dazzle body');
     }
+   }
+   for(const [j,m] of s.shields||[]){
+    assert.ok(known(j,t,team)&&index.alive(j,t)&&all.shields.has(j)&&m.since<=t,d.id+' hidden Counterspell');
+   }
+   for(const m of s.reflections||[]){
+    const c=b.casts[m.cast];
+    assert.ok(b.names[c[1]]==='antimage_counterspell'&&c[10]&256&&known(m.actor,t,team)&&known(m.actor,c[0],team));
+    if(m.aim||m.spell)assert.ok(visible(c[4],team)&&known(c[3],t,team)&&known(c[3],c[0],team),d.id+' hidden reflected spell');
    }
    for(const m of s.dazzleStates?.values()??[]){
     const rows=records[m.target].get(m.mode==='grave'?'modifier_dazzle_shallow_grave':'modifier_hexxed')||[];

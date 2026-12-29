@@ -43,10 +43,11 @@ public final class BattleExport {
     private final Point[] previous = new Point[10];
     private final int[] previousHeroHandle=new int[10], previousHeroMask=new int[10];
     private final boolean[] previousHeroAlive=new boolean[10];
+    private static final String AM_BLINK="antimage_blink", MANA_VOID="antimage_mana_void";
     private static final String WEAVER_LAPSE="weaver_time_lapse", WEAVER_ALLY="weaver_time_lapse_ally",
         WEAVER_SHUKUCHI="weaver_shukuchi", WEAVER_SWARM="weaver_the_swarm",
         WEAVER_SHUKUCHI_MOD="modifier_weaver_shukuchi", WEAVER_SWARM_MOD="modifier_weaver_swarm_debuff";
-    private final Set<Integer> weaverCuts=new HashSet<>();
+    private final Set<Integer> instantCuts=new HashSet<>();
     // Native SHUKUCHI begins with a fade: the modifier exists before the
     // server sets the invisible unit-state bit. True sight is separate.
     private static final long UNIT_INVISIBLE=1L<<7;
@@ -682,23 +683,47 @@ public final class BattleExport {
                 active.put(h,new Area(c,h,0,Math.max(time,now),0,position(bear),BattleRules.ENTITY|BattleRules.SUMMON));
             }
         }
-        if (rules.enabled(l.name) && BattleRules.BLINK.contains(l.name)) {
+        if (MANA_VOID.equals(c.key) && rules.enabled(c.key)) manaVoid(c);
+        boolean blink=AM_BLINK.equals(c.key) && actor>=0 && (c.flags&(32|256))==0;
+        if (rules.enabled(l.name) && (blink || BattleRules.BLINK.contains(l.name))) {
             // A clone has no row in the ten selected hero paths. Its own
             // launch particle supplies CP0; the destination remains the
             // observed position of exactly that handle after this packet.
-            Point before=actor<0?null:previous[actor];
+            Point before=actor<0 || blink && previousHeroHandle[actor]!=source?null:previous[actor];
             int evidence=before==null?0:1;
             for (Particle p:particles.values()) {
                 if (p.age!=0 || p.caster!=source || p.used || p.origin==null ||
-                        !p.name.equals("blink_dagger_start")) continue;
+                        !p.name.equals(blink?"antimage_blink_start":"blink_dagger_start")) continue;
+                if (blink && !p.origin.near(before)) {before=p.origin;evidence=0;}
                 if (before==null) before=p.origin;
                 if (before.near(p.origin)) evidence|=2;
                 p.used=true;
                 break;
             }
-            if (before!=null && start!=null && before.distance(start)>1)
+            if (before!=null && start!=null && before.distance(start)>1) {
+                if (blink) instantCuts.add(actor);
                 add(moves,time,now,c.id,actor,x(before),y(before),x(start),y(start),mask(unit),c.clickError(start),evidence);
-            else note("blinkNoMotion");
+            } else note("blinkNoMotion");
+        }
+    }
+
+    // The impact effect belongs to the primary victim, even if it dies.
+    // CP0 is its position and CP1 supplies the actual radius. A blocked
+    // cast has no such particle. Reflections swap both entity handles.
+    private void manaVoid(Cast c) throws IOException {
+        if (!good(c.source) || !good(c.target) || (c.flags&(32|128))!=0) return;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !"antimage_manavoid".equals(p.name) || p.origin==null ||
+                    p.binding!=p.owner || !(p.caster==c.source && p.owner==c.target ||
+                    p.caster==c.target && p.owner==c.source)) continue;
+            int base=350+50*Math.max(1,Math.min(3,c.level));
+            int size=p.end==null?0:p.end.ix()-16384;
+            if (size<400 || size>1200) size=base+areaBonus(p.caster);
+            int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.INSTANT;
+            int vis=mask(entity(p.owner))&mask(entity(p.caster));
+            add(regions,c.time,c.time,c.id,p.owner,p.origin.x,p.origin.y,size,base,vis,proof,
+                c.time,List.of(),List.of(),0,c.time,0,0,0,c.time,-1,0,size,c.time,c.time,-1);
+            p.used=true;
         }
     }
 
@@ -894,7 +919,7 @@ public final class BattleExport {
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
-        weaverCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        instantCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
@@ -4422,7 +4447,7 @@ public final class BattleExport {
         // Even a stationary use can restore vitals. Preserve the witnessed
         // landing but leave the decision to omit a tiny arrow to the viewer.
         add(moves,at,at,c.id,j,x(from),y(from),x(to),y(to),previousHeroMask[j]&mask(unit));
-        if (from.distance(to)>=48) weaverCuts.add(j);
+        if (from.distance(to)>=48) instantCuts.add(j);
     }
     private record Motion(Cast cast,int target,int start,Point from,int visibility,Point requested) {}
     private final Map<Integer,Point> reverseEnds=new HashMap<>();
@@ -5053,8 +5078,8 @@ public final class BattleExport {
             int alive=integer(n(e,"m_iHealth"),0)>0?1:0;
             boolean change=log.isEmpty()||log.get(log.size()-1)!=alive;
             if (change) {log.add(now);log.add(alive);}
-            if ((alive==1 && ((t&1)==0 || monkeyCuts[j] || weaverCuts.contains(j) || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
-                paths[j].at(now,p,game.previousMask[j],change || monkeyCuts[j] || weaverCuts.contains(j) || alive==0);
+            if ((alive==1 && ((t&1)==0 || monkeyCuts[j] || instantCuts.contains(j) || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
+                paths[j].at(now,p,game.previousMask[j],change || monkeyCuts[j] || instantCuts.contains(j) || alive==0);
             previous[j]=p;
             previousHeroHandle[j]=handle(e);
             previousHeroAlive[j]=alive==1;
@@ -5073,7 +5098,7 @@ public final class BattleExport {
             }
         }
         triggered.clear();
-        weaverCuts.clear();
+        instantCuts.clear();
         for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);wardFlightOrigins.remove(h);}
         for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
         deleted.clear();
