@@ -252,6 +252,8 @@ const Replay=(()=>{
    ['bex_shriek','bex_shriek'],
    ['bex_cosmic_horrors_rooted','bex_cosmic_horrors','寰宇魔物缠绕'],
    ['bex_eldritch_grasp','bex_eldritch_grasp'],
+   ['brewmaster_cinder_brew','brewmaster_cinder_brew','浸酒'],
+   ['brewmaster_thunder_clap','brewmaster_thunder_clap','雷霆一击减速'],
    ['silencer_global_silence','silencer_global_silence'],
    ['silencer_curse_of_the_silent','silencer_curse_of_the_silent'],
    ['silencer_last_word','silencer_last_word'],

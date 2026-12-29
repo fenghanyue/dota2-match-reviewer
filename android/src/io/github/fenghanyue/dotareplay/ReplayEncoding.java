@@ -15,7 +15,7 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -35,6 +35,7 @@ final class ReplayEncoding {
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
+        if(latestBrewEnd>Math.round(duration*1000)+1)throw invalid("brewStates duration");
         if(latestSilencerEnd>Math.round(duration*1000)+1)throw invalid("silencerStates duration");
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
         if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
@@ -433,8 +434,7 @@ final class ReplayEncoding {
         j.endArray();
     }
 
-    private void silencerStates(JsonReader j)throws IOException {
-        final String field="silencerStates";
+    private void trackedDebuffs(JsonReader j,String field,int maxKind)throws IOException {
         j.beginArray();
         while(j.hasNext()){
             if(++facts>350000)throw invalid(field);
@@ -442,12 +442,13 @@ final class ReplayEncoding {
             int from=number(j,field),end=number(j,field),kind=number(j,field);
             int target=number(j,field),actor=number(j,field),parent=number(j,field),serial=number(j,field);
             int duration=number(j,field),mask=number(j,field),sourceMask=number(j,field),copy=number(j,field);
-            if(from<0||end<=from||end>86500000||kind<0||kind>3||target<0||target>=32
+            if(from<0||end<=from||end>86500000||kind<0||kind>maxKind||target<0||target>=32
                 ||actor<0||actor>=32||actor==target||parent<=0||parent>=16777215||serial<0
                 ||duration< -1||duration>86500000||mask<0||mask>15||sourceMask<0||sourceMask>15
                 ||copy<0||copy>1)throw invalid(field);
             maxPlayer=Math.max(maxPlayer,Math.max(target,actor));
-            latestSilencerEnd=Math.max(latestSilencerEnd,end);
+            if(field.equals("brewStates"))latestBrewEnd=Math.max(latestBrewEnd,end);
+            else latestSilencerEnd=Math.max(latestSilencerEnd,end);
             j.beginArray();
             int previous=from,observations=0;
             while(j.hasNext()){
@@ -602,7 +603,8 @@ final class ReplayEncoding {
                 case "heroMarks": rows(j,field,4,4);break;
                 case "relocates": relocates(j);break;
                 case "swaps": rows(j,field,8,8);break;
-                case "silencerStates": silencerStates(j);break;
+                case "silencerStates": trackedDebuffs(j,field,3);break;
+                case "brewStates": trackedDebuffs(j,field,2);break;
                 case "windTargets": windTargets(j);break;
                 case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;

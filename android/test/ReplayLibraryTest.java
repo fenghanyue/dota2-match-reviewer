@@ -344,6 +344,12 @@ public final class ReplayLibraryTest {
             String silencerBattle=",\"battle\":{\"version\":1,\"names\":[],\"casts\":[],\"regions\":[],\"flights\":[],"+
                 "\"channels\":[],\"moves\":[],\"links\":[],\"hits\":[],\"globals\":[],\"life\":[[0,1],[0,1]],"+
                 "\"paths\":[[],[]],\"silencerStates\":["+silencerState+"]}";
+            String brewBattle=silencerBattle.replace("silencerStates","brewStates");
+            playerFixture(file,brewBattle);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("brewStates:1"),"record Cinder Brew intervals");
+            playerFixture(file,brewBattle.replace("500,1,1","500,3,1"));
+            try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid brew phase");}
+            catch(IOException expected){}
             playerFixture(file,silencerBattle);
             ReplayLibrary.validate(file);
             check(ReplayLibrary.prepare(file,false).capabilities.contains("silencer:1"),"record native Silencer intervals");

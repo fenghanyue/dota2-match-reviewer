@@ -104,6 +104,7 @@ const BattleIndex=(()=>{
   dzSpirit='dazzle_nothl_projection',dzEnd=dzSpirit+'_end',dzRealm='dazzle_through_the_realm',
   dzPoisonMod='modifier_'+dzPoison,dzGraveMod='modifier_'+dzGrave,dzHex='modifier_hexxed',
   dzHeal=1<<20,dzTouch=1<<21;
+ const cinder='brewmaster_cinder_brew',clap='brewmaster_thunder_clap',wet='modifier_'+cinder;
  const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent',
   silGlaives='silencer_glaives_of_wisdom';
  const silKinds=['modifier_'+silLast,'modifier_'+silLast+'_disarm','modifier_'+silGlobal,'modifier_'+silCurse];
@@ -136,6 +137,7 @@ const BattleIndex=(()=>{
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
+ for(const k of [clap,cinder])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  for(const k of [timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
@@ -220,7 +222,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return k===wet||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(k===silGlaives||k==='silencer_brain_drain')return false;
   return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
@@ -500,13 +502,14 @@ const BattleIndex=(()=>{
        path[j+3]<0||path[j+3]>15||path[j+6]<0||path[j+6]>15)fail(field,i);
    }
   }
-  if(raw.silencerStates!==undefined){
-   const field='silencerStates',rows=raw[field];
+  for(const [field,maxKind] of [['silencerStates',3],['brewStates',2]]){
+   const rows=raw[field];
+   if(rows===undefined)continue;
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
    for(const [i,r] of rows.entries()){
     if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
     const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples]=r;
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>3||
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>maxKind||
        !ref(target,raw.life)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
        normal< -1||normal>86500000||tm<0||tm>15||sm<0||sm>15||(copy!==0&&copy!==1)||
        !track(samples,4)||Boolean(samples.length)!==Boolean(copy))fail(field,i);
@@ -706,6 +709,13 @@ const BattleIndex=(()=>{
    clockLinks.add(target+':'+kind+':'+key);
    index.add('clockStatus',r,r[0],end,kind);
   }
+  const brewNative=Array.isArray(b?.brewStates),clapHits=new Set();
+  for(const r of b?.brewStates||[]){
+   const [from,end,phase,target,actor,,,,,,copy]=r;
+   if(data.teams[target]===data.teams[actor]||copy&&Replay.key(data.heroNames[target])!=='meepo')continue;
+   if(phase===2)clapHits.add(actor+':'+target+':'+from);
+   index.add(phase===2?'clapHit':'brewState',r,from,phase===2?from+330:end);
+  }
   const silNative=Array.isArray(b?.silencerStates);
   const silencer=j=>slot(j)&&Replay.key(data.heroNames[j])==='silencer';
   const curseCastTimes=(b?.casts||[]).filter(c=>silencer(c[2])&&!(c[10]&(1|32|256))&&
@@ -735,6 +745,24 @@ const BattleIndex=(()=>{
    }
    if(enhanced&&validKey(s.kind)){
     const end=millis(finite(s.end)?s.end:data.duration);
+    // Older exports identify a hero by name. They cannot distinguish
+    // Geomancers. For unique heroes only, a post-splash tick is evidence
+    // of burning at that instant, never a reason to backdate ignition.
+    if(!brewNative&&s.kind===wet&&Replay.key(data.heroNames[s.target])!=='meepo'){
+     const actor=data.heroNames.findIndex(k=>Replay.key(k)===Replay.key(s.actor));
+     if(slot(actor)&&data.teams[actor]!==data.teams[s.target]){
+      const splash=b.regions.find(r=>r[0]>=from-35&&r[0]<end&&cfg(b.casts[r[2]][1])===cinder&&
+       b.casts[r[2]][2]===actor&&b.casts[r[2]][0]<=from+35&&(r[9]&2048));
+      const hit=splash&&b.hits.find(h=>h[0]>splash[0]+70&&h[0]<end&&h[2]===actor&&h[3]===s.target&&
+        cfg(h[1])===cinder&&h[9]>0&&!(h[12]&(32|128)));
+      const normal=finite(s.expectedEnd)?millis(s.expectedEnd)-from:0;
+      index.add('brewState',[from,end,0,s.target,actor,0,0,normal,s.mask,0,0,[]],from,hit?hit[0]:end);
+      if(hit){
+       const stop=finite(s.removed)?Math.min(millis(s.removed),end+3070):end;
+       index.add('brewState',[hit[0],stop,1,s.target,actor,0,0,0,s.mask&hit[4],0,0,[]],hit[0],stop);
+      }
+     }
+    }
     const si=silKinds.indexOf(s.kind);
     if(!silNative&&si>=0&&Replay.key(s.actor)==='silencer'&&!s.stolen&&Replay.key(data.heroNames[s.target])!=='meepo'){
      const actor=data.heroNames.findIndex(k=>Replay.key(k)==='silencer');
@@ -1266,6 +1294,7 @@ const BattleIndex=(()=>{
    out.dazzleSpirits=[];out.dazzleStates=new Map();
    out.passengers=[];out.snapStuns=[];
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
+   out.brewStates=new Map();
    out.clockStates=new Map();
    const items=new Set(),controls=new Map();
    let shownSwitches;
@@ -1314,6 +1343,31 @@ const BattleIndex=(()=>{
      }
      out.dazzleSpirits.push({actor,soul,phase,key,point:ghost.point,body:bodyPoint,start,trail,
       remaining:phase===0?Math.max(0,normal-(t-from)):0,from});
+     continue;
+    }
+    if(kind==='brewState'||kind==='clapHit'){
+     const [start,stop,mode,target,actor,handle,,normal,mask,sourceMask,copy,samples]=r;
+     const hit=kind==='clapHit',key=hit?clap:cinder;
+     if(!allowedKey(key,actor)||!(hit?p.layers.areas:p.layers.states&&allowed(p,'state',wet)))continue;
+     if(!own(target,side)&&!visible(mask,side))continue;
+     let point;
+     if(copy){
+      const j=last(samples,t,4);
+      if(j<0||!own(target,side)&&(t>=stop||!visible(samples[j+3],side)))continue;
+      point=hit?samples.slice(1,3):samples.slice(j+1,j+3);
+     }else{
+      if(!known(target,start,side)||!known(target,t,side))continue;
+      point=hero(target,hit?start:t,side);
+     }
+     if(!point)continue;
+     if(hit){
+      if(!own(actor,side)&&(!visible(sourceMask,side)||!known(actor,start,side)||!known(actor,t,side)))continue;
+      out.hits.push({key,actor,target:copy?-1:target,handle,point,at:start,phase:(t-start)/(end-start)});
+     }else{
+      const id=handle||'hero:'+target,prior=out.brewStates.get(id);
+      if(!prior||prior.from<=start)out.brewStates.set(id,{key,target,handle,copy:!!copy,point,from:start,
+       burning:mode===1,remaining:Math.max(0,normal-(t-start))});
+     }
      continue;
     }
     if(kind==='silencerState'||kind==='silencerCurse'){
@@ -1599,6 +1653,7 @@ const BattleIndex=(()=>{
           r.kind===dzPoisonMod+'_self'||r.skill==='dazzle_innate_weave'))continue;
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
+     if(r.kind===wet||r.kind==='modifier_'+clap)continue;
      if(sawState(r))continue;
      if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
@@ -1844,9 +1899,10 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
-     if(k===timber||k===whirl||k===chakram){
+     if(k===cinder||k===clap&&(clapHits.has(r[2]+':'+r[3]+':'+from)||Replay.key(data.heroNames[r[3]])==='meepo'))continue;
+     if(k===timber||k===whirl||k===chakram||k===clap){
       if(!slot(r[2])||!slot(r[3])||r[12]&(32|128)||!(r[9]>0)||data.teams[r[2]]===data.teams[r[3]]||
-         !(k===whirl?p.layers.areas:p.layers.flights)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from&&h.actor===r[2]))continue;
+         !(k===whirl||k===clap?p.layers.areas:p.layers.flights)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from&&h.actor===r[2]))continue;
       // The stationary pulse has exactly the same inflictor as both passes.
       if(k===chakram&&!sawPasses.at(from).some(e=>e.row[3]===r[2]&&(e.kind==='pass'||e.extra===r[7])))continue;
      }
@@ -1976,8 +2032,8 @@ const BattleIndex=(()=>{
      const swarmCast=k===swarm?b.casts[r[6]]:null;
      const ownSwarm=k===swarm&&r[5]===2&&r[4]===-1&&weaver(r[3])&&same(r[3],side)&&
       swarmCast?.[2]===r[3]&&swarmCast[5]===r[7]&&swarmCast[0]<=t;
-     const shot=k===flame&&r[5]===2&&r[4]===-1?b.casts[r[6]]:null;
-     const ownFlame=shot&&castKey(shot)===flame&&r[3]===shot[2]&&r[7]===shot[5]&&
+     const shot=(k===flame||k===cinder)&&r[5]===2&&r[4]===-1?b.casts[r[6]]:null;
+     const ownThrown=shot&&castKey(shot)===k&&r[3]===shot[2]&&r[7]===shot[5]&&
       same(r[3],side)&&showCast(shot,side,t);
      const saw=sawFlights.has(r);
      if(!saw&&(k===timber||k===chakram)&&(r[5]===1||r[6]>=0))continue;
@@ -1990,7 +2046,7 @@ const BattleIndex=(()=>{
      const clockShot=(k===cgHook||k===cgFlare)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
-     if(side!=='all'&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
+     if(side!=='all'&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownThrown)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -2169,7 +2225,7 @@ const BattleIndex=(()=>{
     if(kind==='impact'){
      if(!p.layers.areas)continue;
      if(side!=='all'&&!same(actor,side)){
-      if(k===stomp||k===whirl){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
+      if(k===stomp||k===whirl||k===clap){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
       else if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
      }
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
