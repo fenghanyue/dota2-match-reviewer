@@ -408,11 +408,7 @@ function exactMaledictStates(b,deaths){
 // Preserve independent exact intervals for the native silence and own
 // Darkness buff. The 7.42 parser exports selected hero handles only, not
 // ambiguous combat-log names, and does not backdate removal or grant vision.
-function exactNightStalkerStates(b,deaths){
- if(b?.version!==1||!b.diagnostics?.nightStalkerEvidence)return;
- const prefix='night_stalker_',fear=prefix+'crippling_fear',dark=prefix+'darkness',voidSkill=prefix+'void';
- const actor=heroIndex('night_stalker'),seen=new Set();
- if(actor<0)return;
+function recordedDebuffImmunity(b){
  const immunity=new Map([
   ['modifier_black_king_bar_immune','item_black_king_bar'],
   ['modifier_item_black_king_bar_immune','item_black_king_bar'],
@@ -433,6 +429,14 @@ function exactNightStalkerStates(b,deaths){
   const at=Math.round(s.from*1000);
   if(!immune[j].some(([start])=>Math.abs(start-at)<=70))immune[j].push([at,Math.round(s.end*1000)]);
  }
+ return immune;
+}
+function exactNightStalkerStates(b,deaths){
+ if(b?.version!==1||!b.diagnostics?.nightStalkerEvidence)return;
+ const prefix='night_stalker_',fear=prefix+'crippling_fear',dark=prefix+'darkness',voidSkill=prefix+'void';
+ const actor=heroIndex('night_stalker'),seen=new Set();
+ if(actor<0)return;
+ const immune=recordedDebuffImmunity(b);
  for(const list of statuses)for(let i=list.length-1;i>=0;i--)
   if(key(list[i].actor)==='night_stalker'&&(list[i].kind==='modifier_'+fear||list[i].kind==='modifier_'+dark||
      list[i].kind==='modifier_stunned'&&list[i].skill===voidSkill))list.splice(i,1);
@@ -453,7 +457,7 @@ function exactNightStalkerStates(b,deaths){
   if(close<=from)continue;
   statuses[target].push({from,end:close,removed:close,target,kind,actor:data.heroNames[actor],skill,
    benefit,tag:benefit?'黑暗飞升':stun?'眩晕':'沉默',mask:Number.isInteger(rawMask)?rawMask:0,
-   expectedEnd,flags:benefit?0:stun?1:4,stacks:[],nightImmunity:skill===fear&&immune[target].length?immune[target]:null});
+   expectedEnd,flags:benefit?0:stun?1:4,stacks:[],nonPiercingImmunity:skill===fear&&immune[target].length?immune[target]:null});
  }
 }
 // Exact instances are separated from Work Horse's personal Stampede
@@ -463,6 +467,7 @@ function exactCentaurStates(b,deaths){
  const actor=heroIndex('centaur'),stomp='centaur_hoof_stomp',stamp='centaur_stampede',
   horse='centaur_work_horse',mount='centaur_mount',stun='modifier_stunned',ride='modifier_centaur_hitched_into_cart',rider='modifier_centaur_mounted';
  if(actor<0)return;
+ const immune=recordedDebuffImmunity(b);
  for(const list of statuses)for(let i=list.length-1;i>=0;i--){
   const s=list[i];
   if(key(s.actor)==='centaur'&&(s.kind==='modifier_'+stamp||s.kind===ride||s.kind===rider||s.kind===stun&&s.skill===stomp))
@@ -485,7 +490,8 @@ function exactCentaurStates(b,deaths){
   seen.add(serial);
   statuses[target].push({from,end:close,removed:close,target,kind,skill,
    actor:data.heroNames[actor],tag:control?'眩晕':teamStamp?'奔袭冲撞':cart?'马到成功':'便车',
-   benefit:!control,expectedEnd,mask:Number.isInteger(rawMask)?rawMask:0,flags:control?1:0,stacks:[]});
+   benefit:!control,expectedEnd,mask:Number.isInteger(rawMask)?rawMask:0,flags:control?1:0,stacks:[],
+   nonPiercingImmunity:control&&immune[target].length?immune[target]:null});
  }
 }
 // These abilities apply immediately. Bind the actual modifier to a unique

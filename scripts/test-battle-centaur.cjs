@@ -9,7 +9,7 @@ const of=(rows,k)=>rows.filter(r=>r.key===k);
 const badge=(s,j,d)=>s.badges.get(j)?.find(o=>o.detail==='centaur-'+d);
 const sort=x=>Array.from(x).sort((a,b)=>a-b);
 function fixture(){
- const names=[stomp,edge,stamp,cart,mount,stun,trample,hitched,ridden,windup],nm=k=>names.indexOf(k),
+ const names=[stomp,edge,stamp,cart,mount,stun,trample,hitched,ridden,windup,'modifier_black_king_bar_immune','item_black_king_bar'],nm=k=>names.indexOf(k),
   heroNames=[champ,'lion','shredder','lich'],teams=[2,3,2,3],casts=[],links=[],regions=[],connections=[],hits=[];
  const cast=(t,k,target=-1,flags=0,mask=15)=>{
   casts.push([t,nm(k),0,target,mask,500,601+nm(k),target<0?0:500+target,
@@ -29,6 +29,7 @@ function fixture(){
  pad(1500,1500,active,2062,12500);
  mod(1500,4100,stun,stomp,1,2600); // Learned talent, no client-side duration override.
  mod(1500,1800,stun,stomp,3,1600,5); // Early state removal.
+ links.push([2000,1,nm('modifier_black_king_bar_immune'),1,0,100,501,501,nm('item_black_king_bar'),2100,100,750,15]);
  dmg(1500,stomp,1);dmg(1500,stomp,3);
  const canceled=cast(4200,stomp);
  pad(4200,4380,canceled,46); // No native impact after interruption.
@@ -63,6 +64,11 @@ function synthetic(){
  assert.equal(badge(at(1.51,'dire'),1,'stun'),undefined,'generic control when the enemy source cannot be known');
  assert.ok(at(1.51,'dire').badges.get(1).some(o=>o.key===null&&o.rank===1));
  assert.equal(of(at(1.775).areas,stomp).length,0);
+ assert.ok(badge(at(1.999),1,'stun'));
+ assert.equal(badge(at(2),1,'stun'),undefined);
+ assert.ok(!at(2,'dire').badges.get(1)?.some(o=>o.rank===1),'do not show even generic stun while immune');
+ assert.ok(badge(at(2.1),1,'stun'),'restore still-active stun after actual immunity ends');
+ assert.equal(badge(at(2.1,'dire'),1,'stun'),undefined,'restored generic stun still uses fog redaction');
  assert.equal(of(at(4.3).areas,stomp).length,1);
  assert.equal(of(at(4.38).areas,stomp).length,0);
  const e=at(4.701),h=of(e.hits,edge);
@@ -90,7 +96,7 @@ function synthetic(){
 function audit(dir){
  const groups=[
   ['9166399965',[112567,113067,167967,605000,1298067,1976934]],
-  ['9167530986',[1628900,1629400,1915700,1916200]],
+  ['9167530986',[1628900,1629400,1915700,1916200,2341067,2341100,2350100]],
   ['9167659908',[2032867]],
   ['9168709901',[2791167,2791667]],
   ['9169199959',[]],
@@ -132,6 +138,12 @@ function audit(dir){
    if(id==='9168709901'&&t===2791667){
     const marks=[...report.badges].filter(([j])=>badge(report,j,'stun')).map(([j])=>j);
     assert.deepEqual(sort(marks),sort(['viper','faceless_void','necrolyte','alchemist'].map(slot)));
+   }
+   if(id==='9167530986'&&(t>=2341067)){
+    const j=slot('bristleback');
+    assert(stuns.some(r=>r[1]===j&&r[0]===2341067&&r[9]===2342934));
+    assert(!badge(report,j,'stun'),
+     'BKB native starts with Stomp one frame before the later combat-log immunity; expired stun does not resume');
    }
    if(id==='9168162408'){
     if(t<1885333){assert.ok(badge(report,actor,'cart'));assert.equal(report.connections.filter(c=>c.key===mount).length,0)}

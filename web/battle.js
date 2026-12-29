@@ -428,10 +428,9 @@ const BattleIndex=(()=>{
    return [...seen.values()];
   }
   function stateAllowed(s,side,t){
-   // This non-piercing aura can remain attached while the recipient is
-   // debuff immune. Hide only its effect; keep the independent aura and
-   // restore the marker if the native instance survives immunity.
-   if(s.nightImmunity?.some(([from,end])=>from<=t&&t<end))return false;
+   // These non-piercing effects can remain attached during immunity. The
+   // underlying interval is kept, but its control cue is suspended.
+   if(s.nonPiercingImmunity?.some(([from,end])=>from<=t&&t<end))return false;
    if(s.kind===ghostWalk&&side!=='all'&&!same(s.target,side))return false;
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
