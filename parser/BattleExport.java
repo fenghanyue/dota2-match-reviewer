@@ -190,13 +190,14 @@ public final class BattleExport {
         final List<Integer> data=new ArrayList<>();
         int lastTime, x, y, priorTime, priorX, priorY, oldMask=-1;
         boolean lastBreak=true;
+        float timberSpeed;
         void at(int time, Point p, int mask, boolean split) throws IOException {
             if (p==null) {oldMask=-1;return;}
             int dt=time-lastTime;
             if (!data.isEmpty() && dt<=0) return;
             int px=p.ix(),py=p.iy();
             boolean cut=split || oldMask!=mask || dt>170 ||
-                Math.hypot(px-x,py-y)>Math.max(150,dt*2.5);
+                Math.hypot(px-x,py-y)>Math.max(150,dt*Math.max(2.5,timberSpeed/1000d+.1));
             oldMask=mask;
             int size=data.size();
             if (size>=6 && !cut && !lastBreak && time-priorTime<=140) {
@@ -895,6 +896,8 @@ public final class BattleExport {
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
         weaverCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        chakramTurns.clear();
+        for (Path p:paths) p.timberSpeed=0;
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
@@ -2230,6 +2233,10 @@ public final class BattleExport {
             if (i==2 && (p.name.startsWith("invoker_glacierwall") ||
                     p.name.equals("hoodwink_bushwhack_projectile"))) p.speed=v.getX();
             if (i==1) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
+            if (CHAIN_PARTICLE.equals(p.name)) {
+                if (i==1 && p.axis==null) p.axis=p.end;
+                if (i==2) p.speed=v.getX();
+            }
             if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
             if (i==5 && FLAMEBREAK.equals(p.name)) {
                 p.axis=world(v.getX(),v.getY());
@@ -2255,6 +2262,7 @@ public final class BattleExport {
             }
         } else if (m.hasUpdateParticleEnt()) {
             var cp=m.getUpdateParticleEnt();
+            if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) p.victim=cp.getEntityHandle();
             if (cp.getControlPoint()==3) p.chain=cp.getEntityHandle();
             if (cp.getControlPoint()==7 && BattleRules.AFTERIMAGE.equals(p.name)) p.binding=cp.getEntityHandle();
@@ -2824,7 +2832,65 @@ public final class BattleExport {
             }
         }
     }
+    private static final String TIMBER="shredder_timber_chain", WHIRL="shredder_whirling_death", CHAKRAM="shredder_chakram";
+    private static final String CHAIN_PARTICLE="shredder_timberchain";
+    private int shredderTime(int actor,int tick,String mod,String action) {
+        // Keep the combat clock when the pull and a cast are delivered
+        // in the same entity packet but happened on distinct game ticks.
+        for (int i=game.events.size()-1;i>=0;i--) {
+            Object[] e=(Object[])game.events.get(i);
+            if ((int)e[0]!=tick) break;
+            if (action.equals(e[2]) && mod.equals(e[5]) && Objects.equals(game.heroNames[actor],e[4])) {
+                int t=millis(((Number)e[1]).doubleValue()-game.startTime);
+                if (Math.abs(t-now)<=70) return t;
+            }
+        }
+        return now;
+    }
+    private void timberChain(int id,Particle p,int tick) throws IOException {
+        if (p.origin==null || p.binding!=p.caster || p.axis==null || !(p.speed>0&&p.speed<8000)) return;
+        Cast c=closest(TIMBER,p.caster,0,1200);
+        if (c==null || c.slot<0 || Math.abs(p.created-c.time)>120 || flashes.contains(c.id)) return;
+        // CP1 initially gives the ray. It later binds back to the caster
+        // on a miss, or snaps to the actual contact tree. Only the paired
+        // tree particle and motion controller prove an anchored pull.
+        boolean missed=p.victim==c.source;
+        Modifier pull=null;
+        if (!missed) {
+            for (Modifier m:pendingMods) if (m.parent==c.source && m.caster==c.source && m.ability==c.ability &&
+                    ("modifier_"+TIMBER).equals(m.name)) pull=m;
+            if (pull==null) return;
+        }
+        float distance=p.axis.distance(p.origin);
+        if (!(distance>0 && distance<8000)) return;
+        int turn=Math.max(c.time,missed?now:shredderTime(c.slot,tick,"modifier_"+TIMBER,"modifier_add"));
+        float scale=p.speed/distance;
+        add(flights,c.time,turn,key(TIMBER),c.slot,-1,2,c.id,c.source,0,id,p.origin.x,p.origin.y,
+            (p.axis.x-p.origin.x)*scale,(p.axis.y-p.origin.y)*scale,0,0,distance,0,0,0,BattleRules.PARTICLE,missed?1:0);
+        flashes.add(c.id);p.used=true;
+        if (missed || previous[c.slot]==null || p.end==null) return;
+        for (Particle tree:particles.values()) if (tree.age==0 && (TIMBER+"_tree").equals(tree.name) &&
+                tree.caster==c.source && p.end.near(tree.origin)) {
+            paths[c.slot].timberSpeed=p.speed;
+            paths[c.slot].at(turn,previous[c.slot],previousHeroMask[c.slot],false);
+            forced.put(pull.serial,new Motion(c,c.slot,turn,previous[c.slot],mask(entity(c.source)),tree.origin));
+            break;
+        }
+    }
+    private void whirlingDeath(Particle p) throws IOException {
+        if (p.origin==null || p.binding!=p.caster || p.victim!=p.caster || p.width<=0 || p.width>4000) return;
+        Cast c=closest(WHIRL,p.caster,0,100);
+        if (c==null || c.slot<0 || !flashes.add(c.id)) return;
+        // Whirling Death resolves during the pull. CP0 is the point at
+        // activation, before the hero advances again in the same packet.
+        int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE;
+        add(regions,c.time,c.time,c.id,c.source,p.origin.x,p.origin.y,p.width,0,mask(entity(c.source)),proof,
+            c.time,List.of(),List.of(),BattleRules.RING,c.time,0,0,0,c.time,-1,p.width,325+areaBonus(c),now,now,-1);
+        p.used=true;
+    }
+
     private void particleStart(int id,Particle p) throws IOException {
+        if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
         if (SS_JAR.equals(p.name)) {shamanJar(id,p);return;}
         if (CALL_DOWN_MARKER.equals(p.name)) {callDownMarker(p);return;}
         if (GORGON_TELL.equals(p.name)) {graspRing(id,p);return;}
@@ -3101,20 +3167,67 @@ public final class BattleExport {
         if (game.active) stops.add(m.getHandle());
     }
 
+    private static final String CHAKRAM_RETURN=CHAKRAM+"_return";
+    private record ChakramReturn(int particle,int radius) {}
+    private final Map<Integer,Integer> chakramTurns=new HashMap<>();
+    // The return is an anonymous TE_ProjectileLoc even on automatic
+    // recall. Require its CP0, CP6 target and CP2 speed, plus the original
+    // disc's retiring thinker or linear projectile in the same packet.
+    private void chakramReturn(int id,Particle p,int tick) throws IOException {
+        p.used=true;
+        if (!good(p.caster) || p.binding!=p.caster || p.origin==null ||
+                !(p.rx>0 && p.rx<=4000 && p.rx==p.ry && p.rx==p.rz) || p.width<=0) return;
+        Launch shot=null;
+        for (Launch l:launches) if (l.target==p.caster && !l.attack && l.origin!=null && l.source==0 &&
+                l.ability==0 && l.speed==p.width && p.origin.near(l.origin)) {
+            if (shot!=null) return;
+            shot=l;
+        }
+        if (shot==null || tracking.containsKey(shot.id) || tracking.size()>4096) return;
+        Cast c=null;
+        for (Area a:active.values()) if (a.cast.source==p.caster && CHAKRAM.equals(a.cast.key) &&
+                (endedMods.contains(a.serial) || deleted.contains(a.parent)) && p.origin.near(a.center)) {
+            if (c!=null) return;
+            c=a.cast;
+        }
+        for (int h:stops) {
+            Object[] row=linear.get(h);
+            if (row==null || (int)row[6]<0 || (int)row[7]!=p.caster) continue;
+            Cast linked=byAbility.get((int)casts.get((int)row[6])[6]);
+            if (linked==null || !CHAKRAM.equals(linked.key) || (int)row[6]!=linked.id) continue;
+            if (c!=null && c!=linked) return;
+            c=linked;
+        }
+        if (c==null || c.slot<0 || chakramTurns.containsKey(c.id)) return;
+        Cast recall=closest("shredder_return_chakram",c.source,0,100);
+        int at=recall!=null && recall.tick==tick?Math.min(now,recall.time):now;
+        at=Math.max(at,c.time);
+        chakramTurns.put(c.id,at);
+        movementMarkers.add(shot);
+        if (endedParticles.contains(id)) return;
+        Launch bound=new Launch(shot.id,c.source,shot.target,c.ability,shot.speed,CHAKRAM_RETURN,shot.origin,false,false);
+        Tracking track=new Tracking(bound,shot.origin,c.slot,c.slot,c.id,key(CHAKRAM),0,at);
+        track.saw=new ChakramReturn(id,Math.round(p.rx));
+        tracking.put(shot.id,track);
+    }
     private final class Tracking {
         final Launch launch;
         final Point origin;
         final int from, actor, target, castId, visibility;
         int name;
         WardFlight ward;
+        ChakramReturn saw;
         Object[] emitted;
         final Path path=new Path();
         int last,impact=-1;
         Point pos;
         Tracking(Launch m,Point p,int j,int k,int cast,int id,int vis) throws IOException {
+            this(m,p,j,k,cast,id,vis,now);
+        }
+        Tracking(Launch m,Point p,int j,int k,int cast,int id,int vis,int at) throws IOException {
             launch=m;origin=pos=p;actor=j;target=k;castId=cast;name=id;
-            visibility=vis;from=last=now;
-            path.at(now,p,vis,false);
+            visibility=vis;from=last=at;
+            path.at(at,p,vis,false);
         }
         boolean update() throws IOException {
             Entity dest=entity(launch.target);
@@ -3122,12 +3235,18 @@ public final class BattleExport {
             Boolean dodge=dodges.get(launch.target);
             boolean dodged=dodge!=null && launch.dodgeable && (!dodge || launch.attack);
             int reason=0;
+            if (saw!=null && endedParticles.contains(saw.particle)) {
+                int at=Math.min(now,shredderTime(actor,game.previousTick,"modifier_"+CHAKRAM+"_disarm","modifier_remove"));
+                if (end!=null) path.at(at,end,mask(dest),false);
+                if (at>from) finish(at,1);
+                return true;
+            }
             if (impact>from) reason=4;
             else if (dodged) reason=2;
             else if (end==null || deleted.contains(launch.target) || now-from>15000) reason=3;
             else {
                 double length=pos.distance(end),step=(now-last)*launch.speed/1000d;
-                if (step>=length) {pos=end;reason=1;}
+                if (step>=length) {pos=end;if (saw==null) reason=1;}
                 else if (length>0) pos=new Point((float)(pos.x+(end.x-pos.x)*step/length),
                     (float)(pos.y+(end.y-pos.y)*step/length));
                 path.at(now,pos,mask(dest),false);
@@ -3138,7 +3257,9 @@ public final class BattleExport {
             return true;
         }
         void finish(int end,int reason) throws IOException {
-            if (ward!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
+            if (saw!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
+                launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,saw.particle,saw.radius);
+            else if (ward!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,
                 ward.ward,ward.prior);
             else emitted=a(from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
@@ -4369,6 +4490,10 @@ public final class BattleExport {
         Object[] line=a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
                 l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
                 width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus);
+        if (cast!=null && CHAKRAM.equals(k) && rules.enabled(k)) {
+            if (!stops.contains(l.id)) line[0]=Math.min(now,cast.time);
+            line[18]=line[19]=radius(cast);
+        }
         if (pop!=null) {
             line=Arrays.copyOf(line,21);
             line[20]=RM_BOX_DAGGER;
@@ -4394,7 +4519,7 @@ public final class BattleExport {
             if (row!=null && (int)row[0]<=now) {
                 // A same-tick destroy still proves a launch. A zero length
                 // interval must not invent visible travel or a hit.
-                row[1]=now;
+                row[1]=chakramTurns.getOrDefault((int)row[6],now);
                 add(flights,row);
                 if (landing!=null) flameImpact(landing);
             }
@@ -4427,7 +4552,7 @@ public final class BattleExport {
     private record Motion(Cast cast,int target,int start,Point from,int visibility,Point requested) {}
     private final Map<Integer,Point> reverseEnds=new HashMap<>();
     private final Map<Integer,Motion> forced=new LinkedHashMap<>();
-    private void endMotions() throws IOException {
+    private void endMotions(int tick) throws IOException {
         for (var it=forced.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             Motion m=entry.getValue();
@@ -4435,6 +4560,22 @@ public final class BattleExport {
             it.remove();
             Entity hero=game.heroes[m.target];
             Point p=position(hero);
+            if (TIMBER.equals(m.cast.key)) {
+                paths[m.target].timberSpeed=0;
+                if (handle(hero)==m.cast.source && p!=null && endedMods.contains(entry.getKey())) {
+                    int end=shredderTime(m.target,tick,"modifier_"+TIMBER,"modifier_remove");
+                    // A successful arrival can displace the unit from
+                    // blocked terrain. A tree-break particle at the same
+                    // anchor takes precedence over the resulting gap.
+                    boolean interrupted=p.distance(m.requested)>160;
+                    if (interrupted) for (Particle tree:particles.values())
+                        if (tree.age==1 && "shredder_tree_dmg".equals(tree.name) &&
+                                tree.caster==m.cast.source && m.requested.near(tree.origin)) interrupted=false;
+                    if (end>=m.start) add(moves,m.start,end,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
+                        m.visibility&mask(hero),x(m.requested),y(m.requested),interrupted?-entry.getKey():entry.getKey());
+                }
+                continue;
+            }
             if (ADAPTIVE.equals(m.cast.key)) {
                 // The first unstunned packet can include a walking step.
                 // Use the last position still under the motion controller.
@@ -4939,6 +5080,9 @@ public final class BattleExport {
         voodooAreas(tick);
         fingerBeams(tick);
         updateHooks(tick);
+        if (!launches.isEmpty() && rules.enabled(CHAKRAM))
+            for (var pair:particles.entrySet()) if (CHAKRAM_RETURN.equals(pair.getValue().name) && !pair.getValue().used)
+                chakramReturn(pair.getKey(),pair.getValue(),tick);
         arrivals.clear();
         for (int id:endedParticles) {
             graspLand(id);
@@ -4958,6 +5102,11 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (CHAIN_PARTICLE.equals(p.name) && rules.enabled(TIMBER)) {
+                timberChain(pair.getKey(),p,tick);
+                if (p.used || now-p.created>1200 || endedParticles.contains(pair.getKey())) it.remove();
+                continue;
+            }
             nightParticle(p);
             if (BattleRules.STAFF.equals(p.name)) {
                 boundlessStrike(p,tick);
@@ -5005,10 +5154,11 @@ public final class BattleExport {
                     || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
                     || (z.serial==0 && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
                 wheelDurations.remove(z.parent);
-                z.finish(now);it.remove();
+                z.finish(chakramTurns.getOrDefault(z.cast.id,now));it.remove();
             }
         }
-        endMotions();
+        chakramTurns.clear();
+        endMotions(tick);
         expireSpringReleases();
         snareVectors.clear();pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
     }
