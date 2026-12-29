@@ -47,6 +47,7 @@ const BattleView=(()=>{
  const art=k=>img(k.startsWith('item_')?'item':'spell',k===allyLapse?lapse:k);
  const vacuum='dark_seer_vacuum',wall='dark_seer_wall_of_replica',shell='dark_seer_ion_shell',
   surge='dark_seer_surge',punch='dark_seer_normal_punch';
+ const strike='phantom_assassin_phantom_strike',fan='phantom_assassin_fan_of_knives',dagger='phantom_assassin_stifling_dagger';
  const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
  const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
@@ -85,9 +86,9 @@ const BattleView=(()=>{
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
-   const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
+   const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
-    freeze||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
+    freeze||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
@@ -797,6 +798,16 @@ const BattleView=(()=>{
      }
      ctx.restore();continue;
     }
+    if(k===fan&&z.impact){
+     const d=r*z.phase;
+     circle(x,y,d,'#bdf7ff17','#b6efff9c',1.4);
+     for(let i=0;i<14;i++){
+      const a=i*Math.PI/7,dx=Math.cos(a),dy=Math.sin(a),l=Math.min(d*.45,11);
+      const tip=[x+d*dx,y+d*dy],base=[x+(d-l)*dx,y+(d-l)*dy];
+      path([base,tip,[base[0]-dy*l*.3,base[1]+dx*l*.3]],'#d1fcff',1.7);
+     }
+     continue;
+    }
     if((k===shock||k===echo)&&z.impact){
      const slam=k===echo;
      if(z.phase<1){
@@ -1277,6 +1288,17 @@ const BattleView=(()=>{
    }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(m.key===strike){
+     const ink=m.relation==='ally'?'#66ff9a':m.relation==='enemy'?'#ff554f':'#e5ded0';
+     if(dist>1){
+      const gap=Math.min(dist*.36,size*.55)/dist;
+      const tip=[b[0]+(a[0]-b[0])*gap,b[1]+(a[1]-b[1])*gap];
+      path([a,tip],'#15131d',5);
+      arrow(a,tip,ink,3);
+      circle(...a,3.2,ink,'#15131d');
+     }
+     continue;
+    }
     if(m.key===timber){
      const pin=points.find(q=>q.i===m.actor),anchor=pin?[pin.u,pin.v]:b;
      if(m.ended){
@@ -1554,6 +1576,11 @@ const BattleView=(()=>{
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.key===dagger){
+     path([a,b],'#16263d',4);
+     arrow(a,b,'#aefffc',2);
+     continue;
+    }
     if(f.key===timber){
      const pin=points.find(q=>q.i===f.actor),anchor=pin?[pin.u,pin.v]:f.casterPoint?px(f.casterPoint):a;
      drawChain(anchor,b,tint);
@@ -1711,6 +1738,10 @@ const BattleView=(()=>{
     }
    }
    for(const g of trails)if(g.key!==echo)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
+   for(const d of scene.daggerEnds||[]){
+    const a=px(d.point);
+    if(inView(a,8))label(dagger,a,2,-1,art(dagger),d.dodged?'短匕被躲避':'短匕失效','#bce9f9',d.handle);
+   }
    for(const hit of scene.hits){
     const pin=(hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);

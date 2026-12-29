@@ -701,6 +701,7 @@ public final class BattleExport {
             l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null,l.target);
         recent.addLast(c);
         if (good(ability)) byAbility.put(ability,c);
+        if (STRIKE.equals(c.key) || FAN.equals(c.key)) assassinCast(c,unit);
         if (ECHO.equals(c.key) && actor>=0 && start!=null && rules.enabled(ECHO)) {
             int radius=700+areaBonus(c);
             add(regions,time,time,c.id,source,start.x,start.y,radius,0,mask(unit),
@@ -2235,6 +2236,39 @@ public final class BattleExport {
     }
     private final Map<Integer,Integer> lastShock=new HashMap<>();
 
+    private static final String DAGGER="phantom_assassin_stifling_dagger", STRIKE="phantom_assassin_phantom_strike",
+        BLUR="phantom_assassin_blur", FAN="phantom_assassin_fan_of_knives";
+
+    private void assassinCast(Cast c,Entity unit) throws IOException {
+        int j=c.slot;
+        if (j<0 || c.origin==null || (c.flags&(32|256))!=0 || !rules.enabled(c.key)) return;
+        if (FAN.equals(c.key)) {
+            int radius=550+areaBonus(c),flags=BattleRules.ENTITY|BattleRules.SPECIAL;
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source &&
+                    p.name.equals("phantom_assassin_shard_fan_of_knives") && Math.round(p.fowRadius)==radius) {
+                flags|=BattleRules.PARTICLE;break;
+            }
+            add(regions,c.time,c.time,c.id,c.source,c.origin.x,c.origin.y,radius,0,mask(unit),
+                flags|BattleRules.INSTANT,c.time,List.of(),List.of(),BattleRules.RING,c.time,0);
+            return;
+        }
+        // Use CP0 from the start particle. An order alone also occurs on
+        // blocked attempts. The destination is the caster, never the target.
+        Point before=null;
+        boolean landed=false;
+        for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source) {
+            if (p.name.equals(STRIKE+"_start")) before=p.origin;
+            if (p.name.equals(STRIKE+"_end")) landed=true;
+        }
+        if (before==null && landed && previousHeroHandle[j]==c.source) before=previous[j];
+        if (before==null || before.distance(c.origin)<=1) return;
+        int team=integer(n(entity(c.target),"m_iTeamNum"),0);
+        instantCuts.add(j);
+        paths[j].at(c.time,c.origin,mask(unit),true);
+        add(moves,c.time,c.time,c.id,j,x(before),y(before),x(c.origin),y(c.origin),
+            previousHeroMask[j]&mask(unit),team,c.target);
+    }
+
     private static final String VACUUM="dark_seer_vacuum", SHELL="dark_seer_ion_shell",
         SURGE="dark_seer_surge", PUNCH="dark_seer_normal_punch", TRAIL=SURGE+"_trail";
     private static final int SHELL_UNIT=0,WALL_COPY=1,PUNCH_COPY=2,PUNCH_PUSH=3,SURGE_PATCH=4,COPY_PUSH=5,COPY_STUN=6;
@@ -2401,6 +2435,15 @@ public final class BattleExport {
     }
 
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (!m.isAura && (m.name.equals("modifier_"+FAN) || m.name.equals("modifier_phantom_assassin_blurred"))) {
+            int actor=slot(m.caster),victim=slot(m.parent);
+            String skill=m.name.endsWith("blurred")?BLUR:FAN;
+            if (actor>=0 && victim>=0 && (skill.equals(FAN)?m.duration>0:actor==victim) &&
+                    skill.equals(spell(entity(m.ability))) && rules.enabled(skill)) {
+                timedLink(m,victim,actor,skill,tick);
+                return;
+            }
+        }
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
@@ -2968,9 +3011,10 @@ public final class BattleExport {
         Particle p=particles.get(id);
         if (p==null || p.used) return;
         p.dirty=true;
-        if (m.hasSetParticleFowProperties() && (BattleRules.STAFF.equals(p.name)||FISSURE.equals(p.name))) {
+        boolean fan="phantom_assassin_shard_fan_of_knives".equals(p.name);
+        if (m.hasSetParticleFowProperties() && (fan||BattleRules.STAFF.equals(p.name)||FISSURE.equals(p.name))) {
             var f=m.getSetParticleFowProperties();
-            if (f.hasFowControlPoint() && f.getFowControlPoint()==0 && f.getFowControlPoint2()==1
+            if (f.hasFowControlPoint() && f.getFowControlPoint()==0 && f.getFowControlPoint2()==(fan?-1:1)
                     && f.getFowRadius()>0 && f.getFowRadius()<4000)
                 p.fowRadius=f.getFowRadius();
         } else if (m.hasUpdateParticleTransform()) {
@@ -6048,7 +6092,24 @@ public final class BattleExport {
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
                         // a hull radius. Do not extend a dart past its victim.
-                        if (BattleRules.direct(l.name)) {
+                        if (DAGGER.equals(l.name) && actor>=0 && l.amount>0 && rules.enabled(DAGGER)) {
+                            // Duplicated casts can launch separate handles on
+                            // the same tick. Only cut co-arriving projectiles.
+                            Tracking first=null;
+                            for (Tracking tr:tracking.values()) if (tr.name==id && tr.actor==actor &&
+                                    tr.launch.target==victim && tr.pos.distance(p)<=tr.launch.speed*.18) {
+                                if (first!=null && (first.from!=tr.from || first.launch.source!=tr.launch.source ||
+                                        !first.origin.near(tr.origin))) {first=null;break;}
+                                first=tr;
+                            }
+                            if (first!=null) for (Tracking tr:tracking.values()) if (tr.name==id &&
+                                    tr.launch.target==victim && tr.from==first.from && tr.launch.source==first.launch.source &&
+                                    tr.pos.distance(p)<=tr.launch.speed*.18 && l.time>tr.from) {
+                                tr.impact=l.time;
+                                tr.path.at(l.time,p,mask(entity(victim)),false);
+                                if (tr.castId>=0) hits.get(hits.size()-1)[13]=tr.castId;
+                            }
+                        } else if (BattleRules.direct(l.name)) {
                             Tracking candidate=null;
                             for (Tracking tr:tracking.values()) {
                                 if (tr.name!=id || tr.actor!=actor || tr.launch.target!=victim ||

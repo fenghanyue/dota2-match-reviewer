@@ -15,7 +15,7 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd, latestSeerEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -32,6 +32,7 @@ final class ReplayEncoding {
         return value;
     }
     void check(boolean encoded,int players,double duration)throws IOException{
+        if(latestSeerEnd>Math.round(duration*1000)+1)throw invalid("seerUnits duration");
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
@@ -373,8 +374,6 @@ final class ReplayEncoding {
         j.endArray();
     }
 
-    // A dead Spirit Bear can return with the same handle. Validate
-    // independent, disjoint lifetimes for each controlling hero.
     private void seerUnits(JsonReader j)throws IOException{
         String field="seerUnits";
         j.beginArray();
@@ -390,6 +389,9 @@ final class ReplayEncoding {
                 int handle=number(j,field);
                 if(handle<=0||handle>=16777215)throw invalid(field);
             }
+            // A final Surge patch carries its own full duration, even if
+            // the match ended while the patch was still fading.
+            latestSeerEnd=Math.max(latestSeerEnd,type==4?from:end);
             int serial=number(j,field),value=number(j,field);
             if(serial<=0||value<0||value>=16777215||type==4&&(value<1||value>1000))throw invalid(field);
             int last=from;
@@ -405,6 +407,8 @@ final class ReplayEncoding {
         }
         j.endArray();
     }
+    // A dead Spirit Bear can return with the same handle. Validate
+    // independent, disjoint lifetimes for each controlling hero.
     private void spiritBears(JsonReader j)throws IOException {
         String field="spiritBears";
         int[] ends=new int[32];

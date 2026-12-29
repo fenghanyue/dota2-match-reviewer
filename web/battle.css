@@ -182,3 +182,7 @@
 .seerCopy img,.seerCopy .replay-art{width:21px;height:21px;object-fit:cover;border-radius:50%;opacity:.68;border:1.5px dashed var(--team);background:#372361}
 .seerCopy b{position:absolute;bottom:0;left:0;right:0;font:bold 8px/10px sans-serif;color:#f4e7ff;background:#40216fed;border-radius:3px}
 .seerCopy small{position:absolute;left:-4px;top:-8px;width:30px;background:#923a26;color:white;font:9px/11px sans-serif;border-radius:3px}
+
+.marker.battleBlur>:is(.mapIcon,.mapPortrait,.replay-art){opacity:.44}
+.mapState.mapStateDetail-pa-blur{border-color:#a4ffff;background:#113547}
+.mapState.mapStateDetail-pa-break{left:auto;right:-6px;top:12px;border-color:#ffd7a9;background:#762e40;z-index:2}

@@ -105,7 +105,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  }
  let globals=0,pins=0,marks=0,cues=0,hidden=0,redacted=0;
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
+ const conceal=b.links.filter(r=>b.names[r[2]]==='modifier_phantom_assassin_blurred');
+ for(const r of conceal){boundary(r[0]);boundary(r[9])}
  const known=(slot,t,team)=>slot>=0&&(d.teams[slot]===team||
+   !conceal.some(r=>r[1]===slot&&r[0]<=t&&(r[9]<0||r[9]>t))&&
    visible(d.frames[frameIndex(d.frames,t/1000)]?.[2]?.[slot]?.[7],team));
  const summons=b.regions.filter(r=>(r[9]&16)&&b.names[b.casts[r[2]][1]]==='lone_druid_spirit_bear');
  function visibleBear(t,team){
@@ -200,7 +203,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(r[5]===2&&f.target===-1&&!f.targetHandle,d.id+' unverified outgoing saw');
      continue;
     }
-    if(f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
+    if(f.key==='phantom_assassin_stifling_dagger'||f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[5]===1&&r[3]===f.actor&&r[4]===f.target&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(row&&d.teams[f.actor]===team&&f.target>=0&&!f.targetHandle&&visible(row[14],team),
       d.id+' hidden tracking projectile source');
@@ -260,6 +263,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     marks+=badges.length;
     for(const m of badges){
      if(m.key===null){assert.equal(m.skill,null);redacted++;continue}
+     if(m.detail==='pa-blur'){
+      assert.equal(d.teams[target],team);
+      if(conceal.length)assert.ok(conceal.some(r=>r[1]===target&&r[0]<=t&&(r[9]<0||r[9]>t)));
+      continue;
+     }
      if(m.skill==='shadow_shaman_fowl_play')assert.equal(d.teams[target],team,d.id+' true chicken in enemy view');
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
