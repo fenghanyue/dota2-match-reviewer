@@ -1587,7 +1587,7 @@ function renderMap(){
  const pins=points.map(p=>{
   const r=rows[p.i],marks=p.ward?null:scene?.badges.get(p.i);
   const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
-  const mark=marks?.length?BattleView.badge(marks,scene,p,points,size,w):'';
+  const mark=marks?.length?BattleView.badge(marks,scene,p,points,size,w,h):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
   const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
