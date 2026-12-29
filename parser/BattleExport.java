@@ -475,7 +475,8 @@ public final class BattleExport {
             realActor && "clinkz".equals(actor) && e.isSpellGeneratedAttack() && !e.isTargetIllusion() &&
             target!=null && e.hasValue() && e.getValue()>0;
         boolean damage=type.equals("damage")&&k!=null&&e.hasValue()&&e.getValue()>0&&
-            (realTarget||k.equals("witch_doctor_paralyzing_cask")||CG_HOOK.equals(k)&&realActor&&rules.enabled(k)||UD_RIP.equals(k)&&realActor);
+            (realTarget||BattleRules.LAGUNA.equals(k)&&realActor&&rules.enabled(k)||
+             k.equals("witch_doctor_paralyzing_cask")||CG_HOOK.equals(k)&&realActor&&rules.enabled(k)||UD_RIP.equals(k)&&realActor);
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
         boolean measuredHeal=type.equals("heal") && realActor && ((SD_CLEANSE.equals(k)||DZ_GRAVE.equals(k)||DZ_WAVE.equals(k)||BattleRules.COOKIE.equals(k))&&realTarget||UD_RIP.equals(k))
@@ -576,6 +577,11 @@ public final class BattleExport {
     private int radius(Cast c) {
         if (c.radius==0 || !rules.enabled(c.key)) return c.radius;
         int bonus=areaBonus(c);
+        // Dezun Bloodrite amplifies the learned radius, including Smoke's
+        // talent. Both fields must still match their measured particle CP.
+        if ((TRICKS.equals(c.key) || "riki_smoke_screen".equals(c.key)) && riki(c)
+                && "dezun_bloodrite".equals(game.entityKey(game.reference(entity(c.source),"m_hItems."+SHORT[16]),"item")))
+            return Math.round((c.radius+bonus)*1.2f);
         if (c.key.equals("lone_druid_entangle") && (c.flags&2)!=0) bonus+=100;
         if (BattleRules.ARMY.equals(c.key) && talents.getOrDefault(c.source,Set.of()).contains("special_bonus_unique_monkey_king_6"))
             return 1100+bonus;
@@ -806,6 +812,7 @@ public final class BattleExport {
             add(regions,time,time,c.id,source,start.x,start.y,size,0,c.mask&mask(unit),evidence,time,List.of(),List.of(),0,time,0);
         }
         if (STRIKE.equals(c.key) || FAN.equals(c.key)) assassinCast(c,unit);
+        if (RIKI_BLINK.equals(c.key) && riki(c)) rikiBlink(c,unit);
         if (ECHO.equals(c.key) && actor>=0 && start!=null && rules.enabled(ECHO)) {
             int radius=700+areaBonus(c);
             add(regions,time,time,c.id,source,start.x,start.y,radius,0,mask(unit),
@@ -1233,7 +1240,7 @@ public final class BattleExport {
                 return;
             }
         }
-        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0 || PRESS_MOD.equals(k)) && entry.hasCreationTime()) {
+        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0 || PRESS_MOD.equals(k) || CLOAK_MOD.equals(k)) && entry.hasCreationTime()) {
             Float before=targetCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
             // creation time, not a stack packet, restarts the advertised clock.
@@ -1287,6 +1294,7 @@ public final class BattleExport {
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        staticLinks.clear();tricksAreas.clear();
         tuskMotions.clear();snowballs.clear();
         shredTargets.clear();barrageDamage.clear();
         kezHooks.clear();kezTrees.clear();kezAttack=0;kezSlot=-1;kezRush=kezDash=null;
@@ -3012,6 +3020,38 @@ public final class BattleExport {
     }
     private final Map<Integer,Integer> lastShock=new HashMap<>();
 
+    private static final String RIKI_BLINK="riki_blink_strike", TRICKS="riki_tricks_of_the_trade";
+    private boolean riki(Cast c) {
+        return c.slot>=0 && "riki".equals(game.heroNames[c.slot]) && (c.flags&(1|32|256))==0 && rules.enabled(c.key);
+    }
+    static int blinkTarget(int flags,boolean selected,int team,int ownTeam,String unit) {
+        if ((flags&128)!=0) return 5;
+        if (selected && (team==2 || team==3)) return team==ownTeam?2:1;
+        if ("npc_dota_creep_lane".equals(unit) || "npc_dota_creep_siege".equals(unit)) return 3;
+        if ("npc_dota_creep_neutral".equals(unit) || "npc_dota_roshan".equals(unit) ||
+                "npc_dota_miniboss".equals(unit)) return 4;
+        return 6;
+    }
+    private void rikiBlink(Cast c,Entity unit) throws IOException {
+        // CP0 is the departure. CP1 binds the arriving hero and can precede
+        // the next movement sample. CP3 identifies the unit jumped to.
+        if (c.origin==null || previousHeroHandle[c.slot]!=c.source) return;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !RIKI_BLINK.equals(p.name) || p.caster!=c.source ||
+                    p.victim!=c.source || !good(p.chain) || p.origin==null || p.end==null ||
+                    p.origin.distance(p.end)<=1 || p.origin.distance(c.origin)<=1) continue;
+            Entity target=entity(p.chain);
+            int team=integer(n(target,"m_iTeamNum"),0);
+            int kind=blinkTarget(c.flags,slot(p.chain)>=0,team,integer(n(unit,"m_iTeamNum"),0),game.unitName(target));
+            instantCuts.add(c.slot);
+            paths[c.slot].at(c.time,p.end,mask(unit),true);
+            add(moves,c.time,c.time,c.id,c.slot,x(p.origin),y(p.origin),x(p.end),y(p.end),
+                previousHeroMask[c.slot]&mask(unit),team,p.chain,kind);
+            p.used=true;
+            return;
+        }
+    }
+
     private static final String DAGGER="phantom_assassin_stifling_dagger", STRIKE="phantom_assassin_phantom_strike",
         BLUR="phantom_assassin_blur", FAN="phantom_assassin_fan_of_knives";
 
@@ -3856,6 +3896,14 @@ public final class BattleExport {
                 return;
             }
         }
+        if (!m.isAura && m.duration>0 && slot(m.parent)>=0 && slot(m.caster)>=0 &&
+                (CLOAK_MOD.equals(m.name) && m.parent==m.caster || "modifier_stunned".equals(m.name))) {
+            String skill=CLOAK_MOD.equals(m.name)?FLAME_CLOAK:LIGHT_STRIKE;
+            if (skill.equals(spell(entity(m.ability))) && rules.enabled(skill)) {
+                timedLink(m,slot(m.parent),slot(m.caster),skill,tick);
+                return;
+            }
+        }
         if (terrorRoster && terrorModifier(m,tick)) return;
         kunkkaState(m,slot(m.parent),tick);
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
@@ -3899,6 +3947,12 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
+        if (j>=0 && m.parent==m.caster && ("modifier_"+RAZOR_EYE).equals(m.name) &&
+                RAZOR_EYE.equals(spell(entity(m.ability))) && rules.enabled(RAZOR_EYE)) {
+            // Refresher can leave two independent serials on the same hero.
+            timedLink(m,j,j,RAZOR_EYE,tick);
+            return;
+        }
         if ((m.name.startsWith("modifier_tusk_") || m.name.equals("modifier_stunned")) && tuskModifier(m,j)) return;
         if (WR_CONTROL.equals(m.name) && !m.isAura) windPair(m);
         if (windState(m,j) || brewModifier(m,j,tick)) return;
@@ -4150,6 +4204,11 @@ public final class BattleExport {
         if (rules.auxiliary(c.key,m.name)) return;
         if ((c.key.equals(BattleRules.WALL) || c.key.equals(BattleRules.REPLICA)) && rules.enabled(c.key)) return; // use both measured endpoints
         Area z=new Area(c,m.parent,serial,start,m.duration,position(parent),evidence);
+        // The thinker gives a warning even if the terminal particle is absent.
+        // Leave radius and radiusAt to the independently measured explosion.
+        if (LIGHT_STRIKE.equals(c.key) && thinker && ("modifier_"+LIGHT_STRIKE).equals(m.name) &&
+                rules.enabled(c.key) && c.tick==tick && c.radius>0)
+            z.expected=radius(c);
         if (leshrac>=0 && c.slot==leshrac && c.tick==tick && EARTH.equals(c.key) && rules.enabled(EARTH) &&
                 m.name.equals("modifier_"+EARTH+"_thinker")) {
             z.radius=z.expected=leshracRadius(c.source,c.radius);
@@ -4322,13 +4381,100 @@ public final class BattleExport {
         Point origin,end,axis;
         Point[] shards;
         float rx,ry,rz,width,waveDuration,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
-        int binding,victim,chain,age,created;
+        int binding,victim,chain,age,created,plasmaTurn;
         int song=-1;
         float graspDelay,graspRadius;
         boolean dirty=true,used;
         Curve curve;
         Shot shot;
         Particle(String name,int caster,int owner){this.name=name;this.caster=caster;this.owner=owner;}
+    }
+
+    private static final String PLASMA="razor_plasma_field", PLASMA_FX="razor_plasmafield",
+        PLASMA_TALENT="special_bonus_unique_razor_plasmafield_second_ring",
+        STATIC_LINK="razor_static_link", RAZOR_EYE="razor_eye_of_the_storm";
+
+    // Both thinkers are created at cast time. Their particles are staggered
+    // and end in the same packets as their respective thinkers. CP1 carries
+    // speed, outer radius and direction (+1 outward, -1 inward).
+    static int plasmaStart(int cast,int spawn,int particle,boolean talent) {
+        int delay=particle-spawn;
+        if (delay==0 || talent && Math.abs(delay-800)<=70) return cast+delay;
+        return -1;
+    }
+    private void plasmaField(Particle p,boolean ended) {
+        if (p.age==0) p.created=now;
+        if (p.binding!=p.caster || !good(p.caster) || !(p.rx>0 && p.rx<4000 && p.ry>0 && p.ry<4000)) return;
+        if (p.rz==-1 && p.plasmaTurn==0) {
+            p.plasmaTurn=now;
+            p.axis=position(entity(p.caster));
+        }
+        if (!ended || p.plasmaTurn<=p.created || p.plasmaTurn>=now) return;
+        Area match=null;
+        for (Area z:active.values()) if (z.cast.source==p.caster && PLASMA.equals(z.cast.key) &&
+                (deleted.contains(z.parent)||integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
+            if (match!=null) return;
+            match=z;
+        }
+        if (match==null) return;
+        int start=plasmaStart(match.cast.time,match.packetStart,p.created,
+            talents.getOrDefault(p.caster,Set.of()).contains(PLASMA_TALENT));
+        if (start<0 || start>=p.plasmaTurn) return;
+        match.activated=match.radiusAt=start;
+        match.radius=Math.round(p.ry);
+        match.measured=p.ry;
+        match.evidence|=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
+        match.waves.addAll(List.of(p.plasmaTurn,x(p.axis),y(p.axis),Math.round(p.rx)));
+    }
+
+    // Only the caster's drain modifier and the beam describe the live
+    // connection. The damage modifiers can linger and the vision modifier
+    // may disappear a packet later. CP1 is a full handle, even on illusions.
+    private final Map<Integer,StaticLink> staticLinks=new LinkedHashMap<>();
+    private final class StaticLink {
+        final Cast cast;
+        final int target,slot,serial,initial;
+        int from,visibility;
+        Point dest;
+        StaticLink(Cast c,int target,int serial) {
+            this.cast=c;this.target=target;this.slot=slot(target);this.serial=serial;
+            from=c.time;
+            initial=visibility=c.mask & mask(entity(c.source)) & mask(entity(target));
+            dest=position(entity(target));
+        }
+        void close(int end) throws IOException {
+            if (slot>=0 || dest!=null)
+                phase(from,end,cast.slot,STATIC_LINK,target,slot,cast.origin,dest,visibility,cast.time,cast.id);
+        }
+        void sample() throws IOException {
+            if (slot>=0 || now<=from) return;
+            Entity unit=entity(target);
+            Point next=position(unit);
+            int vis=initial & mask(unit);
+            if (visibility==vis && Objects.equals(next,dest)) return;
+            close(now);
+            from=now;dest=next;visibility=vis;
+        }
+    }
+    private void staticLink(int id,Particle p,int tick) {
+        if (p.age!=0 || p.caster!=p.binding || !good(p.victim) || endedParticles.contains(id)) return;
+        Cast c=closest(STATIC_LINK,p.caster,0,80);
+        if (c==null || c.slot<0 || c.tick!=tick || good(c.target)&&c.target!=p.victim) return;
+        for (Modifier m:pendingMods) if (("modifier_"+STATIC_LINK).equals(m.name) &&
+                m.parent==p.caster && m.caster==p.caster && (!good(c.ability)||c.ability==m.ability)) {
+            staticLinks.put(id,new StaticLink(c,p.victim,m.serial));
+            return;
+        }
+    }
+    private void sampleStaticLinks() throws IOException {
+        for (var it=staticLinks.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            StaticLink s=entry.getValue();
+            if (endedParticles.contains(entry.getKey()) || endedMods.contains(s.serial) ||
+                    endedUnit(s.cast.source) || endedUnit(s.target)) {
+                s.close(now);it.remove();
+            } else s.sample();
+        }
     }
     // The vector form of Illusory Orb has no linear projectile message.
     // CP1 gives its origin, CP0 is repeatedly updated until destruction.
@@ -4699,7 +4845,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if ((ROAR.equals(p.name) || BOLT_FX.equals(p.name) || lickParticle(p.name) ||
+                if ((LAGUNA_FX.equals(p.name) || ROAR.equals(p.name) || BOLT_FX.equals(p.name) || RIKI_BLINK.equals(p.name) || lickParticle(p.name) ||
                         FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
@@ -5026,6 +5172,97 @@ public final class BattleExport {
                 0,at,0,0,0,at,-1,0,expected,now,now,0);
         }
     }
+    private static final String DRAGON_SLAVE="lina_dragon_slave", LIGHT_STRIKE="lina_light_strike_array",
+        FLAME_CLOAK="lina_flame_cloak", CLOAK_MOD="modifier_"+FLAME_CLOAK,
+        LAGUNA_FX="lina_spell_laguna_blade", LAGUNA_MOD="modifier_"+BattleRules.LAGUNA,
+        COUNTERSPELL="antimage_counterspell";
+
+    // Beam direction comes from CP0 and CP1, never the target name. A block
+    // without a beam and delay modifier must not create a forward strike.
+    static boolean lagunaPair(int source,int target,int from,int to,boolean reverse) {
+        if (!good(from) || !good(to) || from==to) return false;
+        return reverse ? source==to && target==from : source==from && (target==0 || target==to);
+    }
+    private String lagunaReflection(int tick,int from,int to) {
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick<tick) break;
+            if (c.tick==tick && COUNTERSPELL.equals(c.key) && (c.flags&256)!=0 &&
+                    c.source==from && c.target==to) return COUNTERSPELL;
+        }
+        return lotusActive(from)?"item_lotus_orb":null;
+    }
+    private void lagunaBeams(int tick) {
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick<tick) break;
+            if (c.tick!=tick || !BattleRules.LAGUNA.equals(c.key) || !rules.enabled(c.key) || c.slot<0) continue;
+            for (Particle p:particles.values()) {
+                if (p.age!=0 || p.used || !LAGUNA_FX.equals(p.name) || p.caster!=p.binding) continue;
+                boolean reverse=p.binding!=c.source;
+                if (!lagunaPair(c.source,c.target,p.binding,p.victim,reverse)) continue;
+                String reflection=reverse?lagunaReflection(tick,p.binding,p.victim):null;
+                if (reverse && reflection==null) continue;
+                Entity source=entity(p.binding),target=entity(p.victim);
+                Point from=p.origin!=null?p.origin:position(source),to=p.end!=null?p.end:position(target);
+                if (from==null || to==null) continue;
+                for (Modifier m:pendingMods) {
+                    if (!LAGUNA_MOD.equals(m.name) || m.caster!=p.binding || m.parent!=p.victim ||
+                            m.duration<=0 || endedMods.contains(m.serial) || beamAreas.containsKey(m.serial) ||
+                            !reverse && good(c.ability) && c.ability!=m.ability) continue;
+                    Area z=new Area(c,m.parent,m.serial,c.time,m.duration,from,
+                        BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.VECTOR);
+                    z.axisEnd=to;z.firstMask=mask(source)&mask(target);
+                    if (reverse) z.bindingName=key(reflection);
+                    beamAreas.put(m.serial,z);
+                    p.used=true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Slow Burn can report the original spell as inflictor, even in the
+    // impact packet. Consume each actual impact or delay removal only once.
+    private record LinaHit(int cast,int victim) {}
+    private LinaHit linaHit(Log l,int source,int victim) {
+        if (BattleRules.LAGUNA.equals(l.name)) {
+            Area match=null;
+            for (Area z:beamAreas.values()) {
+                if (!BattleRules.LAGUNA.equals(z.cast.key) || !endedMods.contains(z.serial) ||
+                        (z.bindingName>=0?z.cast.target:z.cast.source)!=source) continue;
+                if (good(victim) ? z.parent!=victim :
+                        slot(z.parent)>=0 || !Objects.equals(z.cast.targetName,l.target) || ((z.cast.flags^l.flags)&128)!=0)
+                    continue;
+                if (match!=null) return null;
+                match=z;
+            }
+            if (match==null) return null;
+            for (int i=hits.size()-1;i>=0;i--) {
+                Object[] h=hits.get(i);
+                if ((int)h[7]!=l.tick) break;
+                if ((int)h[13]==match.cast.id && (int)h[8]==match.parent) return null;
+            }
+            return new LinaHit(match.cast.id,match.parent);
+        }
+        Cast c=closest(DRAGON_SLAVE,source,0,1200);
+        if (c==null || !good(victim)) return null;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !"lina_spell_dragon_slave_impact".equals(p.name) || p.caster!=source) continue;
+            if (p.owner!=victim) {
+                // Tempest Double shares a combat-log name with its owner.
+                if (!"arc_warden".equals(l.target)) continue;
+                boolean clone=false;
+                for (Modifier m:modifiers.values()) if ("modifier_arc_warden_tempest_double".equals(m.name) &&
+                        m.parent==p.owner && m.caster==victim) {clone=true;break;}
+                if (!clone) continue;
+            }
+            p.used=true;
+            return new LinaHit(c.id,p.owner);
+        }
+        return null;
+    }
+
     // Finger of Death emits one particle per struck unit and a 0.25s delay
     // modifier. CP3 distinguishes the primary beam (CP3==caster) from Scepter
     // splash branches (CP3==primary target). Lotus reflections share the packet.
@@ -7810,6 +8047,44 @@ public final class BattleExport {
         return from+duration;
     }
     private record Channel(int start,Cast cast,int normal,Teleport tp,Packet packetStart) {}
+    private final Map<Integer,Area> tricksAreas=new HashMap<>();
+    private int startTricks(Cast c,int normal) {
+        // The cast particle can be at the clicked point while the actual
+        // field is displaced by collision resolution. Match CP0 against
+        // the phased caster: its same-packet position can be just over
+        // four units past CP0. Still require the measured CP1 radius.
+        Modifier phase=null,host=null;
+        for (Modifier m:pendingMods) if (m.caster==c.source && m.ability==c.ability && !m.isAura) {
+            if ("modifier_riki_tricks_of_the_trade_phase".equals(m.name) && m.parent==c.source && m.duration>0)
+                phase=m;
+            if ("modifier_riki_tricks_of_the_trade_speed".equals(m.name) && m.parent!=c.source)
+                host=m;
+        }
+        if (phase==null) return normal;
+        instantCuts.add(c.slot);
+        boolean follow=host!=null && (c.flags&2)!=0 && host.parent==c.target &&
+            Objects.equals(integer(n(entity(host.parent),"m_iTeamNum"),0),game.teams[c.slot]);
+        if (!follow && (host!=null || good(c.target) && c.target!=c.source)) return phase.duration;
+        int parent=follow?host.parent:c.source;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !"riki_tricks".equals(p.name) || p.caster!=c.source ||
+                    p.origin==null || c.origin==null || p.origin.distance(c.origin)>5) continue;
+            int size=rules.size(c.key,p.name,radius(c),p.rx,p.ry,p.rz);
+            if (size<=0) continue;
+            int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
+            Area z=new Area(c,parent,phase.serial,c.time,phase.duration,p.origin,proof|(follow?BattleRules.FOLLOW:0));
+            z.radius=z.expected=size;
+            z.measured=p.rx;
+            z.residual=Math.round(p.origin.distance(c.origin)*1000);
+            z.firstMask=mask(entity(parent));
+            z.peer=follow?host.serial:0;
+            tricksAreas.put(c.ability,z);
+            // The generic point-order pass runs later in this packet.
+            p.used=true;p.dirty=false;
+            break;
+        }
+        return phase.duration;
+    }
     private final Map<Integer,Modifier> shamanChannelTargets=new HashMap<>();
     private final Map<Integer,List<Integer>> shamanChannelTracks=new HashMap<>();
     private static final int SS_SHOCK_PULSE=8192;
@@ -7909,6 +8184,12 @@ public final class BattleExport {
     private void channelEnd(int handle) throws IOException {
         Channel ch=openChannels.remove(handle);
         if (ch==null) return;
+        if (TRICKS.equals(ch.cast.key) && riki(ch.cast)) {
+            // The last slash can leave a particle behind after a cancel.
+            Area z=tricksAreas.remove(handle);
+            if (z!=null) z.finish(now);
+            instantCuts.add(ch.cast.slot);
+        }
         if (monkeySpring(ch.cast)) {
             finishSpring(ch,now,handle);
             return;
@@ -7998,6 +8279,7 @@ public final class BattleExport {
             if (old!=null && old.cast==c) continue;
             channelEnd(id);
             int normal=BattleRules.SPRING.equals(k) && !monkeySpring(c)?0:BattleCatalog.channel(k,c.level);
+            if (TRICKS.equals(k) && riki(c) && c.tick==tick) normal=startTricks(c,normal);
             if (GRIP.equals(k) && rules.enabled(k)) {
                 // The advertised grip includes spell duration amplification.
                 for (Modifier m:pendingMods) if (baneKind(m.name)==2&&m.caster==c.source&&
@@ -8032,6 +8314,16 @@ public final class BattleExport {
         channelChanges.clear();
         for (int id:new ArrayList<>(openChannels.keySet())) {
             Channel ch=openChannels.get(id);
+            if (TRICKS.equals(ch.cast.key)) {
+                Area z=tricksAreas.get(id);
+                if (z!=null) {
+                    if (endedMods.contains(z.serial) || endedUnit(ch.cast.source) ||
+                            z.peer!=0 && (endedMods.contains(z.peer) || endedUnit(z.parent))) {
+                        channelEnd(id);continue;
+                    }
+                    if (z.peer!=0) z.sample();
+                }
+            }
             if (SS_SHACKLES.equals(ch.cast.key)) {
                 Modifier anchor=shamanChannelTargets.get(id);
                 if (endedUnit(ch.cast.source) || anchor!=null &&
@@ -8218,6 +8510,15 @@ public final class BattleExport {
                     // proximity alone. Keep the hit at the observed target.
                     boolean rip=UD_RIP.equals(l.name);
                     int victim=target>=0?handle(game.heroes[target]):rip?ripUnit(l,actor):CG_HOOK.equals(l.name)?clockVictim(l,actor):caskRelay(l,actor);
+                    int linaCast=-1;
+                    if (actor>=0 && (DRAGON_SLAVE.equals(l.name) || BattleRules.LAGUNA.equals(l.name)) && rules.enabled(l.name)) {
+                        LinaHit strike=linaHit(l,handle(game.heroes[actor]),victim);
+                        if (strike!=null) {
+                            linaCast=strike.cast;
+                            victim=strike.victim;
+                            target=slot(victim);
+                        } else if (target<0) continue;
+                    }
                     boolean silMeepo=actor>=0&&"silencer".equals(game.heroNames[actor])&&"meepo".equals(l.target)
                         &&SIL_LAST.equals(l.name)&&rules.enabled(SIL_LAST);
                     if (silMeepo) {
@@ -8233,7 +8534,7 @@ public final class BattleExport {
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
                             l.amount,l.category,slot(l.owner),l.flags|hookContact(l,actor)|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name)||BattleRules.COOKIE.equals(l.name))?DZ_HEAL:0)
-                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
+                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),linaCast);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -8929,6 +9230,7 @@ public final class BattleExport {
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
         fingerBeams(tick);
+        lagunaBeams(tick);
         updateHooks(tick);
         if (!launches.isEmpty() && rules.enabled(CHAKRAM))
             for (var pair:particles.entrySet()) if (CHAKRAM_RETURN.equals(pair.getValue().name) && !pair.getValue().used)
@@ -8963,6 +9265,14 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (PLASMA_FX.equals(p.name) && rules.enabled(PLASMA)) {
+                boolean ended=endedParticles.contains(pair.getKey());
+                plasmaField(p,ended);
+                if (ended || now-p.created>4500) it.remove();
+                else p.age++;
+                continue;
+            }
+            if (STATIC_LINK.equals(p.name) && rules.enabled(STATIC_LINK)) staticLink(pair.getKey(),p,tick);
             if (kezSlot>=0 && KEZ_HOOK.equals(p.name) && rules.enabled(KEZ_CLAW)) {
                 kezHook(pair.getKey(),p);
                 if (endedParticles.contains(pair.getKey()) || now-p.created>4000) {
@@ -9008,6 +9318,7 @@ public final class BattleExport {
                 if (now-p.curve.from>15000) {note("trailNoEnd");it.remove();}
             } else if (p.used || ++p.age>3) it.remove();
         }
+        if (!staticLinks.isEmpty()) sampleStaticLinks();
         updateNightVoid();
         resolveCallDown(tick);
         // The last wave can be launched in the packet closing its thinker.
@@ -9023,7 +9334,9 @@ public final class BattleExport {
         for (Iterator<Area> it=beamAreas.values().iterator();it.hasNext();) {
             Area z=it.next();
             if (endedMods.contains(z.serial) || deleted.contains(z.parent)) {
-                z.finish(now);it.remove();
+                int end=BattleRules.LAGUNA.equals(z.cast.key)?statusTime(tick,slot(z.parent),
+                    slot(z.bindingName>=0?z.cast.target:z.cast.source),LAGUNA_MOD,false,now):now;
+                z.finish(end);it.remove();
             }
         }
         // The strike particle often arrives in the very packet deleting
@@ -9214,6 +9527,11 @@ public final class BattleExport {
         statusChannels(events);
         for (Tongue tongue:tongues) tongue.finish(now+1);
         terminalTeleports();
+        for (Channel ch:openChannels.values()) if (TRICKS.equals(ch.cast.key) && riki(ch.cast) && now>=ch.start) {
+            Area z=tricksAreas.get(ch.cast.ability);
+            if (z!=null) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+            add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
+        }
         for (Channel ch:openChannels.values()) if (DEATH_WARD.equals(ch.cast.key) && isWitchDoctorHandle(ch.cast.source) && now>=ch.start)
             add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
         for (Channel ch:openChannels.values()) if (BARRAGE.equals(ch.cast.key) && rules.enabled(BARRAGE) && now>=ch.start)
@@ -9274,6 +9592,7 @@ public final class BattleExport {
         for (Remnant r:burning.values()) r.close(now+1,null,false);
         if (!remnants.isEmpty()) out.put("remnants",remnants);
         closeLeshracAuras(packetTick,true);
+        for (StaticLink s:staticLinks.values()) s.close(now+1);
         finishPhases(now+1,true);
         for (Replica r:copies.values()) r.close(now+1);
         if (!sunders.isEmpty()) out.put("sunders",sunders);
@@ -9359,6 +9678,8 @@ public final class BattleExport {
         if (!swaps.isEmpty()) out.put("swaps",swaps);
         out.put("hits",hits);out.put("globals",globals);out.put("life",life);
         Map<String,Object> audit=new TreeMap<>(diagnostics);
+        if (Arrays.asList(game.heroNames).contains("lina") && rules.enabled(DRAGON_SLAVE) &&
+                rules.enabled(BattleRules.LAGUNA)) audit.put("linaEvidence",1);
         if (rules.enabled(NIGHT_VOID) && rules.enabled(NIGHT_FEAR) && rules.enabled(NIGHT_DARKNESS) &&
                 Arrays.asList(game.heroNames).contains("night_stalker")) audit.put("nightStalkerEvidence",1);
         audit.put("unassigned",new ArrayList<>(unknown.values()));

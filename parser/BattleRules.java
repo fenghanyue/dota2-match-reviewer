@@ -34,6 +34,7 @@ final class BattleRules {
         FALCON="kez_falcon_rush", AFTERIMAGE="kez_sai_afterimage_tracking",
         CHARGE="spirit_breaker_charge_of_darkness", BREAK="huskar_life_break", TETHER="wisp_tether",
         IMPALE="lion_impale", VOODOO="lion_voodoo", DRAIN="lion_mana_drain", FINGER="lion_finger_of_death",
+        LAGUNA="lina_laguna_blade",
         HOOK="pudge_meat_hook", DISMEMBER="pudge_dismember",
         SPHERE="item_sphere";
     static final int RING=1, BARRIER=2, BAND=3, CONE=4;
@@ -486,7 +487,7 @@ final class BattleRules {
         return switch (k) {
             case "disruptor_kinetic_field", "mars_arena_of_blood", "monkey_king_wukongs_command" -> RING;
             case WALL, REPLICA, SNARE, "earthshaker_fissure" -> BARRIER;
-            case SLASH, FINGER, ICE_PATH, PYRE -> BAND;
+            case SLASH, FINGER, LAGUNA, ICE_PATH, PYRE -> BAND;
             case FIRE, BREATH -> CONE;
             default -> 0;
         };

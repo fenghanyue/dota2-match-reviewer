@@ -154,7 +154,8 @@ public class BattleDevice extends Instrumentation {
             checkMapTiles();checkMapUnits();
             if(id.equals("9169526277")||id.equals("9167647966")||id.equals("9169723650"))checkSplitWolvesSongs();
             if(id.equals("9169469888")||id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
-            if(java.util.Arrays.asList("9165034472","9166999913","9169591966","9169499895").contains(id))checkBattleHeroes();
+            if(java.util.Arrays.asList("9165034472","9166999913","9169591966","9169499895",
+                    "9166249949","9167099869","9166249993").contains(id))checkBattleHeroes();
         }
         checkPlayback(window);
         if(!legacy){checkConnections();checkBlocks();checkAim();}
@@ -363,6 +364,32 @@ public class BattleDevice extends Instrumentation {
                   return 'FAIL Assassinate';
                 setView('rad');
                 if(at(418.933).crosshairs.length||at(418.933).aimBars.length!==1)return 'FAIL enemy crosshair';
+              }
+              if(data.id=='9166249949'){
+                const link=t=>at(t).connections.some(m=>m.key==='razor_static_link');
+                const field=t=>at(t).areas.find(m=>m.key==='razor_plasma_field');
+                if(!link(52.9)||link(53.333)||!link(52.9))return 'FAIL Static Link';
+                if(field(136.8)?.returning!==false||!field(137.9)?.returning)return 'FAIL Plasma Field';
+                if(![...at(548.4).skillTimers.values()].some(m=>m.key==='razor_eye_of_the_storm'&&m.remaining===22000))
+                  return 'FAIL Eye of the Storm';
+              }
+              if(data.id=='9167099869'){
+                const during=at(1055.433),after=at(1055.467),skill='riki_tricks_of_the_trade';
+                if(!during.channels.some(x=>x.key===skill)||!during.areas.some(x=>x.key===skill)||
+                   !after.areas.some(x=>x.key==='riki_smoke_screen')||after.areas.some(x=>x.key===skill)||
+                   after.channels.some(x=>x.key===skill)||!at(1054.733).hits.some(h=>h.at===1054733&&h.key===skill))
+                  return 'FAIL Tricks of the Trade';
+              }
+              if(data.id=='9166249993'){
+                const strike=t=>at(t).areas.find(a=>a.key==='lina_light_strike_array');
+                const beam=t=>at(t).areas.some(a=>a.key==='lina_laguna_blade');
+                if(!at(1127.533).flights.some(f=>f.key==='lina_dragon_slave'&&f.cone[3]<f.cone[2]))
+                  return 'FAIL Dragon Slave';
+                if(!strike(1671.4)?.warning||strike(1671.733)?.warning!==false||
+                   [...at(1671.8).badges.values()].flat().filter(m=>m.detail==='lina-stun').length!==2)
+                  return 'FAIL Light Strike Array';
+                if(!beam(642)||!at(642.2).hits.some(h=>h.key==='lina_laguna_blade'&&h.amount===254)||!beam(642))
+                  return 'FAIL Laguna Blade';
               }
               if(data.id=='9166999913'){
                 const seats=t=>at(t).snowballs[0]?.passengers.length||0;

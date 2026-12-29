@@ -55,7 +55,14 @@ const BattleIndex=(()=>{
   ['modifier_'+leap+'_taunt',[leap,'嘲讽','control']],
   ['modifier_'+leap+'_slow',[leap,'减速','control']],
  ]);
+ const smoke='riki_smoke_screen',blinkStrike='riki_blink_strike',tricks='riki_tricks_of_the_trade',
+  cloak='riki_backstab',backstab='riki_innate_backstab',rikiFade='modifier_riki_backstab';
+ const plasma='razor_plasma_field',staticLink='razor_static_link',eye='razor_eye_of_the_storm';
+ const dragon='lina_dragon_slave',strikeArray='lina_light_strike_array',laguna='lina_laguna_blade',flameCloak='lina_flame_cloak';
+ const razorAux=k=>/^modifier_razor_(?:plasma_field|static_link|eye_of_the_storm_)/.test(k);
  const timers=new Map([
+  ['modifier_'+flameCloak,[flameCloak,'腾焰斗篷','buff']],
+  ['modifier_'+eye,[eye,'风暴之眼','buff']],
   ['modifier_'+ignis,[ignis,'牵引','control']],
   ['modifier_'+form,[form,'灵魂形态','buff']],
  ]);
@@ -86,6 +93,7 @@ const BattleIndex=(()=>{
  const runeKinds={0:'doubledamage',1:'haste',3:'invis',4:'regen',6:'arcane',9:'shield'};
  const songs=new Set(['largo_song_fight_song','largo_song_double_time','largo_song_good_vibrations']);
  const timedStates=new Map([
+  [strikeArray,{kind:'modifier_stunned',detail:'lina-stun',label:'光击阵 · 眩晕',stun:true}],
   [tbReflect,{kind:tbSlow,detail:'tb-slow',label:'倒影'}],
   [tbWave,{kind:tbFear,detail:'tb-fear',label:'恐惧',stun:true}],
   [torrent,{kind:'modifier_'+torrent,label:'升空',stun:true}],
@@ -238,7 +246,7 @@ const BattleIndex=(()=>{
  for(const k of [illuminate,blind,form,ignis,inner,spear,leap,burn,ice,curse,splinter])importantSkills.add(k);
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
- for(const k of [clap,cinder])importantSkills.add(k);
+ for(const k of [dragon,strikeArray,laguna,flameCloak,smoke,blinkStrike,tricks,cloak,plasma,staticLink,eye,clap,cinder])importantSkills.add(k);
  for(const k of [brewSplit,...brewActions.keys()])importantSkills.add(k);
  for(const k of [wolves,howl,wolfShift,wolfBite])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
@@ -274,6 +282,8 @@ const BattleIndex=(()=>{
   if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||
      k==='modifier_kez_falcon_rush'||k==='modifier_kez_ravens_veil_buff')return 'buff';
   if(k==='modifier_kez_katana_shard_debuff')return 'stun';
+  if(k===rikiFade)return 'buff';
+  if(k==='modifier_'+smoke)return 'silence';
   if(k===liftMod)return 'control';
   if(k===forced||k===frozen)return 'control';
   if(statusClocks.has(k))return statusClocks.get(k)[2];
@@ -875,7 +885,40 @@ const BattleIndex=(()=>{
   }
   const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
   const steps=new Intervals(),invisibility=new Intervals();
-  const pinnedEdicts=new Map(),boltHits=new Set();
+  // A channel hides the body even with its artwork switched off. Track
+  // this separately from player vision, so a visible cast can still show
+  // its ground effect. Ground targeting never identifies a host.
+  const linaEffects=new Set(),legacyLaguna=new Set(),legacyWaves=new Map();
+  const directLina=b?.diagnostics?.linaEvidence===1;
+  if(!directLina&&b?.names.includes(laguna))for(const e of data.events||[]){
+   if(e[2]==='modifier_remove'&&e[5]==='modifier_'+laguna&&e[9]===laguna)
+    legacyLaguna.add([millis(e[1]),Replay.key(e[3]),Replay.key(e[4])].join('/'));
+  }
+  if(!directLina&&b?.names.includes(dragon))for(const f of b.flights){
+   if(cfg(f[2])!==dragon||f[5]!==2||castKey(b.casts[f[6]])!==dragon)continue;
+   if(!legacyWaves.has(f[3]))legacyWaves.set(f[3],new Intervals());
+   legacyWaves.get(f[3]).add('wave',f,f[0],f[1]+1);
+  }
+  const trickLives=new Intervals(),trickChannels=new Map(),trickZones=new Map();
+  const rikiCuts=new Map(),smokeCasts=new Set();
+  if(data.heroNames.includes('riki'))effects.set(rikiFade,['刀光谍影 · 隐身',cloak,true]);
+  const inTricks=(j,t)=>trickChannels.size&&trickLives.at(t).some(e=>e.extra===j);
+  for(const r of b?.channels||[]){
+   const c=b.casts[r[2]];
+   if(castKey(c)!==tricks||!slot(c[2])||r[4]!==c[6]||r[1]<=r[0])continue;
+   const from=Math.max(r[0],c[0]);
+   trickChannels.set(r[2],r);
+   trickLives.add('tricks',r,from,r[1],c[2]);
+   index.add('tricks',r,from,r[1],c);
+  }
+  // Cap each blink's two flashes at the next jump or disappearance.
+  for(const r of b?.moves||[])if(castKey(b.casts[r[2]])===blinkStrike){
+   if(!rikiCuts.has(r[3]))rikiCuts.set(r[3],[]);
+   rikiCuts.get(r[3]).push(r[0]);
+  }
+  for(const [id,r] of trickChannels)rikiCuts.get(b.casts[id][2])?.push(r[0]);
+  for(const cuts of rikiCuts.values())cuts.sort((a,b)=>a-b);
+  const pinnedEdicts=new Map(),boltHits=new Set(),plasmaCasts=new Set();
   for(const r of b?.remnants||[])index.add('remnant',r,r[0],r[1]+(r[7]?350:0));
   for(const r of b?.phases||[]){
    const key=cfg(r[3]),vanish=key===doppel||key===phantasm;
@@ -976,7 +1019,7 @@ const BattleIndex=(()=>{
    }
   }
   function hero(j,t,side){
-   if(!slot(j)||!known(j,t,side)||!alive(j,t)||inTomb(j,t)||vanished(j,t))return null;
+   if(!slot(j)||!known(j,t,side)||!alive(j,t)||inTomb(j,t)||vanished(j,t)||inTricks(j,t))return null;
    const row=rowAt(j,t);
    if(data.heroNames[j]==='ember_spirit'){
     const step=steps.at(t).find(({row})=>row[2]===j);
@@ -1259,7 +1302,7 @@ const BattleIndex=(()=>{
    if(k==='faceless_void')skills.get(i).add(reverse);
    if(k==='centaur')skills.get(i).add(mount);
   }
-  for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k)&&!snapHidden(k)&&!tideHidden({kind:k,skill:v[1]}))effects.set(k,v);
+  for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k)&&!snapHidden(k)&&!razorAux(k)&&!tideHidden({kind:k,skill:v[1]}))effects.set(k,v);
   if(data.heroNames.includes('brewmaster'))effects.set('modifier_'+brewCyclone,['龙卷风 · 滞空',brewCyclone,false]);
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
@@ -1344,6 +1387,7 @@ const BattleIndex=(()=>{
   for(const [kind,[key,label,group]] of timers)effects.set(kind,[label,key,group==='buff']);
   for(const r of b?.links||[]){
    const kind=cfg(r[2]),key=cfg(r[8]),target=r[1],actor=r[3];
+   if((key===eye||key===flameCloak)&&(actor!==target||r[6]!==r[7]||!(r[5]>0)))continue;
    if(!timers.has(kind)||timers.get(kind)[0]!==key||!slot(actor)||!slot(target)||!Number.isInteger(r[12])||
       ![r[6],r[7],r[11]].every(h=>Number.isInteger(h)&&h>0&&h<16777215))continue;
    const end=r[9]===-1?millis(data.duration)+1:r[9];
@@ -1589,7 +1633,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||lycanAux(s.kind)||rubickAux(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||tideHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||lycanAux(s.kind)||rubickAux(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||razorAux(s.kind)||tideHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -2242,6 +2286,12 @@ const BattleIndex=(()=>{
   }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
+   if(kind==='flights'&&cfg(r[2])===dragon){
+    const c=b.casts[r[6]];
+    if(castKey(c)!==dragon||r[5]!==2||r[4]!==-1||r[3]!==c[2]||r[7]!==c[5]||
+       !(r[16]>0&&r[18]>0&&r[19]>0&&r[1]>c[0])||!worldPoint(r.slice(10,12)))continue;
+    linaEffects.add(r[6]);
+   }
    if(kind==='flights'&&cfg(r[2])===ship&&hulls.get(r[6]+':'+r[9])!==r)continue;
    if(kind==='regions'&&castKey(b.casts[r[2]])===xMark){
     const c=b.casts[r[2]];
@@ -2294,6 +2344,52 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    if(kind==='regions'){
     const c=b.casts[r[2]],key=castKey(c);
+    if(key===strikeArray){
+     // The entity identifies the landing site. Only its release particle
+     // authorizes a flash. Never use a later particle to size the warning.
+     if(!slot(c[2])||!(r[9]&1)||!worldPoint(r.slice(4,6)))continue;
+     const burst=!!(r[9]&1024)&&r[18]>=c[0]&&r[6]>0&&r[6]<4000;
+     const start=Math.max(c[0],r[0],r[14]),stop=burst?r[18]:r[1];
+     if(start<stop&&r[21]>0&&r[21]<4000){
+      index.add('strikeWarning',r,start,stop,c);
+      linaEffects.add(r[2]);
+     }
+     if(burst){
+      index.add('strikeBurst',r,r[18],r[18]+400,c);
+      linaEffects.add(r[2]);
+     }
+     continue;
+    }
+    if(key===laguna){
+     const reflected=cfg(r[25])===counter||cfg(r[25])==='item_lotus_orb';
+     if(r[13]===3&&slot(c[2])&&r[3]>0&&(reflected?r[3]===c[5]&&slot(c[3]):!c[7]||r[3]===c[7])&&
+        worldPoint(r.slice(4,6))&&worldPoint(r.slice(16,18))){
+      const start=Math.max(c[0],r[0]);
+      index.add('laguna',r,start,r[1]>start?r[1]:start+250,reflected);
+      linaEffects.add(r[2]);
+     }
+     continue;
+    }
+    if(key===smoke)smokeCasts.add(r[2]);
+    if(key===tricks){
+     if(r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6))&&(r[9]&6)===6){
+      trickZones.set(r[2],r);
+      if(!trickChannels.has(r[2]))index.add('trickZone',r,Math.max(c[0],r[0],r[14]),r[1],c);
+     }
+     continue;
+    }
+    if(key===plasma){
+     // Two thinkers can spawn together. Only their particles identify
+     // separate starts and turns. Never replay a legacy summon as a ring.
+     if((r[9]&30)===30&&slot(c[2])&&r[6]>0&&r[6]<4000&&r[10]>=c[0]&&r[10]<r[1]){
+      const turn=r[12][0];
+      if(turn>r[10]&&turn<r[1]){
+       plasmaCasts.add(r[2]);
+       index.add('plasma',r,r[10],r[1],turn);
+      }
+     }
+     continue;
+    }
     if(songs.has(key)){
      if((r[9]&2062)===2062&&r[0]===c[0]&&r[3]===c[5]&&slot(c[2])&&
         r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6)))index.add('song',r,r[0],r[0]+480,c);
@@ -2371,6 +2467,12 @@ const BattleIndex=(()=>{
     }
     if(key===xMark||key===tidal)hold=650;
     if(key===totem||key===vacuum)hold=0;
+    if(key===blinkStrike){
+     if(r[0]!==r[1]||c[2]!==r[3]||r[0]<c[0]||!worldPoint(r.slice(4,6))||
+        !worldPoint(r.slice(6,8))||r[4]===r[6]&&r[5]===r[7])continue;
+     const cuts=rikiCuts.get(r[3]),next=cuts[last(cuts,r[0],1)+1];
+     hold=Math.min(420,(next??Infinity)-r[0]);
+    }
     if(key===amBlink||key===strike)hold=600;
     if(key===cookie||key===spit)hold=380;
     if(key===bearReturn)hold=760;
@@ -2430,7 +2532,7 @@ const BattleIndex=(()=>{
     index.add('impact',r,r[0],Math.max(r[0]+275,latch?pullEnds.get(r[2])||0:0));
    }
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
-   if(kind==='channels'&&[illuminate,kisses].includes(castKey(b.casts[r[2]]))){
+   if(kind==='channels'&&[illuminate,kisses,tricks].includes(castKey(b.casts[r[2]]))){
     continue;
    }
    const jumping=kind==='channels'&&castKey(b.casts[r[2]])===spring&&monkey(b.casts[r[2]]);
@@ -2578,6 +2680,49 @@ const BattleIndex=(()=>{
      }
      continue;
     }
+    if(kind==='strikeWarning'||kind==='strikeBurst'){
+     const c=extra,actor=c[2],warning=kind==='strikeWarning';
+     if(!p.layers.areas||!allowedKey(strikeArray)||!showCast(c,side,t)||
+        !own(actor,side)&&(warning||!visible(r[8],side)||!known(actor,from,side)))continue;
+     out.areas.push({key:strikeArray,actor,cast:r[2],owner:r[3],point:r.slice(4,6),
+      radius:warning?r[21]:r[6],warning,from,phase:(t-from)/(end-from)});
+     continue;
+    }
+    if(kind==='laguna'){
+     const c=b.casts[r[2]],reflected=extra,actor=reflected?c[3]:c[2],target=reflected?c[2]:c[3];
+     if(!p.layers.flights||!allowedKey(laguna)||!showCast(c,side,t)||!hero(actor,t,side)||
+        slot(target)&&!hero(target,t,side))continue;
+     if(side!=='all'&&(!c[7]||!slot(c[3])||!visible(r[8],side)||!known(c[3],c[0],side)||
+        !known(c[3],from,side)||!known(c[3],t,side)))continue;
+     out.areas.push({key:laguna,actor,target,cast:r[2],owner:r[3],point:r.slice(4,6),axis:r.slice(16,18),
+      radius:0,reflected,from});
+     continue;
+    }
+    if(kind==='tricks'||kind==='trickZone'){
+     const c=extra,cast=r[2],actor=c[2],z=trickZones.get(cast);
+     if(!allowedKey(tricks)||!showCast(c,side,t)||!alive(actor,t))continue;
+     const riding=!!(z?.[9]&32),host=riding&&c[7]===z[3]?c[3]:-1;
+     const i=riding?last(z[11],t,4):-1;
+     if(z&&!own(actor,side)&&(!visible(z[8],side)||i>=0&&!visible(z[11][i+3],side)))continue;
+     if(riding&&slot(host)&&(!known(host,from,side)||!hero(host,t,side)))continue;
+     // A legacy channel can lack a zone. Its own point is useful for
+     // placing the bar only, never for manufacturing an attack radius.
+     const point=riding&&slot(host)?hero(host,t,side):i>=0?z[11].slice(i+1,i+3):
+      z?z.slice(4,6):own(actor,side)?c.slice(13,15):null;
+     if(!point||!worldPoint(point))continue;
+     if(z&&p.layers.areas&&t>=z[0]&&t<z[1])out.areas.push({key:tricks,actor,cast,owner:z[3],point,radius:z[6],from});
+     if(kind==='tricks'&&p.layers.states)out.channels.push({key:tricks,actor,cast,point,host,
+      elapsed:t-from,normal:r[3],remaining:Math.max(0,r[3]-(t-from))});
+     continue;
+    }
+    if(kind==='plasma'){
+     const c=b.casts[r[2]],actor=c[2],point=hero(actor,t,side);
+     if(!p.layers.areas||!allowedKey(plasma)||!point||!showCast(c,side,t)||
+        !own(actor,side)&&!known(actor,from,side))continue;
+     const returning=t>=extra,ratio=returning?(end-t)/(end-extra):(t-from)/(extra-from);
+     out.areas.push({key:plasma,cast:r[2],actor,owner:r[3],point,radius:r[6]*ratio,returning,from});
+     continue;
+    }
     if(kind==='earthWarning'||kind==='earthBurst'){
      const c=b.casts[r[2]],impact=kind==='earthBurst',secondary=!!(r[9]&256);
      // The first warning is private. A Shard's next telegraph reveals
@@ -2589,6 +2734,18 @@ const BattleIndex=(()=>{
     }
     if(kind==='phase'){
      const [start,stop,actor,,handle,target,x,y,tx,ty,mask,normal,detail]=r,key=extra;
+     if(key===staticLink){
+      // Non-roster recipients (including illusions) have their own
+      // per-packet samples. Buff and debuff expiry never extend the beam.
+      const c=b.casts[detail],origin=hero(actor,t,side);
+      if(!origin||!p.layers.flights||!allowedKey(key)||castKey(c)!==key||c[2]!==actor||
+         !showCast(c,side,t)||!visible(mask,side)||normal<0||normal>start)continue;
+      const dest=slot(target)?known(target,normal,side)&&hero(target,t,side):[tx,ty];
+      if(dest&&worldPoint(dest)&&!out.connections.some(m=>m.key===key&&
+         (m.actor===actor&&m.handle===handle||m.actor===target&&m.target===actor)))
+       out.connections.push({key,actor,source:actor,target,cast:detail,handle,origin,dest,from:normal});
+      continue;
+     }
      if(key===earth){
       if(p.layers.states&&allowedKey(key)&&own(actor,side)&&hero(actor,t,side))
        out.earthWindup={key,actor,elapsed:t-start,normal};
@@ -3007,7 +3164,11 @@ const BattleIndex=(()=>{
         !own(target,side)&&(!visible(r[12],side)||!known(target,from,side))||
         !own(actor,side)&&(!known(actor,from,side)||!known(actor,t,side)))continue;
      const id=target+':'+extra,old=out.skillTimers.get(id);
-     if(!old||old.from<=from)out.skillTimers.set(id,{key,label,target,from,remaining:Math.max(0,r[10]-(t-from))});
+     const remaining=Math.max(0,r[10]-(t-from));
+     if(key===eye&&old){
+      // One icon, one clock per active modifier serial, earliest first.
+      old.clocks=(old.clocks||[old.remaining]).concat(remaining).sort((a,b)=>a-b);
+     }else if(!old||old.from<=from)out.skillTimers.set(id,{key,label,target,from,remaining});
      continue;
     }
     if(kind==='clockStatus'){
@@ -3411,6 +3572,26 @@ const BattleIndex=(()=>{
       out.skillTimers.set(r.target+':'+r.kind,{key:ignis,label:'牵引',target:r.target,from,remaining:0});
      continue;
     }
+    if(kind==='state'&&(r.kind==='modifier_'+laguna||r.skill==='lina_slow_burn'||r.skill==='lina_fiery_soul'))continue;
+    if(kind==='state'&&r.kind==='modifier_invisible'&&r.skill===cloak&&Replay.key(r.actor)==='riki'&&
+       data.heroNames[r.target]==='riki'){
+     // A sentry may grant sight long after fade. Test the present
+     // perspective, not the visibility mask at modifier creation.
+     if(p.layers.states&&allowedKey(cloak)&&allowed(p,'state',rikiFade)&&hero(r.target,t,side)){
+      const list=out.badges.get(r.target)||[];
+      if(!list.some(b=>b.key===rikiFade))list.push({key:rikiFade,skill:cloak,detail:'riki-fade',rank:4,label:'刀光谍影 · 隐身'});
+      out.badges.set(r.target,list);
+     }
+     continue;
+    }
+    if(kind==='state'&&(r.skill===eye||r.skill===flameCloak)&&r.kind==='modifier_'+r.skill){
+     const id=r.target+':'+r.kind;
+     if(!exactTimers.has(id)&&p.layers.states&&allowedKey(r.skill)&&allowed(p,'state',r.kind)&&
+        stateAllowed(r,side,t)&&sourceKnown(r,side,t))
+      out.skillTimers.set(id,{key:r.skill,label:timers.get(r.kind)[1],target:r.target,from,
+       remaining:finite(r.expectedEnd)?Math.max(0,millis(r.expectedEnd)-t):0});
+     continue;
+    }
     if(kind==='state'&&(exactTimers.has(r.target+':'+r.kind)||r.kind==='modifier_'+blind||
        r.kind==='modifier_blinding_light_knockback'))continue;
     if(kind==='state'&&Replay.key(r.actor)==='rattletrap'&&!r.stolen){
@@ -3486,7 +3667,9 @@ const BattleIndex=(()=>{
      if(r.skill===blur||r.kind===blurred||r.skill===strike||r.skill==='phantom_assassin_coup_de_grace'||
         r.kind==='modifier_phantom_assassin_mark_of_death')continue;
      if(sawState(r)||r.skill===breath||r.skill===punch&&r.kind==='modifier_knockback')continue;
-     if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||tideHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(r.skill===smoke&&(r.kind!=='modifier_'+smoke||!allowedKey(smoke))||
+        r.skill===blinkStrike||r.skill===tricks||r.skill===cloak)continue;
+     if(razorAux(r.kind)||wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||tideHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -3776,6 +3959,29 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===blinkStrike||k===cloak||k===backstab&&inTricks(r[2],from))continue;
+     if(k===tricks&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
+        out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3])))continue;
+     if(k===strikeArray||k===flameCloak||k==='lina_slow_burn'||k==='lina_fiery_soul')continue;
+     if(k===dragon||k===laguna){
+      const cast=b.casts[r[13]],target=r[3],actor=r[2];
+      // Old damage rows can include a periodic tick under the same spell
+      // name. Require a live wave or a recorded discharge in that packet.
+      if(!directLina&&(k===dragon?!legacyWaves.get(actor)?.at(from).length:
+         !legacyLaguna.has([from,data.heroNames[actor],data.heroNames[target]].join('/'))))continue;
+      if(!p.layers.flights||!allowedKey(k)||!(r[9]>0)||!slot(r[2])||
+         directLina&&castKey(cast)!==k||
+         (k===dragon||side!=='all'||!directLina)&&(!slot(r[3])||r[12]&(32|128))||
+         !visible(r[4],side)||!known(r[2],from,side)||!known(r[2],t,side)||
+         !known(r[3],from,side)||!known(r[3],t,side)||!worldPoint(r.slice(5,7))||
+         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from))continue;
+      out.hits.push({key:k,actor:r[2],target:r[3],handle:r[8],point:r.slice(5,7),at:from,
+       amount:r[9],phase:(t-from)/(end-from)});
+      continue;
+     }
+     if(k===eye||k===staticLink)continue;
+     if(k===plasma&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
+        data.teams[r[2]]===data.teams[r[3]]||out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]&&h.actor===r[2])))continue;
      if(k===ship||k===torrent||k===tidal||k==='kunkka_tidebringer')continue;
      if(k===packHunter||k===howl||k===shell||k===lift||k==='phantom_assassin_coup_de_grace')continue;
      // A missing or hidden hop still leaves its independently recorded hit.
@@ -3961,8 +4167,9 @@ const BattleIndex=(()=>{
      const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k==='clinkz_burning_barrage'||k===iceShards||k===venomGale||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
-     const gushCast=k===tideGush&&r[5]===2&&r[4]===-1&&r[6]>=0?b.casts[r[6]]:null;
-     const ownGush=gushCast&&castKey(gushCast)===tideGush&&r[3]===gushCast[2]&&r[7]===gushCast[5]&&
+     if(k===dragon&&t<b.casts[r[6]][0])continue;
+     const gushCast=(k===tideGush||k===dragon)&&r[5]===2&&r[4]===-1&&r[6]>=0?b.casts[r[6]]:null;
+     const ownGush=gushCast&&castKey(gushCast)===k&&r[3]===gushCast[2]&&r[7]===gushCast[5]&&
       same(r[3],side)&&showCast(gushCast,side,t);
      const tideTrackCast=(k===tideGush||k===tideDead)&&r[5]===1&&r[6]>=0?b.casts[r[6]]:null;
      const ownTideTrack=tideTrackCast&&castKey(tideTrackCast)===k&&r[3]===tideTrackCast[2]&&
@@ -4080,7 +4287,10 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='cast'&&(songs.has(k)||k===lick&&onTongue.has(extra)))continue;
-    if(kind==='cast'&&k===rush)continue;
+    if(k===tricks&&(kind!=='cast'||trickChannels.has(extra)||trickZones.has(extra)))continue;
+    if(kind==='cast'&&(k===blinkStrike||k===smoke&&smokeCasts.has(extra)))continue;
+    if(kind==='cast'&&(linaEffects.has(extra)||k===flameCloak||k==='lina_fiery_soul'||k==='lina_slow_burn'))continue;
+    if(kind==='cast'&&(k===rush||k===staticLink||k===eye||k===plasma&&plasmaCasts.has(extra)))continue;
     if(kind==='cast'&&(k==='terrorblade_demon_zeal'||k==='terrorblade_dark_unity'))continue;
     if(kind==='cast'&&(k===ship||k===tidal||k===torrent||k==='kunkka_return'))continue;
     if(kind==='moves'&&(k===xMark||k===tidal)){
@@ -4216,6 +4426,11 @@ const BattleIndex=(()=>{
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
     }else if(!allowedKey(k,c[2],c))continue;
     const actor=c[2],target=c[3];
+    if(k===blinkStrike&&kind==='moves'){
+     if(p.layers.flights&&hero(actor,t,side)&&(own(actor,side)||visible(r[8],side)&&known(actor,from,side)))
+      out.moves.push({key:k,actor,cast:r[2],origin:r.slice(4,6),dest:r.slice(6,8),ended:true,phase:(t-from)/420});
+     continue;
+    }
     const carrier=bearCast(c)?observedBear(c,t,side):null;
     if(k===bearReturn&&bearCast(c)){
      if(!carrier)continue;
@@ -4309,6 +4524,14 @@ const BattleIndex=(()=>{
      const mask=change<0?r[8]:r[11][change+3];
      if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
      if(side!=='all'&&k==='lion_finger_of_death'&&(r[9]&256)&&!visible(r[8],side))continue;
+     if(k===smoke){
+      // The aura on each victim is refreshed in 50 ms steps. Only
+      // the fixed thinker has the smoke screen's normal duration.
+      if(r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6)))
+       out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),from,radius:r[6],
+        remaining:Math.max(0,r[7]-(t-from))});
+      continue;
+     }
      if(k===torrent){
       // Old exports contain a thinker position but no splash clock. Never
       // reveal its location to opponents based on the thinker's mask alone.
@@ -4385,7 +4608,7 @@ const BattleIndex=(()=>{
       if(info&&t-from<430&&(p.layers.states||p.layers.flights)){
        const visiblePair=visible(c[4],side)&&known(target,from,side)&&known(target,t,side);
        const spell=visiblePair&&p.layers.flights&&info.keys.size===1&&(!info.flight||t>=info.flight[0])?[...info.keys][0]:null;
-       const aim=spell&&!info.flight&&worldPoint(c.slice(17,19))&&worldPoint(c.slice(13,15));
+       const aim=spell&&spell!==laguna&&!info.flight&&worldPoint(c.slice(17,19))&&worldPoint(c.slice(13,15));
        out.reflections.push({actor,at:from,cast:extra,spell,flash:p.layers.states,
         target:aim?target:null,origin:aim?c.slice(13,15):null,aim:aim?c.slice(17,19):null});
       }
@@ -4420,7 +4643,7 @@ const BattleIndex=(()=>{
      if(rewind){
       aim=own(actor,side)&&t>=rewind[0]?rewind.slice(4,6):null;
      }
-     if(k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning)aim=null;
+     if(k===laguna||k===dragon||k===strikeArray||k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning)aim=null;
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];

@@ -443,7 +443,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     const ownThrown=['batrider_flamebreak','brewmaster_cinder_brew'].includes(f.key)&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
-    const ownGush=f.key==='tidehunter_gush'&&flight&&b.names[flight[2]]===f.key&&
+    const ownGush=(f.key==='tidehunter_gush'||f.key==='lina_dragon_slave')&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
     const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';
@@ -463,6 +463,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     marks+=badges.length;
     for(const m of badges){
      if(m.key===null){assert.equal(m.skill,null);redacted++;continue}
+     if(m.detail==='riki-fade'){
+      assert.ok(d.heroNames[target]==='riki'&&index.hero(target,t,side)&&
+       records[target].get('modifier_invisible')?.some(r=>r.from<=t&&t<r.end),d.id+' unobserved cloak');
+      continue;
+     }
      if(m.detail==='pl-invisible'||m.detail==='flame-guard'){
       const row=b.phases.find(r=>r[2]===target&&b.names[r[3]]===m.skill&&r[0]<=t&&t<r[1]);
       assert.ok(row&&(d.teams[target]===team||m.detail==='flame-guard'&&visible(row[10],team)&&known(target,row[0],team)));
@@ -750,6 +755,21 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const c of s.cards)assert.ok(c.count<=s.badges.size,d.id+' inferred group size');
    for(const z of s.areas){
+    if(z.key==='lina_laguna_blade'){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner&&r[13]===3);
+     assert.ok(row&&visible(row[8],team)&&z.target>=0&&known(z.target,z.from,team)&&known(z.target,t,team)&&
+      known(z.actor,z.from,team)&&known(z.actor,t,team),d.id+' hidden Laguna Blade endpoint');
+     assert.deepEqual(Array.from(z.axis),row.slice(16,18));
+    }
+    if(z.key==='lina_light_strike_array'&&d.teams[z.actor]!==team){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner);
+     assert.ok(row&&visible(row[8],team)&&!z.warning&&row[18]<=t&&(row[9]&1024),d.id+' private LSA warning');
+    }
+    if(z.key==='riki_tricks_of_the_trade'){
+     const row=b.regions.find(r=>r[2]===z.cast&&r[3]===z.owner),c=b.casts[z.cast];
+     assert.ok(row&&row[0]<=t&&t<row[1],d.id+' expired Tricks area');
+     if(row[9]&32&&c[3]>=0)assert.deepEqual(Array.from(z.point),Array.from(index.hero(c[3],t,side)));
+    }
     if(z.key==='lycan_summon_wolves'&&z.unit){
      const row=b.regions.find(r=>r[3]===z.owner&&r[0]<=t&&t<r[1]&&(r[9]&17)===17&&
       b.names[b.casts[r[2]][1]]===z.key);
@@ -825,7 +845,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }else assert.equal(d.teams[actor],team,d.id+' private replica or trail');
    }
    for(const m of s.moves){
-    if(m.key==='kunkka_x_marks_the_spot'||m.key==='kunkka_tidal_wave'){
+    if(m.key==='riki_blink_strike'){
+     const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[0]+420);
+     assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team)&&
+      (d.teams[m.actor]===team||visible(row[8],team)),d.id+' hidden Blink Strike');
+     assert.deepEqual(Array.from(m.dest),row.slice(6,8));
+    }else if(m.key==='kunkka_x_marks_the_spot'||m.key==='kunkka_tidal_wave'){
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+650);
      assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team));
      if(m.ended)assert.ok(row[1]<=t&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[1],team));
@@ -887,7 +912,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const m of s.connections){
     if(m.key==='troll_warlord_battle_trance')assert.ok(m.target>=0,d.id+' unseen nonhero target');
-    if(m.key!=='windrunner_shackleshot')assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
+    if(m.key==='razor_static_link'){
+     assert.ok(b.phases.some(r=>r[12]===m.cast&&r[4]===m.handle&&r[11]===m.from&&
+      r[0]<=t&&t<r[1]&&visible(r[10],team)),d.id+' hidden static link at '+t);
+     assert.ok(known(m.actor,m.from,team)&&known(m.actor,t,team));
+    }else if(m.key!=='windrunner_shackleshot')assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
     if(m.key==='batrider_flaming_lasso'){
      assert.ok(known(m.source,m.from,team)&&known(m.source,t,team),d.id+' hidden lasso anchor');

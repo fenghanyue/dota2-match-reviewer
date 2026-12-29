@@ -13,6 +13,48 @@ public final class ReplayReportTest {
     assert ReplayExport.shareWeaverLapseCooldown(30f,0f).floatValue()==30f; // first self packet
     assert ReplayExport.shareWeaverLapseCooldown(null,0f).floatValue()==0f;
     assert ReplayExport.shareWeaverLapseCooldown(null,null)==null;
+    // The two Plasma Field thinkers can be born together. Preserve the
+    // observed launch offset (including packet quantisation) exactly once.
+    assert BattleExport.plasmaStart(1033,1000,1000,false)==1033;
+    assert BattleExport.plasmaStart(1033,1000,1000,true)==1033;
+    assert BattleExport.plasmaStart(1033,1000,1800,true)==1833;
+    assert BattleExport.plasmaStart(1033,1000,1867,true)==1900;
+    assert BattleExport.plasmaStart(1033,1000,1800,false)==-1;
+    assert BattleExport.plasmaStart(1033,1000,2600,true)==-1;
+    // A shared hero name never promotes an illusion or a clone to a
+    // roster target. The particle still identifies its own unit handle.
+    assert BattleExport.blinkTarget(0,true,3,2,"bex")==1;
+    assert BattleExport.blinkTarget(0,true,2,2,"crystal_maiden")==2;
+    assert BattleExport.blinkTarget(0,false,2,2,"npc_dota_creep_lane")==3;
+    assert BattleExport.blinkTarget(0,false,3,2,"npc_dota_creep_siege")==3;
+    assert BattleExport.blinkTarget(0,false,4,2,"npc_dota_creep_neutral")==4;
+    assert BattleExport.blinkTarget(128,true,3,2,"spirit_breaker")==5;
+    assert BattleExport.blinkTarget(0,false,3,2,"meepo")==6;
+    assert BattleExport.blinkTarget(0,false,0,2,null)==6;
+    BattleRules rikiRules=new BattleRules("dota_v7056");
+    String trade="riki_tricks_of_the_trade";
+    assert BattleCatalog.channel(trade,1)==2000;
+    assert rikiRules.size(trade,"riki_tricks",425,425,425,425)==425;
+    assert rikiRules.size(trade,"riki_tricks",425,450,450,450)==0;
+    assert BattleCatalog.radius("riki_smoke_screen",1)+
+        BattleCatalog.radiusBonus("riki_smoke_screen",java.util.Set.of("special_bonus_unique_riki_7"))==450;
+    // Laguna Blade uses the actual CP handles. A reflected particle cannot
+    // authorize a forward beam, or a hit on the illusion's owner.
+    assert BattleExport.lagunaPair(101,202,101,202,false);
+    assert !BattleExport.lagunaPair(101,202,101,203,false);
+    assert !BattleExport.lagunaPair(101,202,202,101,false);
+    assert BattleExport.lagunaPair(101,202,202,101,true);
+    assert !BattleExport.lagunaPair(101,0,202,101,true);
+    assert !BattleExport.lagunaPair(101,202,0,0,false);
+    assert !BattleExport.lagunaPair(101,0,101,16777215,false);
+    BattleRules linaRules=new BattleRules("dota_v7055");
+    assert linaRules.shape(BattleRules.LAGUNA)==BattleRules.BAND;
+    assert new BattleRules("unknown").shape(BattleRules.LAGUNA)==0;
+    assert linaRules.width("lina_dragon_slave",1075).equals(new BattleRules.Width(275,200));
+    assert linaRules.width("lina_dragon_slave",1275).equals(new BattleRules.Width(275,200));
+    assert BattleCatalog.radius("lina_light_strike_array",1)==250;
+    assert linaRules.size("lina_light_strike_array","lina_spell_light_strike_array",250,250,250,250)==250;
+    assert linaRules.size("lina_light_strike_array","lina_spell_light_strike_array",250,0,0,0)==0;
     var clock = new ReplayExport("1", 2, 0, null, null, 0);
     clock.startTick=clock.previousTick=100;
     clock.updateClock(100,false,20);
