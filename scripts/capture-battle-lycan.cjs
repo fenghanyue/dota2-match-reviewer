@@ -14,6 +14,8 @@ require('./capture-battle-scenes.cjs')([
  [a,1173.75,'11-survivor',8,hero],
  [a,1182.31,'12-last',8,hero],
  [a,1182.36,'13-next',8,hero],
+ [a,1238.45,'29-glimmer',8,'techies','rad'],
+ [a,1238.57,'30-unmarked',8,'techies','rad'],
  [b,989.18,'14-concealed',8,[16841,15371],'rad'],
  [b,989.23,'15-observed',8,[16841,15371],'rad'],
  [b,989.29,'16-hidden',8,[16841,15371],'rad'],
