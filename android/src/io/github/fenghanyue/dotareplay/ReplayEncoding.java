@@ -14,6 +14,7 @@ import java.util.Set;
 final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
+    private int runeName=-1,runeBinding=-1;
     private int latestBrewEnd;
     private int latestBaneEnd;
     private int latestBattleUnitEnd,latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
@@ -199,6 +200,13 @@ final class ReplayEncoding {
                     if(field.equals("actions")&&(value!=(int)value || col==2&&(value<0||value>=10)
                             || col==5&&(value<0||value>3) || col==6&&(value< -1||value>=10)))
                         throw invalid(field);
+                    // A rune may carry its original type after the binding
+                    // name. Check the dictionary after reading all tables.
+                    if(col==26&&field.equals("regions")){
+                        if(value!=(int)value||value< -1||value>255||runeBinding>=0&&runeBinding!=name)
+                            throw invalid(field);
+                        runeBinding=name;
+                    }
                     if(flight&&col==5){
                         kind=(int)value;
                         if(kind!=value||kind!=0&&name<0)throw invalid(field);
@@ -774,8 +782,10 @@ final class ReplayEncoding {
                 case "names":
                     j.beginArray();
                     while(j.hasNext()){
-                        if(++names>16384||j.peek()!=JsonToken.STRING||!j.nextString().matches("[a-z0-9_]{1,96}"))
-                            throw invalid(field);
+                        if(++names>16384||j.peek()!=JsonToken.STRING)throw invalid(field);
+                        String key=j.nextString();
+                        if(!key.matches("[a-z0-9_]{1,96}"))throw invalid(field);
+                        if(key.equals("dota_item_rune"))runeName=names-1;
                     }
                     j.endArray();
                     break;
@@ -791,7 +801,7 @@ final class ReplayEncoding {
                     break;
                 case "casts": rows(j,field,16,25);break;
                 case "actions": case "innates": rows(j,field,9,9);break;
-                case "regions": rows(j,field,16,26);break;
+                case "regions": rows(j,field,16,27);break;
                 case "flights": rows(j,field,17,22);break;
                 case "channels": rows(j,field,7,12);break;
                 case "moves": rows(j,field,9,12);break;
@@ -823,6 +833,7 @@ final class ReplayEncoding {
             }
         }
         j.endObject();
+        if(runeBinding>=0&&runeBinding!=runeName)throw invalid("regions rune binding");
         if(!seen.containsAll(Arrays.asList("version","names","paths","life","casts","regions","flights",
                 "channels","moves","links","hits","globals")))throw invalid("incomplete battle");
     }
