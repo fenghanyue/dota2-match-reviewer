@@ -403,6 +403,7 @@ final class ReplayLibrary {
                             if(layer.equals("heroMarks"))entry.capabilities.add("monkeyKing:1");
                             if(layer.equals("medusaGaze"))entry.capabilities.add("medusa:1");
                             if(layer.equals("deathWards"))entry.capabilities.add("witchDoctorWard:1");
+                            if(layer.equals("deathTombs"))entry.capabilities.add("undyingDeathTomb:1");
                             j.skipValue();
                         }
                         j.endObject();

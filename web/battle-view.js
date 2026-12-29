@@ -10,6 +10,7 @@ const BattleView=(()=>{
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const relocate='wisp_relocate';
+ const decay='undying_decay',soulRip='undying_soul_rip',tombstone='undying_tombstone',fleshGolem='undying_flesh_golem';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
  const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
@@ -40,7 +41,7 @@ const BattleView=(()=>{
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
-  k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
+  k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
@@ -233,6 +234,7 @@ const BattleView=(()=>{
       const x=Math.round(u+dx+Math.sign(dx)*step-bw/2),y=Math.round(v+dy+Math.sign(dy)*step-bh/2);
       if(!free(x,y,bw,bh)||points.some(({i,u,v})=>scene.badges.get(i)?.length&&
        x<u+edge+16&&x+bw>u+edge-9&&y<v-edge+12&&y+bh>v-edge-9))continue;
+      if(pin.anchorColor)path([[u,v],[clamp(u,x,x+bw),clamp(v,y,y+bh)]],pin.anchorColor,1.3);
       place(cls,x,y,html,'width:'+bw+'px;height:'+bh+'px;'+style);
       reserve(x,y,bw,bh);
       return true;
@@ -264,6 +266,27 @@ const BattleView=(()=>{
     return pinAnnotation(pin,Math.round(size*1.45),8,'battleChannelBar',
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
+   }
+   for(const z of scene.tombstones??[]){
+    const [x,y]=px(z.point);
+    if(!inView([x,y],10))continue;
+    const clock=z.remaining>0?(Math.max(100,z.remaining)/1000).toFixed(1)+'秒':'';
+    const guest=z.occupant==null?null:data.heroNames[z.occupant];
+    const desc='墓碑'+(clock?' · '+clock:'')+(guest?' · '+name(guest)+' 躲入':'');
+    const content='<span aria-label="'+esc(desc)+'">'+art(tombstone)+(guest?img('hero',guest):'')+(clock?'<b>'+clock+'</b>':'')+'</span>';
+    const width=21+(guest?17:0)+(clock?35:0),height=20,ink='--mark-color:'+color(tombstone)+';';
+    const cls='battleHeroMark battleStatusTimer battleTombstone';
+    // The icon is anchored at the summoned entity. If a portrait covers
+    // it, keep a small world-space dot and place the card beside that dot.
+    if(free(x-10,y-10,width,height)){
+     place(cls,x-10,y-10,content,'width:'+width+'px;height:'+height+'px;'+ink);
+     reserve(x-10,y-10,width,height);
+    }else{
+     const anchor={u:x,v:y,anchorColor:color(tombstone)};
+     if(!pinAnnotation(anchor,width,height,cls,content,ink,false,true))
+      pinAnnotation(anchor,guest?38:21,height,cls,'<span aria-label="'+esc(desc)+'">'+art(tombstone)+(guest?img('hero',guest):'')+'</span>',ink,false,true);
+     circle(x,y,4,'#273427',color(tombstone),1.7);
+    }
    }
    for(const w of scene.deathWards??[]){
     const [x,y]=px(w.point);
@@ -995,6 +1018,8 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(k!=='ringmaster_wheel'&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k===tombstone&&c.deployed)continue;
+    if(k===fleshGolem&&scene.badges.get(c.actor)?.some(m=>m.detail==='undying-golem'))continue;
     if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
     if(k===switcheroo&&scene.wardForms.has(c.actor))continue;
     if(k===nightDark&&scene.badges.get(c.actor)?.some(m=>m.detail==='night-darkness'))continue;
@@ -1156,10 +1181,20 @@ const BattleView=(()=>{
    }
    for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
-    const [x,y]=px(hit.point),tint=color(hit.key);
+    const pin=hit.key===soulRip&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.pulse){
+    if(hit.key===soulRip){
+     const ink=hit.heal?'#6bff99':'#ff7075',r=(hit.target>=0?size/2+4:12)+hit.phase*13;
+     ctx.shadowBlur=7;ctx.shadowColor=ink;
+     circle(x,y,r,ink+'1c',ink,2.5);
+     ctx.shadowBlur=0;
+     const u=x-r*.72,v=y-r*.72;
+     circle(u,v,5,'#111d24',ink,1);
+     path([[u-3,v],[u+3,v]],ink,1.6);
+     if(hit.heal)path([[u,v-3],[u,v+3]],ink,1.6);
+    }else if(hit.pulse){
      const r=7+hit.phase*13;circle(x,y,r,null,'#ffd18a',1.7,[3,2]);
     }else if(hit.flash){
      const r=Math.max(size/2+3,10)+hit.phase*15;
@@ -1304,6 +1339,10 @@ const BattleView=(()=>{
     }
    }
    for(const ground of scene.ground)label('item_aegis',px(ground),3,.5,art('item_aegis'),'落地');
+   for(const r of scene.revivals??[]){
+    const a=px(r.point);
+    label(r.key,inView(a)?a:[w/2,1],1,-Math.PI/2,art(r.key),'先天复活','#98efb4');
+   }
    for(const g of scene.globals){
     const a=g.point&&px(g.point),pic=g.h>=0&&['death','shield','buyback','aegis'].includes(g.g)?img('hero',data.heroNames[g.h]):'';
     const text=g.g==='roshan'?'肉山被击杀':g.title;

@@ -14,7 +14,7 @@ import java.util.Set;
 final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
-    private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestIoOrbitEnd;
+    private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
     private int latestRelocateEnd, latestIoTetherEnd;
     private boolean hasDeltas, fullShape=true;
 
@@ -35,6 +35,7 @@ final class ReplayEncoding {
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
         if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
         if(latestWardEnd>Math.round(duration*1000)+1)throw invalid("deathWards duration");
+        if(latestTombEnd>Math.round(duration*1000)+1)throw invalid("deathTombs duration");
         if(latestIoTetherEnd>Math.round(duration*1000)+1)throw invalid("ioTethers duration");
         if(latestIoOrbitEnd>Math.round(duration*1000)+1)throw invalid("ioSpirits duration");
         if(latestRelocateEnd>Math.round(duration*1000)+1)throw invalid("relocates duration");
@@ -358,27 +359,33 @@ final class ReplayEncoding {
         j.endArray();
     }
 
-    private void deathWards(JsonReader j)throws IOException{
-        final String field="deathWards";
+    private void summonedUnits(JsonReader j,String field)throws IOException{
+        final boolean tomb=field.equals("deathTombs");
         j.beginArray();
         while(j.hasNext()){
             if(++facts>350000)throw invalid(field);
             j.beginArray();
-            int from=number(j,field),end=number(j,field),kind=number(j,field),actor=number(j,field);
+            int from=number(j,field),end=number(j,field),kindOrTick=number(j,field),actor=number(j,field);
             int handle=number(j,field),x=number(j,field),y=number(j,field),nominal=number(j,field);
-            int wardMask=number(j,field),ownerMask=number(j,field);
-            if(from<0||end<=from||end>86500000||kind<0||kind>1||actor<0||actor>=32
+            int unitMask=number(j,field),ownerMaskOrSerial=number(j,field);
+            if(from<0||end<=from||end>86500000||actor<0||actor>=32
                     ||handle<=0||handle>=16777215||x<0||x>32768||y<0||y>32768
-                    ||nominal< -1||nominal>86500000||wardMask<0||wardMask>15||ownerMask<0||ownerMask>15)
+                    ||nominal< -1||nominal>86500000||unitMask<0||unitMask>15)
                 throw invalid(field);
+            if(tomb){
+                if(kindOrTick<=0||ownerMaskOrSerial<=0||nominal<=0||!relocatePoint(x,y))throw invalid(field);
+                latestTombEnd=Math.max(latestTombEnd,end);
+            }else{
+                if(kindOrTick<0||kindOrTick>1||ownerMaskOrSerial<0||ownerMaskOrSerial>15)throw invalid(field);
+                latestWardEnd=Math.max(latestWardEnd,end);
+            }
             maxPlayer=Math.max(maxPlayer,actor);
-            latestWardEnd=Math.max(latestWardEnd,end);
             int previous=from;
             j.beginArray();
             while(j.hasNext()){
                 if(++points>2600000)throw invalid(field);
                 int t=number(j,field),px=number(j,field),py=number(j,field),mask=number(j,field);
-                if(t<previous||t>=end||px<0||px>32768||py<0||py>32768||mask<0||mask>15)throw invalid(field);
+                if(t<previous||t>=end||px<0||px>32768||py<0||py>32768||mask<0||mask>15||tomb&&!relocatePoint(px,py))throw invalid(field);
                 previous=t;
             }
             j.endArray(); j.endArray();
@@ -457,7 +464,7 @@ final class ReplayEncoding {
                 case "swaps": rows(j,field,8,8);break;
                 case "medusaGaze": medusaGaze(j);break;
                 case "ioSpirits": ioSpirits(j);break;
-                case "deathWards": deathWards(j);break;
+                case "deathWards": case "deathTombs": summonedUnits(j,field);break;
                 case "links": rows(j,field,9,14);break;
                 case "hits": rows(j,field,8,14);break;
                 case "globals": rows(j,field,6,8);break;

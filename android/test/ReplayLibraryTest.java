@@ -326,6 +326,20 @@ public final class ReplayLibraryTest {
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Medusa layer");}
                 catch(IOException expected){}
             }
+            String tomb="[100,500,41,0,22,12000,13000,30000,15,777,[100,12000,13000,15]]";
+            String undead=medusa.replace("\"hits\":[]","\"deathTombs\":["+tomb+"],\"hits\":[]");
+            Files.writeString(file.toPath(),undead);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("undyingDeathTomb:1"),"record death talent Tombstone");
+            for(String bad:List.of(tomb.replace("100,500","100,100"),tomb.replace("100,500","100,10000000"),
+                    tomb.replace("500,41,0","500,0,0"),tomb.replace("500,41,0","500,41,3"),
+                    tomb.replace(",22,",",16777215,"),tomb.replace("[100,12000","[500,12000"),
+                    tomb.replace(",777,",",0,"),tomb.replace(",30000,",",0,"),
+                    tomb.replace("13000,15]","13000,16]"),tomb.replace("13000,15]","13000]"))){
+                Files.writeString(file.toPath(),undead.replace(tomb,bad));
+                try{publish(lib,file,true,A);throw new AssertionError("accepted invalid death talent Tombstone");}
+                catch(IOException expected){}
+            }
             String ward="[100,500,0,0,22,12000,13000,400,15,15,[100,12000,13000,15]]";
             String witch=medusa.replace("\"hits\":[]","\"deathWards\":["+ward+"],\"hits\":[]");
             Files.writeString(file.toPath(),witch);

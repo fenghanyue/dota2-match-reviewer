@@ -22,6 +22,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   }
  };
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
+ const tombs=[...(b.deathTombs||[])];
+ for(const z of b.regions){
+  const c=b.casts[z[2]];
+  if(b.names[c?.[1]]==='undying_tombstone'&&(z[9]&17)===17)
+   tombs.push([Math.max(z[0],z[14],c[0]),z[1],null,c[2],z[3],z[4],z[5],z[7],z[8],0,z[11]]);
+ }
  const missiles=new Map();
  for(const r of b.regions)if((r[9]&17)===17&&b.names[b.casts[r[2]]?.[1]]==='gyrocopter_homing_missile')
   (missiles.get(r[3])??missiles.set(r[3],[]).get(r[3])).push(r);
@@ -64,7 +70,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const r of b.relocates||[]){boundary(r[0]);boundary(r[1]);if(r[3]===1||r[3]===3)boundary(r[0]+1040);}
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
-  for(const r of b.deathWards||[]){
+  for(const r of [...(b.deathWards||[]),...tombs]){
    boundary(r[0]);boundary(r[1]);
    if(Array.isArray(r[10]))for(let i=0;i<r[10].length;i+=4)boundary(r[10][i]);
   }
@@ -187,7 +193,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
-        (['weaver-swarm','bat-oil','bat-lasso'].includes(m.detail)&&d.teams[target]===team||d.teams[r.actor]===team||
+        ((['weaver-swarm','bat-oil','bat-lasso'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
           visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
       d.id+' hidden status source at '+t+' '+m.key);
     }
@@ -215,6 +221,30 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.ok(m.cast===r[2]&&known(cast[3],t,team)&&(own||known(cast[3],cast[0],team)),d.id+' hidden missile endpoint');
      assert.deepEqual(Array.from(m.dest),Array.from(index.hero(cast[3],t,side)),d.id+' wrong missile target');
     }
+   }
+   const visibleTomb=(id,at)=>{
+    const row=tombs.find(r=>r[4]===id&&r[0]<=at&&at<r[1]);
+    if(!row)return null;
+    let point=row.slice(5,7),mask=row[8];
+    for(let i=0;i<row[10].length&&row[10][i]<=at;i+=4){
+     point=row[10].slice(i+1,i+3);mask=row[10][i+3];
+    }
+    return d.teams[row[3]]===team||visible(mask,team)?{row,point}:null;
+   };
+   for(const z of s.tombstones||[]){
+    const seen=visibleTomb(z.handle,t);
+    assert.ok(seen,d.id+' hidden tombstone at '+t);
+    assert.deepEqual(Array.from(z.point),seen.point);
+    const row=seen.row,own=d.teams[row[3]]===team;
+    if(row[2]!=null)assert.ok(b.globals.some(g=>g[1]===0&&g[2]===row[3]&&g[5]===row[2]),d.id+' missing death talent origin');
+    if(!own&&!visible(row[8],team))assert.equal(z.remaining,0,d.id+' hidden tombstone timer');
+    if(z.occupant!=null)assert.ok(own&&d.teams[z.occupant]===team&&b.links.some(l=>l[1]===z.occupant&&l[13]===z.handle&&
+     l[0]<=t&&(l[9]===-1||t<l[9])&&b.names[l[8]]==='undying_tombstone'),d.id+' private tombstone guest');
+   }
+   for(const r of s.revivals||[]){
+    assert.ok(!index.alive(r.actor,t)&&d.events.some(e=>e[5]==='modifier_undying_ceaseless_dirge_buff'&&
+     e[2]==='modifier_add'&&atMs(e[1])===r.at&&(d.teams[r.actor]===team||visible(e[10],team)&&
+      known(r.actor,r.at,team)&&known(r.actor,t,team))),d.id+' hidden or unsupported innate revival');
    }
    const wardTrack=r=>{
     let i=-4;
@@ -278,7 +308,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(h.burst)assert.ok(b.hits.some(r=>r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&
      b.names[r[1]]==='witch_doctor_maledict'&&(r[12]&2048)!==0),d.id+' unproven curse burst');
     assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&
-      known(h.target,h.at,team)&&known(h.target,t,team),d.id+' hidden hit at '+t);
+      (h.key==='undying_soul_rip'&&h.target===-1?visibleTomb(h.handle,h.at)&&visibleTomb(h.handle,t):
+       known(h.target,h.at,team)&&known(h.target,t,team)),d.id+' hidden hit at '+t);
    }
    for(const c of s.cards)assert.ok(c.count<=s.badges.size,d.id+' inferred group size');
    for(const z of s.areas){
@@ -350,7 +381,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(item.key==='batrider_firefly'&&item.trails)assert.equal(d.teams[item.actor],team,d.id+' private fire path');
     if(item.aim){
      const click=c[19]??c[0];
-     assert.ok(click<=t&&known(c[3],click,team)&&known(c[3],t,team),d.id+' target at '+t);
+     if(item.key==='undying_soul_rip'&&c[3]===-1){
+      const tomb=visibleTomb(c[7],t);
+      assert.ok(c[16]===3&&click<=t&&visibleTomb(c[7],click)&&tomb,d.id+' hidden Soul Rip tombstone');
+      assert.deepEqual(Array.from(item.aim),tomb.point);
+     }else assert.ok(click<=t&&known(c[3],click,team)&&known(c[3],t,team),d.id+' target at '+t);
     }
     cues++;
    }
