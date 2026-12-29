@@ -99,11 +99,42 @@ const expected={
  '9169723650':[53,52,37,11,68,444,79,38,35,152,115,44,309,284,25],
  '9169799958':[59,59,44,20,45,289,100,81,77,134,336,37,495,495,0]
 };
+// Compare visible effects with release and playhead masks. The ordinary
+// lane/neutral layer is public, but never grants sight to a tongue endpoint.
+function vision(d,{at,index},j,regions){
+ const b=d.battle;
+ let checked=0;
+ for(const r of regions){
+  const c=b.casts[r[2]],k=b.names[c[1]],start=r[0],track=r[11];
+  const times=k===lick?[20,120,210,310,430,570,730]:songs.includes(k)?[1,340]:k===frog?[110,530,1600]:[];
+  const seen=s=>k===lick?s.licks.some(l=>l.cast===r[2]):k===frog?s.areas.some(z=>z.cast===r[2]):
+   s.songs.some(v=>v.from===start&&v.actor===j&&v.keys.includes(k));
+  for(const dt of times){
+   const t=start+dt;
+   if(!seen(at(t/1000)))continue;
+   let mask=r[8];
+   for(let i=0;i<track.length&&track[i]<=t;i+=4)mask=track[i+3];
+   for(const side of ['rad','dire']){
+    const team=side==='rad'?2:3,bits=side==='rad'?5:10;
+    const known=a=>index.known(a,start,side)&&index.known(a,t,side);
+    const visible=n=>(n&bits)===bits;
+    const source=d.teams[j]===team||visible(c[4])&&known(j);
+    const endpoint=d.teams[k===lick?c[3]:j]===team||visible(r[8])&&visible(mask);
+    const target=k!==lick||c[3]<0||known(c[3]);
+    if(!source||!endpoint||!target)assert.ok(!seen(at(t/1000,side)),d.id+' '+side+' '+k+' '+t);
+    checked++;
+   }
+  }
+ }
+ return checked;
+}
 function check(d){
  const b=d.battle,m=load(d),{at,slot,index}=m,j=slot('largo'),id=String(d.id);
  const key=c=>b.names[c[1]],ref=r=>key(b.casts[r[2]]);
  const casts=k=>b.casts.filter(c=>c[2]===j&&key(c)===k);
  const regions=b.regions.filter(r=>b.casts[r[2]][2]===j),tongues=regions.filter(r=>ref(r)===lick);
+ const checked=vision(d,m,j,regions);
+ assert.equal(checked,{'9168999782':2042,'9169723650':2172,'9169799958':2786,'9165935939':2224}[id]);
  if(id==='9165935939'){
   const r=tongues.find(r=>b.names[r[25]]===rune),c=b.casts[r[2]];
   assert.deepEqual([c[11],c[15],c[8],c[7],r[3],r[26]],[26,53932,53938,9947449,9947449,1]);
@@ -154,24 +185,14 @@ function check(d){
  }
  for(const k of songs)for(const c of casts(k))if(!beats.has(c[0]))
   assert.ok(!at(c[0]/1000).songs.some(r=>r.actor===j&&r.from===c[0]));
- for(const side of ['rad','dire']){
-  for(const r of tongues){
-   const t=r[0]+60,s=at(t/1000,side);
-   for(const u of s.licks)if(u.actor===j){
-    assert.ok(index.known(j,u.from,side)&&index.known(j,t,side));
-    if(u.target>=0)assert.ok(index.known(u.target,u.from,side)&&index.known(u.target,t,side));
-   }
-  }
-  for(const t of [...beats.keys()].filter((_,i)=>i%12===0)){
-   if(!index.known(j,t,side))assert.ok(!at(t/1000,side).songs.some(s=>s.actor===j));
-  }
- }
  if(id==='9168999782'){
   switches(m,38.47,lick,s=>s.licks.some(u=>u.stage==='self')&&s.purges.has(j));
   switches(m,739.6,frog,s=>stomps(s).some(z=>z.stomping)&&stunned(s,slot('ringmaster')));
   switches(m,747.65,music,s=>playing(s,j));
   switches(m,747.96,blue,s=>colors(s,j).includes(blue));
   switches(m,867.44,green,s=>colors(s,j).includes(green));
+  assert.ok(colors(at(867.44,'rad'),j).includes(green));
+  assert.ok(!colors(at(867.44,'dire'),j).length&&!playing(at(867.44,'dire'),j));
   const enemy=at(75.46).licks[0],ally=at(408.47).licks[0];
   assert.equal(enemy.target,slot('morphling'));
   assert.ok(!enemy.ally&&enemy.stage==='out'&&enemy.trail.length>=2);
@@ -195,6 +216,10 @@ function check(d){
   assert.equal(at(259.99).licks[0].handle,1705690);
   assert.equal(at(259.99).licks[0].trail.length,0);
   assert.ok(at(822.48).licks[0].trail.length>1);
+  for(const t of [822.48,1622.538]){
+   assert.equal(at(t,'rad').licks.length,0);
+   assert.equal(at(t,'dire').licks.length,1);
+  }
   assert.equal(at(1622.538).licks[0].trail.length,0);
   assert.equal(at(1637.2).licks.length,0);
   switches(m,1844.18,red,s=>colors(s,j).includes(red));
