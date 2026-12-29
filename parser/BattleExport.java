@@ -970,13 +970,14 @@ public final class BattleExport {
         if (c.target!=m.parent || !Boolean.FALSE.equals(p(entity(c.ability),"m_bAltCastState"))) return null;
         Object[] row=casts.get(c.id);
         if ((int)row[11]!=6) return null;
-        Point p=position(entity(c.target));
-        if (p!=null) for (Iterator<Order> it=orders.descendingIterator();it.hasNext();) {
+        // The consecutive vector and unit orders can span packets. Preserve
+        // the actual click, even when the target reached it during cast time.
+        int orderTick=(int)row[15],sequence=consumedOrders.getOrDefault(c.source,-1);
+        for (Iterator<Order> it=orders.descendingIterator();it.hasNext();) {
             Order o=it.next();
-            if (o.tick<(int)row[15]) break;
-            if (o.type==30 && o.tick==(int)row[15] && o.ability==c.ability && o.source==c.source &&
-                    o.target==c.target && o.point!=null && o.point.distance(p)>1)
-                return new Point(o.point.x-p.x,o.point.y-p.y);
+            if (o.tick<orderTick-2) break;
+            if (o.type==30 && o.tick<=orderTick && o.sequence+1==sequence && o.ability==c.ability &&
+                    o.source==c.source && o.target==c.target && o.point!=null) return o.point;
         }
         return null;
     }
