@@ -33,15 +33,21 @@ function checkReplay(s,d){
  const b=d.battle,j=d.heroNames.indexOf('clinkz'),launchesByTick=[],armies=[];
  assert.equal(String(d.id),s.id);
  const counts=new Map();
+ const {at}=require('./test-battle.cjs').load(d);
+ const live=(ms,cast)=>at(ms/1000).channels.find(c=>c.cast===cast&&!c.interrupted);
  for(const f of b.flights)if(f[3]===j&&f[5]===2&&b.names[f[2]]===barrage){
   const i=f[6],c=b.casts[i];
   assert.ok(c&&c[2]===j&&c[1]===f[2]&&c[5]===f[7],s.id+' unbound arrow '+f[9]);
+  const shot=ms=>at(ms/1000).flights.find(r=>r.cast===i&&r.barrage&&r.handle===f[9]);
+  assert.ok(shot(f[0])&&shot(f[1]-1)&&!shot(f[1]),s.id+' arrow lifetime '+f[9]);
   counts.set(i,(counts.get(i)||0)+1);
  }
- const channels=new Set(b.channels.map(r=>r[2]));
+ const channels=new Map(b.channels.map(r=>[r[2],r]));
  for(const [i,c] of b.casts.entries())if(c[2]===j){
   if(b.names[c[1]]===barrage){
    assert.ok(channels.has(i),s.id+' missing channel '+c[8]);
+   const [start,end]=channels.get(i);
+   assert.ok(live(start,i)?.aim&&!live(end,i),s.id+' channel boundaries '+c[8]);
    launchesByTick.push([c[8],counts.get(i)||0]);
   }else if(b.names[c[1]]===army){
    const bodies=b.regions.filter(r=>r[2]===i&&b.names[r[25]]==='npc_dota_clinkz_skeleton_archer');
