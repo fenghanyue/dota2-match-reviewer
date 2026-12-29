@@ -174,12 +174,33 @@ function auditMap(d,model,group,out,tested){
  for(const [i,c] of b.casts.entries()){
   const k=name(c),r=row(k);
   r.counts[0]++;
-  if(scene(c[0]).casts.some(x=>x.cast===i&&x.key===k&&x.actor===c[2]))r.counts[1]++;
+  // Some spells use the actual movement, channel or status in place of a text label.
+  const start=scene(c[0]);
+  if(k==='rattletrap_jetpack_toggle'){
+   const edge=b.links.find(l=>l[1]===c[2]&&b.names[l[2]]==='modifier_rattletrap_jetpack'&&
+    [l[0],l[9]].some(t=>t>=c[0]&&t<=c[0]+70));
+   const flying=ms=>[...scene(ms).clockStates.values()].some(x=>x.target===c[2]&&x.key==='rattletrap_jetpack');
+   if(edge&&flying(c[0]-1)!==flying(c[0]+70))r.counts[1]++;
+   else fail(r,c[0],'飞行切换');
+   continue;
+  }
+  if(start.casts.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
+     k==='antimage_blink'&&start.moves.some(x=>x.cast===i&&x.actor===c[2])||
+     k==='antimage_counterspell'&&(c[10]&256?start.reflections.some(x=>x.cast===i):start.shields.get(c[2])?.since===c[0])||
+     k==='lone_druid_spirit_bear_return'&&start.channels.some(x=>x.cast===i&&x.key===k)||
+     k==='rattletrap_jetpack'&&[...start.clockStates.values()].some(x=>x.target===c[2]&&x.key===k&&x.from===c[0]))
+   r.counts[1]++;
   else{fail(r,c[0],'施放点未知');cells[i].errors.push('施放点未知')}
  }
  for(const z of b.regions){
   const [a,end,i]=z,k=name(b.casts[i]),r=row(k),cell=cells[i];
   cell.areas.push(z);
+  // Helper entities have no visible body. Cogs and flare illumination
+  // are represented separately by summon and particle rows.
+  if((k==='rattletrap_rocket_flare'||k==='rattletrap_power_cogs')&&!(z[9]&(8|16))&&z[6]===0){
+   assert.ok(!scene(z[14]).areas.some(x=>x.cast===i&&x.owner===z[3]),k+' duplicate helper');
+   continue;
+  }
   // Zeus spawns several observer effects. Only independent positive
   // damage produces a lightning flash. None of these are lasting areas.
   if(k==='zuus_thundergods_wrath'){
@@ -196,6 +217,13 @@ function auditMap(d,model,group,out,tested){
   if(z[9]&2048)continue;
   const t=Math.max(a,z[14]);
   r.counts[2]++;
+  if(k==='lone_druid_spirit_bear'&&(z[9]&16)){
+   const live=ms=>{const u=scene(ms).spiritBear;return u?.handle===z[3]&&u.from===a&&u.owner===b.casts[i][2]};
+   if(t<end&&live(t))r.counts[3]++;
+   else{fail(r,t,'熊灵起点');cell.errors.push('熊灵起点')}
+   assert.ok(!live(end),d.id+' Spirit Bear survives its interval');
+   continue;
+  }
   // Simultaneous slashes share their start and cast. Match the other
   // endpoint too, so one direction cannot stand in for all four.
   const same=v=>v.cast===i&&v.owner===z[3]&&!v.impact&&v.from===a&&
@@ -220,6 +248,11 @@ function auditMap(d,model,group,out,tested){
    if(f[6]>=0)cells[f[6]].errors.push('弹道中点');
   }
   if(f[5]===2&&f[18]>0&&f[19]>0&&f[16]>0&&leg){
+   // A rolling meteor is a circle at the head, not a cone along the path.
+   if(k==='invoker_chaos_meteor'&&f[18]===f[19]){
+    assert.equal(leg.meteorRadius,f[18],k+' rolling radius');
+    continue;
+   }
    const progress=Math.min(1,Math.hypot(leg.head[0]-f[10],leg.head[1]-f[11])/f[16]);
    assert.ok(point(leg.cone,f[10],f[11])&&leg.cone[2]===f[18]&&
     Math.abs(leg.cone[3]-((1-progress)*f[18]+progress*f[19]))<.01,k+' projected half-width');
@@ -230,7 +263,8 @@ function auditMap(d,model,group,out,tested){
   cells[i].moves.push(m);r.counts[7]++;
   // The first visible result must have both the log and packet.
   const arrival=Math.max(m[0],m[1],b.casts[i][0]);
-  const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===m[3]&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
+  const actor=k==='lone_druid_spirit_bear_return'&&m[3]===-1?b.casts[i][24]:m[3];
+  const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===actor&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
   if(x)r.counts[8]++;
   else{fail(r,arrival,'位移终点');cells[i].errors.push('位移终点')}
  }
@@ -350,10 +384,17 @@ function auditMap(d,model,group,out,tested){
     const self=c[5]===c[7]&&c[2]>=0&&c[2]===c[3];
     if(self&&flights.length)return '自身额外弹道';
     if(c[3]>=0){
-     const m=moves[0];
-     if(moves.length!==1||m[3]!==c[3]||m[0]<c[0]||m[0]>=m[1]||
-        m.slice(4,8).some(x=>x<=0)||Math.hypot(m[6]-m[4],m[7]-m[5])<1)return '饼干位移';
-     if(self)return;
+     const delivery=flights.find(f=>f[5]===1&&f[8]===c[7]&&f[7]===c[5]);
+     if(!moves.length&&delivery&&!areas.length){
+      const died=b.globals.some(g=>g[1]===0&&g[2]===c[3]&&g[0]>=c[0]&&g[0]<delivery[1]);
+      const channel=b.channels.some(h=>b.casts[h[2]][5]===c[7]&&h[0]<=delivery[1]&&delivery[1]<h[1]);
+      if(!died&&!channel)return '饼干位移';
+     }else{
+      const m=moves[0];
+      if(moves.length!==1||m[3]!==c[3]||m[0]<c[0]||m[0]>=m[1]||
+         m.slice(4,8).some(x=>x<=0)||Math.hypot(m[6]-m[4],m[7]-m[5])<1)return '饼干位移';
+      if(self)return;
+     }
     }
    }
    if((k==='drow_ranger_multishot'||k==='clinkz_burning_barrage')&&channels.length!==1)return '连射引导';

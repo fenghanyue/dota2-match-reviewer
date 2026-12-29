@@ -1994,7 +1994,10 @@ const BattleIndex=(()=>{
       const unit=!!(r[9]&16);
       if(!unit&&(!(r[9]&8)||!p.layers.states||!allowed(p,'state',k===cgHook?'modifier_stunned':'modifier_rattletrap_cog_push')))continue;
       if(!unit&&(!visible(mask,side)||!visible(r[8],side)))continue;
-      if(!unit&&creeps&&!creeps(t,p.layers,null,r).length)continue;
+      // An unselected hero entity can be pushed as well. Show its own
+      // samples to observers, never borrow the selected hero's position.
+      const copy=!unit&&k===cgCogs&&data.heroNames.includes(cfg(r[25]));
+      if(copy?side!=='all':!unit&&creeps&&!creeps(t,p.layers,null,r).length)continue;
       const point=change<0?r.slice(4,6):r[11].slice(change+1,change+3),wave=last(r[12],t,4);
       if(!worldPoint(point))continue;
       // Charge is independent of life. A spent cog can still be moving.

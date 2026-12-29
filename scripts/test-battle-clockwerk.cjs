@@ -58,6 +58,11 @@ function real(dir){
  assert.ok(states(at(45.8),cogs).some(m=>m.target===slot('earthshaker')));
  const killed=gears(780).find(z=>!gears(784.11).some(other=>other.owner===z.owner));
  assert.ok(killed&&gears(784.11).length>0,'destroyed before neighbours');
+ // A second Nevermore handle, separate from the selected Shadow Fiend.
+ const pushedCopy=(t,side)=>rings(t,cogs,side).find(z=>z.owner===1476635);
+ assert.deepEqual([...pushedCopy(862.5,'all').point],[20246.094,16385.375]);
+ assert.ok(pushedCopy(862.7,'all').point[0]>20246.1);
+ assert.ok(!pushedCopy(863.233,'all')&&!pushedCopy(862.7,'rad')&&!pushedCopy(862.7,'dire'));
  assert.equal(flights(312.065,flare).length,1);
  assert.equal(rings(312.1,flare)[0].normal,6000);
  assert.equal(rings(312.1,flare)[0].radius,600);
