@@ -33,7 +33,7 @@ const BattleIndex=(()=>{
   curse=wyvern+'winters_curse',splinter=wyvern+'splinter_blast';
  const forced='modifier_'+curse,frozen=forced+'_aura';
  const earth='leshrac_split_earth',edict='leshrac_diabolic_edict',lightning='leshrac_lightning_storm',
-  nihil='leshrac_greater_lightning_storm',pulse='leshrac_pulse_nova',decrepify='modifier_leshrac_decrepify';
+  nihil='leshrac_greater_lightning_storm',nova='leshrac_pulse_nova',decrepify='modifier_leshrac_decrepify';
  const statusClocks=new Map([
   [decrepify,[nihil,'缴械','silence']],
   ['modifier_'+burn+'_flight',[burn,'飞行','buff']],
@@ -206,7 +206,7 @@ const BattleIndex=(()=>{
  for(const k of [fist,chains,guard,fire,activate,lance,rush,doppel,juxta,phantasm,bolt,rift,charge,halt])importantSkills.add(k);
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
- for(const k of [earth,edict,lightning,nihil,pulse])importantSkills.add(k);
+ for(const k of [earth,edict,lightning,nihil,nova])importantSkills.add(k);
  for(const k of [lick,frog,rhapsody,...songs])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
@@ -2676,7 +2676,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'&&(r.kind==='modifier_'+edict||r.kind===decrepify+'_aura'||
-       r.kind==='modifier_'+pulse||r.kind.startsWith('modifier_'+lightning)||r.skill==='leshrac_defilement'))continue;
+       r.kind==='modifier_'+nova||r.kind.startsWith('modifier_'+lightning)||r.skill==='leshrac_defilement'))continue;
     if(kind==='state'&&r.kind.startsWith('modifier_largo_')){
      if(r.kind==='modifier_'+rhapsody+'_self'&&p.layers.states&&r.switchCast!=null&&allowedKey(rhapsody)&&
         stateAllowed(r,side,t)&&showCast(b.casts[r.switchCast],side,t))
@@ -3053,7 +3053,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
-     if(k===edict||k===pulse||k===earth&&(!p.layers.areas||!(r[9]>0)||r[12]&(32|128))||k===lightning&&(!p.layers.flights||boltHits.has(from+':'+r[3])))continue;
+     if(k===edict||k===nova||k===earth&&(!p.layers.areas||!(r[9]>0)||r[12]&(32|128))||k===lightning&&(!p.layers.flights||boltHits.has(from+':'+r[3])))continue;
      if(k===packHunter||k===howl||k===shell||k==='phantom_assassin_coup_de_grace')continue;
      if(songs.has(k)||k===frog||k==='largo_croak_of_genius'||k===lick&&lickTargets.has(r[7]+':'+r[3]))continue;
      if(k===dagger&&(!p.layers.flights||!(r[9]>0)||r[12]&(32|128)||

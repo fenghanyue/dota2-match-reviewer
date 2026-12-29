@@ -1120,7 +1120,9 @@ public final class BattleExport {
             if (game.startTick>=0) return;
             modifiers.remove(id);
             if (entry==null || k==null || entry.getParent()!=entry.getCaster() ||
-                    entry.getAura() || rules.toggleSource(k)==null) return;
+                    entry.getAura() || rules.toggleSource(k)==null && !("modifier_"+EDICT).equals(k)) return;
+            if (("modifier_"+EDICT).equals(k) && entry.hasCreationTime())
+                earlyEdicts.put(entry.getSerialNum(),entry.getCreationTime());
         }
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
@@ -1223,7 +1225,7 @@ public final class BattleExport {
         baneTimes.clear();baneLive.clear();nightmareAttacks.clear();
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
-        leshrac=-1;earthStart=talentBoltAt=-1;boltEnds.clear();leshracAuras.clear();
+        leshrac=-1;earthStart=talentBoltAt=-1;boltEnds.clear();leshracAuras.clear();earlyEdicts.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
@@ -7350,13 +7352,19 @@ public final class BattleExport {
         LIGHTNING="leshrac_lightning_storm", NIHIL="leshrac_greater_lightning_storm",
         DECREPIFY="modifier_leshrac_decrepify", BOLT_FX="leshrac_lightning_bolt";
     private int leshrac=-1,earthStart=-1,earthMask,talentBoltAt=-1;
-    private record LeshracAura(Modifier m,String key,int start,int radius,int vis) {}
+    private final Map<Integer,Float> earlyEdicts=new HashMap<>();
+    private record LeshracAura(Modifier m,String key,int start,int radius,int vis,int normal) {}
     private final Map<Integer,LeshracAura> leshracAuras=new LinkedHashMap<>();
     private record BoltEnd(int at,int handle,int slot,Point point,int mask,boolean automatic) {}
     private final List<BoltEnd> boltEnds=new ArrayList<>();
     private int leshracRadius(int source,int base) {
-        float intel=real(n(entity(source),"m_flIntellectTotal"),-1);
-        if (base<=0 || intel<0 || intel>3000) return 0;
+        if (base<=0) return 0;
+        Entity unit=entity(source);
+        Number flags=n(unit,"m_nUnitState64");
+        // PASSIVES_DISABLED (7.42). Viper Strike disables Defilement.
+        if (flags!=null && (flags.longValue()&(1L<<30))!=0) return base+areaBonus(source);
+        float intel=real(n(unit,"m_flIntellectTotal"),-1);
+        if (intel<0 || intel>3000) return 0;
         return base+areaBonus(source)+Math.round(.6f*intel);
     }
     private void splitEarth(Particle impact) throws IOException {
@@ -7413,8 +7421,11 @@ public final class BattleExport {
         BoltEnd prev=null;
         if (!good(p.owner) && p.origin.near(p.end)) {
             Cast c=closest(LIGHTNING,source,0,340);
+            // A queued order can refer to the next creep. Only supersede it
+            // with a bound non-hero particle and matching cast + damage logs.
+            boolean confirmed=target<0 && log!=null && log==at;
             boolean manual=c!=null && (c.flags&256)==0 && at-c.time>=180 &&
-                (c.target==p.victim || !good(c.target)&&sameSource(c.targetName,victim));
+                (c.target==p.victim || (!good(c.target)||confirmed)&&sameSource(c.targetName,victim));
             boolean automatic=talentBoltAt>=0 && now-talentBoltAt<=80;
             if (manual==automatic) return;
             if (automatic) talentBoltAt=-1;
@@ -7437,7 +7448,7 @@ public final class BattleExport {
             Modifier m=a.m;
             if (!closing && !endedMods.contains(m.serial) && !deleted.contains(m.parent)) continue;
             int end=closing?now+1:statusTime(tick,leshrac,leshrac,m.name,false,now);
-            phase(a.start,end,leshrac,a.key,m.parent,leshrac,null,null,a.vis,m.duration,a.radius);
+            phase(a.start,end,leshrac,a.key,m.parent,leshrac,null,null,a.vis,a.normal,a.radius);
             it.remove();
         }
     }
@@ -7479,7 +7490,14 @@ public final class BattleExport {
             int radius=leshracRadius(source,key.equals(EDICT)?450:550);
             Cast c=byAbility.get(m.ability);
             int vis=mask(hero)&(c!=null && c.tick==tick ? c.mask : 0);
-            leshracAuras.put(m.serial,new LeshracAura(m,key,start,radius,vis));
+            // A live pre-horn Edict keeps its remaining lifetime but does
+            // not add a new cast or a new eight-second timer at the horn.
+            int normal=m.duration;
+            if (tick==game.startTick && key.equals(EDICT)) {
+                Float born=earlyEdicts.get(m.serial);
+                normal=born==null?0:Math.max(0,normal+millis(born-game.startTime));
+            }
+            leshracAuras.put(m.serial,new LeshracAura(m,key,start,radius,vis,normal));
         }
     }
 
