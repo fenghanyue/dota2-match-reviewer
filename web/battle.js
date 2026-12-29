@@ -1053,7 +1053,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(k===cgJet+'_toggle'||k===cg+'junk_mail')continue;
+    if(k===cgJet+'_toggle'||k===cg+'junk_mail'||k==='kunkka_return')continue;
     if(!validKey(k)||k===returnChakram||k===boomstick||k==='morphling_ebb_and_flow'||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter||k===resin)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
@@ -2774,6 +2774,7 @@ const BattleIndex=(()=>{
       }
       if(r[5]===2&&(k===cookie||k===kisses))entry.fireball=true;
       if(naval){
+       entry.stolen=!!(launchCast[10]&1);
        entry.origin=r.slice(10,12);
        entry.dest=[r[10]+r[12]*r[16]/Math.hypot(r[12],r[13]),r[11]+r[13]*r[16]/Math.hypot(r[12],r[13])];
        if(k===tidal&&p.layers.areas&&r[18]===r[19]&&r[18]>=750&&r[18]<2000)entry.width=r[18];
@@ -2796,7 +2797,9 @@ const BattleIndex=(()=>{
         k===xMark&&(target!==c[3]||r[0]!==r[1]||!anchor||anchor[15]!==r[9]||anchor[1]!==r[0]||
          !known(target,anchor[0],side)||!own(target,side)&&!visible(anchor[8],side))||
         !own(target,side)&&ended&&(!visible(r[8],side)||!known(target,r[1],side)))continue;
-     out.moves.push({key:k,actor:target,cast:r[2],origin:r.slice(4,6),dest:ended?r.slice(6,8):hero(target,t,side),ended});
+     const button=k===xMark?b.casts[r[10]]:null;
+     const manual=castKey(button)==='kunkka_return'&&button[5]===c[5]&&showCast(button,side,t);
+     out.moves.push({key:k,actor:target,cast:r[2],origin:r.slice(4,6),dest:ended?r.slice(6,8):hero(target,t,side),ended,manual});
      continue;
     }
     if(kind==='cast'&&(k===shell||k===surge||k===blur||k===strike&&strikes.has(extra)||k===fan||k===dagger))continue;
@@ -2932,7 +2935,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='impact'&&k===ship){
      if(p.layers.areas&&own(actor,side))
-      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from),from});
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],stolen:!!(c[10]&1),impact:true,phase:(t-from)/(end-from),from});
      continue;
     }
     if(kind==='regions'&&k===xMark){
@@ -2994,7 +2997,7 @@ const BattleIndex=(()=>{
       // reveal its location to opponents based on the thinker's mask alone.
       const measured=(r[9]&74)===74&&r[10]>from&&r[10]<r[1],start=measured?r[10]:from+1600,warning=t<start;
       if(!measured&&!warning||warning&&!own(actor,side)||!worldPoint(r.slice(4,6)))continue;
-      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),from,warning,
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),from,warning,stolen:!!(c[10]&1),
        radius:r[6]>0&&r[6]<2000?r[6]:0,remaining:warning?start-t:0});
       continue;
      }

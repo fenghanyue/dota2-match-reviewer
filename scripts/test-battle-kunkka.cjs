@@ -72,6 +72,7 @@ function mainGame(b,{at,index,run}){
  assert.deepEqual(Array.from(move(at(354.6),x,6).origin),[10615,21485]);
  assert.deepEqual(Array.from(move(at(354.6),x,6).dest),[10059,21471]);
  assert.equal(b.moves.find(r=>r[0]===354600)[10],-1);
+ assert.ok(!move(at(354.6),x,6).manual&&move(at(523.567),x,6).manual);
  assert.equal(area(at(521.1),x).target,6);
  assert.equal(hulls(at(522.267)).length,1);
  for(const ms of [523566,523567,523566,523567]){
@@ -94,6 +95,7 @@ function mainGame(b,{at,index,run}){
  }
  assert.equal(area(at(1585.8,'rad'),torrent,3).radius,250);
  assert.equal(area(at(1585.8,'dire'),torrent,9).radius,286);
+ assert.ok(area(at(1585.8,'dire'),torrent,9).stolen);
  assert.ok(!area(at(1586.466,'dire'),torrent,3));
  assert.equal(area(at(1586.467,'dire'),torrent,3).warning,false);
  assert.equal(area(at(3484.55),torrent,3).radius,325);
@@ -113,6 +115,7 @@ function mainGame(b,{at,index,run}){
  }
  assert.equal(hulls(at(3484.55),3).length,1);assert.equal(hulls(at(3484.55),9).length,2);
  assert.equal(hulls(at(3484.55,'dire')).length,2);assert.equal(hulls(at(3484.55,'rad')).length,1);
+ assert.ok(hulls(at(3484.55),9).every(f=>f.stolen)&&!hulls(at(3484.55),3)[0].stolen);
  assert.equal(area(at(3484.834),ship,9).radius,606);
  assert.equal(area(at(3487.367),ship,9).radius,612);
  const front=by(at(3816.1).flights,wave)[0];

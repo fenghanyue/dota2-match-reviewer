@@ -860,7 +860,7 @@ const BattleView=(()=>{
    for(const z of scene.areas){
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
-    const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=z.stolen&&(k===torrent||k===ship)?'#bdfb79':color(k);
     if(k===xMark){
      const pos=z.dest&&px(z.dest),distance=pos&&Math.hypot(pos[0]-x,pos[1]-y);
      if(distance>size*.6+9){
@@ -878,7 +878,7 @@ const BattleView=(()=>{
     if(k===torrent){
      if(!inView([x,y],r+5))continue;
      if(r>0){
-      circle(x,y,r,z.warning?'#3fb8ff22':'#48caff50',tint,z.warning?1.6:2.5,z.warning?[5,3]:[]);
+      circle(x,y,r,tint+(z.warning?'22':'50'),tint,z.warning?1.6:2.5,z.warning?[5,3]:[]);
       if(z.warning){
        for(const [dx,dy,s] of [[-.4,.12,2],[.3,.34,2.4],[.1,-.4,1.7]])
         circle(x+dx*r,y+dy*r,s,'#51d6f866','#dbffff',1.1);
@@ -886,13 +886,12 @@ const BattleView=(()=>{
        arrow([x+r*dx,y+r*.48],[x+r*dx,y-r*(dx?.42:.72)],'#defcff',2);
       }
      }else circle(x,y,3,tint);
-     const countdown=z.remaining?' '+(z.remaining/1000).toFixed(1)+'秒':'';
+     const countdown=z.remaining?' '+(Math.max(100,z.remaining)/1000).toFixed(1)+'秒':'';
      label(k,[x,y],3,-.9,art(k),z.warning?'洪流'+countdown:'喷发',tint,z.cast);
      continue;
     }
     if(k===ship&&z.impact){
-     circle(x,y,r,'#48ffd12e',tint,2.2);
-     circle(x,y,r*(.5+z.phase*.5),null,'#dfffff',1.2,[5,3]);
+     circle(x,y,r,tint+'33',tint,3-z.phase);
      continue;
     }
     if(k===fissure&&z.axis){
@@ -1490,12 +1489,13 @@ const BattleView=(()=>{
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
     if(m.key===xMark||m.key===tidal){
      if(dist<1)continue;
-     const ink=color(m.key),gap=Math.min(.4,(size*.5+3)/dist);
+     const ink=color(m.key),gap=Math.min(.4,(size*.75+3)/dist);
      const tip=b.map((v,i)=>v+(a[i]-v)*gap);
-     path([a,tip],'#171429',4.8);
+     path([a,b],'#171429',4.8);
+     path([a,b],ink,2.5);
      arrow(a,tip,ink,2.5);
      circle(...a,3.6,ink,'#171429',1.6);
-     if(m.key===xMark)label(xMark,a,2,-1.2,art(xMark),'送回',ink,m.cast);
+     if(m.key===xMark)label(xMark,a,2,-1.2,art(xMark),m.manual?'手动送回':'送回',ink,m.cast);
      continue;
     }
     if(m.key===strike){
@@ -1788,7 +1788,7 @@ const BattleView=(()=>{
    const trails=[];
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
-    const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':f.stolen&&f.key===ship?'#bdfb79':color(f.key);
     if(f.key===ship||f.key===tidal){
      const origin=px(f.origin),end=px(f.dest),angle=Math.atan2(end[1]-origin[1],end[0]-origin[0]);
      ctx.save();
@@ -1797,7 +1797,7 @@ const BattleView=(()=>{
       // that of a later launch, including another caster's stolen ship.
       path([origin,b],'#194b57',4);
       path([origin,b],tint,1.9);
-      path([b,end],'#92ffe9d9',1.4,[5,4]);
+      path([b,end],tint+'d9',1.4,[5,4]);
       ctx.translate(...b);ctx.rotate(angle);
       const scale=clamp(unit*115,.64,1.3);
       ctx.scale(scale,scale);
