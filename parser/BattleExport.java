@@ -946,6 +946,16 @@ public final class BattleExport {
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
         Modifier old=modifiers.get(id);
+        // A new victim extends the existing aura in place. Preserve the
+        // packet that advertised the new total, including non-hero joins.
+        if (entry!=null && FROZEN.equals(k) && old!=null && old.serial==entry.getSerialNum() &&
+                old.parent==entry.getParent() && entry.hasDuration() && old.duration!=millis(entry.getDuration())) {
+            Modifier next=new Modifier(old.serial,old.parent,old.caster,old.ability,old.aura,
+                old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
+            modifiers.put(id,next);
+            pendingMods.add(next);
+            return;
+        }
         if (entry!=null && WR_CONTROL.equals(k) && entry.hasCreationTime())
             windTimes.put(entry.getSerialNum(),entry.getCreationTime());
         if (entry!=null && (("modifier_"+WR_RUN).equals(k)||("modifier_"+WR_FOCUS).equals(k)) &&
@@ -2125,6 +2135,8 @@ public final class BattleExport {
         }
     }
 
+    private static final String SPLINTER="winter_wyvern_splinter_blast", CURSE="winter_wyvern_winters_curse",
+        CONTROLLED="modifier_"+CURSE, FROZEN=CONTROLLED+"_aura";
     private static final String LIGHT="keeper_of_the_light_", ILLUMINATE=LIGHT+"illuminate",
         INNER="huskar_inner_fire", BLIND=LIGHT+"blinding_light", FORM=LIGHT+"spirit_form", WISP=LIGHT+"will_o_wisp";
     private record Charge(Cast cast,Modifier mod,Point origin,Point aim,int from) {}
@@ -2210,6 +2222,10 @@ public final class BattleExport {
     private void heroLink(Modifier m,int target,String ability) throws IOException {
         Object[] row=a(now,target,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
             key(ability),-1,m.duration,m.ability,mask(entity(m.parent)));
+        if (FROZEN.equals(m.name)) {
+            row=java.util.Arrays.copyOf(row,14);
+            row[13]=525+areaBonus(m.caster);
+        }
         add(links,row);
         heroEffects.put(m.serial,row);
     }
@@ -2217,6 +2233,18 @@ public final class BattleExport {
     private void modifierStart(Modifier m,int tick) throws IOException {
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
+        if ((FROZEN.equals(m.name)||CONTROLLED.equals(m.name)) && slot(m.parent)>=0 && slot(m.caster)>=0 &&
+                rules.enabled(CURSE) && CURSE.equals(spell(entity(m.ability)))) {
+            if (FROZEN.equals(m.name)) {
+                Cast cast=byAbility.get(m.ability);
+                if (cast==null || !CURSE.equals(cast.key) || cast.source!=m.caster || cast.target!=m.parent ||
+                        Math.abs(cast.time-now)>6500) return;
+            } else if (!m.isAura || !good(m.aura) || m.aura==m.parent) return;
+            Object[] prior=heroEffects.get(m.serial);
+            if (prior!=null) prior[9]=now;
+            heroLink(m,slot(m.parent),CURSE);
+            return;
+        }
         if (("modifier_"+ILLUMINATE).equals(m.name) && rules.enabled(ILLUMINATE)) {
             startCharge(m,tick);
             return;
@@ -3983,6 +4011,7 @@ public final class BattleExport {
         final int from, actor, target, castId, visibility;
         int name;
         WardFlight ward;
+        int splitRadius;
         ChakramReturn saw;
         Object[] emitted;
         final Path path=new Path();
@@ -4026,6 +4055,8 @@ public final class BattleExport {
         void finish(int end,int reason) throws IOException {
             if (saw!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,saw.particle,saw.radius);
+            else if (splitRadius>0) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
+                launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,splitRadius);
             else if (ward!=null) emitted=a(from,end,name,actor,target,1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability,
                 ward.ward,ward.prior);
@@ -5131,7 +5162,14 @@ public final class BattleExport {
                 row[3]=-1;row[7]=0;row[16]=-1;row[17]=0;row[18]=0;
             }
         }
+        // Secondary shards have a native launch location but no source
+        // entity. Check vision at both the actual pivot and destination.
+        boolean split=c!=null && SPLINTER.equals(k) && !l.attack && c.slot==actor;
+        if (split && l.source==0 && l.origin!=null && good(c.target))
+            vis=mask(entity(c.target))&mask(dest);
         Tracking track=new Tracking(l,p,actor,target,c==null?-1:c.id,key(k),vis);
+        if (split) track.splitRadius=500+areaBonus(c)+(talents.getOrDefault(c.source,Set.of())
+            .contains("special_bonus_unique_winter_wyvern_2")?175:0);
         track.ward=ward;
         tracking.put(l.id,track);
         if (previousWard!=null) {

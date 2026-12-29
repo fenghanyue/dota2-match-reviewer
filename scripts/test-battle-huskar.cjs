@@ -59,6 +59,8 @@ function real(dir,old){
  b.index.p.overrides['skill:'+leap]=false;
  assert.equal(marks(b.at(2217),leap).length,0);
  assert.equal(count(open(9167119976).at(1929.84),5),2);
+ const upgraded=open(9169051896).at(2581.04);
+ assert.deepEqual([count(upgraded,2),count(upgraded,3)],[1,2]);
  if(old)assert.equal(count(open(9166249949,old).at(804.467),9),9);
 }
 module.exports={synthetic};

@@ -29,10 +29,15 @@ const BattleIndex=(()=>{
   form=light+'spirit_form',ignis=light+'will_o_wisp';
  const inner='huskar_inner_fire',leap='huskar_life_break',spear='huskar_burning_spear';
  const spearState='modifier_'+spear+'_debuff';
+ const wyvern='winter_wyvern_',burn=wyvern+'arctic_burn',ice=wyvern+'cold_embrace',
+  curse=wyvern+'winters_curse',splinter=wyvern+'splinter_blast';
+ const forced='modifier_'+curse,frozen=forced+'_aura';
  const statusClocks=new Map([
-  ['modifier_'+inner+'_disarm',[inner,'沉默','control']],
+  ['modifier_'+burn+'_flight',[burn,'飞行','buff']],
+  ['modifier_'+ice,[ice,'物免','buff']],
+  ['modifier_'+inner+'_disarm',[inner,'沉默','silence']],
   ['modifier_'+leap+'_taunt',[leap,'嘲讽','control']],
-  ['modifier_'+leap+'_slow',[leap,'减速','debuff']],
+  ['modifier_'+leap+'_slow',[leap,'减速','control']],
  ]);
  const timers=new Map([
   ['modifier_'+ignis,[ignis,'牵引','control']],
@@ -147,7 +152,7 @@ const BattleIndex=(()=>{
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
- for(const k of [illuminate,blind,form,ignis,inner,spear,leap])importantSkills.add(k);
+ for(const k of [illuminate,blind,form,ignis,inner,spear,leap,burn,ice,curse,splinter])importantSkills.add(k);
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
@@ -165,6 +170,7 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===forced||k===frozen)return 'control';
   if(statusClocks.has(k))return statusClocks.get(k)[2];
   if(timers.has(k))return timers.get(k)[2];
   if(k==='modifier_'+trueForm)return 'buff';
@@ -710,6 +716,28 @@ const BattleIndex=(()=>{
    }else if((k===cookie||k===spit)&&r[1]===-1&&cfg(r[2])==='modifier_stunned'&&r[6]>0)
     index.add('snapStun',r,r[0],end,c);
   }
+  // The aura's own serial survives a duration update. Its nearby victims
+  // carry the primary handle, not a cast target of their own.
+  const winterCasts=[],winterRows=[],winterStates=new Set();
+  for(const c of b?.casts||[])if(castKey(c)===curse&&slot(c[3]))winterCasts.push(c);
+  for(const r of b?.links||[]){
+   const kind=cfg(r[2]);
+   if(cfg(r[8])!==curse||kind!==forced&&kind!==frozen||!slot(r[1])||!slot(r[3])||
+      ![r[6],r[7],r[11]].every(h=>Number.isInteger(h)&&h>0&&h<16777215))continue;
+   const primary=kind===frozen;
+   const c=winterCasts.findLast(c=>c[5]===r[7]&&c[6]===r[11]&&c[2]===r[3]&&
+    c[7]===(primary?r[6]:r[4])&&(primary?c[3]===r[1]:c[3]!==r[1])&&c[0]<=r[0]+70&&r[0]-c[0]<6500);
+   if(!c)continue;
+   const state=statuses[r[1]]?.find(s=>s.kind===kind&&s.skill===curse&&
+    Replay.key(s.actor)===Replay.key(data.heroNames[r[3]])&&Math.abs(millis(s.from)-(primary?c[0]:r[0]))<=70);
+   const start=Math.max(c[0],r[0],state?millis(state.from):0);
+   let stop=r[9]<0?millis(data.duration)+1:r[9];
+   if(finite(state?.removed)&&Math.abs(millis(state.removed)-stop)<=70)stop=millis(state.removed);
+   if(stop<=start)continue;
+   winterRows.push({r,start,stop,primary,c,state});
+   if(state)winterStates.add(state);
+  }
+  for(const q of winterRows)index.add('winter',q,q.start,q.stop);
   const exactTimers=new Set();
   for(const [kind,[key,label,group]] of timers)effects.set(kind,[label,key,group==='buff']);
   for(const r of b?.links||[]){
@@ -1194,8 +1222,40 @@ const BattleIndex=(()=>{
    if(!prior||r[0]<prior[0])shukuchiFirst.set(id,r);
   }
   const shukuchiHits=new Set(shukuchiFirst.values());
+  // Only group projectile handles bound to the same cast. A shard's
+  // native source is a location. It is never the caster's current pin.
+  const balls=new Map(),shards=new Map(),iceHits=new Map();
+  for(const h of b?.hits||[])if(cfg(h[1])===splinter&&h[2]!==h[3]&&slot(h[3])&&h[9]>0&&!(h[12]&(32|128))){
+   const id=h[2]+':'+h[8];
+   if(!iceHits.has(id))iceHits.set(id,[]);
+   iceHits.get(id).push(h);
+  }
+  for(const r of b?.flights||[])if(cfg(r[2])===splinter&&r[5]===1){
+   const c=b.casts[r[6]];
+   if(!c||c[1]!==r[2]||r[3]!==c[2]||!worldPoint(r.slice(10,12))||!r[8])continue;
+   if(r[7]===c[5]&&r[16]===c[6]&&Math.abs(r[0]-c[0])<=100&&(!c[7]||r[8]===c[7]))balls.set(r[6],r);
+   else if(!r[7]&&!r[16]){
+    if(!shards.has(r[6]))shards.set(r[6],[]);
+    shards.get(r[6]).push(r);
+   }
+  }
+  for(const [id,ball] of balls){
+   const group=(shards.get(id)||[]).filter(f=>f[0]>=ball[0]&&f[0]-ball[0]<=1800&&f[8]!==ball[8]);
+   const split=group[0],point=split?.slice(10,12);
+   const grouped=split&&group.every(f=>f[0]===split[0]&&f[10]===point[0]&&f[11]===point[1]);
+   const stop=grouped?split[0]:ball[1];
+   if(stop>ball[0])index.add('snow',ball,ball[0],stop,{ball,point:grouped?point:null});
+   if(!grouped)continue;
+   index.add('burst',ball,stop,stop+300,{ball,point});
+   for(const f of group)if(slot(f[4])){
+    const hit=iceHits.get(f[3]+':'+f[8])?.find(h=>h[3]===f[4]&&h[0]>=stop&&Math.abs(h[0]-f[1])<=200);
+    const end=hit&&f[15]!==2&&f[15]!==3?hit[0]:f[1];
+    if(end>stop)index.add('snow',f,stop,end,{ball});
+   }
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
+   if(kind==='flights'&&cfg(r[2])===splinter)continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    // Stay and return particles can be born together. The generic
    // CP0-only region then spans the returning projectile and has no
@@ -1311,6 +1371,8 @@ const BattleIndex=(()=>{
    out.passengers=[];out.snapStuns=[];
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
    out.clockStates=new Map();out.skillTimers=new Map();
+   out.iceRings=[];out.curseLines=[];
+   const primaries=new Map(),attackers=[];
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
@@ -1322,6 +1384,45 @@ const BattleIndex=(()=>{
       if(hero(actor,t,side)&&(!slot(extra[3])||alive(extra[3],t)))
        out.passengers.push({key,actor,target:extra[3],handle:extra[7],remaining:Math.max(0,r[10]-(t-from))});
      }else if(allowed(p,'state','modifier_stunned',1))out.snapStuns.push(r[6]);
+     continue;
+    }
+    if(kind==='winter'){
+     const {c,primary,r:link,state}=r,target=link[1],key=primary?frozen:forced;
+     if(!allowedKey(curse)||!allowed(p,'state',key)||!hero(target,t,side)||
+        !own(target,side)&&(!visible(link[12]??state?.mask,side)||!known(target,from,side)))continue;
+     if(primary){
+      primaries.set(c,target);
+      if(p.layers.areas)out.iceRings.push({key:curse,target,point:hero(target,t,side),radius:link[13]>=525&&link[13]<=2000?link[13]:525});
+     }else attackers.push({c,target});
+     if(p.layers.states)out.skillTimers.set(target+':'+key,{key:curse,target,from,caption:true,
+      label:primary?'冰冻':'强攻',remaining:primary&&link[10]>0?Math.max(1,c[0]+link[10]-t):0});
+     continue;
+    }
+    if(kind==='snow'||kind==='burst'){
+     const {ball,point}=extra,c=b.casts[ball[6]],first=r===ball,actor=c[2],target=r[4];
+     if(!allowedKey(splinter)||!p.layers.flights||!own(actor,side)||!showCast(c,side,t))continue;
+     if(side!=='all'){
+      const pivot=slot(ball[4])?seenTrackingFlight(ball,side,Math.min(first&&kind==='snow'?t:from,ball[1]-1)):
+       !!creeps?.(first&&kind==='snow'?t:from,p.layers,null,[0,0,0,ball[8]])?.length;
+      if(!pivot||!first&&(!seenTrackingFlight(r,side,Math.min(t,r[1]-1))||!known(target,t,side)))continue;
+     }
+     if(kind==='burst'){
+      if(p.layers.areas)out.iceRings.push({key:splinter,actor,point,phase:(t-from)/(end-from),
+       radius:ball[17]>=500&&ball[17]<=2000?ball[17]:500});
+      continue;
+     }
+     if(!trackCache.has(r))trackCache.set(r,decode(r[13]));
+     const path=trackCache.get(r),origin=r.slice(10,12);
+     const follow=when=>{
+      const progress=(when-from)/(end-from);
+      if(first&&point)return origin.map((x,i)=>x+(point[i]-x)*progress);
+      const at=from+progress*(r[1]-from),i=last(path,at,4);
+      if(side!=='all'&&i>=0&&i+4<path.length&&slot(target)&&!known(target,path[i+4],side))return path.slice(i+1,i+3);
+      return sample(path,at);
+     };
+     const head=path&&follow(t),tail=path&&follow(Math.max(from,t-150));
+     if(head&&tail)out.flights.push({key:splinter,actor,target,from,origin,head,tail,cast:r[6],
+      handle:r[9],targetHandle:slot(target)?0:r[8],shard:!first,attack:false});
      continue;
     }
     if(kind==='timer'){
@@ -1592,6 +1693,7 @@ const BattleIndex=(()=>{
      if(visible(r[6],side)&&allowed(p,'global','aegis'))out.ground.push(r.slice(4,6));
      continue;
     }
+    if(kind==='toggle'&&r.skill===burn)continue;
     if(kind==='toggle'){
      const key=r.skill,actor=r.target,item=key.startsWith('item_');
      if(key===splitShot||key===restoration||gyroPulseOnly.has(key)||!allowedKey(key)||!stateAllowed(r,side,t)||!r.openingSwitch&&!showCast(b.casts[extra],side,t))continue;
@@ -1601,6 +1703,15 @@ const BattleIndex=(()=>{
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
+    if(kind==='state'&&r.skill===splinter){
+     if(r.kind==='modifier_stunned'&&p.layers.states&&allowedKey(splinter)&&allowed(p,'state',r.kind,r.flags)&&
+        stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))
+      out.skillTimers.set(r.target+':'+splinter,{key:splinter,label:'眩晕',caption:true,target:r.target,from,
+       remaining:finite(r.expectedEnd)?Math.max(1,millis(r.expectedEnd)-t):0});
+     continue;
+    }
+    if(kind==='state'&&(winterStates.has(r)||r.skill===burn&&r.kind!=='modifier_'+burn+'_flight'||
+       r.skill===ice&&r.kind!=='modifier_'+ice))continue;
     if(kind==='state'&&statusClocks.has(r.kind)){
      const [key,label]=statusClocks.get(r.kind);
      if(key!==r.skill||key===inner&&!(r.flags&4)||!p.layers.states||!allowedKey(key)||
@@ -1922,6 +2033,8 @@ const BattleIndex=(()=>{
       // The stationary pulse has exactly the same inflictor as both passes.
       if(k===chakram&&!sawPasses.at(from).some(e=>e.row[3]===r[2]&&(e.kind==='pass'||e.extra===r[7])))continue;
      }
+     if(k===ice||k===burn||k===curse||k===splinter&&(!p.layers.flights||r[2]===r[3]||!slot(r[3])||
+        r[9]<=0||r[12]&(32|128)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from)))continue;
      if(k===spear||k===leap&&(r[2]===r[3]||!p.layers.flights)||k===inner&&(r[2]===r[3]||!p.layers.areas))continue;
      if((k===inner||k===leap)&&(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&h.at===from)))continue;
@@ -2144,6 +2257,7 @@ const BattleIndex=(()=>{
       from,phase:(t-from)/(end-from)});
      continue;
     }
+    if(kind==='cast'&&(k===ice||k===burn||k===curse||k===splinter&&balls.has(extra)))continue;
     if(kind==='cast'&&(k===spear||k===leap&&firstConnection.has(extra)||k===illuminate+'_end'||k===form&&exactTimers.has(c[2]+':modifier_'+form)))continue;
     if(k===illuminate&&kind==='channels'&&r[7]===-4){
      if(own(c[2],side)&&showCast(c,side,t)&&p.layers.states&&allowedKey(k)&&worldPoint(r.slice(5,7)))
@@ -2513,6 +2627,11 @@ const BattleIndex=(()=>{
     if(!controls.has(z.owner)||!p.layers.states)continue;
     const remaining=z.normal>0?Math.max(0,z.normal-(t-z.from)):null;
     out.cards.push({key:z.key,count:controls.get(z.owner).size,remaining,normal:z.normal,point:z.point});
+   }
+   if(p.layers.states&&p.layers.flights)for(const {c,target} of attackers){
+    const primary=primaries.get(c);
+    if(primary!==undefined)out.curseLines.push({source:target,target:primary,
+     origin:hero(target,t,side),dest:hero(primary,t,side)});
    }
    return out;
   }

@@ -6,6 +6,8 @@ const BattleView=(()=>{
  const {layers,unitLayers,groupKeys,categories,globalNames,targetedChannels,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const wyvern='winter_wyvern_',burn=wyvern+'arctic_burn',ice=wyvern+'cold_embrace',
+  curse=wyvern+'winters_curse',splinter=wyvern+'splinter_blast';
  const inner='huskar_inner_fire',leap='huskar_life_break',spear='huskar_burning_spear';
  const light='keeper_of_the_light_',illuminate=light+'illuminate',blind=light+'blinding_light',
   form=light+'spirit_form',ignis=light+'will_o_wisp';
@@ -64,6 +66,7 @@ const BattleView=(()=>{
   k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
+  k===curse?'#dc9dff':k===ice?'#6cf7ed':k===splinter||k===burn?'#91daff':
   k===inner||k===leap||k===spear?'#ff964a':k===illuminate||k===blind||k===form?'#ffe89a':k===ignis?'#87efff':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
@@ -764,6 +767,42 @@ const BattleView=(()=>{
    for(const [x,y,r] of targets){
     circle(x,y,r,null,'#09141dc9',2.8);
     circle(x,y,r,null,'#fff',1.2);
+   }
+   for(const z of scene.iceRings||[]){
+    const [x,y]=px(z.point),r=z.radius*unit;
+    if(!inView([x,y],r+3))continue;
+    if(z.key===curse){
+     circle(x,y,r,'#942aff21','#de9affc4',1.6,[5,3]);
+    }else{
+     circle(x,y,r,null,'#afe3ff95',1,[3,3]);
+     circle(x,y,r*(.15+.85*z.phase),null,'#defbffba',1.4);
+    }
+   }
+   for(const m of scene.skillTimers?.values()||[]){
+    if(m.key!==ice&&!(m.key===curse&&m.label==='冰冻'))continue;
+    const pin=points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    const {u,v}=pin,tint=color(m.key),r=size*.55+3;
+    const vertex=(a,d)=>[u+Math.cos(a)*d,v+Math.sin(a)*d];
+    const edge=Array.from({length:7},(_,j)=>vertex(j*tau/6,r));
+    path(edge,'#071a35',4);
+    path(edge,tint,2);
+    for(let j=0;j<6;j++){
+     const a=j*tau/6;
+     path([vertex(a-.14,r),vertex(a,r+4),vertex(a+.14,r)],tint,1.7);
+    }
+   }
+   for(const line of scene.curseLines||[]){
+    const a=points.find(p=>p.i===line.source),b=points.find(p=>p.i===line.target);
+    if(!a||!b)continue;
+    const dx=b.u-a.u,dy=b.v-a.v,len=Math.hypot(dx,dy);
+    if(len<1)continue;
+    const offset=Math.max(0,size+20-len)*.65;
+    const step=t=>[a.u+dx*t-dy*offset*Math.sin(t*Math.PI)/len,a.v+dy*t+dx*offset*Math.sin(t*Math.PI)/len];
+    const curve=Array.from({length:13},(_,j)=>step(j/12));
+    path(curve,'#230c33',3.8);
+    path(curve,color(curse),1.8);
+    arrow(step(.43),step(Math.max(.58,1-(size/2+6)/len)), '#ffedff',2);
    }
    const unitGroups=new Set();
    for(const z of scene.areas){
@@ -1520,6 +1559,13 @@ const BattleView=(()=>{
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.key===splinter){
+     path([a,b],'#092741',4);
+     path([a,b],tint,2);
+     if(f.shard)arrow(a,b,'#ddfaff',1.6);
+     else circle(...b,5,'#dcfcff','#58bdf9',2);
+     continue;
+    }
     if(f.key===timber){
      const pin=points.find(q=>q.i===f.actor),anchor=pin?[pin.u,pin.v]:f.casterPoint?px(f.casterPoint):a;
      drawChain(anchor,b,tint);

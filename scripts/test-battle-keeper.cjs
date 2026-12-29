@@ -53,6 +53,7 @@ function real(dir,old){
  assert.equal(of(at(1159.8).areas,blind)[0].radius,425);
  assert.deepEqual(of(at(1160.4).moves,blind).map(m=>m.actor).sort(),[5,7]);
  const b=open(9168899965),ball=t=>of(b.at(t).areas,wisp)[0];
+ assert.equal(of(b.at(666.7).flights,wave).length,1);
  for(const [t,n] of [[2656.5,3],[2657.467,0],[2659.4,1],[2662.3,2]])
   assert.equal(of(b.at(t).skillTimers,wisp).length,n);
  assert.equal(ball(2656.65).lit,true);

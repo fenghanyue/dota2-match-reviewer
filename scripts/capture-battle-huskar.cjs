@@ -14,4 +14,5 @@ require('./capture-battle-scenes.cjs')([
  [scepter,2196.25,'11-stopped',8,['huskar','ringmaster']],
  [scepter,2216.8,'12-taunt',8,'kunkka'],
  [scepter,2219.64,'13-end',8,'kunkka'],
+ ['9169051896',2581.04,'14-two',6,['undying','phantom_assassin']],
 ]);

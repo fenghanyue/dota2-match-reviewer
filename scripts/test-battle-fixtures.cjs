@@ -725,3 +725,4 @@ require("./test-battle-lone-druid.cjs").synthetic();
 require("./test-battle-clockwerk.cjs").synthetic();
 require("./test-battle-keeper.cjs").synthetic();
 require("./test-battle-huskar.cjs").synthetic();
+require("./test-battle-wyvern.cjs").synthetic();

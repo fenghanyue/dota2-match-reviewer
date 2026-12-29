@@ -189,7 +189,19 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
+   for(const m of s.skillTimers?.values()||[])
+    assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
+   for(const l of s.curseLines||[])
+    assert.ok(known(l.source,t,team)&&known(l.target,t,team),d.id+' hidden forced attack at '+t);
+   for(const z of s.iceRings||[])assert.ok(z.target!=null?known(z.target,t,team):d.teams[z.actor]===team);
    for(const f of s.flights){
+    if(f.key==='winter_wyvern_splinter_blast'){
+     const c=b.casts[f.cast],r=b.flights.find(a=>a[6]===f.cast&&a[9]===f.handle&&a[0]<=t);
+     assert.ok(r&&d.teams[f.actor]===team&&r[4]===f.target&&b.names[r[2]]===f.key);
+     if(f.target>=0)assert.ok(visible(r[14],team)&&known(f.target,r[0],team)&&known(f.target,t,team));
+     if(f.shard&&c[3]>=0)assert.ok(known(c[3],r[0],team));
+     continue;
+    }
     if(f.key==='shredder_timber_chain'||f.key==='shredder_chakram'){
      const c=b.casts[f.cast];
      const r=b.flights.find(a=>a[9]===f.handle&&a[6]===f.cast&&a[3]===f.actor&&a[0]<=t&&t<a[1]);
