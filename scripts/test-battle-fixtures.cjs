@@ -735,3 +735,6 @@ require("./test-battle-cinder.cjs").synthetic();
 require("./test-battle-jakiro.cjs").synthetic();
 require("./test-battle-bane.cjs").synthetic();
 require("./test-battle-lancer-ember-chaos.cjs").synthetic();
+require("./test-battle-leshrac.cjs").synthetic();
+require("./test-battle-lycan.cjs").synthetic();
+require("./test-battle-largo.cjs").synthetic();

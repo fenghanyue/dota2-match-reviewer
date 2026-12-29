@@ -7370,18 +7370,26 @@ public final class BattleExport {
     private void splitEarth(Particle impact) throws IOException {
         if (impact.origin==null || impact.rx<=0 || impact.rx>4000 ||
                 impact.rx!=impact.ry || impact.ry!=impact.rz) return;
-        Area z=null;
-        for (Area a:active.values()) {
-            if (!EARTH.equals(a.cast.key) || a.cast.source!=impact.caster ||
-                    a.center==null || !a.center.near(impact.origin)) continue;
-            if (z!=null) return; // simultaneous impacts at the same point
-            z=a;
-        }
-        if (z==null) return;
         // The spell can land on empty ground. The impact particle itself,
         // not a damage count, ends the current warning. Prefer log time.
         int at=eventTime("damage",EARTH);
-        if (at<=z.from) return;
+        Area z=null,due=null;
+        int matches=0;
+        for (Area a:active.values()) {
+            if (!EARTH.equals(a.cast.key) || a.cast.source!=impact.caster ||
+                    a.center==null || !a.center.near(impact.origin) || at<=a.from) continue;
+            z=a;
+            matches++;
+            // A fresh cast can overlap a Shard repeat at the same point.
+            // Use timing only to disambiguate an observed impact, allowing
+            // two server ticks of skew. Never create a wave from the clock.
+            if (Math.abs(at-a.from-a.normal)<=70) {
+                if (due!=null) return;
+                due=a;
+            }
+        }
+        if (matches>1) z=due;
+        if (z==null) return;
         z.evidence|=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.WAVE|BattleRules.SPECIAL;
         z.measured=impact.rx;
         z.residual=Math.round(z.center.distance(impact.origin)*1000);

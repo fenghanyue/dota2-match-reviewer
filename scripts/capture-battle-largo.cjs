@@ -15,7 +15,7 @@ require('./capture-battle-scenes.cjs')([
  [first,747.65,'10-playing',8,'largo',music],
  [first,747.96,'11-blue',8,'largo',blue],
  [first,752.65,'12-no-beat',8,'largo'],
- [first,752.85,'13-off',8,'largo'],
+ [first,752.85,'13-off',8,[13667,20387]],
  [first,867.44,'14-green',8,'largo',green],
  [first,1198.32,'15-croak',8,['largo','hoodwink']],
  [second,259.99,'16-creep',8,[22270,10924]],
