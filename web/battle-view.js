@@ -10,10 +10,13 @@ const BattleView=(()=>{
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const relocate='wisp_relocate';
+ const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
+ const cgHook='rattletrap_hookshot',cgCogs='rattletrap_power_cogs',cgFlare='rattletrap_rocket_flare';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
  const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent';
  const decay='undying_decay',soulRip='undying_soul_rip',tombstone='undying_tombstone',fleshGolem='undying_flesh_golem';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
+ const cookie='snapfire_firesnap_cookie',kisses='snapfire_mortimer_kisses',spit='snapfire_spit_creep';
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
  const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
@@ -38,11 +41,15 @@ const BattleView=(()=>{
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k===allyLapse?lapse:k);
+ const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
-  k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
+  k===cgHook?'#ffb85e':k===cgCogs?'#67f5ff':k===cgFlare?'#ffd574':
+  k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
+  k===counter||k===manaVoid?'#dc9cff':k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
+  k===roar||k===roar+'_bear'?'#ffbd75':k==='lone_druid_entangle'?'#b9f685':k==='lone_druid_true_form'?'#ffdc81':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
@@ -137,7 +144,7 @@ const BattleView=(()=>{
     for(const [i,keys] of choices.groups) {
      const hero=data.heroNames[i];
      list+='<h3>'+(hero?img('hero',hero)+esc(name(hero)):'其他单位')+'</h3>';
-     list+=[...keys].map(k=>check(k,spell(k),art(k))).join('');
+     list+=[...keys].map(k=>check(k,k===roar+'_bear'?'野蛮咆哮（熊灵）':k===roar?'野蛮咆哮（本体）':spell(k),art(k))).join('');
     }
    }
    if(group==='item'){
@@ -221,6 +228,10 @@ const BattleView=(()=>{
     cls,html,layout:'left:'+Math.round(x)+'px;top:'+Math.round(y)+'px;'+style
    });
    for(const {u,v} of points)reserve(u-size/2-1,v-size/2-4,size+6,size+10);
+   for(const z of scene.areas)if(z.key===cgCogs&&z.unit){
+    const [x,y]=px(z.point),r=clamp(unit*54,2.8,8)+2;
+    if(inView([x,y],r))reserve(x-r,y-r,2*r,2*r);
+   }
    reserve(0,0,109,39);reserve(w-81,0,81,40);
    if(!quick.hidden)reserve(quick.offsetLeft,quick.offsetTop,quick.offsetWidth,quick.offsetHeight);
    // Keep pin annotations outside every portrait, its health bar and any
@@ -270,6 +281,46 @@ const BattleView=(()=>{
     return pinAnnotation(pin,Math.round(size*1.45),8,'battleChannelBar',
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
+   }
+   for(const m of scene.passengers??[]){
+    const pin=points.find(p=>p.i===m.actor);
+    if(!pin)continue;
+    const guest=data.heroNames[m.target],who=guest?name(guest):'小兵';
+    const clock=(Math.max(100,m.remaining)/1000).toFixed(1)+'秒';
+    const desc='吞入'+who+' · '+clock,glyph=guest?img('hero',guest):'<b>兵</b>';
+    const body=show=>'<span aria-label="'+esc(desc)+'">'+art(m.key)+glyph+(show?'<b>'+clock+'</b>':'')+'</span>';
+    const anchor={...pin,anchorColor:'#ffbe65'},cls='battleHeroMark battleStatusTimer snapPassenger',ink='--mark-color:#ffbe65;';
+    if(!pinAnnotation(anchor,72,20,cls,body(true),ink,true,true))
+     pinAnnotation(anchor,38,20,cls,body(false),ink,false,true);
+   }
+   let bearPin;
+   if(scene.spiritBear){
+    const unit=scene.spiritBear,[u,v]=px(unit.point),r=Math.round(size*.41);
+    if(inView([u,v],r)){
+     const ink=data.teams[unit.owner]===2?'#78edaa':'#ff9288',d=size+3;
+     // Keep the observed anchor visible when a hero covers it.
+     const offsets=[[0,0],[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]];
+     const [dx,dy]=offsets.find(([x,y])=>free(u+x-r,v+y-r-5,r*2,r*2+5))??[0,0];
+     if(dx||dy){
+      circle(u,v,2.4,ink,'#10181e',1);
+      path([[u,v],[u+dx,v+dy]],ink,1.1,[2,2]);
+     }
+     bearPin={u:u+dx,v:v+dy};
+     const hp=unit.hp==null?'':'<i style="--hp:'+unit.hp+'%"></i>';
+     const mark='<span aria-label="熊灵'+(hp?' · 生命 '+unit.hp+'%':'')+'">'+art(bear)+hp+'</span>';
+     place('spiritBearPortrait',bearPin.u-r,bearPin.v-r,mark,'width:'+r*2+'px;height:'+r*2+'px;--team:'+ink+';');
+     reserve(bearPin.u-r,bearPin.v-r-5,r*2,r*2+5);
+    }
+   }
+   for(const m of scene.druidStates?.values()??[]){
+    const pin=points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    const clock=m.remaining>0?Math.max(.1,m.remaining/1000).toFixed(1):'';
+    const cls='battleHeroMark battleStatusTimer druidTimer',ink='--mark-color:'+color(m.key)+';';
+    const mark=show=>'<span aria-label="'+esc(m.label+(clock?' '+clock+'秒':''))+'">'+art(m.key)+
+      (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
+    if(!pinAnnotation(pin,clock?42:18,18,cls,mark(true),ink,true,true))
+     pinAnnotation(pin,18,18,cls,mark(false),ink,false,true);
    }
    for(const z of scene.tombstones??[]){
     const [x,y]=px(z.point);
@@ -364,6 +415,14 @@ const BattleView=(()=>{
      'width:'+bw+'px;height:'+bh+'px;--accent:'+color(notice.key));
     reserve(x,y,bw,bh);
    }
+   for(const [actor,m] of scene.shields??[]){
+    const pin=points.find(q=>q.i===actor);
+    if(!pin)continue;
+    const ink='#cf92ff',clock=(Math.max(m.remaining,100)/1000).toFixed(1);
+    circle(pin.u,pin.v,size/2+4,'#bf71ff30',ink,2.3);
+    const mark='<span aria-label="法术反制 '+clock+' 秒">'+art(counter)+'<b>'+clock+'</b></span>';
+    pinAnnotation(pin,42,18,'battleHeroMark battleStatusTimer counterTimer',mark,'--mark-color:'+ink+';',true,true);
+   }
    for(const m of scene.dazzleStates?.values()??[]){
     const pin=points.find(q=>q.i===m.target);
     if(!pin||!inView([pin.u,pin.v],22))continue;
@@ -412,6 +471,17 @@ const BattleView=(()=>{
     }
    }
    const copyAnchors=new Set();
+   for(const m of scene.clockStates?.values()??[]){
+    const pin=points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    const tint=m.hot?'#ff7459':m.key?color(m.key):'#bec6dc';
+    const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    const markup=withTime=>'<span aria-label="'+esc(m.label+(clock?' '+clock+'秒':''))+'">'+
+     (m.key?art(m.key):'✦')+(withTime&&(clock||m.hot)?'<b>'+(m.hot?'过热 ':'')+clock+'</b>':'')+'</span>';
+    const cls='battleHeroMark battleStatusTimer clockTimer',ink='--mark-color:'+tint+';';
+    if(!pinAnnotation(pin,m.hot?63:clock?42:18,18,cls,markup(true),ink,false,true))
+     pinAnnotation(pin,18,18,cls,markup(false),ink,false,true);
+   }
    for(const m of scene.silencerStates?.values()??[]){
     const tint=['#f2d49a','#e6a3ff','#ff9fc7'][m.mode];
     const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v,anchorColor:tint+'a8'}})():points.find(p=>p.i===m.target);
@@ -578,6 +648,7 @@ const BattleView=(()=>{
    }
    const targets=[],units=model.unitsAt(time,scene.flights);
    for(const creep of units){
+    if(scene.passengers?.some(m=>m.handle===creep.handle))continue;
     const [x,y]=px([creep.x,creep.y]);
     if(!inView([x,y],14))continue;
     const {kind,team,hp}=creep,wild=kind>=4,boss=kind>=6;
@@ -608,6 +679,10 @@ const BattleView=(()=>{
       path([[x,y-r*.5],[x,y-r*2.4],[x+r*1.3,y-r*1.9],[x,y-r*1.5]],tint,1.25);
      }
     }
+    if(scene.snapStuns?.includes(creep.handle)){
+     circle(x,y,r+2.5,null,'#ffda83',1.4);
+     circle(x,y-r-6,2.2,'#fff2a8','#61443a',.9);
+    }
     if(zoom>=3||boss&&zoom>=1.8){
      const width=boss?26:Math.round(r*2+4);
      ctx.fillStyle=edge;ctx.fillRect(x-width/2-1,y+r+1,width+2,3.5);
@@ -623,6 +698,61 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if((k===cookie||k===spit||k===kisses)&&r>0){
+     if(!inView([x,y],r+6))continue;
+     ctx.save();
+     if(!z.impact){
+      circle(x,y,r,'#e746223c','#ff7548b0',1.5);
+      const remaining=clamp(1-z.phase*1000/z.normal,0,1);
+      ctx.beginPath();ctx.arc(x,y,r,-tau/4,tau*(remaining-.25));
+      ctx.strokeStyle='#ffcd77';ctx.lineWidth=1.6;ctx.stroke();
+      circle(x,y,2.8,'#ffac47','#ac3c20',1);
+     }
+     const burst=z.impact?z.phase:z.phase/.3;
+     if(burst<1){
+      ctx.globalAlpha=(1-burst)*.95;
+      circle(x,y,r,z.impact?'#ffce6848':'#ff6a3666',z.impact?'#ffdf89':'#ff924b',2.2);
+      circle(x,y,r*(.38+.62*burst),null,'#fff2cb',1.6);
+     }
+     ctx.restore();
+     continue;
+    }
+    if(k===cgCogs||k===cgHook&&(!z.impact||z.latch)){
+     if(!inView([x,y],20))continue;
+     if(z.latch){
+      const pin=points.find(p=>p.i===z.target),tip=pin?[pin.u,pin.v]:[x,y];
+      const ink=z.ally?'#67ffc1':z.owner?tint:'#c4cbd3';
+      const text=!z.owner?'钩空':z.target>=0?(z.ally?'友军 · ':'钩中 ')+name(data.heroNames[z.target]):
+       /neutral/.test(z.unitKey)?'钩中野怪':/creep/.test(z.unitKey)?'钩中小兵':'钩中单位';
+      circle(...tip,pin?size/2+4:8,null,ink,2.1);
+      if(zoom>=1.8)label(k,tip,3,-.7,art(k),text,ink,z.cast);
+      continue;
+     }
+     if(z.trail)path([px(z.trail),[x,y]],tint,2.8);
+     if(!z.unit){
+      circle(x,y,6,null,tint,1.6);
+      if(zoom>=3)circle(x,y-8,2,tint);
+      continue;
+     }
+     const d=clamp(unit*54,2.8,8),ink=z.charged===false?'#97a1aa':z.charged?(z.enhanced?'#ff9a4e':tint):'#d2d8e5';
+     circle(x,y,d+1,'#101b24',ink,1.3);
+     if(d>=4)for(let i=0;i<8;i++){
+      const u=Math.cos(i*tau/8),v=Math.sin(i*tau/8);
+      path([[x+u*d,y+v*d],[x+u*(d+2),y+v*(d+2)]],ink,2);
+     }
+     if(z.charged)circle(x,y,d*.58,'#fff474');
+     else if(z.charged===false)path([[x-d*.6,y+d*.6],[x+d*.6,y-d*.6]],ink,1.6);
+     continue;
+    }
+    if(k===cgFlare){
+     if(!inView([x,y],r+5))continue;
+     const ink=z.normal>6000?'#ff9c4f':tint;
+     circle(x,y,r,ink+'1c',ink,1.6,[6,3]);
+     if(z.phase<.4)circle(x,y,r*(.25+1.8*z.phase),ink+'48','#fff0ad',2);
+     circle(x,y,3,'#fffad5',ink,1.7);
+     if(zoom>=2)label(k,[x,y],5,.85,art(k),(Math.max(100,z.normal-time+z.from)/1000).toFixed(1)+'秒',ink);
+     continue;
+    }
     if(k===firefly&&z.trails)continue;
     if((k===napalm||k===flame)&&z.impact&&r>0){
      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
@@ -763,6 +893,10 @@ const BattleView=(()=>{
     }
     if(z.impact){
      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
+     if(k===cgHook){
+      circle(x,y,r,tint+'3b',tint,2.25);
+      ctx.restore();continue;
+     }
      if(k===hook){
       const ink=z.ally?'#74ffb8':z.catchUnit==='dota_item_rune'?'#ffd866':z.target>=0?tint:'#f5be78';
       const br=6+z.phase*13;
@@ -787,7 +921,7 @@ const BattleView=(()=>{
       path([[x-4,y],[x+4,y]],tint,2);path([[x,y-4],[x,y+4]],tint,2);
      }
      ctx.restore();
-     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),title(k),tint,z.cast);
+     if(zoom>=2.1&&k!==manaVoid)label(k,[x,y],5,-.6,art(k),title(k),tint,z.cast);
      continue;
     }
     if(z.replica){
@@ -994,11 +1128,18 @@ const BattleView=(()=>{
      continue;
     }
     if(dist<(m.key===dismember?2.5:4))continue;
-    if(m.key===flame){
+    if(m.key===cgHook&&!m.ended){
+     const z=scene.areas.find(z=>z.cast===m.cast&&z.latch);
+     if(z){
+      const pin=points.find(p=>p.i===z.target);
+      drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':color(m.key));
+     }
+    }
+    if(m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
      const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.45)/dist:0;
      const tip=[b[0]+(a[0]-b[0])*trim,b[1]+(a[1]-b[1])*trim];
      path([a,tip],'#341614',3.7);
-     arrow(a,tip,color(flame),2);
+     arrow(a,tip,color(m.key),2);
      continue;
     }
     if(m.key===hook){
@@ -1017,6 +1158,26 @@ const BattleView=(()=>{
      circle(...a,3,null,tint+'a0',1.1);
      arrow(a,b,tint+'cc',1.4,true);
      circle(...b,3.2,tint+'44',tint);
+     continue;
+    }
+    if(m.key===bearReturn){
+     const ink=color(bearReturn);
+     circle(...a,5,null,ink,1.6,[2,2]);
+     if(dist>5)arrow(a,b,ink,1.65,true);
+     circle(...b,size*.5+2,ink+'22',ink,1.6);
+     if(inView(b,20))label(m.key,b,3,-1,art(m.key),zoom>=2?'回归':'',ink);
+     continue;
+    }
+    if(m.key===amBlink){
+     const ink='#dc9aff',cut=Math.min(size/2+8,dist*.65);
+     circle(...a,4,'#bf72ff50',ink,1.5);
+     if(dist>1){
+      const tip=b.map((v,i)=>v+(a[i]-v)*cut/dist);
+      path([a,tip],'#271331',3.5);
+      arrow(a,tip,ink,2,true);
+     }
+     ctx.save();ctx.globalAlpha=1-m.phase;
+     circle(...b,size/2+3+m.phase*10,'#b756ff42','#efcaff',2.3);ctx.restore();
      continue;
     }
     const retreat=m.key===reverse, stroke=retreat?'#dfbdfb':m.key===blast?color(blast):'#ffda8a';
@@ -1081,20 +1242,48 @@ const BattleView=(()=>{
     const timer=m.remaining>0?(tight?'':' ')+Math.max(.1,m.remaining/1000).toFixed(1)+'秒':'';
     label(m.key,a,2,targeted?1.15:-1.4,tight&&hex?'':art(m.key),(m.role==='reverse'?'反弹':'')+effect+timer,tint);
    }
+   for(const m of scene.reflections??[]){
+    const pin=points.find(q=>q.i===m.actor),phase=(time-m.at)/430;
+    if(pin&&m.flash){
+     ctx.save();ctx.globalAlpha=1-phase;
+     circle(pin.u,pin.v,size/2+5+phase*18,'#e6baff50','#fff0ff',2.6);ctx.restore();
+    }
+    if(!m.aim)continue;
+    const a=px(m.origin),b=px(m.aim),d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(d>1){
+     // A brief direction cue can bend around a third hero. This
+     // never changes a projectile path or follows a subsequent blink.
+     const dx=(b[0]-a[0])/d,dy=(b[1]-a[1])/d;
+     const room=q=>Math.min(...points.map(p=>Math.hypot(p.u-q[0],p.v-q[1])));
+     const mid=offset=>[(a[0]+b[0])/2-dy*offset,(a[1]+b[1])/2+dx*offset];
+     const via=[0,size,-size,1.55*size,-1.55*size].map(mid).find(q=>room(q)>size*.6)??mid(0);
+     const length=Math.hypot(via[0]-b[0],via[1]-b[1]);
+     const tip=b.map((v,i)=>v+(via[i]-v)*Math.min(.7,(size/2+4)/length));
+     path([a,via,tip],'#3c1c57',4.5);
+     path([a,via],'#f2beff',2.3);
+     arrow(via,tip,'#f2beff',2.3);
+    }
+    const hit=scene.hits.find(h=>h.countered&&h.target===m.target&&h.key===m.spell&&h.at===m.at);
+    label(m.spell,b,1,-.85,art(m.spell),hit?'反弹 −'+hit.amount:'反弹','#f2beff');
+   }
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
+    if(k===kisses&&scene.channels.some(q=>q.cast===c.cast)||k==='snapfire_gobble_up'&&scene.passengers?.some(m=>m.actor===c.actor))continue;
     if(shift(c.actor,k)||k===waveform&&scene.moves.some(m=>m.cast===c.cast)||
        k==='morphling_morph_replicate'&&scene.badges.get(c.actor)?.some(m=>m.copy))continue;
     if((k===perch||k===spring||k===springEarly)&&monkeyBasics(c.actor))continue;
     if(k===army&&monkey(c.actor))continue;
+    if((k===roar||k===roar+'_bear'||k==='lone_druid_entangle')&&scene.areas.some(z=>z.cast===c.cast))continue;
     if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
     if(k===transfigure&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin&&!c.spirit?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
-    if(k!=='ringmaster_wheel'&&k!==dzPoison&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k!=='ringmaster_wheel'&&k!==dzPoison&&k!==cookie&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if((k===cgHook||k===cgFlare)&&scene.areas.some(z=>z.cast===c.cast)||
+       k.startsWith('rattletrap_')&&[...scene.clockStates?.values()??[]].some(m=>m.target===c.actor&&m.key===k))continue;
     if(k===tombstone&&c.deployed)continue;
     if(k===fleshGolem&&scene.badges.get(c.actor)?.some(m=>m.detail==='undying-golem'))continue;
     if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
@@ -1109,7 +1298,7 @@ const BattleView=(()=>{
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
     const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
-    const caption=c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
+    const caption=c.fed!=null?(c.fed===c.actor?'自己吃饼干':'饼干 · '+name(data.heroNames[c.fed])):c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
     label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k===callDown||k===flak||k===gyroHoming||k===nightFeast||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
@@ -1145,6 +1334,37 @@ const BattleView=(()=>{
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.reflected){
+     arrow(a,b,'#f2beff',2.4);circle(...b,4,'#f2beff','#844bd1');
+     label(f.key,b,1,-.85,art(f.key),'反弹','#f2beff');
+     continue;
+    }
+    if(f.fireball||f.key===cookie){
+     const fire=f.fireball;
+     path([a,b],fire?'#a13019':'#4d2b1b',5);
+     path([a,b],fire?'#ff853f':'#ffce86',2.6);
+     circle(...b,fire?5:4,fire?'#ffe784':'#ffc866',fire?'#ed542d':'#69351f',2);
+     if(fire)circle(...b,2.2,'#fffde0');
+     continue;
+    }
+    if(f.key===cgHook){
+     const origin=px(f.origin);
+     reserve(b[0]-10,b[1]-10,20,20);
+     drawChain(origin,b,tint);
+     drawHookHead(b,Math.atan2(b[1]-origin[1],b[0]-origin[0]),tint);
+     if(zoom>=2)label(f.key,b,3,-1,art(f.key));
+     continue;
+    }
+    if(f.key===cgFlare){
+     path([px(f.origin),b],'#fcab6377',1.4,[4,4]);
+     path([a,b],'#fa8b4b',3);
+     arrow(a,b,tint,1.5);circle(...b,3.7,'#fffde7','#ff8846',1.8);
+     if(points.some(p=>Math.hypot(p.u-b[0],p.v-b[1])<size/2+4)){
+      circle(...b,size/2+3,tint+'22',tint,1.8);
+      if(zoom>=2)label(f.key,b,3,-1,art(f.key));
+     }
+     continue;
+    }
     if(f.key===flame){
      path([a,b],'#ff653fa6',3);
      circle(...b,4.5,'#ffe273',tint,2);
@@ -1258,12 +1478,19 @@ const BattleView=(()=>{
    }
    for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
-    const pin=hit.key===soulRip&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.key===soulRip||hit.key===cookie&&hit.heal)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.dazzle&&hit.heal){
+    if(hit.amount>0&&(hit.key===manaVoid||hit.countered)){
+     circle(x,y,size/2+4+hit.phase*13,'#d072ff28','#ffbcfb',2.2);
+     if(zoom>=2&&!scene.reflections?.some(m=>m.aim&&m.target===hit.target&&m.spell===hit.key&&m.at===hit.at))label(hit.key,[x,y],2,1.4,'','−'+hit.amount,'#ffbacb');
+    }else if(hit.key===cgHook){
+     circle(x,y,8+hit.phase*15,null,tint,2.3);
+     if(zoom>=2)label(hit.key,[x,y],2,.9,'',(hit.collision?'途中 ':hit.arrival?'到达 ':'命中 ')+hit.amount,tint);
+    }else if((hit.dazzle||hit.key===cookie)&&hit.heal){
      const ink='#72efa1',r=Math.max(size/2,9)+hit.phase*12;
+     if(hit.key===cookie&&hit.amount>0)label(cookie,[x,y],1,-.9,'','+'+hit.amount,ink);
      circle(x,y,r,ink+'24',ink,2.1);
      path([[x-3,y],[x+3,y]],ink,1.5);path([[x,y-3],[x,y+3]],ink,1.5);
     }else if(hit.key===soulRip){
@@ -1334,6 +1561,11 @@ const BattleView=(()=>{
    }
    for(const c of scene.channels){
     const pin=points.find(q=>q.i===c.actor);
+    if(c.key===bearReturn&&c.point){
+     const [u,v]=px(c.point);
+     if(inView([u,v],18))channelBar(bearPin??{u,v},c);
+     continue;
+    }
     if(c.key===relocate&&Object.hasOwn(c,'remaining')){
      const ink='#9af5eb';
      if(pin){
@@ -1354,6 +1586,10 @@ const BattleView=(()=>{
        label(relocate,a,9,-1.1,'','目的地',ink);
       }
      }
+     continue;
+    }
+    if(c.key===kisses){
+     if(pin)wardTimer(pin,c,'蜥蜴绝吻','#ffd08b');
      continue;
     }
     if(c.key===deathWard&&c.remaining!=null){

@@ -355,6 +355,20 @@ public final class ReplayLibraryTest {
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Silencer interval "+bad);}
                 catch(IOException expected){}
             }
+            String bear="[0,500,1,22,[0,12000,13000,15],[0,100,450,10]]";
+            String withBear=silencerBattle.replace("\"hits\":[]","\"hits\":[],\"spiritBears\":["+bear+",[500,601,1,22,[],[500,100]]]");
+            playerFixture(file,withBear);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("spiritBears:1"),"record Spirit Bear lifetimes");
+            for(String bad:List.of(bear.replace("500,1","501,1"),bear.replace("500,1","500,2"),
+                    bear.replace(",22,",",0,"),bear.replace("13000,15","13000,16"),
+                    bear.replace("[0,12000","[1,12000"),bear.replace("450,10","500,10"),
+                    bear.replace("450,10","0,10"),bear.replace("450,10","450,101"),
+                    bear.replace("[0,100,450,10]","[]"))){
+                playerFixture(file,withBear.replace(bear,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid bear "+bad);}
+                catch(IOException expected){}
+            }
             String dazzle="[100,500,1,22,23,0,12000,[100,12000,13000,13,14000,15000,15]]";
             String withProjection=silencerBattle.replace("\"hits\":[]","\"hits\":[],\"dazzleProjection\":["+dazzle+"]");
             playerFixture(file,withProjection);
