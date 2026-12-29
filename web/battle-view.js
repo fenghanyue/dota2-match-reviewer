@@ -351,12 +351,19 @@ const BattleView=(()=>{
     if(a&&b){
      const dx=b.u-a.u,dy=b.v-a.v,length=Math.hypot(dx,dy)||1;
      const at=(d,s)=>[a.u+(d*dx-s*dy)/length,a.v+(d*dy+s*dx)/length];
-     const inset=Math.min(size*.58,length*.32);
+     const edgeA=size/2+2,edgeB=(b.small||size)/2+2;
      for(const sign of [-1,1]){
-      const start=at(inset,sign*3),end=at(length-inset,sign*3);
-      path([start,end],'#071519',4.5);
-      if(sign===1)arrow(start,end,'#ffa9ed',2.3);
-      else arrow(end,start,'#68f9ff',2.3);
+      // At melee distance a straight shaft disappears under both
+      // portraits. Run the arrows around the two clear shoulders.
+      const route=length<edgeA+edgeB+13?
+       [at(0,sign*edgeA),at(length/2,sign*(edgeA+7)),at(length,sign*edgeB)]:
+       [at(edgeA,sign*3),at(length-edgeB,sign*3)];
+      if(sign===1)route.reverse();
+      const tint=sign===1?'#68f9ff':'#ffa9ed';
+      for(const [x,y] of route)reserve(x-4,y-4,8,8);
+      path(route,'#071519',4.5);
+      if(route.length===3)path(route.slice(0,2),tint,2.3);
+      arrow(route.at(-2),route.at(-1),tint,2.3);
      }
     }
     for(const [end,pin] of [[source,a],[dest,b]])if(pin&&end.health){
