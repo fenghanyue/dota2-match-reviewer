@@ -719,3 +719,7 @@ require("./test-battle-silencer.cjs").synthetic();
 require("./test-battle-shredder.cjs").synthetic();
 require("./test-battle-storm-spirit.cjs").synthetic();
 require("./test-battle-windrunner.cjs").synthetic();
+require("./test-battle-antimage.cjs").synthetic();
+require("./test-battle-snapfire.cjs").synthetic();
+require("./test-battle-lone-druid.cjs").synthetic();
+require("./test-battle-clockwerk.cjs").synthetic();

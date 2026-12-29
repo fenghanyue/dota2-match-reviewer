@@ -51,7 +51,7 @@ function check(d,lines){
    assert.equal(moves.length,1);
    const [m]=moves;
    assert.equal(m[3],c[3]);
-   if(self)assert.ok(!b.flights.some(f=>f[6]===i),'unexpected self projectile');
+   if(self)assert.ok(!b.flights.some(f=>f[6]===i&&f[5]===1),'unexpected self projectile');
    const actor=f=>source(f)&&f.parent===c[7];
    const hops=facts.filter(f=>actor(f)&&f.type==='hop'&&f.tick>=c[8]&&Math.abs(m[0]-f.ms)<=70);
    if(hops.length!==1){gap('起跳时刻或归属');continue}

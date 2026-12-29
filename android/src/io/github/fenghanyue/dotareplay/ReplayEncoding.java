@@ -15,7 +15,7 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestWindEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -33,6 +33,7 @@ final class ReplayEncoding {
     }
     void check(boolean encoded,int players,double duration)throws IOException{
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
+        if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
         if(latestSilencerEnd>Math.round(duration*1000)+1)throw invalid("silencerStates duration");
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
@@ -372,6 +373,47 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    // A dead Spirit Bear can return with the same handle. Validate
+    // independent, disjoint lifetimes for each controlling hero.
+    private void spiritBears(JsonReader j)throws IOException {
+        String field="spiritBears";
+        int[] ends=new int[32];
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),slot=number(j,field),handle=number(j,field);
+            if(slot<0||slot>=ends.length||from<ends[slot]||end<=from||end>86500000||
+                    handle<=0||handle>=16777215)throw invalid(field);
+            maxPlayer=Math.max(maxPlayer,slot);
+            latestBearEnd=Math.max(latestBearEnd,end);
+            ends[slot]=end;
+            // The position stream may reuse a summon region. HP is required.
+            for(int part=0;part<2;part++){
+                j.beginArray();
+                int previous=-1;
+                while(j.hasNext()){
+                    if(++points>2600000)throw invalid(field);
+                    int time=number(j,field);
+                    if(time<=previous||time>=end||previous<0&&time!=from)throw invalid(field);
+                    previous=time;
+                    if(part==0){
+                        int x=number(j,field),y=number(j,field),mask=number(j,field);
+                        if(x<=0||x>=32768||y<=0||y>=32768||mask<0||mask>15)throw invalid(field);
+                    }else{
+                        int hp=number(j,field);
+                        if(hp<=0||hp>100)throw invalid(field);
+                    }
+                }
+                if(part==1&&previous<0)throw invalid(field);
+                j.endArray();
+            }
+            if(j.hasNext())throw invalid(field);
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     private void dazzleProjection(JsonReader j)throws IOException {
         String field="dazzleProjection";
         j.beginArray();
@@ -562,6 +604,7 @@ final class ReplayEncoding {
                 case "swaps": rows(j,field,8,8);break;
                 case "silencerStates": silencerStates(j);break;
                 case "windTargets": windTargets(j);break;
+                case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;
                 case "ioSpirits": ioSpirits(j);break;

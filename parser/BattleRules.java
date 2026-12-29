@@ -414,7 +414,7 @@ final class BattleRules {
     boolean statusChannel(String k) {
         return switch(k) {
             case "drow_ranger_multishot", "bex_shriek", "crystal_maiden_freezing_field",
-                 "puck_phase_shift", "tinker_rearm" -> enabled(k);
+                 "puck_phase_shift", "tinker_rearm", "snapfire_mortimer_kisses" -> enabled(k);
             default -> false;
         };
     }

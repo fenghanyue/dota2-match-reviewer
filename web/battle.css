@@ -166,3 +166,7 @@
 .dazzleSpiritPortrait { position:absolute; opacity:.74; pointer-events:none; }
 .dazzleSpiritPortrait span,.dazzleSpiritPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
 .dazzleSpiritPortrait img { object-fit:cover; filter:saturate(.6) brightness(1.14); }
+.spiritBearPortrait { position:absolute; pointer-events:none; }
+.spiritBearPortrait span,.spiritBearPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
+.spiritBearPortrait span { box-shadow:0 0 0 1.5px var(--team),0 1px 4px 2px #101820; }
+.spiritBearPortrait i { position:absolute; left:0; top:-6px; width:100%; height:3px; border-radius:1px; background:linear-gradient(to right,var(--team) var(--hp),#141a20 var(--hp)); box-shadow:0 0 0 1px #141a20; }
