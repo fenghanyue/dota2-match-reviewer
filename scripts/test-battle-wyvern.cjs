@@ -42,6 +42,20 @@ function real(dir,old){
   assert.equal(marks(s,burn)[0]?.remaining??null,remaining);
   assert.ok(!s.toggles.some(v=>v.key===burn));
  }
+ // Two nonhero orders in the same cast window. The second order
+ // targets 7242743, the original projectile follows 11946258.
+ for(const side of ['all','rad']){
+  assert.equal(flights(at(1388.17,side))[0].targetHandle,11946258);
+  assert.equal(flights(at(1388.33,side))[0].target,9);
+ }
+ assert.equal(flights(at(1388.17,'dire')).length,0);
+ index.p.layers.lanes=false;
+ assert.equal(flights(at(1388.17,'rad')).length,0);
+ index.p.layers.lanes=true;
+ assert.equal(flights(at(2772.88))[0].targetHandle,13173965);
+ assert.equal(flights(at(2773.5))[0].target,6);
+ assert.equal(flights(at(593.132))[0].target,8);
+ assert.equal(flights(at(593.133)).length+hits(at(593.133)).length,0);
  assert.equal(flights(at(500.1))[0].target,3);
  const parts=flights(at(500.133));
  assert.deepEqual(parts.map(f=>f.target).sort(),[5,7]);
@@ -64,6 +78,7 @@ function real(dir,old){
   assert.equal(marks(at(t),key).length,0);
  }
  const late=open(9166249957);
+ assert.equal(flights(late.at(2151.2))[0].targetHandle,11045315);
  assert.equal(marks(late.at(2777),ice)[0].target,7);
  assert.equal(marks(late.at(2781),ice).length,0);
  assert.equal(late.at(4631.5).iceRings[0].radius,675);

@@ -1233,7 +1233,10 @@ const BattleIndex=(()=>{
   for(const r of b?.flights||[])if(cfg(r[2])===splinter&&r[5]===1){
    const c=b.casts[r[6]];
    if(!c||c[1]!==r[2]||r[3]!==c[2]||!worldPoint(r.slice(10,12))||!r[8])continue;
-   if(r[7]===c[5]&&r[16]===c[6]&&Math.abs(r[0]-c[0])<=100&&(!c[7]||r[8]===c[7]))balls.set(r[6],r);
+   // A queued second click can name a different creep before the first
+   // cast finishes. The native launch still names the actual unit.
+   if(r[7]===c[5]&&r[16]===c[6]&&Math.abs(r[0]-c[0])<=100&&
+      (!c[7]||r[8]===c[7]||c[3]===-1&&r[4]===-1))balls.set(r[6],r);
    else if(!r[7]&&!r[16]){
     if(!shards.has(r[6]))shards.set(r[6],[]);
     shards.get(r[6]).push(r);
@@ -1401,10 +1404,17 @@ const BattleIndex=(()=>{
     if(kind==='snow'||kind==='burst'){
      const {ball,point}=extra,c=b.casts[ball[6]],first=r===ball,actor=c[2],target=r[4];
      if(!allowedKey(splinter)||!p.layers.flights||!own(actor,side)||!showCast(c,side,t))continue;
+     const moving=first&&kind==='snow',atPivot=moving?t:from;
+     let current;
      if(side!=='all'){
-      const pivot=slot(ball[4])?seenTrackingFlight(ball,side,Math.min(first&&kind==='snow'?t:from,ball[1]-1)):
-       !!creeps?.(first&&kind==='snow'?t:from,p.layers,null,[0,0,0,ball[8]])?.length;
-      if(!pivot||!first&&(!seenTrackingFlight(r,side,Math.min(t,r[1]-1))||!known(target,t,side)))continue;
+      if(slot(ball[4])){
+       if(!seenTrackingFlight(ball,side,Math.min(atPivot,ball[1]-1)))continue;
+       current=hero(ball[4],atPivot,side);
+      }else{
+       const u=creeps?.(atPivot,p.layers,null,[ball[0],0,0,ball[8]])?.[0];
+       if(u)current=[u.x,u.y];
+      }
+      if(!current||!first&&(!seenTrackingFlight(r,side,Math.min(t,r[1]-1))||!known(target,t,side)))continue;
      }
      if(kind==='burst'){
       if(p.layers.areas)out.iceRings.push({key:splinter,actor,point,phase:(t-from)/(end-from),
@@ -1415,8 +1425,14 @@ const BattleIndex=(()=>{
      const path=trackCache.get(r),origin=r.slice(10,12);
      const follow=when=>{
       const progress=(when-from)/(end-from);
-      if(first&&point)return origin.map((x,i)=>x+(point[i]-x)*progress);
+      // In team views aim only at the currently observed pivot. Observer
+      // paths retain their native curvature and meet the actual split.
+      if(first&&current)return origin.map((x,i)=>x+(current[i]-x)*progress);
       const at=from+progress*(r[1]-from),i=last(path,at,4);
+      if(first&&point){
+       const pos=sample(path,at),lastPoint=sample(path,r[1]);
+       if(pos&&lastPoint)return pos.map((x,i)=>x+(point[i]-lastPoint[i])*progress);
+      }
       if(side!=='all'&&i>=0&&i+4<path.length&&slot(target)&&!known(target,path[i+4],side))return path.slice(i+1,i+3);
       return sample(path,at);
      };

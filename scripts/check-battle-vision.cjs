@@ -199,7 +199,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const c=b.casts[f.cast],r=b.flights.find(a=>a[6]===f.cast&&a[9]===f.handle&&a[0]<=t);
      assert.ok(r&&d.teams[f.actor]===team&&r[4]===f.target&&b.names[r[2]]===f.key);
      if(f.target>=0)assert.ok(visible(r[14],team)&&known(f.target,r[0],team)&&known(f.target,t,team));
-     if(f.shard&&c[3]>=0)assert.ok(known(c[3],r[0],team));
+     if(c[3]<0){
+      const first=b.flights.find(a=>a[6]===f.cast&&a[7]===c[5]&&a[16]===c[6]);
+      const when=f.shard?r[0]:t;
+      assert.ok(first&&d.creeps?.tracks.some(u=>u[0]===first[8]&&u[5]<=first[0]&&when<u[4]),
+       d.id+' missing public pivot at '+t);
+     }else if(f.shard)assert.ok(known(c[3],r[0],team));
      continue;
     }
     if(f.key==='shredder_timber_chain'||f.key==='shredder_chakram'){
