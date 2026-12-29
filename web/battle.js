@@ -274,6 +274,7 @@ const BattleIndex=(()=>{
   if(g==='item')return recommendedItems.has(k);
   if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
+  if(g==='skill'&&flags===true)return true; // a visible stolen cast, never the held spell
   if(k===silGlaives||k==='silencer_brain_drain')return false;
   return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
@@ -630,7 +631,12 @@ const BattleIndex=(()=>{
   const slot=j=>Number.isInteger(j)&&j>=0&&j<data.heroNames.length;
   const water=j=>slot(j)&&Replay.key(data.heroNames[j])==='morphling';
   const storm=j=>slot(j)&&Replay.key(data.heroNames[j])==='storm_spirit';
-  const monkey=(j,skill)=>hasMonkeyKing&&(Replay.key(data.heroNames[j])==='monkey_king'||skill===spring&&water(j));
+  // Per-cast provenance survives Rubick losing the skill or moving it
+  // between slots. Never infer ownership from the ability's name alone.
+  const stolen=c=>!!c&&data.heroNames[c[2]]==='rubick'&&(c[10]&33)===1&&
+   c[5]>0&&c[5]<16777215&&c[6]>0&&c[6]<16777215;
+  const monkey=c=>hasMonkeyKing&&!!c&&(data.heroNames[c[2]]==='monkey_king'||castKey(c)===spring&&water(c[2])||stolen(c));
+  const stormCast=c=>storm(c?.[2])||stolen(c)&&(castKey(c)===ball||castKey(c)===remnant);
   const same=(j,side)=>slot(j)&&(data.teams?.[j]===(side==='rad'?2:3));
   const own=(j,side)=>side==='all'||(side==='rad'||side==='dire')&&same(j,side);
   const hiddenSwaps=b?.heroMarks?.some(r=>r[3]===1)?new Intervals():null;
@@ -815,8 +821,8 @@ const BattleIndex=(()=>{
     .find(e=>e.row[5]!==1)?.row??null;
   const spiritSeen=(row,t,side)=>own(row[2],side)||visible(dzSample(row,t,4,false)?.mask,side);
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&k!==boomstick&&k!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!==resin&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
-   allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
+  const allowedKey=(k,j,c)=>validKey(k)&&k!==boomstick&&k!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!==resin&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+   allowed(p,'skill',k,stolen(c))&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
   // never grants access to the hero's hidden counters or future values.
@@ -998,6 +1004,7 @@ const BattleIndex=(()=>{
      const owner=slot(c[2])?c[2]:slot(c[24])?c[24]:slot(c[22])?c[22]:-1;
      if(!groups.has(owner))groups.set(owner,new Set());
      groups.get(owner).add(k);
+     if(stolen(c))flags.set(owner+':'+k,true);
     }
    }
    for(const list of statuses)for(const s of list){
@@ -1203,7 +1210,7 @@ const BattleIndex=(()=>{
    const k=castKey(b.casts[r[2]]);
    if(k===ball){
     const c=b.casts[r[2]];
-    if(!storm(r[3])||r[3]!==c[2]||r[0]<c[0]||r[0]>=r[1]||ballCasts.has(r[2]))continue;
+    if(!stormCast(c)||r[3]!==c[2]||r[0]<c[0]||r[0]>=r[1]||ballCasts.has(r[2]))continue;
     ballCasts.add(r[2]);
     ballFlights.add('ball',r,r[0],r[1]);
    }else if(k!==amBlink&&(!faceless(r[3])||(k!==walk&&k!==reverse)))continue;
@@ -1475,7 +1482,7 @@ const BattleIndex=(()=>{
      if(r.length!==12||r[0]<c[0]||r[1]<r[0]||r[3]!==c[2]||!worldPoint(r.slice(9,11)))continue;
      hold=r[11]<0?390:0;
     }else if(key===ball||key===vortex){
-     if(!storm(c[2])||!slot(r[3])||r[0]<c[0]||r[1]<=r[0]||
+     if(!stormCast(c)||!slot(r[3])||r[0]<c[0]||r[1]<=r[0]||
         !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||(key===ball)!==(r[3]===c[2]))continue;
      hold=key===ball?320:0;
     }
@@ -1486,7 +1493,7 @@ const BattleIndex=(()=>{
     if(key===cgHook||key===cgCogs||key===blind||key===inner)hold=360;
     if(key===waveform||key===adaptive){
      hold=key===waveform?760:420;
-     if(!water(c[2])||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
+     if(!(water(c[2])||stolen(c))||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
         (key===waveform?r[3]!==c[2]:!slot(c[3])||r[3]!==c[3]||r[3]===c[2]))continue;
     }
     if(isLapse(key)){
@@ -1542,7 +1549,7 @@ const BattleIndex=(()=>{
    if(kind==='channels'&&[illuminate,kisses].includes(castKey(b.casts[r[2]]))){
     continue;
    }
-   const jumping=kind==='channels'&&castKey(b.casts[r[2]])===spring&&monkey(b.casts[r[2]][2],spring);
+   const jumping=kind==='channels'&&castKey(b.casts[r[2]])===spring&&monkey(b.casts[r[2]]);
    if(kind==='channels'&&(r[3]>0||jumping)&&(end>r[0]||r[7]===-1&&end===r[0])){
     if(jumping){
      if(springEnds[r[9]]){
@@ -2573,7 +2580,7 @@ const BattleIndex=(()=>{
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
      const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
-     if(dazzle(r[3])&&[dzWave,dzSpirit,dzRealm].includes(k)||gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(reflected?counter:boxDagger?rmBox:k)))continue;
+     if(dazzle(r[3])&&[dzWave,dzSpirit,dzRealm].includes(k)||gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(reflected?counter:boxDagger?rmBox:k,r[3],reflected||boxDagger?null:b.casts[r[6]])))continue;
      // Generic observer trajectories have no team field. The two
      // Invoker exceptions show an own spell's native flight only, not
      // enemy targets or hidden hit records.
@@ -2701,9 +2708,9 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;
-    if(kind==='cast'&&storm(c?.[2])&&(k===remnant||k===ball&&ballCasts.size||k===overload&&
+    if(kind==='cast'&&stormCast(c)&&(k===remnant&&storm(c[2])||k===ball&&ballCasts.has(extra)||k===overload&&
        (!(c[10]&4)||c[10]&(1|32|256))))continue;
-    if((kind==='impact'||kind==='regions')&&storm(c?.[2])&&(k===remnant||k===ball||k===vortex)){
+    if((kind==='impact'||kind==='regions')&&stormCast(c)&&(k===remnant||k===ball||k===vortex)){
      // A talent remnant belongs to its generating flight, but uses the
      // remnant filter, icon and radius. Never draw the summon's lifetime.
      const key=k===vortex?vortex:remnant,actor=c[2];
@@ -2766,16 +2773,16 @@ const BattleIndex=(()=>{
     const replica=kind==='regions'&&(r[9]&32768)?cfg(r[25]):null;
     // A Spring channel can start on the entity clock before the combat
     // log. Only its owner/full view may see that exact first tick.
-    if(kind==='channels'&&monkey(c[2],k)&&k===spring){if(!own(c[2],side))continue;}
+    if(kind==='channels'&&monkey(c)&&k===spring){if(!own(c[2],side))continue;}
     else if(kind==='channels'&&k===deathWard&&Replay.key(data.heroNames[c[2]])==='witch_doctor'&&own(c[2],side)){}
     else if(spiritCast){
      if(!spiritSeen(spiritCast,from,side)||!own(c[2],side)&&
         (!visible(c[4],side)||!spiritSeen(spiritCast,t,side)))continue;
-    }else if(!(kind==='regions'&&monkey(c[2],k)&&k===army&&(r[9]&8)&&own(c[2],side))&&
+    }else if(!(kind==='regions'&&monkey(c)&&k===army&&(r[9]&8)&&own(c[2],side))&&
         !showCast(c,side,t))continue;
     if(replica){
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
-    }else if(!allowedKey(k,c[2]))continue;
+    }else if(!allowedKey(k,c[2],c))continue;
     const actor=c[2],target=c[3];
     const carrier=bearCast(c)?observedBear(c,t,side):null;
     if(k===bearReturn&&bearCast(c)){
@@ -2912,7 +2919,7 @@ const BattleIndex=(()=>{
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
      const projectionPoint=spiritCast&&worldPoint(c.slice(13,15))?c.slice(13,15):null;
-     const inFlight=storm(actor)&&worldPoint(c.slice(13,15))&&ballFlights.at(from).some(({row:r})=>
+     const inFlight=(storm(actor)||data.heroNames[actor]==='rubick')&&worldPoint(c.slice(13,15))&&ballFlights.at(from).some(({row:r})=>
       r[3]===actor&&(own(actor,side)||visible(r[8],side)&&showCast(b.casts[r[2]],side,t)));
      const duringFist=data.heroNames[actor]==='ember_spirit'&&steps.at(from).some(e=>e.kind==='step');
      const point=carrier?.point??projectionPoint??(duringFist&&own(actor,side)&&worldPoint(c.slice(13,15))?c.slice(13,15):null)??(inFlight?c.slice(13,15):hero(actor,t,side))??(side==='all'&&c[13]>0?c.slice(13,15):null);
@@ -3111,11 +3118,11 @@ const BattleIndex=(()=>{
   function playbackTime(from,to,side){
    const missed=index.missed(millis(from),millis(to),r=>{
     const c=b.casts[r[2]];
-    return allowedKey(castKey(c))&&(monkey(c[2],spring)&&castKey(c)===spring?own(c[2],side):showCast(c,side,r[0]));
+    return allowedKey(castKey(c),c[2],c)&&(monkey(c)&&castKey(c)===spring?own(c[2],side):showCast(c,side,r[0]));
    });
    return missed===null?to:missed/1000;
   }
-  return {at,hero,alive,known,disguiseStart,enhanced,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+  return {at,hero,alive,known,disguiseStart,enhanced,stolen,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
  return {create,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
 })();

@@ -131,7 +131,8 @@ const BattleView=(()=>{
  function mount(model,data,review,render,clock){
   const water=actor=>Replay.key(data.heroNames[actor])==='morphling';
   const monkey=actor=>model.hasMonkeyKing&&Replay.key(data.heroNames[actor])==='monkey_king';
-  const monkeyBasics=actor=>monkey(actor)||model.hasMonkeyKing&&water(actor);
+  const monkeyBasics=(actor,id)=>monkey(actor)||model.hasMonkeyKing&&
+   (water(actor)||model.stolen(data.battle.casts[id]));
   const shift=(actor,key)=>water(actor)&&(key==='morphling_morph_str'||key==='morphling_morph_agi');
   const $=s=>document.querySelector(s),canvas=$('#battleCanvas'),ctx=canvas.getContext('2d');
   const labels=$('#battleLabels'),quick=$('#quickLayers'),button=$('#mapLayers'),p=model.p;
@@ -181,7 +182,7 @@ const BattleView=(()=>{
    activeGroup=group;
    quick.hidden=true;quickOptions();
    const choices=group==='global'?null:model.choices(...clock());
-   const check=(k,label,icon='')=>'<button class="mapCheck" data-choice="'+esc(k)+'" aria-pressed="'+chosen(p,group,k,choices?.flags.get(k))+'">'+
+   const check=(k,label,icon='',owner)=>'<button class="mapCheck" data-choice="'+esc(k)+'" aria-pressed="'+chosen(p,group,k,choices?.flags.get(group==='skill'?owner+':'+k:k))+'">'+
     icon+'<span>'+esc(label)+'</span>'+review.I('check')+'</button>';
    let list='';
    if(group==='global')list=Object.entries(globalNames).map(([k,v])=>check(k,v)).join('');
@@ -189,7 +190,7 @@ const BattleView=(()=>{
     for(const [i,keys] of choices.groups) {
      const hero=data.heroNames[i];
      list+='<h3>'+(hero?img('hero',hero)+esc(name(hero)):'其他单位')+'</h3>';
-     list+=[...keys].map(k=>check(k,k===roar+'_bear'?'野蛮咆哮（熊灵）':k===roar?'野蛮咆哮（本体）':spell(k),art(k))).join('');
+     list+=[...keys].map(k=>check(k,k===roar+'_bear'?'野蛮咆哮（熊灵）':k===roar?'野蛮咆哮（本体）':spell(k),art(k),i)).join('');
     }
    }
    if(group==='item'){
@@ -1093,7 +1094,7 @@ const BattleView=(()=>{
      continue;
     }
     if(!inView([x,y],r+3))continue;
-    if(k===spring&&monkeyBasics(z.actor)){
+    if(k===spring&&monkeyBasics(z.actor,z.cast)){
      if(z.warning||r<=0)continue;
      // The jump has landed. Contrast the boundary against the terrain
      // without adding a second cast caption or a fake airborne arc.
@@ -1643,8 +1644,10 @@ const BattleView=(()=>{
     if(k===kisses&&scene.channels.some(q=>q.cast===c.cast)||k==='snapfire_gobble_up'&&scene.passengers?.some(m=>m.actor===c.actor))continue;
     if(shift(c.actor,k)||k===waveform&&scene.moves.some(m=>m.cast===c.cast)||
        k==='morphling_morph_replicate'&&scene.badges.get(c.actor)?.some(m=>m.copy))continue;
-    if((k===perch||k===spring||k===springEarly)&&monkeyBasics(c.actor))continue;
-    if(k===army&&monkey(c.actor))continue;
+    if((k===perch||k===spring||k===springEarly)&&monkeyBasics(c.actor,c.cast)&&
+       (monkey(c.actor)||water(c.actor)||scene.heroMarks.get(c.actor)?.includes(0)||
+        scene.channels.some(q=>q.cast===c.cast)||scene.areas.some(z=>z.cast===c.cast)))continue;
+    if(k===army&&(monkey(c.actor)||scene.areas.some(z=>z.cast===c.cast)))continue;
     if(k===powershot&&scene.channels.some(q=>q.key===k&&q.cast===c.cast))continue;
     if((k===roar||k===roar+'_bear'||k==='lone_druid_entangle')&&scene.areas.some(z=>z.cast===c.cast))continue;
     if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
@@ -2041,7 +2044,7 @@ const BattleView=(()=>{
      if(pin&&!c.interrupted)wardTimer(pin,c,'死亡守卫引导','#efbd86');
      continue;
     }
-    if(c.key===spring&&monkeyBasics(c.actor)||c.charge){
+    if(c.key===spring&&monkeyBasics(c.actor,c.cast)||c.charge){
      if(pin)channelBar(pin,c);
      continue;
     }

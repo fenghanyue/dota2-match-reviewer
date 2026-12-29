@@ -397,9 +397,9 @@ public final class BattleExport {
         if (game.active && realActor && realTarget && k!=null &&
                 (PL.equals(actor)||CK.equals(actor)||"ember_spirit".equals(actor)) &&
                 (type.equals("modifier_add")||type.equals("modifier_remove"))) stateTimes.put(type+k,logTime(e));
-        if (game.active && realActor && "storm_spirit".equals(actor)) {
+        if (game.active && realActor && ("storm_spirit".equals(actor) || "rubick".equals(actor))) {
             if (type.equals("damage") && REMNANT.equals(k) && e.getValue()>0)
-                remnantDamageTime=logTime(e); // includes creeps and neutrals
+                remnantDamageTime.put(actor,logTime(e)); // includes creeps and neutrals
             if (realTarget && (BALL_MOD.equals(k) || VORTEX_PULL.equals(k))) {
                 if (type.equals("modifier_add")) stormStarts.put(target,logTime(e));
                 if (type.equals("modifier_remove")) stormEnds.put(target,logTime(e));
@@ -693,7 +693,8 @@ public final class BattleExport {
         int normal=BattleCatalog.radius(l.name,l.level);
         if (normal>0 && rules.enabled(l.name)) normal+=BattleCatalog.radiusBonus(l.name,talents.get(source));
         Point start=position(unit);
-        if (actor>=0 && "storm_spirit".equals(l.actor) && rules.enabled(l.name)) {
+        if (actor>=0 && ("storm_spirit".equals(l.actor) ||
+                BALL.equals(l.name) && "rubick".equals(l.actor) && (flags&(1|32))==1 && good(ability)) && rules.enabled(l.name)) {
             // The launch particle precedes movement. The Vortex sound
             // records the caster at release, even inside Ball Lightning.
             if (BALL.equals(l.name)) for (Particle p:particles.values())
@@ -841,6 +842,12 @@ public final class BattleExport {
     private record MonkeyMark(Modifier mod,int start,Cast cast) {}
     private final MonkeyMark[][] monkeyMarks=new MonkeyMark[10][2];
     private final boolean[] monkeyCuts=new boolean[10];
+    // Keep the identity recorded at release: a stolen button can be
+    // replaced before a projectile, area or motion finishes.
+    private boolean stolenCast(Cast c) {
+        return c!=null && c.slot>=0 && (c.flags&(1|32))==1 && good(c.source) && good(c.ability) &&
+            "rubick".equals(game.heroNames[c.slot]);
+    }
     private boolean isMonkey(int j) {
         return j>=0 && j<10 && "monkey_king".equals(game.heroNames[j]);
     }
@@ -850,7 +857,7 @@ public final class BattleExport {
         return isMonkey(j) || (j>=0 && j<10 && "morphling".equals(game.heroNames[j]));
     }
     private boolean monkeySpring(Cast c) {
-        return c.key.equals(BattleRules.SPRING) && rules.enabled(c.key) && monkeyBasics(c.slot);
+        return c.key.equals(BattleRules.SPRING) && rules.enabled(c.key) && (monkeyBasics(c.slot) || stolenCast(c));
     }
     private boolean awake(Entity e) {
         return e!=null && integer(n(e,"m_iHealth"),0)>0;
@@ -877,7 +884,7 @@ public final class BattleExport {
     private void monkeyStates(int tick) throws IOException {
         // Match the roster hero's full handle. Soldier and illusion
         // copies may occupy the same class but do not own the annotation.
-        for (int j=0;j<10;j++) if (monkeyBasics(j)) {
+        for (int j=0;j<10;j++) if (monkeyMarks[j][0]!=null || monkeyMarks[j][1]!=null) {
             Entity hero=game.heroes[j];
             for (int kind=0;kind<2;kind++) {
                 MonkeyMark mark=monkeyMarks[j][kind];
@@ -896,13 +903,18 @@ public final class BattleExport {
             if (kind<0 || m.parent!=m.caster || m.isAura || endedMods.contains(m.serial)) continue;
             int j=slot(m.parent);
             Entity hero=entity(m.parent);
-            if (!(kind==0?monkeyBasics(j):isMonkey(j)) || !awake(hero)) continue;
+            if (!awake(hero)) continue;
+            Cast c=byAbility.get(m.ability);
+            if (kind==0) {
+                if (!monkeyBasics(j) && !(stolenCast(c) && c.source==m.caster &&
+                        BattleRules.TREE_DANCE.equals(c.key))) continue;
+            } else if (!isMonkey(j)) continue;
             String skill=kind==0?BattleRules.TREE_DANCE:BattleRules.TRANSFIGURATION;
             if (!rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) continue;
             Number tree=kind==0?n(hero,"m_nPerchedTree"):null;
             if (tree!=null && tree.intValue()<0) continue;
             if (monkeyMarks[j][kind]!=null) stopMonkeyMark(j,kind,now,false);
-            Cast c=kind==0?null:byAbility.get(m.ability);
+            if (kind==0) c=null;
             if (c!=null && (!c.key.equals(skill) || c.slot!=j || c.source!=m.parent || c.tick!=tick))
                 c=null;
             monkeyMarks[j][kind]=new MonkeyMark(m,now,c);
@@ -1262,7 +1274,7 @@ public final class BattleExport {
             // and endpoint come from the marker, never from parent motion.
             if ((evidence&BattleRules.GLACIER)!=0) return;
             boolean fixedArmy=(evidence&BattleRules.SPECIAL)!=0 &&
-                BattleRules.ARMY.equals(cast.key) && isMonkey(cast.slot);
+                BattleRules.ARMY.equals(cast.key) && (isMonkey(cast.slot) || stolenCast(cast));
             Entity parentEntity=entity(parent);
             if (parentEntity==null) return;
             if (WISP.equals(cast.key) && (evidence&BattleRules.SUMMON)!=0 && rules.enabled(WISP)) {
@@ -1922,7 +1934,9 @@ public final class BattleExport {
     private static final String MORPH="morphling_replicate", WAVE="morphling_waveform",
         ADAPTIVE="morphling_adaptive_strike_agi";
     private boolean morphlingState(Modifier m, int j, Cast c) throws IOException {
-        if (c==null || m.isAura || c.slot<0 || !"morphling".equals(game.heroNames[c.slot])) return false;
+        if (c==null || m.isAura || c.slot<0) return false;
+        if (!"morphling".equals(game.heroNames[c.slot]) &&
+                !(stolenCast(c) && c.ability==m.ability && (WAVE.equals(c.key) || ADAPTIVE.equals(c.key)))) return false;
         // The engine stores Morphling as the parent, and the copied hero
         // as the caster. The manager stays up across many shorter forms.
         boolean manager=m.name.equals("modifier_"+MORPH+"_manager");
@@ -2687,7 +2701,7 @@ public final class BattleExport {
             if (m.caster==m.parent && c!=null && rules.enabled(BattleRules.TROLL_AXES)
                     && c.source==m.parent && Math.abs(c.tick-tick)<=2 && BattleRules.TROLL_AXES.equals(c.key)
                     && m.name.equals("modifier_"+BattleRules.TROLL_AXES) && !m.isAura
-                    && "troll_warlord".equals(game.heroNames[j])) {
+                    && ("troll_warlord".equals(game.heroNames[j]) || stolenCast(c))) {
                 Area axes=new Area(c,m.parent,m.serial,now,m.duration,position(entity(m.parent)),
                     BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE);
                 axes.radius=radius(c);
@@ -2760,7 +2774,7 @@ public final class BattleExport {
         // The point thinker is created during the charge. The eventual
         // landing particle is the effect and may be absent on interruption.
         if (monkeySpring(c) && m.name.equals("modifier_monkey_king_spring_thinker")) return;
-        if (isMonkey(c.slot) && BattleRules.ARMY.equals(c.key) && rules.enabled(c.key)
+        if (BattleRules.ARMY.equals(c.key) && (isMonkey(c.slot) || stolenCast(c)) && rules.enabled(c.key)
                 && "modifier_monkey_king_fur_army_thinker".equals(m.name)) {
             if (c.tick==tick && m.duration>0)
                 active.putIfAbsent(m.parent,new Area(c,m.parent,m.serial,now,m.duration,null,
@@ -4054,11 +4068,11 @@ public final class BattleExport {
             }
             return;
         }
-        if (p.name.equals("monkey_king_spring") && monkeyBasics(slot(p.caster)) && rules.enabled(BattleRules.SPRING)) {
+        if (p.name.equals("monkey_king_spring") && springReleases.containsKey(p.caster) && rules.enabled(BattleRules.SPRING)) {
             springLand(p);
             return;
         }
-        if (p.name.equals("monkey_king_furarmy_ring") && isMonkey(slot(p.caster)) && rules.enabled(BattleRules.ARMY)) {
+        if (p.name.equals("monkey_king_furarmy_ring") && rules.enabled(BattleRules.ARMY)) {
             // Wukong's exact boundary comes from the ring, and its
             // lifetime from the same actor's thinker. The player's order
             // can differ from the real centre, e.g. when cast from a tree.
@@ -5721,11 +5735,11 @@ public final class BattleExport {
     private final Map<String,Integer> stormStarts=new HashMap<>(),stormEnds=new HashMap<>();
     private final Map<Integer,Point> vortexSounds=new HashMap<>(),remnantSounds=new HashMap<>();
     private final Set<Integer> remnantBursts=new HashSet<>();
-    private int remnantDamageTime=-1;
+    private final Map<String,Integer> remnantDamageTime=new HashMap<>();
 
     private void clearStormPacket() {
         stormStarts.clear();stormEnds.clear();vortexSounds.clear();
-        remnantSounds.clear();remnantBursts.clear();remnantDamageTime=-1;
+        remnantSounds.clear();remnantBursts.clear();remnantDamageTime.clear();
     }
     private void stormSound(skadistats.clarity.wire.shared.s2.proto.S2GameEvents.CMsgSosStartSoundEvent m) {
         if (!m.hasSourceEntityIndex()) return;
@@ -5743,8 +5757,10 @@ public final class BattleExport {
     }
     private boolean stormModifier(Modifier m,int tick) throws IOException {
         int actor=slot(m.caster),victim=slot(m.parent);
-        if (actor<0 || !"storm_spirit".equals(game.heroNames[actor]) || m.isAura) return false;
+        if (actor<0 || m.isAura) return false;
         Cast c=byAbility.get(m.ability);
+        if (!"storm_spirit".equals(game.heroNames[actor]) &&
+                !(stolenCast(c) && c.source==m.caster && (BALL.equals(c.key)||REMNANT.equals(c.key)))) return false;
         if (REMNANT_THINKER.equals(m.name)) {
             Entity e=entity(m.parent);
             if (!rules.enabled(REMNANT) || !REMNANT_UNIT.equals(definition(e)) ||
@@ -5807,8 +5823,9 @@ public final class BattleExport {
             // A moving remnant can travel one more sample before deletion.
             // Use the final sound position, not the last sampled location.
             if (point==null || z.lastMask<0 || point.distance(new Point(z.lastX,z.lastY))>45) continue;
-            int at=remnantDamageTime>=0?remnantDamageTime:now;
-            if (!remnantBursts.contains(i) && !(remnantDamageTime>=0 && remnantSounds.size()==1)) {
+            Integer damage=remnantDamageTime.get(game.heroNames[z.cast.slot]);
+            int at=damage!=null?damage:now;
+            if (!remnantBursts.contains(i) && !(damage!=null && remnantSounds.size()==1)) {
                 note("stormRemnantNoBurst");continue;
             }
             int size=300+areaBonus(z.cast);
