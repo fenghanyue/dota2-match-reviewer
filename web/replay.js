@@ -714,14 +714,26 @@ function shamanStatuses(b,deaths){
 function exactBrewStates(b,deaths){
  if(b?.version!==1||!Array.isArray(b.brewStates))return;
  const brew='brewmaster_cinder_brew',clap='brewmaster_thunder_clap';
- for(const list of statuses)for(let i=list.length-1;i>=0;i--)
-  if(list[i].kind==='modifier_'+brew||list[i].kind==='modifier_'+clap)list.splice(i,1);
+ const purges=[];
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--){
+  const s=list[i];
+  if(s.kind!=='modifier_'+brew&&s.kind!=='modifier_'+clap)continue;
+  const stomp=s.kind==='modifier_'+clap;
+  // Replace only a corresponding report. An unmatched hero log can
+  // still supply details if part of the native stream is missing.
+  if(!b.brewStates.some(r=>Array.isArray(r)&&r[3]===s.target&&(r[2]===2)===stomp&&
+      Math.abs(r[0]-s.from*1000)<=70&&(!s.actor||key(s.actor)===data.heroNames[r[4]])))continue;
+  if(s.purged)purges.push(s);
+  list.splice(i,1);
+ }
  for(const r of b.brewStates){
   if(!Array.isArray(r)||r.length!==12)continue;
   const [start,stop,phase,target,source,handle,,normal,mask,sourceMask,copy]=r;
   if(copy!==0||!statuses[target]||!entityHandle(handle)||!data.heroNames[source])continue;
   const skill=phase===2?clap:brew,from=start/1000,end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  const purge=purges.find(s=>s.target===target&&s.kind==='modifier_'+skill&&Math.abs(stop-s.removed*1000)<=70);
   if(end>from)statuses[target].push({from,end,removed:end,target,kind:'modifier_'+skill,skill,
+   brewNative:true,purged:!!purge,quietPurge:purge?.quietPurge,
    tag:['浸酒','余烬佳酿 · 已点燃','雷霆一击减速'][phase],actor:data.heroNames[source],
    benefit:false,mask:mask&sourceMask,flags:0,expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
  }

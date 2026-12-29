@@ -979,7 +979,7 @@ const BattleIndex=(()=>{
    clockLinks.add(target+':'+kind+':'+key);
    index.add('clockStatus',r,r[0],end,kind);
   }
-  const brewNative=Array.isArray(b?.brewStates),clapHits=new Set();
+  const clapHits=new Set();
   for(const r of b?.brewStates||[]){
    const [from,end,phase,target,actor,,,,,,copy]=r;
    if(data.teams[target]===data.teams[actor]||copy&&Replay.key(data.heroNames[target])!=='meepo')continue;
@@ -1142,7 +1142,7 @@ const BattleIndex=(()=>{
     // Older exports identify a hero by name. They cannot distinguish
     // Geomancers. For unique heroes only, a post-splash tick is evidence
     // of burning at that instant, never a reason to backdate ignition.
-    if(!brewNative&&s.kind===wet&&Replay.key(data.heroNames[s.target])!=='meepo'){
+    if(!s.brewNative&&s.kind===wet&&Replay.key(data.heroNames[s.target])!=='meepo'){
      const actor=data.heroNames.findIndex(k=>Replay.key(k)===Replay.key(s.actor));
      if(slot(actor)&&data.teams[actor]!==data.teams[s.target]){
       const splash=b.regions.find(r=>r[0]>=from-35&&r[0]<end&&cfg(b.casts[r[2]][1])===cinder&&
@@ -2199,7 +2199,7 @@ const BattleIndex=(()=>{
           r.kind===dzPoisonMod+'_self'||r.skill==='dazzle_innate_weave'))continue;
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
-     if(r.kind===wet||r.kind==='modifier_'+clap)continue;
+     if((r.kind===wet||r.kind==='modifier_'+clap)&&(kind!=='purge'||!allowedKey(r.skill)))continue;
      if(baneKinds.includes(r.kind)&&!allowedKey(r.kind.startsWith(sleep)?nightmare:grip))continue;
      if(sawState(r)||r.skill===breath)continue;
      if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;

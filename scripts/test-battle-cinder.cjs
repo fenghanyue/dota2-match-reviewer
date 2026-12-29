@@ -83,6 +83,11 @@ function audit(file,legacy=false){
   assert.equal(at((end-1)/1000).brewStates.has(handle),!!r[10]||index.alive(r[3],end-1));
   assert.notEqual(at(end/1000).brewStates.get(handle)?.from,start);
  }
+ for(const e of d.events.filter(e=>e[2]==='modifier_remove'&&e[5]===wet&&(e[12]&1))){
+  const target=d.heroNames.indexOf(e[4]);
+  assert.ok(at(e[1]+.07).purges.has(target),'dispel '+e[1]);
+  assert.ok(!marks(at(e[1]+.07)).some(m=>m.target===target));
+ }
  if(String(d.id)==='9169039960'){
   const before=JSON.stringify(marks(at(165.133)));
   assert.equal(at(165.133).brewStates.get(1345703).burning,false);
