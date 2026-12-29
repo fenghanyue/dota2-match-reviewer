@@ -21,7 +21,7 @@ function synthetic(){
    [90,3,'modifier_remove','clinkz','clinkz',state,0,35,true,walk,13,null]],
   creeps:{version:1,names:['npc_dota_neutral_grown_frog'],tracks:[[101,0,4,4,12000,0,10500,10400,100]]},
   battle:{version:1,names,paths:[[],[]],life:[[0,1,6750,0,7800,1],[0,1]],globals:[],moves:[],
-   casts:[cast(1000,walk),cast(2000,strafe),cast(2500,pact),cast(3200,army),cast(6000,barrage)],
+   casts:[cast(1000,walk),cast(2000,strafe),cast(2500,pact),cast(3233,army),cast(6000,barrage)],
    links:[[1000,0,5,0,0,3,10,10,0,3000,35000,20,13,1667]],
    regions:[unit(0,50,3000,4200,13,[3500,11000,10490,15,3700,11000,10490,13,3800,11000,10490,15]),
     unit(3,60,3200,9500),unit(3,61,3300,9300),unit(3,61,3300,9300),unit(1,62,2000,12000)],
@@ -92,6 +92,21 @@ function synthetic(){
  const initial=JSON.stringify(at(3.8).clinkzArchers);
  at(6.45);at(11.9);at(.333);
  assert.equal(JSON.stringify(at(3.8).clinkzArchers),initial);
+ // The same walk can be forced visible and recover before the real break.
+ const first=d.battle.links[0];
+ d.battle.links=[
+  [...first.slice(0,9),2000,35000,20,13,1667],
+  [2000,...first.slice(1,9),2200,34000,20,15,-2],
+  [2200,...first.slice(1,9),3000,33800,20,15,2200]
+ ];
+ const suppressed=load(d);
+ assert.equal(phase(suppressed.at(1.999)),'隐身');
+ assert.equal(phase(suppressed.at(2)),'显形');
+ assert.equal(phase(suppressed.at(2.2)),'隐身');
+ assert.equal(suppressed.at(2.2).skillTimers.get(state).remaining,33800);
+ assert.deepEqual(archers(suppressed.at(2.2)),[]);
+ assert.equal(phase(suppressed.at(3)),'破隐');
+ d.battle.links=[first];
  d.battle.links[0].pop();d.battle.regions=d.battle.regions.filter(r=>r[2]===1);
  d.battle.channels[0].length=7;
  const legacy=load(d);
@@ -105,12 +120,13 @@ if(require.main===module)synthetic();
 
 function replay(dir,id){
  const d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),b=d.battle;
- const {at,index,slot}=load(d),actor=slot('clinkz'),p=index.p;
+ const {at,index,slot,run}=load(d),actor=slot('clinkz'),p=index.p;
  assert.notEqual(actor,-1);
  const own=d.teams[actor]===2?'rad':'dire',enemy=own==='rad'?'dire':'rad';
  const ref=r=>b.names[b.casts[r[2]][1]],ms=(t,side)=>at(t/1000,side);
  const bodies=b.regions.filter(r=>b.names[r[25]]===archer&&b.casts[r[2]][2]===actor);
  const walks=b.links.filter(r=>r[1]===actor&&b.names[r[2]]===state&&r.length===14);
+ const walkCount=new Set(walks.map(r=>r[5])).size;
  assert.ok(walks.length&&bodies.length);
  assert.ok(!b.regions.some(r=>ref(r)===strafe&&r[9]&16));
  for(const r of bodies){
@@ -151,7 +167,15 @@ function replay(dir,id){
  for(const r of channels){
   const list=arrows.filter(f=>f[6]===r[2]);
   counts[list.length]=(counts[list.length]||0)+1;
-  if(r[1]>r[0]&&index.alive(actor,r[0]))assert.ok(active(ms(r[0])).some(c=>c.cast===r[2]&&c.bar));
+  if(r[1]>r[0]&&index.alive(actor,r[0])){
+   const channel=active(ms(r[0])).find(c=>c.cast===r[2]);
+   assert.ok(channel?.bar);
+   if(list.length&&r.length>=10){
+    const {origin,end}=channel.aim;
+    const [dx,dy]=end.map((x,i)=>x-origin[i]),[vx,vy]=list[0].slice(12,14);
+    assert.ok(dx*vx+dy*vy>.99*Math.hypot(dx,dy)*Math.hypot(vx,vy));
+   }
+  }
   assert.ok(!active(ms(r[1])).some(c=>c.cast===r[2]));
  }
  for(const f of arrows){
@@ -177,7 +201,7 @@ function replay(dir,id){
  }
  if(id==='9165769863'){
   assert.equal(bodies.length,177);
-  assert.equal(walks.length,51);
+  assert.equal(walkCount,51);
   assert.equal(channels.length,36);
   assert.equal(arrows.length,157);
   const full=checkChannel(1169933,1171967,6);
@@ -205,12 +229,47 @@ function replay(dir,id){
   assert.ok(!archers(ms(1981567)).some(h=>ids.includes(h)));
   assert.equal(ms(1962133).casts.filter(c=>c.key===strafe).length,1);
   assert.equal(ms(1962133,enemy).casts.filter(c=>c.key===strafe).length,0);
-  // At this native transition the server still exposes Clinkz to both teams.
-  assert.ok(index.hero(actor,1395433,enemy));
+  for(const [forced,resume,broken] of [[1393767,1395433,1396567],[2628234,2629567,2632100]]){
+   assert.equal(phase(ms(forced-1)),'隐身');
+   assert.equal(phase(ms(forced)),'显形');
+   assert.equal(phase(ms(resume-1)),'显形');
+   assert.equal(phase(ms(resume)),'隐身');
+   assert.equal(phase(ms(broken)),'破隐');
+   // After the native bit returns the server still exposes Clinkz to both teams.
+   assert.ok(index.hero(actor,resume,enemy));
+  }
+  for(const k of ['skill','state'])run('BattleIndex').select(p,k,'all');
+  assert.ok(!ms(1954550).casts.some(c=>c.key===pact));
+  assert.equal(ms(1962133).casts.filter(c=>c.key===strafe).length,1);
+  assert.deepEqual(archers(ms(1962133)),ids);
+  assert.ok(!ms(1962133).areas.some(a=>a.actor===actor));
+  // Every observed visible-to-hidden transition changes at the packet,
+  // even when the preceding sparse frame or cast icon was still visible.
+  for(const enabled of [true,false]){
+   p.layers.states=enabled;p.overrides['skill:'+walk]=enabled;
+   for(const t of [1321167,1385433,1407767,1459833,1901833,1972967,2081167,2106900,
+    2242367,2314034,2379034,2409900,2428500]){
+    assert.ok(index.hero(actor,t-1,enemy));
+    assert.equal(index.hero(actor,t,enemy),null);
+    assert.ok(!ms(t,enemy).casts.some(c=>c.actor===actor));
+   }
+  }
  }else if(id==='9166249886'){
+  assert.equal(walkCount,53);
+  assert.equal(bodies.length,222);
   const list=checkChannel(2651133,2651233,1);
   assert.equal(list[0][0],2651134);
+ }else if(id==='9168599952'){
+  const deployed=bodies.filter(r=>ref(r)===army);
+  assert.equal(deployed.length,18);
+  assert.equal(new Set(deployed.map(r=>r[2])).size,3);
+  assert.ok(archers(ms(2807467)).includes(10439633),'native birth precedes the 2807500 spell log');
  }else if(id==='9167449899'){
+  // Two real packets release the last arrow and end the channel together.
+  for(const [t,h] of [[2052433,13866],[3160967,23923]]){
+   assert.ok(!active(ms(t)).length);
+   assert.ok(shots(ms(t)).some(s=>s.from===t&&s.handle===h));
+  }
   // Independent DEM observations. The second spell log is at 4019334,
   // but its first archer only enters the world in the following packet.
   const deployed=bodies.filter(r=>ref(r)===army).sort((a,b)=>a[0]-b[0]);
@@ -229,7 +288,7 @@ function replay(dir,id){
    [4019900,4022434,6915970,22364.062,19911.594]
   ]);
   assert.equal(bodies.length,332);
-  assert.equal(walks.length,78);
+  assert.equal(walkCount,78);
   assert.equal(new Set(deployed.map(r=>r[2])).size,2);
   const count=(t,k)=>ms(t).clinkzArchers.filter(a=>a.key===k).length;
   for(const [t,n] of [[3827300,1],[3827650,4],[3828150,6],[4019334,0],[4019900,6],[4022434,5]])
@@ -237,6 +296,8 @@ function replay(dir,id){
   const current=[543398,6097568,7832086,9193188,5408398,16352523].sort((a,b)=>a-b);
   assert.equal(count(4023233,walk),4);
   assert.equal(count(4023234,walk),6);
+  assert.equal(phase(ms(4023233)),'渐隐');
+  assert.equal(phase(ms(4023234)),undefined,'no invisible packet before the early break');
   assert.equal(archers(ms(4023350)).length,11);
   p.overrides['skill:'+army]=false;
   assert.deepEqual(archers(ms(4023350)),current);
@@ -244,7 +305,7 @@ function replay(dir,id){
   p.overrides['skill:'+walk]=false;
   assert.deepEqual(archers(ms(4023350)),deployed.slice(6,11).map(r=>r[3]).sort((a,b)=>a-b));
  }
- console.log('PASS',id,'walks',walks.length,'archers',bodies.length,'channels',channels.length,
+ console.log('PASS',id,'walks',walkCount,'archers',bodies.length,'channels',channels.length,
   'arrows',arrows.length,'arrows/channel',counts);
 }
 if(require.main===module&&process.argv[2]){

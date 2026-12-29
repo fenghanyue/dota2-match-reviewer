@@ -2809,7 +2809,7 @@ public final class BattleExport {
                     "clinkz".equals(game.heroNames[j]) && SKELETON_WALK.equals(ability) &&
                     rules.enabled(ability) && c!=null && c.source==m.caster && c.tick==tick && ability.equals(c.key)) {
                 int start=statusTime(tick,j,j,m.name,true,c.time);
-                // [13] records the first invisible packet. An interrupted
+                // [13] is the first native invisible packet. An interrupted
                 // fade can end with -1; never fill in a nominal delay.
                 Object[] link=a(start,j,key(m.name),j,m.aura,m.serial,m.parent,m.caster,
                     key(ability),-1,m.duration,m.ability,mask(entity(m.parent)),-1);
@@ -6660,10 +6660,18 @@ public final class BattleExport {
             boolean invisible=flags!=null && (flags.longValue()&UNIT_INVISIBLE)!=0;
             Object[] current=heroEffects.get(serial);
             if (state.walk!=null) {
-                if (current!=null && invisible && (int)current[13]<0) current[13]=Math.max(state.start,now);
-                if (current!=null && !invisible && (int)current[13]>=0) {
+                if (current==null || flags==null) continue;
+                int phase=(int)current[13];
+                if (invisible && phase==-1) current[13]=Math.max(state.start,now);
+                // Pulverize or Assassinate can temporarily force visibility.
+                // Keep the same serial and split out the revealed segment
+                // (-2); only the modifier removal ends the entire walk.
+                else if (invisible && phase==-2 || !invisible && phase>=0) {
                     current[9]=now;
-                    heroEffects.remove(serial);
+                    Object[] next=a(now,state.slot,key(m.name),state.slot,m.aura,serial,m.parent,m.caster,
+                        key(SKELETON_WALK),-1,Math.max(0,m.duration-(now-state.start)),m.ability,mask(hero),invisible?now:-2);
+                    add(links,next);
+                    heroEffects.put(serial,next);
                 }
                 continue;
             }

@@ -13,20 +13,30 @@ const BattleClinkz=(()=>{
   const validPoint=a=>a.length===2&&worldPoint(a);
   const mine=r=>r.actor===actor&&r.key?.startsWith('clinkz_');
   effects.set(state,['骨隐步',walk,true]);
+  const walks=new Map();
   for(const r of b.links){
    if(cfg(r[2])!==state||cfg(r[8])!==walk||r[1]!==actor||r[3]!==actor||r[6]!==r[7]||
-      !handle(r[6])||!handle(r[11])||!Number.isInteger(r[13]))continue;
+      !handle(r[6])||!handle(r[11])||!Number.isInteger(r[13])||!(r[5]>0))continue;
    const end=r[9]<0?millis(data.duration)+1:r[9];
-   if(end<=r[0]||r[13]!==-1&&(r[13]<r[0]||r[13]>end))continue;
+   if(end<=r[0]||r[13]<-2||r[13]>=0&&(r[13]<r[0]||r[13]>end))continue;
+   const id=r[6]+':'+r[5];
+   if(!walks.has(id))walks.set(id,new Map());
+   walks.get(id).set(r[0],r);
    index.add('walk',r,r[0],end);
-   if(r[13]>=0&&r[13]<end)index.add('reveal',r,end,end+430);
+  }
+  // Do not mark the end of a suppression segment as a new break.
+  for(const parts of walks.values())for(const r of parts.values()){
+   const end=r[9];
+   if(end>=0&&!parts.has(end)&&(r[13]===-2||r[13]>=0&&r[13]<end))index.add('reveal',r,end,end+430);
   }
   // The short army thinker and old Strafe associations do not establish births.
   for(const r of b.regions){
    const c=b.casts[r[2]],key=castKey(c);
    if(c[2]!==actor||key!==walk&&key!==army||cfg(r[25])!==archer||(r[9]&25)!==25||
       !handle(r[3])||!(r[15]>0)||!validPoint(r.slice(4,6)))continue;
-   index.add('archer',r,Math.max(r[0],r[14],c[0]),r[1],key);
+   // A summon can enter the world one packet before the ability log.
+   // Respect its own clock and gate the spell identity separately.
+   index.add('archer',r,Math.max(r[0],r[14]),r[1],key);
   }
   for(const r of b.channels){
    const c=b.casts[r[2]];
@@ -88,7 +98,7 @@ const BattleClinkz=(()=>{
      if(!u||!(u[2]<4?p.layers.lanes:p.layers.neutrals))continue;
      out.clinkzUnitHits.push({handle:r[8],point:r.slice(5,7),phase:(t-from)/310});
     }else if(friendly&&alive(actor,t)&&p.layers.states&&allowedKey(walk)&&allowed(p,'state',state)){
-     const fading=r[13]<0||t<r[13],label=kind==='reveal'?'破隐':fading?'渐隐':'隐身';
+     const label=kind==='reveal'?'破隐':r[13]===-2?'显形':r[13]<0||t<r[13]?'渐隐':'隐身';
      const timer=out.skillTimers.get(state);
      if(!timer||timer.from<=from)out.skillTimers.set(state,{key:walk,target:actor,from,label,caption:true,
       remaining:label==='隐身'?Math.max(0,r[0]+r[10]-t):0});

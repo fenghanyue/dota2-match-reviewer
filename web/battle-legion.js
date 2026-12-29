@@ -82,11 +82,11 @@ const BattleLegion=(()=>{
    if(key!==odds&&!states.some(s=>s.kind===buff&&s.target===actor&&s.link?.[5]===r[15]&&s.from===r[0]))continue;
    if(auto&&![...wins].some(w=>w.target===actor&&Math.abs(w.at-r[0])<=80))continue;
    seen.add(id);
-   index.add(key===odds?'odds':'pressArea',{c,radius:r[6],point:r.slice(4,6),auto:!!auto},r[0],r[0]+500);
+   index.add(key===odds?'odds':'pressArea',{c,radius:r[6],point:r.slice(4,6),mask:r[8],auto:!!auto},r[0],r[0]+500);
   }
   // The old cast row contains the actual caster position and upgrade flags.
   for(const [i,c] of casts)if(castKey(c)===odds&&!seen.has(i)&&worldPoint(c.slice(13,15)))
-   index.add('odds',{c,radius:c[10]&4?700:600,point:c.slice(13,15)},c[0],c[0]+500);
+   index.add('odds',{c,radius:c[10]&4?700:600,point:c.slice(13,15),mask:c[4]},c[0],c[0]+500);
 
   function at(out,t,side){
    const cues=out.legion=[];
@@ -99,7 +99,8 @@ const BattleLegion=(()=>{
    for(const {kind,row:r,from,end} of index.at(t)){
     if(kind==='odds'||kind==='pressArea'){
      const key=kind==='odds'?odds:press;
-     if(!p.layers.areas||!allowedKey(key)||!showCast(r.c,side,t)||key===press&&!own(actor,side))continue;
+     if(!p.layers.areas||!allowedKey(key)||!showCast(r.c,side,t)||
+        !own(actor,side)&&(key===press||!visible(r.mask,side)))continue;
      cues.push({kind,key,actor,point:r.point,radius:r.radius,auto:r.auto,phase:(t-from)/(end-from)});
      continue;
     }
@@ -115,6 +116,12 @@ const BattleLegion=(()=>{
     }else if(kind==='duel'){
      if(!allowedKey(duel)||!allowed(p,'state',fight)||!observed(r.a)||!observed(r.d)||r.c&&!showCast(r.c,side,t))continue;
      for(const c of out.casts)if(c.actor===actor&&c.key===duel)c.aim=null;
+     // Lotus Orb can reflect the very same pair. Keep the item's own
+     // badge, but the shared clock already covers both participants.
+     for(const j of [actor,r.d.target]){
+      const badges=out.badges.get(j);
+      if(badges)out.badges.set(j,badges.filter(m=>m.key!==fight||m.skill!==duel));
+     }
      cues.push({kind,key:duel,actor,target:r.d.target,from,remaining:Math.max(0,r.until-t)});
     }else if(kind==='winner'&&allowedKey(duel)&&allowed(p,'state',fight)&&hero(r.target,t,side)&&
        (own(r.target,side)||visible(r.mask,side)&&known(r.target,r.at,side))){

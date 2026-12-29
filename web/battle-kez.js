@@ -11,6 +11,10 @@ const BattleKez=(()=>{
   rushing='modifier_'+rush,stab='modifier_kez_katana_shard_debuff',flutter='modifier_'+swap+'_flutter_';
  const active=new Map([[guard,sai],[mark,sai],[pull,claw],[immune,dance],[smoke,veil],[blind,veil],[rushing,rush],[stab,blade]]);
  const stun=k=>k==='modifier_bashed'||k==='modifier_stunned';
+ function replaces(s){
+  return s.actor==='kez'&&!s.stolen&&s.skill!==toss&&
+   (s.kind.startsWith('modifier_kez_')||stun(s.kind)&&[blade,sai,veil].includes(s.skill));
+ }
  const valid=h=>Number.isInteger(h)&&h>0&&h<16777215;
  const pt=xy=>xy.length===2&&xy.every(x=>Number.isFinite(x)&&x>0&&x<32768);
  function create({data,b,statuses,cfg,castKey,Intervals,hero,known,own,visible,showCast,allowedKey,allowed,p,millis,last}){
@@ -36,10 +40,10 @@ const BattleKez=(()=>{
     if(target===actor&&key===swap)changes.push([from,kind.slice(flutter.length)]);
     return;
    }
-   if(active.get(kind)!==key&&!(stun(kind)&&(key===sai||key===blade)))return;
+   if(active.get(kind)!==key&&!(stun(kind)&&(key===sai||key===blade||key===veil)))return;
    if((target===actor)!==[guard,pull,immune,smoke,rushing].includes(kind))return;
    if(!key||!(to>from)||![from,to].every(Number.isSafeInteger))return;
-   const life=b.life[target],i=last(life,from);
+   const life=b.life[target]||[],i=last(life,from);
    if(i>=0&&life[i+3]===0)to=Math.min(to,life[i+2]);
    const s={target,kind,key,from,to,normal,mask,handle},id=family(target,kind);
    if(!states.has(id))states.set(id,[]);
@@ -92,11 +96,13 @@ const BattleKez=(()=>{
    const from=z[0],radius=z[6];
    if(key===claw&&(z[9]&512)&&pt(axis)&&z[1]>from&&z[20]>0&&z[20]<8000){
     const grip=pulls.find(s=>s.from>=from&&s.from<z[1]+70&&s.from-from<1500);
-    const until=grip?grip.to:z[1];
+    // Combat and network clocks can differ by a packet. An earlier
+    // particle destruction beyond that tolerance breaks the tether.
+    const until=grip&&grip.to<=z[1]+70?grip.to:z[1];
     if(until<=from||until-from>4000)continue;
     const target=z[3]===c[7]?c[3]:-1;
     cues.add('hook',{key,c,origin,axis,target,grip,z},from,until);
-    if(grip&&!z[3])cues.add('land',{key,c},until,until+340);
+    if(grip&&until===grip.to&&!z[3])cues.add('land',{key,c},until,until+340);
     travel.add(z[2]);special.set(z[2],from);
     continue;
    }
@@ -134,15 +140,7 @@ const BattleKez=(()=>{
     a.key!==cancel&&a.key!==swap&&!(special.get(a.cast)<=t)&&!(a.key===rush&&self(rushing).some(s=>overlap(s,t))));
    out.hits=out.hits.filter(h=>h.actor!==actor||h.key!==blade&&h.key!==sai&&h.key!==veil&&
     (h.key!==echo&&h.key!==dance||p.layers.areas&&t-h.at<(h.key===echo?285:205))&&(h.key!==claw||p.layers.flights));
-   for(const h of out.hits)if(h.actor===actor&&(h.key===echo||h.key===claw))h.flash=true;
-   for(const [j,marks] of out.badges){
-    for(let i=marks.length-1;i>=0;i--){
-     const m=marks[i];
-     if(m.key?.startsWith('modifier_kez_')&&m.skill!==toss||stun(m.key)&&(m.skill===blade||m.skill===sai))
-      marks.splice(i,1);
-    }
-    if(!marks.length)out.badges.delete(j);
-   }
+   for(const h of out.hits)if(h.actor===actor&&(h.key===echo||h.key===claw))h.flash=h.kezFlash=true;
    if(where&&allowedKey(swap)){
     const i=last(weapons,t);
     if(i>=0)draw.push({kind:'weapon',actor,key:swap,weapon:weapons[i+1]});
@@ -252,22 +250,30 @@ const BattleKez=(()=>{
     ctx.fillStyle='#80f1ff3d';ctx.fill();ctx.strokeStyle='#84f5ff';ctx.lineWidth=1.6;ctx.stroke();
     arrow(a,[a[0]+r*Math.cos(angle),a[1]+r*Math.sin(angle)],'#c0fcff',1.7);
    }else if(s.kind==='hook'){
-    const a=px(s.where),tip=px(s.tip),ink=s.latched?'#ffe797':'#daf7ff';
+    // On contact, stop at the visible rim of a displaced portrait. The
+    // underlying hook and travel samples retain their world coordinates.
+    const attached=s.latched&&pin,body=points.find(q=>q.i===s.actor);
+    const a=attached&&body?[body.u,body.v]:px(s.where),tip=attached?[pin.u,pin.v]:px(s.tip);
+    const ink=s.latched?'#ffe797':'#daf7ff',angle=Math.atan2(tip[1]-a[1],tip[0]-a[0]);
+    const edge=size/2+3,head=attached?[tip[0]-edge*Math.cos(angle),tip[1]-edge*Math.sin(angle)]:tip;
     if(s.trail)arrow(px(s.trail),a,'#ffcc76',2.2);
-    drawChain(a,tip,ink);
-    drawHookHead(tip,Math.atan2(tip[1]-a[1],tip[0]-a[0]),ink);
+    drawChain(a,head,ink);
+    drawHookHead(head,angle,ink);
     if(s.latched){
-     circle(...tip,6,'#1d160b63',ink,1.6);
+     circle(...tip,attached?edge:6,attached?null:'#1d160b63',ink,1.6);
      if(zoom>=2)label(claw,tip,3,-.9,art(claw),s.tree?'挂树':'抓住',ink);
     }
    }else if(s.kind==='land'){
     circle(...px(s.dest),size/2+4+s.phase*8,null,'#ffe797',1.8,[5,3]);
    }else if(s.kind==='dash'){
     const a=px(s.origin),b=px(s.dest);
-    path([a,b],'#07383f',4);arrow(a,b,'#85fcff',2);
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const f=length>size/2+8?1-(size/2+2)/length:1;
+    path([a,b],'#07383f',4);path([a,b],'#85fcff',2);
+    arrow(a,a.map((x,i)=>x+(b[i]-x)*f),'#85fcff',2);
     if(pin)circle(pin.u,pin.v,size/2+3,null,'#85fcff',1.4,[4,3]);
    }
   }
  }
- return {skills,create,draw};
+ return {skills,create,draw,replaces};
 })();

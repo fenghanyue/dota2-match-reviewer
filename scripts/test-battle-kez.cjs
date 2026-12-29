@@ -155,6 +155,153 @@ function synthetic(){
  }
  const noBattle=fixture(['kez','axe'],[echo]);delete noBattle.battle;
  assert.equal(load(noBattle).index.enhanced,false);
+ const stolen=fixture(['kez','rubick','lion'],[sai]);
+ stolen.events=[[1400,14,'modifier_add','rubick','lion','modifier_bashed',1,.4,false,sai,15,true]];
+ const other=load(stolen).at(14.1);
+ assert.ok(other.badges.get(2).some(m=>m.skill===sai));
+ assert.ok(!state(other,'攻击眩晕'));
+}
+function read(dir,id,expected){
+ const d=JSON.parse(fs.readFileSync(path.resolve(dir,id+'.json'),'utf8'));
+ if(expected){
+  const b=d.battle,key=r=>b.names[b.casts[r[2]][1]];
+  const hooks=b.regions.filter(r=>key(r)===claw),trees=hooks.filter(r=>!r[3]);
+  const pulls=b.links.filter(r=>b.names[r[2]]==='modifier_'+claw+'_movement');
+  assert.equal(new Set(hooks.map(r=>r[2])).size,hooks.length);
+  assert.deepEqual([hooks.length-trees.length,trees.length,pulls.length],expected);
+  for(const r of b.moves.filter(r=>key(r)===rush)){
+   assert.ok(r[10]>0&&r[10]<16777215);
+   if(r[9]>=0)assert.notEqual(d.teams[r[3]],d.teams[r[9]]);
+  }
+ }
+ return load(d);
+}
+function first(dir){
+ const {at,index,slot,run}=read(dir,9166429977,[29,12,40]),kez=slot('kez');
+ const hold=(t,side)=>cue(at(t,side),'hook');
+ const blind=t=>Array.from(at(t).kez).filter(s=>s.text==='致盲').map(s=>s.target);
+ for(const mode of ['default','all']){
+  run("for(const g of ['skill','state'])BattleIndex.select(battle.p,g,'"+mode+"')");
+  assert.equal(weapon(at(0)),'katana');
+  assert.ok(at(7.7).casts.some(c=>c.key===echo));
+  assert.deepEqual(targets(at(7.8),echo),[slot('pudge'),slot('antimage')]);
+  assert.equal(wave(at(7.8)).radius,200);
+  assert.equal(wave(at(8.5)),undefined);
+  assert.equal(weapon(at(9.1)),undefined); // The second swing survives the caster.
+  assert.equal(wave(at(9.1)).number,2);
+  assert.deepEqual(wave(at(9.1)).origin,wave(at(7.8)).origin);
+  assert.deepEqual(wave(at(9.1)).axis,wave(at(7.8)).axis);
+  assert.deepEqual(targets(at(9.1),echo),[slot('antimage')]);
+  assert.equal(weapon(at(183.899)),'katana');
+  assert.equal(weapon(at(183.9)),'sai');
+  assert.ok(cue(at(184.067),'guard'));
+  assert.ok(cue(at(185.566),'guard'));
+  assert.equal(cue(at(185.567),'guard'),undefined);
+  assert.equal(hold(205.88).latched,false);
+  assert.equal(hold(205.933).latched,true);
+  assert.equal(hold(205.933).target,slot('keeper_of_the_light'));
+  assert.notDeepEqual(hold(205.933).where,hold(206.01).where);
+  assert.equal(hold(206.067),undefined);
+  assert.deepEqual(targets(at(206.067),claw),[slot('keeper_of_the_light')]);
+  assert.ok(hold(205.88,'dire'));
+  assert.equal(hold(205.88,'rad'),undefined);
+  assert.equal(hold(769.82).latched,false);
+  assert.equal(hold(770.05).tree,true);
+  assert.deepEqual(Array.from(hold(770.05).tip),[11200,17856]);
+  assert.equal(hold(770.05,'rad'),undefined);
+  assert.equal(hold(770.4),undefined);
+  assert.ok(cue(at(770.4),'land'));
+  assert.equal(cue(at(593.133),'veil').radius,0);
+  assert.equal(cue(at(593.633),'veil').radius,750);
+  assert.deepEqual(blind(593.466),[]);
+  assert.deepEqual(blind(593.467),[slot('antimage')]);
+  assert.deepEqual(blind(593.667),[slot('antimage'),slot('ringmaster')]);
+  assert.deepEqual(blind(593.967),[slot('ringmaster'),slot('pudge')]);
+  assert.ok(state(at(593.7,'dire'),'隐身'));
+  assert.equal(index.hero(kez,593500,'rad'),null);
+  assert.equal(weapon(at(593.766,'rad')),undefined);
+  assert.equal(state(at(593.766,'rad'),'致盲').key,null);
+  assert.equal(weapon(at(593.767,'rad')),'sai');
+  assert.equal(state(at(593.767,'rad'),'隐身'),undefined);
+  assert.equal(cue(at(594.133),'veil'),undefined);
+  assert.equal(state(at(594.133),'隐身'),undefined);
+  assert.ok(at(594.133).casts.some(c=>c.key===toss));
+  assert.deepEqual(targets(at(594.333),toss),[slot('antimage')]);
+  assert.ok(at(594.333).badges.get(slot('antimage')).some(m=>m.key==='modifier_'+toss+'_silence'));
+  assert.equal(state(at(1007.567),'锁定').target,slot('omniknight'));
+  assert.equal(state(at(1007.8),'锁定'),undefined);
+  assert.equal(state(at(1744.167),'天隼冲击').remaining,6000);
+  assert.equal(cue(at(1748.9),'dash'),undefined);
+  assert.equal(cue(at(2164.65),'dash').target,slot('ringmaster'));
+  assert.equal(cue(at(2164.65,'rad'),'dash'),undefined);
+  assert.equal(channel(at(1892.232)),undefined);
+  assert.equal(channel(at(1892.233)).elapsed,0);
+  assert.equal(channel(at(1893.233)),undefined);
+  const triggered=at(1893.267);
+  assert.deepEqual(Array.from(triggered.kez).filter(s=>s.text==='攻击眩晕'&&s.key===veil)
+   .map(s=>s.target).sort(),[slot('pudge'),slot('omniknight')]);
+  assert.ok(![...triggered.badges.values()].flat().some(m=>m.skill===veil));
+  assert.equal(state(at(1894.067),'攻击眩晕'),undefined);
+  for(const [i,t] of [1893.267,1893.567,1893.867,1894.167,1894.467].entries()){
+   const s=at(t);
+   assert.equal(wave(s).number,i+1);
+   assert.equal(wave(s).radius,425);
+   assert.equal(s.kez.filter(e=>e.kind==='wave').length,1);
+   assert.deepEqual(targets(s,dance),[slot('pudge'),slot('omniknight')]);
+   assert.equal(wave(at(t+.25)),undefined);
+  }
+ }
+}
+function second(dir){
+ const {at,slot}=read(dir,9166828402,[25,49,74]);
+ assert.equal(weapon(at(0)),'sai');
+ const guard=t=>cue(at(t),'guard');
+ const direction=s=>s.axis.map((q,i)=>Math.round(q-s.origin[i]));
+ for(const t of [2678,2678.134,2678.232,2678.134]){
+  assert.ok(guard(t));
+  assert.deepEqual(direction(guard(t)),direction(guard(2678)));
+ }
+ assert.equal(state(at(2678.133),'招架眩晕'),undefined);
+ assert.equal(state(at(2678.134),'招架眩晕').target,slot('slark'));
+ assert.equal(guard(2678.233),undefined);
+ assert.equal(state(at(2678.233),'招架眩晕').remaining,301);
+ assert.equal(state(at(2678.534),'招架眩晕'),undefined);
+ assert.equal(cue(at(398.9),'dash'),undefined);
+ assert.ok(cue(at(399.34),'dash'));
+ assert.equal(cue(at(1697.9),'dash').target,slot('invoker'));
+ assert.equal(cue(at(1699.41),'dash').target,slot('bristleback'));
+ for(const [i,t] of [2499.467,2500.167,2500.867].entries()){
+  assert.equal(wave(at(t)).number,i+1);
+  assert.deepEqual(wave(at(t)).origin,wave(at(2499.467)).origin);
+ }
+}
+function third(dir){
+ const {at}=read(dir,9167449899,[30,54,83]);
+ assert.equal(wave(at(2553.8)).radius,425);
+ for(const t of [2797.1,2797.4,2797.7,2798]){
+  assert.equal(wave(at(t)).key,dance);
+  assert.equal(wave(at(t)).radius,475);
+ }
+ assert.equal(wave(at(2798.25)),undefined);
+}
+function legacy(dir){
+ const {at}=read(dir,9166429977);
+ assert.equal(weapon(at(183.9)),'sai');
+ assert.equal(wave(at(7.8)),undefined);
+ assert.deepEqual(targets(at(7.8),echo),[0,1]);
+ assert.ok(at(205.933).flights.some(f=>f.key===claw));
+ assert.equal(cue(at(770.05),'hook'),undefined);
+ assert.ok(state(at(1007.567),'锁定'));
+ assert.ok(channel(at(1892.233)));
 }
 module.exports={synthetic};
-if(require.main===module){synthetic();console.log('PASS Kez synthetic')}
+if(require.main===module){
+ synthetic();
+ const dir=process.argv[2],checked=['synthetic'];
+ if(dir){
+  first(dir);second(dir);checked.push('9166429977','9166828402');
+  if(fs.existsSync(path.join(dir,'9167449899.json'))){third(dir);checked.push('9167449899')}
+ }
+ if(process.argv[3]){legacy(process.argv[3]);checked.push('legacy')}
+ console.log('PASS Kez',...checked);
+}

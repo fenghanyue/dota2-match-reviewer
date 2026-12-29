@@ -2113,6 +2113,7 @@ const BattleIndex=(()=>{
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
+    if(kind==='state'&&typeof BattleKez!=='undefined'&&BattleKez.replaces(r))continue;
     if(kind==='state'&&r.skill===splinter){
      if(r.kind==='modifier_stunned'&&p.layers.states&&allowedKey(splinter)&&allowed(p,'state',r.kind,r.flags)&&
         stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))

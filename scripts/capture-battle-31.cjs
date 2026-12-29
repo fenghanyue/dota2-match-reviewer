@@ -40,15 +40,15 @@ const matches=[
  ]],
  ['kez','9166429977',[
   [0,'kez-opening',8],
-  [7.700,'echo-cast',7],
-  [7.830,'echo-first',7,null,'echo_slash'],
-  [8.500,'echo-between',7],
-  [9.130,'echo-second',7],
+  [7.700,'echo-cast',7,[17400,13740]],
+  [7.830,'echo-first',7,[17400,13740],'echo_slash'],
+  [8.500,'echo-between',7,[17400,13740]],
+  [9.130,'echo-second',7,[17400,13740]],
   [183.820,'sai-before',8],
   [183.900,'sai-switch',8,null,'switch_weapons'],
   [184.100,'sai-parry',8,null,'shodo_sai'],
   [185.567,'sai-end',8],
-  [205.880,'claw-unit-flight',8],
+  [205.913,'claw-unit-flight',8],
   [205.980,'claw-unit-attached',8,null,'grappling_claw'],
   [206.100,'claw-unit-land',8],
   [593.350,'veil-wave',6,null,'ravens_veil'],
@@ -63,7 +63,7 @@ const matches=[
   [770.050,'claw-tree-attached',8],
   [770.700,'claw-tree-land',8],
   [1007.600,'katana-control',8,'omniknight','kazurai_katana'],
-  [1007.800,'katana-end',8,'omniknight'],
+  [1007.800,'katana-end',8],
   [1744.250,'rush-on',8,null,'falcon_rush'],
   [1892.232,'dance-before',8],
   [1892.400,'dance-charge',8],
@@ -72,7 +72,8 @@ const matches=[
   [1893.900,'dance-three',8],
   [1894.200,'dance-four',8],
   [1894.500,'dance-five',8],
-  [1895.000,'dance-end',8]
+  [1895.000,'dance-end',8],
+  [2164.650,'rush-dash',8]
  ]],
  ['kez','9166828402',[
   [2678.067,'parry-start',8],
@@ -425,6 +426,7 @@ function verify(stem,{ui,keys}){
   if(stem==='press-group'||stem==='press-victory')assert.deepEqual(cues('pressArea'),[500]);
   if(stem.startsWith('press-group'))assert.equal(ui.press,3,stem);
   if(stem==='press-timer'||stem==='press-victory')assert.equal(ui.press,1,stem);
+  if(stem==='press-auto-pair'){assert.equal(ui.press,2);assert.deepEqual(cues('pressArea'),[500]);assert.deepEqual(cues('winner'),[30]);}
   if(stem==='press-ended')assert.equal(ui.press,0,stem);
  }
  if(stem.startsWith('blur-'))assert.equal(ui.blur,Number(['blur-start','blur-own'].includes(stem)),stem);

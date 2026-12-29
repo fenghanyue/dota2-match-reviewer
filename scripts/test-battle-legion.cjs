@@ -70,7 +70,10 @@ function synthetic(){
  // removal without a reward (e.g. separation) ends both cues immediately.
  b.links[6][10]=3375;
  b.links[6][9]=11400;
+ b.regions.push([1100,1100,1,500,12000,13000,700,0,5,2063,1100,[],[],0,1100,0]);
  const short=load(d);
+ assert.ok(get(short.at(1.1,'rad'),'odds'));
+ assert.equal(get(short.at(1.1,'dire'),'odds'),undefined);
  assert.equal(get(short.at(8.5),'duel').remaining,3375);
  assert.equal(get(short.at(11.399),'duel').remaining,476);
  assert.equal(short.at(11.4).legion.length,0);
@@ -128,6 +131,10 @@ function real(dir,old){
  for(const t of [902067,902467])
   assert.deepEqual(cues(sniper.at(t/1000),'winner').map(m=>[m.from,m.bonus]),[[t,10]]);
  assert.equal(get(sniper.at(902.467),'duel'),undefined);
+ const reflected=sniper.at(2369.033);
+ assert.equal(cues(reflected,'duel').length,1);
+ assert.equal(Array.from(reflected.badges.values()).flat().some(m=>m.key===fight),false);
+ assert.ok(reflected.badges.get(sniper.slot('witch_doctor')).some(m=>m.skill==='item_lotus_orb'));
  assert.deepEqual(cues(sniper.at(2372.033),'winner').map(m=>m.bonus),[60]);
  assert.equal(get(sniper.at(1020.667),'duel').target,sniper.slot('sniper'));
  assert.ok(get(sniper.at(1024.199),'duel'));
