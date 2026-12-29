@@ -41,10 +41,11 @@ async function clock(page,times){
   const snap=()=>{const s=battle.at(seekTime,view);return JSON.stringify([Math.round(seekTime*1000),
    s],(_,value)=>value instanceof Map||value instanceof Set?[...value]:value)};
   const tick=d=>{const f=cb;cb=null;now+=d;if(!f)throw Error('missing frame');f(now)};
+  // Cancel pending native tile paints before replacing cancelAnimationFrame.
+  stop();setView('all');setZoom(1);
   try{
    Object.defineProperty(performance,'now',{configurable:true,value:()=>now});
    window.requestAnimationFrame=f=>{cb=f;return 1};window.cancelAnimationFrame=()=>{cb=null};
-   stop();setView('all');setZoom(1);
    for(const t of times){
     seek(t);const direct=snap();
     for(const rate of [.25,1,2]){
