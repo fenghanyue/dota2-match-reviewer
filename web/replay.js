@@ -293,6 +293,7 @@ const medusaGraspRoot='modifier_medusa_gorgon_grasp_root';
 const serialStates=new Map([[timeLockFreeze,'faceless_void_time_lock'],...invokerStates]);
 const caskStun='witch_doctor_paralyzing_cask';
 const isCaskStun=(kind,skill)=>kind==='modifier_stunned'&&skill===caskStun;
+const isSniperStun=(kind,skill)=>kind==='modifier_stunned'&&skill==='sniper_assassinate';
 const serialStateKey=(target,actor,kind)=>target+':'+key(actor)+':'+kind;
 function packMedusaGaze(b){
  if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.medusaGaze))return;
@@ -789,6 +790,23 @@ function exactSilencerStates(b,deaths){
    expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
  }
 }
+// The log calls every Meepo "meepo". Only native states on the roster
+// entity belong in its details. Contagious accompanies the primary mark.
+function exactPlagues(b,deaths){
+ if(b?.version!==1||!Array.isArray(b.venomancerStates))return;
+ const skill='venomancer_noxious_plague',kinds=['primary','contagious','secondary'].map(k=>'modifier_'+skill+'_'+k);
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--)
+  if(kinds.includes(list[i].kind)&&key(list[i].actor)==='venomancer'&&!list[i].stolen)list.splice(i,1);
+ for(const row of b.venomancerStates){
+  if(!Array.isArray(row)||row.length!==13)continue;
+  const [start,stop,mode,target,source,handle,,normal,mask,sourceMask,copy]=row;
+  if(copy||mode!==0&&mode!==2||data.heroNames[source]!=='venomancer'||!statuses[target]||!entityHandle(handle))continue;
+  const from=start/1000,end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(end>from)statuses[target].push({from,end,removed:end,target,kind:kinds[mode],skill,handle,
+   tag:mode===0?'恶性瘟疫':'恶性瘟疫 · 扩散',actor:'venomancer',benefit:false,mask:mask&sourceMask,flags:0,
+   expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
+ }
+}
 // The victim's own modifier determines effective Vortex control. Keep
 // nominal duration separate from observed removal or death.
 function exactStormPulls(b,deaths){
@@ -1083,7 +1101,9 @@ function packState(){
   }
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
-  const serial=serialStates.has(e[5])||isCaskStun(e[5],e[9]),serialKey=serialStateKey(j,e[3],e[5]);
+  // The Scepter stun and a short interrupt can start together. Pair each
+  // with its own removal before folding the two visible timers.
+  const serial=serialStates.has(e[5])||isCaskStun(e[5],e[9])||isSniperStun(e[5],e[9]),serialKey=serialStateKey(j,e[3],e[5]);
   if(e[2]==='modifier_remove'){
    if(serial){
     // Keep each old instance until its own removal. For old exports with
@@ -1276,6 +1296,7 @@ function packState(){
  exactCentaurStates(data.battle,deaths);
  exactBrewStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);
+ exactPlagues(data.battle,deaths);
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
  exactTidehunterStates(data.battle,deaths);
@@ -1293,7 +1314,7 @@ function packState(){
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
-  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&
+  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&!isSniperStun(s.kind,s.skill)&&
      s.kind!=='modifier_lycan_shapeshift'&&
      s.kind!=='modifier_lone_druid_true_form'&&s.kind!=='modifier_lone_druid_savage_roar'&&
      s.kind!=='modifier_lone_druid_spirit_bear_entangle_effect'&&
@@ -1475,6 +1496,8 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   )))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
+ a=a.filter(({o})=>!isSniperStun(o.kind,o.skill)||!a.some(({o:p})=>p.from===o.from&&p.actor===o.actor&&
+  isSniperStun(p.kind,p.skill)&&p.expectedEnd>o.expectedEnd));
  // Multiple Grip emitters share one victim control clock. Only deadlines
  // advertised by the currently observable, still-active instances count.
  const grip=({o})=>o.bane&&o.bane[3]>=2;
@@ -1765,7 +1788,8 @@ function renderMap(){
   const jumping=scene?.moves.some(m=>m.actor===p.i&&m.key==='earthshaker_enchant_totem');
   const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
-  const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
+  const rolling=scene?.snowballs?.some(m=>m.actor===p.i);
+  const html=(rolling?img('spell','tusk_snowball'):p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};
  });
  const anchor=scene?.sleight?.point,xy=anchor?project(...anchor):null;

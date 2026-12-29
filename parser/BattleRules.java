@@ -304,7 +304,7 @@ final class BattleRules {
             case "shadow_demon_shadow_poison", "clinkz_burning_barrage" -> new Width(200,200);
             case "drow_ranger_wave_of_silence" -> new Width(250,250);
             case "drow_ranger_multishot" -> new Width(90,90);
-            case "windrunner_powershot" -> new Width(125,125);
+            case "windrunner_powershot", "venomancer_venomous_gale" -> new Width(125,125);
             case "tidehunter_gush" -> distance>=2000 ? new Width(260,260) : null;
             default -> null;
         };

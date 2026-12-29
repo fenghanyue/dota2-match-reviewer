@@ -154,6 +154,7 @@ public class BattleDevice extends Instrumentation {
             checkMapTiles();checkMapUnits();
             if(id.equals("9169526277")||id.equals("9167647966")||id.equals("9169723650"))checkSplitWolvesSongs();
             if(id.equals("9169469888")||id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
+            if(java.util.Arrays.asList("9165034472","9166999913","9169591966","9169499895").contains(id))checkBattleHeroes();
         }
         checkPlayback(window);
         if(!legacy){checkConnections();checkBlocks();checkAim();}
@@ -349,6 +350,44 @@ public class BattleDevice extends Instrumentation {
             """+fixture("stances.json")+")");
         report(result);
         if(!result.startsWith("\"PASS Stances"))throw new IOException(result);
+    }
+    private void checkBattleHeroes()throws Exception{
+        String result=js("""
+            (()=>{
+              stop();setView('all');setZoom(8);
+              const at=t=>{seek(t);return battle.at(seekTime,view)};
+              if(data.id=='9165034472'){
+                const rain=t=>at(t).areas.filter(a=>a.key==='sniper_shrapnel');
+                if(rain(519.5).length!==3||rain(529.467).length||rain(516).length!==2)return 'FAIL Shrapnel';
+                if(at(418.933).crosshairs.length!==1||at(419.933).aimBars.length||at(1184).crosshairs.length)
+                  return 'FAIL Assassinate';
+                setView('rad');
+                if(at(418.933).crosshairs.length||at(418.933).aimBars.length!==1)return 'FAIL enemy crosshair';
+              }
+              if(data.id=='9166999913'){
+                const seats=t=>at(t).snowballs[0]?.passengers.length||0;
+                if(seats(9.7)!==1||seats(9.9)!==2||seats(10.49)!==3||seats(11.1)||seats(10.49)!==3)
+                  return 'FAIL Snowball';
+                if(!at(86.4).areas.some(a=>a.key==='tusk_ice_shards'&&a.stones.length===7))
+                  return 'FAIL Ice Shards';
+              }
+              if(data.id=='9169591966'){
+                const wards=t=>at(t).plagueWards.filter(w=>[2247982,11029025,14241151,16681164].includes(w.handle));
+                if(wards(2037.65).length!==2||wards(2037.89).length!==4||wards(2077.7).length||wards(2037.89).length!==4)
+                  return 'FAIL Shard wards';
+              }
+              if(data.id=='9169499895'){
+                const lines=at(2779.21).plagueLines;
+                if(lines.length!==6||lines.some(l=>l.source!==4770041)||at(2779.76).plagues.size!==6||
+                   !at(2783.36).plagueLines.some(l=>l.source===3278972&&l.handle===4457979)||
+                   at(2788.5).plagueLines.length||at(2779.21).plagueLines.length!==6)return 'FAIL Plague spread';
+              }
+              setView('all');setZoom(1);
+              return 'PASS battle heroes '+data.id;
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS battle heroes"))throw new IOException(result);
     }
     private void checkConnections()throws Exception{
         String result=js("""

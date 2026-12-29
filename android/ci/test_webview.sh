@@ -89,12 +89,15 @@ if [[ $mode == webview ]]; then
   extra 189 9166249957_1698505117.dem.bz2
   extra 154 9170099995_1908616169.dem.bz2
   extra 271 9169039960_1851286398.dem.bz2
+  extra 202 9166999913_2116158128.dem.bz2
+  extra 153 9169591966_1041022396.dem.bz2
+  extra 271 9169499895_365403528.dem.bz2
 fi
 for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
   case "$id" in
-    9169469888|9169526277|9167647966|9169723650|9166249957|9170099995|9169039960) ;;
+    9169469888|9169526277|9167647966|9169723650|9166249957|9170099995|9169039960|9166999913|9169591966|9169499895) ;;
     *) CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json" ;;
   esac
   # Compare the APK's native output to the desktop export before indexing.
@@ -121,6 +124,9 @@ exercise() {
   for demo in "$work/dem/"*.dem.bz2; do
     id=$(basename "$demo"); id=${id%%_*}
     case "$id" in
+      9166999913) export BATTLE_START_SECONDS=9 ;;
+      9169591966) export BATTLE_START_SECONDS=2037 ;;
+      9169499895) export BATTLE_START_SECONDS=2778 ;;
       9169526277) export BATTLE_START_SECONDS=2461 ;;
       9167647966) export BATTLE_START_SECONDS=2155 ;;
       9169723650) export BATTLE_START_SECONDS=1843 ;;
@@ -133,7 +139,7 @@ exercise() {
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
     esac
     case "$variant:$id" in
-      old:9169469888|old:9169526277|old:9167647966|old:9169723650|old:9166249957|old:9170099995|old:9169039960) continue ;;
+      old:9169469888|old:9169526277|old:9167647966|old:9169723650|old:9166249957|old:9170099995|old:9169039960|old:9166999913|old:9169591966|old:9169499895) continue ;;
     esac
     echo "Testing $mode $variant $id"
     if [[ $mode == import && $variant == old ]]; then
