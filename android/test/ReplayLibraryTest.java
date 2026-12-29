@@ -630,10 +630,12 @@ public final class ReplayLibraryTest {
         // New links and moves reuse existing layer names. An on-device
         // reimport must be able to upgrade those rows with the same index.
         JSONObject prior=new JSONObject((String)preferences.get("meta:"+A));
-        preferences.put("meta:"+A,prior.put("nativeRevision",9).toString());
+        lib.savePosition(A,42.5);
+        preferences.put("meta:"+A,prior.put("nativeRevision",10).toString());
         lib=new ReplayLibrary(dir,prefs());
         publish(lib,fixture(stage,A,true,11),true,null);
-        check(score(lib,A)==11,"reimport upgrades pre-Sniper battle rows");
+        check(score(lib,A)==11,"reimport upgrades pre-Marci battle rows");
+        check(card(lib,A).getDouble("resume")==42.5,"upgrading battle rows keeps the saved position");
         publish(lib,fixture(stage,A,true,12),true,null);
         check(score(lib,A)==11,"same exporter still deduplicates");
         publish(lib,fixture(stage,A,true,10),true,A);

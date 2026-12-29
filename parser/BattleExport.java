@@ -1246,7 +1246,9 @@ public final class BattleExport {
                 return;
             }
         }
-        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0 || PRESS_MOD.equals(k) || CLOAK_MOD.equals(k)) && entry.hasCreationTime()) {
+        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0 || PRESS_MOD.equals(k) || CLOAK_MOD.equals(k) ||
+                "modifier_marci_unleash_pulse_silence".equals(k) || "modifier_enigma_malefice".equals(k) ||
+                "modifier_enchantress_enchant_slow".equals(k)) && entry.hasCreationTime()) {
             Float before=targetCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
             // creation time, not a stack packet, restarts the advertised clock.
@@ -1297,9 +1299,17 @@ public final class BattleExport {
         Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
             entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
         modifiers.put(id,mod);
+        // The first entity update has already moved the unit by the end
+        // of this packet. Retain the point before motion, including creeps.
+        if (game.active && arcStage(mod)>0) {
+            Entity unit=entity(mod.parent);
+            arcOrigins.put(mod.serial,new ArcOrigin(position(unit),mask(unit)));
+        }
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        arcOrigins.clear();arcs.clear();unleash=null;
+        lastEnchAttack=null;lastEnchSource=0;enchArrivals.clear();
         staticLinks.clear();tricksAreas.clear();
         tuskMotions.clear();snowballs.clear();
         shredTargets.clear();barrageDamage.clear();
@@ -4003,7 +4013,126 @@ public final class BattleExport {
         return true;
     }
 
+    private static final String DISPOSE="marci_grapple",REBOUND="marci_companion_run",UNLEASH="marci_unleash",
+        HOP="enchantress_bunny_hop",IMPETUS="enchantress_impetus",FRIENDS="enchantress_little_friends",
+        ENCHANT="enchantress_enchant",MALEFICE="enigma_malefice";
+    private static final String DISPOSE_FX="marci_dispose_land_aoe",REBOUND_FX="marci_rebound_bounce_impact",
+        PULSE_FX="marci_unleash_pulse";
+    private record ArcOrigin(Point point,int visibility) {}
+    private record ArcMotion(Cast cast,Modifier mod,int stage,int target,int start,ArcOrigin origin,Area track) {}
+    private final Map<Integer,ArcOrigin> arcOrigins=new HashMap<>();
+    private final Map<Integer,ArcMotion> arcs=new LinkedHashMap<>();
+    private Cast unleash;
+    private int unleashSerial;
+
+    private static int arcStage(Modifier m) {
+        return switch(m.name) {
+            case "modifier_marci_grapple_victim_motion" -> 1;
+            case "modifier_marci_lunge_tracking_motion" -> 2;
+            case "modifier_marci_lunge_arc" -> m.parent==m.caster?3:4;
+            case "modifier_enchantress_bunny_hop" -> 5;
+            default -> 0;
+        };
+    }
+    private void startArc(Modifier m,int tick) throws IOException {
+        int stage=arcStage(m);
+        ArcOrigin origin=arcOrigins.remove(m.serial);
+        Cast c=byAbility.get(m.ability);
+        if (origin==null || origin.point==null || c==null || c.source!=m.caster || c.slot<0 ||
+                (c.flags&33)!=0 || !rules.enabled(c.key) || now-c.time>2000 ||
+                !(stage==5?"enchantress":"marci").equals(game.heroNames[c.slot]) ||
+                !(stage==5?HOP:stage==1?DISPOSE:REBOUND).equals(c.key)) return;
+        if (stage==1 || stage==4) {
+            if (good(c.target) && c.target!=m.parent || m.parent==m.caster) return;
+        } else if (m.parent!=m.caster) return;
+        int target=slot(m.parent),start=tick==c.tick?c.time:Math.max(c.time,now);
+        // The tracking modifier sometimes lingers for another packet after
+        // the second leap starts. Both legs share the observed turning point.
+        if (stage==3) for (var it=arcs.values().iterator();it.hasNext();) {
+            ArcMotion leg=it.next();
+            if (leg.cast!=c || leg.stage!=2) continue;
+            Entity unit=entity(m.parent);
+            Point pivot=position(unit);
+            if (pivot==null) break;
+            it.remove();
+            origin=new ArcOrigin(pivot,mask(unit));
+            finishArc(leg,start,pivot,origin.visibility);
+            break;
+        }
+        Area track=target<0?new Area(c,m.parent,m.serial,start,0,origin.point,BattleRules.ENTITY|BattleRules.SPECIAL):null;
+        arcs.put(m.serial,new ArcMotion(c,m,stage,target,start,origin,track));
+    }
+    private void finishArc(ArcMotion a,int end,Point to,int visibility) throws IOException {
+        Point from=a.origin.point;
+        Modifier m=a.mod;
+        if (to==null || end<=a.start || from.near(to)) return;
+        if (a.track!=null)
+            add(regions,a.start,end,a.cast.id,m.parent,x(from),y(from),0,0,a.origin.visibility,
+                a.track.evidence,a.start,a.track.changes,List.of(),BattleRules.BAND,a.start,m.serial);
+        add(moves,a.start,end,a.cast.id,a.target,x(from),y(from),x(to),y(to),
+            visibility&a.origin.visibility,m.parent,a.stage,m.serial);
+    }
+    private void updateArcs() throws IOException {
+        arcOrigins.clear();
+        if (unleash!=null && endedMods.contains(unleashSerial)) unleash=null;
+        for (var it=arcs.values().iterator();it.hasNext();) {
+            ArcMotion a=it.next();
+            Modifier m=a.mod;
+            if (a.track!=null && now>=a.start) a.track.sample();
+            if (!endedMods.contains(m.serial) && !deleted.contains(m.parent) && now-a.start<3000) continue;
+            it.remove();
+            Entity unit=entity(m.parent);
+            if (endedMods.contains(m.serial)) finishArc(a,now,position(unit),mask(unit));
+        }
+    }
+    private void marciImpact(int particle,Particle p,int tick) throws IOException {
+        String skill=switch(p.name) {
+            case DISPOSE_FX -> DISPOSE;
+            case REBOUND_FX -> REBOUND;
+            case PULSE_FX -> UNLEASH;
+            default -> null;
+        };
+        if (skill==null || !rules.enabled(skill) || p.origin==null || !(p.width>0 && p.width<4000)) return;
+        // A chain can finish well after the ten-second recent cast queue.
+        // The live Unleash modifier also covers Scepter's extra pulses.
+        Cast c=UNLEASH.equals(skill)?unleash:closest(skill,p.caster,0,2000);
+        if (c==null || c.source!=p.caster || c.slot<0 || (c.flags&33)!=0 ||
+                !"marci".equals(game.heroNames[c.slot])) return;
+        int at=Math.max(now,c.time);
+        for (int i=hits.size()-1;i>=0;i--) {
+            Object[] h=hits.get(i);
+            if ((int)h[7]!=tick) break;
+            if ((int)h[2]==c.slot && h[1].equals(casts.get(c.id)[1])) {at=(int)h[0];break;}
+        }
+        add(regions,at,at,c.id,c.source,p.origin.x,p.origin.y,Math.round(p.width),0,mask(entity(c.source)),
+            BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.INSTANT,at,List.of(),List.of(),0,at,particle);
+        p.used=true;
+    }
+    private boolean arcOrTimedEffect(Modifier m,int tick) throws IOException {
+        if (arcStage(m)>0) {startArc(m,tick);return true;}
+        if (m.isAura || m.duration<=0) return false;
+        int actor=slot(m.caster),target=slot(m.parent);
+        if (actor<0 || target<0) return false;
+        String skill=switch(m.name) {
+            case "modifier_marci_unleash","modifier_marci_unleash_pulse_silence" -> UNLEASH;
+            case "modifier_enchantress_enchant_slow" -> ENCHANT;
+            case "modifier_rooted_undispellable","modifier_enchantress_little_friends_aura" -> FRIENDS;
+            case "modifier_enigma_malefice" -> MALEFICE;
+            case "modifier_stunned" -> "marci".equals(game.heroNames[actor])?REBOUND:MALEFICE;
+            default -> null;
+        };
+        if (skill==null || !skill.startsWith(game.heroNames[actor]+"_") || !rules.enabled(skill) ||
+                !skill.equals(spell(entity(m.ability)))) return false;
+        if (UNLEASH.equals(skill) && actor==target && ("modifier_"+UNLEASH).equals(m.name)) {
+            Cast c=byAbility.get(m.ability);
+            if (c!=null && c.source==m.caster && c.key.equals(skill)) {unleash=c;unleashSerial=m.serial;}
+        }
+        timedLink(m,target,actor,skill,tick);
+        return true;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (arcOrTimedEffect(m,tick)) return;
         if (alchemistModifier(m,tick) || breakerModifier(m,tick) || dragonModifier(m,tick)) return;
         if (WOLF_PREP.equals(m.name) || WOLF_FORM.equals(m.name)) {
             wolfShift(m,tick);
@@ -4888,6 +5017,12 @@ public final class BattleExport {
             }
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
+            if (DISPOSE_FX.equals(p.name) || PULSE_FX.equals(p.name) || REBOUND_FX.equals(p.name)) {
+                boolean rebound=REBOUND_FX.equals(p.name);
+                if (i==(rebound?10:0)) p.origin=world(v.getX(),v.getY());
+                if (i==(rebound?9:1) && v.getX()==v.getY() && v.getY()==v.getZ()) p.width=v.getX();
+                return;
+            }
             if (SHARDS.equals(p.name)) {
                 if (p.shards==null) p.shards=new Point[8];
                 if (i>=1 && i<=7) p.shards[i]=world(v.getX(),v.getY());
@@ -6571,6 +6706,8 @@ public final class BattleExport {
             else emitted=a(from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability);
             add(flights,emitted);
+            if (reason==1 && target>=0 && actor>=0 && impetusShot(launch) &&
+                    "enchantress".equals(game.heroNames[actor]) && rules.enabled(HOP)) enchArrivals.addLast(this);
         }
         void nativeArrival(Point destination,int destinationMask) throws IOException {
             if (now<from) return;
@@ -7655,6 +7792,55 @@ public final class BattleExport {
         return found;
     }
 
+    private Number lastEnchAttack;
+    private int lastEnchSource;
+    private final Deque<Tracking> enchArrivals=new ArrayDeque<>();
+    private static boolean impetusShot(Launch l) {
+        return l.attack && (IMPETUS.equals(l.resource) || l.resource.startsWith("ench_impetus"));
+    }
+    // Sproink fires Impetus halfway through its native hop. An extra
+    // packet of delay is possible. Accept it only if the ordinary attack
+    // clock still belongs to the preceding shot from the same full handle.
+    private Cast hopShot(Launch shot) {
+        Number attack=n(entity(shot.source),"m_flLastAttackTime");
+        boolean extra=lastEnchSource==shot.source && attack!=null && attack.equals(lastEnchAttack);
+        lastEnchAttack=attack;lastEnchSource=shot.source;
+        if (!impetusShot(shot) || !rules.enabled(HOP)) return null;
+        for (ArcMotion a:arcs.values()) if (a.stage==5 && a.cast.source==shot.source &&
+                a.mod.duration>0) {
+            int delay=now-a.start-a.mod.duration/2;
+            if (delay< -35 || delay>(extra?68:35)) return null;
+            // An ordinary projectile can leave with the two bonus ones.
+            // Do not guess which two are the extra attacks in that case.
+            int count=0;
+            for (Launch l:launches) if (l.attack && l.source==shot.source &&
+                    impetusShot(l) && ++count>2) return null;
+            return a.cast;
+        }
+        return null;
+    }
+    private void hopHit(Log l,int actor,int victim,Point point,Object[] hit) throws IOException {
+        Tracking only=null;
+        for (Tracking tr:tracking.values()) if (impetusShot(tr.launch) && tr.actor==actor &&
+                tr.launch.target==victim && tr.launch.source==handle(game.heroes[actor]) &&
+                tr.impact<0 && tr.from<l.time && tr.pos.distance(point)<=tr.launch.speed*.2) {
+            if (only!=null) return;
+            only=tr;
+        }
+        // A combat event can arrive in the next packet with the exact
+        // timestamp of an already closed flight. Never revive a dodge.
+        for (Tracking tr:enchArrivals) if (tr.actor==actor && tr.launch.target==victim &&
+                tr.launch.source==handle(game.heroes[actor]) && (int)tr.emitted[1]==l.time &&
+                tr.impact<0 && tr.pos.distance(point)<=tr.launch.speed*.2) {
+            if (only!=null) return;
+            only=tr;
+        }
+        if (only==null || only.castId<0 || !casts.get(only.castId)[1].equals(key(HOP))) return;
+        only.impact=l.time;
+        if (only.emitted!=null) only.emitted[15]=4;
+        else only.path.at(l.time,point,mask(entity(victim)),false);
+        hit[13]=only.castId;
+    }
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
@@ -7733,6 +7919,10 @@ public final class BattleExport {
             if (k==null) {unknown("trackingNoSpell",l.resource,game.unitName(source));return;}
         } else if (actor<0) return;
         else if ("hero_snapfire_shells_projectile".equals(l.resource)) k="snapfire_lil_shredder";
+        else if ("enchantress".equals(game.heroNames[actor])) {
+            Cast hop=hopShot(l);
+            if (hop!=null && target>=0) {c=hop;k=IMPETUS;}
+        }
         int vis=mask(source)&mask(dest);
         if (tracking.size()>4096 || tracking.containsKey(l.id)) {note("trackingReuse");return;}
         // A targeted projectile with the very same ability and actor is
@@ -7923,6 +8113,7 @@ public final class BattleExport {
             note("linearReuse");
     }
     private void updateFlights() throws IOException {
+        while (!enchArrivals.isEmpty() && now-(int)enchArrivals.peekFirst().emitted[1]>80) enchArrivals.removeFirst();
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
         wardTrail.removeIf(f->now-f.from>3000 || f.emitted!=null&&now-(int)f.emitted[1]>170);
         snakeHops.removeIf(h->now-h.track.from>3500);
@@ -8668,6 +8859,9 @@ public final class BattleExport {
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
                             l.amount,l.category,slot(l.owner),l.flags|hookContact(l,actor)|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name)||BattleRules.COOKIE.equals(l.name))?DZ_HEAL:0)
                             |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),linaCast);
+                        if (IMPETUS.equals(l.name) && l.amount>0 && target>=0 && actor>=0 &&
+                                "enchantress".equals(game.heroNames[actor]) && rules.enabled(HOP))
+                            hopHit(l,actor,victim,p,hits.get(hits.size()-1));
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -9323,6 +9517,7 @@ public final class BattleExport {
         }
         if (dkSlot>=0) dragonFireballs(tick);
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        if (!arcs.isEmpty() || !arcOrigins.isEmpty() || unleash!=null) updateArcs();
         for (Linear l:starts) {
             ships.remove(l.id);
             if (rules.enabled(BattleRules.SHIP)) shipLaunch(l,tick);
@@ -9399,6 +9594,7 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (p.age==0 && p.name.startsWith("marci_")) marciImpact(pair.getKey(),p,tick);
             if (PLASMA_FX.equals(p.name) && rules.enabled(PLASMA)) {
                 boolean ended=endedParticles.contains(pair.getKey());
                 plasmaField(p,ended);

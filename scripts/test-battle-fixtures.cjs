@@ -231,6 +231,7 @@ function test(){
    assert.ok(target>=0);
    for(const t of [1969.433,1969.6,1969.932]){
     const scene=at(t);
+    assert.equal(scene.casts.find(c=>c.key===hole)?.interrupted,true);
     assert.ok(!scene.badges.get(target)?.some(s=>s.skill===hole));
     assert.equal(scene.areas.length+scene.cards.length+scene.channels.length,0);
    }
@@ -758,3 +759,4 @@ require("./test-battle-tidehunter.cjs").synthetic();
 require("./test-battle-razor.cjs").synthetic();
 require("./test-battle-riki.cjs").synthetic();
 require("./test-battle-lina.cjs").synthetic();
+require("./test-battle-marci-enchantress-enigma.cjs").synthetic();

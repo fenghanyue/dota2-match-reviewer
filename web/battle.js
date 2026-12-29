@@ -239,6 +239,7 @@ const BattleIndex=(()=>{
  const heroRules=[
   // Reserve archer positions before placing hero countdowns.
   typeof BattleClinkz!=='undefined'&&BattleClinkz,
+  typeof BattleMarciEnchantressEnigma!=='undefined'&&BattleMarciEnchantressEnigma,
   typeof BattleLegion!=='undefined'&&BattleLegion,
   typeof BattleKez!=='undefined'&&BattleKez
  ].filter(Boolean);
@@ -295,6 +296,7 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k==='modifier_marci_unleash')return 'buff';
   if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||
      k==='modifier_kez_falcon_rush'||k==='modifier_kez_ravens_veil_buff')return 'buff';
   if(k==='modifier_kez_katana_shard_debuff')return 'stun';
@@ -383,6 +385,7 @@ const BattleIndex=(()=>{
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
   if(g==='state'&&plagueMods.includes(k))return true;
+  if(g==='state'&&heroRules.some(rule=>rule.recommendedStates?.has(k)))return true;
   if(g==='state'&&(k===pyreBurn||k===iceSlow))return true;
   if(g==='state')return k===wet||k===grenadeSlow||k===tbSlow||k==='modifier_kez_ravens_veil_blind'||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
@@ -2523,6 +2526,13 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    if(kind==='regions'){
     const c=b.casts[r[2]],key=castKey(c);
+    if(key?.startsWith('marci_')&&(r[9]&2048)){
+     // Native Dispose, Rebound and Unleash particles are instantaneous.
+     if((r[9]&2062)===2062&&r[3]===c[5]&&r[15]>0&&r[6]>0&&r[6]<4000&&
+        r[0]>=c[0]&&r[0]===r[1]&&worldPoint(r.slice(4,6)))
+      index.add('impact',r,r[0],r[0]+450);
+     continue;
+    }
     if(key===strikeArray){
      // The entity identifies the landing site. Only its release particle
      // authorizes a flash. Never use a later particle to size the warning.
@@ -2624,6 +2634,9 @@ const BattleIndex=(()=>{
    let hold=1450;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
+    // These rows carry a motion serial. Resolve the leg and its actor
+    // together in the hero rule, never through the generic endpoint.
+    if(r.length===12&&['marci_grapple','marci_companion_run','enchantress_bunny_hop'].includes(key))continue;
     if(key===kick||key===buddies)continue;
     if(key===timber){
      if(r.length!==12||r[0]<c[0]||r[1]<r[0]||r[3]!==c[2]||!worldPoint(r.slice(9,11)))continue;
@@ -2791,7 +2804,7 @@ const BattleIndex=(()=>{
   }
   const scenes=b?heroRules.map(rule=>rule.create({
    data,b,statuses,cfg,castKey,Intervals,hero,known,own,visible,showCast,allowedKey,allowed,p,
-   millis,alive,effects,last,worldPoint
+   millis,alive,effects,last,worldPoint,stateAllowed,sourceKnown
   })).filter(Boolean):[];
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
@@ -3857,7 +3870,7 @@ const BattleIndex=(()=>{
         spec&&r.skill===spec[0]&&(clockLinks.has(r.target+':'+r.kind+':'+r.skill)||!allowedKey(r.skill)))continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(typeof BattleLegion!=='undefined'&&BattleLegion.specialState(r))continue;
+     if(heroRules.some(rule=>rule.specialState?.(r)))continue;
      if(r.kind.startsWith('modifier_clinkz_')&&typeof BattleClinkz!=='undefined'&&
         !r.stolen&&Replay.key(r.actor)==='clinkz')continue;
      const pulling=r.kind===pull&&r.skill===vortex&&!r.stolen&&Replay.key(r.actor)==='storm_spirit';

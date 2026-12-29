@@ -1257,6 +1257,7 @@ const BattleView=(()=>{
     arrow,band,place,reserve,zoom,time,free,w,h,drawHookHead,drawChain
    });
    for(const z of scene.areas){
+    if(z.marciImpact||z.key==='enigma_midnight_pulse'&&z.remaining!=null)continue;
     if(z.key===breath||z.key===icePath||z.key===pyre){
      if(z.front)drawJakiro(z);
      continue;
@@ -2057,6 +2058,7 @@ const BattleView=(()=>{
     }
    }
    for(const m of scene.moves){
+    if(m.arc)continue;
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
     if(m.key===xMark||m.key===tidal){
      if(dist<1)continue;
@@ -2424,9 +2426,9 @@ const BattleView=(()=>{
      circle(...a,size/2+3,'#e7be5720','#ffdb79aa',1.1);
     }
     const stat=k==='item_power_treads'&&['力量','智力','敏捷'][c.stat];
-    const suffix=stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
+    const suffix=c.interrupted?' · 中断':stat?' · '+stat:c.switchWard?' · 切换':c.toggle===8||c.toggle===16?' · '+switchText(k,c.toggle===8):c.trigger?' · 触发':'';
     const caption=c.fed!=null?(c.fed===c.actor?'自己吃饼干':'饼干 · '+name(data.heroNames[c.fed])):c.invoked?'祈唤 · '+title(c.invoked):(c.bearer?c.bearer+' · ':'')+(c.toggle?switchName(k):title(k))+suffix;
-    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||k===callDown||k===flak||k===gyroHoming||k===nightFeast||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
+    label(k,a,c.item?2:6,c.item?1.95:-1.1,art(k),zoom>=2||c.interrupted||k===callDown||k===flak||k===gyroHoming||k===nightFeast||(k==='medusa_split_shot'||k==='witch_doctor_voodoo_restoration')&&!!c.toggle?caption:'',
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const c of scene.toggles){
@@ -2788,7 +2790,10 @@ const BattleView=(()=>{
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.key===dragon||hit.key===laguna){
+    if(hit.key==='enchantress_bunny_hop'){
+     circle(x,y,size/2+4+hit.phase*8,'#65ffb42c','#97ffca',2.4);
+     if(zoom>=2)label(hit.key,[x,y],3,1.3,art('enchantress_impetus'),'推进命中','#97ffca');
+    }else if(hit.key===dragon||hit.key===laguna){
      const radius=(pin?size/2+3:7)+hit.phase*11;
      circle(x,y,radius,tint+'55',tint,3.6);
      circle(x,y,radius,null,'#fff7ba',1.75);
