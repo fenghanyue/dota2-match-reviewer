@@ -870,6 +870,19 @@ public final class BattleExport {
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
         Modifier old=modifiers.get(id);
+        if (entry!=null && WR_CONTROL.equals(k) && entry.hasCreationTime())
+            windTimes.put(entry.getSerialNum(),entry.getCreationTime());
+        if (entry!=null && (("modifier_"+WR_RUN).equals(k)||("modifier_"+WR_FOCUS).equals(k)) &&
+                entry.hasCreationTime() && entry.hasDuration()) {
+            Float before=windTimes.put(entry.getSerialNum(),entry.getCreationTime());
+            if (old!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent() &&
+                    before!=null && (entry.getCreationTime()>before+.01f || old.duration!=millis(entry.getDuration()))) {
+                Modifier next=new Modifier(old.serial,old.parent,old.caster,old.ability,old.aura,
+                    old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
+                modifiers.put(id,next);pendingMods.add(next);
+                return;
+            }
+        }
         if (entry!=null && silencerKind(k)>=0 && entry.hasCreationTime()) {
             Float before=silencerCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
@@ -898,7 +911,10 @@ public final class BattleExport {
         if (old!=null) {
             if (CALL_DOWN_THINKER.equals(old.name) && rules.enabled(CALL_DOWN)) callDownEnds.add(old);
             endedMods.add(old.serial);
-            if (entry==null || old.serial!=entry.getSerialNum()) silencerCreation.remove(old.serial);
+            if (entry==null || old.serial!=entry.getSerialNum()) {
+                silencerCreation.remove(old.serial);
+                windTimes.remove(old.serial);
+            }
             Motion motion=forced.get(old.serial);
             if (motion!=null && BattleRules.WALK_REVERSE.equals(motion.cast.key)) {
                 Point point=position(entity(old.parent));
@@ -921,6 +937,7 @@ public final class BattleExport {
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
+        windLive.clear();windTimes.clear();
         weaverCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         chakramTurns.clear();
         for (Path p:paths) p.timberSpeed=0;
@@ -1853,6 +1870,138 @@ public final class BattleExport {
         }
         return false;
     }
+    private static final String WR_SHACKLE="windrunner_shackleshot", WR_PAIR=WR_SHACKLE+"_pair",
+        WR_CONTROL="modifier_windrunner_shackle_shot", WR_RUN="windrunner_windrun",
+        WR_FOCUS="windrunner_focusfire", WR_GALE="windrunner_gale_force";
+    private final Map<Integer,Float> windTimes=new HashMap<>();
+    private final List<WindTarget> windLive=new ArrayList<>();
+    private final List<Object[]> windTargets=new ArrayList<>();
+
+    // A pair has two independent controls. The tree variant supplies a
+    // world-space CP1 instead of a second handle. Focus Fire uses the same
+    // two-endpoint visibility samples but only one self-buff lifetime.
+    private final class WindTarget {
+        final Cast cast;
+        final int kind,from,first,second,one,two,serial,peer;
+        final Point tree;
+        final List<Integer> track=new ArrayList<>();
+        WindTarget(Cast c,int type,int at,Modifier m,int target,int other,Point point) {
+            cast=c;kind=type;from=at;first=m.parent;second=target;
+            one=slot(first);two=slot(target);serial=m.serial;peer=other;tree=point;
+        }
+        boolean sample() throws IOException {
+            Entity a=entity(first),b=entity(second);
+            if (endedMods.contains(serial) || peer!=0 && endedMods.contains(peer) ||
+                    integer(n(a,"m_iHealth"),0)<=0 || tree==null && integer(n(b,"m_iHealth"),0)<=0)
+                return false;
+            Point p=position(a),q=tree!=null?tree:position(b);
+            if (p==null || q==null) return false;
+            int m=mask(a),v=mask(b),i=track.size()-7;
+            // Hero motion already has its own indexed path. Save changes
+            // of visibility for both ends, and actual nonhero movement.
+            if (i>=0 && (now<=track.get(i) || track.get(i+3)==m && track.get(i+6)==v &&
+                    (one>=0 || track.get(i+1)==x(p) && track.get(i+2)==y(p)) &&
+                    (two>=0 || track.get(i+4)==x(q) && track.get(i+5)==y(q)))) return true;
+            if (++points>1900000) throw new SizeLimit();
+            Collections.addAll(track,i<0?from:now,x(p),y(p),m,x(q),y(q),v);
+            return true;
+        }
+        void close(int end) throws IOException {
+            trimAfter(track,7,end-1);
+            if (end>from&&!track.isEmpty()) add(windTargets,from,end,cast.id,kind,first,one,serial,second,two,peer,track);
+        }
+    }
+    private boolean windState(Modifier m,int j) throws IOException {
+        if (j<0 || m.isAura || m.duration<=0) return false;
+        String k=switch(m.name) {
+            case WR_CONTROL,"modifier_stunned" -> WR_SHACKLE;
+            case "modifier_"+WR_RUN -> WR_RUN;
+            case "modifier_"+WR_FOCUS -> WR_FOCUS;
+            default -> null;
+        };
+        int owner=slot(m.caster);
+        if (k==null || owner<0 || !"windrunner".equals(game.heroNames[owner]) ||
+                !rules.enabled(k) || !k.equals(spell(entity(m.ability))) ||
+                (k.equals(WR_SHACKLE)?m.parent==m.caster:m.parent!=m.caster)) return false;
+        Cast c=byAbility.get(m.ability);
+        boolean self=owner==j && c!=null && c.source==m.caster && k.equals(c.key) && Math.abs(now-c.time)<=70;
+        Object[] previous=heroEffects.get(m.serial);
+        int at=self?c.time:now,duration=m.duration;
+        if (previous!=null) {
+            previous[9]=at;
+            Float creation=windTimes.get(m.serial);
+            if (creation!=null) duration=Math.max(0,m.duration+millis(creation-game.startTime)-at);
+        }
+        Object[] row=a(at,j,key(m.name),owner,m.aura,m.serial,m.parent,m.caster,key(k),-1,duration,m.ability,
+            mask(entity(m.parent))&mask(entity(m.caster)));
+        add(links,row);heroEffects.put(m.serial,row);
+        if (self && WR_FOCUS.equals(k)) {
+            for (var it=windLive.iterator();it.hasNext();) {
+                WindTarget old=it.next();
+                if (old.kind==2 && old.first==m.parent) {old.close(at);it.remove();}
+            }
+            if (good(c.target) && c.target!=m.parent && (c.flags&(32|128))==0)
+                windLive.add(new WindTarget(c,2,at,m,c.target,0,null));
+        }
+        return true;
+    }
+    private void windPair(Modifier m) {
+        Cast c=byAbility.get(m.ability);
+        if (c==null || c.source!=m.caster || !WR_SHACKLE.equals(c.key) || c.slot<0 ||
+                !"windrunner".equals(game.heroNames[c.slot]) || (int)casts.get(c.id)[7]!=m.parent ||
+                now-c.time>3500 || now<c.time || !rules.enabled(c.key)) return;
+        Particle pair=null;
+        for (Particle p:particles.values()) if (p.age==0 && p.caster==m.caster && p.owner==m.parent &&
+                (WR_PAIR.equals(p.name)|| (WR_PAIR+"_tree").equals(p.name))) {
+            if (pair!=null) return;
+            pair=p;
+        }
+        if (pair==null) return;
+        Float creation=windTimes.get(m.serial);
+        int at=creation==null?now:millis(creation-game.startTime);
+        if (at<c.time || Math.abs(now-at)>70) at=now;
+        if (pair.name.equals(WR_PAIR+"_tree")) {
+            if (pair.end!=null) windLive.add(new WindTarget(c,0,at,m,0,0,pair.end));
+            return;
+        }
+        if (!good(pair.victim)||pair.victim==m.parent) return;
+        for (Modifier target:pendingMods) if (target.parent==pair.victim && target.caster==m.caster &&
+                target.ability==m.ability && WR_CONTROL.equals(target.name) && !target.isAura &&
+                !endedMods.contains(target.serial)) {
+            windLive.add(new WindTarget(c,1,at,m,target.parent,target.serial,null));
+            return;
+        }
+    }
+    private void updateWindTargets() throws IOException {
+        for (var it=windLive.iterator();it.hasNext();) {
+            WindTarget w=it.next();
+            if (!w.sample()) {w.close(now);it.remove();}
+        }
+    }
+
+    // The owner's CP3 rotates the particle's local Y axis. Check against
+    // the same unit's paired vector and point orders, including very short
+    // drags. The caster-to-center vector is unrelated to this direction.
+    private void galeAxis(Area z,Particle p) {
+        Cast c=z.cast;
+        if (!WR_GALE.equals(c.key)||!rules.enabled(c.key)||!(WR_GALE+"_owner").equals(p.name)||
+                p.caster!=c.source || p.origin==null || !p.origin.near(z.center) ||
+                p.age!=0 || z.packetStart!=now || Math.abs(Math.hypot(p.ux,p.uy)-1)>.001) return;
+        Order vector=null;
+        for (Order o:orders) {
+            if (o.source!=c.source||o.ability!=c.ability||o.point==null||o.tick>c.tick||c.tick-o.tick>ORDER_TICKS) continue;
+            if (o.type==30) vector=o;
+            if (o.type!=5||vector==null||vector.tick!=o.tick||vector.sequence+1!=o.sequence||!p.origin.near(o.point)) continue;
+            double dx=vector.point.x-o.point.x,dy=vector.point.y-o.point.y,len=Math.hypot(dx,dy);
+            if (len<.1 || dx*p.ux+dy*p.uy<.999*len) continue;
+            z.axisEnd=position(z.center.x+z.radius*p.ux,z.center.y+z.radius*p.uy);
+            if (z.axisEnd!=null) {
+                z.evidence|=BattleRules.VECTOR;
+                z.radiusAt=z.from;
+            }
+            return;
+        }
+    }
     private void modifierStart(Modifier m,int tick) throws IOException {
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
@@ -1866,6 +2015,8 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
+        if (WR_CONTROL.equals(m.name) && !m.isAura) windPair(m);
+        if (windState(m,j)) return;
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
         if (j>=0&&!m.isAura&&(m.name.equals("modifier_"+DZ_GRAVE)||m.name.equals("modifier_hexxed"))) {
             String k=m.name.equals("modifier_hexxed")?DZ_POISON:DZ_GRAVE;
@@ -2248,6 +2399,11 @@ public final class BattleExport {
                 p.fowRadius=f.getFowRadius();
         } else if (m.hasUpdateParticleTransform()) {
             var cp=m.getUpdateParticleTransform();
+            if (cp.getControlPoint()==3 && (WR_GALE+"_owner").equals(p.name) && cp.hasOrientation()) {
+                var q=cp.getOrientation();
+                p.ux=-2*q.getZ()*q.getW();
+                p.uy=1-2*q.getZ()*q.getZ();
+            }
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
             int i=cp.getControlPoint();
@@ -3139,6 +3295,7 @@ public final class BattleExport {
             p.used=true;
             if (z.radius==0) z.radiusAt=Math.max(z.from,now);
             z.radius=r;
+            if (WR_GALE.equals(z.cast.key)) galeAxis(z,p);
             z.evidence|=BattleRules.SIZE;
             if (rules.enabled(z.cast.key) && BattleRules.impact(z.cast.key)
                     && now-z.from>100 && !p.name.endsWith("_pre")) z.evidence|=BattleRules.TERMINAL;
@@ -5199,6 +5356,7 @@ public final class BattleExport {
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         clearStormPacket();
+        updateWindTargets();
         updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
@@ -5539,6 +5697,9 @@ public final class BattleExport {
         for (Connection s:connecting.values()) s.close(now+1,true);
         for (DrainLeg leg:draining.values()) closeDrain(leg,now+1,true);
         if (!connections.isEmpty()) out.put("connections",connections);
+        for (WindTarget w:windLive) w.close(now+1);
+        if (Arrays.asList(game.heroNames).contains("windrunner") && rules.enabled(WR_SHACKLE) && rules.enabled(WR_FOCUS))
+            out.put("windTargets",windTargets);
         if (!ioTethers.isEmpty()) out.put("ioTethers",ioTethers);
         out.put("casts",casts);out.put("regions",regions);out.put("flights",flights);
         if (!actions.isEmpty()) out.put("actions",actions);
