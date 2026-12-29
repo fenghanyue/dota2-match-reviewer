@@ -77,25 +77,25 @@ extra() {
     echo "::notice::Optional archived replay $file unavailable"
   fi
 }
-# Current-format WebView scenarios. Only run the legacy comparison for
-# fixtures that also have an export from the old parser.
-declare -A scene_start=()
+extra 447 9168079939_1594545068.dem.bz2
+extra 405 9169499873_389066106.dem.bz2
+# Exercise the new hero cues in the offline Android 14 player. These
+# additional replays need only the current desktop export.
 if [[ $mode == webview ]]; then
-  scene_start[9169526277]=2461
-  scene_start[9167647966]=2155
-  scene_start[9169723650]=1843
   extra 184 9169526277_471779447.dem.bz2
   extra 154 9167647966_1811481450.dem.bz2
   extra 190 9169723650_1525087203.dem.bz2
+  extra 189 9166249957_1698505117.dem.bz2
+  extra 154 9170099995_1908616169.dem.bz2
+  extra 271 9169039960_1851286398.dem.bz2
 fi
-extra 447 9168079939_1594545068.dem.bz2
-extra 405 9169499873_389066106.dem.bz2
 for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
-  if [[ ! -v scene_start[$id] ]]; then
-    CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json"
-  fi
+  case "$id" in
+    9169526277|9167647966|9169723650|9166249957|9170099995|9169039960) ;;
+    *) CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json" ;;
+  esac
   # Compare the APK's native output to the desktop export before indexing.
   # A valid replay can still be missing effects if callbacks run out of order.
   REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/$id.new.json"
@@ -119,14 +119,19 @@ exercise() {
   adb install --no-incremental --no-streaming -r "$work/$variant.apk"
   for demo in "$work/dem/"*.dem.bz2; do
     id=$(basename "$demo"); id=${id%%_*}
-    if [[ -v scene_start[$id] ]]; then
-      if [[ $variant == old ]]; then continue; fi
-      export BATTLE_START_SECONDS="${scene_start[$id]}"
-    fi
     case "$id" in
+      9169526277) export BATTLE_START_SECONDS=2461 ;;
+      9167647966) export BATTLE_START_SECONDS=2155 ;;
+      9169723650) export BATTLE_START_SECONDS=1843 ;;
+      9166249957) export BATTLE_START_SECONDS=3610 ;;
+      9170099995) export BATTLE_START_SECONDS=1327.8 ;;
+      9169039960) export BATTLE_START_SECONDS=695.7 ;;
       9165034472) export BATTLE_START_SECONDS=2476 ;;
       9168079939) export BATTLE_START_SECONDS=1972.1 ;;
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
+    esac
+    case "$variant:$id" in
+      old:9169526277|old:9167647966|old:9169723650|old:9166249957|old:9170099995|old:9169039960) continue ;;
     esac
     echo "Testing $mode $variant $id"
     if [[ $mode == import && $variant == old ]]; then
