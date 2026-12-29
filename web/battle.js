@@ -6,6 +6,11 @@ const BattleIndex=(()=>{
  const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
  const perch='monkey_king_tree_dance',spring='monkey_king_primal_spring',army='monkey_king_wukongs_command',swap='monkey_king_transfiguration';
  const springEnds=['','complete','early','interrupted'];
+ const wrShackle='windrunner_shackleshot',powershot='windrunner_powershot',windrun='windrunner_windrun',
+  gale='windrunner_gale_force',focus='windrunner_focusfire',wrShackleMod='modifier_windrunner_shackle_shot',
+  windrunMod='modifier_'+windrun,focusMod='modifier_'+focus;
+ const wrHidden=s=>s.skill==='windrunner_tailwind'||s.skill===powershot||s.skill===gale||
+  s.kind==='modifier_windrunner_tailwind_counter'||s.kind==='modifier_windrunner_powershot_slow';
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
  const ioTether='wisp_tether',ioOvercharge='wisp_overcharge';
@@ -110,6 +115,7 @@ const BattleIndex=(()=>{
  for(const k of [silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
+ for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
  const targetedChannels={
@@ -122,6 +128,7 @@ const BattleIndex=(()=>{
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
   if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
+  if(k===windrunMod||k===focusMod)return 'buff';
   if(k===lassoState)return 'stun';
   if(k===golemState||k===dirgeState||k===bunkerState)return 'buff';
   if(k===biteState)return 'silence';
@@ -380,6 +387,24 @@ const BattleIndex=(()=>{
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
         (r[6]!==-1&&!ref(r[6],raw.casts))||(r[5]===2?r.length<18:!track(r[13],3)))fail(field,i);
     }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
+   }
+  }
+  if(raw.windTargets!==undefined){
+   const rows=raw.windTargets,field='windTargets',handle=h=>h>0&&h<16777215;
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,type,a,j,first,b,k,second,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       !ref(c[2],raw.life)||type<0||type>2||raw.names[c[1]]!==(type===2?focus:wrShackle)||
+       !handle(a)||first<=0||j!==-1&&!ref(j,raw.life)||k!==-1&&!ref(k,raw.life)||
+       (type===0?b!==0||k!==-1:!handle(b)||a===b)||(type===1?second<=0:second!==0)||
+       (type===2?c[2]!==j||c[5]!==a||c[7]!==b||c[3]!==k:c[7]!==a||c[3]!==j)||
+       !track(path,7)||path[0]!==from)fail(field,i);
+    for(let n=0;n<path.length;n+=7)
+     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
+       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
+       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
    }
   }
   if(raw.deathTombs!==undefined){
@@ -641,7 +666,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||sawState(s)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||sawState(s)||wrHidden(s)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -729,6 +754,23 @@ const BattleIndex=(()=>{
    index.add('connections',r,r[0],r[1]);
    if(!firstConnection.has(r[2]))firstConnection.set(r[2],r[0]);
   }
+  // Never keep the rope after either hero was freed. A player slot
+  // needs its own native serial; nonheroes use the sampled full handle.
+  if(b?.windTargets?.length){
+   const observed=new Map();
+   for(const list of statuses)for(const s of list)if(s.windSerial)
+    observed.set(s.handle+':'+s.windSerial,s);
+   for(const r of b.windTargets){
+    const [from,end,id,type,a,j,first,h,k,second]=r,c=b.casts[id];
+    if(Replay.key(data.heroNames[c[2]])!=='windrunner')continue;
+    const states=[];
+    if(slot(j))states.push(observed.get(a+':'+first));
+    if(type===1&&slot(k))states.push(observed.get(h+':'+second));
+    if(states.some(s=>!s||s.kind!==(type===2?focusMod:wrShackleMod)))continue;
+    index.add('windTarget',r,Math.max(from,...states.map(s=>millis(s.from))),
+     Math.min(end,...states.map(s=>millis(s.end))),states);
+   }
+  }
   const exactTroll=new Set();
   for(const r of b?.links||[]){
    const mod=cfg(r[2]),k=cfg(r[8]),target=r[1],actor=r[3],from=r[0],end=r[9];
@@ -786,7 +828,7 @@ const BattleIndex=(()=>{
   for(const r of b?.heroMarks||[])index.add('heroMark',r,r[0],r[1]);
   for(const r of b?.swaps||[])index.add('swaps',r,r[0],r[1]);
   function endedEarly([from,end,id,normal,handle,,,source,tick,serial]){
-   const c=b.casts[id],k=castKey(c),tolerance=k==='windrunner_powershot'?30:80;
+   const c=b.casts[id],k=castKey(c),tolerance=k===powershot?30:80;
    if(source===-3||end-from>=normal-tolerance)return false;
    if(k!=='item_tpscroll')return true;
    // TP's cast log can trail the actual channel. Never reveal its
@@ -893,6 +935,21 @@ const BattleIndex=(()=>{
    const z=tombs.get(c[7])?.find(o=>o.from<=c[0]&&c[0]<o.end);
    return tombPoint(z,c[0],side)&&tombPoint(z,t,side);
   }
+  // A released Powershot is a real linear launch even if the player
+  // channelled only a few packets. Never classify that release as a cancel.
+  const arrows=new Map(),shackleImpact=new Map();
+  for(const r of b?.flights||[]){
+   const c=b.casts[r[6]];
+   if(r[5]===1&&cfg(r[2])===wrShackle&&castKey(c)===wrShackle&&c[5]===r[7]&&c[7]===r[8]){
+    // The pursuit estimate can trail the actual control by a packet.
+    // Ending a projectile early is safe only for the same primary handle.
+    const hit=statuses[r[4]]?.find(s=>s.skill===wrShackle&&s.handle===r[8]&&
+     millis(s.from)>=r[0]&&millis(s.from)<=r[1]+70);
+    shackleImpact.set(r[6],hit?Math.min(millis(hit.from),r[1]):r[1]);
+   }
+   if(r[5]===2&&cfg(r[2])===powershot&&castKey(c)===powershot&&c[5]===r[7]&&r[3]===c[2])
+    arrows.set(r[6],r[0]);
+  }
   const whipStrikes=new Map((b?.regions||[]).filter(z=>castKey(b.casts[z[2]])===rmWhip&&(z[9]&2048))
    .map(z=>[z[2],z[0]]));
   const sawPasses=new Intervals(),sawCasts=new Set();
@@ -997,6 +1054,8 @@ const BattleIndex=(()=>{
       const proof=Math.max(end,r[10]??end);
       index.add('springEnd',r,proof,proof+700);
      }
+    }else if(castKey(b.casts[r[2]])===powershot){
+     if(endedEarly(r)&&!arrows.has(r[2]))index.add('interrupted',r,end,end+550);
     }else if(castKey(b.casts[r[2]])===rmWhip&&endedEarly(r)){
      // Crack can fire a few packets after a manually stopped channel.
      // Only show the interrupt cue once the native strike window closed.
@@ -1020,6 +1079,7 @@ const BattleIndex=(()=>{
   }
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
+   out.focusTargets=[];
    out.dazzleSpirits=[];out.dazzleStates=new Map();
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
    const items=new Set(),controls=new Map();
@@ -1223,6 +1283,27 @@ const BattleIndex=(()=>{
       remaining:form&&folded?Math.max(0,normal-(t-from)):0});
      continue;
     }
+    if(kind==='windTarget'){
+     const [,,cast,type,,source,,handle,target,,path]=r,c=b.casts[cast],key=castKey(c),actor=c[2];
+     if(!p.layers.states||!allowedKey(key)||!allowed(p,'state',type===2?focusMod:wrShackleMod)||
+        !showCast(c,side,t)||extra.some(s=>!stateAllowed(s,side,t)))continue;
+     const i=last(path,t,7);
+     if(i<0)continue;
+     const endpoint=(j,offset)=>{
+      if(!own(j,side)&&(!visible(path[i+offset+2],side)||!visible(path[offset+2],side)||
+         slot(j)&&!known(j,from,side)))return null;
+      return slot(j)?hero(j,t,side):path.slice(i+offset,i+offset+2);
+     };
+     if(!own(actor,side)&&(type===0||!known(actor,from,side)))continue;
+     const origin=endpoint(source,1);
+     // The tree has no point-vision mask. Only draw it on the
+     // caster's team or in observer view, with the actual victim.
+     const dest=type===0?path.slice(4,6):endpoint(target,4);
+     if(!origin||!dest)continue;
+     if(type===2)out.focusTargets.push({key,actor,cast,target,handle,point:dest});
+     else out.connections.push({key,actor,cast,source,target,handle,origin,dest,from,tree:type===0});
+     continue;
+    }
     if(kind==='heroMark'){
      const actor=r[2],key=r[3]===0?perch:swap;
      // The observer's true position and disguise must stay private.
@@ -1283,7 +1364,7 @@ const BattleIndex=(()=>{
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
      if(sawState(r))continue;
-     if(morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(wrHidden(r)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -1322,7 +1403,18 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(shiftSkill(r.skill)&&r.kind==='modifier_'+r.skill&&water(r.target)){
+     if((r.kind===wrShackleMod||r.kind==='modifier_stunned')&&r.skill===wrShackle||
+         r.kind===windrunMod&&r.skill===windrun||r.kind===focusMod&&r.skill===focus){
+      if(!allowedKey(r.skill))continue;
+      const stun=r.skill===wrShackle&&(r.kind==='modifier_stunned'||!reveal);
+      if(!reveal&&!stun)continue;
+      mark.detail=stun?'wr-stun':r.skill===wrShackle?'wr-shackle':r.skill===windrun?'wr-run':'wr-focus';
+      mark.label=stun?'眩晕':r.skill===wrShackle?'束缚击':r.skill===windrun?'风行':'集中火力';
+      if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const old=holder.findIndex(m=>m.detail===mark.detail);
+      if(old<0)holder.push(mark);else holder[old]=mark;
+     }else if(shiftSkill(r.skill)&&r.kind==='modifier_'+r.skill&&water(r.target)){
       // A tap followed by an immediate off event must not leave a
       // 760 ms cast caption. Only the active toggle receives an icon.
       if(!reveal||!allowedKey(r.skill)||r.switchCast==null||!showCast(b.casts[r.switchCast],side,t))continue;
@@ -1564,6 +1656,7 @@ const BattleIndex=(()=>{
        ![rmWhip,rmBox,rmDagger,rmWheel].includes(k)||
        !(r[12]&rmHit)&&k!==rmWhip&&k!==rmBox))continue;
      if((k===waveform||k===adaptive)&&(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)))continue;
+     if(k===focus||k===gale||k===powershot&&(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)))continue;
      if(k.startsWith('batrider_'))continue; // ongoing burn and passive damage
      if(k===swarm||k===shukuchi&&(!shukuchiHits.has(r)||!p.layers.flights))continue;
      const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
@@ -1586,6 +1679,7 @@ const BattleIndex=(()=>{
      // Existing observer-only bounce trajectories remain available when
      // selected explicitly. The default cue is for the Shard cast only.
      if(k===overload&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
+     if(k===wrShackle&&t>=shackleImpact.get(r[6]))continue;
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
      const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
@@ -1780,13 +1874,15 @@ const BattleIndex=(()=>{
      const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)&&k!=='invoker_chaos_meteor'?0:r[6];
      if(!point?.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius:(k===ssWards||k===ssUrn)&&(r[9]&16)?0:radius,replica,bearer:replica?bearer(c):null,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
-      axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
+      axis:r[16]>0&&r[17]>0&&(k!==gale||r[9]&512)?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
       ...(k===rmWheel?{wheel:true,remaining:wave>=0&&t<r[12][wave]+(r[7]||2500)?r[12][wave]+(r[7]||2500)-t:0}:
        k===rmSpot?{spotlight:true,remaining:Math.max(0,(r[7]||0)-(t-from))}:{}),
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
+     if(k===wrShackle&&t>=shackleImpact.get(extra))continue;
+     if(k==='windrunner_tailwind'||(k===windrun||k===focus)&&b.windTargets)continue;
      if(ioRadiusButtons.has(k)||k===ssFowl||k===mount||k===dirge)continue;
      if(k===ssShock&&(c[10]&256))continue;
      if(k===reverse&&hasReturn.has(extra))continue;
@@ -1799,7 +1895,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if((k!==silLast||c[11]!==5)&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==focus&&k!==gale&&k!==powershot&&(k!==silLast||c[11]!==5)&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);
@@ -1902,6 +1998,7 @@ const BattleIndex=(()=>{
      if(own(actor,side))out.channels.push({key:k,actor,cast:r[2],outcome:springEnds[r[9]]});
     }else if(kind==='interrupted'){
      const cue={key:k,actor,cast:r[2],interrupted:true};
+     if(k===powershot)cue.charge=true;
      if(Object.hasOwn(targetedChannels,k)){
       cue.bar=true;
       cue.reason=slot(target)&&!alive(target,r[1])?'target_dead':'interrupted';
@@ -1913,7 +2010,7 @@ const BattleIndex=(()=>{
      if(r[7]>0&&place&&p.layers.areas&&t>=r[8])
       out.areas.push({key:k,actor,cast:r[2],point:place,radius:r[7],warning:true,phase:(t-from)/1000});
      const cue={key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]};
-     if(k===rmWhip)cue.charge=true;
+     if(k===rmWhip||k===powershot)cue.charge=true;
      if(k===deathWard&&Replay.key(data.heroNames[actor])==='witch_doctor')cue.remaining=Math.max(0,r[3]-cue.elapsed);
      if(r[7]===-3&&t===end-1)cue.truncated=true;
      if(Object.hasOwn(targetedChannels,k)){

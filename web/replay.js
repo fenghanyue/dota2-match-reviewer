@@ -810,6 +810,41 @@ function exactDazzleStates(b,deaths){
    benefit:skill===grave,expectedEnd:nominal,mask,flags:skill===touch?4:0,stacks:[]});
  }
 }
+// Preserve exact combat-log boundaries when a packet contains both heroes.
+// Native handles distinguish the actual victims, and duration changes are
+// separate intervals so a later Windrun refresh never lengthens an earlier bar.
+function windrunnerStatuses(b,deaths){
+ const actor=heroIndex('windrunner');
+ if(actor<0||!Array.isArray(b?.windTargets))return;
+ const specs={
+  modifier_windrunner_shackle_shot:['windrunner_shackleshot','束缚',false],
+  modifier_stunned:['windrunner_shackleshot','眩晕',false],
+  modifier_windrunner_windrun:['windrunner_windrun','风行',true],
+  modifier_windrunner_focusfire:['windrunner_focusfire','集中火力',true]
+ };
+ for(const l of b.links||[]){
+  const [start,target,id,source,,serial,parent,caster,ability,stop,duration,button,mask]=l;
+  const kind=b.names[id],skill=b.names[ability],spec=specs[kind];
+  if(!spec||spec[0]!==skill||source!==actor||!statuses[target]||!entityHandle(parent)||!entityHandle(caster)||
+     !entityHandle(button)||!Number.isInteger(serial)||serial<=0||!(duration>0)||stop===start||
+     (spec[2]?target!==actor||parent!==caster:target===actor||parent===caster))continue;
+  const candidates=statuses[target].filter(s=>s.kind===kind&&s.skill===skill&&key(s.actor)==='windrunner'&&
+   !s.windSerial&&Math.abs(Math.round(s.from*1000)-start)<=70);
+  let s=candidates.length===1?candidates[0]:null;
+  const from=s?.from??start/1000;
+  const expectedEnd=from+duration/1000;
+  const removed=stop>start?stop/1000:expectedEnd;
+  const end=Math.min(valid(s?.removed)&&Math.abs(s.removed-removed)<=.071?s.removed:removed,
+   deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(!(end>from))continue;
+  if(!s){
+   s={from,target,kind,skill,actor:'windrunner',tag:spec[1],benefit:spec[2],flags:spec[2]?0:1,stacks:[]};
+   statuses[target].push(s);
+  }
+  Object.assign(s,{end,removed:end,expectedEnd,windSerial:serial,handle:parent,
+   mask:Number.isInteger(mask)&&mask>=0&&mask<=15?mask:0});
+ }
+}
 function packMorphling(b,deaths){
  const j=heroIndex('morphling');
  if(j<0||b?.version!==1)return;
@@ -1134,6 +1169,7 @@ function packState(){
  exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  exactBatriderStates(data.battle,deaths);
+ windrunnerStatuses(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
