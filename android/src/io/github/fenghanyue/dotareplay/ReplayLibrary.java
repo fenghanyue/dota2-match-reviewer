@@ -414,6 +414,7 @@ final class ReplayLibrary {
                             if(layer.equals("medusaGaze"))entry.capabilities.add("medusa:1");
                             if(layer.equals("deathWards"))entry.capabilities.add("witchDoctorWard:1");
                             if(layer.equals("deathTombs"))entry.capabilities.add("undyingDeathTomb:1");
+                            if(layer.equals("tideAnchors"))entry.capabilities.add("tidehunterAnchor:1");
                             j.skipValue();
                         }
                         j.endObject();

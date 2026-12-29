@@ -459,6 +459,12 @@ public final class BattleExport {
                 if (kind!=0) strikes.add(new Strike(logTime(e),slot(actor),slot(target),kind));
             }
         }
+        if (game.active && type.equals("modifier_remove") && realTarget && e.isModifierPurged() && e.hasModifierPurgeAbility()) {
+            int j=slot(target), idx=e.getModifierPurgeAbility();
+            StringTable cl=tables.forName("CombatLogNames");
+            if (j>=0 && cl!=null && cl.hasIndex(idx) && TIDE_KRAKEN.equals(cl.getNameByIndex(idx)))
+                tideKrakenPurgeLogs.put(j,t);
+        }
         boolean death=type.equals("death") && (realTarget || "npc_dota_roshan".equals(target)
             || (target!=null && (target.contains("_tower") || BARRACKS.matcher(target).matches())));
         if (clockRoster&&realActor&&realTarget&&"rattletrap".equals(actor)&&actor.equals(target)&&("modifier_"+CG_HOOK).equals(k)) {
@@ -1313,6 +1319,8 @@ public final class BattleExport {
         nightFearStarts.clear();nightFearAreas.clear();nightEndsOnDeath.clear();
         nightVoidHits.clear();nightVoidDone.clear();
         centaurMarks.clear();stompWarnings.clear();centaurPassengers.clear();
+        tideMarks.clear();tideAnchorUnits.clear();liveTideAnchors.clear();
+        tideRavageDone.clear();tideAnchorDone.clear();tideKrakenPurgeLogs.clear();
         callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
         frogSounds.clear();frogHits.clear();tongues.clear();
         deathWardCues.clear();wardForms.clear();
@@ -2161,6 +2169,228 @@ public final class BattleExport {
                 centaurPassengers.remove(m.serial);
             }
             it.remove();
+        }
+    }
+
+    private static final String TIDE_GUSH="tidehunter_gush", TIDE_KRAKEN="tidehunter_kraken_shell",
+        TIDE_ANCHOR="tidehunter_anchor_smash", TIDE_RAVAGE="tidehunter_ravage",
+        TIDE_DEAD="tidehunter_dead_in_the_water";
+    private static final String TIDE_KRAKEN_BOOST="modifier_"+TIDE_KRAKEN+"_boost",
+        TIDE_RAVAGE_MOD="modifier_"+TIDE_RAVAGE, TIDE_DEAD_MOD="modifier_"+TIDE_DEAD,
+        TIDE_ANCHOR_UNIT_MOD="modifier_tidehunter_anchor_unit",
+        TIDE_AUTO_SMASH_TALENT="special_bonus_unique_tidehunter_smash_on_blubber";
+    private record TideMark(Modifier mod,Object[] row) {}
+    private record AnchorUnit(int handle,int caster,int ability,int serial,int tick) {}
+    private final class TideAnchor {
+        final Modifier debuff;
+        final AnchorUnit unit;
+        final int castId,actor,target,from,normal,anchorMask,targetMask,initX,initY;
+        final List<Integer> track=new ArrayList<>();
+        int lastX,lastY,lastMask,lastHp;
+        TideAnchor(Modifier debuff,AnchorUnit unit,int castId,int actor,int target,Point p,int aMask,int tMask,int hp) {
+            this.debuff=debuff;this.unit=unit;this.castId=castId;this.actor=actor;this.target=target;
+            this.from=now;this.normal=Math.max(0,debuff.duration);
+            this.anchorMask=lastMask=aMask;this.targetMask=tMask;
+            this.initX=lastX=p.ix();this.initY=lastY=p.iy();
+            this.lastHp=Math.max(1,Math.min(16,hp));
+            track.add(from);track.add(initX);track.add(initY);track.add(anchorMask);track.add(lastHp);
+        }
+        void sample(Entity e) throws IOException {
+            Point p=position(e);
+            if (p==null) return;
+            int vis=mask(e),hp=Math.max(1,Math.min(16,integer(n(e,"m_iHealth"),lastHp)));
+            int px=p.ix(),py=p.iy();
+            if (px==lastX && py==lastY && vis==lastMask && hp==lastHp) return;
+            if (++points>1900000) throw new SizeLimit();
+            if (!track.isEmpty() && track.get(track.size()-5)==now)
+                track.subList(track.size()-5,track.size()).clear();
+            track.add(now);track.add(px);track.add(py);track.add(vis);track.add(hp);
+            lastX=px;lastY=py;lastMask=vis;lastHp=hp;
+        }
+        void finish(int end) throws IOException {
+            if (end<=from) return;
+            trimAfter(track,5,end-1);
+            if (track.isEmpty()) return;
+            add(tideAnchors,from,end,castId,actor,target,unit.handle,initX,initY,normal,anchorMask,targetMask,track);
+        }
+    }
+    private final Map<Integer,TideMark> tideMarks=new LinkedHashMap<>();
+    private final Map<Integer,AnchorUnit> tideAnchorUnits=new LinkedHashMap<>();
+    private final Map<Integer,TideAnchor> liveTideAnchors=new LinkedHashMap<>();
+    private final List<Object[]> tideAnchors=new ArrayList<>();
+    private final Set<Integer> tideRavageDone=new HashSet<>(), tideAnchorDone=new HashSet<>();
+    private final Map<Integer,Integer> tideKrakenPurgeLogs=new HashMap<>();
+
+    private boolean tidehunterModifier(Modifier m,int target) throws IOException {
+        if (m.isAura || target<0 || endedUnit(m.parent)) return false;
+        boolean boost=TIDE_KRAKEN_BOOST.equals(m.name), ravage=TIDE_RAVAGE_MOD.equals(m.name);
+        if (!boost && !ravage) return false;
+        String skill=boost?TIDE_KRAKEN:TIDE_RAVAGE;
+        if (!rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) return false;
+        int actor=slot(m.caster);
+        if (actor<0) return false;
+        if (boost) {
+            if (m.parent!=m.caster) return true;
+        } else {
+            if (m.parent==m.caster) return true;
+            Entity victim=entity(m.parent), source=entity(m.caster);
+            if (integer(n(victim,"m_iTeamNum"),0)==integer(n(source,"m_iTeamNum"),-1)) return true;
+        }
+        int vis=boost?mask(entity(m.parent)):mask(entity(m.parent))&mask(entity(m.caster));
+        Object[] row=a(now,target,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+            key(skill),-1,m.duration,m.ability,vis);
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        tideMarks.put(m.serial,new TideMark(m,row));
+        return true;
+    }
+
+    private void updateTidehunter(int tick) throws IOException {
+        for (var it=tideMarks.entrySet().iterator();it.hasNext();) {
+            Modifier m=it.next().getValue().mod;
+            if (!endedMods.contains(m.serial) && !endedUnit(m.parent)) continue;
+            Object[] row=heroEffects.remove(m.serial);
+            if (row!=null) row[9]=now;
+            it.remove();
+        }
+        // Register pre-spawned Dead in the Water anchors first so same-tick
+        // melee impacts find their exact (caster, ability) unit deterministically.
+        if (rules.enabled(TIDE_DEAD)) {
+            for (Modifier m:pendingMods) {
+                if (!TIDE_ANCHOR_UNIT_MOD.equals(m.name) || m.isAura || endedMods.contains(m.serial)
+                        || !good(m.parent) || !good(m.caster) || !good(m.ability)) continue;
+                tideAnchorUnits.put(m.parent,new AnchorUnit(m.parent,m.caster,m.ability,m.serial,tick));
+            }
+            for (var it=liveTideAnchors.values().iterator();it.hasNext();) {
+                TideAnchor a=it.next();
+                if (endedMods.contains(a.debuff.serial) || endedMods.contains(a.unit.serial)
+                        || endedUnit(a.unit.handle) || endedUnit(a.debuff.parent)) {
+                    a.finish(now);it.remove();
+                } else a.sample(entity(a.unit.handle));
+            }
+            for (Modifier m:pendingMods) {
+                if (!TIDE_DEAD_MOD.equals(m.name) || m.isAura || endedMods.contains(m.serial)
+                        || endedUnit(m.parent) || liveTideAnchors.containsKey(m.serial)) continue;
+                int target=slot(m.parent), actor=slot(m.caster);
+                if (target<0 || actor<0 || target==actor || !TIDE_DEAD.equals(spell(entity(m.ability)))) continue;
+                AnchorUnit found=null;
+                for (AnchorUnit u:tideAnchorUnits.values()) {
+                    if (u.caster!=m.caster || u.ability!=m.ability || endedMods.contains(u.serial)
+                            || endedUnit(u.handle)) continue;
+                    Entity anchorEnt=entity(u.handle);
+                    if (anchorEnt==null || (!"npc_dota_unit_tidehunter_anchor".equals(definition(anchorEnt))
+                            && !"CDOTA_Unit_Tidehunter_Anchor".equals(name(anchorEnt)))) continue;
+                    if (found!=null) {found=null;break;}
+                    found=u;
+                }
+                if (found==null) continue;
+                Entity anchorEnt=entity(found.handle), victimEnt=entity(m.parent);
+                Point anchorPos=position(anchorEnt);
+                if (anchorPos==null) continue;
+                Cast c=byAbility.get(m.ability);
+                int castId=c!=null && TIDE_DEAD.equals(c.key) && c.source==m.caster && c.ability==m.ability
+                        && now-c.time<=4000 ? c.id : -1;
+                int hp=integer(n(anchorEnt,"m_iHealth"),16);
+                liveTideAnchors.put(m.serial,new TideAnchor(m,found,castId,actor,target,
+                    anchorPos,mask(anchorEnt),mask(victimEnt),hp));
+                // Stop the incoming anchor projectile on the exact landing tick.
+                Point victimPos=position(victimEnt);
+                if (victimPos!=null) for (var ti=tracking.values().iterator();ti.hasNext();) {
+                    Tracking tr=ti.next();
+                    if (tr.launch.source==m.caster && tr.launch.target==m.parent
+                            && (tr.launch.ability==m.ability || tr.name==key(TIDE_DEAD))) {
+                        tr.nativeArrival(victimPos,mask(victimEnt));
+                        ti.remove();
+                        break;
+                    }
+                }
+            }
+            for (var it=tideAnchorUnits.values().iterator();it.hasNext();) {
+                AnchorUnit u=it.next();
+                if (endedMods.contains(u.serial) || endedUnit(u.handle) || tick-u.tick>400) it.remove();
+            }
+        }
+        Set<Integer> purgedHeroes=null;
+        for (var entry:particles.entrySet()) {
+            int pid=entry.getKey();
+            Particle p=entry.getValue();
+            if (p.used || p.age!=0 || !"tidehunter_krakenshell_purge".equals(p.name)
+                    || !rules.enabled(TIDE_KRAKEN) || !good(p.owner)) continue;
+            int actor=slot(p.owner);
+            if (actor<0 || endedUnit(p.owner)) continue;
+            Entity hero=game.heroes[actor];
+            Entity btn=findButton(hero,TIDE_KRAKEN);
+            if (btn==null || integer(n(btn,"m_iLevel"),0)<=0) continue;
+            if (purgedHeroes==null) purgedHeroes=new HashSet<>();
+            purgedHeroes.add(p.owner);
+            int hadPurge=Objects.equals(tideKrakenPurgeLogs.get(actor),tick)?1:0;
+            add(links,now,actor,key("tidehunter_kraken_shell_purge"),actor,0,pid,p.owner,p.owner,
+                key(TIDE_KRAKEN),now+900,900,handle(btn),mask(hero),hadPurge);
+            p.used=true;
+            note("tideKrakenPurges");
+        }
+        for (var entry:particles.entrySet()) {
+            int pid=entry.getKey();
+            Particle p=entry.getValue();
+            if (p.used) continue;
+            if ("tidehunter_anchor_hero".equals(p.name) && p.age<=1 && rules.enabled(TIDE_ANCHOR)
+                    && good(p.owner) && p.rx==p.ry && p.rx==p.rz && p.rx>=300 && p.rx<=2000) {
+                int actor=slot(p.owner);
+                if (actor<0 || endedUnit(p.owner)) continue;
+                Entity hero=game.heroes[actor];
+                Point pos=position(hero);
+                if (pos==null) continue;
+                int radius=Math.round(p.rx);
+                Cast manual=null;
+                for (var it=recent.descendingIterator();it.hasNext();) {
+                    Cast c=it.next();
+                    if (now-c.time>100) break;
+                    if (!TIDE_ANCHOR.equals(c.key) || c.source!=p.owner || Math.abs(c.time-p.created)>70
+                            || tideAnchorDone.contains(c.id)) continue;
+                    manual=c;break;
+                }
+                if (manual!=null) {
+                    int at=Math.max(manual.time,p.created);
+                    int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.INSTANT;
+                    add(regions,at,at,manual.id,p.owner,pos.x,pos.y,radius,0,mask(hero),proof,at,
+                        List.of(),List.of(),0,at,0,0,0,at,-1,p.rx,radius,now,now,-1);
+                    tideAnchorDone.add(manual.id);
+                    p.used=true;
+                    note("tideAnchorManual");
+                } else if (p.age==0 && purgedHeroes!=null && purgedHeroes.contains(p.owner)
+                        && talents.getOrDefault(p.owner,Set.of()).contains(TIDE_AUTO_SMASH_TALENT)) {
+                    Entity btn=findButton(hero,TIDE_ANCHOR);
+                    add(links,now,actor,key("tidehunter_anchor_hero"),actor,0,pid,p.owner,p.owner,
+                        key(TIDE_ANCHOR),now+275,275,handle(btn),mask(hero),radius);
+                    p.used=true;
+                    note("tideAnchorAuto");
+                }
+            } else if ("tidehunter_spell_ravage".equals(p.name) && p.age<=1 && rules.enabled(TIDE_RAVAGE)
+                    && good(p.caster) && p.origin!=null) {
+                Cast cast=null;
+                for (var it=recent.descendingIterator();it.hasNext();) {
+                    Cast c=it.next();
+                    if (now-c.time>100) break;
+                    if (!TIDE_RAVAGE.equals(c.key) || c.source!=p.caster || Math.abs(c.time-p.created)>70
+                            || tideRavageDone.contains(c.id)) continue;
+                    cast=c;break;
+                }
+                if (cast==null) continue;
+                int expected=1250+areaBonus(cast);
+                int measured=p.width>0?Math.round(p.width*2):0;
+                if (measured<1000 || measured>2500 || Math.abs(p.rx*4-measured)>2 || Math.abs(p.speed+32-measured)>2)
+                    continue;
+                int radius=Math.abs(measured-expected)<=2?expected:measured;
+                int travel=Math.round(radius*1000f/725f);
+                int from=Math.max(cast.time,p.created);
+                int proof=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.WAVE;
+                add(regions,from,from+travel,cast.id,cast.source,p.origin.x,p.origin.y,radius,travel,
+                    mask(entity(cast.source)),proof,from,List.of(),List.of(),BattleRules.RING,from,0,0,0,from,
+                    -1,measured,expected,from,from+travel,-1);
+                tideRavageDone.add(cast.id);
+                p.used=true;
+                note("tideRavages");
+            }
         }
     }
 
@@ -3478,7 +3708,7 @@ public final class BattleExport {
         if (snapModifier(m,j,tick)) return;
         if (clockRoster && clockModifier(m,j)) return;
         if (batriderStatus(m,j)) return;
-        if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || exactMaledict(m,j)) return;
+        if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || tidehunterModifier(m,j) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (morphlingState(m,j,c)) return;
@@ -4167,6 +4397,8 @@ public final class BattleExport {
                 if (i==2) p.speed=v.getX();
             }
             else if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
+            if (i==3 && "tidehunter_spell_ravage".equals(p.name)) p.width=v.getX();
+            if (i==5 && "tidehunter_spell_ravage".equals(p.name)) p.speed=v.getX();
             if (i==5 && FLAMEBREAK.equals(p.name)) {
                 p.axis=world(v.getX(),v.getY());
                 flameStarts.add(p); // point-blank shots can be destroyed in this packet
@@ -4182,7 +4414,7 @@ public final class BattleExport {
             if (i==1 && INNER.equals(p.name)) p.width=v.getX();
             if (i==4 && "legion_commander_odds".equals(p.name) && v.getX()==v.getY() && v.getX()==v.getZ()) p.width=v.getX();
             if (i==2 && p.name.equals("terrorblade_scepter") && v.getX()!=v.getZ()) return;
-            if (i==2 && v.getX()==v.getY() && !p.name.startsWith(BattleRules.BREATH)) p.width=v.getX();
+            if (i==2 && v.getX()==v.getY() && !p.name.startsWith(BattleRules.BREATH) && !"tidehunter_spell_ravage".equals(p.name)) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
                 p.graspDelay=v.getX();
                 if (GORGON.equals(p.name)) p.graspRadius=v.getY();
@@ -6929,6 +7161,10 @@ public final class BattleExport {
         if (width!=null && BattleRules.IMPALE.equals(k)
                 && !(l.fowRadius>0 && Math.abs(l.fowRadius-(width.near()+bonus))<=1))
             width=null;
+        if (width!=null && TIDE_GUSH.equals(k)
+                && !("tidehunter_gush_upgrade".equals(l.resource) && l.fowRadius>0
+                    && Math.abs(l.fowRadius-(width.near()+bonus))<=1))
+            width=null;
         int meteorSize=0;
         if (METEOR.equals(k) && l.resource.equals(METEOR) && invokerMeteor(l.source)) {
             meteorSize=meteorRadius(l.source);
@@ -8309,6 +8545,7 @@ public final class BattleExport {
         updateNightModifiers();
         if (!snapPassengers.isEmpty()) updateSnap();
         updateCentaur();
+        updateTidehunter(tick);
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
@@ -8459,6 +8696,7 @@ public final class BattleExport {
         while (!recent.isEmpty() && now-recent.peekFirst().time>10000) {
             int old=recent.removeFirst().id;
             hammerWarnings.remove(old);flashes.remove(old);whipTimes.remove(old);
+            tideRavageDone.remove(old);tideAnchorDone.remove(old);
         }
         for (int id:groundShields) {
             Entity e=entity(id);
@@ -8501,6 +8739,7 @@ public final class BattleExport {
             kezTrees.clear();
             kezEchoTime=kezDanceTime=kezPullStart=kezPullEnd=-1;
         }
+        tideKrakenPurgeLogs.clear();
         sampleIoSpirits();
         for (int j=0;j<10;j++) {
             Entity e=game.heroes[j];
@@ -8691,6 +8930,7 @@ public final class BattleExport {
         for (DazzleProjection z:dazzleLive.values()) z.finish(now+1);
         if (!dazzleProjection.isEmpty()) out.put("dazzleProjection",dazzleProjection);
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
+        for (TideAnchor anchor:liveTideAnchors.values()) anchor.finish(now+1);
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!medusaGazeRows.isEmpty()) out.put("medusaGaze",medusaGazeRows);
         if (Arrays.asList(game.heroNames).contains("silencer")&&
@@ -8707,6 +8947,7 @@ public final class BattleExport {
         if (!brewSpirits.isEmpty()) out.put("brewSpirits",brewSpirits);
         if (!brewPulls.isEmpty()) out.put("brewPulls",brewPulls);
         if (!deathTombs.isEmpty()) out.put("deathTombs",deathTombs);
+        if (!tideAnchors.isEmpty()) out.put("tideAnchors",tideAnchors);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}
         for (Area z:nightFearAreas.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
@@ -8732,6 +8973,7 @@ public final class BattleExport {
         for (Area z:stompWarnings.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection passenger:centaurPassengers.values()) passenger.close(now+1,true);
         for (CentaurMark mark:centaurMarks.values()) mark.row[9]=now+1;
+        for (TideMark mark:tideMarks.values()) mark.row[9]=now+1;
         for (Area z:trollAxes.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection s:trollTrances.values()) s.close(now+1,true);
         for (Connection s:connecting.values()) s.close(now+1,true);
@@ -8756,6 +8998,10 @@ public final class BattleExport {
         if (Arrays.asList(game.heroNames).contains("centaur") &&
                 (rules.enabled(CENTAUR_STOMP)||rules.enabled(CENTAUR_STAMPEDE)||rules.enabled(CENTAUR_HORSE)))
             audit.put("centaurEvidence",1);
+        if (Arrays.asList(game.heroNames).contains("tidehunter") &&
+                (rules.enabled(TIDE_GUSH)||rules.enabled(TIDE_KRAKEN)||rules.enabled(TIDE_ANCHOR)
+                    ||rules.enabled(TIDE_RAVAGE)||rules.enabled(TIDE_DEAD)))
+            audit.put("tidehunterEvidence",1);
         out.put("paths",tracks);out.put("shields",shields);out.put("diagnostics",audit);
         return out;
     }

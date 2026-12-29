@@ -38,6 +38,8 @@ const BattleView=(()=>{
   largo_song_good_vibrations:['#7bffac',[2,3]]
  };
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
+ const tideGush='tidehunter_gush',tideKraken='tidehunter_kraken_shell',tideAnchor='tidehunter_anchor_smash',
+  tideRavage='tidehunter_ravage',tideDead='tidehunter_dead_in_the_water';
  const nightVoid='night_stalker_void',nightFear='night_stalker_crippling_fear',nightDark='night_stalker_darkness',nightFeast='night_stalker_midnight_feast';
  const chrono='faceless_void_chronosphere',hole='enigma_black_hole',cloud='zuus_cloud',
   shrapnel='sniper_shrapnel',poison='shadow_demon_shadow_poison',wrath='zuus_thundergods_wrath';
@@ -88,6 +90,7 @@ const BattleView=(()=>{
   k===lift?'#baff77':k===bolt?'#5aff86':k===steal?'#c3ff91':
   k===timber?'#ffd483':k===whirl?'#f7f49d':k===chakram?'#ff965a':
   k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
+  k===tideGush?'#4ce4ff':k===tideKraken?'#6af2dd':k===tideAnchor?'#7ee8c4':k===tideRavage?'#46f0de':k===tideDead?'#8ecad8':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===cinder?'#78e6eb':k===clap?'#ffd763':
@@ -522,6 +525,57 @@ const BattleView=(()=>{
       pinAnnotation(anchor,guest?38:21,height,cls,'<span aria-label="'+esc(desc)+'">'+art(tombstone)+(guest?img('hero',guest):'')+'</span>',ink,false,true);
      circle(x,y,4,'#273427',color(tombstone),1.7);
     }
+   }
+   for(const z of scene.tideAnchors??[]){
+    const a=px(z.point),tint=color(tideDead);
+    const tPin=z.target>=0?points.find(q=>q.i===z.target):null;
+    const b=tPin?[tPin.u,tPin.v]:z.targetPoint?px(z.targetPoint):null;
+    if(b&&(inView(a,14)||inView(b,14))){
+     const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+     if(len>1){
+      const line=len<size+10?Array.from({length:9},(_,i)=>{
+       const f=i/8,bend=size*.55*Math.sin(f*Math.PI)/len;
+       return [a[0]+dx*f-dy*bend,a[1]+dy*f+dx*bend];
+      }):[a,b];
+      path(line,'#0e1b22d8',4.2);
+      path(line,tint+'d8',1.9);
+      const step=6.5,n=Math.floor(len/step),ux=dx/len,uy=dy/len,pxv=-uy,pyv=ux;
+      for(let i=1;i<n;i++){
+       const f=i/n,bend=len<size+10?size*.55*Math.sin(f*Math.PI)/len:0;
+       const cx=a[0]+dx*f-dy*bend,cy=a[1]+dy*f+dx*bend,lw=i%2?2.2:1.2;
+       path([[cx-pxv*lw,cy-pyv*lw],[cx+pxv*lw,cy+pyv*lw]],i%2?'#dcf9ffd8':tint,i%2?1.2:1);
+      }
+     }
+     circle(...b,size/2+2.5,null,tint+'cc',1.6);
+     guides.push({a,b,r:size/2+2.5});
+    }
+    if(!inView(a,14))continue;
+    circle(a[0],a[1],4.6,'#11232b',tint,1.8);
+    circle(a[0],a[1],1.8,'#dcf9ff');
+    const clock=z.remaining>0?(Math.max(100,z.remaining)/1000).toFixed(1)+'秒':'';
+    const bars=Array.from({length:4},(_,i)=>{
+     const rem=z.hp-i*4;
+     return '<i class="'+(rem>=4?'on':rem>0?'half':'')+'"></i>';
+    }).join('');
+    const pips=Math.ceil(z.hp/4);
+    const desc='重如铁锚 · '+pips+'/4格生命'+(clock?' · 剩余 '+clock:'');
+    const content='<span aria-label="'+esc(desc)+'">'+art(tideDead)+'<em class="battleTideAnchorHp">'+bars+'</em>'+(clock?'<b>'+clock+'</b>':'')+'</span>';
+    const width=48+(clock?40:0),height=21,ink='--mark-color:'+tint+';';
+    const cls='battleHeroMark battleStatusTimer battleTideAnchor';
+    const anchor={u:a[0],v:a[1],anchorColor:tint};
+    if(!pinAnnotation(anchor,width,height,cls,content,ink,false,true))
+     pinAnnotation(anchor,48,height,cls,'<span aria-label="'+esc(desc)+'">'+art(tideDead)+'<em class="battleTideAnchorHp">'+bars+'</em></span>',ink,false,true);
+   }
+   for(const q of scene.krakenPurges??[]){
+    const pin=points.find(p=>p.i===q.actor);
+    if(!pin||!inView([pin.u,pin.v],24))continue;
+    const tint=color(tideKraken);
+    ctx.save();ctx.globalAlpha=1-clamp(q.phase,0,1)*.85;
+    circle(pin.u,pin.v,size/2+3+clamp(q.phase,0,1)*8,null,tint,1.8);
+    ctx.restore();
+    const content='<span aria-label="海妖外壳 · 强驱散">'+art(tideKraken)+'<b>强驱散</b></span>';
+    pinAnnotation(pin,66,20,'battleHeroMark battleStatusTimer battleKrakenPurge',content,'--mark-color:'+tint+';',false,true)||
+     pinAnnotation(pin,48,19,'battleHeroMark battleStatusTimer battleKrakenPurge','<span aria-label="海妖外壳 · 强驱散"><b>强驱散</b></span>','--mark-color:'+tint+';',false,true);
    }
    for(const w of scene.deathWards??[]){
     const [x,y]=px(w.point);
@@ -1346,12 +1400,39 @@ const BattleView=(()=>{
      if(z.remaining>0)label(k,[x,y],4,-.85,art(k),(z.wheel?'爆炸':'聚光灯')+' · '+(z.remaining/1000).toFixed(1)+'秒',tint,z.cast);
      continue;
     }
-    if((k===nightFear||k===nightVoid||k===stomp)&&r>0){
+    if(k===tideRavage&&z.ravage&&r>0){
+     if(!inView([x,y],r+6))continue;
+     const dt=Math.max(0,z.phase);
+     const outerW=Math.min(z.radius,250+725*dt),innerW=Math.max(0,Math.min(z.radius,725*dt));
+     const outerR=outerW*unit,innerR=innerW*unit;
+     const fade=clamp((z.radius-innerW)/250,0,1);
+     ctx.save();
+     ctx.globalAlpha=fade;
+     circle(x,y,r,null,tint+'4c',1.1,[5,5]);
+     if(outerR>1){
+      ctx.beginPath();
+      ctx.arc(x,y,outerR,0,tau);
+      if(innerR>1)ctx.arc(x,y,innerR,0,tau,true);
+      const grad=ctx.createRadialGradient(x,y,innerR,x,y,Math.max(outerR,innerR+1));
+      grad.addColorStop(0,'#17a89c18');
+      grad.addColorStop(.62,'#3be3d445');
+      grad.addColorStop(1,'#96fff47c');
+      ctx.fillStyle=grad;
+      ctx.fill('evenodd');
+      circle(x,y,outerR,null,'#90fff4',2.4);
+      if(innerR>2)circle(x,y,innerR,null,'#33c7ba99',1.2);
+     }
+     circle(x,y,3.2,'#0c272c','#7efaf0',1.4);
+     ctx.restore();
+     continue;
+    }
+    if((k===nightFear||k===nightVoid||k===stomp||k===tideAnchor)&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
      if(z.impact)ctx.globalAlpha=1-clamp(z.phase,0,1)*.90;
-     circle(x,y,r,tint+(z.impact?(k===stomp?'42':'32'):'16'),tint,z.impact?2:1.35,k===stomp&&!z.impact?[5,3]:undefined);
+     circle(x,y,r,tint+(z.impact?(k===stomp?'42':k===tideAnchor?'34':'32'):'16'),tint,z.impact?2:1.35,k===stomp&&!z.impact?[5,3]:undefined);
      if(k===stomp&&z.impact)circle(x,y,r*(.55+.45*clamp(z.phase,0,1)),null,'#ffe2ad',1.2);
+     if(k===tideAnchor&&z.impact)circle(x,y,r*(.45+.55*clamp(z.phase,0,1)),null,'#d4fff2',1.25);
      ctx.restore();
      continue;
     }
@@ -2111,11 +2192,12 @@ const BattleView=(()=>{
        (k===wolfBite||k===wolfShift)&&scene.wolfForms?.some(m=>m.key===k&&m.prep))continue;
     if(c.aim&&c.origin[0]>0&&time-c.at<500&&!(k===steal&&scene.flights.some(f=>f.cast===c.cast)))arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
-    if(k!=='ringmaster_wheel'&&k!==dzPoison&&k!==cookie&&k!==steal&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k!=='ringmaster_wheel'&&k!==dzPoison&&k!==cookie&&k!==steal&&k!==tideGush&&k!==tideDead&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
     if((k===cgHook||k===cgFlare)&&scene.areas.some(z=>z.cast===c.cast)||
        k.startsWith('rattletrap_')&&[...scene.clockStates?.values()??[]].some(m=>m.target===c.actor&&m.key===k))continue;
     if(k===tombstone&&c.deployed)continue;
     if(k===fleshGolem&&scene.badges.get(c.actor)?.some(m=>m.detail==='undying-golem'))continue;
+    if(k===tideKraken&&scene.badges.get(c.actor)?.some(m=>m.detail==='tide-kraken'))continue;
     if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
     if(k===switcheroo&&scene.wardForms.has(c.actor))continue;
     if(k===nightDark&&scene.badges.get(c.actor)?.some(m=>m.detail==='night-darkness'))continue;
@@ -2307,7 +2389,7 @@ const BattleView=(()=>{
      circle(...b,4.5,'#ffe273',tint,2);
      continue;
     }
-    if(f.key===blast&&f.cone){
+    if((f.key===blast||f.key===tideGush)&&f.cone){
      // A forward-moving band with a bright front. Keep the world
      // dimensions at all zooms and leave the swept area unfilled.
      const origin=f.cone.slice(0,2), dx=f.head[0]-origin[0],dy=f.head[1]-origin[1];
@@ -2319,11 +2401,11 @@ const BattleView=(()=>{
       const offset=([x,y],r)=>[x+u*r,y+v*r],front=[offset(b,-far),offset(b,far)];
       ctx.beginPath();ctx.moveTo(...front[0]);ctx.lineTo(...front[1]);
       ctx.lineTo(...offset(a,near));ctx.lineTo(...offset(a,-near));ctx.closePath();
-      ctx.fillStyle=tint+'29';ctx.fill();
-      path(front,tint,2.3);
-      path([offset(a,-near),front[0]],tint+'86',1);
-      path([offset(a,near),front[1]],tint+'86',1);
-      if(Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.4);
+      ctx.fillStyle=tint+(f.key===tideGush?'36':'29');ctx.fill();
+      path(front,f.key===tideGush?'#aaf6ff':tint,2.5);
+      path([offset(a,-near),front[0]],tint+'8c',1.1);
+      path([offset(a,near),front[1]],tint+'8c',1.1);
+      if(Math.hypot(a[0]-b[0],a[1]-b[1])>4)arrow(a,b,tint,1.6);
      }
      continue;
     }
@@ -2406,7 +2488,8 @@ const BattleView=(()=>{
      path([a,b],tint+'50',6);
      arrow(a,b,tint,2.1);circle(...b,2.3,'#fff');ctx.restore();
     }
-    if(!f.wardFlight&&zoom>=2&&inView(b,8)&&!(f.key===steal&&scene.casts.some(c=>c.cast===f.cast))){
+    const hasTideCast=(f.key===tideGush||f.key===tideDead)&&scene.casts.some(c=>c.cast===f.cast&&c.key===f.key);
+    if(!f.wardFlight&&!hasTideCast&&zoom>=2&&inView(b,8)&&!(f.key===steal&&scene.casts.some(c=>c.cast===f.cast))){
      const group=trails.find(g=>g.key===f.key&&g.cast===f.cast&&g.actor===f.actor&&
       Math.hypot(g.point[0]-b[0],g.point[1]-b[1])<=64);
      if(group)group.count++;
@@ -2507,7 +2590,7 @@ const BattleView=(()=>{
     label(lick,m.stage==='self'?q:a,3,1.45,art(lick),zoom>=2?title(lick)+' · '+stage:'',ink,m.cast);
    }
    for(const who of scene.purges){
-    if(scene.itemControls.some(m=>m.purged&&m.target===who))continue;
+    if(scene.itemControls.some(m=>m.purged&&m.target===who)||scene.krakenPurges?.some(q=>q.actor===who))continue;
     const pin=points.find(p=>p.i===who);
     if(pin)label('purge',[pin.u,pin.v],2,-1.4,'','驱散','#b3ffe3');
    }
