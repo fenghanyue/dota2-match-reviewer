@@ -1068,7 +1068,7 @@ const BattleView=(()=>{
      const pin=points.find(q=>q.i===m.actor),anchor=pin?[pin.u,pin.v]:b;
      if(m.ended){
       const ink=m.missed?'#d0d5dc':'#ff9f86';
-      if(zoom>=1.8)label(m.key,anchor,3,-1,art(m.key),m.missed?'锯链放空':'牵引中断',ink,m.cast);
+      label(m.key,anchor,3,-1,art(m.key),m.missed?'锯链放空':'牵引中断',ink,m.cast);
       continue;
      }
      const tip=px(m.tree),ink=color(timber);
