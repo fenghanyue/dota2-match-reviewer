@@ -61,7 +61,14 @@ function synthetic(){
  console.log('PASS Leshrac cancellation, overlapping casts, visibility, buyback, seek and legacy rows');
 }
 module.exports={synthetic};
+// Cross-check the phase counts against casts, original particles and logs.
+const expected={
+ 9169526277:{casts:[9,20,47,149,0],on:79,off:70,cancels:2,repeats:4,bolts:197,automatic:40},
+ 9167599490:{casts:[28,32,70,169,2],on:90,off:79,cancels:4,repeats:0,bolts:187,automatic:0},
+ 9170099985:{casts:[19,26,82,77,3],on:43,off:34,cancels:3,repeats:0,bolts:249,automatic:0}
+};
 function real(d,id){
+ const check=expected[id];
  const m=load(d),{at,slot}=m,b=d.battle,j=slot(hero);
  const phases=k=>b.phases.filter(r=>r[2]===j&&b.names[r[3]]===k);
  const casts=k=>b.casts.filter(r=>r[2]===j&&b.names[r[1]]===k);
@@ -71,10 +78,13 @@ function real(d,id){
  const totals=[earth,edict,storm,nova,nihil].map(count);
  for(const key of [earth,edict,storm,nova,nihil])assert.equal(casts(key).length,count(key),key);
  assert.equal(phases(earth).filter(p=>p[12]).length,count(earth));
- assert.equal(phases(earth).filter(p=>!p[12]).length,id===9169526277?2:id===9167599490?4:3);
+ assert.deepEqual(totals,check.casts);
+ assert.equal(casts(nova).filter(c=>c[10]&8).length,check.on);
+ assert.equal(casts(nova).filter(c=>c[10]&16).length,check.off);
+ assert.equal(phases(earth).filter(p=>!p[12]).length,check.cancels);
  assert.equal(zones.length-bursts.length,count(earth));
  assert.equal(new Set(zones.map(z=>z[2])).size,count(earth));
- assert.equal(bursts.length,id===9169526277?4:0);
+ assert.equal(bursts.length,check.repeats);
  for(const z of zones){
   assert.ok(z[6]>0&&z[20]>0&&z[10]===z[1]&&z[12][0]===z[10]&&z[12][3]===Math.round(z[20]));
   const repeat=!!(z[9]&256),start=z[0]/1000;
@@ -96,6 +106,9 @@ function real(d,id){
    assert.ok(!s.areas.some(a=>a.key===key));
   }
  }
+ assert.equal(bolts.length,check.bolts);
+ assert.equal(bolts.filter(p=>p[12]===j+1).length,count(storm));
+ assert.equal(bolts.filter(p=>p[12]&16).length,check.automatic);
  assert.equal(new Set(bolts.map(p=>p[0]+':'+p[4])).size,bolts.length);
  for(const p of bolts){
   const s=at(p[0]/1000),segment=s.stormBolts.find(v=>v.from===p[0]&&v.handle===p[4]);
@@ -107,7 +120,8 @@ function real(d,id){
   }
  }
  if(id===9169526277){
-  assert.deepEqual(totals,[9,20,47,149,0]);
+  assert.equal(aura(at(0),edict)?.remaining,4167);
+  assert.ok(!aura(at(4.167),edict));
   assert.ok(!at(337.7).stormBolts.length); // CP0 misses its previous CP1
   assert.ok(!at(2358.3).stormBolts.length); // manual + talent overlap
   assert.equal(at(2358.367).stormBolts[0]?.automatic,false);
@@ -135,7 +149,9 @@ function real(d,id){
   assert.equal(at(2670.533).stormBolts[0].automatic,true);
   switches(m,2462.334,earth,s=>s.splitEarth.length||stunned(s,troll));
  }else if(id===9167599490){
-  assert.deepEqual(totals,[28,32,70,169,2]);
+  for(const t of [1492.233,1654.6])assert.deepEqual(ground(at(t)),[[210,false]]);
+  assert.deepEqual(ground(at(1833.967)),[[297,false]]);
+  assert.deepEqual(ground(at(1834.333)),[[300,true]]);
   for(const [t,flag] of [[386.033,8],[389.1,16],[390.8,8]])assert.equal(at(t).casts.find(a=>a.key===nova)?.toggle,flag);
   assert.equal(at(390.9).casts.find(a=>a.key===nova&&!a.superseded)?.toggle,16);
   assert.ok(active(at(387.1))&&!active(at(389.1))&&!active(at(390.9)));
@@ -171,7 +187,10 @@ function real(d,id){
   switches(m,387.1,nova,active);
   switches(m,2308.2,nihil,s=>aura(s,nihil)||disarmed(s).length);
  }else{
-  assert.deepEqual(totals,[19,26,82,77,3]);
+  const empty=d.frames.find(f=>f[1]===917.633)[2][j];
+  assert.equal(empty[2],537);assert.equal(empty[4],0);
+  assert.ok(active(at(917.632))&&!active(at(917.633)));
+  assert.ok(!at(917.633).casts.some(c=>c.key===nova));
   assert.equal(aura(at(2363.9),nihil).radius,655);
   const lc=slot('legion_commander');
   assert.ok(b.links.some(r=>r[1]===lc&&b.names[r[2]]==='modifier_black_king_bar_immune'&&r[0]<=2363900&&r[9]>2363900));
