@@ -208,7 +208,7 @@ public class ReplayExport {
   "treant_overgrowth","troll_warlord_battle_trance","tusk_walrus_punch",
   "undying_flesh_golem","ursa_enrage","vengefulspirit_nether_swap",
   "venomancer_noxious_plague","viper_viper_strike","visage_summon_familiars",
-  "void_spirit_astral_step","warlock_rain_of_chaos","weaver_time_lapse",
+  "void_spirit_astral_step","warlock_rain_of_chaos","weaver_time_lapse","weaver_time_lapse_ally",
   "windrunner_focusfire","winter_wyvern_winters_curse","wisp_relocate",
   "witch_doctor_death_ward","zuus_thundergods_wrath");
 
@@ -295,10 +295,19 @@ public class ReplayExport {
   return mana.floatValue()<cost.intValue()?"mana":"ready";
  }
 
+ static Number shareWeaverLapseCooldown(Number self,Number ally){
+  if(self==null||!Float.isFinite(self.floatValue()))return ally;
+  if(ally==null||!Float.isFinite(ally.floatValue()))return self;
+  return self.floatValue()>=ally.floatValue()?self:ally;
+ }
+ private static boolean isWeaverLapse(String key){
+  return "weaver_time_lapse".equals(key)||"weaver_time_lapse_ally".equals(key);
+ }
  List<Object> abilities(Entity e,int slot,int tick)throws IOException{
   Entity ultimate=null;
   String ultimateKey=null;
   String hero=heroNames[slot];
+  Object[] selfLapse=null,allyLapse=null;
   String prefix="sand_king".equals(hero)?"sandking_":hero+"_";
   List<Object> result=new ArrayList<>();
   for(int j=0;j<24;j++){
@@ -312,10 +321,23 @@ public class ReplayExport {
        ultimate=a;
        ultimateKey=key;
       }
-      skillKeys.add(key);result.add(a(key,n(a,"m_iLevel"),n(a,"m_fCooldown")));
+      skillKeys.add(key);
+      Object[] row=a(key,n(a,"m_iLevel"),n(a,"m_fCooldown"));
+      result.add(row);
+      if("weaver".equals(hero)&&integer((Number)row[1],0)>0){
+        if("weaver_time_lapse".equals(key))selfLapse=row;
+        else if("weaver_time_lapse_ally".equals(key))allyLapse=row;
+      }
     }
   }
-  String state=ultimate==null?null:ultimateState(ultimateKey,n(ultimate,"m_iLevel"),n(ultimate,"m_fCooldown"),
+  Number cooldown=n(ultimate,"m_fCooldown");
+  // A same-tick ally cast can report 30 s on that button before the self
+  // button updates. Use the observed shared cooldown for both views.
+  if(selfLapse!=null&&allyLapse!=null){
+    selfLapse[2]=allyLapse[2]=shareWeaverLapseCooldown((Number)selfLapse[2],(Number)allyLapse[2]);
+    if(isWeaverLapse(ultimateKey))cooldown=(Number)selfLapse[2];
+  }
+  String state=ultimate==null?null:ultimateState(ultimateKey,n(ultimate,"m_iLevel"),cooldown,
     Boolean.TRUE.equals(p(ultimate,"m_bInIndefiniteCooldown")),n(ultimate,"m_nAbilityCurrentCharges"),
     n(ultimate,"m_fAbilityChargeRestoreTimeRemaining"),n(e,"m_flMana"),n(ultimate,"m_iManaCost"));
   trackUltimate(slot,tick,state);

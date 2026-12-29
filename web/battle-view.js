@@ -6,6 +6,7 @@ const BattleView=(()=>{
  const {layers,unitLayers,groupKeys,categories,globalNames,targetedChannels,chosen,select}=BattleIndex;
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
+ const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const relocate='wisp_relocate';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
@@ -31,14 +32,14 @@ const BattleView=(()=>{
   morphling_morph_str:'转力量',morphling_morph_agi:'转敏捷'};
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
- const art=k=>img(k.startsWith('item_')?'item':'spell',k);
+ const art=k=>img(k.startsWith('item_')?'item':'spell',k===allyLapse?lapse:k);
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
-  k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k==='shadow_shaman_ether_shock'?'#ead76e':k==='shadow_shaman_urnaconda'?'#b8ef79':
   k==='shadow_demon_shadow_poison_release'||k==='shadow_demon_demonic_cleanse'?'#82fa82':
   k==='shadow_demon_demonic_purge'||k==='shadow_demon_disruption'?'#ca8bff':
@@ -800,6 +801,32 @@ const BattleView=(()=>{
    }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(m.rewind){
+     const ink=color(m.key),age=time-m.at;
+     if(Math.hypot(m.origin[0]-m.dest[0],m.origin[1]-m.dest[1])>=48&&dist>=4){
+      const occupied=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.6);
+      const q=occupied?Math.min(size/2+3,dist*.4)/dist:0;
+      const tip=[b[0]+(a[0]-b[0])*q,b[1]+(a[1]-b[1])*q];
+      ctx.save();
+      ctx.globalAlpha=1-.55*m.phase;
+      path([a,tip],'#132c26',4);
+      arrow(a,tip,ink,2.15);
+      if(inView(a,9))circle(...a,4,null,ink+'b0',1.3);
+      ctx.restore();
+     }
+     if(age<480&&inView(b,24)){
+      ctx.save();
+      ctx.globalAlpha=1-age/550;
+      circle(...b,5+age/40,ink+'30',ink,1.6);
+      ctx.restore();
+     }
+     if(m.ally&&age<700&&inView(b,24)){
+      const pin=points.find(p=>p.i===m.actor);
+      const point=pin?[pin.u,pin.v]:b;
+      label(m.key,point,4,1.05,art(m.key),'',ink);
+     }
+     continue;
+    }
     if(dist<(m.key===dismember?2.5:4))continue;
     if(m.key===hook){
      const tint=m.ally?'#74ffb8':color(hook);

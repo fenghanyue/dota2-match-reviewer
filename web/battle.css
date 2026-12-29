@@ -105,3 +105,8 @@
 .mapState.mapStateDetail-sd-purge{border-color:#e190ff}
 .mapState.mapStateDetail-sd-cleanse{border-color:#79f5a4}
 .mapState.mapStateDetail-sd-break{left:auto;right:-6px;top:12px;border-color:#e6b49e;z-index:1}
+
+/* Weaver: only fade the portrait, keeping HP and control badges legible. */
+.marker.battleShukuchi>.mapPortrait{opacity:.56}
+.mapState.mapStateDetail-weaver-shukuchi{top:13px;border-color:#83e4df;background:#154447}
+.mapState.mapStateDetail-weaver-swarm{top:13px;border-color:#cde28a;background:#34411d}

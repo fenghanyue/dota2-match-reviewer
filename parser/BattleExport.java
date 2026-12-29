@@ -41,6 +41,18 @@ public final class BattleExport {
     private final List<List<Integer>> life = new ArrayList<>();
     private final Map<Integer,Integer> slots = new HashMap<>();
     private final Point[] previous = new Point[10];
+    private final int[] previousHeroHandle=new int[10], previousHeroMask=new int[10];
+    private final boolean[] previousHeroAlive=new boolean[10];
+    private static final String WEAVER_LAPSE="weaver_time_lapse", WEAVER_ALLY="weaver_time_lapse_ally",
+        WEAVER_SHUKUCHI="weaver_shukuchi", WEAVER_SWARM="weaver_the_swarm",
+        WEAVER_SHUKUCHI_MOD="modifier_weaver_shukuchi", WEAVER_SWARM_MOD="modifier_weaver_swarm_debuff";
+    private final Set<Integer> weaverCuts=new HashSet<>();
+    // Native SHUKUCHI begins with a fade: the modifier exists before the
+    // server sets the invisible unit-state bit. True sight is separate.
+    private static final long UNIT_INVISIBLE=1L<<7;
+    private record Shukuchi(Modifier modifier,int start,int slot) {}
+    private final Map<Integer,Shukuchi> shukuchi=new HashMap<>();
+
     private final int[] aegis = new int[10];
     private final List<Object[]> shields=new ArrayList<>(),actions=new ArrayList<>();
     private final List<Object[]> heroMarks=new ArrayList<>(),swaps=new ArrayList<>();
@@ -611,6 +623,7 @@ public final class BattleExport {
             }
             casts.set(c.id,row);
         }
+        if (WEAVER_LAPSE.equals(c.key)||WEAVER_ALLY.equals(c.key)) weaverRewind(c,l,target);
         if (actor>=0 && l.name.equals("lone_druid_spirit_bear") && rules.enabled(l.name)) {
             Entity bear=bear(actor);
             if (bear!=null) {
@@ -779,6 +792,9 @@ public final class BattleExport {
     void reset() {
         innates.reset();
         Arrays.fill(pendingAim,null);
+        Arrays.fill(previousHeroHandle,0);
+        Arrays.fill(previousHeroAlive,false);
+        weaverCuts.clear();shukuchi.clear();
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
@@ -1680,7 +1696,20 @@ public final class BattleExport {
                     "invoker_cold_snap".equals(ability);
             boolean ghostWalk=m.name.equals("modifier_invoker_ghost_walk_self") &&
                     m.caster==m.parent && "invoker_ghost_walk".equals(ability);
-            if (switched || coldSnap || ghostWalk || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
+            int casterSlot=slot(m.caster);
+            boolean weaver=casterSlot>=0 && "weaver".equals(game.heroNames[casterSlot]);
+            if (weaver && WEAVER_SHUKUCHI_MOD.equals(m.name) && m.caster==m.parent &&
+                    WEAVER_SHUKUCHI.equals(ability) && rules.enabled(WEAVER_SHUKUCHI)) {
+                if (n(entity(m.parent),"m_nUnitState64")!=null) {
+                    diagnostics.put("weaverShukuchiNative",1);
+                    shukuchi.put(m.serial,new Shukuchi(m,now,j));
+                }
+                return;
+            }
+            boolean weaverSwarm=weaver && WEAVER_SWARM_MOD.equals(m.name) && m.caster!=m.parent &&
+                WEAVER_SWARM.equals(ability) && rules.enabled(WEAVER_SWARM);
+            if (weaverSwarm) diagnostics.put("weaverSwarmNative",1);
+            if (switched || coldSnap || ghostWalk || weaverSwarm || BattleRules.control(m.name) || (m.isAura && good(m.aura)) ||
                     (m.name.equals("modifier_faceless_void_timelock_freeze") &&
                         "faceless_void_time_lock".equals(spell(entity(m.ability)))) ||
                     m.name.equals("modifier_stunned") || m.name.equals("modifier_teleporting") ||
@@ -1689,9 +1718,9 @@ public final class BattleExport {
                     (c!=null && c.source==m.parent && c.source==m.caster && rules.selfBuff(c.key,m.name))) {
                 Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
                     key(ability),-1,m.duration,m.ability);
-                if (coldSnap || ghostWalk || graspRoot) {
+                if (coldSnap || ghostWalk || graspRoot || weaverSwarm) {
                     row=Arrays.copyOf(row,13);
-                    row[12]=mask(entity(m.parent)) & mask(entity(m.caster));
+                    row[12]=weaverSwarm ? mask(entity(m.parent)) : mask(entity(m.parent)) & mask(entity(m.caster));
                 }
                 add(links,row);
                 heroEffects.put(m.serial,row);
@@ -3892,6 +3921,28 @@ public final class BattleExport {
         dodges.clear();launches.clear();starts.clear();stops.clear();
     }
 
+    /** Successful cast plus adjacent complete entity packets. The point
+     * on the cast row is often already post-rewind, and a 5 s old sampled
+     * path is not evidence of where the server actually placed the hero. */
+    private void weaverRewind(Cast c,Log l,int recipient) throws IOException {
+        if (!rules.enabled(c.key) || c.slot<0 || !"weaver".equals(game.heroNames[c.slot]) ||
+                (c.flags&(1|32|128|256))!=0 || Math.abs(c.time-now)>70) return;
+        boolean ally=WEAVER_ALLY.equals(c.key);
+        int j=ally?recipient:c.slot;
+        if (j<0 || ally&&(!l.realTarget || c.slot==j || !good(c.target) ||
+                (c.flags&2)==0 || !Objects.equals(game.teams[c.slot],game.teams[j]))) return;
+        Entity unit=game.heroes[j];
+        int h=handle(unit);
+        if (!good(h) || ally&&h!=c.target || h!=previousHeroHandle[j] ||
+                !previousHeroAlive[j] || integer(n(unit,"m_iHealth"),0)<=0) return;
+        Point from=previous[j],to=position(unit);
+        if (from==null || to==null) return;
+        int at=Math.max(now,c.time);
+        // Even a stationary use can restore vitals. Preserve the witnessed
+        // landing but leave the decision to omit a tiny arrow to the viewer.
+        add(moves,at,at,c.id,j,x(from),y(from),x(to),y(to),previousHeroMask[j]&mask(unit));
+        if (from.distance(to)>=48) weaverCuts.add(j);
+    }
     private record Motion(Cast cast,int target,int start,Point from,int visibility,Point requested) {}
     private final Map<Integer,Point> reverseEnds=new HashMap<>();
     private final Map<Integer,Motion> forced=new LinkedHashMap<>();
@@ -4309,6 +4360,32 @@ public final class BattleExport {
         }
         logs.clear();
     }
+    private void updateWeaverInvisibility() throws IOException {
+        for (var it=shukuchi.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            int serial=entry.getKey();
+            Shukuchi state=entry.getValue();
+            Modifier m=state.modifier;
+            Entity hero=game.heroes[state.slot];
+            if (endedMods.contains(serial)||m.parent!=handle(hero)||integer(n(hero,"m_iHealth"),0)<=0) {
+                it.remove();
+                Object[] previous=heroEffects.remove(serial);
+                if (previous!=null) previous[9]=now;
+                continue;
+            }
+            Number flags=n(hero,"m_nUnitState64");
+            boolean invisible=flags!=null && (flags.longValue()&UNIT_INVISIBLE)!=0;
+            Object[] current=heroEffects.get(serial);
+            if (invisible && current==null) {
+                Object[] row=a(now,state.slot,key(m.name),state.slot,m.aura,serial,m.parent,m.caster,
+                    key(WEAVER_SHUKUCHI),-1,Math.max(0,state.start+m.duration-now),m.ability,mask(hero));
+                add(links,row);heroEffects.put(serial,row);
+            } else if (!invisible && current!=null) {
+                current[9]=now;
+                heroEffects.remove(serial);
+            }
+        }
+    }
     private void updateObjects(int tick) throws IOException {
         updateConnections(tick);
         updateIoTethers();
@@ -4320,6 +4397,7 @@ public final class BattleExport {
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        updateWeaverInvisibility();
         updateNightModifiers();
         updateCentaur();
         updateTroll(tick);
@@ -4448,9 +4526,12 @@ public final class BattleExport {
             int alive=integer(n(e,"m_iHealth"),0)>0?1:0;
             boolean change=log.isEmpty()||log.get(log.size()-1)!=alive;
             if (change) {log.add(now);log.add(alive);}
-            if ((alive==1 && ((t&1)==0 || monkeyCuts[j] || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
-                paths[j].at(now,p,game.previousMask[j],change || monkeyCuts[j] || alive==0);
+            if ((alive==1 && ((t&1)==0 || monkeyCuts[j] || weaverCuts.contains(j) || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
+                paths[j].at(now,p,game.previousMask[j],change || monkeyCuts[j] || weaverCuts.contains(j) || alive==0);
             previous[j]=p;
+            previousHeroHandle[j]=handle(e);
+            previousHeroAlive[j]=alive==1;
+            previousHeroMask[j]=game.previousMask[j];
             if ((t&1)==0 || pickedUp==j || triggered.contains(j)) {
                 int held=0;
                 for (int s=0;s<9;s++) {
@@ -4465,6 +4546,7 @@ public final class BattleExport {
             }
         }
         triggered.clear();
+        weaverCuts.clear();
         for (int h:deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);wardFlightOrigins.remove(h);}
         for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
         deleted.clear();
@@ -4618,6 +4700,10 @@ public final class BattleExport {
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}
         for (Area z:nightFearAreas.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+        Integer shukuchiId=names.get(WEAVER_SHUKUCHI_MOD),swarmId=names.get(WEAVER_SWARM_MOD);
+        if (shukuchiId!=null || swarmId!=null) for (Object[] row:heroEffects.values()) {
+            if (row[2].equals(shukuchiId)||row[2].equals(swarmId)) row[9]=now+1;
+        }
         for (int serial:nightEndsOnDeath.keySet()) {
             Object[] row=heroEffects.get(serial);
             if (row!=null) row[9]=now+1;

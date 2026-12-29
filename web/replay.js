@@ -692,6 +692,36 @@ function shamanStatuses(b,deaths){
  }
  for(const s of breaks)statuses[s.target].push(s);
 }
+// Native spell intervals distinguish an attached beetle from its damage
+// ticks, and the invisible part of Shukuchi from its earlier fade.
+function exactWeaverStates(b,deaths){
+ if(b?.version!==1)return;
+ const actor=heroIndex('weaver');
+ if(actor<0)return;
+ const specs=new Map([
+  ['modifier_weaver_shukuchi',['weaver_shukuchi','缩地',true,b.diagnostics?.weaverShukuchiNative]],
+  ['modifier_weaver_swarm_debuff',['weaver_the_swarm','虫群',false,b.diagnostics?.weaverSwarmNative]]
+ ]);
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--){
+  const st=list[i];
+  if(key(st.actor)==='weaver'&&specs.get(st.kind)?.[3])list.splice(i,1);
+ }
+ const seen=new Set();
+ for(const r of b.links||[]){
+  const [start,target,id,source,,serial,parent,caster,declared,stop,duration,button,mask]=r;
+  const kind=b.names[id],spec=specs.get(kind);
+  if(!spec?.[3]||source!==actor||!statuses[target]||b.names[declared]!==spec[0]||
+     !entityHandle(parent)||!entityHandle(caster)||!entityHandle(button)||!Number.isInteger(serial)||
+     (spec[2]?parent!==caster||target!==source:parent===caster||data.teams[target]===data.teams[source]))continue;
+  const from=start/1000,end=Math.min(stop/1000,data.duration+.001,deaths[target].find(t=>t>=from)??Infinity);
+  const interval=serial+':'+start;
+  if(!(end>from)||seen.has(interval))continue;
+  seen.add(interval);
+  statuses[target].push({from,end,removed:end,target,kind,skill:spec[0],tag:spec[1],benefit:spec[2],
+   actor:data.heroNames[source],mask:Number.isInteger(mask)&&mask>=0&&mask<=15?mask:0,flags:0,stacks:[],
+   expectedEnd:duration>0?(start+duration)/1000:null,weaverNative:true});
+ }
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -917,6 +947,7 @@ function packState(){
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
+ exactWeaverStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
@@ -1334,7 +1365,7 @@ function renderMap(){
   const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
   const mark=marks?.length?BattleView.badge(marks):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
-  const cls='marker '+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const cls='marker '+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};

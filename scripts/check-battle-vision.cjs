@@ -159,8 +159,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     const flight=b.flights.find(r=>r[5]===2&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);
     const ownJar=f.key==='shadow_shaman_urnaconda'&&flight&&b.names[flight[2]]===f.key&&
       b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7];
+    const ownSwarm=f.key==='weaver_the_swarm'&&flight&&b.names[flight[2]]===f.key&&d.heroNames[f.actor]==='weaver'&&
+      b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7]&&b.casts[flight[6]][0]<=t;
     const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';
-    assert.ok((ownInvoker||ownJar)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
+    assert.ok((ownInvoker||ownJar||ownSwarm)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
       d.id+' observer trajectory in '+side);
    }
    for(const a of s.actions){
@@ -180,7 +182,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
-        (d.teams[r.actor]===team||visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
+        (m.detail==='weaver-swarm'&&d.teams[target]===team||d.teams[r.actor]===team||
+          visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
       d.id+' hidden status source at '+t+' '+m.key);
     }
    }

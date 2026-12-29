@@ -709,3 +709,6 @@ function test(){
  if(process.argv[2]==='--extract')await extract(process.argv[3]);
  test();
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Boundary coverage for Weaver supplements the core fixture suite.
+require("./test-battle-weaver.cjs").synthetic();

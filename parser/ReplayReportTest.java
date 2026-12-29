@@ -9,6 +9,10 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
   public static void main(String[] args) throws Exception {
+    assert ReplayExport.shareWeaverLapseCooldown(0f,30f).floatValue()==30f; // first ally packet
+    assert ReplayExport.shareWeaverLapseCooldown(30f,0f).floatValue()==30f; // first self packet
+    assert ReplayExport.shareWeaverLapseCooldown(null,0f).floatValue()==0f;
+    assert ReplayExport.shareWeaverLapseCooldown(null,null)==null;
     var clock = new ReplayExport("1", 2, 0, null, null, 0);
     clock.startTick=clock.previousTick=100;
     clock.updateClock(100,false,20);

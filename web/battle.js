@@ -12,6 +12,11 @@ const BattleIndex=(()=>{
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
  const relocate='wisp_relocate';
+ const swarm='weaver_the_swarm',shukuchi='weaver_shukuchi',lapse='weaver_time_lapse',allyLapse=lapse+'_ally',
+  swarmState='modifier_weaver_swarm_debuff',shukuchiState='modifier_weaver_shukuchi';
+ const isLapse=k=>k===lapse||k===allyLapse;
+ const hiddenWeaverState=k=>k==='modifier_shukuchi_geminate_attack_mark'||k==='modifier_shukuchi_slow'||
+  /^modifier_weaver_(?:threads_of_fate|geminate_attack)(?:_|$)/.test(k);
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
  const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
   trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
@@ -71,7 +76,7 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- const importantSkills=new Set(([edge,cart,mount,ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([swarm,shukuchi,lapse,allyLapse,edge,cart,mount,ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -95,7 +100,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_shadow_demon_cleanse')return 'buff';
   if(k===nightAura||nightVoidSlow(k))return 'other';
   if(k===nightBuff)return 'buff';
-  if(k===ghostWalk||k===trollBuff||k===gazeSelf||k===stampState||k===cartState||k===mountState)return 'buff';
+  if(k===ghostWalk||k===shukuchiState||k===trollBuff||k===gazeSelf||k===stampState||k===cartState||k===mountState)return 'buff';
   if(k===stone)return 'stun';
   if(Object.hasOwn(groupControl,k))return 'control';
   // Hexes also set the silence bit. The full effect is a hex.
@@ -146,8 +151,8 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
-  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(g==='state')return k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
@@ -406,7 +411,7 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
@@ -432,6 +437,7 @@ const BattleIndex=(()=>{
    // underlying interval is kept, but its control cue is suspended.
    if(s.nonPiercingImmunity?.some(([from,end])=>from<=t&&t<end))return false;
    if(s.kind===ghostWalk&&side!=='all'&&!same(s.target,side))return false;
+   if(s.kind===shukuchiState&&!s.weaverNative&&side!=='all'&&!same(s.target,side))return false;
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
   }
@@ -502,7 +508,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -673,9 +679,37 @@ const BattleIndex=(()=>{
   }
   const whipStrikes=new Map((b?.regions||[]).filter(z=>castKey(b.casts[z[2]])===rmWhip&&(z[9]&2048))
    .map(z=>[z[2],z[0]]));
+  const rewinds=new Map();
+  const weaver=j=>slot(j)&&Replay.key(data.heroNames[j])==='weaver';
+  const validRewind=(r,c,k)=>weaver(c?.[2])&&slot(r[3])&&r[0]===r[1]&&
+   r[0]>=c[0]&&r[0]-c[0]<=70&&worldPoint(r.slice(4,6))&&worldPoint(r.slice(6,8))&&
+   (k===lapse?r[3]===c[2]:r[3]===c[3]&&r[3]!==c[2]&&data.teams[r[3]]===data.teams[c[2]]);
+  const shukuchiWindows=[];
+  for(const c of b?.casts||[])if(castKey(c)===shukuchi&&weaver(c[2]))shukuchiWindows.push(c);
+  shukuchiWindows.sort((a,b)=>a[0]-b[0]);
+  const shukuchiTimes=shukuchiWindows.map(r=>r[0]);
+  const shukuchiFirst=new Map();
+  for(const r of (shukuchiWindows.length?b.hits:[])){
+   if(cfg(r[1])!==shukuchi||!weaver(r[2])||!slot(r[3])||r[9]<=0||r[12]&(32|128)||
+       data.teams[r[2]]===data.teams[r[3]])continue;
+   // The combat log may precede the same-packet cast by one tick. Each
+   // real inflictor/target pair contributes only its first positive hit.
+   const ref=last(shukuchiTimes,r[0]+35,1),c=shukuchiWindows[ref];
+   if(!c||c[2]!==r[2]||r[0]-c[0]>4050)continue;
+   const id=ref+':'+r[8],prior=shukuchiFirst.get(id);
+   if(!prior||r[0]<prior[0])shukuchiFirst.set(id,r);
+  }
+  const shukuchiHits=new Set(shukuchiFirst.values());
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
+   if(kind==='moves'){
+    const c=b.casts[r[2]],key=castKey(c);
+    if(isLapse(key)){
+     if(!validRewind(r,c,key)||rewinds.has(r[2]))continue;
+     rewinds.set(r[2],r);
+    }
+   }
    const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+1450,untilNextWalk.get(r)??Infinity):r[1];
    index.add(kind,r,r[0],end);
    if(kind==='regions'&&castKey(b.casts[r[2]])==='pudge_meat_hook'&&(r[9]&2048)){
@@ -886,12 +920,17 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
      }
-     const reveal=sourceKnown(r,side,t);
+     const weaverStatus=r.kind===swarmState&&r.skill===swarm||
+      r.kind===shukuchiState&&r.skill===shukuchi;
+     // The affected team can see its own beetle without learning where
+     // Weaver is. Any enemy specialist badge still requires real vision.
+     const reveal=weaverStatus&&own(r.target,side)||sourceKnown(r,side,t);
+     if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
      const ended=kind==='controlEnd';
      if(r.control&&reveal&&allowedKey(r.skill)){
@@ -999,6 +1038,13 @@ const BattleIndex=(()=>{
       const previous=holder.findIndex(m=>m.family===r.kind);
       if(previous<0)holder.push(mark);
       else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
+     }else if(weaverStatus){
+      mark.detail=r.kind===swarmState?'weaver-swarm':'weaver-shukuchi';
+      mark.label=r.kind===swarmState?'虫群附着':'缩地';
+      if(r.kind===shukuchiState&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const previous=holder.findIndex(m=>m.detail===mark.detail);
+      if(previous<0)holder.push(mark);else holder[previous]=mark;
      }else if(reveal&&(r.kind===coldSnap||r.kind===coldFreeze||r.kind===ghostWalk)){
       mark.detail=r.kind===coldSnap?'cold-snap':r.kind===coldFreeze?'cold-freeze':'ghost-walk';
       if(r.kind===coldSnap&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
@@ -1028,6 +1074,7 @@ const BattleIndex=(()=>{
      if(k.startsWith(rm)&&(r[3]<0||r[9]<=0||
        ![rmWhip,rmBox,rmDagger,rmWheel].includes(k)||
        !(r[12]&rmHit)&&k!==rmWhip&&k!==rmBox))continue;
+     if(k===swarm||k===shukuchi&&(!shukuchiHits.has(r)||!p.layers.flights))continue;
      const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
      if((k===stomp||k===edge||k===stampede)&&(!slot(r[2])||!slot(r[3])||
@@ -1059,7 +1106,12 @@ const BattleIndex=(()=>{
       Replay.key(data.heroNames[r[3]])==='invoker'&&same(r[3],side)&&showCast(originCast,side,t);
      const ownRing=[rmDagger,rmWheel,rmTonic].includes(k)&&own(r[3],side)&&
       (!boxDagger||slot(b.casts[r[6]]?.[3])&&own(b.casts[r[6]][3],side));
-     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar)continue;
+     // Untargeted swarm packets carry real linear paths, not the later
+     // beetle attachment target. Only the caster's team sees those paths.
+     const swarmCast=k===swarm?b.casts[r[6]]:null;
+     const ownSwarm=k===swarm&&r[5]===2&&r[4]===-1&&weaver(r[3])&&same(r[3],side)&&
+      swarmCast?.[2]===r[3]&&swarmCast[5]===r[7]&&swarmCast[0]<=t;
+     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -1109,6 +1161,7 @@ const BattleIndex=(()=>{
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
     if(kind==='regions'&&(k===missile||k===ssWards&&!(r[9]&16)))continue;
+    if((kind==='regions'||kind==='impact')&&(k===swarm||k===shukuchi||isLapse(k)))continue;
     if((kind==='regions'||kind==='impact')&&k?.startsWith(rm)&&
        !([rmWhip,rmWheel,rmSpot,rmBox].includes(k)&&
         (k===rmWhip||k===rmWheel&&kind==='regions'&&(r[9]&16)||k===rmWheel&&kind==='impact'&&(r[9]&8)||
@@ -1206,6 +1259,12 @@ const BattleIndex=(()=>{
        if(!first||first.matches&&first.time<=t)aim=c.slice(17,19);
       }
      }
+     // A unit-order pointer and a rewind are distinct. Point the first
+     // at the ally's departure position only once that packet is known.
+     const rewind=k===allyLapse?rewinds.get(extra):null;
+     if(rewind){
+      aim=own(actor,side)&&t>=rewind[0]?rewind.slice(4,6):null;
+     }
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
@@ -1250,6 +1309,13 @@ const BattleIndex=(()=>{
       ...(boost>=0&&t<extraIo[5][boost+1]?{overcharged:true}:{})});
     }else if(kind==='moves'){
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
+     if(isLapse(k)){
+      if(!p.layers.flights||!own(actor,side)||!own(r[3],side)||!alive(r[3],t))continue;
+      const origin=r.slice(4,6),dest=r.slice(6,8);
+      out.moves.push({key:k,cast:r[2],origin,dest,actor:r[3],ended:true,
+       rewind:true,ally:k===allyLapse,at:from,phase:(t-from)/(end-from)});
+      continue;
+     }
      if(k===blast&&!p.layers.flights)continue;
      if(side!=='all'){
       if(k===blast){
