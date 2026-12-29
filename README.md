@@ -4,6 +4,8 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**v0.7.15 五位英雄的战斗回放**　地图上可以看到[戴泽](docs/battle/full-map/dazzle.md)的薄葬倒计时和灵魂投影、[敌法师](docs/battle/full-map/antimage.md)的闪烁与法术反弹、[电炎绝手](docs/battle/full-map/snapfire.md)的逐发火球和队友被喷吐后的飞行轨迹、[独行德鲁伊](docs/battle/full-map/lone-druid.md)从开局起的熊灵位置与血条，以及[发条技师](docs/battle/full-map/clockwerk.md)的钩爪牵引、独立齿轮和照明火箭。已有比赛重新解析原始录像后可补齐新效果。
+
 **v0.7.14 沉默术士回放**　遗言分别显示等待和沉默，范围遗言按实体区分米波本体与分身。全领域静默在地图顶端提示，实际命中的英雄分别倒计时。[实录与复测](docs/battle/full-map/silencer.md)
 
 **v0.7.13 蝙蝠骑士、变体精灵和不朽尸王回放**　[蝙蝠骑士](docs/battle/full-map/batrider.md)的普攻天赋和技能共用燃油层数，火路与枷锁跟着战况变化。[变体精灵](docs/battle/full-map/morphling.md)显示转力量、转敏捷、波浪位移和当前复制的英雄。[不朽尸王](docs/battle/full-map/undying.md)的噬魂用颜色区分回血和伤害，墓碑被打掉时倒计时同步消失。
