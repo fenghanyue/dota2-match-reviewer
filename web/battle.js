@@ -168,9 +168,10 @@ const BattleIndex=(()=>{
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
  // Standalone consumers can load the generic index without the hero renderers.
  const heroRules=[
+  // Reserve archer positions before placing hero countdowns.
+  typeof BattleClinkz!=='undefined'&&BattleClinkz,
   typeof BattleLegion!=='undefined'&&BattleLegion,
-  typeof BattleKez!=='undefined'&&BattleKez,
-  typeof BattleClinkz!=='undefined'&&BattleClinkz
+  typeof BattleKez!=='undefined'&&BattleKez
  ].filter(Boolean);
  const lance='phantom_lancer_spirit_lance',rush='phantom_lancer_phantom_edge',doppel='phantom_lancer_doppelwalk',
   juxta='phantom_lancer_juxtapose',juxtaMod='modifier_'+juxta+'_invisibility',

@@ -1,0 +1,65 @@
+// Compare the real launch packets counted by BattleTrioAudit with the
+// exported flights, by server tick of the hero's cast (not game clock).
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const ledger=path.join(__dirname,'../docs/battle/full-map/legion-kez-clinkz.tsv');
+const [header,...lines]=fs.readFileSync(ledger,'utf8').trim().split('\n').map(line=>line.split('\t'));
+const army='clinkz_burning_army',barrage='clinkz_burning_barrage';
+const samples=lines.map(row=>Object.fromEntries(header.map((k,i)=>[k,i===0||i===header.length-1?row[i]:Number(row[i])])));
+const launches=s=>s['channel_tick=arrows']==='-'?[]:s['channel_tick=arrows'].split(' ').map(pair=>pair.split('=').map(Number));
+function checkLedger(){
+ assert.equal(samples.length,45);
+ assert.equal(new Set(samples.map(s=>s.id)).size,45);
+ const counts=['legion_commander','kez','clinkz'].map(hero=>samples.filter(s=>
+  header.some(k=>k.startsWith(hero+'_')&&s[k]>0)).length);
+ assert.deepEqual(counts,[22,15,14]);
+ const total=k=>samples.reduce((n,s)=>n+s[k],0);
+ const distribution=Array(6).fill(0);
+ for(const s of samples){
+  assert.equal(s.kez_grappling_claw,s.tree+s.unit,s.id);
+  const casts=launches(s);
+  assert.equal(casts.length,s[barrage],s.id);
+  assert.equal(casts.reduce((n,[,m])=>n+m,0),s.arrows,s.id);
+  let prev=0;
+  for(const [tick,n] of casts){
+   assert.ok(tick>prev&&n>=1&&n<=6,s.id);
+   distribution[n-1]++;prev=tick;
+  }
+ }
+ assert.deepEqual(distribution,[5,3,26,47,33,70]);
+ assert.deepEqual(['unit','tree',army,barrage,'arrows'].map(total),[380,251,5,184,862]);
+}
+function checkReplay(s,d){
+ const b=d.battle,j=d.heroNames.indexOf('clinkz'),launchesByTick=[],armies=[];
+ assert.equal(String(d.id),s.id);
+ const counts=new Map();
+ for(const f of b.flights)if(f[3]===j&&f[5]===2&&b.names[f[2]]===barrage){
+  const i=f[6],c=b.casts[i];
+  assert.ok(c&&c[2]===j&&c[1]===f[2]&&c[5]===f[7],s.id+' unbound arrow '+f[9]);
+  counts.set(i,(counts.get(i)||0)+1);
+ }
+ const channels=new Set(b.channels.map(r=>r[2]));
+ for(const [i,c] of b.casts.entries())if(c[2]===j){
+  if(b.names[c[1]]===barrage){
+   assert.ok(channels.has(i),s.id+' missing channel '+c[8]);
+   launchesByTick.push([c[8],counts.get(i)||0]);
+  }else if(b.names[c[1]]===army){
+   const bodies=b.regions.filter(r=>r[2]===i&&b.names[r[25]]==='npc_dota_clinkz_skeleton_archer');
+   assert.equal(bodies.length,6,s.id);
+   armies.push(...bodies.map(r=>r[3]));
+  }
+ }
+ assert.deepEqual(launchesByTick,launches(s),s.id);
+ assert.equal(new Set(armies).size,s[army]*6,s.id);
+ console.log('PASS',s.id,'army archers',armies.length,'channels',s[barrage],'arrows',s.arrows);
+}
+module.exports={checkLedger};
+if(require.main===module){
+ checkLedger();
+ const dirs=process.argv.slice(2);
+ if(dirs.length)for(const s of samples)if(s[barrage]||s[army]){
+  const file=dirs.map(dir=>path.join(dir,s.id+'.json')).find(p=>fs.existsSync(p));
+  assert.ok(file,'Missing export for '+s.id);
+  checkReplay(s,JSON.parse(fs.readFileSync(file,'utf8')));
+ }
+}

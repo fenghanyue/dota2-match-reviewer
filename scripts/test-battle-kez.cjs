@@ -149,6 +149,7 @@ function synthetic(){
   assert.equal(state(at(3.61),'锁定'),undefined);
   delete index.p.overrides['skill:'+blade];
   index.p.layers.states=false;
+  assert.equal(channel(at(9.8)),undefined);
   assert.equal(index.hero(0,12120,'dire'),null);
   assert.equal(state(at(12.12),'隐身'),undefined);
   index.p.layers.states=true;

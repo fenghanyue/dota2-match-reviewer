@@ -161,7 +161,7 @@ const BattleKez=(()=>{
      continue;
     }
     if(kind==='prep'){
-     if(where&&(own(actor,side)||visible(s.mask,side)&&known(actor,from,side)))
+     if(p.layers.states&&where&&(own(actor,side)||visible(s.mask,side)&&known(actor,from,side)))
       out.channels.push({key,actor,bar:true,normal:1000,elapsed:t-from});
      continue;
     }
