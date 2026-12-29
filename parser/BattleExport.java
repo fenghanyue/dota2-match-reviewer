@@ -2216,6 +2216,15 @@ public final class BattleExport {
                 && o.tick<=c.tick && c.tick-o.tick<=ORDER_TICKS && p.near(o.point)) return true;
         return false;
     }
+    private boolean delayedDecay(Cast c,Particle p) {
+        // A long walk can outlast the normal order window. Only corroborate
+        // a fresh, caster-bound impact with the identical point and ability.
+        if (!"undying_decay".equals(c.key) || !good(c.source) || !good(c.ability)
+                || p.caster!=c.source || Math.abs(p.created-c.time)>70) return false;
+        for (Order o:orders) if (o.type==5 && o.source==c.source && o.ability==c.ability
+                && o.key.equals(c.key) && c.tick-o.tick>ORDER_TICKS && p.origin.equals(o.point)) return true;
+        return false;
+    }
     private void measuredAxis(int id,Particle p,String skill,Point end,int width,int length) {
         if (p.origin==null || end==null || !good(p.caster)) return;
         Cast c=closest(skill,p.caster,0,750);
@@ -2360,7 +2369,7 @@ public final class BattleExport {
             Cast c=it.next();
             if (now-c.time>(self?100:3000) || !c.key.equals(skill) || good(p.caster) && p.caster!=c.source ||
                     good(p.owner) && p.owner!=c.source) continue;
-            if (self ? p.owner!=c.source : !confirmedPoint(c,p.origin)) continue;
+            if (self ? p.owner!=c.source : !confirmedPoint(c,p.origin) && !delayedDecay(c,p)) continue;
             if (cast!=null) {note("ambiguousFlash");return;}
             cast=c;
         }

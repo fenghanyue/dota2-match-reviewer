@@ -100,6 +100,15 @@ function audit(dir){
   if(u<0)continue;
   const {at,index,run}=load(d),b=d.battle,k=c=>b.names[c[1]],own=d.teams[u]===2?'rad':'dire';
   const times=new Set(),sample=t=>{for(const m of [t-1,t,t+1])if(m>=0&&m<=d.duration*1000)times.add(m)};
+  // The orders preceded the actual Decay particles by 108 and 132 ticks.
+  // Only the observed impact, never the earlier click, should show a circle.
+  const delayed={'9167091610.json':[982267,22804.215,16009.633],'9168899930.json':[1002300,16633.906,17141.395]}[file];
+  if(delayed){
+   const [t,x,y]=delayed,ring=ms=>at(ms/1000).areas.find(a=>a.actor===u&&a.key===decay&&a.impact);
+   assert.ok(!ring(t-1),file+' premature Decay');
+   const a=ring(t);
+   assert.ok(a&&a.radius===325&&Math.hypot(a.point[0]-x,a.point[1]-y)<.01,file+' missing delayed Decay');
+  }
   const nativeTombs=[];
   total.games++;
   for(const c of b.casts){
