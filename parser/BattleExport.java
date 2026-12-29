@@ -782,6 +782,7 @@ public final class BattleExport {
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
+        boxes.clear();boxPops.clear();emittedBoxPops.clear();wheelDurations.clear();spotlights.clear();
         nightFearStarts.clear();nightFearAreas.clear();nightEndsOnDeath.clear();
         nightVoidHits.clear();nightVoidDone.clear();
         callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
@@ -1028,6 +1029,174 @@ public final class BattleExport {
             add(regions,row);
         }
     }
+    private static final String RM="ringmaster_", RM_BOX=RM+"the_box", RM_DAGGER=RM+"impalement",
+        RM_WHEEL=RM+"wheel", RM_SPOT=RM+"spotlight", RM_WHIP=RM+"tame_the_beasts",
+        RM_RIDE=RM+"summon_unicycle", RM_CUSHION=RM+"whoopee_cushion";
+    private static final String RM_BOX_BUFF="modifier_"+RM_BOX+"_buff",
+        RM_WHEEL_PULL="modifier_"+RM_WHEEL+"_mesmerize_pull", RM_WHEEL_KNOCK="modifier_"+RM_WHEEL+"_knockback", RM_RIDE_BUFF="modifier_ringmaster_unicycle_movement",
+        RM_WHIP_FEAR="modifier_"+RM_WHIP+"_fear", RM_DAGGER_RESOURCE="ringmaster_wheel_dagger";
+    private static final int RM_BOX_DAGGER=8192, RM_HIT=16384;
+    private record BoxLive(Modifier modifier,Cast cast) {}
+    private record BoxPop(BoxLive box,int end,Point point,int visibility) {}
+    private record Spotlight(Area area,Set<Integer> serials) {}
+    private final Map<Integer,Spotlight> spotlights=new LinkedHashMap<>();
+    private final Set<BoxPop> emittedBoxPops=new HashSet<>();
+    private final Map<Integer,BoxLive> boxes=new LinkedHashMap<>();
+    private final Deque<BoxPop> boxPops=new ArrayDeque<>();
+    private final Map<Integer,Integer> wheelDurations=new HashMap<>();
+
+    private boolean ringmasterState(Modifier m,int recipient) throws IOException {
+        String skill=switch(m.name) {
+            case RM_BOX_BUFF -> RM_BOX;
+            case RM_WHEEL_PULL, RM_WHEEL_KNOCK -> RM_WHEEL;
+            case RM_RIDE_BUFF -> RM_RIDE;
+            case RM_WHIP_FEAR -> RM_WHIP;
+            default -> null;
+        };
+        if (skill==null || !rules.enabled(skill) || !skill.equals(spell(entity(m.ability))) ||
+                recipient<0 || slot(m.caster)<0) return false;
+        Object[] row=a(now,recipient,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,
+            key(skill),-1,m.duration,m.ability,mask(entity(m.parent))&mask(entity(m.caster)));
+        add(links,row);heroEffects.put(m.serial,row);
+        if (skill.equals(RM_BOX) && !m.isAura) {
+            Cast c=closest(skill,m.caster,m.ability,100);
+            if (c!=null && Math.abs(c.time-now)<=70 && (c.flags&2)!=0 &&
+                    (c.target==m.parent || c.target==0 && c.source==m.parent))
+                boxes.put(m.serial,new BoxLive(m,c));
+        }
+        return true;
+    }
+
+    private void ringmasterPops() {
+        boxPops.removeIf(pop->now-pop.end>100);
+        emittedBoxPops.retainAll(boxPops);
+        for (Iterator<BoxLive> it=boxes.values().iterator();it.hasNext();) {
+            BoxLive box=it.next();
+            if (!endedMods.contains(box.modifier.serial) && now-box.cast.time<=8000) continue;
+            it.remove();
+            if (!endedMods.contains(box.modifier.serial)) continue;
+            Entity target=entity(box.modifier.parent);
+            Point point=null;
+            for (Particle p:particles.values()) if (p.name.equals("ringmaster_hex_magic_end") &&
+                    p.caster==box.modifier.parent && p.origin!=null && Math.abs(now-p.created)<=70) {
+                if (point!=null && !point.near(p.origin)) {point=null;break;}
+                point=p.origin;
+            }
+            if (point!=null) boxPops.addLast(new BoxPop(box,now,point,mask(target)));
+        }
+    }
+
+    private BoxPop boxProjectile(Linear l) {
+        if (!RM_DAGGER_RESOURCE.equals(l.resource) || !rules.enabled(RM_BOX)) return null;
+        BoxPop result=null;
+        for (BoxPop pop:boxPops) {
+            Cast cast=pop.box.cast;
+            if (l.source!=cast.source || l.distance>1320 || Math.hypot(l.vx,l.vy)<1) continue;
+            // Native Box fans start 32 units radially outward from the
+            // actual open effect. A manual dagger can share the packet
+            // and caster, but has a much longer native distance.
+            double dx=l.origin.x-pop.point.x,dy=l.origin.y-pop.point.y;
+            double speed=Math.hypot(l.vx,l.vy);
+            if (Math.hypot(dx-32*l.vx/speed,dy-32*l.vy/speed)>2) continue;
+            if (result!=null) return null;
+            result=pop;
+        }
+        return result;
+    }
+
+    private void ringmasterSpotlight() throws IOException {
+        if (!rules.enabled(RM_SPOT)) return;
+        for (Iterator<Spotlight> it=spotlights.values().iterator();it.hasNext();) {
+            Spotlight spot=it.next();
+            spot.serials.removeAll(endedMods);
+            if (spot.serials.isEmpty()) {spot.area.finish(now);it.remove();}
+        }
+        for (Modifier m:pendingMods) {
+            if (!m.name.equals("modifier_"+RM_SPOT+"_thinker") || endedMods.contains(m.serial) ||
+                    !RM_SPOT.equals(spell(entity(m.ability)))) continue;
+            Cast c=closest(RM_SPOT,m.caster,m.ability,100);
+            if (c==null || c.slot<0 || m.duration<=0 || m.duration>12000) continue;
+            Point center=position(entity(m.parent));
+            if (center==null) continue;
+            int lens=0;
+            for (Particle p:particles.values())
+                if (p.owner==m.parent && p.name.equals("ringmaster_spotlight_lightshaft") &&
+                        p.rx==p.ry && p.rx==p.rz && p.rx>=275 && p.rx<1200) lens=Math.round(p.rx);
+            if (lens<=0) continue;
+            Spotlight spot=spotlights.get(c.id);
+            if (spot==null) {
+                Area area=new Area(c,m.parent,m.serial,Math.max(c.time,now),m.duration,center,
+                    BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL);
+                // The enclosing circle describes potential coverage only.
+                area.radius=450+lens;area.expected=area.radius;area.measured=lens;
+                area.firstMask=mask(entity(m.parent));
+                spot=new Spotlight(area,new HashSet<>());
+                spotlights.put(c.id,spot);
+            }
+            if (spot.area.center.near(center)) spot.serials.add(m.serial);
+        }
+    }
+
+    private void ringmasterParticles() throws IOException {
+        for (Particle p:particles.values()) {
+            if (p.used) continue;
+            if ((p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")) &&
+                    rules.enabled(RM_WHEEL)) {
+                Area z=active.get(p.owner);
+                if (z==null || !RM_WHEEL.equals(z.cast.key) || (z.evidence&BattleRules.SUMMON)==0) continue;
+                int radius=Math.round(p.rx);
+                if (radius<500 || radius>2000 || p.rx!=p.ry || p.rx!=p.rz) continue;
+                z.radius=radius;z.expected=radius;z.measured=p.rx;z.evidence|=BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.PARTICLE;
+                if (p.name.equals("ringmaster_ult_mesmerize") && z.waves.isEmpty()) {
+                    Integer duration=wheelDurations.get(p.owner);
+                    if (duration!=null && duration>0 && z.center!=null) {
+                        z.normal=duration;
+                        z.waves.add(now);z.waves.add(z.center.ix());z.waves.add(z.center.iy());z.waves.add(z.radius);
+                    }
+                }
+                p.used=true;
+            }
+            if (!p.name.equals("ringmaster_wheel_aoe") || !rules.enabled(RM_WHEEL) || p.origin==null) continue;
+            Area matched=null;
+            for (Area z:active.values()) {
+                if (!RM_WHEEL.equals(z.cast.key) || z.cast.source!=p.caster || (z.evidence&BattleRules.SUMMON)==0 ||
+                        z.center==null || !z.center.near(p.origin)) continue;
+                if (matched!=null) {matched=null;break;}
+                matched=z;
+            }
+            if (matched!=null && matched.radius>0) {
+                ringmasterImpact(matched.cast,matched.parent,p.origin,matched.radius,matched.firstMask);
+                p.used=true;
+            }
+        }
+    }
+
+    private void ringmasterImpact(Cast cast,int owner,Point pt,int radius,int vis) throws IOException {
+        add(regions,now,now,cast.id,owner,pt.x,pt.y,radius,0,vis,
+            BattleRules.SPECIAL|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.INSTANT,now,
+            List.of(),List.of(),0,now,0,0,0,now,0,radius,radius,now,now,-1);
+    }
+
+    private boolean ringmasterDamage(Log l,int actor,int target,int victim) {
+        if (target<0 || actor<0 || l.amount<=0 || !l.type.equals("damage") || !rules.enabled(l.name)) return false;
+        if (l.name.equals(RM_DAGGER)) {
+            int source=handle(game.heroes[actor]);
+            for (Modifier m:pendingMods)
+                if (m.name.equals("modifier_"+RM_DAGGER+"_bleed") && m.parent==victim && m.caster==source)
+                    return true;
+        }
+        if (l.name.equals(RM_WHEEL)) {
+            int source=handle(game.heroes[actor]);
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && p.origin!=null &&
+                    p.name.equals("ringmaster_wheel_aoe")) {
+                Point hit=position(entity(victim));
+                if (hit!=null && hit.distance(p.origin)<=Math.max(500,p.rx)+48 &&
+                        l.category==0) return true;
+            }
+        }
+        return false;
+    }
+
     private static final String NIGHT_VOID="night_stalker_void", NIGHT_FEAR="night_stalker_crippling_fear",
         NIGHT_DARKNESS="night_stalker_darkness", NIGHT_FEAR_AURA="modifier_"+NIGHT_FEAR+"_aura",
         NIGHT_FEAR_SILENCE="modifier_"+NIGHT_FEAR, NIGHT_DARKNESS_SELF="modifier_"+NIGHT_DARKNESS;
@@ -1320,7 +1489,7 @@ public final class BattleExport {
         }
         int j=slot(m.parent);
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
-        if (shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || exactMaledict(m,j)) return;
+        if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
@@ -1336,6 +1505,8 @@ public final class BattleExport {
                 boolean hop=BattleRules.COOKIE.equals(c.key) && c.target==m.parent
                     && m.name.equals("modifier_snapfire_firesnap_cookie_short_hop")
                     && now>=c.time-100 && now-c.time<2000;
+                boolean cushion=RM_CUSHION.equals(c.key) && m.parent==m.caster &&
+                    m.name.equals("modifier_"+RM_CUSHION+"_active") && Math.abs(c.time-now)<=70;
                 boolean push=BattleRules.PUSH.contains(c.key) && !c.key.equals("item_tpscroll")
                     && now-c.time<300 && (c.target==m.parent || c.source==m.parent)
                     && BattleRules.motion(m.name);
@@ -1350,7 +1521,7 @@ public final class BattleExport {
                     now>=c.time && now-c.time<=1500;
                 boolean pull=BattleRules.pullMotion(c.key,m.name) && c.target==m.parent
                     && Math.abs(now-c.time)<300;
-                if ((hop||push||reverse||blast||pull) && previous[j]!=null) {
+                if ((hop||push||reverse||blast||pull||cushion) && previous[j]!=null) {
                     Point origin=previous[j], requested=null;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
@@ -1688,6 +1859,11 @@ public final class BattleExport {
             if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
             if (i==2&&SS_JAR.equals(p.name)) {p.speed=v.getX();p.width=v.getY();}
             if (i==4 && BattleRules.AFTERIMAGE.equals(p.name)) p.origin=world(v.getX(),v.getY());
+            if (i==3 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize"))
+                    && v.getY()>=2 && v.getY()<=4 && good(p.owner))
+                wheelDurations.put(p.owner,millis(v.getY()));
+            if (i==1 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")
+                    || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
                 p.graspDelay=v.getX();
@@ -3478,6 +3654,10 @@ public final class BattleExport {
     }
     private Cast lineCast(Linear l) {
         String k=rules.linear(l.resource);
+        if (RM_DAGGER.equals(k)) {
+            Cast direct=closest(k,l.source,0,100);
+            return direct!=null && Math.abs(direct.time-now)<=70 && l.distance>=1500?direct:null;
+        }
         if (BattleRules.MARCH.equals(k)) {
             // Rearm can create overlapping marches. Every machine starts
             // on the back edge of its own square and crosses the full span.
@@ -3509,11 +3689,20 @@ public final class BattleExport {
         return matchResource(l.resource,l.source,3500);
     }
     private void startLine(Linear l) throws IOException {
-        Cast cast=lineCast(l);
-        String k=cast==null?rules.linear(l.resource):cast.key;
+        BoxPop pop=boxProjectile(l);
+        Cast cast=pop==null?lineCast(l):pop.box.cast;
+        String k=pop!=null?RM_DAGGER:cast==null?rules.linear(l.resource):cast.key;
         if (k==null) {unknown("linearNoSpell",l.resource,game.unitName(entity(l.source)));return;}
+        if (RM_DAGGER.equals(k) && pop==null && cast==null && l.distance<1500) {
+            note("ringmasterUnboundShortDagger"); // Don't present a guessed manual cast.
+            return;
+        }
         int actor=slot(l.source);
         if (linear.size()>4096) {note("linearOverflow");return;}
+        if (pop!=null) {
+            actor=cast.slot;
+            if (emittedBoxPops.add(pop)) ringmasterImpact(cast,pop.box.modifier.parent,pop.point,225+areaBonus(cast),pop.visibility);
+        }
         BattleRules.Width width=cast==null?null:rules.width(k,l.distance);
         int bonus=width==null?0:areaBonus(cast);
         if (BattleRules.BLAST.equals(k)) {
@@ -3550,9 +3739,14 @@ public final class BattleExport {
                 ring.finish(now);
             }
         }
-        if (linear.put(l.id,a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
+        Object[] line=a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
                 l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
-                width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus))!=null)
+                width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus);
+        if (pop!=null) {
+            line=Arrays.copyOf(line,21);
+            line[20]=RM_BOX_DAGGER;
+        }
+        if (linear.put(l.id,line)!=null)
             note("linearReuse");
     }
     private void updateFlights() throws IOException {
@@ -3807,6 +4001,8 @@ public final class BattleExport {
                             row[7]=m.parent;
                             row[3]=slot(m.parent);
                             row[16]=(int)row[16]|BattleRules.LOG_TARGET;
+                            Point recipient=position(entity(m.parent));
+                            row[17]=x(recipient);row[18]=y(recipient);row[19]=Math.max(c.time,now);
                         }
                         break;
                     }
@@ -3953,7 +4149,7 @@ public final class BattleExport {
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
-                            l.amount,l.category,slot(l.owner),l.flags|(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0),-1);
+                            l.amount,l.category,slot(l.owner),l.flags|(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -4010,6 +4206,9 @@ public final class BattleExport {
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
         for (int id:newUnits) unitStart(id,tick);
+        ringmasterPops();
+        ringmasterSpotlight();
+        ringmasterParticles();
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
         fingerBeams(tick);
@@ -4079,6 +4278,7 @@ public final class BattleExport {
             if ((z.serial!=0 && endedMods.contains(z.serial)) || deleted.contains(z.parent)
                     || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
                     || (z.serial==0 && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
+                wheelDurations.remove(z.parent);
                 z.finish(now);it.remove();
             }
         }
@@ -4293,6 +4493,7 @@ public final class BattleExport {
         if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
         if (!passives.isEmpty()) out.put("innates",passives);
+        for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}
         for (Area z:nightFearAreas.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (int serial:nightEndsOnDeath.keySet()) {
             Object[] row=heroEffects.get(serial);

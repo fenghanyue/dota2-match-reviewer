@@ -147,6 +147,15 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
    for(const f of s.flights){
+    if(['ringmaster_impalement','ringmaster_wheel','ringmaster_strongman_tonic'].includes(f.key)){
+     assert.equal(d.teams[f.actor],team,d.id+' hidden Ringmaster flight source');
+     const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);
+     assert.ok(row,d.id+' missing native Ringmaster flight');
+     if(f.key==='ringmaster_strongman_tonic')assert.ok(row[5]===1&&d.teams[f.target]===team,d.id+' hidden tonic recipient');
+     else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' unverified Ringmaster trajectory');
+     if(f.boxDagger)assert.ok(row[20]&8192&&d.teams[b.casts[row[6]][3]]===team,d.id+' hidden Box flight recipient');
+     continue;
+    }
     const flight=b.flights.find(r=>r[5]===2&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);
     const ownJar=f.key==='shadow_shaman_urnaconda'&&flight&&b.names[flight[2]]===f.key&&
       b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7];

@@ -520,6 +520,30 @@ function controlCasts(b){
 const sdPrefix='shadow_demon_',sdDisrupt=sdPrefix+'disruption',sdPoison=sdPrefix+'shadow_poison',
  sdPurge=sdPrefix+'demonic_purge',sdCleanse=sdPrefix+'demonic_cleanse',
  sdShared='modifier_shadow_demon_purge_slow',sdFriendly='modifier_shadow_demon_cleanse';
+function ringmasterStatuses(b,deaths){
+ const effects=new Map([
+  ['modifier_ringmaster_the_box_buff',['ringmaster_the_box','逃生技',true,0]],
+  ['modifier_ringmaster_wheel_mesmerize_pull',['ringmaster_wheel','魅惑',false,1]],
+  ['modifier_ringmaster_wheel_knockback',['ringmaster_wheel','击退',false,1]],
+  ['modifier_ringmaster_tame_the_beasts_fear',['ringmaster_tame_the_beasts','恐惧',false,1]],
+  ['modifier_ringmaster_unicycle_movement',['ringmaster_summon_unicycle','独轮车',true,0]],
+ ]);
+ const native=(b?.links||[]).filter(r=>effects.has(b.names[r[2]])&&effects.get(b.names[r[2]])[0]===b.names[r[8]]&&
+   r[6]>0&&r[7]>0&&r[5]>0&&Number.isInteger(r[0])&&r[0]>=0&&r[9]!==r[0]&&statuses[r[1]]&&statuses[r[3]]);
+ const exact=new Set(native.map(r=>r[1]+':'+b.names[r[2]]+':'+r[3]));
+ for(let j=0;j<statuses.length;j++)
+  statuses[j]=statuses[j].filter(s=>!exact.has(j+':'+s.kind+':'+heroIndex(s.actor)));
+ for(const r of native){
+  const [at,target,id,source,,,,, ,end,nominal,,mask]=r,kind=b.names[id];
+  const [skill,tag,benefit,flags]=effects.get(kind),from=at/1000;
+  const expectedEnd=nominal>0?(at+nominal)/1000:null;
+  const death=deaths[target].find(t=>t>=from)??Infinity;
+  const close=Math.min(death,end>at?end/1000:expectedEnd??Infinity,data.duration+.001);
+  if(close<=from)continue;
+  statuses[target].push({from,end:close,target,expectedEnd,actor:data.heroNames[source],kind,skill,benefit,tag,
+   mask:Number.isInteger(mask)?mask:0,flags,stacks:[]});
+ }
+}
 function shadowDemonStatuses(b,deaths){
  // Prefer the native modifier ability and serial, independently of the
  // combat-log display name. Never pair a different controller's instance.
@@ -856,6 +880,7 @@ function packState(){
  exactNightStalkerStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
+ ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
   const death=deaths[s.target].find(t=>t>=s.from);

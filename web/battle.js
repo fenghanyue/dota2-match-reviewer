@@ -39,6 +39,17 @@ const BattleIndex=(()=>{
   ssChicken='modifier_'+ss+'self_hex',ssChickenSpeed='modifier_'+ss+'chicken_speed',
   ssBreak='modifier_'+ssHex+'_break';
  const ssDetailed=new Set(['modifier_'+ssHex,'modifier_'+ssShackles,ssChicken,ssChickenSpeed,ssBreak]);
+ const rm='ringmaster_',rmBox=rm+'the_box',rmDagger=rm+'impalement',rmWheel=rm+'wheel',rmSpot=rm+'spotlight',
+  rmWhip=rm+'tame_the_beasts',rmTonic=rm+'strongman_tonic',rmMirror=rm+'funhouse_mirror',
+  rmCushion=rm+'whoopee_cushion',rmRide=rm+'summon_unicycle',rmBoxDagger=8192,rmHit=16384;
+ const rmBadges=new Map([
+  ['modifier_'+rmBox+'_buff',[rmBox,'rm-box','逃生技']],
+  ['modifier_'+rmWheel+'_mesmerize_pull',[rmWheel,'rm-charm','魅惑']],
+  ['modifier_'+rmWheel+'_knockback',[rmWheel,'rm-knock','击退']],
+  ['modifier_'+rmWhip+'_fear',[rmWhip,'rm-fear','恐惧']],
+  ['modifier_ringmaster_unicycle_movement',[rmRide,'rm-ride','独轮车']],
+ ]);
+ const rmMapHidden=s=>!rmBadges.has(s.kind)&&(s.skill?.startsWith(rm)||s.kind.startsWith('modifier_'+rm));
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -53,7 +64,7 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- const importantSkills=new Set(([ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
+ const importantSkills=new Set(([ssShock,ssHex,ssShackles,ssFowl,ssUrn,callDown,flak,missile,ioSpirits,ioOvercharge,nightVoid,nightFear,nightDark,nightFeast,sdDisrupt,sdPoison,sdRelease,sdPurge,sdCleanse,rmBox,rmDagger,rmWheel,rmSpot,rmWhip,rmTonic,rmMirror,rmCushion,rmRide].join(' ')+' '+splitShot+' '+restoration+' medusa_mystic_snake sniper_shrapnel shadow_demon_shadow_poison zuus_cloud invoker_sun_strike '+
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
@@ -71,6 +82,7 @@ const BattleIndex=(()=>{
   if(k===ssChicken||k===ssChickenSpeed)return 'buff';
   if(k==='modifier_'+ssHex||k==='modifier_'+ssShackles)return 'stun';
   if(k===ssFriend)return 'other';
+  if(rmBadges.has(k))return k==='modifier_'+rmBox+'_buff'||k==='modifier_ringmaster_unicycle_movement'?'buff':'stun';
   if(k===nightSilence)return 'silence';
   if(k==='modifier_'+sdDisrupt)return 'stun';
   if(k==='modifier_shadow_demon_cleanse')return 'buff';
@@ -127,7 +139,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return ssDetailed.has(k)||sdBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
   return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
@@ -483,7 +495,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||rmMapHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -652,6 +664,8 @@ const BattleIndex=(()=>{
    if(!(end>from))continue;
    index.add('missileUnit',r,from,end,moving);
   }
+  const whipStrikes=new Map((b?.regions||[]).filter(z=>castKey(b.casts[z[2]])===rmWhip&&(z[9]&2048))
+   .map(z=>[z[2],z[0]]));
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
@@ -688,6 +702,11 @@ const BattleIndex=(()=>{
       const proof=Math.max(end,r[10]??end);
       index.add('springEnd',r,proof,proof+700);
      }
+    }else if(castKey(b.casts[r[2]])===rmWhip&&endedEarly(r)){
+     // Crack can fire a few packets after a manually stopped channel.
+     // Only show the interrupt cue once the native strike window closed.
+     const release=Math.abs(whipStrikes.get(r[2])-end)<=300;
+     if(!release)index.add('interrupted',r,end+300,end+850);
     }else if(endedEarly(r))index.add('interrupted',r,end,end+700);
    }
   }
@@ -860,7 +879,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(rmMapHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -903,6 +922,19 @@ const BattleIndex=(()=>{
       }
       const previous=holder.findIndex(m=>m.family===mark.family);
       if(previous<0)holder.push(mark);else if((!fowl||r.kind===ssChicken)&&(mark.detail||!holder[previous].detail))holder[previous]=mark;
+     }else if(rmBadges.has(r.kind)){
+      const [skill,detail,label]=rmBadges.get(r.kind);
+      if(!allowedKey(skill))continue;
+      // Status identity may be known without the enemy caster being visible.
+      // Do not show skill ownership for controls in that case.
+      if(reveal||skill===rmRide&&own(r.target,side)){
+       mark.skill=skill;mark.detail=detail;mark.label=label;
+       if(skill!==rmRide&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      }else if(skill===rmRide||skill===rmBox)continue;
+      mark.family=r.kind;
+      const previous=holder.findIndex(m=>m.family===r.kind);
+      if(previous<0)holder.push(mark);else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
      }else if(r.kind===nightSilence||r.kind===nightBuff){
       const skill=r.kind===nightBuff?nightDark:nightFear;
       if((reveal&&!allowedKey(skill))||(!reveal&&skill===nightDark))continue;
@@ -971,6 +1003,12 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     // For Ringmaster, periodic damage is not a fresh impact. Fresh
+     // exports mark actual qualifying packets; legacy files retain only
+     // damage records whose original spell is independently unambiguous.
+     if(k.startsWith(rm)&&(r[3]<0||r[9]<=0||
+       ![rmWhip,rmBox,rmDagger,rmWheel].includes(k)||
+       !(r[12]&rmHit)&&k!==rmWhip&&k!==rmBox))continue;
      const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
      if(k===ssShackles||((k===ssShock||k===ssUrn)&&(!slot(r[3])||!(r[9]>0)||
@@ -978,6 +1016,7 @@ const BattleIndex=(()=>{
      if(k===ioSpirits||k===nightFear||k===nightFeast||k===nightDark||gyroPulseOnly.has(k)||((burst||flash||k===callDown)&&!p.layers.areas))continue;
      if(!allowedKey(k)||!visible(r[4],side)||!known(r[3],from,side)||!known(r[3],t,side))continue;
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
+     if(k.startsWith(rm)&&out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&Math.abs(h.at-from)<=70))continue;
      if((k===ssShock||k===ssUrn)&&out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3]&&!!h.pulse===pulse))continue;
      out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:flash?{flash:true}:{}),...(pulse?{pulse:true}:{})});
      continue;
@@ -985,7 +1024,9 @@ const BattleIndex=(()=>{
     if(kind==='flights'){
      const k=cfg(r[2]),attack=r[5]===0;
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
-     if(gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(k)))continue;
+     const ringDagger=k===rmDagger&&r[5]===2;
+     const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
+     if(gyroMapHidden.has(k)||gyroPulseOnly.has(k)||k===callDown||!p.layers.flights||!(attack?p.layers.attacks:allowedKey(boxDagger?rmBox:k)))continue;
      // Generic observer trajectories have no team field. The two
      // Invoker exceptions show an own spell's native flight only, not
      // enemy targets or hidden hit records.
@@ -994,7 +1035,12 @@ const BattleIndex=(()=>{
      const ownJar=k===ssUrn&&r[5]===2&&same(r[3],side)&&showCast(b.casts[r[6]],side,t);
      const ownBlast=originCast&&r[7]===originCast[5]&&r[3]===originCast[2]&&r[18]>=175&&r[19]-r[18]===50&&
       Replay.key(data.heroNames[r[3]])==='invoker'&&same(r[3],side)&&showCast(originCast,side,t);
-     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownJar)continue;
+     const ownRing=[rmDagger,rmWheel,rmTonic].includes(k)&&own(r[3],side)&&
+      (!boxDagger||slot(b.casts[r[6]]?.[3])&&own(b.casts[r[6]][3],side));
+     if(side!=='all'&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar)continue;
+     // Projectiles towards a unit have no mask per path sample. A friendly
+     // tonic never exposes an opponent's target or an unverified unit.
+     if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
      const elapsed=(t-from)/1000;
      let head,tail,cone;
      if(r[5]===2){
@@ -1023,6 +1069,7 @@ const BattleIndex=(()=>{
        from,targetHandle:(r[5]!==2||hook)&&r[4]<0?r[8]:0,
        ...((k==='witch_doctor_death_ward'||k==='witch_doctor_voodoo_switcheroo')&&r[5]===1
         ?{wardFlight:true,wardHandle:r[17]??0,wardPrior:r[18]??0}:{}),
+       ...(boxDagger?{boxDagger:true}:{}),
        ...(meteor?{meteorRadius:p.layers.areas?r[18]:0}:{})};
       if(hook){
        entry.origin=r.slice(10,12);
@@ -1040,6 +1087,15 @@ const BattleIndex=(()=>{
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
     if(kind==='regions'&&(k===missile||k===ssWards&&!(r[9]&16)))continue;
+    if((kind==='regions'||kind==='impact')&&k?.startsWith(rm)&&
+       !([rmWhip,rmWheel,rmSpot,rmBox].includes(k)&&
+        (k===rmWhip||k===rmWheel&&kind==='regions'&&(r[9]&16)||k===rmWheel&&kind==='impact'&&(r[9]&8)||
+         k===rmSpot&&(r[9]&8)||k===rmBox&&kind==='impact'&&(r[9]&8))))continue;
+    // Ground evidence for Box and Spotlight lacks a point-vision stream.
+    // Restrict these cues to full map and caster side.
+    if((kind==='regions'||kind==='impact')&&(k===rmSpot||k===rmBox||k===rmWheel)&&!own(c[2],side))continue;
+    if(kind==='moves'&&k===rmCushion&&!p.layers.flights)continue;
+    if(kind==='cast'&&k===rmWhip+'_crack')continue;
     if(exactWard&&Replay.key(data.heroNames[c?.[2]])==='witch_doctor'&&
        (kind==='regions'&&k===deathWard||kind==='cast'&&wardChannels.has(extra)||
         kind==='cast'&&k===switcheroo&&b.deathWards.some(w=>w[2]===1&&w[3]===c[2]&&Math.abs(w[0]-c[0])<=70)||
@@ -1067,7 +1123,7 @@ const BattleIndex=(()=>{
       if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
      }
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
-     if(k===nightVoid)mark.from=from;
+     if(k===nightVoid||k===rmBox||k===rmWheel)mark.from=from;
      if(k==='pudge_meat_hook'){
       const info=hookCatch.get(r[2]);
       mark.catchUnit=r.length>25?cfg(r[25]):null;
@@ -1093,13 +1149,15 @@ const BattleIndex=(()=>{
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
      const wave=last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
-     const point=k===trollAxes||k===nightFear?hero(actor,t,side):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
+     const point=k===trollAxes||k===nightFear?hero(actor,t,side):k===rmWheel?r.slice(4,6):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
      if((r[9]&1024)&&t>=r[18])continue;
      const radius=wave>=0?r[12][wave+3]:t<(r[18]??from)&&k!=='invoker_chaos_meteor'?0:r[6];
      if(!point?.every(finite)||!finite(radius)||radius<0||radius>4000)continue;
      out.areas.push({key:k,actor,cast:r[2],owner:r[3],point,radius:(k===ssWards||k===ssUrn)&&(r[9]&16)?0:radius,replica,bearer:replica?bearer(c):null,warning:t<r[10],shape:r[13],unit:!!(r[9]&16),unitKey,
       axis:r[16]>0&&r[17]>0?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
+      ...(k===rmWheel?{wheel:true,remaining:wave>=0&&t<r[12][wave]+(r[7]||2500)?r[12][wave]+(r[7]||2500)-t:0}:
+       k===rmSpot?{spotlight:true,remaining:Math.max(0,(r[7]||0)-(t-from))}:{}),
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
@@ -1190,6 +1248,7 @@ const BattleIndex=(()=>{
      if(r[7]>0&&place&&p.layers.areas&&t>=r[8])
       out.areas.push({key:k,actor,cast:r[2],point:place,radius:r[7],warning:true,phase:(t-from)/1000});
      const cue={key:k,actor,cast:r[2],dest,elapsed:t-from,normal:r[3]};
+     if(k===rmWhip)cue.charge=true;
      if(k===deathWard&&Replay.key(data.heroNames[actor])==='witch_doctor')cue.remaining=Math.max(0,r[3]-cue.elapsed);
      if(r[7]===-3&&t===end-1)cue.truncated=true;
      if(Object.hasOwn(targetedChannels,k)){

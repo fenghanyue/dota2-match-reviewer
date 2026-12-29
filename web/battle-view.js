@@ -35,6 +35,8 @@ const BattleView=(()=>{
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+  k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
+  k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
   k==='shadow_shaman_ether_shock'?'#ead76e':k==='shadow_shaman_urnaconda'?'#b8ef79':
   k==='shadow_demon_shadow_poison_release'||k==='shadow_demon_demonic_cleanse'?'#82fa82':
@@ -52,7 +54,7 @@ const BattleView=(()=>{
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
-   const label=((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
+   const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill))+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':r.count?'<small>'+esc(r.count)+'</small>':'')+'</span>';
   }).join('');
@@ -502,6 +504,16 @@ const BattleView=(()=>{
      if(inView([x,y],r+4))circle(x,y,r,null,'#9fe6ff86',1.35);
      continue;
     }
+    if(z.wheel||z.spotlight){
+     if(!inView([x,y],r+5))continue;
+     if(r>0)circle(x,y,r,tint+(z.wheel?'17':'0c'),tint+(z.wheel?'cb':'90'),1.45,z.spotlight?[4,4]:[]);
+     if(z.wheel){
+      circle(x,y,5,'#30201b',tint,1.45);
+      circle(x,y,2,tint);
+     }
+     if(z.remaining>0)label(k,[x,y],4,-.85,art(k),(z.wheel?'爆炸':'聚光灯')+' · '+(z.remaining/1000).toFixed(1)+'秒',tint,z.cast);
+     continue;
+    }
     if((k===nightFear||k===nightVoid)&&r>0){
      if(!inView([x,y],r+4))continue;
      ctx.save();
@@ -866,12 +878,13 @@ const BattleView=(()=>{
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     if(k===perch&&monkey(c.actor))continue;
     if(k===army&&monkey(c.actor))continue;
+    if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
     if((k===spring||k===springEarly||k===transfigure)&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
-    if(scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
+    if(k!=='ringmaster_wheel'&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
     if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
     if(k===switcheroo&&scene.wardForms.has(c.actor))continue;
     if(k===nightDark&&scene.badges.get(c.actor)?.some(m=>m.detail==='night-darkness'))continue;
@@ -1001,6 +1014,12 @@ const BattleView=(()=>{
       path([[b[0]-x,b[1]+y],[b[0]+x,b[1]-y]],tint+'95',1.2,[3,3]);
      }
     }
+    if(f.boxDagger){
+     // Eight native rays may share a tick. Avoid per-dagger blur layers
+     // and repeated captions while keeping them distinct from a manual throw.
+     path([a,b],'#241936',2.7);arrow(a,b,'#e4acff',1.55);circle(...b,1.5,'#f4dfff');
+     continue;
+    }
     if(f.attack){path([a,b],tint+'88',.95);circle(...b,1.4,tint);continue}
     if(f.key==='luna_moon_glaive'){
      // Many bounces can share one target. Keep the paths thin enough
@@ -1108,7 +1127,7 @@ const BattleView=(()=>{
      if(pin&&!c.interrupted)wardTimer(pin,c,'死亡守卫引导','#efbd86');
      continue;
     }
-    if(c.key===spring&&monkey(c.actor)){
+    if(c.key===spring&&monkey(c.actor)||c.charge){
      if(pin)channelBar(pin,c);
      continue;
     }
