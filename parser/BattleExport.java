@@ -408,7 +408,7 @@ public final class BattleExport {
             (realTarget||k.equals("witch_doctor_paralyzing_cask")||UD_RIP.equals(k)&&realActor);
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
-        boolean measuredHeal=type.equals("heal") && realActor && ((SD_CLEANSE.equals(k)||DZ_GRAVE.equals(k)||DZ_WAVE.equals(k))&&realTarget||UD_RIP.equals(k))
+        boolean measuredHeal=type.equals("heal") && realActor && ((SD_CLEANSE.equals(k)||DZ_GRAVE.equals(k)||DZ_WAVE.equals(k)||BattleRules.COOKIE.equals(k))&&realTarget||UD_RIP.equals(k))
             && e.hasValue() && e.getValue()>0;
         boolean poisonBoundary=realActor && realTarget && SD_POISON_MOD.equals(k)
             && (type.equals("modifier_add") || type.equals("modifier_remove") || type.equals("modifier_stack_event"));
@@ -914,6 +914,7 @@ public final class BattleExport {
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        snapArcs.clear();snapPassengers.clear();
         innates.reset();
         Arrays.fill(pendingAim,null);
         Arrays.fill(previousHeroHandle,0);
@@ -1869,6 +1870,7 @@ public final class BattleExport {
                 add(links,row);heroEffects.put(m.serial,row);return;
             }
         }
+        if (snapModifier(m,j,tick)) return;
         if (batriderStatus(m,j)) return;
         if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || exactMaledict(m,j)) return;
         if (j>=0) {
@@ -2253,7 +2255,7 @@ public final class BattleExport {
                 }
             }
             if (i==2 && (p.name.startsWith("invoker_glacierwall") ||
-                    p.name.equals("hoodwink_bushwhack_projectile"))) p.speed=v.getX();
+                    p.name.equals("hoodwink_bushwhack_projectile") || SNAP_BLOB.equals(p.name) || SNAP_LINGER.equals(p.name))) p.speed=v.getX();
             if (i==1) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
             if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
             if (i==5 && FLAMEBREAK.equals(p.name)) {
@@ -2442,7 +2444,7 @@ public final class BattleExport {
         boolean ray=BattleRules.BUSH.equals(skill);
         int launchRadius=0;
         if (ray) for (Shot shot:arrivals) {
-            if (!shot.reaches(p.origin)) continue;
+            if (!BattleRules.BUSH.equals(shot.cast.key) || !shot.reaches(p.origin)) continue;
             if (cast!=null) {note("ambiguousFlash");return;}
             cast=shot.cast;
             launchRadius=shot.radius;
@@ -2849,7 +2851,141 @@ public final class BattleExport {
             }
         }
     }
+    private record SnapPassenger(int serial, int handle, Cast cast, Object[] row) {}
+    private final Map<Integer,SnapPassenger> snapPassengers=new HashMap<>(), snapArcs=new HashMap<>();
+    private boolean snapModifier(Modifier m,int j,int tick) throws IOException {
+        if (m.isAura) return false;
+        if ("modifier_snapfire_firesnap_cookie_pre_hop".equals(m.name)||"modifier_snapfire_firesnap_cookie_short_hop".equals(m.name)) {
+            // Stop at the actual receive packet even when target motion
+            // would make geometric tracking chase the jumping ally.
+            if (!rules.enabled(BattleRules.COOKIE)) return false;
+            for (var it=tracking.values().iterator();it.hasNext();) {
+                Tracking tr=it.next();
+                if (tr.launch.source==m.caster&&tr.launch.ability==m.ability&&tr.launch.target==m.parent
+                        &&"hero_snapfire_cookie_projectile".equals(tr.launch.resource)&&position(entity(m.parent))!=null) {
+                    tr.nativeArrival(position(entity(m.parent)),mask(entity(m.parent)));
+                    it.remove();
+                }
+            }
+            return false;
+        }
+        boolean belly="modifier_snapfire_gobble_up_belly_has_unit".equals(m.name);
+        boolean arc="modifier_snapfire_spit_creep_arcing_unit".equals(m.name);
+        if (!belly&&!arc&&!(j<0&&"modifier_stunned".equals(m.name))) return false;
+        Cast c=byAbility.get(m.ability);
+        if (c==null||c.slot<0||c.source!=m.caster||!rules.enabled(c.key)) return false;
+        if (belly&&c.tick==tick&&SNAP_GOBBLE.equals(c.key)&&c.source==m.parent&&good(c.target)) {
+            for (Modifier guest:pendingMods) if (guest.parent==c.target&&guest.caster==c.source&&guest.ability==m.ability&&
+                    guest.name.equals("modifier_snapfire_gobble_up_creep")) {
+                Object[] row=a(c.time,j,key(m.name),c.slot,m.aura,m.serial,m.parent,m.caster,key(c.key),-1,
+                    m.duration>0?m.duration:3000,m.ability,mask(entity(m.parent)),c.id);
+                add(links,row);
+                snapPassengers.put(c.source,new SnapPassenger(m.serial,guest.parent,c,row));
+                return true;
+            }
+        }
+        if (arc&&c.tick==tick&&SNAP_SPIT.equals(c.key)) {
+            SnapPassenger passenger=snapPassengers.get(c.source);
+            if (passenger!=null&&passenger.handle==m.parent) {
+                passenger.row[9]=c.time;
+                snapPassengers.remove(c.source);
+            }
+            snapArcs.put(m.serial,new SnapPassenger(m.serial,m.parent,c,null));
+            Point start=position(entity(m.parent));
+            if (j>=0&&start!=null)
+                forced.put(m.serial,new Motion(c,j,c.time,start,mask(entity(m.parent)),null));
+            return true;
+        }
+        if (j<0&&"modifier_stunned".equals(m.name)&&(SNAP_SPIT.equals(c.key)||BattleRules.COOKIE.equals(c.key))
+                &&m.duration>0&&now-c.time<6000) {
+            Object[] row=a(now,j,key(m.name),c.slot,m.aura,m.serial,m.parent,m.caster,key(c.key),-1,m.duration,
+                m.ability,mask(entity(m.parent)),c.id);
+            add(links,row);heroEffects.put(m.serial,row);
+            return true;
+        }
+        return false;
+    }
+    private void updateSnap() {
+        for (var it=snapPassengers.values().iterator();it.hasNext();) {
+            SnapPassenger p=it.next();
+            if (endedMods.contains(p.serial)||deleted.contains(p.handle)||integer(n(entity(p.cast.source),"m_iHealth"),0)<=0
+                    ||now>=p.cast.time+(int)p.row[10]+100) {
+                p.row[9]=Math.min(now,p.cast.time+(int)p.row[10]);
+                it.remove();
+            }
+        }
+    }
+
+    private static final String SNAP_KISSES="snapfire_mortimer_kisses", SNAP_GOBBLE="snapfire_gobble_up",
+        SNAP_SPIT="snapfire_spit_creep", SNAP_BLOB="snapfire_lizard_blobs_arced",
+        SNAP_LINGER="hero_snapfire_ultimate_linger", SNAP_LAND="hero_snapfire_cookie_landing";
+    private static boolean snapSkill(String k) {
+        return SNAP_KISSES.equals(k)||BattleRules.COOKIE.equals(k)||SNAP_SPIT.equals(k);
+    }
+    private void snapImpact(Cast c,Point point,int radius) throws IOException {
+        int flags=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.INSTANT;
+        add(regions,now,now,c.id,0,point.x,point.y,radius,0,0,flags,now,List.of(),List.of(),0,now,0);
+    }
+    private void snapParticle(int id,Particle p) throws IOException {
+        if (p.origin==null||!good(p.caster)) return;
+        if (SNAP_LAND.equals(p.name)) {
+            Cast c=closest(BattleRules.COOKIE,p.caster,0,2500);
+            if (c!=null&&rules.enabled(c.key)&&p.rx>0&&p.rx<=1000&&p.rx==p.ry&&p.rx==p.rz) {
+                snapImpact(c,p.origin,Math.round(p.rx));
+                p.used=true;
+            }
+            return;
+        }
+        if (SNAP_BLOB.equals(p.name)) {
+            if (p.shot!=null||p.end==null||p.origin.distance(p.end)<1||!(p.speed>0)) return;
+            // The same resource is used by two spells. Kisses is attached
+            // to Mortimer; a Shard blob starts at the recipient's hop.
+            Cast c=null;
+            if (p.binding==p.caster) c=closest(SNAP_KISSES,p.caster,0,8000);
+            else if (!good(p.binding)) for (Modifier m:pendingMods) {
+                if (!"modifier_snapfire_firesnap_cookie_short_hop".equals(m.name)||m.caster!=p.caster) continue;
+                Cast hop=byAbility.get(m.ability);
+                if (hop!=null&&hop.source==m.caster&&hop.target==m.parent&&BattleRules.COOKIE.equals(hop.key)
+                        && now-hop.time<2000&&(hop.flags&4)!=0) c=hop;
+            }
+            if (c!=null&&rules.enabled(c.key)) {
+                int radius=SNAP_KISSES.equals(c.key)?radius(c):BattleCatalog.radius(SNAP_KISSES,1)+areaBonus(c);
+                p.shot=new Shot(c,Math.max(c.time,now),p.origin,p.end,p.speed,radius);
+            }
+            return;
+        }
+        // A separate particle owns each pool. Its duration control point
+        // is nominal only; the actual destruction packet closes the area.
+        if (!(p.speed>0&&p.speed<=20)) return;
+        Cast c=null;
+        int radius=0;
+        for (Shot shot:arrivals) if (snapSkill(shot.cast.key)&&shot.cast.source==p.caster&&shot.aim.near(p.origin)) {
+            if (c!=null&&c!=shot.cast) return;
+            c=shot.cast;radius=shot.radius;
+        }
+        for (SnapPassenger arc:snapArcs.values()) {
+            if (arc.cast.source!=p.caster||!endedMods.contains(arc.serial)) continue;
+            // Collision resolution can move the passenger by a few units in
+            // the release packet. Use the actual pool, never the order point.
+            Point landed=position(entity(arc.handle));
+            if (landed==null||landed.distance(p.origin)>16) continue;
+            if (c!=null) return;
+            c=arc.cast;
+            radius=BattleCatalog.radius(SNAP_KISSES,1)+areaBonus(c);
+
+        }
+        if (c==null) return;
+        if (SNAP_SPIT.equals(c.key)) snapImpact(c,p.origin,radius(c));
+        Area z=new Area(c,0,0,now,millis(p.speed),p.origin,BattleRules.PARTICLE|BattleRules.SPECIAL);
+        z.radius=radius;
+        particleAreas.put(id,z);
+        p.used=true;
+    }
+
     private void particleStart(int id,Particle p) throws IOException {
+        if (SNAP_BLOB.equals(p.name)||SNAP_LINGER.equals(p.name)||SNAP_LAND.equals(p.name)) {
+            snapParticle(id,p);return;
+        }
         if (SS_JAR.equals(p.name)) {shamanJar(id,p);return;}
         if (CALL_DOWN_MARKER.equals(p.name)) {callDownMarker(p);return;}
         if (GORGON_TELL.equals(p.name)) {graspRing(id,p);return;}
@@ -4252,6 +4388,7 @@ public final class BattleExport {
             if (k==null) k=rules.linear(l.resource);
             if (k==null) {unknown("trackingNoSpell",l.resource,game.unitName(source));return;}
         } else if (actor<0) return;
+        else if ("hero_snapfire_shells_projectile".equals(l.resource)) k="snapfire_lil_shredder";
         int vis=mask(source)&mask(dest);
         if (tracking.size()>4096 || tracking.containsKey(l.id)) {note("trackingReuse");return;}
         // A targeted projectile with the very same ability and actor is
@@ -4867,7 +5004,7 @@ public final class BattleExport {
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
-                            l.amount,l.category,slot(l.owner),l.flags|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name))?DZ_HEAL:0)
+                            l.amount,l.category,slot(l.owner),l.flags|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name)||BattleRules.COOKIE.equals(l.name))?DZ_HEAL:0)
                             |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
@@ -4947,6 +5084,7 @@ public final class BattleExport {
         updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
+        if (!snapPassengers.isEmpty()) updateSnap();
         updateCentaur();
         updateTroll(tick);
         updateDeathWards(tick);
@@ -5033,6 +5171,7 @@ public final class BattleExport {
                 z.finish(now);it.remove();
             }
         }
+        if (!snapArcs.isEmpty()) snapArcs.values().removeIf(a->endedMods.contains(a.serial)||deleted.contains(a.handle)||now-a.cast.time>6000);
         endMotions();
         expireSpringReleases();
         snareVectors.clear();pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
@@ -5199,7 +5338,7 @@ public final class BattleExport {
             // Only a measured wall still inside its 7.42 duration can
             // reach the end of the replay without a destruction packet.
             // A particle with unknown lifetime is not an open-ended area.
-            if (z.axisEnd!=null && z.normal>now-z.from) {
+            if ((z.axisEnd!=null || snapSkill(z.cast.key)) && z.normal>now-z.from) {
                 z.evidence|=BattleRules.CLIPPED;
                 z.finish(now+1);
             } else note("particleNoEnd");

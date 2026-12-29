@@ -173,6 +173,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
        d.id+' tracking flight through an unseen target at '+t);
      continue;
     }
+    if(['snapfire_scatterblast','snapfire_firesnap_cookie','snapfire_mortimer_kisses'].includes(f.key)){
+     const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);
+     const cast=b.casts[row?.[6]];
+     assert.ok(row&&cast&&d.teams[f.actor]===team&&cast[2]===f.actor&&row[7]===cast[5]&&cast[0]<=t,
+      d.id+' hidden Snapfire launch');
+     if(row[5]===1)assert.ok(f.key==='snapfire_firesnap_cookie'&&d.teams[f.target]===team&&cast[3]===f.target&&
+       cast[7]===row[8],d.id+' hidden Cookie target');
+     else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
+     continue;
+    }
     if(['ringmaster_impalement','ringmaster_wheel','ringmaster_strongman_tonic'].includes(f.key)){
      assert.equal(d.teams[f.actor],team,d.id+' hidden Ringmaster flight source');
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);

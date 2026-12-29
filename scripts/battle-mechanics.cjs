@@ -249,7 +249,9 @@ function auditMap(d,model,group,out,tested){
  }
  const checkOrbs=d.heroNames.includes('invoker')?checkElements(d,run,scene):null;
  function check(i,c,k){
-  const {areas,channels,moves,flights,errors}=cells[i],z=areas[0];
+  const {areas,channels,moves,errors}=cells[i],z=areas[0];
+  // Shard launches an extra linear fireball, independently of the cookie delivery.
+  const flights=k==='snapfire_firesnap_cookie'?cells[i].flights.filter(f=>f[5]!==2):cells[i].flights;
   if(errors.length)return errors[0];
   if(!c[5]||!c[6])return '缺少行为实体';
   if(switches.has(k)){
