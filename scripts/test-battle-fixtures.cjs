@@ -716,3 +716,6 @@ require("./test-battle-batrider.cjs").synthetic();
 require("./test-battle-morphling.cjs").synthetic();
 require("./test-battle-undying.cjs").synthetic();
 require("./test-battle-silencer.cjs").synthetic();
+require("./test-battle-shredder.cjs").synthetic();
+require("./test-battle-storm-spirit.cjs").synthetic();
+require("./test-battle-windrunner.cjs").synthetic();
