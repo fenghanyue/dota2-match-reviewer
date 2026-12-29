@@ -424,6 +424,20 @@ public final class ReplayLibraryTest {
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Dazzle phase "+bad);}
                 catch(IOException expected){}
             }
+            String stolen="[370,0,1,43,15,1073741827]",bolt="[600,1,22,39,0,-1,12000,13000,12100,13200,15,13]";
+            String rubick=silencerBattle.replace("\"names\":[]","\"names\":[\"rubick_spell_steal\",\"lion_impale\",\"rubick_fade_bolt\"]")
+                .replace("\"casts\":[]","\"casts\":[[50,0,0,1,15,22,12,33,1,1,0,6,0,12000,13000,0],[600,2,0,-1,15,22,13,39,2,1,0,6,0,12000,13000,0]]")
+                .replace("\"hits\":[]","\"hits\":[],\"spellSteals\":["+stolen+"],\"fadeBolts\":["+bolt+"]");
+            playerFixture(file,rubick);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("rubick:1"),"record Rubick events");
+            for(String bad:List.of(rubick.replace("370,0,1,43","370,2,1,43"),rubick.replace("370,0,1,43","370,0,3,43"),
+                    rubick.replace("22,39,0,-1","22,39,0,2"),rubick.replace("22,39,0,-1","22,22,0,-1"),
+                    rubick.replace("13200,15,13","13200,16,13"),rubick.replace("13200,15,13","13200,15"))){
+                playerFixture(file,bad);
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Rubick event");}
+                catch(IOException expected){}
+            }
             String pair="[100,500,0,1,22,1,71,23,0,72,[100,12000,13000,13,14000,15000,15]]";
             String wind=silencerBattle.replace("\"names\":[]","\"names\":[\"windrunner_shackleshot\"]")
                 .replace("\"casts\":[]","\"casts\":[[50,0,0,1,15,55,12,22,0,1,0,6,0,12000,13000,0]]")

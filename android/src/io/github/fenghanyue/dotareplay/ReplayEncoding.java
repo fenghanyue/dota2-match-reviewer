@@ -386,6 +386,48 @@ final class ReplayEncoding {
         }
         j.endArray();
     }
+    private void rubickEvents(JsonReader j,String field)throws IOException{
+        boolean steal=field.equals("spellSteals");
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int at=number(j,field),cast=number(j,field),a=number(j,field),b=number(j,field);
+            int x=number(j,field),y=number(j,field);
+            if(at<0||at>86500000||cast<0||b<=0||b>=16777215)throw invalid(field);
+            maxCast=Math.max(maxCast,cast);
+            if(steal){
+                if(a<0||x<=0||y<=0)throw invalid(field);
+                maxName=Math.max(maxName,a);
+            }else{
+                if(a<=0||a>=16777215||a==b||x< -1||y< -1||x>=32||y>=32)throw invalid(field);
+                maxPlayer=Math.max(maxPlayer,Math.max(x,y));
+                for(int i=0;i<6;i++){
+                    int value=number(j,field);
+                    if(i<4?value<=0||value>=32768:value<0||value>15)throw invalid(field);
+                }
+            }
+            j.endArray();
+        }
+        j.endArray();
+    }
+
+    private void sunders(JsonReader j,String field)throws IOException {
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            for(int i=0;i<14;i++){
+                int v=number(j,field);
+                if(v<0||i==0&&v>86500000||i==2&&(v==0||v>=16777215)||(i==4||i==5)&&v>15)
+                    throw invalid(field);
+                if(i==1)maxCast=Math.max(maxCast,v);
+            }
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     private void windTargets(JsonReader j)throws IOException {
         final String field="windTargets";
         j.beginArray();
@@ -757,6 +799,8 @@ final class ReplayEncoding {
                 case "silencerStates": trackedDebuffs(j,field,3);break;
                 case "brewStates": trackedDebuffs(j,field,2);break;
                 case "baneStates": baneStates(j);break;
+                case "spellSteals": case "fadeBolts": rubickEvents(j,field);break;
+                case "sunders": sunders(j,field);break;
                 case "windTargets": windTargets(j);break;
                 case "brewSpirits": case "brewPulls": brewUnits(j,field);break;
                 case "replicas": case "phases": case "remnants": battleUnits(j,field);break;

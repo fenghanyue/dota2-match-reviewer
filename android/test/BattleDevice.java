@@ -153,7 +153,7 @@ public class BattleDevice extends Instrumentation {
         if(!legacy){
             checkMapTiles();checkMapUnits();
             if(id.equals("9169526277")||id.equals("9167647966")||id.equals("9169723650"))checkSplitWolvesSongs();
-            if(id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
+            if(id.equals("9169469888")||id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
         }
         checkPlayback(window);
         if(!legacy){checkConnections();checkBlocks();checkAim();}
@@ -165,7 +165,28 @@ public class BattleDevice extends Instrumentation {
             (()=>{
               stop();setView('all');
               const at=t=>{seek(t);return battle.at(seekTime,view)};
+              if(data.id=='9169469888'){
+                const swap=at(1547.38).sunders[0];
+                if(swap?.source?.health?.join()!=='37,100'||swap?.dest?.health?.join()!=='100,36')
+                  return 'FAIL Sunder';
+                if(at(1553.56).replicas.length||at(1750.4).replicas.filter(q=>q.meta).length!==3)
+                  return 'FAIL reflection / images';
+                setView('rad');
+                if(at(1547.38).sunders.length)return 'FAIL hidden Sunder';
+                setView('all');
+              }
               if(data.id=='9166249957'){
+                const ship='kunkka_ghostship',boats=t=>at(t).flights.filter(f=>f.key===ship);
+                if(boats(1218.93).length!==2||boats(3484.55).filter(f=>f.stolen).length!==2)
+                  return 'FAIL Ghostship hulls';
+                for(const t of [2657.06,2657.8,2657.06]){
+                  const got=at(t).spellSteals;
+                  if(t===2657.8?got.length:got.length!==1||got[0].key!==ship)return 'FAIL Spell Steal '+t;
+                }
+                setView('dire');
+                if(at(1585.8).areas.some(z=>z.key==='kunkka_torrent'&&!z.stolen))
+                  return 'FAIL enemy Torrent warning';
+                setView('all');
                 for(const [time,n] of [[3610.45,3],[3610.84,2],[3613.17,1],[3616.18,0],[3610.45,3]]){
                   const s=at(time);
                   if(s.grips.length!==n||[...s.baneStates.values()].filter(m=>m.type==='grip').length!==+!!n)
