@@ -69,6 +69,14 @@ function real(dir){
   const s=at((r[0]+30)/1000).areas.find(z=>z.cast===i);
   assert.equal(s?.actor,j);assert.equal(s.radius,r[6]);
   assert.deepEqual(Array.from(s.axis),r.slice(16,18));
+  // The charge modifier begins one tick before the cast log timestamp.
+  const leap=find(spring,1331233),channel=b.channels.find(r=>r[2]===leap);
+  assert.equal(channel[4],b.casts[leap][6]);
+  assert.equal(channel[8],b.casts[leap][8]);
+  assert.ok(!at(1331.199).channels.some(a=>a.cast===leap));
+  assert.ok(at(1331.2).channels.some(a=>a.cast===leap&&a.actor===j));
+  assert.ok(!at(1331.2,'rad').channels.some(a=>a.cast===leap));
+  assert.ok(!at(1331.334).channels.some(a=>a.cast===leap));
  }
  {
   const {b,find,at,j,index}=open('9166249957'),i=find(ship,3481767);
