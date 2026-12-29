@@ -138,6 +138,14 @@ function audit(dir){
    assert.deepEqual(handles(of(at(2037.6).hits,gale)),[6473190]);
    assert.deepEqual(handles(of(at(2037.7).hits,gale)),[2064676,6473190]);
    assert.equal(of(at(2040.7).hits,gale).length,0);
+   const last=casts[2].find(c=>c[0]===2168133);
+   assert.equal(last[10]&6,6,'Scepter and Shard');
+   assert.equal(of(at(2168.6).flights,plague).length,1);
+   assert.equal(at(2169.067).plagues.get(2064676).remaining,4000);
+   assert.equal(at(2173.1).plagues.size,0);
+   assert.equal(at(2173.1).plagueLines.length,0,'expiry without another recipient');
+   assert.ok(at(906.98).plagues.has(6473190),'primary still active after contagious ended');
+   assert.ok(at(906.98).plagueLines.some(l=>l.source===6473190&&l.handle===14483819));
    const actual=wards.filter(r=>r[2]===i).map(r=>[r[4],r[0],r[1],r[5],r[6],r[9]]).sort((a,b)=>a[0]-b[0]);
    assert.deepEqual(actual,[[2247982,2037633,2077633,22714,19878,6473190],
     [11029025,2037700,2077700,22823,20008,2064676],[14241151,2037633,2077633,22614,19976,6473190],

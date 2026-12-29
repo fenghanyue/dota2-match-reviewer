@@ -602,11 +602,11 @@ const BattleView=(()=>{
     const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v,anchorColor:tint+'a8'}})():points.find(p=>p.i===m.target);
     if(!pin||!inView([pin.u,pin.v],19))continue;
     const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
-    if(plagueMark&&m.target<0){
+    if(plagueMark&&m.target<0&&zoom<4){
      circle(pin.u,pin.v,4,'#557319',tint,1.5);
      continue;
     }
-    const desc=m.label+(m.copy?' · 米波分身':'')+(clock?' '+clock+'秒':'');
+    const desc=m.label+(m.copy?m.target<0?' · 单位':' · 米波分身':'')+(clock?' '+clock+'秒':'');
     const glyph=plagueMark?'':m.mode===0?'◷':m.mode===1?'×':'';
     const markup=show=>'<span aria-label="'+esc(desc)+'">'+art(m.key)+(glyph?'<em aria-hidden="true">'+glyph+'</em>':'')+
       (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
@@ -1816,6 +1816,11 @@ const BattleView=(()=>{
    // Dense Shard clusters use one small eye per actual ward. Keep
    // the larger art and its leader clear of portraits and moving shots.
    const wardPoints=(scene.plagueWards??[]).map(w=>px(w.point)).filter(q=>inView(q,10));
+   if(wardPoints.length)for(const link of scene.plagueLines??[]){
+    const [x,y]=px(link.origin),[u,v]=px(link.head);
+    const steps=clamp(Math.ceil(Math.hypot(u-x,v-y)/12),1,24);
+    for(let i=0;i<=steps;i++)reserve(x+(u-x)*i/steps-3,y+(v-y)*i/steps-3,6,6);
+   }
    for(const [u,v] of wardPoints){
     const tint=color(plagueWard),r=zoom<2?2.5:4;
     const compact=zoom<2||wardPoints.filter(([x,y])=>Math.hypot(x-u,y-v)<40).length>4||
