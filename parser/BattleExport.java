@@ -1261,6 +1261,17 @@ public final class BattleExport {
                 return;
             }
         }
+        if (entry!=null && ES_MAG_MOD.equals(k) && entry.hasCreationTime()) {
+            Float before=esMagCreation.put(entry.getSerialNum(),entry.getCreationTime());
+            if (old!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent() &&
+                    before!=null && entry.getCreationTime()>before+.01f && entry.hasDuration()) {
+                Modifier refreshed=new Modifier(old.serial,old.parent,old.caster,old.ability,old.aura,
+                    old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
+                modifiers.put(id,refreshed);
+                pendingMods.add(refreshed);
+                return;
+            }
+        }
         if (old!=null && entry!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent()) return;
         if (entry!=null && "modifier_broodmother_sticky_snare".equals(k) && rules.enabled(BattleRules.SNARE)
                 && entry.hasVStart() && entry.hasVEnd()) {
@@ -1282,6 +1293,7 @@ public final class BattleExport {
                     brewExpiry.remove(old.serial);ignited.remove(old.serial);
                 }
                 windTimes.remove(old.serial);
+                esMagCreation.remove(old.serial);
             }
             Motion motion=forced.get(old.serial);
             if (motion!=null && BattleRules.WALK_REVERSE.equals(motion.cast.key)) {
@@ -1335,6 +1347,8 @@ public final class BattleExport {
         sniperTargets.clear();grenadeLaunches.clear();
         windLive.clear();windTimes.clear();
         instantCuts.clear();stealth.clear();trackedDebuffs.clear();targetCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        esStatesActive.clear();esFlowsActive.clear();esMagCreation.clear();esMagnetizeCast.clear();
+        esConsumedStones.clear();esDirectGripHits.clear();esRollHeroHits.clear();
         splitBodies.clear();firePulls.clear();
         chakramTurns.clear();
         for (Path p:paths) p.timberSpeed=0;
@@ -4272,9 +4286,16 @@ public final class BattleExport {
                 boolean knock=(BLIND.equals(c.key) && "modifier_blinding_light_knockback".equals(m.name)
                     || INNER.equals(c.key) && "modifier_huskar_inner_fire_knockback".equals(m.name) && c.ability==m.ability)
                     && c.source!=m.parent && c.tick==tick;
-                if ((hop||push||reverse||blast||flame||pull||cushion||knock) && previous[j]!=null) {
-                    Point origin=knock?position(game.heroes[j]):previous[j], requested=null;
-                    if (origin==null) return;
+                boolean esSmash=ES_SMASH.equals(c.key) && ES_SMASH_MOD.equals(m.name)
+                    && isEarthSpirit(c.slot) && ES_SMASH.equals(spell(entity(m.ability)))
+                    && Math.abs(now-c.time)<=150;
+                boolean esGrip=ES_GRIP.equals(c.key) && ES_GRIP_MOD.equals(m.name)
+                    && isEarthSpirit(c.slot) && ES_GRIP.equals(spell(entity(m.ability)))
+                    && Math.abs(now-c.time)<=150;
+                Point startPos=(previous[j]!=null || esSmash || esGrip)
+                    ?(knock || previous[j]==null ? position(game.heroes[j]) : previous[j]) : null;
+                if ((hop||push||reverse||blast||flame||pull||cushion||knock||esSmash||esGrip) && startPos!=null) {
+                    Point origin=startPos, requested=null;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
                         // this return; CP1 is a goal, never an observed end.
@@ -4284,7 +4305,7 @@ public final class BattleExport {
                             requested=p.end;
                         }
                     }
-                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast||flame||pull?Math.max(now,c.time):c.time,
+                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast||flame||pull||esSmash||esGrip?Math.max(now,c.time):c.time,
                         origin,mask(game.heroes[j]),requested));
                 }
             }
@@ -4446,6 +4467,11 @@ public final class BattleExport {
             String creator=rules.summon(unit,specific);
             if (creator!=null ? !creator.equals(c.key) : !BattleRules.mapObject(c.key,unit,m.name)) return;
             if (handle(game.reference(parent,"m_hOwnerEntity"))!=m.caster) return;
+            if (ES_STONE.equals(c.key) && (integer(n(parent,"m_iHealth"),1)==0 || integer(n(parent,"m_lifeState"),0)!=0)) {
+                Point sp=position(parent);
+                if (sp!=null) esConsumedStones.put(m.caster,sp);
+                return;
+            }
         }
         // The last few units of a short throw are still in flight.
         int start=CHAKRAM.equals(c.key)&&rules.enabled(CHAKRAM)?now:Math.abs(c.time-now)<=70?c.time:now;
@@ -4621,6 +4647,11 @@ public final class BattleExport {
             if (j>=0) owner=game.heroes[j];
         }
         if (owner==null) return;
+        if (ES_STONE.equals(ability) && (integer(n(e,"m_iHealth"),1)==0 || integer(n(e,"m_lifeState"),0)!=0)) {
+            Point sp=position(e);
+            if (sp!=null) esConsumedStones.put(owner.getHandle(),sp);
+            return;
+        }
         Cast c=SS_WARDS.equals(ability)&&rules.enabled(SS_URN)?shamanWard(e,owner)
                 :ward?placedWard(specific,owner,tick):closest(ability,owner.getHandle(),0,2000);
         if (c==null || !ward && BattleRules.samePacketSpawn(ability) && c.tick!=tick) return;
@@ -7083,6 +7114,376 @@ public final class BattleExport {
                 0,at,0,0,0,at,-1,0,radius,now,now,0);
         }
     }
+    private static final String ES_STONE="earth_spirit_stone_caller", ES_SMASH="earth_spirit_boulder_smash",
+        ES_ROLL="earth_spirit_rolling_boulder", ES_GRIP="earth_spirit_geomagnetic_grip",
+        ES_MAG="earth_spirit_magnetize", ES_PETRIFY="earth_spirit_petrify",
+        ES_STONE_UNIT="npc_dota_earth_spirit_stone";
+    private static final String ES_SMASH_MOD="modifier_"+ES_SMASH,
+        ES_ROLL_MOD="modifier_"+ES_ROLL+"_caster",
+        ES_GRIP_MOD="modifier_"+ES_GRIP, ES_GRIP_SILENCE="modifier_"+ES_GRIP+"_debuff",
+        ES_MAG_MOD="modifier_"+ES_MAG, ES_PETRIFY_MOD="modifier_earthspirit_petrify";
+    private final List<Object[]> earthSpiritStates=new ArrayList<>(), earthSpiritFlows=new ArrayList<>();
+    private final Map<Integer,EsState> esStatesActive=new LinkedHashMap<>();
+    private final Map<Integer,EsFlow> esFlowsActive=new LinkedHashMap<>();
+    private final Map<Integer,Float> esMagCreation=new HashMap<>();
+    private final Map<Integer,Cast> esMagnetizeCast=new HashMap<>();
+    private final Map<Integer,Point> esConsumedStones=new HashMap<>();
+    private final Set<Integer> esDirectGripHits=new HashSet<>(), esRollHeroHits=new HashSet<>();
+
+    private boolean isEarthSpirit(int j) { return j>=0 && "earth_spirit".equals(game.heroNames[j]); }
+    private boolean isEarthSpiritStone(Entity e) {
+        return e!=null && (ES_STONE_UNIT.equals(game.unitName(e)) || ES_STONE_UNIT.equals(definition(e)));
+    }
+    private Cast esFindCast(String skill,int caster,int ability) {
+        Cast c=good(ability)?byAbility.get(ability):null;
+        if (c!=null && skill.equals(c.key) && c.source==caster && Math.abs(now-c.time)<=150) return c;
+        return closest(skill,caster,ability,150);
+    }
+    private boolean esHasMagnetize(int targetHandle,int casterHandle) {
+        for (EsState s:esStatesActive.values())
+            if (s.kind==0 && s.m.parent==targetHandle && s.m.caster==casterHandle && !s.serials.isEmpty()) return true;
+        return false;
+    }
+    private boolean esRollEnhanced(int casterHandle) {
+        for (EsFlow f:esFlowsActive.values())
+            if (f.kind==0 && f.handle==casterHandle && f.stoneAt>=0) return true;
+        return false;
+    }
+    private boolean esInterrupted(int heroHandle) {
+        for (Modifier m:pendingMods) {
+            if (m.parent!=heroHandle || m.caster==heroHandle || endedMods.contains(m.serial) || m.isAura) continue;
+            if (BattleRules.control(m.name) || m.name.equals("modifier_stunned") || m.name.equals("modifier_bashed")
+                    || m.name.endsWith("_hex") || m.name.endsWith("_fear") || m.name.equals("modifier_eul_cyclone"))
+                return true;
+        }
+        return false;
+    }
+    private final class EsState {
+        final Modifier m;
+        final int from=now, kind, target, actor, targetMask, sourceMask, castId, castTime;
+        int flags;
+        final Set<Integer> serials=new HashSet<>();
+        final List<Integer> samples=new ArrayList<>();
+        EsState(Modifier m,int kind,int target,int actor,int flags,int castId,int castTime) {
+            this.m=m;this.kind=kind;this.target=target;this.actor=actor;this.flags=flags;
+            this.castId=castId;this.castTime=castTime;
+            this.serials.add(m.serial);
+            Entity src=entity(m.caster);
+            sourceMask=mask(src);
+            targetMask=target>=0?mask(entity(m.parent)):sourceMask;
+        }
+        void sample() throws IOException {
+            if (target>=0) return;
+            Entity unit=entity(m.parent);
+            Point point=position(unit);
+            if (point==null) return;
+            int x=point.ix(),y=point.iy(),vis=mask(entity(m.caster)),n=samples.size();
+            if (n>0 && samples.get(n-3)==x && samples.get(n-2)==y && samples.get(n-1)==vis) return;
+            if (++points>1900000) throw new SizeLimit();
+            samples.add(now);samples.add(x);samples.add(y);samples.add(vis);
+        }
+        void close(int end,boolean expired) throws IOException {
+            if (expired && kind==2 && castId>=0) {
+                for (Particle p:particles.values()) {
+                    if (p.used || !"earthspirit_petrify_shockwave".equals(p.name)
+                            || p.owner!=m.parent || p.caster!=m.caster
+                            || p.rx<350 || p.rx>1200 || Math.abs(p.rx-p.ry)>=1) continue;
+                    Point atPt=p.origin!=null?p.origin:position(entity(m.parent));
+                    if (atPt!=null) {
+                        int radius=Math.round(p.rx);
+                        int vis=target>=0?mask(entity(m.parent)):mask(entity(m.caster));
+                        int at=Math.max(now,castTime);
+                        int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL
+                            |BattleRules.SIZE|BattleRules.INSTANT;
+                        add(regions,at,at,castId,m.parent,atPt.x,atPt.y,radius,0,vis,proof,at,
+                            List.of(),List.of(),0,at,0,0,0,at,-1,p.rx,450+areaBonus(m.caster),now,now,-1);
+                    }
+                    p.used=true;
+                    break;
+                }
+            }
+            trimAfter(samples,4,end-1);
+            if (end>from && (target>=0 || !samples.isEmpty()))
+                add(earthSpiritStates,from,end,kind,target,actor,m.parent,m.serial,m.duration,
+                    targetMask,sourceMask,flags,samples);
+        }
+    }
+    private final class EsFlow {
+        final Modifier m;
+        final int castId, kind, actor, handle, from, startMask;
+        int x0, y0, x1, y1, stoneAt=-1;
+        final List<Integer> track=new ArrayList<>();
+        EsFlow(Modifier m,Cast c,int kind,int actor,int handle,Point refPoint) {
+            this.m=m;this.castId=c.id;this.kind=kind;this.actor=actor;this.handle=handle;
+            this.from=Math.max(now,c.time);
+            this.startMask=mask(entity(m.caster));
+            this.x0=x(refPoint);this.y0=y(refPoint);
+            if (kind!=0) this.stoneAt=0;
+        }
+        void append(int time,Point point,int vis) throws IOException {
+            if (point==null) return;
+            int px=point.ix(),py=point.iy(),n=track.size();
+            if (n>=4) {
+                int lt=track.get(n-4);
+                if (time<lt) return;
+                if (time==lt) {
+                    track.set(n-3,px);track.set(n-2,py);track.set(n-1,vis);
+                    return;
+                }
+                if (track.get(n-3)==px && track.get(n-2)==py && track.get(n-1)==vis) return;
+            }
+            if (++points>1900000) throw new SizeLimit();
+            track.add(time);track.add(px);track.add(py);track.add(vis);
+        }
+        void sample() throws IOException {
+            Entity unit=entity(handle);
+            Point point=position(unit);
+            int vis=kind==0?mask(unit):mask(entity(m.caster));
+            append(Math.max(now,from),point,vis);
+        }
+        void close(int end,int outcome) throws IOException {
+            if (end<=from) return;
+            trimAfter(track,4,end);
+            Entity unit=entity(handle);
+            Point finalPt=position(unit);
+            if (finalPt!=null && (kind!=0 || integer(n(unit,"m_iHealth"),0)>0)) {
+                int vis=kind==0?mask(unit):mask(entity(m.caster));
+                append(end,finalPt,vis);
+            }
+            if (track.isEmpty()) return;
+            int n=track.size();
+            int fx=track.get(0+1),fy=track.get(0+2),lx=track.get(n-3),ly=track.get(n-2);
+            int prepEnd=kind==0?Math.min(end,from+600):0;
+            int sAt=kind==0?(stoneAt>=0?Math.max(from,Math.min(end,stoneAt)):-1):0;
+            int ax0=x0,ay0=y0,ax1=x1,ay1=y1;
+            if (kind!=0) {
+                if (ax0<=0 || ay0<=0) {ax0=fx;ay0=fy;}
+                ax1=lx;ay1=ly;
+                if (Math.hypot(ax1-ax0,ay1-ay0)<1) return;
+            } else if (sAt<0) {
+                ax1=0;ay1=0;
+            }
+            add(earthSpiritFlows,from,end,castId,kind,actor,handle,prepEnd,sAt,outcome,
+                startMask,ax0,ay0,ax1,ay1,track);
+        }
+    }
+    private void esCheckRollStone() {
+        for (Particle p:particles.values()) {
+            if (p.used || !"espirit_rollingboulder_stone".equals(p.name)) continue;
+            for (EsFlow f:esFlowsActive.values()) {
+                if (f.kind!=0 || f.stoneAt>=0 || f.handle!=p.caster) continue;
+                f.stoneAt=Math.max(f.from,now);
+                Point sp=esConsumedStones.get(f.handle);
+                if (sp==null) {
+                    Point heroPt=position(entity(f.handle));
+                    double best=Double.MAX_VALUE;
+                    for (Area z:active.values()) {
+                        if (!ES_STONE.equals(z.cast.key) || z.cast.source!=f.handle) continue;
+                        Entity se=entity(z.parent);
+                        if (!deleted.contains(z.parent) && integer(n(se,"m_iHealth"),1)>0
+                                && integer(n(se,"m_lifeState"),0)==0) continue;
+                        Point cand=position(se);
+                        if (cand==null) cand=z.center;
+                        if (cand==null) continue;
+                        double d=heroPt==null?0:heroPt.distance(cand);
+                        if (d<best) {best=d;sp=cand;}
+                    }
+                }
+                if (sp==null) sp=position(entity(f.handle));
+                f.x1=x(sp);f.y1=y(sp);
+                p.used=true;
+                break;
+            }
+        }
+    }
+    private void updateEarthSpirit(int tick) throws IOException {
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick<tick) break;
+            if (c.tick==tick && ES_MAG.equals(c.key) && isEarthSpirit(c.slot) && rules.enabled(ES_MAG))
+                esMagnetizeCast.put(c.source,c);
+        }
+        esCheckRollStone();
+        Set<Integer> rollStunCasters=new HashSet<>();
+        for (Modifier m:pendingMods) {
+            if ("modifier_stunned".equals(m.name) && !endedMods.contains(m.serial) && !m.isAura
+                    && slot(m.parent)>=0 && isEarthSpirit(slot(m.caster))
+                    && ES_ROLL.equals(spell(entity(m.ability))))
+                rollStunCasters.add(m.caster);
+        }
+        Set<Integer> enhancedRollCasters=new HashSet<>();
+        for (var it=esFlowsActive.values().iterator();it.hasNext();) {
+            EsFlow f=it.next();
+            boolean unitDead=endedUnit(f.handle) || (f.kind!=0 && integer(n(entity(f.handle),"m_lifeState"),0)!=0);
+            if (endedMods.contains(f.m.serial) || unitDead) {
+                if (f.kind==0 && f.stoneAt>=0) enhancedRollCasters.add(f.handle);
+                int outcome;
+                if (f.kind==0) {
+                    boolean hit=rollStunCasters.contains(f.handle) || esRollHeroHits.contains(f.handle);
+                    if (hit) outcome=1;
+                    else if (now-f.from<580) outcome=2;
+                    else if (unitDead || esInterrupted(f.handle)) outcome=3;
+                    else outcome=0;
+                } else {
+                    outcome=unitDead?1:0;
+                }
+                f.close(now,outcome);
+                it.remove();
+            } else f.sample();
+        }
+        for (var it=esStatesActive.values().iterator();it.hasNext();) {
+            EsState state=it.next();
+            state.serials.removeAll(endedMods);
+            boolean dead=endedUnit(state.m.parent)
+                || (state.target<0 && integer(n(entity(state.m.parent),"m_lifeState"),0)!=0);
+            if (state.serials.isEmpty() || dead) {
+                state.close(now,state.serials.isEmpty());
+                it.remove();
+            } else state.sample();
+        }
+        for (Modifier m:pendingMods) {
+            if (endedMods.contains(m.serial) || m.isAura) continue;
+            int actor=slot(m.caster);
+            if (!isEarthSpirit(actor)) continue;
+            String button=spell(entity(m.ability));
+            if (ES_ROLL_MOD.equals(m.name) && ES_ROLL.equals(button) && m.parent==m.caster
+                    && rules.enabled(ES_ROLL) && !endedUnit(m.parent)) {
+                Cast c=esFindCast(ES_ROLL,m.caster,m.ability);
+                if (c==null) continue;
+                Point aim=c.click;
+                for (Particle p:particles.values()) {
+                    if (p.used || !"espirit_rollingboulder".equals(p.name)
+                            || (p.owner!=m.parent && p.caster!=m.parent)
+                            || Math.abs(now-p.created)>70) continue;
+                    if (p.end!=null) aim=p.end;
+                    p.used=true;
+                    break;
+                }
+                EsFlow flow=new EsFlow(m,c,0,actor,m.parent,aim);
+                EsFlow prior=esFlowsActive.put(m.serial,flow);
+                if (prior!=null) prior.close(now,0);
+                flow.sample();
+                continue;
+            }
+            if ((ES_SMASH_MOD.equals(m.name) && ES_SMASH.equals(button) && rules.enabled(ES_SMASH)
+                    || ES_GRIP_MOD.equals(m.name) && ES_GRIP.equals(button) && rules.enabled(ES_GRIP))
+                    && slot(m.parent)<0 && isEarthSpiritStone(entity(m.parent))) {
+                int kind=ES_SMASH_MOD.equals(m.name)?1:2;
+                Cast c=esFindCast(kind==1?ES_SMASH:ES_GRIP,m.caster,m.ability);
+                if (c==null) continue;
+                for (var it=esFlowsActive.values().iterator();it.hasNext();) {
+                    EsFlow prev=it.next();
+                    if (prev.kind!=0 && prev.handle==m.parent) {
+                        prev.close(now,0);
+                        it.remove();
+                    }
+                }
+                EsFlow flow=new EsFlow(m,c,kind,actor,m.parent,position(entity(m.parent)));
+                EsFlow prior=esFlowsActive.put(m.serial,flow);
+                if (prior!=null) prior.close(now,0);
+                flow.sample();
+                continue;
+            }
+            if (ES_MAG_MOD.equals(m.name) && ES_MAG.equals(button) && rules.enabled(ES_MAG)) {
+                int target=slot(m.parent);
+                if (target<0 || endedUnit(m.parent)) continue;
+                boolean self=target==actor;
+                if (!self && Objects.equals(game.teams[actor],game.teams[target])) continue;
+                EsState state=new EsState(m,0,target,actor,self?2:0,-1,0);
+                EsState prior=esStatesActive.put(m.serial,state);
+                if (prior!=null) prior.close(now,false);
+                continue;
+            }
+            if (ES_GRIP_SILENCE.equals(m.name) && ES_GRIP.equals(button) && rules.enabled(ES_GRIP)) {
+                int target=slot(m.parent);
+                if (target<0 || endedUnit(m.parent) || Objects.equals(game.teams[actor],game.teams[target])) continue;
+                boolean direct=esDirectGripHits.contains(m.parent);
+                int flags=!direct && esHasMagnetize(m.parent,m.caster)?1:0;
+                EsState merged=null;
+                for (EsState existing:esStatesActive.values()) {
+                    if (existing.kind==1 && existing.target==target && existing.actor==actor
+                            && existing.from==now && existing.m.duration==m.duration) {
+                        merged=existing;break;
+                    }
+                }
+                if (merged!=null) {
+                    merged.serials.add(m.serial);
+                    if (direct) merged.flags&=~1;
+                    continue;
+                }
+                EsState state=new EsState(m,1,target,actor,flags,-1,0);
+                EsState prior=esStatesActive.put(m.serial,state);
+                if (prior!=null) prior.close(now,false);
+                continue;
+            }
+            if (ES_PETRIFY_MOD.equals(m.name) && ES_PETRIFY.equals(button) && rules.enabled(ES_PETRIFY)) {
+                if (endedUnit(m.parent)) continue;
+                int target=slot(m.parent), flags;
+                if (target>=0) flags=target==actor?1:(Objects.equals(game.teams[actor],game.teams[target])?2:0);
+                else if (isEarthSpiritStone(entity(m.parent))) flags=4;
+                else continue;
+                Cast c=esFindCast(ES_PETRIFY,m.caster,m.ability);
+                EsState state=new EsState(m,2,target,actor,flags,c!=null?c.id:-1,c!=null?c.time:0);
+                EsState prior=esStatesActive.put(m.serial,state);
+                if (prior!=null) prior.close(now,false);
+                state.sample();
+                continue;
+            }
+            if ("modifier_stunned".equals(m.name) && ES_ROLL.equals(button) && rules.enabled(ES_ROLL)) {
+                int target=slot(m.parent);
+                if (target<0 || endedUnit(m.parent) || Objects.equals(game.teams[actor],game.teams[target])) continue;
+                int flags=(enhancedRollCasters.contains(m.caster) || esRollEnhanced(m.caster))?1:0;
+                EsState state=new EsState(m,3,target,actor,flags,-1,0);
+                EsState prior=esStatesActive.put(m.serial,state);
+                if (prior!=null) prior.close(now,false);
+            }
+        }
+        esCheckRollStone();
+        Set<String> seenMagSpread=new HashSet<>();
+        for (Particle p:particles.values()) {
+            if (p.used || !"espirit_stone_explosion".equals(p.name) || p.origin==null) continue;
+            int actor=slot(p.caster);
+            if (!isEarthSpirit(actor) || !rules.enabled(ES_MAG)) continue;
+            if (p.rx<300 || p.rx>1200 || Math.abs(p.rx-p.ry)>=1 || Math.abs(p.rx-p.rz)>=1) continue;
+            int radius=Math.round(p.rx);
+            if (radius<520) {
+                Cast c=esFindCast(ES_MAG,p.caster,0);
+                if (c==null) continue;
+                esMagnetizeCast.put(c.source,c);
+                int at=Math.max(now,c.time), vis=mask(entity(c.source));
+                int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
+                add(regions,at,at,c.id,c.source,p.origin.x,p.origin.y,radius,0,vis,proof,at,
+                    List.of(),List.of(),0,at,0,0,0,at,-1,p.rx,350+areaBonus(c),now,now,-1);
+                p.used=true;
+            } else {
+                Cast c=esMagnetizeCast.get(p.caster);
+                if (c==null || now<c.time) continue;
+                String dedup=p.caster+":"+p.origin.ix()+":"+p.origin.iy()+":"+radius;
+                if (!seenMagSpread.add(dedup)) {p.used=true;continue;}
+                int stoneHandle=0;
+                double bestDist=96;
+                Particle matchedXpld=null;
+                for (Particle q:particles.values()) {
+                    if (q.used || !"espirit_stoneismagnetized_xpld".equals(q.name)
+                            || q.caster!=p.caster || !good(q.owner)) continue;
+                    Point qp=q.origin!=null?q.origin:position(entity(q.owner));
+                    if (qp==null) continue;
+                    double d=qp.distance(p.origin);
+                    if (d<bestDist) {bestDist=d;stoneHandle=q.owner;matchedXpld=q;}
+                }
+                if (matchedXpld!=null) matchedXpld.used=true;
+                int vis=mask(entity(c.source));
+                int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE
+                    |BattleRules.INSTANT|BattleRules.SECONDARY;
+                add(regions,now,now,c.id,stoneHandle,p.origin.x,p.origin.y,radius,0,vis,proof,now,
+                    List.of(),List.of(),0,now,0,0,0,now,-1,p.rx,600+areaBonus(c),now,now,-1);
+                p.used=true;
+            }
+        }
+        esConsumedStones.clear();
+        esDirectGripHits.clear();
+        esRollHeroHits.clear();
+    }
     private static final String GAZE="medusa_stone_gaze", GAZE_SELF="modifier_"+GAZE,
         GAZE_STONE=GAZE_SELF+"_stone", COLD_BLOODED="medusa_cold_blooded";
     private final List<Object[]> medusaGazeRows=new ArrayList<>();
@@ -8338,10 +8739,13 @@ public final class BattleExport {
                 if (previous[m.target]!=null && previous[m.target].near(m.requested)) p=previous[m.target];
                 else if (terminal!=null && (p==null || !p.near(m.requested))) p=terminal;
             }
+            if ((ES_SMASH.equals(m.cast.key) || ES_GRIP.equals(m.cast.key))
+                    && previous[m.target]!=null && p!=null && p.distance(previous[m.target])>200)
+                p=previous[m.target];
             if (p==null || m.from.distance(p)<1 || !endedMods.contains(entry.getKey())) continue;
             if ((BLIND.equals(m.cast.key)||INNER.equals(m.cast.key)) && (now<=m.start || m.from.distance(p)>650 ||
                     slot(handle(hero))!=m.target)) continue;
-            if (BattleRules.COOKIE.equals(m.cast.key) && now<=m.start) continue;
+            if ((BattleRules.COOKIE.equals(m.cast.key) || ES_SMASH.equals(m.cast.key) || ES_GRIP.equals(m.cast.key)) && now<=m.start) continue;
             add(moves,m.start,now,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
                 m.visibility & mask(hero));
         }
@@ -8852,6 +9256,10 @@ public final class BattleExport {
                     }
                     Point p=position(entity(victim));
                     if (p!=null) {
+                        if (l.type.equals("damage") && actor>=0 && target>=0 && good(victim) && isEarthSpirit(actor)) {
+                            if (ES_GRIP.equals(l.name)) esDirectGripHits.add(victim);
+                            else if (ES_ROLL.equals(l.name)) esRollHeroHits.add(handle(game.heroes[actor]));
+                        }
                         int id=key(l.name);
                         boolean poisonBurst=target>=0 && poisonPair!=null
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
@@ -9551,6 +9959,7 @@ public final class BattleExport {
             shamanJar(e.getKey(),e.getValue());
         for (int id:newUnits) unitStart(id,tick);
         updateInvisibility();
+        updateEarthSpirit(tick);
         for (Modifier m:pendingMods) if (bunkerModifier(m.name)) bunker(m);
         ringmasterPops();
         ringmasterSpotlight();
@@ -9678,7 +10087,8 @@ public final class BattleExport {
                     || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
                     || ((z.serial==0 || ((z.evidence&BattleRules.SUMMON)!=0 &&
                             (SKELETON_WALK.equals(z.cast.key) || BURNING_ARMY.equals(z.cast.key))))
-                        && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
+                        && integer(n(entity(z.parent),"m_iHealth"),1)==0)
+                    || (z.serial==0 && ES_STONE.equals(z.cast.key) && integer(n(entity(z.parent),"m_lifeState"),0)!=0)) {
                 wheelDurations.remove(z.parent);
                 z.finish(chakramTurns.getOrDefault(z.cast.id,DK_FIREBALL.equals(z.cast.key)?Math.min(now,z.from+z.normal):now));it.remove();
             }
@@ -9945,6 +10355,8 @@ public final class BattleExport {
         if (!venomancerStates.isEmpty() || Arrays.asList(game.heroNames).contains("venomancer") && rules.enabled(PLAGUE))
             out.put("venomancerStates",venomancerStates);
         if (!plagueWards.isEmpty()) out.put("plagueWards",plagueWards);
+        for (EsState state:esStatesActive.values()) state.close(now+1,false);
+        for (EsFlow flow:esFlowsActive.values()) flow.close(now+1,4);
         for (DazzleProjection z:dazzleLive.values()) z.finish(now+1);
         if (!dazzleProjection.isEmpty()) out.put("dazzleProjection",dazzleProjection);
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
@@ -9955,6 +10367,12 @@ public final class BattleExport {
                 (rules.enabled(SIL_LAST)||rules.enabled(SIL_GLOBAL)||rules.enabled(SIL_CURSE)))
             out.put("silencerStates",silencerStates);
         if (!brewStates.isEmpty()) out.put("brewStates",brewStates);
+        if (Arrays.asList(game.heroNames).contains("earth_spirit")&&
+                (rules.enabled(ES_STONE)||rules.enabled(ES_SMASH)||rules.enabled(ES_ROLL)
+                    ||rules.enabled(ES_GRIP)||rules.enabled(ES_MAG)||rules.enabled(ES_PETRIFY))) {
+            out.put("earthSpiritStates",earthSpiritStates);
+            out.put("earthSpiritFlows",earthSpiritFlows);
+        }
         for (int j=0;j<10;j++) endIoOrbit(j,now+1);
         if (!ioSpiritRows.isEmpty()) out.put("ioSpirits",ioSpiritRows);
         for (Relocation leg:relocating.values()) leg.stop(now+1);

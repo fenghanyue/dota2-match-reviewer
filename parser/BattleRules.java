@@ -119,7 +119,8 @@ final class BattleRules {
         return switch (resource) {
             case "abyssal_underlord_firestorm_wave" -> 4;
             case "ancient_ice_vortex", "lich_ice_spire" -> 5;
-            case "bex_cosmic_horrors_impact", "tidehunter_anchor_hero" -> 2;
+            case "bex_cosmic_horrors_impact", "tidehunter_anchor_hero", "espirit_stone_explosion" -> 2;
+            case "earthspirit_petrify_shockwave" -> 3;
             default -> 1;
         };
     }

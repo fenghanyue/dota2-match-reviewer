@@ -760,3 +760,4 @@ require("./test-battle-razor.cjs").synthetic();
 require("./test-battle-riki.cjs").synthetic();
 require("./test-battle-lina.cjs").synthetic();
 require("./test-battle-marci-enchantress-enigma.cjs").synthetic();
+require("./test-battle-earth-spirit.cjs").synthetic();

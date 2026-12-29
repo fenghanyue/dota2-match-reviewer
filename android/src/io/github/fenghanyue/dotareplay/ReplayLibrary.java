@@ -412,6 +412,8 @@ final class ReplayLibrary {
                             if(layer.equals("venomancerStates"))entry.capabilities.add("venomancer:1");
                             if(layer.equals("brewStates"))entry.capabilities.add("brewStates:1");
                             if(layer.equals("silencerStates"))entry.capabilities.add("silencer:1");
+                            if(layer.equals("earthSpiritStates")||layer.equals("earthSpiritFlows"))
+                                entry.capabilities.add("earthSpirit:1");
                             if(layer.equals("medusaGaze"))entry.capabilities.add("medusa:1");
                             if(layer.equals("deathWards"))entry.capabilities.add("witchDoctorWard:1");
                             if(layer.equals("deathTombs"))entry.capabilities.add("undyingDeathTomb:1");

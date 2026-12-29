@@ -221,6 +221,14 @@ const BattleIndex=(()=>{
   ['modifier_rattletrap_cog_push',[cgCogs,'齿轮击退','stun']],['modifier_stunned',[cgHook,'钩爪眩晕','stun']],
   ['modifier_'+cgFlare+'_slow',[cgFlare,'火箭减速','other']]
  ]);
+ const esStone='earth_spirit_stone_caller',esSmash='earth_spirit_boulder_smash',
+  esRoll='earth_spirit_rolling_boulder',esGrip='earth_spirit_geomagnetic_grip',
+  esMag='earth_spirit_magnetize',esPetrify='earth_spirit_petrify';
+ const esSkills=[esMag,esGrip,esPetrify,esRoll],
+  esKinds=['modifier_'+esMag,'modifier_'+esGrip+'_debuff','modifier_earthspirit_petrify','modifier_stunned'];
+ const esHiddenMods=new Set(['modifier_earth_spirit_stone_caller_innate','modifier_earth_spirit_stone_caller_charge_counter','modifier_earth_spirit_stone_thinker',
+  'modifier_'+esSmash+'_debuff','modifier_'+esSmash,'modifier_'+esRoll+'_caster','modifier_'+esGrip]);
+ const esHidden=s=>esHiddenMods.has(s.kind);
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -262,7 +270,7 @@ const BattleIndex=(()=>{
  for(const k of [alchAcid,alchMix,alchThrow,alchRage])importantSkills.add(k);
  for(const k of [illuminate,blind,form,ignis,inner,spear,leap,burn,ice,curse,splinter])importantSkills.add(k);
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
- for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
+ for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift,esStone,esSmash,esRoll,esGrip,esMag,esPetrify])importantSkills.add(k);
  for(const k of [dragon,strikeArray,laguna,flameCloak,smoke,blinkStrike,tricks,cloak,plasma,staticLink,eye,clap,cinder])importantSkills.add(k);
  for(const k of [brewSplit,...brewActions.keys()])importantSkills.add(k);
  for(const k of [wolves,howl,wolfShift,wolfBite])importantSkills.add(k);
@@ -328,13 +336,13 @@ const BattleIndex=(()=>{
   if(k==='modifier_'+ssHex||k==='modifier_'+ssShackles)return 'stun';
   if(k===ssFriend)return 'other';
   if(rmBadges.has(k))return k==='modifier_'+rmBox+'_buff'||k==='modifier_ringmaster_unicycle_movement'?'buff':'stun';
-  if(k===nightSilence||k===silKinds[1]||k===silKinds[2])return 'silence';
+  if(k===nightSilence||k===silKinds[1]||k===silKinds[2]||k===esKinds[1])return 'silence';
   if(k==='modifier_'+sdDisrupt)return 'stun';
   if(k==='modifier_shadow_demon_cleanse')return 'buff';
   if(k===nightAura||nightVoidSlow(k))return 'other';
   if(k===wolfForm||k===nightBuff)return 'buff';
   if(k===ghostWalk||k===shukuchiState||k===trollBuff||k===gazeSelf||k===stampState||k===cartState||k===mountState)return 'buff';
-  if(k===stone||k==='modifier_'+walrusPunch+'_air_time'||k==='modifier_'+kick+'_air_time')return 'stun';
+  if(k===stone||k===esKinds[2]||k==='modifier_'+walrusPunch+'_air_time'||k==='modifier_'+kick+'_air_time')return 'stun';
   if(Object.hasOwn(groupControl,k))return 'control';
   // Hexes also set the silence bit. The full effect is a hex.
   if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
@@ -387,7 +395,7 @@ const BattleIndex=(()=>{
   if(g==='state'&&plagueMods.includes(k))return true;
   if(g==='state'&&heroRules.some(rule=>rule.recommendedStates?.has(k)))return true;
   if(g==='state'&&(k===pyreBurn||k===iceSlow))return true;
-  if(g==='state')return k===wet||k===grenadeSlow||k===tbSlow||k==='modifier_kez_ravens_veil_blind'||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return k===wet||k===grenadeSlow||k===tbSlow||k==='modifier_kez_ravens_veil_blind'||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===esKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(g==='skill'&&flags===true)return true; // a visible stolen cast, never the held spell
   if(k===silGlaives||k==='silencer_brain_drain')return false;
@@ -831,6 +839,57 @@ const BattleIndex=(()=>{
      if(!a.slice(j,j+5).every(Number.isInteger)||t<=prev||t>=r[1]||(j===0&&t!==r[0])||
         !point(px,py)||m<0||m>15||hp<1||hp>16)fail('tideAnchors',i);
      prev=t;
+    }
+   }
+  }
+  if(raw.earthSpiritStates!==undefined){
+   const field='earthSpiritStates',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,flags,samples]=r;
+    const stone=kind===2&&!!(flags&4);
+    if(!stamp(from)||!stamp(end)||end<=from||end>maxEnd||kind<0||kind>3||
+       !ref(actor,raw.life)||handle<=0||handle>=16777215||serial<0||
+       normal<-1||normal>86500000||tm<0||tm>15||sm<0||sm>15||flags<0||flags>7||
+       !track(samples,4)||Boolean(samples.length)!==stone)fail(field,i);
+    if(stone){
+     if(target!==-1||flags!==4)fail(field,i);
+    }else{
+     if(!ref(target,raw.life))fail(field,i);
+     const ok=kind===0?(flags===0&&target!==actor||flags===2&&target===actor):
+      kind===1||kind===3?(target!==actor&&(flags===0||flags===1)):
+      kind===2?(flags===1&&target===actor||(flags===0||flags===2)&&target!==actor):false;
+     if(!ok)fail(field,i);
+    }
+    for(let j=0;j<samples.length;j+=4)
+     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
+      fail(field,i);
+   }
+  }
+  if(raw.earthSpiritFlows!==undefined){
+   const field='earthSpiritFlows',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
+   const pt=(x,y)=>x>0&&x<32768&&y>0&&y<32768;
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==15||!r.slice(0,14).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,cast,kind,actor,handle,prepEnd,stoneAt,outcome,mask,x0,y0,x1,y1,samples]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>maxEnd||!ref(cast,raw.casts)||kind<0||kind>2||
+       !ref(actor,raw.life)||handle<=0||handle>=16777215||mask<0||mask>15||
+       !track(samples,4)||!samples.length)fail(field,i);
+    if(kind===0){
+     if(prepEnd<from||prepEnd>end||(stoneAt!==-1&&(stoneAt<from||stoneAt>end))||
+        outcome<0||outcome>4||!((x0===0&&y0===0)||pt(x0,y0))||
+        (stoneAt<0?(x1!==0||y1!==0):!pt(x1,y1)))fail(field,i);
+    }else{
+     if(prepEnd!==0||stoneAt!==0||![0,1,4].includes(outcome)||!pt(x0,y0)||!pt(x1,y1))fail(field,i);
+    }
+    let prev=from-1;
+    for(let j=0;j<samples.length;j+=4){
+     if(samples[j]<=prev||samples[j]>end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        !pt(samples[j+1],samples[j+2])||samples[j+3]<0||samples[j+3]>15)fail(field,i);
+     prev=samples[j];
     }
    }
   }
@@ -1329,8 +1388,9 @@ const BattleIndex=(()=>{
    if(k==='faceless_void')skills.get(i).add(reverse);
    if(k==='alchemist')skills.get(i).add(alchThrow);
    if(k==='centaur')skills.get(i).add(mount);
+   if(k==='earth_spirit')for(const sk of [esStone,esSmash,esRoll,esGrip,esMag,esPetrify])skills.get(i).add(sk);
   }
-  for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k)&&!snapHidden(k)&&!razorAux(k)&&!tideHidden({kind:k,skill:v[1]}))effects.set(k,v);
+  for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k)&&!snapHidden(k)&&!razorAux(k)&&!tideHidden({kind:k,skill:v[1]})&&!esHiddenMods.has(k))effects.set(k,v);
   if(data.heroNames.includes('brewmaster'))effects.set('modifier_'+brewCyclone,['龙卷风 · 滞空',brewCyclone,false]);
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
@@ -1724,6 +1784,8 @@ const BattleIndex=(()=>{
   }
   const silNative=Array.isArray(b?.silencerStates);
   const silencer=j=>slot(j)&&Replay.key(data.heroNames[j])==='silencer';
+  const esNative=Array.isArray(b?.earthSpiritStates)&&Array.isArray(b?.earthSpiritFlows);
+  const earthSpirit=j=>slot(j)&&Replay.key(data.heroNames[j])==='earth_spirit';
   const curseCastTimes=(b?.casts||[]).filter(c=>silencer(c[2])&&!(c[10]&(1|32|256))&&
    (castKey(c)===silCurse||castKey(c)===silGlobal&&(c[10]&2))).map(c=>c[0]).sort((a,b)=>a-b);
   const curseApplication=from=>{
@@ -1777,6 +1839,16 @@ const BattleIndex=(()=>{
      const row=[from,end,si,s.target,actor,0,0,finite(s.expectedEnd)?millis(s.expectedEnd)-from:0,s.mask,0,0,[]];
      if(si!==3||curseApplication(from))index.add(si===3?'silencerCurse':'silencerState',row,from,si===3?from+330:end);
     }
+    if(!esNative&&Replay.key(s.actor)==='earth_spirit'&&!s.stolen){
+     const ei=s.kind===esKinds[0]?0:s.kind===esKinds[1]?1:s.kind===esKinds[2]?2:
+      s.kind===esKinds[3]&&s.skill===esRoll?3:-1;
+     const actor=data.heroNames.findIndex(k=>Replay.key(k)==='earth_spirit');
+     if(ei>=0&&actor>=0&&end>from){
+      const flags=ei===0?(s.target===actor?2:0):ei===2?(s.target===actor?1:data.teams[s.target]===data.teams[actor]?2:0):0;
+      const row=[from,end,ei,s.target,actor,0,0,finite(s.expectedEnd)?millis(s.expectedEnd)-from:0,s.mask,s.mask,flags,[]];
+      index.add('esState',row,from,end);
+     }
+    }
     if(s.lassoCast!=null){
      const c=b.casts[s.lassoCast];
      if(c[3]===s.target&&c[7]===s.handle)lassoTargets.set(s.lassoCast,s);
@@ -1815,7 +1887,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||lycanAux(s.kind)||rubickAux(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||razorAux(s.kind)||tideHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||esHidden(s)||lycanAux(s.kind)||rubickAux(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||razorAux(s.kind)||tideHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -1908,6 +1980,24 @@ const BattleIndex=(()=>{
     if(!silencerCopies.has(r[5]))silencerCopies.set(r[5],[]);
     silencerCopies.get(r[5]).push(r);
    }
+  }
+  const esMagStoneTimes=new Map();
+  for(const r of b?.regions||[]){
+   if(Array.isArray(r)&&castKey(b.casts[r[2]])===esMag&&(r[9]&256)&&r[3]>0){
+    const prev=esMagStoneTimes.get(r[3]);
+    if(prev==null||r[0]<prev)esMagStoneTimes.set(r[3],r[0]);
+   }
+  }
+  for(const r of b?.earthSpiritStates||[]){
+   const [from,end,,target,actor]=r;
+   if(!earthSpirit(actor)||end<=from)continue;
+   if(target>=0&&!slot(target))continue;
+   index.add('esState',r,from,end);
+  }
+  for(const r of b?.earthSpiritFlows||[]){
+   const [from,end,,kind,actor]=r;
+   if(!earthSpirit(actor)||end<=from)continue;
+   index.add('esFlow',r,from,end+(kind===0?480:320));
   }
   const firstLaunch=new Map();
   const firstConnection=new Map();
@@ -2674,6 +2764,11 @@ const BattleIndex=(()=>{
      if(!(water(c[2])||stolen(c))||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
         (key===waveform?r[3]!==c[2]:!slot(c[3])||r[3]!==c[3]||r[3]===c[2]))continue;
     }
+    if(key===esSmash||key===esGrip){
+     hold=650;
+     if(!earthSpirit(c[2])||r[0]<c[0]||r[1]<=r[0]||!slot(r[3])||
+        !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8)))continue;
+    }
     if(isLapse(key)){
      if(!validRewind(r,c,key)||rewinds.has(r[2]))continue;
      rewinds.set(r[2],r);
@@ -2717,11 +2812,12 @@ const BattleIndex=(()=>{
    // A terminal particle proves an effect at a point; it does not
    // prolong the warning or identify any particular victim.
    if(kind==='regions'&&(r[9]&2048)){
-    if(castKey(b.casts[r[2]])===vacuum&&vacuumEnds.has(r[2])){
+    const rk=castKey(b.casts[r[2]]);
+    if(rk===vacuum&&vacuumEnds.has(r[2])){
      index.add('impact',r,r[0],vacuumEnds.get(r[2]));continue;
     }
-    const latch=castKey(b.casts[r[2]])===cgHook&&r[6]===0;
-    index.add('impact',r,r[0],Math.max(r[0]+275,latch?pullEnds.get(r[2])||0:0));
+    const latch=rk===cgHook&&r[6]===0;
+    index.add('impact',r,r[0],Math.max(r[0]+(rk===esMag||rk===esPetrify?420:275),latch?pullEnds.get(r[2])||0:0));
    }
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
    if(kind==='channels'&&[illuminate,kisses,tricks].includes(castKey(b.casts[r[2]]))){
@@ -2830,6 +2926,7 @@ const BattleIndex=(()=>{
    out.licks=[];out.songs=[];out.runes=new Map();
    out.iceRings=[];out.curseLines=[];
    out.splitEarth=[];out.leshAuras=[];out.stormBolts=[];
+   out.earthSpiritStates=new Map();out.earthSpiritFlows=[];
    const primaries=new Map(),attackers=[];
    const items=new Set(),controls=new Map();
    let shownSwitches,baneEvents;
@@ -3489,6 +3586,71 @@ const BattleIndex=(()=>{
      }
      continue;
     }
+    if(kind==='esState'){
+     const [start,,mode,target,actor,handle,,normal,tMask,,flags,samples]=r,key=esSkills[mode];
+     if(!allowedKey(key,actor)||!p.layers.states||!allowed(p,'state',esKinds[mode],mode===1?4:0))continue;
+     const stone=mode===2&&!!(flags&4);
+     let point;
+     if(stone){
+      const j=last(samples,t,4);
+      if(j<0)continue;
+      if(!own(actor,side)&&(!visible(tMask,side)||!visible(samples[j+3],side)||
+          !known(actor,start,side)||!known(actor,t,side)))continue;
+      point=samples.slice(j+1,j+3);
+     }else{
+      const ownTarget=own(target,side);
+      if(!ownTarget&&!visible(tMask,side))continue;
+      if(!known(target,start,side)||!known(target,t,side)||!alive(target,t))continue;
+      point=hero(target,t,side);
+     }
+     if(!point)continue;
+     const remaining=normal>0?Math.max(0,normal-(t-start)):0;
+     const id=(stone?'stone:'+handle:'hero:'+target)+':'+mode,prior=out.earthSpiritStates.get(id);
+     if(!prior||prior.from<start||prior.from===start&&remaining>prior.remaining){
+      const label=mode===0?(flags&2?'磁化自身':'磁化'):mode===1?(flags&1?'磁化沉默':'地磁沉默'):
+       mode===2?(stone?'残岩魔咒':flags&1?'石化自身':flags&2?'石化队友':'石化'):'翻滚眩晕';
+      out.earthSpiritStates.set(id,{key,mode,target,actor,handle,stone,flags,point,from:start,normal,remaining,label});
+     }
+     continue;
+    }
+    if(kind==='esFlow'){
+     const [start,stop,castId,mode,actor,handle,prepEnd,stoneAt,outcome,mask,x0,y0,x1,y1,samples]=r;
+     const key=mode===0?esRoll:mode===1?esSmash:esGrip,c=b.casts[castId];
+     if(!p.layers.flights||!allowedKey(key,actor)||!showCast(c,side,t))continue;
+     const ownActor=own(actor,side);
+     if(!ownActor&&!visible(mask,side))continue;
+     const pts=[];
+     for(let j=0;j<samples.length&&samples[j]<=t;j+=4){
+      if(!ownActor&&!visible(samples[j+3],side))continue;
+      const pt=[samples[j+1],samples[j+2]],prev=pts.at(-1);
+      if(!prev||prev[0]!==pt[0]||prev[1]!==pt[1])pts.push(pt);
+     }
+     if(mode===0){
+      const livePt=t<stop?hero(actor,t,side):null;
+      if(livePt){
+       const prev=pts.at(-1);
+       if(!prev||Math.hypot(prev[0]-livePt[0],prev[1]-livePt[1])>=1)pts.push(livePt);
+      }
+      if(!pts.length)continue;
+      const phase=t<prepEnd?'prep':t<stop?'roll':'done';
+      const enhanced=stoneAt>=0&&t>=stoneAt;
+      const stonePoint=enhanced&&x1>0&&y1>0?[x1,y1]:null;
+      const aim=x0>0&&y0>0?[x0,y0]:null;
+      const prepNominal=600;
+      const prepRemaining=phase==='prep'?Math.max(0,prepNominal-(t-start)):0;
+      const prepProgress=phase==='prep'?Math.min(1,Math.max(0,(t-start)/prepNominal)):1;
+      out.earthSpiritFlows.push({key,mode,cast:castId,actor,handle,from:start,end:stop,phase,enhanced,
+       stoneAt:enhanced?stoneAt:-1,stonePoint,aim,outcome:t>=stop?outcome:-1,
+       prepRemaining,prepProgress,points:pts,fade:t>=stop?Math.min(1,(t-stop)/480):0});
+     }else{
+      if(!pts.length)continue;
+      const done=t>=stop;
+      out.earthSpiritFlows.push({key,mode,cast:castId,actor,handle,from:start,end:stop,done,
+       outcome:done?outcome:-1,origin:[x0,y0],head:pts.at(-1),points:pts,
+       fade:done?Math.min(1,(t-stop)/320):0});
+     }
+     continue;
+    }
     if(kind==='silencerState'||kind==='silencerCurse'){
      const [start,,mode,target,actor,handle,,normal,mask,,copy,samples]=r,key=silSkills[mode];
      if(!allowedKey(key,actor)||kind==='silencerCurse'&&!p.layers.areas||
@@ -3931,6 +4093,8 @@ const BattleIndex=(()=>{
      if(b?.phases&&(r.kind===juxtaMod||r.kind==='modifier_'+rush+'_boost'||r.kind==='modifier_'+juxta+'_cache'))continue;
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
+     if(Replay.key(r.actor)==='earth_spirit'&&!r.stolen&&(r.kind===esKinds[0]||r.kind===esKinds[1]||
+        r.kind===esKinds[2]||r.kind===esKinds[3]&&r.skill===esRoll))continue;
      if(r.kind.startsWith('modifier_terrorblade_')&&r.kind!==tbSlow&&r.kind!==tbFear)continue;
      if((r.kind===wet||r.kind==='modifier_'+clap)&&(kind!=='purge'||!allowedKey(r.skill)))continue;
      if(baneKinds.includes(r.kind)&&!allowedKey(r.kind.startsWith(sleep)?nightmare:grip))continue;
@@ -3939,7 +4103,7 @@ const BattleIndex=(()=>{
      if(sawState(r)||r.skill===breath||r.skill===punch&&r.kind==='modifier_knockback')continue;
      if(r.skill===smoke&&(r.kind!=='modifier_'+smoke||!allowedKey(smoke))||
         r.skill===blinkStrike||r.skill===tricks||r.skill===cloak)continue;
-     if(razorAux(r.kind)||wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||tideHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(esHidden(r)||razorAux(r.kind)||wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||tideHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -4327,6 +4491,11 @@ const BattleIndex=(()=>{
      }
      if(k===cgBattery||k===cgHook&&(!p.layers.areas||r[9]<=0||r[12]&(32|128)))continue;
      if((k===silCurse||k===silGlaives||k==='silencer_brain_drain')&&silencer(r[2]))continue; // keep periodic and attack damage in details
+     if(k===esMag&&earthSpirit(r[2]))continue; // omit periodic Magnetize DoT flashes on map
+     if((k===esSmash||k===esRoll||k===esGrip||k===esPetrify)&&earthSpirit(r[2])){
+      if(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||data.teams?.[r[2]]===data.teams?.[r[3]])continue;
+      if(out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3]))continue;
+     }
      if(k===silLast&&silencer(r[2])){
       if(!(r[9]>0)||r[12]&(32|128)||!p.layers.areas||!worldPoint(r.slice(5,7)))continue;
       if(out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from))continue;
@@ -4776,11 +4945,13 @@ const BattleIndex=(()=>{
       continue;
      }
      if(side!=='all'&&!same(actor,side)){
-      if(k===inner||k===blind||k===stomp||k===whirl||k===clap||k===tideAnchor){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
+      if(k===inner||k===blind||k===stomp||k===whirl||k===clap||k===tideAnchor||k===esMag){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side))continue;}
+      else if(k===esPetrify){if(!visible(r[8],side)||!known(actor,from,side)||!known(actor,t,side)||slot(target)&&(!known(target,from,side)||!known(target,t,side)))continue;}
       else if(k!==nightVoid||!visible(r[8],side)||!known(target,from,side)||!known(target,t,side))continue;
      }
      const mark={key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from)};
-     if(k===nightVoid||k===rmBox||k===rmWheel||k===tideAnchor)mark.from=from;
+     if(k===nightVoid||k===rmBox||k===rmWheel||k===tideAnchor||k===esMag||k===esPetrify)mark.from=from;
+     if(k===esMag)mark.secondary=!!(r[9]&256);
      if(k==='pudge_meat_hook'){
       const info=hookCatch.get(r[2]);
       mark.catchUnit=r.length>25?cfg(r[25]):null;
@@ -4890,6 +5061,7 @@ const BattleIndex=(()=>{
       ...(k===shrapnel?{remaining:Math.max(0,(t<r[10]?r[10]:r[9]&4096?from+r[7]:end)-t)}:{}),
       axis:r[16]>0&&r[17]>0&&(k!==gale||r[9]&512)?r.slice(16,18):null,secondary:!!(r[9]&256),thread:!!(r[9]&131072),
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
+      ...(k===esStone&&esMagStoneTimes.has(r[3])&&t>=esMagStoneTimes.get(r[3])?{magnetized:true}:{}),
       ...(k===rmWheel?{wheel:true,remaining:wave>=0&&t<r[12][wave]+(r[7]||2500)?r[12][wave]+(r[7]||2500)-t:0}:
        k===rmSpot?{spotlight:true,remaining:Math.max(0,(r[7]||0)-(t-from))}:
        k===tideRavage?{ravage:true}:{}),
@@ -4911,7 +5083,7 @@ const BattleIndex=(()=>{
       }
       continue;
      }
-     if(ioRadiusButtons.has(k)||k===ssFowl||k===mount||k===dirge)continue;
+     if(ioRadiusButtons.has(k)||k===ssFowl||k===mount||k===dirge||k===esStone&&earthSpirit(actor))continue;
      if(k===ssShock&&(c[10]&256))continue;
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
@@ -4925,7 +5097,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==tbSunder&&(k!==lift||!liftRegions.has(extra))&&(k!==fadeBolt||!b.fadeBolts)&&k!==plague&&k!==venomGale&&k!==strike&&k!==assassinate&&k!==grenade&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==tbSunder&&(k!==lift||!liftRegions.has(extra))&&(k!==fadeBolt||!b.fadeBolts)&&k!==plague&&k!==venomGale&&k!==strike&&k!==assassinate&&k!==grenade&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==esRoll&&k!==esSmash&&k!==esGrip&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);
@@ -4945,7 +5117,8 @@ const BattleIndex=(()=>{
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
      out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,...(inFlight?{inFlight:true}:{}),...(projectionPoint?{spirit:true}:{}),bearer:item&&actor<0?bearer(c):'',
-      toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
+      toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard,
+      ...(k===esSmash?{castType:c[11]}:{})});
      if(k===howl){
       const scope=c[10]&(3<<24);
       out.casts.at(-1).scope=scope===(1<<24)?'局部':scope===(2<<24)?'全图':'';
@@ -5033,9 +5206,9 @@ const BattleIndex=(()=>{
        rewind:true,ally:k===allyLapse,at:from,phase:(t-from)/(end-from)});
       continue;
      }
-     if((k===blast||k===adaptive||k===flame||k===waveform||k===cgHook||k===cgCogs||k===blind||k===inner||k===grenade)&&!p.layers.flights)continue;
+     if((k===blast||k===adaptive||k===flame||k===waveform||k===cgHook||k===cgCogs||k===blind||k===inner||k===grenade||k===esSmash||k===esGrip)&&!p.layers.flights)continue;
      if(side!=='all'){
-      if(k===blast||k===adaptive||k===flame||k===cgCogs||k===blind||k===inner||k===grenade){
+      if(k===blast||k===adaptive||k===flame||k===cgCogs||k===blind||k===inner||k===grenade||k===esSmash||k===esGrip){
        if(!visible(r[8],side)||!showCast(c,side,from)||!showCast(c,side,t)||
           t>=r[1]&&!known(r[3],r[1],side))continue;
       }else if(!same(r[3],side)||!same(actor,side))continue;
@@ -5044,7 +5217,8 @@ const BattleIndex=(()=>{
      const dest=k!==amBlink&&t<r[1]?hero(r[3],t,side):r.slice(6,8);
      if(dest)out.moves.push({key:k,...(k===amBlink?{phase:(t-from)/(end-from)}:{}),cast:r[2],origin:r.slice(4,6),dest,actor:r[3],ended:t>=r[1],
       ...(k===grenade?{handle:r[11]}:{}),
-      ally:slot(actor)&&slot(r[3])&&data.teams?.[actor]===data.teams?.[r[3]]});
+      ally:slot(actor)&&slot(r[3])&&data.teams?.[actor]===data.teams?.[r[3]],
+      ...(k===esSmash||k===esGrip?{self:r[3]===actor,castType:c[11]}:{})});
     }else if(kind==='springEnd'){
      if(own(actor,side))out.channels.push({key:k,actor,cast:r[2],outcome:springEnds[r[9]]});
     }else if(kind==='interrupted'){

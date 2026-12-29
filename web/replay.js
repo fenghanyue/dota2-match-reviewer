@@ -832,6 +832,34 @@ function exactStormPulls(b,deaths){
    expectedEnd:duration>0?(at+duration)/1000:null});
  }
 }
+function exactEarthSpiritStates(b,deaths){
+ if(b?.version!==1||!Array.isArray(b.earthSpiritStates))return;
+ const actor=heroIndex('earth_spirit');
+ if(actor<0)return;
+ const mag='earth_spirit_magnetize',grip='earth_spirit_geomagnetic_grip',
+  pet='earth_spirit_petrify',roll='earth_spirit_rolling_boulder',
+  spells=[mag,grip,pet,roll],
+  kinds=['modifier_'+mag,'modifier_'+grip+'_debuff','modifier_earthspirit_petrify','modifier_stunned'];
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--){
+  const st=list[i];
+  if(key(st.actor)==='earth_spirit'&&!st.stolen&&
+     (st.kind===kinds[0]||st.kind===kinds[1]||st.kind===kinds[2]||st.kind===kinds[3]&&st.skill===roll))
+   list.splice(i,1);
+ }
+ for(const r of b.earthSpiritStates){
+  if(!Array.isArray(r)||r.length!==12)continue;
+  const [start,stop,phase,target,source,handle,serial,normal,mask,sourceMask,flags]=r;
+  if(source!==actor||target<0||!statuses[target]||!kinds[phase]||!entityHandle(handle)||!Number.isInteger(serial))continue;
+  const from=start/1000,end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(!(end>from))continue;
+  const tag=phase===0?(flags&2?'磁化自身':'磁化'):phase===1?(flags&1?'磁化传播沉默':'地磁沉默'):
+   phase===2?'残岩魔咒':'巨石翻滚眩晕';
+  const benefit=phase===0?!!(flags&2):phase===2?!!(flags&(1|2)):false;
+  statuses[target].push({from,end,removed:end,target,kind:kinds[phase],skill:spells[phase],tag,
+   actor:data.heroNames[source],benefit,mask:mask&sourceMask,flags:phase===1?4:0,
+   expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
+ }
+}
 // Native spell intervals distinguish an attached beetle from its damage
 // ticks, and the invisible part of Shukuchi from its earlier fade.
 function exactWeaverStates(b,deaths){
@@ -1300,6 +1328,7 @@ function packState(){
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
  exactTidehunterStates(data.battle,deaths);
+ exactEarthSpiritStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  if(data.battle?.phases||data.battle?.version===1&&data.heroNames.some(k=>k==='leshrac'||k==='riki'||k==='lina')){
   const immunity=recordedDebuffImmunity(data.battle);
@@ -1786,7 +1815,8 @@ function renderMap(){
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
   const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
   const jumping=scene?.moves.some(m=>m.actor===p.i&&m.key==='earthshaker_enchant_totem');
-  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const petrified=!!scene?.earthSpiritStates&&[...scene.earthSpiritStates.values()].some(m=>m.mode===2&&!m.stone&&m.target===p.i);
+  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(petrified?'battlePetrified ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const rolling=scene?.snowballs?.some(m=>m.actor===p.i);
   const html=(rolling?img('spell','tusk_snowball'):p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
