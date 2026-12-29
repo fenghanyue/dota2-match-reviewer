@@ -392,7 +392,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(m.aim||m.spell)assert.ok(visible(c[4],team)&&known(c[3],t,team)&&known(c[3],c[0],team),d.id+' hidden reflected spell');
    }
    for(const m of s.clockStates?.values()??[]){
-    const source=b.links.find(r=>r[1]===m.target&&r[0]===m.from&&r[0]<=t&&(r[9]<0||t<r[9])&&
+    // A generic truesight row may share a rocket's skill, target and start.
+    const source=b.links.find(r=>Number.isInteger(r[12])&&r[1]===m.target&&r[0]===m.from&&r[0]<=t&&(r[9]<0||t<r[9])&&
      b.names[r[8]]?.startsWith('rattletrap_')&&(!m.key||b.names[r[8]]===m.key));
     assert.ok(source&&known(m.target,t,team)&&index.alive(m.target,t)&&
      (d.teams[m.target]===team||visible(source[12],team)&&known(m.target,m.from,team)),d.id+' hidden Clockwerk state');

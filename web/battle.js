@@ -1176,7 +1176,7 @@ const BattleIndex=(()=>{
         !own(target,side)&&(!visible(r[12],side)||!known(target,from,side)))continue;
      const reveal=own(actor,side)||visible(r[12],side)&&known(actor,from,side)&&known(actor,t,side);
      if(!reveal&&target===actor)continue;
-     const id=target+':'+key,old=out.clockStates.get(id);
+     const id=target+':'+(reveal?key:'control'),old=out.clockStates.get(id);
      if(!old||old.from<=from)out.clockStates.set(id,{key:reveal?key:null,target,from,
       label:reveal?label:'受控',remaining:Math.max(0,r[10]-(t-from)),hot:extra==='modifier_rattletrap_overheated'});
      continue;
@@ -1883,6 +1883,7 @@ const BattleIndex=(()=>{
     if(kind==='impact'&&k===silLast&&(!own(c[2],side)||c[11]!==5||!(r[9]&8)))continue;
     if(kind==='regions'&&k===cgFlare&&(!(r[9]&8)||!own(c[2],side)))continue;
     if(kind==='regions'&&k===cgCogs&&!(r[9]&16)&&!(r[9]&8))continue;
+    if(kind==='cast'&&k===cgJet&&clockLinks.has(c[2]+':modifier_'+cgJet+':'+cgJet))continue;
     if(kind==='cast'&&[cgJet+'_toggle',cg+'armor_power',cg+'junk_mail'].includes(k))continue;
     if(kind==='regions'&&(k===missile||k===ssWards&&!(r[9]&16)))continue;
     if((kind==='regions'||kind==='impact')&&(k===swarm||k===shukuchi||isLapse(k)))continue;
@@ -1997,8 +1998,9 @@ const BattleIndex=(()=>{
       const point=change<0?r.slice(4,6):r[11].slice(change+1,change+3),wave=last(r[12],t,4);
       if(!worldPoint(point))continue;
       // Charge is independent of life. A spent cog can still be moving.
-      const trail=change>=0&&own(actor,side)&&t-r[11][change]<120&&p.layers.flights?
-       (change===0?r.slice(4,6):r[11].slice(change-3,change-1)):null;
+      const recent=change>=0&&own(actor,side)&&t-r[11][change]<120&&p.layers.flights;
+      const prev=recent?last(r[11],t-220,4):-1;
+      const trail=recent?(prev<0?r.slice(4,6):r[11].slice(prev+1,prev+3)):null;
       out.areas.push({key:k,actor,cast:r[2],owner:r[3],from,point,radius:0,unit,unitKey,
        charged:wave>=0?r[12][wave+3]>0:null,enhanced:wave>=0&&r[12][3]===115,
        shape:r[13],trail,remaining:Math.max(0,r[7]-(t-from))});

@@ -228,6 +228,10 @@ const BattleView=(()=>{
     cls,html,layout:'left:'+Math.round(x)+'px;top:'+Math.round(y)+'px;'+style
    });
    for(const {u,v} of points)reserve(u-size/2-1,v-size/2-4,size+6,size+10);
+   for(const z of scene.areas)if(z.key===cgCogs&&z.unit){
+    const [x,y]=px(z.point),r=clamp(unit*54,2.8,8)+2;
+    if(inView([x,y],r))reserve(x-r,y-r,2*r,2*r);
+   }
    reserve(0,0,109,39);reserve(w-81,0,81,40);
    if(!quick.hidden)reserve(quick.offsetLeft,quick.offsetTop,quick.offsetWidth,quick.offsetHeight);
    // Keep pin annotations outside every portrait, its health bar and any
@@ -1124,19 +1128,14 @@ const BattleView=(()=>{
      continue;
     }
     if(dist<(m.key===dismember?2.5:4))continue;
-    if(m.key===cgCogs||m.key===cgHook){
-     const ink=color(m.key);
-     path([a,b],'#182535',4);arrow(a,b,ink,2);
-     if(m.key===cgHook&&!m.ended){
-      const z=scene.areas.find(z=>z.cast===m.cast&&z.latch);
-      if(z){
-       const pin=points.find(p=>p.i===z.target);
-       drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':ink);
-      }
+    if(m.key===cgHook&&!m.ended){
+     const z=scene.areas.find(z=>z.cast===m.cast&&z.latch);
+     if(z){
+      const pin=points.find(p=>p.i===z.target);
+      drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':color(m.key));
      }
-     continue;
     }
-    if(m.key===flame||m.key===cookie||m.key===spit){
+    if(m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
      const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.45)/dist:0;
      const tip=[b[0]+(a[0]-b[0])*trim,b[1]+(a[1]-b[1])*trim];
      path([a,tip],'#341614',3.7);
@@ -1283,8 +1282,8 @@ const BattleView=(()=>{
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(k!=='ringmaster_wheel'&&k!==dzPoison&&k!==cookie&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
-    if(k==='rattletrap_jetpack'||k===cgHook&&scene.areas.some(z=>z.cast===c.cast)||
-       k.startsWith('rattletrap_')&&[...scene.clockStates.values()].some(m=>m.target===c.actor&&m.key===k))continue;
+    if((k===cgHook||k===cgFlare)&&scene.areas.some(z=>z.cast===c.cast)||
+       k.startsWith('rattletrap_')&&[...scene.clockStates?.values()??[]].some(m=>m.target===c.actor&&m.key===k))continue;
     if(k===tombstone&&c.deployed)continue;
     if(k===fleshGolem&&scene.badges.get(c.actor)?.some(m=>m.detail==='undying-golem'))continue;
     if(k===deathWard&&scene.channels.some(q=>q.key===k&&q.actor===c.actor))continue;
@@ -1350,14 +1349,20 @@ const BattleView=(()=>{
     }
     if(f.key===cgHook){
      const origin=px(f.origin);
+     reserve(b[0]-10,b[1]-10,20,20);
      drawChain(origin,b,tint);
      drawHookHead(b,Math.atan2(b[1]-origin[1],b[0]-origin[0]),tint);
+     if(zoom>=2)label(f.key,b,3,-1,art(f.key));
      continue;
     }
     if(f.key===cgFlare){
      path([px(f.origin),b],'#fcab6377',1.4,[4,4]);
      path([a,b],'#fa8b4b',3);
      arrow(a,b,tint,1.5);circle(...b,3.7,'#fffde7','#ff8846',1.8);
+     if(points.some(p=>Math.hypot(p.u-b[0],p.v-b[1])<size/2+4)){
+      circle(...b,size/2+3,tint+'22',tint,1.8);
+      if(zoom>=2)label(f.key,b,3,-1,art(f.key));
+     }
      continue;
     }
     if(f.key===flame){

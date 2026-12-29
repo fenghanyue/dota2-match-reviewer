@@ -3,7 +3,7 @@ const id='9165149911',cg='rattletrap',duo=[cg,'nevermore'];
 require('./capture-battle-scenes.cjs')([
  [id,41.5,'01-cogs',8,cg],
  [id,42.75,'02-spent',8,cg],
- [id,45.85,'03-push',8,[cg,'earthshaker']],
+ [id,46.085,'03-push',8,[cg,'earthshaker']],
  [id,312.096,'04-flare',8,cg],
  [id,312.26,'05-light',8,cg],
  [id,661.055,'06-hook',8,duo],
@@ -18,5 +18,6 @@ require('./capture-battle-scenes.cjs')([
  [id,1960.49,'15-overclock',8,cg],
  [id,1968.9,'16-triple',5,[16420,19450]],
  [id,1969.63,'17-overlap',5,[16100,19160]],
- [id,1975.43,'18-overheat',5,cg]
+ [id,1975.43,'18-overheat',5,cg],
+ [id,1098.65,'19-long-flare',4,[14090,19543]]
 ]);

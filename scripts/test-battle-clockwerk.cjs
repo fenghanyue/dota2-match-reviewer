@@ -20,6 +20,7 @@ function synthetic(){
  const {at,index}=load(d);
  const airborne=t=>states(at(t),jet).length;
  assert.deepEqual([.499,.5,1,1.3,1.5,1.6,5].map(airborne),[0,1,0,1,0,1,0]);
+ assert.equal(of(at(1.01).casts,jet).length,0,'an early toggle removes the whole marker');
  assert.equal(states(at(2.3),over)[0].remaining,17000,'no early removal spoiler');
  assert.equal(states(at(2.4),over)[0].hot,true);
  assert.equal(of(at(2.1).areas,hook).find(z=>z.impact).radius,262.5);
@@ -30,6 +31,7 @@ function synthetic(){
  assert.equal(states(at(2,'dire'),jet).length,0);
  const redacted=[...at(2,'dire').clockStates.values()];
  assert.ok(redacted.length===1&&redacted[0].key===null,'hidden caster with visible own stun');
+ assert.ok(!JSON.stringify([...at(2,'dire').clockStates]).includes(hook));
  index.p.overrides['state:modifier_'+jet]=false;
  assert.equal(airborne(1.4),0);
  d.battle.links=[];
@@ -86,6 +88,10 @@ function real(dir){
  assert.ok(gears(1960.234).every(z=>z.enhanced));
  assert.equal(flights(1968.333,flare).length,1);
  assert.equal(flights(1968.8,flare).length,3);
+ assert.ok(states(at(1969.167),flare).some(s=>s.target===slot('bex')&&s.remaining===540));
+ assert.ok(!states(at(1969.433),flare).some(s=>s.target===slot('bex')),'first slow ended early');
+ assert.ok(states(at(1969.5),flare).some(s=>s.target===slot('drow_ranger')&&s.remaining===540));
+ assert.ok(!states(at(1969.51,'rad'),flare).length,'mask 14 hides rocket source');
  assert.equal(rings(1969.3,flare).length,1);
  assert.equal(rings(1969.4,flare).length,2);
  const three=rings(1969.51,flare);
