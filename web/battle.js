@@ -610,10 +610,11 @@ const BattleIndex=(()=>{
    const phase=realms.get(c[2])?.at(c[0]).find(e=>[e.row[3],e.row[4]].includes(c[5]));
    if(phase){const old=realmCasts.get(phase.row);if(!old||c[0]<old[0])realmCasts.set(phase.row,c);}
   }
-  const lassoTargets=new Map(),switchEnds=new Map(),
+  const lassoTargets=new Map(),switchEnds=new Map(),stormImmune=new Map(),
    castDuration=k=>k===silGlobal?1450:k.startsWith('item_')?1450:760;
   for(const list of statuses)for(const s of list){
    const from=millis(s.from);
+   if(s.stormImmunity)stormImmune.set(s.target,s.stormImmunity);
    let owner=0;
    if(Object.hasOwn(groupControl,s.kind)){
     const candidates=(correspondence.get(s.target+':'+s.kind)||[]).filter(r=>Math.abs(r[0]-from)<=70&&
@@ -1344,9 +1345,9 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     const pulling=r.kind===pull&&r.skill===vortex;
+     const pulling=r.kind===pull&&r.skill===vortex&&!r.stolen&&Replay.key(r.actor)==='storm_spirit';
      if(pulling&&!allowedKey(vortex))continue;
-     if(!pulling&&r.kind.startsWith('modifier_storm_spirit_')&&p.stateMode==='default'&&
+     if(!pulling&&!r.stolen&&r.kind.startsWith('modifier_storm_spirit_')&&p.stateMode==='default'&&
         !p.overrides['state:'+r.kind])continue;
      if(!r.stolen&&Replay.key(r.actor)==='dazzle'&&
         (r.kind===dzGraveMod||r.kind===dzHex&&r.skill===dzPoison)){
@@ -1553,7 +1554,12 @@ const BattleIndex=(()=>{
       if(previous<0)holder.push(mark);
       else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
      }else if(pulling&&reveal){
-      mark.detail='storm-pull';mark.label='电子涡流 · 牵引';
+      // 7.42 keeps the debuff attached through BKB. Show its timer but
+      // distinguish an inactive application from actual displacement.
+      const idle=r.stormImmunity?.find(([a,b])=>a<=t&&t<b);
+      if(idle&&!known(r.target,idle[0],side))continue;
+      mark.detail=idle?'storm-immune':'storm-pull';
+      mark.label=idle?'电子涡流 · 减益免疫':'电子涡流 · 牵引';
       if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
       const previous=holder.findIndex(m=>m.detail===mark.detail);
@@ -1610,8 +1616,8 @@ const BattleIndex=(()=>{
        out.hits.push({key:k,actor:r[2],at:from,target,point:r.slice(5,7),phase:(t-from)/(end-from),heal,dazzle:true});
       continue;
      }
-     if(k===overload||k===vortex)continue;
-     if(k===ball||k===remnant){
+     if((k===overload||k===vortex)&&storm(r[2]))continue;
+     if((k===ball||k===remnant)&&storm(r[2])){
       if(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||!worldPoint(r.slice(5,7))||
          !(k===ball?p.layers.flights:p.layers.areas)||
          out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]&&h.actor===r[2]))continue;
@@ -1678,8 +1684,8 @@ const BattleIndex=(()=>{
      const k=cfg(r[2]),attack=r[5]===0;
      // Existing observer-only bounce trajectories remain available when
      // selected explicitly. The default cue is for the Shard cast only.
-     if(k===overload&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
      if(k===wrShackle&&t>=shackleImpact.get(r[6]))continue;
+     if(k===overload&&storm(r[3])&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
      const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
@@ -1766,9 +1772,9 @@ const BattleIndex=(()=>{
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;
-    if(kind==='cast'&&(k===remnant||k===ball&&ballCasts.has(extra)||k===overload&&
+    if(kind==='cast'&&storm(c?.[2])&&(k===remnant||k===ball&&ballCasts.size||k===overload&&
        (!(c[10]&4)||c[10]&(1|32|256))))continue;
-    if((kind==='impact'||kind==='regions')&&(k===remnant||k===ball||k===vortex)){
+    if((kind==='impact'||kind==='regions')&&storm(c?.[2])&&(k===remnant||k===ball||k===vortex)){
      // A talent remnant belongs to its generating flight, but uses the
      // remnant filter, icon and radius. Never draw the summon's lifetime.
      const key=k===vortex?vortex:remnant,actor=c[2];
@@ -1888,14 +1894,15 @@ const BattleIndex=(()=>{
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
      const projectionPoint=spiritCast&&worldPoint(c.slice(13,15))?c.slice(13,15):null;
-     const inFlight=storm(actor)&&worldPoint(c.slice(13,15))&&ballFlights.at(from).some(e=>e.row[3]===actor);
+     const inFlight=storm(actor)&&worldPoint(c.slice(13,15))&&ballFlights.at(from).some(({row:r})=>
+      r[3]===actor&&(own(actor,side)||visible(r[8],side)&&showCast(b.casts[r[2]],side,t)));
      const point=projectionPoint??(inFlight?c.slice(13,15):hero(actor,t,side))??(side==='all'&&c[13]>0?c.slice(13,15):null);
      if(!point)continue;
      if(item)items.add(actor+':'+k);
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==focus&&k!==gale&&k!==powershot&&(k!==silLast||c[11]!==5)&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&(k!==silLast||c[11]!==5)&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);
@@ -1972,8 +1979,13 @@ const BattleIndex=(()=>{
      }
      if(k===vortex){
       if(!p.layers.flights||!p.layers.states||!allowed(p,'state',pull)||!visible(r[8],side)&&!own(r[3],side))continue;
+      // Discard voluntary movement during immunity. Restart at the
+      // actual position when control becomes effective.
+      let since=from;
+      for(const [,end] of stormImmune.get(r[3])||[])if(end>since&&end<=t)since=end;
+      const origin=since===from?r.slice(4,6):hero(r[3],since,side);
       const dest=hero(r[3],t,side);
-      if(dest)out.moves.push({key:k,cast:r[2],actor:r[3],origin:r.slice(4,6),dest,ended:false});
+      if(dest&&origin)out.moves.push({key:k,cast:r[2],actor:r[3],origin,dest,ended:false});
       continue;
      }
      if(isLapse(k)){

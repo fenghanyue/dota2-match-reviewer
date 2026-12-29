@@ -734,7 +734,7 @@ function exactStormPulls(b,deaths){
    if(s.kind===kind&&!s.stolen&&key(s.actor)==='storm_spirit'&&Math.abs(s.from-from)<.1)list.splice(i,1);
   }
   if(end>from)list.push({from,end,removed:end,target,kind,skill,tag:'电子涡流 · 牵引',
-   actor:data.heroNames[source],benefit:false,mask,flags:16,stacks:[],nonPiercingImmunity:immune[target],
+   actor:data.heroNames[source],benefit:false,mask,flags:16,stacks:[],stormImmunity:immune[target],
    expectedEnd:duration>0?(at+duration)/1000:null});
  }
 }

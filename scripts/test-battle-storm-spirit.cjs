@@ -4,15 +4,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {load}=require('./test-battle.cjs');
 const ball='storm_spirit_ball_lightning',vortex='storm_spirit_electric_vortex',
  pull='modifier_'+vortex+'_pull',remnant='storm_spirit_static_remnant',
- unit='npc_dota_stormspirit_remnant',overload='storm_spirit_overload',wand='item_orchid';
+ unit='npc_dota_stormspirit_remnant',overload='storm_spirit_overload',orchid='item_orchid';
 const of=(rows,key)=>rows.filter(r=>r.key===key);
 const moving=s=>of(s.moves,ball);
 const pulled=s=>of(s.moves,vortex);
 const mark=(s,j)=>s.badges.get(j)?.find(m=>m.detail==='storm-pull');
+const immune=(s,j)=>s.badges.get(j)?.find(m=>m.detail==='storm-immune');
 const xy=r=>Array.from(r);
 function fixture(){
  const heroNames=['storm_spirit','sven','shadow_demon','windrunner'],teams=[2,3,3,3];
- const names=[ball,vortex,pull,remnant,unit,overload,wand],n=k=>names.indexOf(k);
+ const names=[ball,vortex,pull,remnant,unit,overload,orchid],n=k=>names.indexOf(k);
  const casts=[],moves=[],links=[],regions=[],hits=[],flights=[];
  function cast(at,k,x,flags=0,victim=-1){
   casts.push([at,n(k),0,victim,15,500,600+n(k),victim<0?0:500+victim,at/10,3,flags,victim<0?8:6,
@@ -35,7 +36,8 @@ function fixture(){
  moves.push([1000,2000,start,0,11000,13000,13000,13000,15]);
  body(1300,2100,start,801,11600);burst(2100,start,801,11600);
  strike(1770,ball,1);strike(1800,ball,2);
- cast(1750,wand,12500);
+ cast(1750,orchid,12500);
+ cast(1760,ball,12520); // extra ability log while the same flight is active
  const scepter=cast(1900,vortex,12800,2);
  regions.push([1900,1900,scepter,500,12800,13000,475,0,15,2061,1900,[],[],0,1900,0]);
  function control(victim,from,end,normal,id){
@@ -77,7 +79,8 @@ function synthetic(){
  assert.equal(pulled(at(1.899)).length,0);assert.ok(!mark(at(1.929),2));
  const mixed=at(1.96);
  assert.equal(moving(mixed)[0].ended,false);assert.equal(pulled(mixed).length,2);
- assert.deepEqual(xy(of(mixed.casts,wand)[0].point),[12500,13000]);
+ assert.deepEqual(xy(of(mixed.casts,orchid)[0].point),[12500,13000]);
+ assert.equal(of(mixed.casts,ball).length,0);
  assert.equal(mark(mixed,1).remaining,'1.9');assert.equal(mark(mixed,2).remaining,'1.1');
  assert.ok(!mark(mixed,3),'an unconfirmed passer-by must not be pulled');
  assert.equal(pulled(at(2.06,'rad')).length,1);assert.equal(pulled(at(2.27,'dire')).length,0);
@@ -109,6 +112,26 @@ function synthetic(){
  const old=fixture();old.battle.moves=[];old.battle.links=[];old.battle.regions=old.battle.regions.filter(r=>r[9]&16);
  const legacy=load(old);assert.ok(!legacy.at(.86).areas.length);assert.equal(legacy.at(.86).hits.length,1);
  assert.equal(moving(legacy.at(1.5)).length,0);
+ const bkb=fixture(),b=bkb.battle;
+ const buff=b.names.push('modifier_black_king_bar_immune','item_black_king_bar')-2;
+ b.links.push([1500,1,buff,1,0,161,501,501,buff+1,2200,700,606,15]);
+ const guarded=load(bkb);
+ const controlled=guarded.at(2.13);
+ assert.ok(immune(controlled,1)&&!mark(controlled,1)&&mark(controlled,2));
+ assert.equal(immune(controlled,1).remaining,'1.8');
+ assert.equal(pulled(controlled).length,1);
+ const resumed=guarded.at(2.21);
+ assert.ok(mark(resumed,1)&&!immune(resumed,1));
+ assert.deepEqual(xy(pulled(resumed).find(m=>m.actor===1).origin),[12900,13000]);
+ assert.ok(!mark(guarded.at(2.3),1));
+ const long=fixture(),route=[-1,11000,13000,1000,0,0];
+ for(let i=0;i<75;i++)route.push(100,200,0);
+ long.battle.paths[0]=route;
+ long.battle.moves=long.battle.moves.slice(0,1);
+ long.battle.moves[0][1]=8500;long.battle.moves[0][6]=26000;
+ const across=load(long),last=moving(across.at(8.45))[0];
+ assert.ok(last.trail.length>1&&last.trail.every(([x])=>x>=25140&&x<=25900));
+ assert.deepEqual(xy(moving(across.at(8.5))[0].dest),[26000,13000]);
  console.log('PASS Storm Spirit: native timing, partial flights, independent pulls, remnant evidence, visibility, filters, seek and legacy');
 }
 synthetic();
