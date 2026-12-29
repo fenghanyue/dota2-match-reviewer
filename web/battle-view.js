@@ -1837,7 +1837,7 @@ const BattleView=(()=>{
    for(const [u,v] of wardPoints){
     const tint=color(plagueWard),r=zoom<2?2.5:4;
     const compact=zoom<2||wardPoints.filter(([x,y])=>Math.hypot(x-u,y-v)<40).length>4||
-     scene.flights.some(f=>{const [x,y]=px(f.head);return !f.attack&&Math.hypot(x-u,y-v)<18});
+     scene.flights.some(f=>{const [x,y]=px(f.head);return !f.attack&&f.key!==venomGale&&Math.hypot(x-u,y-v)<18});
     const cls='battleHeroMark battleStatusTimer plagueWard',ink='--mark-color:'+tint+';';
     if(!compact&&free(u-9,v-9,18,18)){
      place(cls,u-9,v-9,'<span aria-label="瘟疫守卫">'+art(plagueWard)+'</span>','width:18px;height:18px;'+ink);
@@ -2071,7 +2071,7 @@ const BattleView=(()=>{
     if(inView(a,8))label(dagger,a,2,-1,art(dagger),d.dodged?'短匕被躲避':'短匕失效','#bce9f9',d.handle);
    }
    for(const hit of scene.hits){
-    const pin=(hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===venomGale||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
@@ -2098,7 +2098,7 @@ const BattleView=(()=>{
      if(hit.key===cookie&&hit.amount>0)label(cookie,[x,y],1,-.9,'','+'+hit.amount,ink);
      circle(x,y,r,ink+'24',ink,2.1);
      path([[x-3,y],[x+3,y]],ink,1.5);path([[x,y-3],[x,y+3]],ink,1.5);
-    }else if(hit.key===powershot){
+    }else if(hit.key===powershot||hit.key===venomGale){
      circle(x,y,size/2+3+hit.phase*13,null,tint,2.25);
     }else if(hit.key===soulRip){
      const ink=hit.heal?'#6bff99':'#ff7075',r=(hit.target>=0?size/2+4:12)+hit.phase*13;
