@@ -66,9 +66,11 @@ const BattleView=(()=>{
  const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze;
  const stoneGlyph='<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.2 7.3 4.6 3l4.1-1 3.4 4.7-1.8 4.8H4zM4.6 3l2.5 4.8 5-1.1M7.1 7.8 4 11.5"/></svg>';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
- function badge(marks,scene,slot){
+ function badge(marks,scene,pin,points,size,width){
   if(!marks?.length)return '';
   const regular=marks.filter(m=>!m.detail),m=regular[0];
+  const blocked=dir=>pin.u+dir*(size/2+28)<0||pin.u+dir*(size/2+28)>width||
+   points.some(p=>p!==pin&&(p.u-pin.u)*dir>0&&(p.u-pin.u)*dir<size+28&&Math.abs(p.v-pin.v)<size);
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
@@ -76,8 +78,9 @@ const BattleView=(()=>{
    const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
     freeze||r.detail==='wr-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
-   const right=!m&&r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
-    (c.source===slot&&c.origin[0]>c.dest[0]||c.target===slot&&c.dest[0]>c.origin[0]));
+   const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
+    r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
+     (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    return '<span class="mapState'+extra+(right?' wrRight':'')+'" aria-label="'+esc(label)+'">'+icon+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':r.count?'<small>'+esc(r.count)+'</small>':'')+'</span>';
   }).join('');
@@ -243,7 +246,12 @@ const BattleView=(()=>{
     // a countdown. Keep the candidate close and apply the same no-overlap test.
     if(diagonal)for(const dy of [-edge-bh/2-11,edge+bh/2+9])
      for(const dx of [-edge-bw/2-2,edge+bw/2+4])offsets.push([dx,dy]);
-    if(cls==='battleFocusTarget')offsets.sort((a,b)=>a[1]-b[1]);
+    if(pin.reticle){
+     // Stay just above the target ring. If the centre is occupied,
+     // try both shoulders before a lateral or lower placement.
+     const gap=pin.reticle+bh/2+3;
+     offsets.unshift([0,-gap],[gap,-gap*.7],[-gap,-gap*.7],[gap+6,-gap],[-gap-6,-gap]);
+    }
     for(const step of [0,9,18]){
      for(const [dx,dy] of offsets){
       const x=Math.round(u+dx+Math.sign(dx)*step-bw/2),y=Math.round(v+dy+Math.sign(dy)*step-bh/2);
@@ -290,7 +298,7 @@ const BattleView=(()=>{
     circle(x,y,radius,null,color(focus),1.7);
     const reticle='<svg viewBox="0 0 24 24" role="img" aria-label="集中火力目标"><circle cx="12" cy="12" r="8" fill="#351718" stroke="#ff7361" stroke-width="2.5"/>'+
      '<path d="M12 1v7m0 8v7M1 12h7m8 0h7" stroke="#fff9d9" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#ff524d"/></svg>';
-    pinAnnotation({u:x,v:y},24,24,'battleFocusTarget',reticle,'',true,true);
+    pinAnnotation({u:x,v:y,reticle:radius},24,24,'battleFocusTarget',reticle,'',true,true);
    }
    for(const z of scene.tombstones??[]){
     const [x,y]=px(z.point);
