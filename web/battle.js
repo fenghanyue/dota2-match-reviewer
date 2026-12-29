@@ -1556,8 +1556,10 @@ const BattleIndex=(()=>{
       if(slot(target)){
        if(!known(target,start,side)||!known(target,t,side)||!alive(target,t)||
           !own(target,side)&&!visible(mask,side))continue;
-       const state=statuses[target].find(s=>s.kind===chainsMod&&millis(s.from)===start);
-       if(state&&(millis(state.end)<=t||!stateAllowed(state,side,t)))continue;
+       // The hero and a Tempest Double can share a combat-log name.
+       // The first status may be superseded at the very same instant.
+       const states=statuses[target].filter(s=>s.kind===chainsMod&&millis(s.from)===start);
+       if(states.length&&!states.some(s=>millis(s.end)>t&&stateAllowed(s,side,t)))continue;
       }else if(!own(actor,side)||side!=='all'&&!visible(mask,side))continue;
       out.chains.push({actor,target,handle,from:start,origin:[x,y],dest:[tx,ty]});
       continue;

@@ -126,6 +126,17 @@ function ember(d,m,j){
   switches(m,2446.39,dash,s=>has(s.blinks,dash));
   xy(index.hero(j,2446390,'all'),[9224,9686]);
  }
+ if(String(d.id)==='9169799833'){
+  // A hero and its Double have separate chain endpoints despite
+  // identical combat-log names and simultaneous status applications.
+  for(const [t,origin] of [[964233,[16835,11931]],[1780400,[12033,15795]]]){
+   const lines=at(t/1000).chains;
+   assert.equal(lines.length,2);
+   assert.ok(lines.some(r=>r.handle===11453803&&r.target===m.slot('arc_warden')));
+   assert.ok(lines.some(r=>r.handle===5539942&&r.target===-1));
+   for(const line of lines)xy(line.origin,origin);
+  }
+ }
  if(String(d.id)==='9165559999')assert.ok(at(1628.11).remnants.some(r=>r.death));
 }
 function replicas(d,m,j){
@@ -239,6 +250,6 @@ if(dir){
  console.log(JSON.stringify(totals));
  if(!ids.length){
   for(const [k,v] of Object.entries({PL:8,ES:11,CK:7,extra:1,toggles:39,boosts:1384,army:103,
-   casts:516,inside:263,position:263,aligned:263,links:255,targets:395,noTarget:8,noAttack:9,noStep:0}))assert.equal(totals[k],v,k);
+   casts:516,inside:263,position:263,aligned:263,links:255,targets:397,noTarget:8,noAttack:9,noStep:0}))assert.equal(totals[k],v,k);
  }
 }
