@@ -160,6 +160,15 @@
 - 幽灵船原始 `flights` 保留船体和炮弹。匹配船体粒子、航线、速度、航程和销毁消息后，生成瞬时 `regions`。3 与 `flights[9]` 的弹道句柄相同，4、5 是终点标记的控制点 0，6 是控制点 1 对应的撞击半径，9 含 2062，22、23 为该船的起止时刻。神杖两艘船各有自己的记录。
 - 潮汐波取类型 2 的 `flights`，18、19 为同一个实测校验过的半宽。位移 `moves` 与同一技能实体给目标施加的 `modifier_knockback` 关联。只有缴械或伤害时保留原有状态和记录。
 
+## 恐怖利刃
+
+[实录、截图和复测](full-map/terrorblade.md)。沿用版本 1、毫秒时间和左闭右开区间。
+
+- 惑幻沿用 [`battle.replicas`](#幻象-battlereplicas)。`modifier_illusion` 和同包的 `modifier_terrorblade_conjureimage` 确认分身及来源。其他同主普通幻象的技能索引为 -1。带 `modifier_terrorblade_reflection_invulnerability` 的黑色倒影单独排除，追踪弹道也检查来源句柄。
+- 魔化沿用 `battle.links`。本体的 `modifier_terrorblade_metamorphosis_transform_aura` 给出计时，刷新时截断前一段。本体和每个分身分别按自己的 `modifier_terrorblade_metamorphosis` 决定图标起止。分身行的两个英雄槽位均为 -1，父实体和施法实体是同一个分身句柄。实体形态与本体的计时可以相差几个录像帧。
+- 倒影和怵潮沿用 `battle.regions` 瞬时行。倒影在施法前摇开始时锁定同一单位、同一技能的点地指令，按每个中招单位的位置复核范围。怵潮取 `terrorblade_scepter` 粒子的起点、速度和最大半径。第 6、7 列（从 0 起）分别为最大半径和传播毫秒数。恐惧和倒影减速沿用 `battle.links`，逐目标读起止、持续时长和视野。
+- 可选的 `battle.sunders` 每行 14 个整数，依次为 `[结算时间,施放索引,目标句柄,目标幻象状态序号,施法方视野,目标视野,施法前生命,施法前上限,施法后生命,施法后上限,目标前生命,目标前上限,目标后生命,目标后上限]`。施放索引指向 `battle.casts`。英雄目标的幻象序号为 0，幻象目标用句柄和序号关联 `battle.replicas`。两端的视野取相邻包交集。生命值或上限缺失记 0，该端省略百分比。旧导出缺这张表时只使用原有施法提示。
+
 ## 撼地者、黑暗贤者和幻影刺客
 
 [地图对照与复测](full-map/shaker-seer-pa.md)使用版本 1，以下下标从 0 开始。时间为毫秒，区间含起点、不含终点。新字段均可选。

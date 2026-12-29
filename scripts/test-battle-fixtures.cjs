@@ -724,6 +724,7 @@ require("./test-battle-silencer.cjs").synthetic();
 require("./test-battle-shredder.cjs").synthetic();
 require("./test-battle-storm-spirit.cjs").synthetic();
 require("./test-battle-earthshaker.cjs").synthetic();
+require("./test-battle-terrorblade.cjs").synthetic();
 require("./test-battle-dark-seer.cjs").synthetic();
 require("./test-battle-kunkka.cjs").synthetic();
 require("./test-battle-stolen-casts.cjs").synthetic();
