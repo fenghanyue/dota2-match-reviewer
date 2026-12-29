@@ -1,0 +1,26 @@
+'use strict';
+const id='9166249957',x=[11477,22358],pa=[10250,21600],course=[10760,20800],impact=[10760,21190],water=[14827,20705],
+ techies=[20000,16600],fleet=[15230,15180],wave=[14190,12690];
+require('./capture-battle-scenes.cjs')([
+ [id,208.6,'01-x',8,x],
+ [id,208.9,'02-still',8,x],
+ [id,354.38,'03-natural',8,pa],
+ [id,354.74,'04-return',8,pa],
+ [id,523.2,'05-ship',8,pa],
+ [id,523.7,'06-manual',8,pa],
+ [id,525.38,'07-stun',8,pa],
+ [id,1218.93,'08-hulls',8,course],
+ [id,1219.37,'09-first',8,impact],
+ [id,1221.86,'10-second',8,impact],
+ [id,1585.8,'11-warning',8,water,'rad'],
+ [id,1585.8,'12-enemy',8,water,'dire'],
+ [id,1586.84,'13-lift',8,water],
+ [id,1587.95,'14-land',8,water],
+ [id,1829.98,'15-ally',8,techies],
+ [id,1830.38,'16-ally-return',8,techies],
+ [id,3483.28,'17-fleets',4,fleet],
+ [id,3484.9,'18-stolen',4,fleet],
+ [id,3816.12,'19-wave',8,wave],
+ [id,3816.85,'20-push',8,wave],
+ [id,3817.45,'21-drag',8,wave],
+]);
