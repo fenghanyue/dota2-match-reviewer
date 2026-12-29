@@ -101,7 +101,7 @@ const BattleView=(()=>{
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
+   if(pin&&(r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='tb-slow'||r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -257,7 +257,7 @@ const BattleView=(()=>{
    };
   }
 
-  function draw(scene,points,project,w,h,size,zoom,time){
+  function draw(scene,points,project,w,h,size,zoom,time,copies=[]){
    const scale=clamp(window.devicePixelRatio||1,1,3);
    const cw=Math.round(w*scale),ch=Math.round(h*scale);
    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
@@ -280,6 +280,7 @@ const BattleView=(()=>{
    for(const r of scene.replicas||[]){
     const [x,y]=px(r.point);if(inView([x,y],10))reserve(x-6,y-6,12,12);
    }
+   for(const {u,v,small=size} of copies)reserve(u-small/2-1,v-small/2-4,small+6,small+10);
    for(const z of scene.areas)if(z.key===cgCogs&&z.unit){
     const [x,y]=px(z.point),r=clamp(unit*54,2.8,8)+2;
     if(inView([x,y],r))reserve(x-r,y-r,2*r,2*r);
@@ -339,6 +340,27 @@ const BattleView=(()=>{
     return pinAnnotation(pin,Math.round(size*1.45),8,'battleChannelBar',
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
+   }
+   for(const {source,dest} of scene.sunders||[]){
+    const pinFor=end=>end&&(end.handle?copies.find(q=>q.copy.handle===end.handle):points.find(q=>q.i===end.actor));
+    const a=pinFor(source),b=pinFor(dest);
+    if(a&&b){
+     const dx=b.u-a.u,dy=b.v-a.v,length=Math.hypot(dx,dy)||1;
+     const at=(d,s)=>[a.u+(d*dx-s*dy)/length,a.v+(d*dy+s*dx)/length];
+     const inset=Math.min(size*.58,length*.32);
+     for(const sign of [-1,1]){
+      const start=at(inset,sign*3),end=at(length-inset,sign*3);
+      path([start,end],'#071519',4.5);
+      if(sign===1)arrow(start,end,'#ffa9ed',2.3);
+      else arrow(end,start,'#68f9ff',2.3);
+     }
+    }
+    for(const [end,pin] of [[source,a],[dest,b]])if(pin&&end.health){
+     const [pre,post]=end.health;
+     const value=pre+'% → '+post+'%';
+     pinAnnotation({...pin,anchorColor:'#bce8e7'},88,17,'battleSunder',
+      '<span aria-label="魂断 '+value+'">'+value+'</span>','--sunder:'+(post>=pre?'#99ffff':'#ffb7ec'),true,true);
+    }
    }
    for(const m of scene.focusTargets??[]){
     const pin=points.find(p=>p.i===m.target),[x,y]=pin?[pin.u,pin.v]:px(m.point);
@@ -848,6 +870,18 @@ const BattleView=(()=>{
       path([[a,h*.34],[a+step*.52,h*.5],[a+step*.85,h*.2]],z.glow?'#ffcb54':'#936042',width*.44);
      }
      ctx.restore();continue;
+    }
+    if(k==='terrorblade_terror_wave'&&z.impact){
+     const d=r*z.phase;
+     circle(x,y,d,'#8a67ff22','#433886',5);
+     circle(x,y,d,null,'#a4ffff',2.4);
+     circle(x,y,Math.max(0,d-7),null,'#ae87ff',1.5,[6,4]);
+     continue;
+    }
+    if(k==='terrorblade_reflection'&&z.impact){
+     circle(x,y,r,'#71d2ff24','#87dbff',2,[5,3]);
+     circle(x,y,r*.94,null,'#9482ff',1.3);
+     continue;
     }
     if(k===fan&&z.impact){
      const d=r*z.phase;

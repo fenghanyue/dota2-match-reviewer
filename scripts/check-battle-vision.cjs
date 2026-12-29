@@ -43,6 +43,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   times.add(ms);if(ms>0)times.add(ms-1);
  };
  for(const e of log)boundary(atMs(e[1]));
+ for(const r of b.sunders||[]){boundary(r[0]);boundary(r[0]+1200)}
+ for(const r of b.links)if(b.names[r[8]]?.startsWith('terrorblade_')){boundary(r[0]);boundary(r[9])}
  const records=run('statuses').map(xs=>{
   const rows=new Map();
   for(const x of xs){
@@ -286,6 +288,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       assert.ok(row&&(d.teams[target]===team||m.detail==='flame-guard'&&visible(row[10],team)&&known(target,row[0],team)));
       continue;
      }
+     if(m.detail==='tb-form'){
+      assert.ok(!s.anonymous.has(target)&&b.links.some(r=>b.names[r[2]]==='modifier_terrorblade_metamorphosis'&&
+       r[1]===target&&r[0]<=t&&(r[9]<0||t<r[9])&&(d.teams[target]===team||visible(r[12],team)&&known(target,r[0],team))),
+       d.id+' unobserved transformed hero');
+      continue;
+     }
      if(m.detail==='pa-blur'){
       assert.equal(d.teams[target],team);
       if(conceal.length)assert.ok(conceal.some(r=>r[1]===target&&r[0]<=t&&(r[9]<0||r[9]>t)));
@@ -295,9 +303,23 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
-        ((['weaver-swarm','spear','bat-oil','bat-lasso','storm-pull','storm-immune'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
+        ((['tb-slow','tb-fear','weaver-swarm','spear','bat-oil','bat-lasso','storm-pull','storm-immune'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
           visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
       d.id+' hidden status source at '+t+' '+m.key);
+    }
+   }
+   for(const m of s.sunders||[]){
+    const r=b.sunders.find(r=>r[1]===m.cast&&r[0]===m.from),c=b.casts[m.cast];
+    assert.ok(r&&r[0]<=t&&t<r[0]+1200,d.id+' stale Sunder');
+    for(const [end,j,mask] of [[m.source,c[2],r[4]],[m.dest,c[3],r[5]]]){
+     if(!end)continue;
+     if(end.handle){
+      assert.ok(end.handle===r[2]&&s.replicas.some(q=>q.handle===r[2]&&q.serial===r[3]&&d.teams[q.owner]===team),
+       d.id+' hidden or wrong Sunder replica');
+      continue;
+     }
+     assert.ok(end.actor===j&&!s.anonymous.has(j)&&known(j,t,team)&&index.alive(j,t)&&
+      (d.teams[j]===team||visible(mask,team)&&visible(c[4],team)&&known(j,r[0],team)),d.id+' hidden Sunder health');
     }
    }
    for(const [id,m] of s.trollStates||[]){

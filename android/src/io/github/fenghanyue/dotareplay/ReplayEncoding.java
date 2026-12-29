@@ -375,6 +375,22 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    private void sunders(JsonReader j,String field)throws IOException {
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            for(int i=0;i<14;i++){
+                int v=number(j,field);
+                if(v<0||i==0&&v>86500000||i==2&&(v==0||v>=16777215)||(i==4||i==5)&&v>15)
+                    throw invalid(field);
+                if(i==1)maxCast=Math.max(maxCast,v);
+            }
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     private void seerUnits(JsonReader j)throws IOException{
         String field="seerUnits";
         j.beginArray();
@@ -682,6 +698,7 @@ final class ReplayEncoding {
                 case "silencerStates": silencerStates(j);break;
                 case "windTargets": windTargets(j);break;
                 case "replicas": case "phases": case "remnants": battleUnits(j,field);break;
+                case "sunders": sunders(j,field);break;
                 case "seerUnits": seerUnits(j);break;
                 case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;

@@ -62,7 +62,12 @@ const BattleIndex=(()=>{
   surge='dark_seer_surge',punch='dark_seer_normal_punch';
  const dagger='phantom_assassin_stifling_dagger',strike='phantom_assassin_phantom_strike',
   blur='phantom_assassin_blur',blurred='modifier_phantom_assassin_blurred',fan='phantom_assassin_fan_of_knives';
+ const tbImage='terrorblade_conjure_image',tbReflect='terrorblade_reflection',tbMeta='terrorblade_metamorphosis',
+  tbWave='terrorblade_terror_wave',tbSunder='terrorblade_sunder',tbSlow='modifier_terrorblade_reflection_slow',
+  tbFear='modifier_terrorblade_fear',tbForm='modifier_'+tbMeta,tbAura=tbForm+'_transform_aura';
  const timedStates=new Map([
+  [tbReflect,{kind:tbSlow,detail:'tb-slow',label:'倒影'}],
+  [tbWave,{kind:tbFear,detail:'tb-fear',label:'恐惧',stun:true}],
   [fan,{kind:'modifier_'+fan,detail:'pa-break',label:'破坏'}],
   [surge,{kind:'modifier_'+surge,detail:'surge',label:'奔腾',buff:true}],
   [shell,{kind:'modifier_'+shell,detail:'shell',label:'离子外壳',buff:true}],
@@ -182,6 +187,7 @@ const BattleIndex=(()=>{
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  for(const k of [fist,chains,guard,fire,activate,lance,rush,doppel,juxta,phantasm,bolt,rift,charge,halt])importantSkills.add(k);
+ for(const k of [tbReflect,tbWave,tbSunder,tbMeta,tbImage])importantSkills.add(k);
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
@@ -205,6 +211,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_'+roar)return 'stun';
   if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
   if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
+  if(k===tbAura||k===tbForm)return 'buff';
   if(k==='modifier_'+fan)return 'silence';
   if(k===blurred||k==='modifier_'+totem||k==='modifier_'+surge||k==='modifier_'+shell)return 'buff';
   if(k===windrunMod||k===focusMod)return 'buff';
@@ -272,7 +279,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===tbSlow||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(g==='skill'&&flags===true)return true; // a visible stolen cast, never the held spell
   if(k===silGlaives||k==='silencer_brain_drain')return false;
@@ -499,6 +506,17 @@ const BattleIndex=(()=>{
     for(let n=0;n<a.length;n+=4)if(a[n]>=r[1]||n&&a[n]<=a[n-4]||!Number.isInteger(a[n+3])||a[n+3]<0||a[n+3]>15)fail(field,i);
    }
   }
+  if(raw.sunders!==undefined){
+   const field='sunders',rows=raw[field];
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==14||!r.every(x=>Number.isSafeInteger(x)&&x>=0))fail(field,i);
+    const c=raw.casts[r[1]];
+    if(!stamp(r[0])||!c||raw.names[c[1]]!==tbSunder||r[0]<c[0]||!ref(c[2],raw.life)||
+       !r[2]||r[2]>=16777215||c[7]&&r[2]!==c[7]||!!r[3]!==!!(c[10]&128)||
+       !r[3]&&!ref(c[3],raw.life)||r[4]>15||r[5]>15)fail(field,i);
+   }
+  }
   if(raw.seerUnits!==undefined){
    const field='seerUnits',rows=raw[field];
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
@@ -721,8 +739,31 @@ const BattleIndex=(()=>{
    return twinModels.has(j)&&!own(j,side)&&replicaLives.at(t).some(({row})=>
     row[2]===j&&!own(row[3],side)&&replicaPoint(row,t,side));
   }
+  const forms=new Intervals();
+  for(const r of b?.links||[])if(cfg(r[8])===tbMeta&&[tbForm,tbAura].includes(cfg(r[2]))&&
+      r[6]>0&&r[6]===r[7]&&r[5]>0&&r[11]>0){
+   forms.add(cfg(r[2]),r,r[0],r[9]<0?millis(data.duration)+1:r[9]);
+  }
+  for(const r of b?.sunders||[])index.add('sunder',r,r[0],r[0]+1200);
+  function exchange(out,r,t,side){
+   if(!p.layers.flights||!allowedKey(tbSunder))return;
+   const [from,id,handle,serial,am,bm]=r,c=b.casts[id],actor=c[2],target=c[3];
+   const pair=(i)=>r.slice(i,i+4).every(n=>n>0)&&r[i]<=r[i+1]&&r[i+2]<=r[i+3]?
+    [Math.round(r[i]*100/r[i+1]),Math.round(r[i+2]*100/r[i+3])]:null;
+   const endpoint=(j,mask,i)=>{
+    if(!own(j,side)&&(!visible(mask,side)||!visible(c[4],side)||!known(j,from,side)))return null;
+    const point=hero(j,t,side);
+    return point?{actor:j,point,health:pair(i)}:null;
+   };
+   const source=endpoint(actor,am,6);
+   const copy=serial&&out.replicas.find(q=>q.handle===handle&&q.serial===serial&&q.from<=from);
+   const dest=serial?(copy?{point:copy.point,handle,health:pair(10)}:null):endpoint(target,bm,10);
+   if(source||dest)out.sunders.push({cast:id,source,dest,from});
+  }
   function unitScene(out,t,side){
    out.replicas=[];out.anonymous=new Set();out.blinks=[];out.trails=[];
+   out.sunders=[];
+   const form=p.layers.states&&allowedKey(tbMeta)&&allowed(p,'state',tbAura)?forms.at(t):[];
    for(const {row:r,from} of replicaLives.at(t)){
     const value=replicaPoint(r,t,side);
     if(!value)continue;
@@ -730,8 +771,9 @@ const BattleIndex=(()=>{
     if(!own(owner,side)){
      out.anonymous.add(model);
      out.replicas.push({...value,model,anonymous:true});
-    }else if(p.layers.areas&&allowedKey(key|| (data.heroNames[owner]==='chaos_knight'?phantasm:juxta))){
-     out.replicas.push({...value,model,owner,handle:r[5],serial:r[6],key,variant:r[9],from});
+    }else if(p.layers.areas&&allowedKey(key|| (data.heroNames[owner]==='terrorblade'?tbImage:data.heroNames[owner]==='chaos_knight'?phantasm:juxta))){
+     const meta=form.some(m=>m.kind===tbForm&&m.row[6]===r[5]&&m.from>=from-70);
+     out.replicas.push({...value,model,owner,handle:r[5],serial:r[6],key,variant:r[9],from,...(meta?{meta}: {})});
     }
    }
    for(const j of out.anonymous){
@@ -741,6 +783,15 @@ const BattleIndex=(()=>{
     if(point)out.replicas.push({model:j,point,hp:r[3]>0?Math.max(1,Math.round(100*r[2]/r[3])):0,anonymous:true});
    }
    if(out.anonymous.size)out.replicas.sort((a,b)=>a.model-b.model||a.point[0]-b.point[0]||a.point[1]-b.point[1]);
+   for(const {kind,row:r} of form){
+    const actor=r[1];
+    if(kind!==tbForm||!slot(actor)||!hero(actor,t,side)||!known(actor,r[0],side)||
+       !own(actor,side)&&!visible(r[12],side))continue;
+    const aura=form.find(m=>m.kind===tbAura&&m.row[6]===r[6]&&m.row[11]===r[11]);
+    const left=aura?aura.from+aura.row[10]-t:0;
+    out.badges.set(actor,[{key:tbAura,skill:tbMeta,detail:'tb-form',rank:priority(tbAura),benefit:true,
+     label:'魔化',remaining:left>0?Math.max(.1,left/1000).toFixed(1):null}]);
+   }
   }
   function hero(j,t,side){
    if(!slot(j)||!known(j,t,side)||!alive(j,t)||inTomb(j,t)||vanished(j,t))return null;
@@ -1466,6 +1517,11 @@ const BattleIndex=(()=>{
    // CP0-only region then spans the returning projectile and has no
    // thinker. Keep just the native flight for this immediate turnaround.
    if(kind==='regions'&&castKey(b.casts[r[2]])===chakram&&!r[3])continue;
+   if(kind==='regions'&&castKey(b.casts[r[2]])===tbWave){
+    if((r[9]&2056)===2056&&r[6]>0&&r[6]<=4000&&r[7]>0&&r[7]<=5000)
+     index.add('quake',r,r[0],r[0]+r[7],tbWave);
+    continue;
+   }
    if(kind==='regions'&&castKey(b.casts[r[2]])===fan){
     if((r[9]&2048)&&r[6]>0&&r[6]<=2000)index.add('quake',r,r[0],r[0]+r[6],fan);
     continue;
@@ -1710,6 +1766,7 @@ const BattleIndex=(()=>{
      }
      continue;
     }
+    if(kind==='sunder'){exchange(out,r,t,side);continue}
     if(kind==='daggerEnd'){
      // A disappearance is not proof of damage or a spell block.
      if(!p.layers.flights||!allowedKey(dagger)||!own(r[3],side)||
@@ -1764,7 +1821,7 @@ const BattleIndex=(()=>{
      if(extra===echo)for(const h of echoHits.get(r[2])||[])
       if(h[0]<=t&&visible(h[4],side)&&known(h[3],h[0],side)&&known(h[3],t,side))targets.add(h[3]);
      out.areas.push({key:extra,actor,cast:r[2],point:r.slice(4,6),radius:r[6],from,
-      phase:(t-from)/(extra===fan?r[6]:extra===echo?650:410),count:targets.size,impact:true});
+      phase:(t-from)/(extra===tbWave?r[7]:extra===fan?r[6]:extra===echo?650:410),count:targets.size,impact:true});
      continue;
     }
     if(kind==='gobble'||kind==='snapStun'){
@@ -2189,6 +2246,7 @@ const BattleIndex=(()=>{
      if(b?.phases&&(r.kind===juxtaMod||r.kind==='modifier_'+rush+'_boost'||r.kind==='modifier_'+juxta+'_cache'))continue;
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
+     if(r.kind.startsWith('modifier_terrorblade_')&&r.kind!==tbSlow&&r.kind!==tbFear)continue;
      if(r.skill===blur||r.kind===blurred||r.skill===strike||r.skill==='phantom_assassin_coup_de_grace'||
         r.kind==='modifier_phantom_assassin_mark_of_death')continue;
      if(sawState(r)||r.skill===punch&&r.kind==='modifier_knockback')continue;
@@ -2204,7 +2262,7 @@ const BattleIndex=(()=>{
      const speared=r.kind===spearState&&r.skill===spear;
      const batStatus=r.kind===oilState&&r.skill===napalm||r.kind===lassoState&&r.skill===lasso;
      const undeadStatus=r.kind===golemState&&r.skill===fleshGolem||r.kind===biteState&&r.skill===bite;
-     const reveal=(pulling||weaverStatus||speared||batStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
+     const reveal=(r.kind===tbSlow||r.kind===tbFear||pulling||weaverStatus||speared||batStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
      if((speared||batStatus||undeadStatus)&&(!reveal||!allowedKey(r.skill)))continue;
      if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&r.skill===manaVoid&&!allowedKey(manaVoid))continue;
@@ -2680,6 +2738,7 @@ const BattleIndex=(()=>{
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
     if((kind==='impact'||kind==='regions')&&(k===guard||k===chains||k===fire&&b.remnants||k===activate&&b.phases))continue;
     if(kind==='cast'&&k===rush)continue;
+    if(kind==='cast'&&(k==='terrorblade_demon_zeal'||k==='terrorblade_dark_unity'))continue;
     if(kind==='cast'&&(k===shell||k===surge||k===blur||k===strike&&strikes.has(extra)||k===fan||k===dagger))continue;
     if(kind==='moves'&&k===strike){
      const actor=c[2],team=r[9];
@@ -2928,7 +2987,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==strike&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==tbSunder&&k!==strike&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);

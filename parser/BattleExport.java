@@ -405,6 +405,13 @@ public final class BattleExport {
                 if (type.equals("modifier_remove")) stormEnds.put(target,logTime(e));
             }
         }
+        if (terrorRoster && target!=null && (type.equals("damage")||type.equals("heal")) &&
+                e.hasValue() && e.getValue()>0) {
+            if (TB_SUNDER.equals(k) && e.hasHealth()) {
+                int after=e.getHealth(),before=after+(type.equals("damage")?1:-1)*e.getValue();
+                sunderHealth.add(new ExchangeHealth(t,actor,target,e.isTargetIllusion(),before,after));
+            } else otherHealthChanges.add(target);
+        }
         if (game.active && e.hasValue()) {
             if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 &&
                     transfers.size()<128 && rules.enabled(BattleRules.JINADA))
@@ -742,6 +749,8 @@ public final class BattleExport {
             }
             casts.set(c.id,row);
         }
+        if (TB_SUNDER.equals(c.key)) sunder(c);
+        if (TB_REFLECT.equals(c.key)) reflection(c);
         if (UD_RIP.equals(c.key)&&actor>=0&&target<0&&at!=null) {
             // Tombstones have no HEAL log. Compare only the same live entity
             // in the packet of a successful, target-confirmed Soul Rip.
@@ -970,7 +979,7 @@ public final class BattleExport {
         Modifier old=modifiers.get(id);
         // A new victim extends the existing aura in place. Preserve the
         // packet that advertised the new total, including non-hero joins.
-        if (entry!=null && FROZEN.equals(k) && old!=null && old.serial==entry.getSerialNum() &&
+        if (entry!=null && (FROZEN.equals(k)||TB_AURA.equals(k)) && old!=null && old.serial==entry.getSerialNum() &&
                 old.parent==entry.getParent() && entry.hasDuration() && old.duration!=millis(entry.getDuration())) {
             Modifier next=new Modifier(old.serial,old.parent,old.caster,old.ability,old.aura,
                 old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
@@ -1031,17 +1040,18 @@ public final class BattleExport {
             modifiers.remove(id);
         }
         if (entry==null || k==null || !good(entry.getParent())) return;
-        if (lancer>=0||knight>=0) {
+        if (lancer>=0||knight>=0||terrorRoster) {
             if ("modifier_illusion".equals(k)) births.put(entry.getParent(),new Birth(entry.getParent(),entry.getCaster(),entry.getSerialNum()));
             if ("modifier_phantom_lancer_juxtapose_illusion".equals(k)) variants.put(entry.getParent(),entry.getStackCount());
         }
-        if (!entry.hasAbility() && !((lancer>=0||knight>=0)&&"modifier_illusion".equals(k)) && !BattleRules.control(k) && !k.equals("modifier_teleporting") && !bunkerModifier(k)) return;
+        if (!entry.hasAbility() && !((lancer>=0||knight>=0||terrorRoster)&&"modifier_illusion".equals(k)) && !BattleRules.control(k) && !k.equals("modifier_teleporting") && !bunkerModifier(k)) return;
         Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
             entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
         modifiers.put(id,mod);
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        terrorRoster=false;reflectionStart.clear();mirrors.clear();otherHealthChanges.clear();sunderHealth.clear();healthTick=-1;
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
@@ -2581,6 +2591,131 @@ public final class BattleExport {
         heroEffects.put(m.serial,row);
     }
 
+    private static final String TB_IMAGE="terrorblade_conjure_image", TB_REFLECT="terrorblade_reflection",
+        TB_WAVE="terrorblade_terror_wave", TB_META="terrorblade_metamorphosis", TB_SUNDER="terrorblade_sunder",
+        TB_AURA="modifier_"+TB_META+"_transform_aura", TB_SLOW="modifier_"+TB_REFLECT+"_slow";
+    private boolean terrorRoster;
+    private final Map<Integer,Integer> mirrors=new HashMap<>();
+    private final List<Object[]> sunders=new ArrayList<>();
+    private final Set<String> otherHealthChanges=new HashSet<>();
+    private final int[] priorHealth=new int[10],priorMax=new int[10];
+    private int healthTick=-1;
+    private final Map<Integer,Integer> reflectionStart=new HashMap<>();
+    private record ExchangeHealth(int tick,String actor,String target,boolean copy,int before,int after) {}
+    private final List<ExchangeHealth> sunderHealth=new ArrayList<>();
+    private void terrorPacket(int tick) {
+        if (!mirrors.isEmpty()) mirrors.entrySet().removeIf(e->endedMods.contains(e.getValue())||deleted.contains(e.getKey()));
+        for (Modifier m:pendingMods)
+            if (m.name.equals("modifier_terrorblade_reflection_invulnerability")) mirrors.put(m.parent,m.serial);
+        for (int i=0;i<10;i++) {
+            priorHealth[i]=integer(n(game.heroes[i],"m_iHealth"),0);
+            priorMax[i]=integer(n(game.heroes[i],"m_iMaxHealth"),0);
+        }
+        healthTick=tick;
+        otherHealthChanges.clear();sunderHealth.clear();
+    }
+    // Require the two reciprocal beam bindings in the cast packet. An
+    // order, a health change or a visible cast alone could be a blocked spell.
+    private void sunder(Cast c) throws IOException {
+        if (c.slot<0||!good(c.ability)||!rules.enabled(TB_SUNDER)||c.tick!=packetTick) return;
+        int forward=0,back=0;
+        for (Particle p:particles.values()) if (p.age==0&&p.owner==c.source&&p.name.equals(TB_SUNDER)) {
+            if (p.binding==c.source) {
+                if (forward!=0) return;
+                forward=p.victim;
+            } else if (p.victim==c.source) {
+                if (back!=0) return;
+                back=p.binding;
+            }
+        }
+        if (!good(forward)||forward!=back||forward==c.source||good(c.target)&&c.target!=forward) return;
+        int target=slot(forward);
+        Replica copy=copies.get(forward);
+        if (target<0&&(copy==null||endedMods.contains(copy.birth.serial))||
+                (target<0)!=((c.flags&128)!=0)) return;
+        Entity a=entity(c.source),b=entity(forward);
+        if (!awake(a)||!awake(b)||!sameSource(c.targetName,b)) return;
+        int j=c.slot;
+        boolean prior=healthTick==packetTick-1;
+        boolean src=prior&&previousHeroHandle[j]==c.source&&!otherHealthChanges.contains(game.heroNames[j]);
+        boolean dst=prior&&(copy!=null||previousHeroHandle[target]==forward)&&!otherHealthChanges.contains(c.targetName);
+        int prevTargetMask=copy==null?previousHeroMask[target]:copy.flags&15;
+        int[] sourceHp=exchangeValues(c,a,src?priorHealth[j]:0,priorMax[j],false);
+        int[] targetHp=exchangeValues(c,b,dst?(copy==null?priorHealth[target]:copy.hp):0,
+            copy==null?priorMax[target]:copy.max,copy!=null);
+        add(sunders,Math.max(now,c.time),c.id,forward,copy==null?0:copy.birth.serial,
+            mask(a)&previousHeroMask[j],mask(b)&prevTargetMask,
+            sourceHp[0],sourceHp[1],sourceHp[2],sourceHp[3],targetHp[0],targetHp[1],targetHp[2],targetHp[3]);
+    }
+    // Prefer a Sunder-specific health event, especially when a ward hit
+    // or heal precedes it in this packet. Never swap rounded percentages.
+    private int[] exchangeValues(Cast c,Entity unit,int before,int max,boolean copy) {
+        int after=integer(n(unit,"m_iHealth"),0),endMax=integer(n(unit,"m_iMaxHealth"),0);
+        ExchangeHealth match=null;
+        for (ExchangeHealth row:sunderHealth) if (row.tick==c.tick&&row.copy==copy&&
+                game.heroNames[c.slot].equals(row.actor)&&sameSource(row.target,unit)) {
+            if (match!=null) return new int[4];
+            match=row;
+        }
+        if (match!=null&&max==endMax&&match.before>0&&match.before<=max&&match.after>0&&match.after<=max) {
+            before=match.before;after=match.after;
+        }
+        return new int[]{before,max,after,endMax};
+    }
+    // Reflection's hand particles are bound to the caster. As with Lion
+    // AoE Hex, corroborate the target order against the actual recipients.
+    // The hand effect starts the cast phase. Ignore the stream of new
+    // orders during that phase, even orders received on the release tick.
+    private void reflection(Cast c) throws IOException {
+        if (!rules.enabled(TB_REFLECT)||c.slot<0||!good(c.ability)) return;
+        int expected=400+areaBonus(c);
+        List<Point> victims=new ArrayList<>();
+        for (Modifier m:pendingMods) if (m.caster==c.source&&m.ability==c.ability&&m.name.equals(TB_SLOW)) {
+            Point p=position(entity(m.parent));
+            if (p!=null) victims.add(p);
+        }
+        int phase=reflectionStart.getOrDefault(c.source,-1);
+        if (phase<0||phase>c.tick||c.tick-phase>18) return;
+        Point center=null;
+        int selected=-1;
+        for (Order o:orders) {
+            if (o.source!=c.source||o.ability!=c.ability||o.tick>phase||phase-o.tick>ORDER_TICKS||
+                    o.type!=5||o.point==null||!TB_REFLECT.equals(o.key)) continue;
+            if (selected==o.tick&&!center.near(o.point)) return;
+            center=o.point;selected=o.tick;
+        }
+        if (center==null||victims.isEmpty()&&selected!=phase) return;
+        for (Point victim:victims) if (victim.distance(center)>expected+48) return;
+        int at=Math.max(c.time,now);
+        add(regions,at,at,c.id,0,center.x,center.y,expected,0,0,
+            BattleRules.SPECIAL|BattleRules.INSTANT|BattleRules.SIZE,at,List.of(),List.of(),0,at,0);
+    }
+    private void terrorWave(Particle p) throws IOException {
+        if (p.used||p.origin==null||p.binding!=p.owner||!good(p.owner)||!rules.enabled(TB_WAVE)||
+                p.rx<100||p.rx>4000||p.rx!=p.ry||p.rx!=p.rz||p.width<=0||p.width>4000) return;
+        Cast c=closest(TB_WAVE,p.owner,0,900);
+        if (c==null||c.slot<0||now<c.time||!flashes.add(c.id)) return;
+        p.used=true;
+        int duration=millis(p.width/p.rx);
+        add(regions,now,now,c.id,p.owner,p.origin.x,p.origin.y,p.width,duration,mask(entity(p.owner)),
+            BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT,
+            now,List.of(),List.of(),BattleRules.RING,now,0);
+    }
+    private boolean terrorModifier(Modifier m,int tick) throws IOException {
+        String key=switch(m.name) {
+            case TB_SLOW -> TB_REFLECT;
+            case "modifier_terrorblade_fear" -> TB_WAVE;
+            case TB_AURA,"modifier_"+TB_META -> TB_META;
+            default -> null;
+        };
+        if (key==null||!key.equals(spell(entity(m.ability)))||!rules.enabled(key)) return false;
+        int actor=slot(m.caster),target=slot(m.parent);
+        if (actor>=0&&target>=0) timedLink(m,target,actor,key,tick);
+        else if (m.name.equals("modifier_"+TB_META)&&m.parent==m.caster)
+            timedLink(m,-1,-1,key,tick);
+        return true;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         if (!m.isAura && (m.name.equals("modifier_"+FAN) || m.name.equals("modifier_phantom_assassin_blurred"))) {
             int actor=slot(m.caster),victim=slot(m.parent);
@@ -2591,6 +2726,7 @@ public final class BattleExport {
                 return;
             }
         }
+        if (terrorRoster && terrorModifier(m,tick)) return;
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
@@ -3240,6 +3376,7 @@ public final class BattleExport {
             if (i==1 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")
                     || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
             if (i==1 && INNER.equals(p.name)) p.width=v.getX();
+            if (i==2 && p.name.equals("terrorblade_scepter") && v.getX()!=v.getZ()) return;
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
                 p.graspDelay=v.getX();
@@ -5685,7 +5822,7 @@ public final class BattleExport {
         wardTrail.removeIf(f->now-f.from>3000 || f.emitted!=null&&now-(int)f.emitted[1]>170);
         snakeHops.removeIf(h->now-h.track.from>3500);
         for (Modifier m:pendingMods) if (MEDUSA_STONE.equals(m.name)) medusaShardStone(m);
-        for (Launch l:launches) if (!movementMarkers.contains(l)) startTracking(l);
+        for (Launch l:launches) if (!movementMarkers.contains(l)&&!mirrors.containsKey(l.source)) startTracking(l);
         movementMarkers.clear();
         meteorDrops.removeIf(q->now-q.from>1500);
         for (Linear l:starts) startLine(l);
@@ -6402,6 +6539,7 @@ public final class BattleExport {
         final List<Integer> track=new ArrayList<>();
         Point last;
         int stamp=-1,flags=-1;
+        int hp,max;
         Replica(Birth b,int model,int owner,Entity e,String skill,int start) {
             this.birth=b;this.model=model;this.owner=owner;this.from=start;
             controller=integer(n(e,"m_iPlayerID"),-1);
@@ -6411,7 +6549,7 @@ public final class BattleExport {
         void sample(Entity unit,int t) throws IOException {
             Point pos=position(unit);
             if (pos==null || t<from) return;
-            int hp=integer(n(unit,"m_iHealth"),0),max=integer(n(unit,"m_iMaxHealth"),0);
+            hp=integer(n(unit,"m_iHealth"),0);max=integer(n(unit,"m_iMaxHealth"),0);
             int state=mask(unit)|(absent(unit)?16:0)|
                 (max>0&&hp>0?Math.min(100,Math.max(1,Math.round(hp*100f/max)))<<5:0);
             if (last!=null && flags==state && (last.near(pos)||t-stamp<64&&last.distance(pos)<90)) return;
@@ -6496,6 +6634,7 @@ public final class BattleExport {
         }
         for (Birth b:births.values()) {
             Entity unit=entity(b.parent);
+            if (mirrors.containsKey(b.parent)) continue;
             if (unit==null || slot(b.parent)>=0 || !awake(unit)) continue;
             int model=slot(integer(n(unit,"m_hReplicatingOtherHeroModel"),0));
             if (model<0) continue;
@@ -6511,7 +6650,14 @@ public final class BattleExport {
                 if (m.name.equals("modifier_chaos_knight_phantasm_illusion")) skill=PHANTASM;
                 if (m.name.equals("modifier_chaos_knight_phantasm_illusion_shard")) skill=BOLT;
             }
-            if (actor<0 || actor!=lancer&&actor!=knight&&skill==null || model!=actor&&skill==null) continue;
+            if (terrorRoster&&skill==null&&actor>=0&&actor==model&&actor==owner) {
+                for (Modifier m:pendingMods) if (m.parent==b.parent&&m.caster==b.creator&&
+                        m.name.equals("modifier_terrorblade_conjureimage")&&TB_IMAGE.equals(spell(entity(m.ability)))&&
+                        rules.enabled(TB_IMAGE)) skill=TB_IMAGE;
+            }
+            boolean terrorCopy=terrorRoster&&actor>=0&&actor==model&&actor==owner&&
+                "terrorblade".equals(game.heroNames[actor])&&rules.enabled(TB_IMAGE);
+            if (actor<0 || !terrorCopy&&actor!=lancer&&actor!=knight&&skill==null || model!=actor&&skill==null) continue;
             if (owner<0 || integer(n(unit,"m_iTeamNum"),0)!=integer(n(game.heroes[actor],"m_iTeamNum"),-1)) continue;
             Replica old=copies.get(b.parent);
             if (old!=null && old.birth.serial==b.serial) continue;
@@ -6524,6 +6670,10 @@ public final class BattleExport {
             }
             if (actor==knight && vanished.containsKey(actor) && skill==null) skill=PHANTASM;
             int from=now;
+            if (TB_IMAGE.equals(skill)) {
+                Cast c=closest(skill,b.creator,0,70);
+                if (c!=null&&c.tick==tick) from=Math.max(now,c.time);
+            }
             if (actor==lancer && JUXTA.equals(skill)) {
                 Cast c=closest(skill,handle(game.heroes[actor]),0,70);
                 if (c!=null&&c.tick==tick) from=Math.min(now,c.time);
@@ -6810,6 +6960,9 @@ public final class BattleExport {
                 if (p.used || now-p.created>1200 || endedParticles.contains(pair.getKey())) it.remove();
                 continue;
             }
+            if (p.name.equals("terrorblade_scepter")) terrorWave(p);
+            if (p.age==0&&p.name.equals("terrorblade_reflection_cast")&&good(p.owner))
+                reflectionStart.put(p.owner,tick);
             nightParticle(p);
             if (BattleRules.STAFF.equals(p.name)) {
                 boundlessStrike(p,tick);
@@ -6897,11 +7050,12 @@ public final class BattleExport {
         if (dazzleRoster) updateDazzle(t);
         if (!clockRoster && t==game.startTick) clockRoster=Arrays.asList(game.heroNames).contains("rattletrap");
         if (t==game.startTick) {
-            lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);
+            lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);terrorRoster=slot("terrorblade")>=0;
         }
         recordLogs();
         if (!livePhases.isEmpty()) finishPhases(now,false);
-        if (lancer>=0||knight>=0) replicaTick(t);
+        if (terrorRoster) terrorPacket(t);
+        if (lancer>=0||knight>=0||terrorRoster) replicaTick(t);
         if (ember>=0) {
             emberTick(t);
             if (dash!=null) paths[ember].at(now,position(game.heroes[ember]),mask(game.heroes[ember]),false);
@@ -7080,6 +7234,7 @@ public final class BattleExport {
         if (!remnants.isEmpty()) out.put("remnants",remnants);
         finishPhases(now+1,true);
         for (Replica r:copies.values()) r.close(now+1);
+        if (!sunders.isEmpty()) out.put("sunders",sunders);
         if (!replicas.isEmpty()) out.put("replicas",replicas);
         if (!phases.isEmpty()) out.put("phases",phases);
         // Append innate names after the existing dictionaries are complete.
