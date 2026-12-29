@@ -56,7 +56,7 @@ function audit(line){
   const {at}=load(d);
   for(const [ms,i,spell] of b.spellSteals||[]){
    const key=b.names[spell];
-   assert.ok(!tokens.has(i)&&abilities[key]?.name&&abilities[key]?.icon,id+' acquisition '+key);
+   assert.ok(!tokens.has(i)&&abilities[key]?.name&&(abilities[key].icon||key==='eimermole_miners_slam'),id+' acquisition '+key);
    tokens.add(i);acquired.add(key);
    const notice=(t,side)=>at(t/1000,side).spellSteals.filter(m=>m.cast===i&&m.key===key&&m.actor===who);
    assert.equal(notice(ms,'all').length,1,id+' missing '+key+' at '+ms);

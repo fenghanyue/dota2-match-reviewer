@@ -32,6 +32,13 @@ async function main(){
    return [before,off,read()];
   });
   assert.deepEqual(filters,[['true','true'],['false','false'],['true','true']]);
+  await page.close();
+  const miner=await pageFor(browser,'9169499989',793.15);
+  assert.deepEqual(await miner.evaluate(()=>{
+   const mark=document.querySelector('.spellAcquired');
+   return [mark?.textContent,mark?.querySelector('svg')?.dataset.symbol];
+  }),['矿工猛击','miners']);
+  console.log('PASS local pickaxe symbol for stolen Miner’s Slam');
   console.log('PASS direct import URL, reload, opponent, held slot, rewind and both skill switches');
  }finally{await browser.close()}
 }

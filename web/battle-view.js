@@ -633,9 +633,11 @@ const BattleView=(()=>{
     const hero=points.find(p=>p.i===m.actor);
     if(!hero)continue;
     const name=title(m.key),tint=color(steal),pin={u:hero.u,v:hero.v,anchorColor:tint+'a8'};
-    const text='<span>'+art(m.key)+'<b>'+esc(name)+'</b></span>';
+    // Miner's Slam has a local pickaxe symbol but no 7.42 spell texture.
+    const icon=m.key==='eimermole_miners_slam'?Replay.statusArtwork('modifier_'+m.key+'_slow',m.key):art(m.key);
+    const text='<span>'+icon+'<b>'+esc(name)+'</b></span>';
     if(!pinAnnotation(pin,Math.min(148,27+name.length*11),22,'battleHeroMark battleStatusTimer spellAcquired',
-     text,'--mark-color:'+tint+';',true,true))label(m.key,[pin.u,pin.v],1,-1.57,art(m.key),name,tint);
+     text,'--mark-color:'+tint+';',true,true))label(m.key,[pin.u,pin.v],1,-1.57,icon,name,tint);
    }
    for(const m of [...scene.skillTimers?.values()??[],...scene.clockStates?.values()??[]]){
     const pin=points.find(p=>p.i===m.target);
