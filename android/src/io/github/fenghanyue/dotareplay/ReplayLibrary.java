@@ -405,6 +405,7 @@ final class ReplayLibrary {
                             if(layer.equals("windTargets"))entry.capabilities.add("windTargets:1");
                             if(layer.equals("spiritBears"))entry.capabilities.add("spiritBears:1");
                             if(layer.equals("dazzleProjection"))entry.capabilities.add("dazzle:1");
+                            if(layer.equals("venomancerStates"))entry.capabilities.add("venomancer:1");
                             if(layer.equals("silencerStates"))entry.capabilities.add("silencer:1");
                             if(layer.equals("medusaGaze"))entry.capabilities.add("medusa:1");
                             if(layer.equals("deathWards"))entry.capabilities.add("witchDoctorWard:1");

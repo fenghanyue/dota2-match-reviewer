@@ -11,6 +11,8 @@ const BattleIndex=(()=>{
   windrunMod='modifier_'+windrun,focusMod='modifier_'+focus;
  const wrHidden=s=>s.skill==='windrunner_tailwind'||s.skill===powershot||s.skill===gale||
   s.kind==='modifier_windrunner_tailwind_counter'||s.kind==='modifier_windrunner_powershot_slow';
+ const venomGale='venomancer_venomous_gale',plague='venomancer_noxious_plague',plagueWard='venomancer_plague_ward';
+ const plagueMods=['primary','contagious','secondary'].map(k=>'modifier_'+plague+'_'+k);
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
  const snow='tusk_snowball',launchSnow='tusk_launch_snowball',roll='modifier_'+snow+'_movement',
@@ -181,6 +183,7 @@ const BattleIndex=(()=>{
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [iceShards,snow,walrusPunch,kick,buddies])importantSkills.add(k);
+ for(const k of [venomGale,plague,plagueWard])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  importantSkills.add(assassinate);
@@ -270,6 +273,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
+  if(g==='state'&&plagueMods.includes(k))return true;
   if(g==='state')return clockMarks.has(k)||k===grenadeSlow||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(k===silGlaives||k==='silencer_brain_drain')return false;
@@ -564,14 +568,30 @@ const BattleIndex=(()=>{
        path[j+3]<0||path[j+3]>15||path[j+6]<0||path[j+6]>15)fail(field,i);
    }
   }
-  if(raw.silencerStates!==undefined){
-   const field='silencerStates',rows=raw[field];
+  if(raw.plagueWards!==undefined){
+   const field='plagueWards',rows=raw[field];
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
    for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples]=r;
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,actor,handle,x,y,normal,mask,trigger,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(actor,raw.life)||
+       handle<=0||handle>=16777215||x<=0||x>=32768||y<=0||y>=32768||normal< -1||normal>86500000||
+       mask<0||mask>15||trigger<0||trigger>=16777215||!track(path,4)||
+       (id===-1?trigger!==0:!ref(id,raw.casts)||c[2]!==actor||raw.names[c[1]]!==venomGale||!(c[10]&4)||c[0]>from))
+     fail(field,i);
+    for(let j=0;j<path.length;j+=4)if(path[j]<from||path[j]>=end||!path.slice(j+1,j+4).every(Number.isInteger)||
+       path[j+1]<=0||path[j+1]>=32768||path[j+2]<=0||path[j+2]>=32768||path[j+3]<0||path[j+3]>15)fail(field,i);
+   }
+  }
+  for(const field of ['silencerStates','venomancerStates'])if(raw[field]!==undefined){
+   const rows=raw[field],venom=field==='venomancerStates';
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==(venom?13:12)||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples,ability]=r;
+    if(venom&&(!Number.isInteger(ability)||ability<=0||ability>=16777215))fail(field,i);
     if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>3||
-       !ref(target,raw.life)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
+       !ref(target,raw.life)&&!(venom&&copy===1&&kind<3&&target===-1)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
        normal< -1||normal>86500000||tm<0||tm>15||sm<0||sm>15||(copy!==0&&copy!==1)||
        !track(samples,4)||Boolean(samples.length)!==Boolean(copy))fail(field,i);
     for(let j=0;j<samples.length;j+=4)
@@ -852,6 +872,9 @@ const BattleIndex=(()=>{
    clockLinks.add(target+':'+kind+':'+key);
    index.add('clockStatus',r,r[0],end,kind);
   }
+  const venomNative=Array.isArray(b?.venomancerStates);
+  if(venomNative)for(const [i,k] of plagueMods.entries())
+   effects.set(k,[['恶性瘟疫','瘟疫传染','瘟疫扩散'][i],plague,false]);
   const silNative=Array.isArray(b?.silencerStates);
   const silencer=j=>slot(j)&&Replay.key(data.heroNames[j])==='silencer';
   const curseCastTimes=(b?.casts||[]).filter(c=>silencer(c[2])&&!(c[10]&(1|32|256))&&
@@ -1445,6 +1468,55 @@ const BattleIndex=(()=>{
    }
   }
   const lastRain=new Map();
+  // The same handle may receive primary and contagious together. Keep
+  // the two lifetimes, but count a single recipient per application packet.
+  const infections=new Map(),incoming=new Map(),primaryEnd=new Map();
+  for(const r of b?.venomancerStates||[]){
+   const [from,end,mode,target,actor,h,,,,,copy]=r;
+   if(slot(target)&&(data.teams[actor]===data.teams[target]||copy&&data.heroNames[target]!=='meepo'))continue;
+   if(mode===3){index.add('venomHit',r,from,Math.min(from+340,end),venomGale);continue}
+   index.add('infection',r,from,end);
+   if(!infections.has(h))infections.set(h,[]);
+   infections.get(h).push(r);
+  }
+  for(const r of b?.plagueWards||[]){
+   const [from,end,,actor,handle,x,y,,mask,,track]=r;
+   index.add('plagueWard',{from,end,actor,handle,point:[x,y],mask,track},from,end);
+  }
+  if(venomNative)for(const f of b.flights){
+   if(f[5]!==1||cfg(f[2])!==plague||f[7]===f[8])continue;
+   const c=b.casts[f[6]],first=castKey(c)===plague&&c[5]===f[7]&&c[6]===f[16]&&c[2]===f[3];
+   if(first)primaryEnd.set(f,f[1]);
+   if(f[15]!==1&&f[15]!==4)continue;
+   // Tracking end is geometric and can lag the actual impact. Require
+   // the exact ability and destination handles, then a unique onset.
+   const candidates=(infections.get(f[8])||[]).filter(r=>r[12]===f[16]&&r[0]>=f[0]&&
+    r[0]>=f[1]-135&&r[0]<=f[1]+70);
+   if(!candidates.length||candidates.some(r=>r[0]!==candidates[0][0]))continue;
+   const r=candidates.find(r=>r[2]===0)||candidates[0];
+   if(first&&c[2]===r[4]){
+    primaryEnd.set(f,Math.min(f[1],r[0]));
+    index.add('venomHit',r,r[0],Math.min(r[0]+340,r[1]),plague);
+    continue;
+   }
+   const source=(infections.get(f[7])||[]).find(s=>s[12]===r[12]&&s[4]===r[4]&&
+    s[1]<=f[0]+35&&s[1]>=f[0]-400);
+   // Do not choose between two casters by proximity. Duplicate native
+   // projectiles from the same carrier still get only one link.
+   const id=r[5]+':'+r[0],prior=incoming.get(id);
+   if(!prior||prior.f[7]!==f[7])incoming.set(id,prior===undefined?{f,r,source}:null);
+  }
+  for(const link of incoming.values())if(link?.source){
+   const {r,f}=link;
+   index.add('plagueLine',link,f[0],Math.min(r[1],r[0]+240));
+  }
+  function infectionPoint(r,t,side){
+   const target=r[3],ally=own(target,side);
+   if(!ally&&!visible(r[8],side))return null;
+   if(!r[10])return known(target,r[0],side)?hero(target,t,side):null;
+   const i=last(r[11],t,4);
+   return i<0||!ally&&!visible(r[11][i+3],side)?null:r[11].slice(i+1,i+3);
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='flights'&&cfg(r[2])===dagger&&r[5]===1&&(r[15]===2||r[15]===3))
@@ -1471,6 +1543,18 @@ const BattleIndex=(()=>{
     continue;
    }
    if(kind==='flights'&&cfg(r[2])===splinter)continue;
+   if(kind==='flights'&&cfg(r[2])===plague&&venomNative){
+    if(primaryEnd.has(r))index.add(kind,r,r[0],primaryEnd.get(r));
+    continue;
+   }
+   if(kind==='regions'&&castKey(b.casts[r[2]])===plagueWard){
+    // Older exports attributed Shard summons to a recent manual Ward.
+    // Their entity, position and death are reliable, the cast id is not.
+    const [from,end,id,handle,x,y,,,mask,,,track]=r;
+    if((r[9]&17)===17&&handle>0&&Array.isArray(track)&&cfg(r[25])==='npc_dota_'+plagueWard)
+     index.add('plagueWard',{from,end,actor:b.casts[id][2],handle,point:[x,y],mask,track},from,end);
+    continue;
+   }
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    // Stay and return particles can be born together. The generic
    // CP0-only region then spans the returning projectile and has no
@@ -1596,6 +1680,7 @@ const BattleIndex=(()=>{
    out.snowballs=[];out.tuskCreeps=[];
    out.focusTargets=[];
    out.aimBars=[];out.crosshairs=[];out.copyDisarms=[];
+   out.plagueWards=[];out.plagues=new Map();out.plagueLines=[];
    out.shields=new Map();out.reflections=[];
    out.druidStates=new Map();
    if(p.layers.areas&&allowedKey(bear))out.spiritBear=bearAt(t,side);
@@ -1742,6 +1827,47 @@ const BattleIndex=(()=>{
      if(p.layers.flights)out.moves.push({key,actor,cast:r[2],origin:r.slice(4,6),dest,ended,handle:r[9]});
      if(ended&&key===kick&&p.layers.areas&&r[10]>0&&r[10]<=1000)
       out.areas.push({key,actor:c[2],cast:r[2],owner:r[9],point:dest,radius:r[10],impact:true,from:r[1],phase:(t-r[1])/360});
+     continue;
+    }
+    if(kind==='plagueWard'){
+     if(!p.layers.areas||!allowedKey(plagueWard))continue;
+     const point=tombPoint(r,t,side);
+     if(point&&!out.plagueWards.some(w=>w.handle===r.handle))
+      out.plagueWards.push({key:plagueWard,point,handle:r.handle});
+     continue;
+    }
+    if(kind==='infection'||kind==='venomHit'){
+     const [start,,mode,target,actor,handle,,normal,,sourceMask,copy]=r,key=extra||plague;
+     if(!allowedKey(key))continue;
+     const point=infectionPoint(r,t,side);
+     if(!point)continue;
+     if(kind==='venomHit'){
+      if(!p.layers.flights||!known(actor,from,side)||!known(actor,t,side)||!own(actor,side)&&!visible(sourceMask,side))continue;
+      if(!out.hits.some(h=>h.key===key&&h.handle===handle&&h.at===start))
+       out.hits.push({key,point,actor,target:copy?-1:target,handle,at:start,phase:(t-from)/(end-from)});
+      continue;
+     }
+     if(!p.layers.states||!allowed(p,'state',plagueMods[mode]))continue;
+     const prior=out.plagues.get(handle);
+     if(!prior||prior.from<start||prior.from===start&&mode<prior.mode)
+      out.plagues.set(handle,{key,mode,target,handle,point,copy:!!copy,from:start,
+       label:'恶性瘟疫',remaining:normal>0?Math.max(0,normal-(t-start)):0});
+     continue;
+    }
+    if(kind==='plagueLine'){
+     if(!p.layers.flights||!allowedKey(plague))continue;
+     const {source,f,r:dest}=r,arrived=t>=dest[0];
+     // Unselected carriers have no independent vision samples in
+     // transit. Only their own team knows both endpoints throughout.
+     if(side!=='all'&&(!visible(f[14],side)||!(own(source[3],side)&&own(dest[3],side))&&
+        (source[10]||dest[10]||!known(source[3],from,side)||!known(source[3],t,side)||
+         !seenTrackingFlight(f,side,Math.min(t,f[1]-1)))))continue;
+     if(arrived&&!infectionPoint(dest,t,side))continue;
+     if(!trackCache.has(f))trackCache.set(f,decode(f[13]));
+     const path=trackCache.get(f),i=path&&!own(dest[3],side)?last(path,t,4):-1;
+     const head=arrived?infectionPoint(dest,dest[0],side):
+      i>=0&&i+4<path.length&&!known(dest[3],path[i+4],side)?path.slice(i+1,i+3):sample(path,t);
+     if(head)out.plagueLines.push({key:plague,source:f[7],handle:f[8],from,origin:f.slice(10,12),head,arrived});
      continue;
     }
     if(kind==='gobble'||kind==='snapStun'){
@@ -2092,6 +2218,7 @@ const BattleIndex=(()=>{
       out.skillTimers.set(id,{key:assassinate,target:r.target,from,label:'眩晕',caption:true,remaining});
      continue;
     }
+    if(kind==='state'&&venomNative&&plagueMods.includes(r.kind))continue;
     if(kind==='state'&&r.skill===splinter){
      if(r.kind==='modifier_stunned'&&p.layers.states&&allowedKey(splinter)&&allowed(p,'state',r.kind,r.flags)&&
         stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))
@@ -2434,6 +2561,12 @@ const BattleIndex=(()=>{
      if((k===snow||k===iceShards)&&!p.layers.flights||k===kick&&!p.layers.areas||
         (k===snow||k===iceShards||k===kick||k===walrusPunch)&&(!slot(r[3])||r[12]&(32|128)||
          out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&h.at===from)))continue;
+     if(k===plagueWard)continue;
+     if(k===venomGale||k===plague){
+      if(venomNative||!p.layers.flights||!slot(r[3])||data.heroNames[r[3]]==='meepo'||
+         !statuses[r[3]]?.some(s=>(k===plague?plagueMods.includes(s.kind):s.kind==='modifier_'+k)&&
+          millis(s.from)===from)||out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]))continue;
+     }
      if(k===timber||k===whirl||k===chakram){
       if(!slot(r[2])||!slot(r[3])||r[12]&(32|128)||!(r[9]>0)||data.teams[r[2]]===data.teams[r[3]]||
          !(k===whirl?p.layers.areas:p.layers.flights)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from&&h.actor===r[2]))continue;
@@ -2579,12 +2712,12 @@ const BattleIndex=(()=>{
      const saw=sawFlights.has(r);
      if(!saw&&(k===timber||k===chakram)&&(r[5]===1||r[6]>=0))continue;
      if(saw&&(!own(r[3],side)||!showCast(b.casts[r[6]],side,t)))continue;
-     const ownTracked=side!=='all'&&(reflected||k===dagger||k===assassinate||k===dzPoison&&dazzle(r[3]))&&r[5]===1&&same(r[3],side)&&seenTrackingFlight(r,side,t);
+     const ownTracked=side!=='all'&&(reflected||k===plague&&primaryEnd.has(r)||k===dagger||k===assassinate||k===dzPoison&&dazzle(r[3]))&&r[5]===1&&same(r[3],side)&&seenTrackingFlight(r,side,t);
      const launch=(k===kisses||k===cookie||k===scatter)?b.casts[r[6]]:null;
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
        k===cookie&&r[5]===1&&launch[7]===r[8]&&same(r[4],side)&&r[4]===launch[3]);
-     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k===iceShards||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
+     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k===iceShards||k===venomGale||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
      if(side!=='all'&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
@@ -2644,7 +2777,7 @@ const BattleIndex=(()=>{
        }
       }
       if(r[5]===2&&(k===cookie||k===kisses))entry.fireball=true;
-      if(k===illuminate&&p.layers.areas)entry.width=r[18];
+      if((k===illuminate||k===venomGale)&&p.layers.areas)entry.width=r[18];
       if(clockShot){entry.origin=r.slice(10,12);entry.target=-1;}
       out.flights.push(entry);
      }
@@ -2912,7 +3045,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==strike&&k!==assassinate&&k!==grenade&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==plague&&k!==venomGale&&k!==strike&&k!==assassinate&&k!==grenade&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);

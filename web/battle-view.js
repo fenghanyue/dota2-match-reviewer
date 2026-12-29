@@ -19,6 +19,7 @@ const BattleView=(()=>{
  const wrShackle='windrunner_shackleshot',powershot='windrunner_powershot',windrun='windrunner_windrun',
   gale='windrunner_gale_force',focus='windrunner_focusfire';
  const snow='tusk_snowball',iceShards='tusk_ice_shards',walrusPunch='tusk_walrus_punch',kick='tusk_walrus_kick',buddies='tusk_drinking_buddies';
+ const venomGale='venomancer_venomous_gale',plague='venomancer_noxious_plague',plagueWard='venomancer_plague_ward';
  const relocate='wisp_relocate';
  const assassinate='sniper_assassinate',grenade='sniper_concussive_grenade';
  const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
@@ -76,6 +77,7 @@ const BattleView=(()=>{
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===curse?'#dc9dff':k===ice?'#6cf7ed':k===splinter||k===burn?'#91daff':
   k===snow||k===iceShards?'#87eaff':k===buddies?'#85ffc3':k===walrusPunch||k===kick?'#ffc371':
+  k===venomGale?'#bdf46b':k===plague?'#b0ff35':k===plagueWard?'#dbff88':
   k===inner||k===leap||k===spear?'#ff964a':k===illuminate||k===blind||k===form?'#ffe89a':k===ignis?'#87efff':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
@@ -576,19 +578,25 @@ const BattleView=(()=>{
     if(!pinAnnotation(pin,m.caption?(clock?66:43):m.hot?63:clock?42:18,18,cls,markup(true),ink,false,true))
      pinAnnotation(pin,18,18,cls,markup(false),ink,false,true);
    }
-   for(const m of scene.silencerStates?.values()??[]){
-    const tint=['#f2d49a','#e6a3ff','#ff9fc7'][m.mode];
+   if(scene.plagues?.size)for(const {i,u,v} of points)
+    if(scene.badges.get(i)?.some(m=>m.detail))reserve(u-size/2-39,v-size/2-7,43,37);
+   for(const marks of [scene.silencerStates,scene.plagues])for(const m of marks?.values()??[]){
+    const plagueMark=m.key===plague,tint=plagueMark?color(plague):['#f2d49a','#e6a3ff','#ff9fc7'][m.mode];
     const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v,anchorColor:tint+'a8'}})():points.find(p=>p.i===m.target);
     if(!pin||!inView([pin.u,pin.v],19))continue;
     const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    if(plagueMark&&m.target<0){
+     circle(pin.u,pin.v,4,'#557319',tint,1.5);
+     continue;
+    }
     const desc=m.label+(m.copy?' · 米波分身':'')+(clock?' '+clock+'秒':'');
-    const glyph=m.mode===0?'◷':m.mode===1?'×':'';
+    const glyph=plagueMark?'':m.mode===0?'◷':m.mode===1?'×':'';
     const markup=show=>'<span aria-label="'+esc(desc)+'">'+art(m.key)+(glyph?'<em aria-hidden="true">'+glyph+'</em>':'')+
       (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
-    const cls='battleHeroMark battleStatusTimer silencerTimer silencerTimer'+m.mode,ink='--mark-color:'+tint+';';
+    const cls='battleHeroMark battleStatusTimer '+(plagueMark?'plagueTimer':'silencerTimer silencerTimer'+m.mode),ink='--mark-color:'+tint+';';
     if(m.copy&&!copyAnchors.has(m.handle)){
      copyAnchors.add(m.handle);
-     circle(pin.u,pin.v,5,'#281938dd',tint,1.5);
+     circle(pin.u,pin.v,5,plagueMark?'#355015':'#281938dd',tint,1.5);
     }
     if(!pinAnnotation(pin,clock?42:18,18,cls,markup(true),ink,true,true))
      pinAnnotation(pin,18,18,cls,markup(false),ink,true,true);
@@ -1664,7 +1672,7 @@ const BattleView=(()=>{
     label(m.spell,b,1,-.85,art(m.spell),hit?'反弹 −'+hit.amount:'反弹','#f2beff');
    }
    for(const c of scene.casts){
-    if(c.superseded)continue;
+    if(c.superseded||c.key===plagueWard&&scene.plagueWards?.length)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     if((k===walrusPunch||k===kick)&&[...scene.skillTimers.values()].some(m=>m.key===k)||k===buddies&&scene.moves.some(m=>m.cast===c.cast))continue;
     if(k===illuminate&&scene.channels.some(q=>q.cast===c.cast)||(k===inner||k===blind||k===ignis)&&scene.areas.some(q=>q.cast===c.cast))continue;
@@ -1731,6 +1739,32 @@ const BattleView=(()=>{
     if(!scene.casts.some(c=>c.cast===m.cast))label(m.key,a,2,-1.1,art(m.key),m.moving?'追踪中':'蓄势中',ink,m.cast);
    }
    const trails=[];
+   // Dense Shard clusters use one small eye per actual ward. Keep
+   // the larger art and its leader clear of portraits and moving shots.
+   const wardPoints=(scene.plagueWards??[]).map(w=>px(w.point)).filter(q=>inView(q,10));
+   for(const [u,v] of wardPoints){
+    const tint=color(plagueWard),r=zoom<2?2.5:4;
+    const compact=zoom<2||wardPoints.filter(([x,y])=>Math.hypot(x-u,y-v)<40).length>4||
+     scene.flights.some(f=>{const [x,y]=px(f.head);return !f.attack&&Math.hypot(x-u,y-v)<18});
+    const cls='battleHeroMark battleStatusTimer plagueWard',ink='--mark-color:'+tint+';';
+    if(!compact&&free(u-9,v-9,18,18)){
+     place(cls,u-9,v-9,'<span aria-label="瘟疫守卫">'+art(plagueWard)+'</span>','width:18px;height:18px;'+ink);
+     reserve(u-9,v-9,18,18);
+     continue;
+    }
+    const diamond=[[u,v-r],[u+r,v],[u,v+r],[u-r,v],[u,v-r]];
+    path(diamond,'#17220e',3.5);ctx.fillStyle='#385510';ctx.fill();path(diamond,tint,1.3);
+    if(zoom>=2)circle(u,v,1,'#fff8a2');
+    if(!compact&&zoom>=4)
+     pinAnnotation({u,v,anchorColor:tint+'b0'},18,18,cls,'<span aria-label="瘟疫守卫">'+art(plagueWard)+'</span>',ink,false,true);
+   }
+   for(const link of scene.plagueLines??[]){
+    const a=px(link.origin),b=px(link.head);
+    path([a,b],'#1e300be0',4.5);
+    arrow(a,b,'#adff56',2.2,true);
+    circle(...a,3,'#23400a','#dcff96',1.5);
+    if(!link.arrived)circle(...b,4,'#e5ff72','#70a925',1.5);
+   }
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
@@ -1771,6 +1805,18 @@ const BattleView=(()=>{
      arrow(a,b,'#ffe29a',1.6);
      saw(b,(f.radius||0)*unit,f.retract);
      if(zoom>=2&&inView(b,8))label(f.key,b,3,-1,art(f.key),f.retract?'收回飞轮':'锯齿飞轮',tint,f.cast);
+     continue;
+    }
+    if(f.key===venomGale){
+     if(f.width)band(a,b,f.width*unit,f.width*unit,tint);
+     path([a,b],'#223905',5);arrow(a,b,tint,2.6);
+     circle(...b,4,'#eeffab','#5d8d0a',1.6);
+     continue;
+    }
+    if(f.key===plague){
+     path([a,b],'#365600',6);path([a,b],tint,3);
+     circle(...b,6,'#d7fd5b','#4d6615',2);
+     circle(...b,2.5,'#fffcd1');
      continue;
     }
     if(f.key===illuminate){

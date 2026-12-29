@@ -975,8 +975,8 @@ public final class BattleExport {
                 return;
             }
         }
-        if (entry!=null && silencerKind(k)>=0 && entry.hasCreationTime()) {
-            Float before=silencerCreation.put(entry.getSerialNum(),entry.getCreationTime());
+        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0) && entry.hasCreationTime()) {
+            Float before=targetCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
             // creation time, not a stack packet, restarts the advertised clock.
             if (old!=null && old.serial==entry.getSerialNum()&&old.parent==entry.getParent()&&
@@ -1004,7 +1004,7 @@ public final class BattleExport {
             if (CALL_DOWN_THINKER.equals(old.name) && rules.enabled(CALL_DOWN)) callDownEnds.add(old);
             endedMods.add(old.serial);
             if (entry==null || old.serial!=entry.getSerialNum()) {
-                silencerCreation.remove(old.serial);
+                targetCreation.remove(old.serial);
                 windTimes.remove(old.serial);
             }
             Motion motion=forced.get(old.serial);
@@ -1036,8 +1036,8 @@ public final class BattleExport {
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
         sniperTargets.clear();grenadeLaunches.clear();
-        windLive.clear();windTimes.clear();
-        instantCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        windLive.clear();windTimes.clear();venomActive.clear();
+        instantCuts.clear();shukuchi.clear();silencerActive.clear();targetCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         chakramTurns.clear();
         for (Path p:paths) p.timberSpeed=0;
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
@@ -1164,7 +1164,8 @@ public final class BattleExport {
         if (type.equals("CDOTA_Unit_SpiritBear")) bears.add(e.getHandle());
         if (type.contains("Roshan")||type.contains("Barracks")||type.endsWith("_Tower"))
             objectives.put(e.getHandle(),e);
-        if (game.active && e.hasProperty("CBodyComponent.m_cellX") && e.hasProperty("m_hOwnerEntity"))
+        if (e.hasProperty("CBodyComponent.m_cellX") && e.hasProperty("m_hOwnerEntity") &&
+                (game.active || game.startTick<0 && type.equals("CDOTA_BaseNPC_Venomancer_PlagueWard")))
             newUnits.add(e.getHandle());
     }
     @OnEntityDeleted
@@ -1226,7 +1227,7 @@ public final class BattleExport {
         Point center;
         final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
         final List<Integer> health;
-        int glowParticle=-1;
+        int glowParticle=-1,plagueTrigger;
         int lastMask=-1,lastX,lastY,tombHealth=-1;
         Area(Cast cast,int parent,int serial,int start,int duration,Point center,int flags) {
             this.cast=cast;this.parent=parent;this.serial=serial;this.from=start;this.packetStart=now;
@@ -1324,6 +1325,11 @@ public final class BattleExport {
                 if (!health.isEmpty() && health.get(0)==from)
                     add(spiritBears,from,end,cast.slot,parent,cast.id<0?changes:List.of(),health);
                 if (cast.id<0) return;
+            }
+            if ((cast.id<0 && PLAGUE_WARD.equals(cast.key)) || (GALE.equals(cast.key) && (evidence&BattleRules.SUMMON)!=0)) {
+                trimAfter(changes,4,end-1);
+                add(plagueWards,from,end,cast.id,cast.slot,parent,center.ix(),center.iy(),normal,firstMask,plagueTrigger,changes);
+                return;
             }
             if (cast.id<0 && UD_TOMB.equals(cast.key)) {
                 trimAfter(changes,4,end-1);
@@ -3003,6 +3009,9 @@ public final class BattleExport {
             // creation callback. It must never claim the unit's lifetime.
             String specific=definition(parent);
             if (BattleRules.ward(specific) || "npc_dota_techies_innate_mine".equals(specific)) return;
+            // A Shard ward also carries the Ward ability. An arbitrary
+            // recent Ward modifier would claim the wrong manual cast.
+            if (PLAGUE_UNIT.equals(specific) && rules.enabled(PLAGUE_WARD)) return;
             String creator=rules.summon(unit,specific);
             if (creator!=null ? !creator.equals(c.key) : !BattleRules.mapObject(c.key,unit,m.name)) return;
             if (handle(game.reference(parent,"m_hOwnerEntity"))!=m.caster) return;
@@ -3046,6 +3055,46 @@ public final class BattleExport {
         }
         return only;
     }
+    private final List<Object[]> plagueWards=new ArrayList<>();
+    private int plagueHero(Entity unit) {
+        int target=slot(handle(unit));
+        if (target>=0) return target;
+        if (!"meepo".equals(game.unitName(unit)) || !Boolean.TRUE.equals(ReplayExport.p(unit,"m_bIsClone"))
+                || !Boolean.FALSE.equals(ReplayExport.p(unit,"m_bIsIllusion"))) return -1;
+        int owner=ownerSlot(unit);
+        return owner>=0 && "meepo".equals(game.heroNames[owner])?owner:-1;
+    }
+    private void plagueWard(Entity ward,int tick) {
+        int actor=ownerSlot(ward),h=ward.getHandle();
+        if (actor<0||endedUnit(h)||!Objects.equals(game.teams[actor],integer(n(ward,"m_iTeamNum"),0))) return;
+        int owner=handle(game.heroes[actor]),trigger=0,duration=0;
+        if (owner!=handle(game.reference(ward,"m_hOwnerEntity"))) return;
+        Cast manual=closest(PLAGUE_WARD,owner,0,100);
+        if (manual!=null && manual.tick!=tick) manual=null;
+        Cast gale=null;
+        // Require a Shard cast, a fresh modifier on an enemy hero using
+        // that exact ability, and the new ward in the same packet.
+        for (Modifier m:pendingMods) {
+            if (m.caster!=owner) continue;
+            if (m.parent==h && m.name.equals("modifier_kill") && m.duration>0) duration=m.duration;
+            if (!("modifier_"+GALE).equals(m.name) || !rules.enabled(GALE)) continue;
+            Cast c=byAbility.get(m.ability);
+            if (c==null||!GALE.equals(c.key)||c.source!=owner||(c.flags&4)==0||now-c.time>1500) continue;
+            Entity unit=entity(m.parent);
+            if (plagueHero(unit)<0 || !galeContact(m.parent)) continue;
+            if (gale!=null && (gale!=c || trigger!=m.parent)) {trigger=0;break;}
+            gale=c;trigger=m.parent;
+        }
+        Cast cause=gale==null?manual:manual==null?gale:null;
+        // A real ward at the horn or a simultaneous ambiguous placement
+        // has a lifetime but no attributable spell cast.
+        if (cause==null) cause=new Cast(-1,now,tick,PLAGUE_WARD,actor,owner,0,0,0,0,0,null,0,null,null);
+        int start=manual==cause?manual.time:now;
+        Area z=new Area(cause,h,0,start,duration,position(ward),BattleRules.ENTITY|BattleRules.SUMMON);
+        z.bindingName=key(PLAGUE_UNIT);
+        if (cause==gale) z.plagueTrigger=trigger;
+        active.put(h,z);
+    }
     private void unitStart(int handle,int tick) throws IOException {
         if (slot(handle)>=0) return;
         Entity e=entity(handle);
@@ -3053,6 +3102,10 @@ public final class BattleExport {
         String unit=game.unitName(e);
         if ("npc_dota_lone_druid_bear".equals(unit)) bears.add(handle);
         String specific=definition(e);
+        if (PLAGUE_UNIT.equals(specific) && rules.enabled(PLAGUE_WARD)) {
+            plagueWard(e,tick);
+            return;
+        }
         registerWardFlightOrigin(e,tick);
         Area attached=active.get(handle);
         if (attached!=null) {
@@ -4824,8 +4877,8 @@ public final class BattleExport {
     private static final String SIL_LAST="silencer_last_word", SIL_GLOBAL="silencer_global_silence",
         SIL_CURSE="silencer_curse_of_the_silent", SIL_AREA_TALENT="special_bonus_unique_silencer_4";
     private final List<Object[]> silencerStates=new ArrayList<>();
-    private final Map<Integer,SilencerState> silencerActive=new LinkedHashMap<>();
-    private final Map<Integer,Float> silencerCreation=new HashMap<>();
+    private final Map<Integer,TargetState> silencerActive=new LinkedHashMap<>();
+    private final Map<Integer,Float> targetCreation=new HashMap<>();
 
     private static int silencerKind(String name) {
         if (name==null) return -1;
@@ -4837,12 +4890,30 @@ public final class BattleExport {
             default -> -1;
         };
     }
-    private final class SilencerState {
+    private static final String GALE="venomancer_venomous_gale", PLAGUE="venomancer_noxious_plague",
+        PLAGUE_WARD="venomancer_plague_ward", PLAGUE_UNIT="npc_dota_"+PLAGUE_WARD;
+    private final List<Object[]> venomancerStates=new ArrayList<>();
+    private final Map<Integer,TargetState> venomActive=new LinkedHashMap<>();
+    private static int venomKind(String name) {
+        if (name==null) return -1;
+        return switch (name) {
+            case "modifier_"+PLAGUE+"_primary" -> 0;
+            case "modifier_"+PLAGUE+"_contagious" -> 1;
+            case "modifier_"+PLAGUE+"_secondary" -> 2;
+            case "modifier_"+GALE -> 3;
+            default -> -1;
+        };
+    }
+
+    // A modifier on an unselected Meepo or another carrier needs a
+    // separate position and vision stream. Never borrow a roster path.
+    private final class TargetState {
         final Modifier m;
-        final int from=now,kind,target,actor,targetMask,sourceMask;
+        final int from,kind,target,actor,targetMask,sourceMask;
         final boolean copy;
         final List<Integer> track=new ArrayList<>();
-        SilencerState(Modifier m,int kind,int target,int actor,boolean copy) {
+        TargetState(Modifier m,int kind,int target,int actor,boolean copy,int start) {
+            from=start;
             this.m=m;this.kind=kind;this.target=target;this.actor=actor;this.copy=copy;
             targetMask=mask(entity(m.parent));sourceMask=mask(entity(m.caster));
         }
@@ -4853,21 +4924,65 @@ public final class BattleExport {
             int x=x(point),y=y(point),vis=mask(unit),n=track.size();
             if (point==null || n>0&&track.get(n-3)==x&&track.get(n-2)==y&&track.get(n-1)==vis) return;
             if (++points>1900000) throw new SizeLimit();
-            track.add(now);track.add(x);track.add(y);track.add(vis);
+            track.add(n==0?from:now);track.add(x);track.add(y);track.add(vis);
         }
-        void close(int end) throws IOException {
+        void close(int end,List<Object[]> records) throws IOException {
             trimAfter(track,4,end-1);
-            if (end>from&&(!copy||!track.isEmpty()))
-                add(silencerStates,from,end,kind,target,actor,m.parent,m.serial,m.duration,targetMask,sourceMask,copy?1:0,track);
+            if (end<=from||copy&&track.isEmpty()) return;
+            Object[] row=a(from,end,kind,target,actor,m.parent,m.serial,m.duration,targetMask,sourceMask,copy?1:0,track);
+            if (records==venomancerStates) {
+                row=Arrays.copyOf(row,13);
+                row[12]=m.ability;
+            }
+            add(records,row);
+        }
+    }
+    private void advanceTargets(Map<Integer,TargetState> active,List<Object[]> records) throws IOException {
+        for (var it=active.values().iterator();it.hasNext();) {
+            TargetState state=it.next();
+            if (endedMods.contains(state.m.serial)||endedUnit(state.m.parent)) {
+                int end=now;
+                if (records==venomancerStates && state.m.duration>0 && Math.abs(now-state.from-state.m.duration)<=1)
+                    end=Math.min(now,state.from+state.m.duration);
+                state.close(end,records);it.remove();
+            } else state.sample();
+        }
+    }
+    // Noxious Plague can transfer Gale's remaining duration. Only a
+    // projectile collision has the separate, victim-bound impact effect.
+    private boolean galeContact(int h) {
+        for (Particle p:particles.values())
+            if (p.age==0 && p.owner==h && (GALE+"_impact").equals(p.name)) return true;
+        return false;
+    }
+    private void updateVenomancer() throws IOException {
+        advanceTargets(venomActive,venomancerStates);
+        for (Modifier m:pendingMods) {
+            int kind=venomKind(m.name);
+            if (kind<0||endedMods.contains(m.serial)||endedUnit(m.parent)) continue;
+            String skill=kind==3?GALE:PLAGUE;
+            int actor=slot(m.caster),target=slot(m.parent);
+            if (actor<0||!rules.enabled(skill)||!skill.equals(spell(entity(m.ability)))) continue;
+            Entity unit=entity(m.parent);
+            if (Objects.equals(game.teams[actor],integer(n(unit,"m_iTeamNum"),0))) continue;
+            boolean copy=target<0;
+            if (copy) target=plagueHero(unit);
+            // Gale only needs hero contacts. For Plague, non-hero units
+            // can be the actual source of the following volley.
+            if (kind==3 && (target<0 || !galeContact(m.parent))) continue;
+            // Creation belongs to this serial, even when several Meepos
+            // share a combat-log name or two ticks arrive in one packet.
+            Float creation=targetCreation.get(m.serial);
+            int at=creation==null?now:millis(creation-game.startTime);
+            if (at>now || at<0 || now-at>70) at=now;
+            TargetState state=new TargetState(m,kind,target,actor,copy,at);
+            TargetState prior=venomActive.put(m.serial,state);
+            if (prior!=null) prior.close(now,venomancerStates);
+            state.sample();
         }
     }
     private void updateSilencer(int tick) throws IOException {
-        for (var it=silencerActive.values().iterator();it.hasNext();) {
-            SilencerState state=it.next();
-            if (endedMods.contains(state.m.serial)||endedUnit(state.m.parent)) {
-                state.close(now);it.remove();
-            } else state.sample();
-        }
+        advanceTargets(silencerActive,silencerStates);
         for (Modifier m:pendingMods) {
             int kind=silencerKind(m.name);
             if (kind<0||endedMods.contains(m.serial)||endedUnit(m.parent)) continue;
@@ -4885,9 +5000,9 @@ public final class BattleExport {
                 if (target<0||!"meepo".equals(game.heroNames[target])) continue;
             }
             if (Objects.equals(game.teams[actor],game.teams[target])) continue;
-            SilencerState state=new SilencerState(m,kind,target,actor,copy);
-            SilencerState prior=silencerActive.put(m.serial,state);
-            if (prior!=null) prior.close(now);
+            TargetState state=new TargetState(m,kind,target,actor,copy,now);
+            TargetState prior=silencerActive.put(m.serial,state);
+            if (prior!=null) prior.close(now,silencerStates);
             state.sample();
         }
         for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
@@ -5837,7 +5952,7 @@ public final class BattleExport {
                     !(Math.abs(Math.hypot(l.vx,l.vy)-1100)<=1) ||
                     !(Math.hypot(l.ax,l.ay)<=1)) width=null;
         }
-        if (width!=null && BattleRules.IMPALE.equals(k)
+        if (width!=null && (BattleRules.IMPALE.equals(k) || GALE.equals(k))
                 && !(l.fowRadius>0 && Math.abs(l.fowRadius-(width.near()+bonus))<=1))
             width=null;
         int meteorSize=0;
@@ -6630,6 +6745,7 @@ public final class BattleExport {
         updateDeathWards(tick);
         updateMedusaGaze();
         updateSilencer(tick);
+        updateVenomancer();
         shamanJars.values().removeIf(j->now>j.expected+135);
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
@@ -6935,7 +7051,11 @@ public final class BattleExport {
                 ability,state,s.serial(),s.count());
         }
         for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
-        for (SilencerState state:silencerActive.values()) state.close(now+1);
+        for (TargetState state:silencerActive.values()) state.close(now+1,silencerStates);
+        for (TargetState state:venomActive.values()) state.close(now+1,venomancerStates);
+        if (!venomancerStates.isEmpty() || Arrays.asList(game.heroNames).contains("venomancer") && rules.enabled(PLAGUE))
+            out.put("venomancerStates",venomancerStates);
+        if (!plagueWards.isEmpty()) out.put("plagueWards",plagueWards);
         for (DazzleProjection z:dazzleLive.values()) z.finish(now+1);
         if (!dazzleProjection.isEmpty()) out.put("dazzleProjection",dazzleProjection);
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);

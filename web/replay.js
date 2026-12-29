@@ -715,6 +715,23 @@ function exactSilencerStates(b,deaths){
    expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
  }
 }
+// The log calls every Meepo "meepo". Only native states on the roster
+// entity belong in its details. Contagious accompanies the primary mark.
+function exactPlagues(b,deaths){
+ if(b?.version!==1||!Array.isArray(b.venomancerStates))return;
+ const skill='venomancer_noxious_plague',kinds=['primary','contagious','secondary'].map(k=>'modifier_'+skill+'_'+k);
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--)
+  if(kinds.includes(list[i].kind)&&key(list[i].actor)==='venomancer'&&!list[i].stolen)list.splice(i,1);
+ for(const row of b.venomancerStates){
+  if(!Array.isArray(row)||row.length!==13)continue;
+  const [start,stop,mode,target,source,handle,,normal,mask,sourceMask,copy]=row;
+  if(copy||mode!==0&&mode!==2||data.heroNames[source]!=='venomancer'||!statuses[target]||!entityHandle(handle))continue;
+  const from=start/1000,end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(end>from)statuses[target].push({from,end,removed:end,target,kind:kinds[mode],skill,handle,
+   tag:mode===0?'恶性瘟疫':'恶性瘟疫 · 扩散',actor:'venomancer',benefit:false,mask:mask&sourceMask,flags:0,
+   expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
+ }
+}
 // The victim's own modifier determines effective Vortex control. Keep
 // nominal duration separate from observed removal or death.
 function exactStormPulls(b,deaths){
@@ -1193,6 +1210,7 @@ function packState(){
  exactNightStalkerStates(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);
+ exactPlagues(data.battle,deaths);
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
