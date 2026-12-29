@@ -8,6 +8,7 @@ require('./capture-battle-scenes.cjs')([
  [a,10.49,'skywrath',8,opening],
  [a,11.067,'break',8,opening],
  [a,11.1,'exit',8,opening],
+ [a,75.1,'collision',8,['slardar','lion']],
  [a,85.9,'flight',8,wall],
  [a,86.4,'wall',8,wall,'tusk_ice_shards'],
  [a,90.2,'thaw',8,wall],
