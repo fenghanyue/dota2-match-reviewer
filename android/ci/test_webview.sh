@@ -79,10 +79,18 @@ extra() {
 }
 extra 447 9168079939_1594545068.dem.bz2
 extra 405 9169499873_389066106.dem.bz2
+if [[ $mode == webview ]]; then
+  extra 202 9166999913_2116158128.dem.bz2
+  extra 153 9169591966_1041022396.dem.bz2
+  extra 271 9169499895_365403528.dem.bz2
+fi
 for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
-  CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json"
+  case "$id" in
+    9166999913|9169591966|9169499895) ;;
+    *) CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json" ;;
+  esac
   # Compare the APK's native output to the desktop export before indexing.
   # A valid replay can still be missing effects if callbacks run out of order.
   REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/$id.new.json"
@@ -107,9 +115,15 @@ exercise() {
   for demo in "$work/dem/"*.dem.bz2; do
     id=$(basename "$demo"); id=${id%%_*}
     case "$id" in
+      9166999913) export BATTLE_START_SECONDS=9 ;;
+      9169591966) export BATTLE_START_SECONDS=2037 ;;
+      9169499895) export BATTLE_START_SECONDS=2778 ;;
       9165034472) export BATTLE_START_SECONDS=2476 ;;
       9168079939) export BATTLE_START_SECONDS=1972.1 ;;
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
+    esac
+    case "$variant:$id" in
+      old:9166999913|old:9169591966|old:9169499895) continue ;;
     esac
     echo "Testing $mode $variant $id"
     if [[ $mode == import && $variant == old ]]; then

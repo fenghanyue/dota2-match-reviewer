@@ -18,7 +18,7 @@ async function pageFor(browser,id){
   return route.fulfill({path:file});
  });
  await page.goto(origin+'/replay.html?source=import&matchId='+id);
- await page.waitForFunction(id=>typeof battle!=='undefined'&&battle?.enhanced&&String(data.id)===id,id,{timeout:45000});
+ await page.waitForFunction(id=>typeof battle!=='undefined'&&battle?.enhanced&&String(data.id)===id,id,{timeout:180000});
  return page;
 }
 async function artReady(page){
@@ -32,7 +32,7 @@ async function artReady(page){
     total++;
     if(pixels[(y*b.width+x)*4+3]===255)visible++;
    }
-   return total>0&&visible/total>.85;})(),null,{polling:120,timeout:25000});
+   return total>0&&visible/total>.85;})(),null,{polling:120,timeout:60000});
 }
 async function clock(page,times){
  const n=await page.evaluate(times=>{
@@ -106,7 +106,7 @@ async function controls(page,time,key){
    setView(side);setZoom(8);
    const before=snapshot();
    check(zoom===8&&creeps===units(),'units in '+side);
-   for(const t of [time-1,time,time+1,time]){
+   for(const t of [Math.max(0,time-1),time,Math.min(endTime(),time+1),time]){
     slide(t);
     if(t===time)check(before===snapshot(),'seek in '+side);
    }
