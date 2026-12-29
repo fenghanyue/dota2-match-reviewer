@@ -203,6 +203,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
+   for(const ball of s.snowballs||[]){
+    const c=b.casts[ball.cast];
+    assert.ok(c&&b.names[c[1]]==='tusk_snowball'&&c[0]<=t&&known(ball.actor,c[0],team)&&
+     known(ball.actor,t,team)&&all.snowballs.some(x=>x.cast===ball.cast),d.id+' hidden Snowball at '+t);
+    if(ball.target!=null)assert.ok(ball.target===c[3]&&known(ball.target,t,team),d.id+' hidden Snowball target');
+    for(const seat of ball.passengers){
+     assert.ok(known(seat.target,t,team)&&(!seat.copy||d.teams[seat.target]===team),d.id+' hidden Snowball passenger');
+     assert.ok(all.snowballs.find(x=>x.cast===ball.cast).passengers.some(v=>v.handle===seat.handle));
+    }
+   }
    for(const m of s.skillTimers?.values()||[])
     assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
    for(const a of s.aimBars||[]){
@@ -271,7 +281,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
      continue;
     }
-    if(f.key==='sniper_concussive_grenade'||f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
+    if(f.key==='tusk_ice_shards'||f.key==='sniper_concussive_grenade'||f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
      const r=b.flights.find(r=>r[5]===2&&r[3]===f.actor&&r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(r&&b.names[r[2]]===f.key&&b.casts[r[6]]?.[5]===r[7]&&d.teams[f.actor]===team&&
       f.target===-1&&!f.targetHandle,d.id+' hidden linear flight or latch');
@@ -513,6 +523,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.equal(d.teams[z.actor],team,d.id+' hidden Clockwerk endpoint');
      if(z.latch&&z.target>=0)assert.ok(known(z.target,z.from,team)&&known(z.target,t,team),d.id+' hidden anchor');
     }
+    if(z.key==='tusk_ice_shards')assert.equal(d.teams[z.actor],team,d.id+' hidden ice wall');
+    if(z.key==='tusk_walrus_kick'){
+     const row=b.moves.find(r=>r[2]===z.cast&&r[9]===z.owner&&r[1]===z.from);
+     assert.ok(row&&t>=z.from&&known(row[3],t,team)&&known(row[3],z.from,team)&&visible(row[8],team),
+      d.id+' hidden kick landing');
+    }
     if(z.key==='night_stalker_void'){
      const row=b.regions.find(r=>r[2]===z.cast&&r[0]===z.from&&(r[9]&2056)===2056);
      assert.ok(row&&z.radius===400&&z.impact&&z.from<=t&&t<z.from+275,d.id+' no confirmed Shard impact');
@@ -559,6 +575,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]);
      assert.ok(row&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[0],team)&&known(m.actor,t,team));
      assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
+    }else if(m.key==='tusk_walrus_kick'||m.key==='tusk_drinking_buddies'){
+     const r=b.moves.find(r=>r[2]===m.cast&&r[9]===m.handle&&r[3]===m.actor);
+     assert.ok(r&&known(m.actor,t,team)&&known(m.actor,r[0],team)&&
+      (!m.ended||visible(r[8],team)&&known(m.actor,r[1],team)),d.id+' hidden Tusk move');
+     assert.deepEqual(Array.from(m.dest),m.ended?r.slice(6,8):Array.from(index.hero(m.actor,t,side)));
     }else if(m.key==='storm_spirit_ball_lightning'||m.key==='storm_spirit_electric_vortex'){
      const ball=m.key==='storm_spirit_ball_lightning';
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+(ball?320:0));
