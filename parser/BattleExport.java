@@ -4819,10 +4819,14 @@ public final class BattleExport {
         for (var it=stormMoves.values().iterator();it.hasNext();) {
             StormMove s=it.next();
             Modifier mod=s.mod;
-            if (!endedMods.contains(mod.serial) && !deleted.contains(mod.parent) && game.active) continue;
-            it.remove();
             Motion m=s.move;
-            int end=stormEnds.getOrDefault(game.heroNames[m.target],game.active?now:now+1);
+            // The combat-log removal can lead the entity deletion by one
+            // packet. The caster may already have walked by that next tick.
+            Integer removed=stormEnds.get(game.heroNames[m.target]);
+            if (removed!=null && removed<=m.start) removed=null;
+            if (removed==null && !endedMods.contains(mod.serial) && !deleted.contains(mod.parent) && game.active) continue;
+            it.remove();
+            int end=removed!=null?removed:game.active?now:now+1;
             s.link[9]=end;
             Entity unit=entity(mod.parent);
             Point to=position(unit);
