@@ -21,6 +21,23 @@ public final class ReplayReportTest {
     assert BattleExport.plasmaStart(1033,1000,1867,true)==1900;
     assert BattleExport.plasmaStart(1033,1000,1800,false)==-1;
     assert BattleExport.plasmaStart(1033,1000,2600,true)==-1;
+    // A shared hero name never promotes an illusion or a clone to a
+    // roster target. The particle still identifies its own unit handle.
+    assert BattleExport.blinkTarget(0,true,3,2,"bex")==1;
+    assert BattleExport.blinkTarget(0,true,2,2,"crystal_maiden")==2;
+    assert BattleExport.blinkTarget(0,false,2,2,"npc_dota_creep_lane")==3;
+    assert BattleExport.blinkTarget(0,false,3,2,"npc_dota_creep_siege")==3;
+    assert BattleExport.blinkTarget(0,false,4,2,"npc_dota_creep_neutral")==4;
+    assert BattleExport.blinkTarget(128,true,3,2,"spirit_breaker")==5;
+    assert BattleExport.blinkTarget(0,false,3,2,"meepo")==6;
+    assert BattleExport.blinkTarget(0,false,0,2,null)==6;
+    BattleRules rikiRules=new BattleRules("dota_v7056");
+    String trade="riki_tricks_of_the_trade";
+    assert BattleCatalog.channel(trade,1)==2000;
+    assert rikiRules.size(trade,"riki_tricks",425,425,425,425)==425;
+    assert rikiRules.size(trade,"riki_tricks",425,450,450,450)==0;
+    assert BattleCatalog.radius("riki_smoke_screen",1)+
+        BattleCatalog.radiusBonus("riki_smoke_screen",java.util.Set.of("special_bonus_unique_riki_7"))==450;
     var clock = new ReplayExport("1", 2, 0, null, null, 0);
     clock.startTick=clock.previousTick=100;
     clock.updateClock(100,false,20);

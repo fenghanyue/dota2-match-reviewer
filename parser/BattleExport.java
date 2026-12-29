@@ -806,6 +806,7 @@ public final class BattleExport {
             add(regions,time,time,c.id,source,start.x,start.y,size,0,c.mask&mask(unit),evidence,time,List.of(),List.of(),0,time,0);
         }
         if (STRIKE.equals(c.key) || FAN.equals(c.key)) assassinCast(c,unit);
+        if (RIKI_BLINK.equals(c.key) && riki(c)) rikiBlink(c,unit);
         if (ECHO.equals(c.key) && actor>=0 && start!=null && rules.enabled(ECHO)) {
             int radius=700+areaBonus(c);
             add(regions,time,time,c.id,source,start.x,start.y,radius,0,mask(unit),
@@ -2905,6 +2906,38 @@ public final class BattleExport {
     }
     private final Map<Integer,Integer> lastShock=new HashMap<>();
 
+    private static final String RIKI_BLINK="riki_blink_strike", TRICKS="riki_tricks_of_the_trade";
+    private boolean riki(Cast c) {
+        return c.slot>=0 && "riki".equals(game.heroNames[c.slot]) && (c.flags&(1|32|256))==0 && rules.enabled(c.key);
+    }
+    static int blinkTarget(int flags,boolean selected,int team,int ownTeam,String unit) {
+        if ((flags&128)!=0) return 5;
+        if (selected && (team==2 || team==3)) return team==ownTeam?2:1;
+        if ("npc_dota_creep_lane".equals(unit) || "npc_dota_creep_siege".equals(unit)) return 3;
+        if ("npc_dota_creep_neutral".equals(unit) || "npc_dota_roshan".equals(unit) ||
+                "npc_dota_miniboss".equals(unit)) return 4;
+        return 6;
+    }
+    private void rikiBlink(Cast c,Entity unit) throws IOException {
+        // CP0 is the departure. CP1 binds the arriving hero and can precede
+        // the next movement sample. CP3 identifies the unit jumped to.
+        if (c.origin==null || previousHeroHandle[c.slot]!=c.source) return;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !RIKI_BLINK.equals(p.name) || p.caster!=c.source ||
+                    p.victim!=c.source || !good(p.chain) || p.origin==null || p.end==null ||
+                    p.origin.distance(p.end)<=1 || p.origin.distance(c.origin)<=1) continue;
+            Entity target=entity(p.chain);
+            int team=integer(n(target,"m_iTeamNum"),0);
+            int kind=blinkTarget(c.flags,slot(p.chain)>=0,team,integer(n(unit,"m_iTeamNum"),0),game.unitName(target));
+            instantCuts.add(c.slot);
+            paths[c.slot].at(c.time,p.end,mask(unit),true);
+            add(moves,c.time,c.time,c.id,c.slot,x(p.origin),y(p.origin),x(p.end),y(p.end),
+                previousHeroMask[c.slot]&mask(unit),team,p.chain,kind);
+            p.used=true;
+            return;
+        }
+    }
+
     private static final String DAGGER="phantom_assassin_stifling_dagger", STRIKE="phantom_assassin_phantom_strike",
         BLUR="phantom_assassin_blur", FAN="phantom_assassin_fan_of_knives";
 
@@ -4524,7 +4557,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if ((ROAR.equals(p.name) || BOLT_FX.equals(p.name) || lickParticle(p.name) ||
+                if ((ROAR.equals(p.name) || BOLT_FX.equals(p.name) || RIKI_BLINK.equals(p.name) || lickParticle(p.name) ||
                         FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
@@ -7543,6 +7576,43 @@ public final class BattleExport {
         return from+duration;
     }
     private record Channel(int start,Cast cast,int normal,Teleport tp,Packet packetStart) {}
+    private final Map<Integer,Area> tricksAreas=new HashMap<>();
+    private int startTricks(Cast c,int normal) {
+        // The cast particle can be at the clicked point while the actual
+        // field is displaced by collision resolution. Match CP0 against
+        // the phased caster, and CP1 against the radius at release.
+        Modifier phase=null,host=null;
+        for (Modifier m:pendingMods) if (m.caster==c.source && m.ability==c.ability && !m.isAura) {
+            if ("modifier_riki_tricks_of_the_trade_phase".equals(m.name) && m.parent==c.source && m.duration>0)
+                phase=m;
+            if ("modifier_riki_tricks_of_the_trade_speed".equals(m.name) && m.parent!=c.source)
+                host=m;
+        }
+        if (phase==null) return normal;
+        instantCuts.add(c.slot);
+        boolean follow=host!=null && (c.flags&2)!=0 && host.parent==c.target &&
+            Objects.equals(integer(n(entity(host.parent),"m_iTeamNum"),0),game.teams[c.slot]);
+        if (!follow && (host!=null || good(c.target) && c.target!=c.source)) return phase.duration;
+        int parent=follow?host.parent:c.source;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || !"riki_tricks".equals(p.name) || p.caster!=c.source ||
+                    p.origin==null || !p.origin.near(c.origin)) continue;
+            int size=rules.size(c.key,p.name,radius(c),p.rx,p.ry,p.rz);
+            if (size<=0) continue;
+            int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
+            Area z=new Area(c,parent,phase.serial,c.time,phase.duration,p.origin,proof|(follow?BattleRules.FOLLOW:0));
+            z.radius=z.expected=size;
+            z.measured=p.rx;
+            z.residual=Math.round(p.origin.distance(c.origin)*1000);
+            z.firstMask=mask(entity(parent));
+            z.peer=follow?host.serial:0;
+            tricksAreas.put(c.ability,z);
+            // The generic point-order pass runs later in this packet.
+            p.used=true;p.dirty=false;
+            break;
+        }
+        return phase.duration;
+    }
     private final Map<Integer,Modifier> shamanChannelTargets=new HashMap<>();
     private final Map<Integer,List<Integer>> shamanChannelTracks=new HashMap<>();
     private static final int SS_SHOCK_PULSE=8192;
@@ -7642,6 +7712,12 @@ public final class BattleExport {
     private void channelEnd(int handle) throws IOException {
         Channel ch=openChannels.remove(handle);
         if (ch==null) return;
+        if (TRICKS.equals(ch.cast.key) && riki(ch.cast)) {
+            // The last slash can leave a particle behind after a cancel.
+            Area z=tricksAreas.remove(handle);
+            if (z!=null) z.finish(now);
+            instantCuts.add(ch.cast.slot);
+        }
         if (monkeySpring(ch.cast)) {
             finishSpring(ch,now,handle);
             return;
@@ -7731,6 +7807,7 @@ public final class BattleExport {
             if (old!=null && old.cast==c) continue;
             channelEnd(id);
             int normal=BattleRules.SPRING.equals(k) && !monkeySpring(c)?0:BattleCatalog.channel(k,c.level);
+            if (TRICKS.equals(k) && riki(c) && c.tick==tick) normal=startTricks(c,normal);
             if (GRIP.equals(k) && rules.enabled(k)) {
                 // The advertised grip includes spell duration amplification.
                 for (Modifier m:pendingMods) if (baneKind(m.name)==2&&m.caster==c.source&&
@@ -7765,6 +7842,16 @@ public final class BattleExport {
         channelChanges.clear();
         for (int id:new ArrayList<>(openChannels.keySet())) {
             Channel ch=openChannels.get(id);
+            if (TRICKS.equals(ch.cast.key)) {
+                Area z=tricksAreas.get(id);
+                if (z!=null) {
+                    if (endedMods.contains(z.serial) || endedUnit(ch.cast.source) ||
+                            z.peer!=0 && (endedMods.contains(z.peer) || endedUnit(z.parent))) {
+                        channelEnd(id);continue;
+                    }
+                    if (z.peer!=0) z.sample();
+                }
+            }
             if (SS_SHACKLES.equals(ch.cast.key)) {
                 Modifier anchor=shamanChannelTargets.get(id);
                 if (endedUnit(ch.cast.source) || anchor!=null &&
@@ -8953,6 +9040,11 @@ public final class BattleExport {
         statusChannels(events);
         for (Tongue tongue:tongues) tongue.finish(now+1);
         terminalTeleports();
+        for (Channel ch:openChannels.values()) if (TRICKS.equals(ch.cast.key) && riki(ch.cast) && now>=ch.start) {
+            Area z=tricksAreas.get(ch.cast.ability);
+            if (z!=null) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+            add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
+        }
         for (Channel ch:openChannels.values()) if (DEATH_WARD.equals(ch.cast.key) && isWitchDoctorHandle(ch.cast.source) && now>=ch.start)
             add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
         for (Channel ch:openChannels.values()) if (BARRAGE.equals(ch.cast.key) && rules.enabled(BARRAGE) && now>=ch.start)
