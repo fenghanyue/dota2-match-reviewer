@@ -97,6 +97,14 @@ const BattleIndex=(()=>{
   silGlaives='silencer_glaives_of_wisdom';
  const silKinds=['modifier_'+silLast,'modifier_'+silLast+'_disarm','modifier_'+silGlobal,'modifier_'+silCurse];
  const silSkills=[silLast,silLast,silGlobal,silCurse],silLabels=['遗言 · 等待触发','遗言沉默','全领域静默'];
+ const cg='rattletrap_',cgHook=cg+'hookshot',cgCogs=cg+'power_cogs',cgFlare=cg+'rocket_flare',
+  cgJet=cg+'jetpack',cgOver=cg+'overclocking',cgBattery=cg+'battery_assault';
+ const clockMarks=new Map([
+  ['modifier_'+cgJet,[cgJet,'喷气背包','buff']],['modifier_'+cgOver,[cgOver,'超速运转','buff']],
+  ['modifier_rattletrap_overheated',[cgOver,'过热','other']],['modifier_'+cgBattery,[cgBattery,'弹幕冲击','buff']],
+  ['modifier_rattletrap_cog_push',[cgCogs,'齿轮击退','stun']],['modifier_stunned',[cgHook,'钩爪眩晕','stun']],
+  ['modifier_'+cgFlare+'_slow',[cgFlare,'火箭减速','other']]
+ ]);
  const grasp='medusa_gorgon_grasp',graspRoot='modifier_'+grasp+'_root';
  const coldSnap='modifier_invoker_cold_snap',coldFreeze=coldSnap+'_freeze',ghostWalk='modifier_invoker_ghost_walk_self';
  const millis=t=>Math.floor(t*1000+.000001);
@@ -115,6 +123,7 @@ const BattleIndex=(()=>{
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
+ for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
@@ -130,6 +139,7 @@ const BattleIndex=(()=>{
  function category(k,flags=0){
   if(k==='modifier_'+trueForm)return 'buff';
   if(k==='modifier_'+roar)return 'stun';
+  if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
   if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
   if(k==='modifier_'+counter)return 'buff';
   if(k===lassoState)return 'stun';
@@ -195,7 +205,7 @@ const BattleIndex=(()=>{
   if(mode==='none'||mode==='all')return mode==='all';
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
-  if(g==='state')return k===dzGraveMod||k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(k===silGlaives||k==='silencer_brain_drain')return false;
   return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
@@ -650,6 +660,18 @@ const BattleIndex=(()=>{
    }else if((k===cookie||k===spit)&&r[1]===-1&&cfg(r[2])==='modifier_stunned'&&r[6]>0)
     index.add('snapStun',r,r[0],end,c);
   }
+  const clockLinks=new Set(),latches=new Map(),pullEnds=new Map();
+  for(const r of b?.moves||[])if(castKey(b.casts[r[2]])===cgHook)pullEnds.set(r[2],r[1]);
+  for(const r of b?.links||[]){
+   const kind=cfg(r[2]),spec=clockMarks.get(kind),key=cfg(r[8]),actor=r[3],target=r[1];
+   if(!spec||spec[0]!==key||data.heroNames[actor]!=='rattletrap'||!slot(target)||!Number.isInteger(r[12])||
+      ![r[6],r[7],r[11]].every(h=>Number.isInteger(h)&&h>0&&h<16777215)||
+      (spec[2]==='buff'||key===cgOver)&&(target!==actor||r[6]!==r[7]))continue;
+   const end=r[9]===-1?Math.round(data.duration*1000)+1:r[9];
+   if(!Number.isInteger(end)||end<=r[0])continue;
+   clockLinks.add(target+':'+kind+':'+key);
+   index.add('clockStatus',r,r[0],end,kind);
+  }
   const silNative=Array.isArray(b?.silencerStates);
   const silencer=j=>slot(j)&&Replay.key(data.heroNames[j])==='silencer';
   const curseCastTimes=(b?.casts||[]).filter(c=>silencer(c[2])&&!(c[10]&(1|32|256))&&
@@ -708,6 +730,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
+    if(k===cgJet+'_toggle'||k===cg+'junk_mail')continue;
     if(!validKey(k)||k===boomstick||k==='morphling_ebb_and_flow'||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter||k===resin)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
@@ -1052,6 +1075,7 @@ const BattleIndex=(()=>{
     if(key===amBlink)hold=600;
     if(key===cookie||key===spit)hold=380;
     if(key===bearReturn)hold=760;
+    if(key===cgHook||key===cgCogs)hold=360;
     if(key===waveform||key===adaptive){
      hold=key===waveform?760:420;
      if(!water(c[2])||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
@@ -1064,6 +1088,7 @@ const BattleIndex=(()=>{
    }
    const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+hold,untilNextWalk.get(r)??Infinity):r[1];
    index.add(kind,r,r[0],end);
+   if(kind==='flights'&&cfg(r[2])===cgHook&&r[5]===2)latches.set(r[6],r);
    if(kind==='regions'&&castKey(b.casts[r[2]])==='pudge_meat_hook'&&(r[9]&2048)){
     const info=hookCatch.get(r[2])||{slot:-1,handle:0,catchUnit:null};
     info.handle=r[3];
@@ -1087,7 +1112,10 @@ const BattleIndex=(()=>{
    }
    // A terminal particle proves an effect at a point; it does not
    // prolong the warning or identify any particular victim.
-   if(kind==='regions'&&(r[9]&2048))index.add('impact',r,r[0],r[0]+275);
+   if(kind==='regions'&&(r[9]&2048)){
+    const latch=castKey(b.casts[r[2]])===cgHook&&r[6]===0;
+    index.add('impact',r,r[0],Math.max(r[0]+275,latch?pullEnds.get(r[2])||0:0));
+   }
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
    if(kind==='channels'&&castKey(b.casts[r[2]])===kisses){
     continue;
@@ -1128,6 +1156,7 @@ const BattleIndex=(()=>{
    out.dazzleSpirits=[];out.dazzleStates=new Map();
    out.passengers=[];out.snapStuns=[];
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
+   out.clockStates=new Map();
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
@@ -1139,6 +1168,17 @@ const BattleIndex=(()=>{
       if(hero(actor,t,side)&&(!slot(extra[3])||alive(extra[3],t)))
        out.passengers.push({key,actor,target:extra[3],handle:extra[7],remaining:Math.max(0,r[10]-(t-from))});
      }else if(allowed(p,'state','modifier_stunned',1))out.snapStuns.push(r[6]);
+     continue;
+    }
+    if(kind==='clockStatus'){
+     const target=r[1],actor=r[3],[key,label]=clockMarks.get(extra);
+     if(!p.layers.states||!allowedKey(key)||!allowed(p,'state',extra)||!hero(target,t,side)||
+        !own(target,side)&&(!visible(r[12],side)||!known(target,from,side)))continue;
+     const reveal=own(actor,side)||visible(r[12],side)&&known(actor,from,side)&&known(actor,t,side);
+     if(!reveal&&target===actor)continue;
+     const id=target+':'+key,old=out.clockStates.get(id);
+     if(!old||old.from<=from)out.clockStates.set(id,{key:reveal?key:null,target,from,
+      label:reveal?label:'受控',remaining:Math.max(0,r[10]-(t-from)),hot:extra==='modifier_rattletrap_overheated'});
      continue;
     }
     if(kind==='dazzleProjection'){
@@ -1376,6 +1416,11 @@ const BattleIndex=(()=>{
      if(item)items.add(actor+':'+key);
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
+    }
+    if(kind==='state'&&Replay.key(r.actor)==='rattletrap'&&!r.stolen){
+     const spec=clockMarks.get(r.kind);
+     if(r.skill===cgBattery&&r.kind==='modifier_stunned'||r.kind.startsWith('modifier_rattletrap_')&&!spec||
+        spec&&r.skill===spec[0]&&(clockLinks.has(r.target+':'+r.kind+':'+r.skill)||!allowedKey(r.skill)))continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
      if(r.kind==='modifier_'+counter&&r.skill===counter){
@@ -1661,6 +1706,7 @@ const BattleIndex=(()=>{
        out.hits.push({key:k,actor:r[2],at:from,target,point:r.slice(5,7),phase:(t-from)/(end-from),heal,dazzle:true});
       continue;
      }
+     if(k===cgBattery||k===cgHook&&(!p.layers.areas||r[9]<=0||r[12]&(32|128)))continue;
      if((k===silCurse||k===silGlaives||k==='silencer_brain_drain')&&silencer(r[2]))continue; // keep periodic and attack damage in details
      if(k===silLast&&silencer(r[2])){
       if(!(r[9]>0)||r[12]&(32|128)||!p.layers.areas||!worldPoint(r.slice(5,7)))continue;
@@ -1715,6 +1761,12 @@ const BattleIndex=(()=>{
      if(side!=='all'&&(!known(r[2],from,side)||!known(r[2],t,side)))continue;
      if(k.startsWith(rm)&&out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&Math.abs(h.at-from)<=70))continue;
      if((k===ssShock||k===ssUrn)&&out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3]&&!!h.pulse===pulse))continue;
+     if(k===cgHook){
+      if(!slot(r[3])&&creeps&&!creeps(t,p.layers,null,[from,end,0,r[8]]).length)continue;
+      out.hits.push({key:k,actor:r[2],at:from,target:r[3],point:r.slice(5,7),phase:(t-from)/(end-from),
+       amount:r[9],handle:r[8],collision:!!(r[12]&(1<<22)),arrival:!!(r[12]&(1<<23))});
+      continue;
+     }
      out.hits.push({key:k,actor:r[2],at:from,target:r[3],...(k===silLast?{handle:r[8]}:{}),point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:flash?{flash:true}:{}),...(pulse?{pulse:true}:{})});
      continue;
     }
@@ -1749,7 +1801,10 @@ const BattleIndex=(()=>{
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
        k===cookie&&r[5]===1&&launch[7]===r[8]&&same(r[4],side)&&r[4]===launch[3]);
-     if(side!=='all'&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
+     const clockShot=(k===cgHook||k===cgFlare)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
+      r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
+     if((k===cgHook||k===cgFlare)&&!clockShot)continue;
+     if(side!=='all'&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -1800,6 +1855,7 @@ const BattleIndex=(()=>{
        }
       }
       if(r[5]===2&&(k===cookie||k===kisses))entry.fireball=true;
+      if(clockShot){entry.origin=r.slice(10,12);entry.target=-1;}
       out.flights.push(entry);
      }
      continue;
@@ -1825,6 +1881,9 @@ const BattleIndex=(()=>{
     if((kind==='regions'||kind==='impact')&&dazzle(c?.[2])&&[dzPoison,dzGrave,dzWave,dzSpirit,dzRealm].includes(k))continue;
     if(kind==='regions'&&k===silLast&&!own(c[2],side))continue;
     if(kind==='impact'&&k===silLast&&(!own(c[2],side)||c[11]!==5||!(r[9]&8)))continue;
+    if(kind==='regions'&&k===cgFlare&&(!(r[9]&8)||!own(c[2],side)))continue;
+    if(kind==='regions'&&k===cgCogs&&!(r[9]&16)&&!(r[9]&8))continue;
+    if(kind==='cast'&&[cgJet+'_toggle',cg+'armor_power',cg+'junk_mail'].includes(k))continue;
     if(kind==='regions'&&(k===missile||k===ssWards&&!(r[9]&16)))continue;
     if((kind==='regions'||kind==='impact')&&(k===swarm||k===shukuchi||isLapse(k)))continue;
     if((kind==='regions'||kind==='impact')&&k?.startsWith(rm)&&
@@ -1888,6 +1947,17 @@ const BattleIndex=(()=>{
       out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from),from});
      continue;
     }
+    if(kind==='impact'&&k===cgHook&&r[6]===0){
+     if(!p.layers.flights||!p.layers.areas||!own(actor,side))continue;
+     const row=latches.get(r[2]),j=row?.[4]??-1;
+     if(!row||row[1]!==from||row[8]!==r[3]||!worldPoint(r.slice(4,6)))continue;
+     const unit=cfg(r[25]),ally=slot(j)&&data.teams[j]===data.teams[actor];
+     if(slot(j)&&(!known(j,from,side)||!known(j,t,side)))continue;
+     if(r[3]>0&&!slot(j)&&side!=='all'&&!creeps?.(t,p.layers,null,r)?.length)continue;
+     out.areas.push({key:k,actor,cast:r[2],from,owner:r[3],point:r.slice(4,6),radius:0,impact:true,latch:true,
+      target:j,ally,unitKey:unit,phase:(t-from)/(end-from)});
+     continue;
+    }
     if(kind==='impact'){
      if(!p.layers.areas)continue;
      if(side!=='all'&&!same(actor,side)){
@@ -1919,6 +1989,21 @@ const BattleIndex=(()=>{
      if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
      if(side!=='all'&&k==='lion_finger_of_death'&&(r[9]&256)&&!visible(r[8],side))continue;
      if(side!=='all'&&(r[9]&32)&&(!known(target,from,side)||!known(target,t,side)))continue;
+     if(k===cgCogs||k===cgHook){
+      const unit=!!(r[9]&16);
+      if(!unit&&(!(r[9]&8)||!p.layers.states||!allowed(p,'state',k===cgHook?'modifier_stunned':'modifier_rattletrap_cog_push')))continue;
+      if(!unit&&(!visible(mask,side)||!visible(r[8],side)))continue;
+      if(!unit&&creeps&&!creeps(t,p.layers,null,r).length)continue;
+      const point=change<0?r.slice(4,6):r[11].slice(change+1,change+3),wave=last(r[12],t,4);
+      if(!worldPoint(point))continue;
+      // Charge is independent of life. A spent cog can still be moving.
+      const trail=change>=0&&own(actor,side)&&t-r[11][change]<120&&p.layers.flights?
+       (change===0?r.slice(4,6):r[11].slice(change-3,change-1)):null;
+      out.areas.push({key:k,actor,cast:r[2],owner:r[3],from,point,radius:0,unit,unitKey,
+       charged:wave>=0?r[12][wave+3]>0:null,enhanced:wave>=0&&r[12][3]===115,
+       shape:r[13],trail,remaining:Math.max(0,r[7]-(t-from))});
+      continue;
+     }
      const wave=last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
      const point=k===trollAxes||k===nightFear||k===stomp?hero(actor,t,side):k===rmWheel?r.slice(4,6):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
@@ -1956,7 +2041,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if((k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);
@@ -2025,9 +2110,9 @@ const BattleIndex=(()=>{
        rewind:true,ally:k===allyLapse,at:from,phase:(t-from)/(end-from)});
       continue;
      }
-     if((k===blast||k===adaptive||k===flame||k===waveform)&&!p.layers.flights)continue;
+     if((k===blast||k===adaptive||k===flame||k===waveform||k===cgHook||k===cgCogs)&&!p.layers.flights)continue;
      if(side!=='all'){
-      if(k===blast||k===adaptive||k===flame){
+      if(k===blast||k===adaptive||k===flame||k===cgCogs){
        if(!visible(r[8],side)||!showCast(c,side,from)||!showCast(c,side,t)||
           t>=r[1]&&!known(r[3],r[1],side))continue;
       }else if(!same(r[3],side)||!same(actor,side))continue;
