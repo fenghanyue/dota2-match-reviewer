@@ -48,11 +48,16 @@ public final class BattleExport {
         WEAVER_SHUKUCHI="weaver_shukuchi", WEAVER_SWARM="weaver_the_swarm",
         WEAVER_SHUKUCHI_MOD="modifier_weaver_shukuchi", WEAVER_SWARM_MOD="modifier_weaver_swarm_debuff";
     private final Set<Integer> instantCuts=new HashSet<>();
-    // Native SHUKUCHI begins with a fade: the modifier exists before the
-    // server sets the invisible unit-state bit. True sight is separate.
+    private static final String SKELETON_WALK="clinkz_wind_walk", BURNING_ARMY="clinkz_burning_army",
+        BARRAGE="clinkz_burning_barrage", SHRED_ARMOR="modifier_clinkz_infernal_shred_armor_piercing",
+        SKELETON_ARCHER="npc_dota_clinkz_skeleton_archer", WALK_STATE="modifier_"+SKELETON_WALK;
+    // Shukuchi and Skeleton Walk can start with a fade before the server
+    // sets the invisible unit-state bit. True sight is separate.
     private static final long UNIT_INVISIBLE=1L<<7;
-    private record Shukuchi(Modifier modifier,int start,int slot) {}
-    private final Map<Integer,Shukuchi> shukuchi=new HashMap<>();
+    private record Stealth(Modifier modifier,int start,int slot,Cast walk) {}
+    private final Map<Integer,Stealth> stealth=new HashMap<>();
+    private final Map<Integer,Integer> shredTargets=new LinkedHashMap<>();
+    private final List<Log> barrageDamage=new ArrayList<>();
 
     private static final String DZ_POISON="dazzle_poison_touch", DZ_GRAVE="dazzle_shallow_grave",
         DZ_WAVE="dazzle_shadow_wave", DZ_PROJECTION="dazzle_nothl_projection", DZ_END=DZ_PROJECTION+"_end",
@@ -233,6 +238,10 @@ public final class BattleExport {
     @OnMessage(CDOTAUserMsg_SpectatorPlayerUnitOrders.class)
     public void order(Context ctx,CDOTAUserMsg_SpectatorPlayerUnitOrders o) {
         if (!game.active) return;
+        if (kezSlot>=0 && !o.getQueue()) for (int i=0;i<Math.min(o.getUnitsCount(),64);i++) {
+            if (slot(handle(index(o.getUnits(i))))==kezSlot)
+                kezAttack=o.getOrderType()==4?handle(index(o.getTargetIndex())):0;
+        }
         if (!baneLive.isEmpty()&&o.getOrderType()==4&&!o.getQueue()&&o.getUnitsCount()<=64) {
             int target=handle(index(o.getTargetIndex()));
             for (int i=0;i<o.getUnitsCount();i++) {
@@ -403,6 +412,15 @@ public final class BattleExport {
         // game start. Hold one packet, then classify on the real horn.
         boolean closing=!game.active && closingLog(t,game.endTick,e.getTimestamp(),game.endTime);
         if (!game.active && !closing && (game.startTick>=0 || !cast || !realActor)) return;
+        if (game.active && realActor && "kez".equals(actor) && type.equals("damage") && e.getValue()>0) {
+            if (KEZ_ECHO.equals(k)) kezEchoTime=logTime(e);
+            if (KEZ_DANCE.equals(k)) kezDanceTime=logTime(e);
+        }
+        if (game.active && realActor && realTarget && "kez".equals(actor) && actor.equals(target) &&
+                KEZ_PULL.equals(k)) {
+            if ("modifier_add".equals(type)) kezPullStart=logTime(e);
+            if ("modifier_remove".equals(type)) kezPullEnd=logTime(e);
+        }
         if (game.active && (type.equals("modifier_add")||type.equals("modifier_remove")) &&
                 baneKind(k)>=0 && baneTimes.size()<4096)
             baneTimes.put(new BaneStamp(baneKind(k),actor,target,type.equals("modifier_add")),logTime(e));
@@ -441,6 +459,9 @@ public final class BattleExport {
             if (type.equals("modifier_add")) pullFrom=logTime(e);
             if (type.equals("modifier_remove")) pullEnd=logTime(e);
         }
+        boolean barrageUnit=type.equals("damage") && BARRAGE.equals(k) && rules.enabled(k) && !realTarget &&
+            realActor && "clinkz".equals(actor) && e.isSpellGeneratedAttack() && !e.isTargetIllusion() &&
+            target!=null && e.hasValue() && e.getValue()>0;
         boolean damage=type.equals("damage")&&k!=null&&e.hasValue()&&e.getValue()>0&&
             (realTarget||k.equals("witch_doctor_paralyzing_cask")||CG_HOOK.equals(k)&&realActor&&rules.enabled(k)||UD_RIP.equals(k)&&realActor);
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
@@ -449,7 +470,7 @@ public final class BattleExport {
             && e.hasValue() && e.getValue()>0;
         boolean poisonBoundary=realActor && realTarget && SD_POISON_MOD.equals(k)
             && (type.equals("modifier_add") || type.equals("modifier_remove") || type.equals("modifier_stack_event"));
-        if (!death && !damage && !measuredHeal && !poisonBoundary && !expiry && !relay && !(cast && k!=null)) return;
+        if (!death && !damage && !barrageUnit && !measuredHeal && !poisonBoundary && !expiry && !relay && !(cast && k!=null)) return;
         int time=game.active||closing?logTime(e):0;
         if (time<0) return;
         int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)
@@ -464,6 +485,10 @@ public final class BattleExport {
         Log log=new Log(time,t,type,actor,target,k,e.getAbilityLevel(),vis,flags,realActor,realTarget,
             e.getValue(),e.hasDamageCategory()?e.getDamageCategory():-1,owner);
         if (game.active || closing) {
+            if (barrageUnit) {
+                if (barrageDamage.size()<1024) barrageDamage.add(log);
+                return;
+            }
             logs.add(log);
             // There is no next live tick. Resolve against the final entity
             // handles before the next packet can replace or delete them.
@@ -726,6 +751,17 @@ public final class BattleExport {
             l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null,l.target);
         recent.addLast(c);
         if (good(ability)) byAbility.put(ability,c);
+        if (ODDS.equals(c.key) && actor>=0 && start!=null && rules.enabled(ODDS)) {
+            int size=radius(c)+((flags&4)!=0?100:0);
+            int evidence=BattleRules.ENTITY|BattleRules.INSTANT|BattleRules.SPECIAL;
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==source &&
+                    "legion_commander_odds".equals(p.name) && p.origin!=null && p.width==size) {
+                start=p.origin;
+                evidence|=BattleRules.PARTICLE|BattleRules.SIZE;
+                break;
+            }
+            add(regions,time,time,c.id,source,start.x,start.y,size,0,c.mask&mask(unit),evidence,time,List.of(),List.of(),0,time,0);
+        }
         if (STRIKE.equals(c.key) || FAN.equals(c.key)) assassinCast(c,unit);
         if (ECHO.equals(c.key) && actor>=0 && start!=null && rules.enabled(ECHO)) {
             int radius=700+areaBonus(c);
@@ -1107,6 +1143,8 @@ public final class BattleExport {
         }
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
+        if (entry!=null && SHRED_ARMOR.equals(k) && good(entry.getParent()) && good(entry.getCaster()) &&
+                rules.enabled(BARRAGE)) shredTargets.put(entry.getParent(),entry.getCaster());
         Modifier old=modifiers.get(id);
         // A new victim extends the existing aura in place. Preserve the
         // packet that advertised the new total, including non-hero joins.
@@ -1149,7 +1187,7 @@ public final class BattleExport {
                 return;
             }
         }
-        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0) && entry.hasCreationTime()) {
+        if (entry!=null && (silencerKind(k)>=0 || venomKind(k)>=0 || PRESS_MOD.equals(k)) && entry.hasCreationTime()) {
             Float before=targetCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
             // creation time, not a stack packet, restarts the advertised clock.
@@ -1204,6 +1242,8 @@ public final class BattleExport {
     }
     void reset() {
         tuskMotions.clear();snowballs.clear();
+        shredTargets.clear();barrageDamage.clear();
+        kezHooks.clear();kezTrees.clear();kezAttack=0;kezSlot=-1;kezRush=kezDash=null;
         terrorRoster=false;reflectionStart.clear();mirrors.clear();otherHealthChanges.clear();sunderHealth.clear();healthTick=-1;
         lifts.clear();boltHeads.clear();returningSpells.clear();
         baneTimes.clear();baneLive.clear();nightmareAttacks.clear();
@@ -1223,7 +1263,7 @@ public final class BattleExport {
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
         sniperTargets.clear();grenadeLaunches.clear();
         windLive.clear();windTimes.clear();
-        instantCuts.clear();shukuchi.clear();trackedDebuffs.clear();targetCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        instantCuts.clear();stealth.clear();trackedDebuffs.clear();targetCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         splitBodies.clear();firePulls.clear();
         chakramTurns.clear();
         for (Path p:paths) p.timberSpeed=0;
@@ -2555,6 +2595,11 @@ public final class BattleExport {
     // event in this packet agrees with the source, victim and modifier.
     private int statusTime(int tick,int target,int actor,String kind,boolean start,int fallback) {
         if (target<0 || actor<0) return fallback;
+        // This private motion controller is omitted from the visible event log.
+        if (actor==kezSlot && target==actor && KEZ_PULL.equals(kind)) {
+            int at=start?kezPullStart:kezPullEnd;
+            if (at>=0 && Math.abs(at-now)<=80) return at;
+        }
         for (int i=game.events.size()-1;i>=0;i--) {
             Object[] e=(Object[])game.events.get(i);
             if ((int)e[0]!=tick) break;
@@ -3170,6 +3215,40 @@ public final class BattleExport {
         }
     }
 
+    private static final String ODDS="legion_commander_overwhelming_odds", DUEL="legion_commander_duel",
+        PRESS="legion_commander_press_the_attack", PRESS_MOD="modifier_"+PRESS;
+
+    // The area particle has no owner. Require a matching ground order or
+    // self-cast, or a victory on the same unit as the new self buff.
+    private void pressArea(Modifier m,int tick) throws IOException {
+        if (!game.hasUpgrade(m.caster,true)) return;
+        Cast c=byAbility.get(m.ability);
+        boolean manual=c!=null && c.tick==tick && c.source==m.caster && PRESS.equals(c.key);
+        Point center=position(entity(m.caster));
+        if (manual) {
+            if (c.click!=null) center=c.click;
+            else if (c.target!=m.caster) return;
+        } else {
+            c=closest(DUEL,m.caster,0,10000);
+            if (c==null) return;
+            boolean won=false;
+            for (Particle p:particles.values()) if (p.age==0 && p.owner==m.caster &&
+                    "legion_commander_duel_victory".equals(p.name)) won=true;
+            if (!won) return;
+        }
+        int radius=500+areaBonus(m.caster);
+        for (Particle p:particles.values()) if (p.age==0 && !p.used && (PRESS+"_aoe").equals(p.name) &&
+                p.origin!=null && p.origin.near(center) && p.rx==radius && p.ry==0 && p.rz==0) {
+            int at=(int)heroEffects.get(m.serial)[0];
+            int flags=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
+            if (!manual) flags|=BattleRules.SECONDARY;
+            add(regions,at,at,c.id,m.caster,p.origin.x,p.origin.y,radius,0,mask(entity(m.caster)),flags,
+                at,List.of(),List.of(),0,at,m.serial,0,0,at,-1,p.rx,radius,now,now,c.clickError(p.origin),key(PRESS));
+            p.used=true;
+            return;
+        }
+    }
+
     private static final String TB_IMAGE="terrorblade_conjure_image", TB_REFLECT="terrorblade_reflection",
         TB_WAVE="terrorblade_terror_wave", TB_META="terrorblade_metamorphosis", TB_SUNDER="terrorblade_sunder",
         TB_AURA="modifier_"+TB_META+"_transform_aura", TB_SLOW="modifier_"+TB_REFLECT+"_slow";
@@ -3424,6 +3503,17 @@ public final class BattleExport {
     }
 
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (kezSlot>=0 && kezModifier(m,tick)) return;
+        if (!m.isAura && (PRESS_MOD.equals(m.name) || ("modifier_"+DUEL).equals(m.name))) {
+            String skill=PRESS_MOD.equals(m.name)?PRESS:DUEL;
+            int actor=slot(m.caster),target=slot(m.parent);
+            if (actor>=0 && target>=0 && m.duration>0 && rules.enabled(skill) &&
+                    skill.equals(spell(entity(m.ability)))) {
+                timedLink(m,target,actor,skill,tick);
+                if (PRESS.equals(skill) && m.parent==m.caster) pressArea(m,tick);
+                return;
+            }
+        }
         if (!m.isAura && (m.name.equals("modifier_"+FAN) || m.name.equals("modifier_phantom_assassin_blurred"))) {
             int actor=slot(m.caster),victim=slot(m.parent);
             String skill=m.name.endsWith("blurred")?BLUR:FAN;
@@ -3572,8 +3662,22 @@ public final class BattleExport {
                     WEAVER_SHUKUCHI.equals(ability) && rules.enabled(WEAVER_SHUKUCHI)) {
                 if (n(entity(m.parent),"m_nUnitState64")!=null) {
                     diagnostics.put("weaverShukuchiNative",1);
-                    shukuchi.put(m.serial,new Shukuchi(m,now,j));
+                    stealth.put(m.serial,new Stealth(m,now,j,null));
                 }
+                return;
+            }
+            if (WALK_STATE.equals(m.name) && m.parent==m.caster && !m.isAura &&
+                    "clinkz".equals(game.heroNames[j]) && SKELETON_WALK.equals(ability) &&
+                    rules.enabled(ability) && c!=null && c.source==m.caster && c.tick==tick && ability.equals(c.key)) {
+                int start=statusTime(tick,j,j,m.name,true,c.time);
+                // [13] is the first native invisible packet. An interrupted
+                // fade can end with -1; never fill in a nominal delay.
+                Object[] link=a(start,j,key(m.name),j,m.aura,m.serial,m.parent,m.caster,
+                    key(ability),-1,m.duration,m.ability,mask(entity(m.parent)),-1);
+                add(links,link);
+                heroEffects.put(m.serial,link);
+                timedMods.put(m.serial,m);
+                stealth.put(m.serial,new Stealth(m,start,j,c));
                 return;
             }
             boolean weaverSwarm=weaver && WEAVER_SWARM_MOD.equals(m.name) && m.caster!=m.parent &&
@@ -3615,6 +3719,9 @@ public final class BattleExport {
         }
         Entity parent=entity(m.parent);
         String unit=game.unitName(parent);
+        // Strafe buffs old archers. Only unitStart can establish a birth,
+        // after all the packet's thinkers have been registered.
+        if (SKELETON_ARCHER.equals(unit) && (rules.enabled(SKELETON_WALK)||rules.enabled(BURNING_ARMY))) return;
         Cast c=byAbility.get(m.ability);
         if (c==null || c.source!=m.caster || now-c.time>4500) return;
         if (CALL_DOWN.equals(c.key)) return;
@@ -3717,6 +3824,39 @@ public final class BattleExport {
         }
         active.put(m.parent,z);
     }
+    private void skeletonArcher(Entity unit,int tick) {
+        int owner=handle(game.reference(unit,"m_hOwnerEntity"));
+        Point point=position(unit);
+        if (slot(owner)<0 || point==null || integer(n(unit,"m_iTeamNum"),-1)!=
+                integer(n(entity(owner),"m_iTeamNum"),0)) return;
+        Modifier m=null;
+        for (Modifier mod:pendingMods) if (mod.parent==unit.getHandle() && mod.caster==owner &&
+                ("modifier_"+BURNING_ARMY).equals(mod.name) && mod.duration>0 && !mod.isAura) {
+            if (m!=null) return;
+            m=mod;
+        }
+        if (m==null || !SKELETON_WALK.equals(spell(entity(m.ability)))) return;
+        // In 7.42 even the Scepter archers carry Skeleton Walk's ability
+        // handle. The real army starts at the thinker's exact position;
+        // its final archer arrives in the packet removing that thinker.
+        Cast c=null;
+        for (Area z:active.values()) if (BURNING_ARMY.equals(z.cast.key) && z.cast.source==owner &&
+                (z.evidence&BattleRules.SUMMON)==0 && z.center!=null && z.serial>0) {
+            if (z.cast.tick==tick && !point.near(z.center)) continue;
+            if (c!=null) return;
+            c=z.cast;
+        }
+        if (c==null || c.tick!=tick) for (Stealth s:stealth.values()) if (s.walk!=null &&
+                s.walk.ability==m.ability && s.walk.source==owner && endedMods.contains(s.modifier.serial)) {
+            c=s.walk;
+            break;
+        }
+        if (c==null || !rules.enabled(c.key)) return;
+        Area z=new Area(c,m.parent,m.serial,now,m.duration,point,
+            BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SUMMON);
+        z.bindingName=key(SKELETON_ARCHER);
+        active.putIfAbsent(m.parent,z);
+    }
     // A dispenser toggle also produces an item log. Only an actual new
     // ward of the right kind in the same server packet proves placement.
     private Cast placedWard(String type,Entity owner,int tick) {
@@ -3780,6 +3920,10 @@ public final class BattleExport {
         String specific=definition(e);
         if (PLAGUE_UNIT.equals(specific) && rules.enabled(PLAGUE_WARD)) {
             plagueWard(e,tick);
+            return;
+        }
+        if (SKELETON_ARCHER.equals(specific) && (rules.enabled(SKELETON_WALK)||rules.enabled(BURNING_ARMY))) {
+            skeletonArcher(e,tick);
             return;
         }
         registerWardFlightOrigin(e,tick);
@@ -4108,6 +4252,11 @@ public final class BattleExport {
                 if (i==21 && v.getX()==v.getY() && v.getX()==v.getZ()) p.waveDuration=v.getX();
                 return;
             }
+            if (i==2 && KEZ_STRIKE.equals(p.name)) p.width=v.getY();
+            if (i==2 && KEZ_WAVE.equals(p.name)) p.width=v.getX();
+            if (i==2 && KEZ_HOOK.equals(p.name)) p.speed=v.getX();
+            if (i==1 && KEZ_GUARD.equals(p.name) && p.axis==null) p.axis=world(v.getX(),v.getY());
+            if (i==1 && KEZ_SMOKE.equals(p.name)) {p.width=v.getX();p.speed=v.getZ();}
             if (ILLUMINATE.equals(p.name)) {
                 if (i==1) {p.ux=v.getX();p.uy=v.getY();}
                 if (i==2) p.width=v.getX();
@@ -4163,6 +4312,7 @@ public final class BattleExport {
                     || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
             if (i==1 && (LIFT+"_marker").equals(p.name)) p.rx=v.getX();
             if (i==1 && INNER.equals(p.name)) p.width=v.getX();
+            if (i==4 && "legion_commander_odds".equals(p.name) && v.getX()==v.getY() && v.getX()==v.getZ()) p.width=v.getX();
             if (i==2 && p.name.equals("terrorblade_scepter") && v.getX()!=v.getZ()) return;
             if (i==2 && v.getX()==v.getY() && !p.name.startsWith(BattleRules.BREATH)) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
@@ -4832,6 +4982,125 @@ public final class BattleExport {
             }
         }
     }
+    private static final String KEZ_ECHO="kez_echo_slash", KEZ_DANCE="kez_raptor_dance",
+        KEZ_PARRY="kez_shodo_sai", KEZ_VEIL="kez_ravens_veil", KEZ_CLAW="kez_grappling_claw",
+        KEZ_BLADE="kez_kazurai_katana", KEZ_RUSH=BattleRules.FALCON, KEZ_PULL="modifier_kez_grappling_claw_movement";
+    private static final String KEZ_STRIKE="kez_katana_echo_strike", KEZ_WAVE="kez_hungering_blades",
+        KEZ_GUARD="kez_parry", KEZ_SMOKE="kez_sai_ultimate_wave", KEZ_HOOK="kez_kunai";
+    private final Map<Integer,Point> kezTrees=new HashMap<>();
+    private final Map<Integer,Object[]> kezHooks=new HashMap<>();
+    private int kezSlot=-1,kezEchoTime=-1,kezDanceTime=-1,kezAttack,kezPreviousMs,kezPullStart=-1,kezPullEnd=-1;
+    private Object[] kezRush,kezDash;
+
+    private boolean kezModifier(Modifier m,int tick) throws IOException {
+        int target=slot(m.parent);
+        if (target<0 || m.isAura || slot(m.caster)!=kezSlot) return false;
+        String skill=switch (m.name) {
+            case "modifier_kez_falcon_rush" -> KEZ_RUSH;
+            case KEZ_PULL -> KEZ_CLAW;
+            case "modifier_kez_raptor_dance_immune" -> KEZ_DANCE;
+            case "modifier_kez_katana_shard_debuff" -> KEZ_BLADE;
+            case "modifier_kez_shodo_sai_parry" -> KEZ_PARRY;
+            case "modifier_kez_ravens_veil_buff","modifier_kez_ravens_veil_blind" -> KEZ_VEIL;
+            case "modifier_kez_switch_weapons_flutter_sai","modifier_kez_switch_weapons_flutter_katana" -> "kez_switch_weapons";
+            case "modifier_bashed","modifier_stunned","modifier_kez_shodo_sai_mark" -> spell(entity(m.ability));
+            default -> null;
+        };
+        if (skill==null || !skill.startsWith("kez_") || !rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) return false;
+        timedLink(m,target,kezSlot,skill,tick);
+        if (KEZ_RUSH.equals(skill) && target==kezSlot) kezRush=heroEffects.get(m.serial);
+        return true;
+    }
+
+    // A dash needs a real target order, the live buff, and movement at the
+    // rush speed towards that entity. The repeated projectile is independent.
+    private void kezMotion() throws IOException {
+        Entity actor=game.heroes[kezSlot],target=entity(kezAttack);
+        Point a=previous[kezSlot],b=position(actor),goal=position(target);
+        int from=kezPreviousMs,dt=now-from;
+        kezPreviousMs=now;
+        if (dt==0) return;
+        if (kezRush==null || (int)kezRush[9]>=0 || from<(int)kezRush[0] || a==null || b==null ||
+                goal==null || dt<25 || dt>110 || integer(n(target,"m_iHealth"),0)<=0 ||
+                integer(n(target,"m_iTeamNum"),0)==integer(n(actor,"m_iTeamNum"),-1)) {
+            kezDash=null;
+            return;
+        }
+        Cast c=byAbility.get((int)kezRush[11]);
+        float distance=a.distance(b);
+        if (c==null || !KEZ_RUSH.equals(c.key) || from<c.time || distance<dt*.62f || distance>dt*1.1f ||
+                a.distance(goal)-b.distance(goal)<.5f*distance) {
+            kezDash=null;
+            return;
+        }
+        int vis=mask(actor)&mask(target);
+        if (kezDash!=null && (int)kezDash[1]==from && (int)kezDash[2]==c.id && (int)kezDash[10]==kezAttack) {
+            kezDash[1]=now;kezDash[6]=b.ix();kezDash[7]=b.iy();kezDash[8]=(int)kezDash[8]&vis;
+        } else {
+            kezDash=a(from,now,c.id,kezSlot,a.ix(),a.iy(),b.ix(),b.iy(),vis,slot(kezAttack),kezAttack);
+            add(moves,kezDash);
+        }
+    }
+
+    // CP1 is attached to the actual unit. For tree casts the projectile has
+    // no target handle, so require its target_loc to agree with that CP.
+    private void kezHook(int id,Particle p) throws IOException {
+        Object[] row=kezHooks.get(id);
+        if (row==null && p.age==0 && p.origin!=null && p.end!=null && p.binding==p.caster && p.speed>0 && p.speed<8000) {
+            Cast c=closest(KEZ_CLAW,p.caster,0,100);
+            if (c==null || c.slot!=kezSlot || c.tick!=packetTick) return;
+            boolean unit=good(p.victim);
+            if (unit) {
+                if (good(c.target) && c.target!=p.victim || launches.stream().noneMatch(l->
+                        l.source==c.source && l.ability==c.ability && l.target==p.victim && l.speed==p.speed)) return;
+            } else if (!p.end.near(kezTrees.get(c.ability))) return;
+            int vis=mask(entity(c.source))&(unit?mask(entity(p.victim)):15);
+            row=a(c.time,c.time,c.id,unit?p.victim:0,p.origin.x,p.origin.y,0,0,vis,
+                BattleRules.SPECIAL|BattleRules.PARTICLE|BattleRules.VECTOR,c.time,new ArrayList<Integer>(),List.of(),
+                BattleRules.BAND,now,0,p.end.x,p.end.y,c.time,0,p.speed);
+            add(regions,row);
+            kezHooks.put(id,row);
+        }
+        if (row==null) return;
+        row[1]=Math.max((int)row[0],now);
+        if (good((int)row[3]) && p.end!=null && p.dirty) {
+            @SuppressWarnings("unchecked") List<Integer> samples=(List<Integer>)row[11];
+            if (++points>1900000) throw new SizeLimit();
+            samples.add((int)row[1]);samples.add(p.end.ix());samples.add(p.end.iy());samples.add(mask(entity((int)row[3])));
+        }
+    }
+
+    private void kezParticle(Particle p) throws IOException {
+        if (p.origin==null || slot(p.caster)!=kezSlot) return;
+        String skill=switch(p.name) {
+            case KEZ_STRIKE -> KEZ_ECHO;
+            case KEZ_WAVE -> KEZ_DANCE;
+            case KEZ_GUARD -> KEZ_PARRY;
+            case KEZ_SMOKE -> KEZ_VEIL;
+            default -> null;
+        };
+        if (skill==null || !rules.enabled(skill)) return;
+        boolean echo=KEZ_ECHO.equals(skill),dance=KEZ_DANCE.equals(skill),guard=KEZ_PARRY.equals(skill);
+        Cast c=closest(skill,p.caster,0,echo?4000:dance?2000:100);
+        if (c==null || c.slot!=kezSlot || (guard||KEZ_VEIL.equals(skill)) && c.tick!=packetTick) return;
+        int at=echo?kezEchoTime:dance?kezDanceTime:c.time;
+        if (at<0 || Math.abs(at-now)>100) at=now;
+        at=Math.max(c.time,at);
+        int shape=echo?BattleRules.BAND:guard?BattleRules.CONE:0;
+        int size=Math.round(p.width);
+        Point axis=guard?p.axis:echo?p.end:null;
+        // Echo CP1 includes the end cap. Keep the recorded axis and CP2
+        // half-width, even on the extra talent strike or an empty swing.
+        if (echo && (axis==null || size<=0 || size>800 || p.origin.distance(axis)>3000) ||
+            guard && (axis==null || size<=0 || size>1000 || p.binding!=c.source) ||
+            dance && (size<=0 || size!=radius(c)) ||
+            KEZ_VEIL.equals(skill) && (!(p.speed>0 && p.speed<5000) || size<=0 || size>5000)) return;
+        int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.INSTANT|BattleRules.SIZE|
+            (axis==null?0:BattleRules.VECTOR);
+        add(regions,at,at,c.id,c.source,p.origin.x,p.origin.y,size,0,mask(entity(c.source)),proof,at,
+            List.of(),List.of(),shape,now,0,x(axis),y(axis),at,0,p.speed);
+    }
+
     private static final String TIMBER="shredder_timber_chain", WHIRL="shredder_whirling_death", CHAKRAM="shredder_chakram";
     private static final String CHAIN_PARTICLE="shredder_timberchain";
     private int modifierTime(int actor,int tick,String mod,String action,int fallback) {
@@ -5319,6 +5588,9 @@ public final class BattleExport {
 
     @OnMessage(CDOTAUserMsg_TE_Projectile.class)
     public void projectile(CDOTAUserMsg_TE_Projectile m) {
+        if (game.active && kezSlot>=0 && slot(m.getSource())==kezSlot && m.hasTargetLoc() && !good(m.getTarget())
+                && KEZ_CLAW.equals(spell(entity(m.getAbility()))) && rules.enabled(KEZ_CLAW))
+            kezTrees.put(m.getAbility(),world(m.getTargetLoc().getX(),m.getTargetLoc().getY()));
         if (!game.active || m.getMoveSpeed()<=0 || !good(m.getTarget()) || launches.size()>=4096) return;
         boolean ward=canonicalDeathWard(entity(m.getSource()));
         if (m.getIsAttack() && slot(m.getSource())<0 && !ward) return;
@@ -7176,6 +7448,8 @@ public final class BattleExport {
         else if (ch.tp!=null && ch.start>ch.cast.time)
             add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest),
                 -2,ch.packetStart.tick,ch.tp.serial);
+        else if (BARRAGE.equals(ch.cast.key) && rules.enabled(BARRAGE) && ch.cast.click!=null)
+            add(channels,ch.start,end,ch.cast.id,ch.normal,handle,0,0,0,x(ch.cast.click),y(ch.cast.click));
         else if (SS_SHACKLES.equals(ch.cast.key)) {
             Modifier anchor=shamanChannelTargets.remove(handle);
             List<Integer> points=shamanChannelTracks.remove(handle);
@@ -7389,7 +7663,42 @@ public final class BattleExport {
         }
         return victim;
     }
+    // Creep names need not be unique. Match a complete group only when
+    // the same owner's armor changes in this packet identify exactly the
+    // logged victims. Never choose between different damage values.
+    private void barrageHits() throws IOException {
+        for (var entry:shredTargets.entrySet()) {
+            int h=entry.getKey(),source=entry.getValue(),actor=slot(source);
+            Entity unit=entity(h);
+            if (unit==null || slot(h)>=0 || actor<0 || !"clinkz".equals(game.heroNames[actor])) continue;
+            String type=definition(unit);
+            int team=integer(n(unit,"m_iTeamNum"),0);
+            if (BattleCreeps.kind(name(unit),type,team,false)<0) continue;
+            Log hit=null;
+            int count=0;
+            boolean unique=true;
+            for (Log l:barrageDamage) if (l.target.equals(type)) {
+                if (hit!=null) {
+                    if (l.time!=hit.time || l.mask!=hit.mask) {count=0;break;}
+                    if (l.amount!=hit.amount) unique=false;
+                }
+                hit=l;
+                count++;
+            }
+            if (count==0) continue;
+            for (var other:shredTargets.entrySet()) if (other.getValue()==source &&
+                    type.equals(definition(entity(other.getKey())))) count--;
+            Point at=position(unit);
+            if (count==0 && at!=null) add(hits,hit.time,key(BARRAGE),actor,-1,hit.mask&mask(unit),
+                at.ix(),at.iy(),hit.tick,h,unique?hit.amount:0,hit.category,actor,hit.flags,-1);
+        }
+    }
     private void recordLogs() throws IOException {
+        if (!barrageDamage.isEmpty()) {
+            barrageHits();
+            barrageDamage.clear();
+        }
+        shredTargets.clear();
         Map<Integer,List<Object[]>> pulses=maledictSounds.isEmpty()?null:new HashMap<>();
         if (!opening.isEmpty()) {
             for (OpeningCast p:opening) if (p.event.tick==game.startTick && p.stamp>=game.startTime)
@@ -7498,11 +7807,11 @@ public final class BattleExport {
         }
         logs.clear();
     }
-    private void updateWeaverInvisibility() throws IOException {
-        for (var it=shukuchi.entrySet().iterator();it.hasNext();) {
+    private void updateInvisibility() throws IOException {
+        for (var it=stealth.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             int serial=entry.getKey();
-            Shukuchi state=entry.getValue();
+            Stealth state=entry.getValue();
             Modifier m=state.modifier;
             Entity hero=game.heroes[state.slot];
             if (endedMods.contains(serial)||m.parent!=handle(hero)||integer(n(hero,"m_iHealth"),0)<=0) {
@@ -7514,6 +7823,22 @@ public final class BattleExport {
             Number flags=n(hero,"m_nUnitState64");
             boolean invisible=flags!=null && (flags.longValue()&UNIT_INVISIBLE)!=0;
             Object[] current=heroEffects.get(serial);
+            if (state.walk!=null) {
+                if (current==null || flags==null) continue;
+                int phase=(int)current[13];
+                if (invisible && phase==-1) current[13]=Math.max(state.start,now);
+                // Pulverize or Assassinate can temporarily force visibility.
+                // Keep the same serial and split out the revealed segment
+                // (-2); only the modifier removal ends the entire walk.
+                else if (invisible && phase==-2 || !invisible && phase>=0) {
+                    current[9]=now;
+                    Object[] next=a(now,state.slot,key(m.name),state.slot,m.aura,serial,m.parent,m.caster,
+                        key(SKELETON_WALK),-1,Math.max(0,m.duration-(now-state.start)),m.ability,mask(hero),invisible?now:-2);
+                    add(links,next);
+                    heroEffects.put(serial,next);
+                }
+                continue;
+            }
             if (invisible && current==null) {
                 Object[] row=a(now,state.slot,key(m.name),state.slot,m.aura,serial,m.parent,m.caster,
                     key(WEAVER_SHUKUCHI),-1,Math.max(0,state.start+m.duration-now),m.ability,mask(hero));
@@ -7929,7 +8254,6 @@ public final class BattleExport {
                 !recent.isEmpty() && recent.peekLast().tick==tick) updateLight(tick);
         if (!splitBodies.isEmpty()||!firePulls.isEmpty()) updateSpirits(tick);
         updateNapalm();
-        updateWeaverInvisibility();
         if (!sniperTargets.isEmpty()) updateSniper(tick);
         updateNightModifiers();
         if (!snapPassengers.isEmpty()) updateSnap();
@@ -7946,6 +8270,7 @@ public final class BattleExport {
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
         for (int id:newUnits) unitStart(id,tick);
+        updateInvisibility();
         for (Modifier m:pendingMods) if (bunkerModifier(m.name)) bunker(m);
         ringmasterPops();
         ringmasterSpotlight();
@@ -7988,6 +8313,15 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (kezSlot>=0 && KEZ_HOOK.equals(p.name) && rules.enabled(KEZ_CLAW)) {
+                kezHook(pair.getKey(),p);
+                if (endedParticles.contains(pair.getKey()) || now-p.created>4000) {
+                    kezHooks.remove(pair.getKey());
+                    it.remove();
+                } else {p.age++;p.dirty=false;}
+                continue;
+            }
+            if (kezSlot>=0 && p.age==0 && p.name.startsWith("kez_")) kezParticle(p);
             if (FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) fadeBolt(p,tick);
             if (FROST.equals(p.name)||HEAT.equals(p.name)||BattleRules.ICE_PATH.equals(p.name)||
                     BattleRules.PYRE.equals(p.name)||ICE_EDGE.equals(p.name)) {
@@ -8048,7 +8382,9 @@ public final class BattleExport {
             Area z=it.next();
             if ((z.serial!=0 && endedMods.contains(z.serial)) || deleted.contains(z.parent)
                     || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
-                    || (z.serial==0 && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
+                    || ((z.serial==0 || ((z.evidence&BattleRules.SUMMON)!=0 &&
+                            (SKELETON_WALK.equals(z.cast.key) || BURNING_ARMY.equals(z.cast.key))))
+                        && integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
                 wheelDurations.remove(z.parent);
                 z.finish(chakramTurns.getOrDefault(z.cast.id,now));it.remove();
             }
@@ -8061,12 +8397,13 @@ public final class BattleExport {
         if (!surging.isEmpty()) surging.keySet().removeAll(endedMods);
         snareVectors.clear();pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
     }
-    void tick(int t,int pickedUp) throws IOException {
+    void tick(int t,int pickedUp,boolean synthetic) throws IOException {
         now=millis(game.estimatedClock);
         packetTick=t;
         Arrays.fill(monkeyCuts,false);
         slots.clear();
         for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
+        if (t==game.startTick) kezSlot=slot("kez");
         if (t==game.startTick) pendingMods.addAll(modifiers.values());
         innates.tick(game,entities,slots,deleted,now);
         while (!orders.isEmpty() && t-orders.peekFirst().tick>200) orders.removeFirst();
@@ -8106,6 +8443,13 @@ public final class BattleExport {
         maledictSounds.clear();
         shadowBurstSounds.clear();
         updateObjects(t);
+        if (kezSlot>=0) {
+            // An interpolated tick repeats the preceding snapshot. Including
+            // it would double the measured speed on the next real packet.
+            if (!synthetic) kezMotion();
+            kezTrees.clear();
+            kezEchoTime=kezDanceTime=kezPullStart=kezPullEnd=-1;
+        }
         sampleIoSpirits();
         for (int j=0;j<10;j++) {
             Entity e=game.heroes[j];
@@ -8217,6 +8561,8 @@ public final class BattleExport {
         terminalTeleports();
         for (Channel ch:openChannels.values()) if (DEATH_WARD.equals(ch.cast.key) && isWitchDoctorHandle(ch.cast.source) && now>=ch.start)
             add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
+        for (Channel ch:openChannels.values()) if (BARRAGE.equals(ch.cast.key) && rules.enabled(BARRAGE) && now>=ch.start)
+            add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3,x(ch.cast.click),y(ch.cast.click));
         for (Channel ch:openChannels.values()) if (monkeySpring(ch.cast) && now>=ch.packetStart.time)
             add(channels,ch.packetStart.time,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3,ch.packetStart.tick,0,0);
         for (int j=0;j<10;j++) for (int kind=0;kind<2;kind++) stopMonkeyMark(j,kind,now+1,false);
@@ -8315,6 +8661,10 @@ public final class BattleExport {
         for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}
         for (Area z:nightFearAreas.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         Integer shukuchiId=names.get(WEAVER_SHUKUCHI_MOD),swarmId=names.get(WEAVER_SWARM_MOD);
+        for (Stealth s:stealth.values()) if (s.walk!=null) {
+            Object[] link=heroEffects.get(s.modifier.serial);
+            if (link!=null) link[9]=now+1;
+        }
         if (shukuchiId!=null || swarmId!=null) for (Object[] row:heroEffects.values()) {
             if (row[2].equals(shukuchiId)||row[2].equals(swarmId)) row[9]=now+1;
         }

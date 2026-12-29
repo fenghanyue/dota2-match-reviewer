@@ -191,6 +191,13 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
+ // Standalone consumers can load the generic index without the hero renderers.
+ const heroRules=[
+  // Reserve archer positions before placing hero countdowns.
+  typeof BattleClinkz!=='undefined'&&BattleClinkz,
+  typeof BattleLegion!=='undefined'&&BattleLegion,
+  typeof BattleKez!=='undefined'&&BattleKez
+ ].filter(Boolean);
  const breath='jakiro_dual_breath',icePath='jakiro_ice_path',pyre='jakiro_macropyre',
   iceStun='modifier_jakiro_ice_path_stun',pyreBurn='modifier_jakiro_macropyre_burn',iceSlow='modifier_jakiro_macropyre_ice_edge_slow';
  const jakiroAxis=k=>k===breath||k===icePath||k===pyre;
@@ -218,6 +225,7 @@ const BattleIndex=(()=>{
  for(const k of [iceShards,snow,walrusPunch,kick,buddies])importantSkills.add(k);
  for(const k of [venomGale,plague,plagueWard])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
+ for(const rule of heroRules)for(const k of rule.skills)importantSkills.add(k);
  for(const k of [torrent,xMark,ship,tidal])importantSkills.add(k);
  for(const k of [lift,fadeBolt,steal])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
@@ -237,6 +245,9 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||
+     k==='modifier_kez_falcon_rush'||k==='modifier_kez_ravens_veil_buff')return 'buff';
+  if(k==='modifier_kez_katana_shard_debuff')return 'stun';
   if(k===liftMod)return 'control';
   if(k===forced||k===frozen)return 'control';
   if(statusClocks.has(k))return statusClocks.get(k)[2];
@@ -319,7 +330,7 @@ const BattleIndex=(()=>{
   if(g==='item')return recommendedItems.has(k);
   if(g==='state'&&plagueMods.includes(k))return true;
   if(g==='state'&&(k===pyreBurn||k===iceSlow))return true;
-  if(g==='state')return k===wet||k===grenadeSlow||k===tbSlow||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
+  if(g==='state')return k===wet||k===grenadeSlow||k===tbSlow||k==='modifier_kez_ravens_veil_blind'||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(g==='skill'&&flags===true)return true; // a visible stolen cast, never the held spell
   if(k===silGlaives||k==='silencer_brain_drain')return false;
@@ -2347,6 +2358,10 @@ const BattleIndex=(()=>{
    if(trails.length&&path[last(path,now,4)]<now)trails.at(-1).push(sample(path,now));
    return trails;
   }
+  const scenes=b?heroRules.map(rule=>rule.create({
+   data,b,statuses,cfg,castKey,Intervals,hero,known,own,visible,showCast,allowedKey,allowed,p,
+   millis,alive,effects,last,worldPoint
+  })).filter(Boolean):[];
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
    out.baneStates=new Map();out.grips=[];out.baneTransfers=[];out.baneWakes=[];
@@ -3091,6 +3106,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'&&venomNative&&plagueMods.includes(r.kind))continue;
+    if(kind==='state'&&typeof BattleKez!=='undefined'&&BattleKez.replaces(r))continue;
     if(kind==='state'&&r.skill===lift){
      const state=r.kind===liftMod+'_stun'?liftMod:r.kind;
      if((state===liftMod||state==='modifier_stunned')&&p.layers.states&&allowedKey(lift)&&
@@ -3145,6 +3161,9 @@ const BattleIndex=(()=>{
         spec&&r.skill===spec[0]&&(clockLinks.has(r.target+':'+r.kind+':'+r.skill)||!allowedKey(r.skill)))continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
+     if(typeof BattleLegion!=='undefined'&&BattleLegion.specialState(r))continue;
+     if(r.kind.startsWith('modifier_clinkz_')&&typeof BattleClinkz!=='undefined'&&
+        !r.stolen&&Replay.key(r.actor)==='clinkz')continue;
      const pulling=r.kind===pull&&r.skill===vortex&&!r.stolen&&Replay.key(r.actor)==='storm_spirit';
      if(pulling&&!allowedKey(vortex))continue;
      if(!pulling&&!r.stolen&&r.kind.startsWith('modifier_storm_spirit_')&&p.stateMode==='default'&&
@@ -3654,7 +3673,7 @@ const BattleIndex=(()=>{
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
        k===cookie&&r[5]===1&&launch[7]===r[8]&&same(r[4],side)&&r[4]===launch[3]);
-     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k===iceShards||k===venomGale||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
+     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k==='clinkz_burning_barrage'||k===iceShards||k===venomGale||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
      if(side!=='all'&&!naval&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownThrown)continue;
@@ -4223,6 +4242,7 @@ const BattleIndex=(()=>{
      out.channels.push(cue);
     }
    }
+   for(const scene of scenes)scene.at(out,t,side);
    if(baneEvents)for(const ev of baneEvents)baneEffect(out,ev,t,side);
    for(const [j,marks] of out.badges){
     const display=marks.filter(m=>!items.has(j+':'+m.skill))
@@ -4260,5 +4280,5 @@ const BattleIndex=(()=>{
   }
   return {at,hero,alive,known,disguiseStart,enhanced,stolen,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
- return {create,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
+ return {create,heroRules,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
 })();
