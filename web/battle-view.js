@@ -1521,6 +1521,59 @@ const BattleView=(()=>{
     const hit=scene.hits.find(h=>h.countered&&h.target===m.target&&h.key===m.spell&&h.at===m.at);
     label(m.spell,b,1,-.85,art(m.spell),hit?'反弹 −'+hit.amount:'反弹','#f2beff');
    }
+   // Illusions own their positions and progress bars. Displace the small
+   // portrait only; all three channel lines stay anchored to the true units.
+   for(const m of scene.grips??[]){
+    const a=px(m.origin),ink=m.copy?'#c494ff':'#ffd4fa';
+    if(m.point){
+     const b=px(m.point);
+     path([a,b],'#160e21d6',4);
+     path([a,b],ink,2,m.copy?[6,3]:[]);
+    }
+    if(!m.copy||!inView(a,12))continue;
+    const percent=Math.round(clamp(m.elapsed/m.normal,0,1)*100);
+    const desc=name(m.portrait)+'幻象 · 魔爪引导';
+    const body='<span aria-label="'+esc(desc)+'">'+img('hero',m.portrait)+'<em>幻</em>'+
+     '<i role="progressbar" aria-label="'+esc(desc)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"></i></span>';
+    const style='--channel-progress:'+percent+'%;';
+    if(free(a[0]-10,a[1]-10,20,25)){
+     place('baneCopy',a[0]-10,a[1]-10,body,style);reserve(a[0]-10,a[1]-10,20,25);
+    }else{
+     circle(...a,3,'#291838',ink,1.6);
+     pinAnnotation({u:a[0],v:a[1],anchorColor:ink},20,25,'baneCopy',body,style,false,true);
+    }
+   }
+   for(const m of scene.baneTransfers??[]){
+    const a=px(m.origin),b=px(m.point),len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(len<3)continue;
+    const pt=d=>a.map((v,i)=>v+(b[i]-v)*d/len);
+    const start=pt(Math.min(size/2,len*.2)),tip=pt(len-Math.min(size/2+4,len*.25));
+    arrow(start,tip,'#241939',4);arrow(start,tip,'#ffdf92',2.6);
+    label(m.key,pt(len*.5),1,-1.45,art(m.key),'转移','#ffdf92');
+   }
+   for(const m of scene.baneWakes??[])label(m.key,px(m.point),2,-1.3,art(m.key),m.reason,'#9ef3d4');
+   for(const m of scene.baneStates?.values()??[]){
+    const [u,v]=px(m.point),pin=points.find(p=>p.i===m.target)??{u,v};
+    if(!inView([u,v],12))continue;
+    const shield=m.type==='shield',sleep=m.type==='sleep';
+    const text=shield?'无敌':sleep?m.role==='自救'?'自救':m.role==='友军'?'友军':'睡眠':'魔爪';
+    const tint=shield?'#ffe39f':sleep?(m.role==='自救'||m.role==='友军'?'#8efade':'#d4bcff'):'#ffb0fa';
+    const icon=shield?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 14 3v4q0 5-6 8Q2 12 2 7V3Z"/></svg>':art(m.key);
+    const clock=(Math.max(100,m.remaining)/1000).toFixed(1);
+    const caption=(sleep?m.role+'噩梦':text)+' · 剩余 '+clock+' 秒';
+    const content='<span aria-label="'+esc(caption)+'">'+icon+'<b>'+text+' '+clock+'</b></span>';
+    const mark='battleHeroMark battleStatusTimer baneTimer',style='--mark-color:'+tint+';';
+    if(m.target<0)circle(u,v,6,'#221732b0',tint,1.5);
+    if(shield)circle(u,v,m.target<0?8:size/2+4,null,tint,2.1);
+    if(m.direction){
+     const q=px(m.direction.map((x,i)=>m.point[i]+x*100)),len=Math.hypot(q[0]-u,q[1]-v);
+     const start=m.target<0?9:size/2+7,pt=d=>[u+(q[0]-u)*d/len,v+(q[1]-v)*d/len];
+     arrow(pt(start),pt(start+17),'#170e22',3.7);arrow(pt(start),pt(start+17),tint,2.1);
+     const [x,y]=pt(start+10);reserve(x-8,y-8,16,16);
+    }
+    if(!pinAnnotation(pin,62,19,mark,content,style,!shield,true))
+     pinAnnotation(pin,40,18,mark,'<span aria-label="'+esc(caption)+'">'+icon+'<b>'+clock+'</b></span>',style,shield,true);
+   }
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
@@ -1532,7 +1585,7 @@ const BattleView=(()=>{
     if(k===army&&monkey(c.actor))continue;
     if(k===powershot&&scene.channels.some(q=>q.key===k&&q.cast===c.cast))continue;
     if((k===roar||k===roar+'_bear'||k==='lone_druid_entangle')&&scene.areas.some(z=>z.cast===c.cast))continue;
-    if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
+    if((k==='shadow_shaman_shackles'||k==='bane_fiends_grip')&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
     if(k===transfigure&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin&&!c.spirit&&!c.inFlight?[pin.u,pin.v]:px(unit?.point??c.point);
@@ -1569,7 +1622,7 @@ const BattleView=(()=>{
     const pin=points.find(q=>q.i===action.actor),k=action.key;
     const a=pin?[pin.u,pin.v]:px(action.point);
     const block=k==='item_sphere'&&action.type===2;
-    const note=block?'抵挡':['自动关','自动开','触发','飞镖触发'][action.type];
+    const note=k==='bane_nightmare'?(action.type?'原地':'梦游'):block?'抵挡':['自动关','自动开','触发','飞镖触发'][action.type];
     label(k,a,block?2:7,block?1.95:-1.38,art(k),zoom>=2?title(k)+' · '+note:note);
    }
    for(const m of scene.missiles??[]){

@@ -15,8 +15,9 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestBrewEnd;
+    private int latestBaneEnd;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewStateEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -34,10 +35,11 @@ final class ReplayEncoding {
     }
     void check(boolean encoded,int players,double duration)throws IOException{
         if(latestBrewEnd>Math.round(duration*1000)+1)throw invalid("brewSpirits or brewPulls duration");
+        if(latestBaneEnd>Math.round(duration*1000)+1)throw invalid("baneStates duration");
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
-        if(latestBrewEnd>Math.round(duration*1000)+1)throw invalid("brewStates duration");
+        if(latestBrewStateEnd>Math.round(duration*1000)+1)throw invalid("brewStates duration");
         if(latestSilencerEnd>Math.round(duration*1000)+1)throw invalid("silencerStates duration");
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
         if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
@@ -353,6 +355,27 @@ final class ReplayEncoding {
         j.endArray();
         if(observations==0||j.hasNext())throw invalid(field);
     }
+    private void baneStates(JsonReader j)throws IOException {
+        final String field="baneStates";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),cast=number(j,field),kind=number(j,field);
+            int target=number(j,field),unit=number(j,field),source=number(j,field),ability=number(j,field);
+            int serial=number(j,field),normal=number(j,field),dx=number(j,field),dy=number(j,field),old=number(j,field);
+            if(from<0||end<=from||end>86500000||cast<0||kind<0||kind>3||target< -1||target>=32||
+                unit<=0||unit>=16777215||source<=0||source>=16777215||ability<=0||ability>=16777215||
+                serial<0||normal<=0||normal>86500000||dx< -32768||dx>32768||dy< -32768||dy>32768||
+                old<0||old>=16777215||old==unit||kind!=0&&(dx!=0||dy!=0||old!=0))throw invalid(field);
+            maxCast=Math.max(maxCast,cast);
+            maxPlayer=Math.max(maxPlayer,target);
+            latestBaneEnd=Math.max(latestBaneEnd,end);
+            pairedTrack(j,field,from,end);
+            j.endArray();
+        }
+        j.endArray();
+    }
     private void windTargets(JsonReader j)throws IOException {
         final String field="windTargets";
         j.beginArray();
@@ -488,7 +511,7 @@ final class ReplayEncoding {
                 ||duration< -1||duration>86500000||mask<0||mask>15||sourceMask<0||sourceMask>15
                 ||copy<0||copy>1)throw invalid(field);
             maxPlayer=Math.max(maxPlayer,Math.max(target,actor));
-            if(field.equals("brewStates"))latestBrewEnd=Math.max(latestBrewEnd,end);
+            if(field.equals("brewStates"))latestBrewStateEnd=Math.max(latestBrewStateEnd,end);
             else latestSilencerEnd=Math.max(latestSilencerEnd,end);
             j.beginArray();
             int previous=from,observations=0;
@@ -646,6 +669,7 @@ final class ReplayEncoding {
                 case "swaps": rows(j,field,8,8);break;
                 case "silencerStates": trackedDebuffs(j,field,3);break;
                 case "brewStates": trackedDebuffs(j,field,2);break;
+                case "baneStates": baneStates(j);break;
                 case "windTargets": windTargets(j);break;
                 case "brewSpirits": case "brewPulls": brewUnits(j,field);break;
                 case "spiritBears": spiritBears(j);break;

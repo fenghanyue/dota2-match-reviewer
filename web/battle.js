@@ -162,8 +162,11 @@ const BattleIndex=(()=>{
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
- // Future heroes such as bane_fiends_grip can opt in here once verified.
+ const nightmare='bane_nightmare',grip='bane_fiends_grip',sleep='modifier_'+nightmare,
+  invulnerable=sleep+'_invulnerable',gripped='modifier_'+grip,gripCopy=gripped+'_cast_illusion';
+ importantSkills.add(nightmare);importantSkills.add(grip);
  const targetedChannels={
+  [grip]:{label:'魔爪',color:'#e5a5ff'},
   pudge_dismember:{label:'肢解',color:'#ff5d73'},
   [ssShackles]:{label:'枷锁',color:'#ffcc78'}
  };
@@ -175,6 +178,7 @@ const BattleIndex=(()=>{
   if(k===forced||k===frozen)return 'control';
   if(statusClocks.has(k))return statusClocks.get(k)[2];
   if(timers.has(k))return timers.get(k)[2];
+  if(k===invulnerable||k===gripCopy)return 'buff';
   if(k==='modifier_'+trueForm)return 'buff';
   if(k==='modifier_'+roar)return 'stun';
   if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
@@ -439,6 +443,24 @@ const BattleIndex=(()=>{
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
         (r[6]!==-1&&!ref(r[6],raw.casts))||(r[5]===2?r.length<18:!track(r[13],3)))fail(field,i);
     }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
+   }
+  }
+  if(raw.baneStates!==undefined){
+   const rows=raw.baneStates,field='baneStates',handle=h=>h>0&&h<16777215;
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==14||!r.slice(0,13).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,kind,target,unit,source,button,serial,normal,dx,dy,old,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       !ref(c[2],raw.life)||kind<0||kind>3||raw.names[c[1]]!==(kind<2?nightmare:grip)||
+       target!==-1&&!ref(target,raw.life)||![unit,source,button].every(handle)||serial<0||normal<=0||normal>86500000||
+       (kind===3?c[5]===source||c[6]===button||!((c[10]&2)):c[5]!==source||c[6]!==button)||
+       Math.abs(dx)>32768||Math.abs(dy)>32768||old<0||old>=16777215||old===unit||kind!==0&&(dx||dy||old)||
+       !track(path,7)||path[0]!==from)fail(field,i);
+    for(let n=0;n<path.length;n+=7)
+     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
+       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
+       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
    }
   }
   if(raw.windTargets!==undefined){
@@ -770,6 +792,96 @@ const BattleIndex=(()=>{
    if(data.teams[target]===data.teams[actor]||copy&&Replay.key(data.heroNames[target])!=='meepo')continue;
    if(phase===2)clapHits.add(actor+':'+target+':'+from);
    index.add(phase===2?'clapHit':'brewState',r,from,phase===2?from+330:end);
+  }
+  const baneKinds=[sleep,invulnerable,gripped,gripCopy],baneNative=new Set(),baneRows=b?.baneStates||[];
+  // A transfer needs a verified attack in the DEM and an exact handoff on
+  // this caster's own spell. A stolen cast has a different cast and handle.
+  if(baneRows.length){
+   const ends=new Map(),awake=new Set(),damage=new Set(),purged=new Set(),death=new Set();
+   for(const r of baneRows){
+    index.add('bane',r,r[0],r[1]);
+    baneNative.add(r[4]+':'+baneKinds[r[3]]);
+    if(r[3]===0)ends.set([r[1],r[2],r[5]].join(':'),r);
+   }
+   for(const c of b.casts)if(castKey(c)===nightmare+'_end'&&c[11]===9)awake.add(c[0]+':'+c[5]);
+   for(const e of data.events){
+    const stamp=millis(e[1])+':'+Replay.key(e[4]);
+    if(e[2]==='death')death.add(stamp);
+    else if(e[2]==='damage'&&e[6]>0)damage.add(stamp);
+    else if(e[2]==='modifier_remove'&&e[5]===sleep&&(e[12]&1))purged.add(stamp);
+   }
+   for(const r of baneRows)if(r[12]){
+    const old=ends.get([r[0],r[2],r[12]].join(':'));
+    if(!old||old[6]!==r[6]||old[7]!==r[7]||old[6]===r[5])continue;
+    index.add('transfer',r,r[0],Math.min(r[0]+500,r[1]),old);
+    ends.delete([r[0],r[2],r[12]].join(':'));
+   }
+   for(const r of ends.values()){
+    if(!slot(r[4]))continue;
+    const stamp=r[1]+':'+Replay.key(data.heroNames[r[4]]);
+    const reason=death.has(stamp)?'阵亡':purged.has(stamp)?'驱散':awake.has(r[1]+':'+r[6])?'主动解除':
+     r[1]-r[0]>=r[9]-35?'醒来':damage.has(stamp)?'受伤醒来':'解除';
+    index.add('wake',r,r[1],r[1]+430,reason);
+   }
+  }
+  function baneTarget(r,t,side){
+   const j=r[4],path=r[13],i=last(path,t,7);
+   if(i<0||!own(j,side)&&(!visible(path[3],side)||!visible(path[i+3],side)||
+      slot(j)&&(!known(j,r[0],side)||!known(j,t,side))))return null;
+   return slot(j)?hero(j,t,side):path.slice(i+1,i+3);
+  }
+  function sleepwalk(r,t,side){
+   // Require the vector order, continuous observed movement at 7.42's
+   // 110 units/s and no overlapping motion controller. Never extrapolate.
+   const a=r[13],i=last(a,t,7),dx=r[10],dy=r[11];
+   if(!(dx||dy)||i<14||t-a[i]>70)return null;
+   let j=i-14;
+   while(j>=7&&a[i]-a[j]<120)j-=7;
+   const dt=a[i]-a[j],x=a[i+1]-a[j+1],y=a[i+2]-a[j+2],len=Math.hypot(x,y);
+   if(dt<90||dt>230||len<dt*.095||len>dt*.125||x*dx+y*dy<len*Math.hypot(dx,dy)*.85)return null;
+   for(let k=j;k<=i;k+=7)if(!own(r[4],side)&&!visible(a[k+3],side))return null;
+   if(statuses[r[4]]?.some(s=>(s.flags&16)&&millis(s.from)<=t&&millis(s.end)>a[j]))return null;
+   return [x/len,y/len];
+  }
+  function baneEffect(out,ev,t,side){
+   const {row:r,kind,extra}=ev,[from,,id,mode,target,unit,source,,,normal]=r;
+   const c=b.casts[id],actor=c[2],key=castKey(c),a=r[13];
+   if(!p.layers.states||!allowedKey(key,actor))return;
+   const point=baneTarget(r,t,side);
+   if(kind==='wake'){
+    // The end reason uses private combat facts and appears only at removal.
+    if(point&&own(target,side)&&allowed(p,'state',sleep))
+     out.baneWakes.push({key,target,point,reason:extra});
+    return;
+   }
+   if(kind==='transfer'){
+    if(!point||!allowed(p,'state',sleep)||!p.layers.flights||!slot(extra[4])||!slot(target))return;
+    const origin=baneTarget(extra,t,side);
+    if(origin&&known(extra[4],from,side))out.baneTransfers.push({key,origin,point,old:extra[4],target});
+    return;
+   }
+   const elapsed=t-from,remaining=Math.max(0,normal-elapsed),i=last(a,t,7);
+   const visibleActor=showCast(c,side,t),copy=mode===3;
+   if(copy&&allowed(p,'state',gripCopy)&&i>=0&&(own(actor,side)||
+      visible(a[6],side)&&visible(a[i+6],side)&&visible(c[4],side)&&known(actor,c[0],side))){
+    const origin=a.slice(i+4,i+6);
+    out.grips.push({key,origin,source,copy,portrait:data.heroNames[actor],elapsed,normal,
+     point:allowed(p,'state',gripped)?point:null});
+   }
+   if(!point||!allowed(p,'state',mode<2?baneKinds[mode]:gripped))return;
+   if(mode===2&&visibleActor&&out.channels.some(q=>q.cast===id&&!q.interrupted)){
+    const origin=hero(actor,t,side);
+    if(origin&&(own(actor,side)||visible(a[6],side)&&visible(a[i+6],side)))
+     out.grips.push({key,source,copy,origin,point});
+   }
+   // The victim has one control clock. No information about a hidden
+   // emitter's identity, position or interruption is attached to the timer.
+   const type=mode===0?'sleep':mode===1?'shield':'grip',group=unit+':'+type;
+   const prior=out.baneStates.get(group);
+   if(prior&&prior.remaining>=remaining)return;
+   const role=!visibleActor?'':unit===c[5]?'自救':data.teams[actor]===data.teams[target]?'友军':'敌人';
+   out.baneStates.set(group,{key,type,target,unit,point,remaining,role:mode===0?role:'',
+    direction:mode===0?sleepwalk(r,t,side):null});
   }
   const silNative=Array.isArray(b?.silencerStates);
   const silencer=j=>slot(j)&&Replay.key(data.heroNames[j])==='silencer';
@@ -1394,6 +1506,7 @@ const BattleIndex=(()=>{
   }
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
+   out.baneStates=new Map();out.grips=[];out.baneTransfers=[];out.baneWakes=[];
    out.focusTargets=[];
    out.shields=new Map();out.reflections=[];
    out.druidStates=new Map();
@@ -1406,9 +1519,12 @@ const BattleIndex=(()=>{
    out.iceRings=[];out.curseLines=[];
    const primaries=new Map(),attackers=[];
    const items=new Set(),controls=new Map();
-   let shownSwitches;
+   let shownSwitches,baneEvents;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='bane'||kind==='wake'||kind==='transfer'){
+     (baneEvents??=[]).push(ev);continue;
+    }
     if(kind==='gobble'||kind==='snapStun'){
      const actor=r[3],key=cfg(r[8]);
      if(!p.layers.states||!own(actor,side)||!allowedKey(key)||!showCast(extra,side,t))continue;
@@ -1852,6 +1968,8 @@ const BattleIndex=(()=>{
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
      if(r.kind===wet||r.kind==='modifier_'+clap)continue;
+     if(baneKinds.includes(r.kind)&&(baneNative.has(r.target+':'+r.kind)||
+       !allowedKey(r.kind.startsWith(sleep)?nightmare:grip)))continue;
      if(sawState(r))continue;
      if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
@@ -2110,7 +2228,7 @@ const BattleIndex=(()=>{
      if(k===spear||k===leap&&(r[2]===r[3]||!p.layers.flights)||k===inner&&(r[2]===r[3]||!p.layers.areas))continue;
      if((k===inner||k===leap)&&(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&h.at===from)))continue;
-     if(k===ignis||k===illuminate||k===kisses||k===shredder||k===boomstick)continue;
+     if(k===grip||k===ignis||k===illuminate||k===kisses||k===shredder||k===boomstick)continue;
      if(k===cookie&&r[12]&dzHeal){
       if(p.layers.areas&&allowedKey(k)&&r[9]>0&&slot(r[3])&&data.teams[r[2]]===data.teams[r[3]]&&visible(r[4],side)&&
          known(r[2],from,side)&&known(r[2],t,side)&&known(r[3],from,side)&&known(r[3],t,side))
@@ -2370,6 +2488,8 @@ const BattleIndex=(()=>{
     // Ground evidence for Box and Spotlight lacks a point-vision stream.
     // Restrict these cues to full map and caster side.
     if((kind==='regions'||kind==='impact')&&(k===rmSpot||k===rmBox||k===rmWheel)&&!own(c[2],side))continue;
+    if(k===nightmare+'_end'||k===grip&&(kind==='channels'||kind==='interrupted')&&
+       (!p.layers.states||!alive(c[2],t)))continue;
     if(kind==='moves'&&k===amBlink&&!p.layers.flights)continue;
     if(kind==='moves'&&k===rmCushion&&!p.layers.flights)continue;
     if(kind==='cast'&&k===rmWhip+'_crack')continue;
@@ -2648,7 +2768,7 @@ const BattleIndex=(()=>{
      if(k===powershot)cue.charge=true;
      if(Object.hasOwn(targetedChannels,k)){
       cue.bar=true;
-      cue.reason=slot(target)&&!alive(target,r[1])?'target_dead':'interrupted';
+      cue.reason=slot(target)&&(k!==grip||known(target,t,side))&&!alive(target,r[1])?'target_dead':'interrupted';
      }
      out.channels.push(cue);
     }else if(kind==='channels'){
@@ -2663,6 +2783,8 @@ const BattleIndex=(()=>{
      if(r[7]===-3&&t===end-1)cue.truncated=true;
      if(Object.hasOwn(targetedChannels,k)){
       cue.bar=true;
+      // Grip is linked only while the corresponding target modifier lives.
+      if(k===grip){out.channels.push(cue);continue}
       cue.target=target;
       cue.targetHandle=c[7];
       if(slot(target))cue.targetPoint=hero(target,t,side);
@@ -2687,6 +2809,7 @@ const BattleIndex=(()=>{
      out.channels.push(cue);
     }
    }
+   if(baneEvents)for(const ev of baneEvents)baneEffect(out,ev,t,side);
    for(const [j,marks] of out.badges){
     const display=marks.filter(m=>!items.has(j+':'+m.skill))
      .sort((a,b)=>a.rank-b.rank||Number(!!b.icon)-Number(!!a.icon));
