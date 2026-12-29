@@ -81,6 +81,14 @@ const BattleIndex=(()=>{
   ['modifier_ringmaster_unicycle_movement',[rmRide,'rm-ride','独轮车']],
  ]);
  const rmMapHidden=s=>!rmBadges.has(s.kind)&&(s.skill?.startsWith(rm)||s.kind.startsWith('modifier_'+rm));
+ const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar',
+  bearRoar=roar+'_bear',entangle='lone_druid_entangle',trueForm='lone_druid_true_form';
+ const druidEffects=new Map([
+  ['modifier_'+bear+'_entangle_effect',[entangle,'缠绕']],
+  ['modifier_'+roar,[roar,'恐惧']],['modifier_'+trueForm,[trueForm,'真熊形态']],
+ ]);
+ const druidAux=k=>k==='modifier_lone_druid_entangle_counter'||k==='modifier_'+bear+'_entangle'||
+  k==='modifier_lone_druid_spirit_link'||k==='modifier_lone_druid_rabid';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzWave='dazzle_shadow_wave',
   dzSpirit='dazzle_nothl_projection',dzEnd=dzSpirit+'_end',dzRealm='dazzle_through_the_realm',
   dzPoisonMod='modifier_'+dzPoison,dzGraveMod='modifier_'+dzGrave,dzHex='modifier_hexxed',
@@ -108,6 +116,7 @@ const BattleIndex=(()=>{
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
+ for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
  const targetedChannels={
@@ -119,6 +128,8 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k==='modifier_'+trueForm)return 'buff';
+  if(k==='modifier_'+roar)return 'stun';
   if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
   if(k==='modifier_'+counter)return 'buff';
   if(k===lassoState)return 'stun';
@@ -414,6 +425,23 @@ const BattleIndex=(()=>{
    }
   }
 
+  if(raw.spiritBears!==undefined){
+   const field='spiritBears',rows=raw[field],ends=new Map();
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==6||!r.slice(0,4).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,owner,handle,path,hp]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(owner,raw.life)||
+       from<ends.get(owner)||handle<=0||handle>=16777215||!track(path,4)||!Array.isArray(hp)||
+       !hp.length||hp.length%2||(points+=hp.length/2)>2600000)fail(field,i);
+    ends.set(owner,end);
+    for(let j=0;j<path.length;j+=4)if((j?path[j]<=path[j-4]:path[j]!==from)||path[j]>=end||
+      !path.slice(j+1,j+4).every(Number.isInteger)||path[j+1]<=0||path[j+1]>=32768||
+      path[j+2]<=0||path[j+2]>=32768||path[j+3]<0||path[j+3]>15)fail(field,i);
+    for(let j=0;j<hp.length;j+=2)if(!stamp(hp[j])||(j?hp[j]<=hp[j-2]:hp[j]!==from)||hp[j]>=end||
+      !Number.isInteger(hp[j+1])||hp[j+1]<1||hp[j+1]>100)fail(field,i);
+   }
+  }
   if(raw.dazzleProjection!==undefined){
    const field='dazzleProjection',rows=raw[field];
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
@@ -487,7 +515,41 @@ const BattleIndex=(()=>{
    const row=rowAt(j,t);
    return sample(paths?.[j],t)??(row&&finite(row[0])&&finite(row[1])?row.slice(0,2):null);
   }
-  const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
+  // Reuse the summon region's samples when there is a successful cast.
+  // Opening bears have no cast and carry their own path. Never let a
+  // repeated entity handle bridge two distinct lives.
+  const bearLives=new Intervals(),summons=new Map(),roars=new Map();
+  if(data.heroNames.includes('lone_druid')){
+   for(const z of b?.regions||[])if((z[9]&16)&&castKey(b.casts[z[2]])===bear)
+    summons.set(z[3]+':'+z[0],z);
+   const records=b?.spiritBears??[...summons.values()].map(z=>[z[0],z[1],b.casts[z[2]][2],z[3],[],[]]);
+   for(const [from,end,owner,handle,path,hp] of records){
+    const z=summons.get(handle+':'+from);
+    if(data.heroNames[owner]!=='lone_druid'||!path.length&&(!z||z[1]!==end||b.casts[z[2]][2]!==owner))continue;
+    bearLives.add('bear',{handle,owner,hp,track:path.length?path:z[11],region:z},from,end);
+   }
+   for(const c of b?.casts||[])if(castKey(c)===roar||castKey(c)===bearRoar)roars.set(c[0],c);
+  }
+  function bearAt(t,side,handle){
+   for(const {row:r,from} of bearLives.at(t)){
+    if(handle&&r.handle!==handle)continue;
+    const a=r.track,i=last(a,t,4),z=r.region;
+    if(i<0&&(!z||t<z[14]))continue;
+    if(!own(r.owner,side)&&!visible(i<0?z[8]:a[i+3],side))continue;
+    const point=i<0?z.slice(4,6):a.slice(i+1,i+3),j=last(r.hp,t);
+    return {handle:r.handle,owner:r.owner,point,from,hp:j<0?null:r.hp[j+1]};
+   }
+   return null;
+  }
+  const bearCast=c=>c[2]<0&&bearer(c)==='熊灵'&&data.heroNames[c[24]]==='lone_druid'&&
+   (castKey(c)?.startsWith('item_')||castKey(c)===bearRoar||castKey(c)===bearReturn);
+  function observedBear(c,t,side){
+   const unit=bearAt(t,side,c[5]);
+   return unit&&unit.from<=c[0]&&unit.owner===c[24]&&(own(unit.owner,side)||
+    visible(c[4],side)&&bearAt(c[0],side,c[5]))?unit:null;
+  }
+  const showCast=(c,side,t)=>c&&c[0]<=t&&(bearCast(c)&&b.spiritBears?!!observedBear(c,t,side):
+   side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const dazzle=j=>slot(j)&&Replay.key(data.heroNames[j])==='dazzle';
   const projectionTracks=new Map(),realms=new Map();
@@ -560,6 +622,7 @@ const BattleIndex=(()=>{
    const k=Replay.key(heroName);
    skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>sk!==boomstick&&sk!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter&&sk!==resin)));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
+   if(k==='lone_druid'){skills.get(i).add(bearReturn);skills.get(i).add(bearRoar)}
    if(k==='faceless_void')skills.get(i).add(reverse);
    if(k==='centaur')skills.get(i).add(mount);
   }
@@ -656,7 +719,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -982,12 +1045,13 @@ const BattleIndex=(()=>{
   const shukuchiHits=new Set(shukuchiFirst.values());
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
-   if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone))continue;
+   if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    let hold=1450;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
     if(key===amBlink)hold=600;
     if(key===cookie||key===spit)hold=380;
+    if(key===bearReturn)hold=760;
     if(key===waveform||key===adaptive){
      hold=key===waveform?760:420;
      if(!water(c[2])||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
@@ -1059,6 +1123,8 @@ const BattleIndex=(()=>{
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
    out.shields=new Map();out.reflections=[];
+   out.druidStates=new Map();
+   if(p.layers.areas&&allowedKey(bear))out.spiritBear=bearAt(t,side);
    out.dazzleSpirits=[];out.dazzleStates=new Map();
    out.passengers=[];out.snapStuns=[];
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
@@ -1318,6 +1384,24 @@ const BattleIndex=(()=>{
        if((out.shields.get(r.target)?.since??-1)<=since)
         out.shields.set(r.target,{since,remaining:Math.max(0,until-t)});
       }
+      continue;
+     }
+     if(druidAux(r.kind))continue;
+     if(druidEffects.has(r.kind)&&!r.stolen){
+      const [skill,label]=druidEffects.get(r.kind);
+      const start=millis(r.from),cast=skill===roar?roars.get(start):null;
+      const key=cast?castKey(cast):skill;
+      if(kind!=='state'||!p.layers.states||!allowed(p,'state',r.kind,r.flags)||!allowedKey(key)||
+          cast&&!own(cast[2]<0?cast[24]:cast[2],side)&&!showCast(cast,side,t)||
+          !stateAllowed(r,side,t))continue;
+      const bearSource=/^npc_dota_lone_druid_bear[1-4]?$/.test(r.actor);
+      if(bearSource){
+       const u=bearAt(t,side);
+       if(side!=='all'&&(!u||u.from>start||!bearAt(start,side,u.handle)||!own(u.owner,side)&&!visible(r.mask,side)))continue;
+      }else if(!sourceKnown(r,side,t))continue;
+      const id=r.target+':'+r.kind,prior=out.druidStates.get(id);
+      if(!prior||prior.from<start)out.druidStates.set(id,{key,label,target:r.target,from:start,
+       remaining:finite(r.expectedEnd)?Math.max(0,millis(r.expectedEnd)-t):0});
       continue;
      }
      if(!r.stolen&&Replay.key(r.actor)==='dazzle'&&
@@ -1771,6 +1855,23 @@ const BattleIndex=(()=>{
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
     }else if(!allowedKey(k,c[2]))continue;
     const actor=c[2],target=c[3];
+    const carrier=bearCast(c)?observedBear(c,t,side):null;
+    if(k===bearReturn&&bearCast(c)){
+     if(!carrier)continue;
+     if(kind==='channels'&&p.layers.states)
+      out.channels.push({key:k,actor,cast:r[2],point:carrier.point,elapsed:t-from,normal:r[3]||3000});
+     if(kind==='moves'&&p.layers.flights&&own(carrier.owner,side)&&worldPoint(r.slice(4,6))&&worldPoint(r.slice(6,8)))
+      out.moves.push({key:k,actor:carrier.owner,cast:r[2],origin:r.slice(4,6),dest:r.slice(6,8),ended:true});
+     continue;
+    }
+    if(kind==='impact'&&(k===roar||k===bearRoar)){
+     const owner=actor>=0?actor:c[24],body=k===roar?r[3]===c[5]:r[3]!==c[5];
+     if(!p.layers.areas||!(r[9]&8)||!worldPoint(r.slice(4,6))||r[6]<=0||r[6]>4000)continue;
+     if(!own(owner,side)&&(!visible(r[8],side)||!(body?
+       known(owner,from,side)&&known(owner,t,side):bearAt(from,side,r[3])&&bearAt(t,side,r[3]))))continue;
+     out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,phase:(t-from)/(end-from),from});
+     continue;
+    }
     if((gyroPulseOnly.has(k)||k===nightFeast||k===nightDark)&&kind!=='cast')continue;
     if(kind==='regions'||kind==='impact'){
      if(k===edge||k===stampede||k===cart||k===mount)continue;
@@ -1849,7 +1950,7 @@ const BattleIndex=(()=>{
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
      const projectionPoint=spiritCast&&worldPoint(c.slice(13,15))?c.slice(13,15):null;
-     const point=projectionPoint??hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
+     const point=carrier?.point??projectionPoint??hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
      if(!point)continue;
      if(item)items.add(actor+':'+k);
      const aimAt=c[19]??from;

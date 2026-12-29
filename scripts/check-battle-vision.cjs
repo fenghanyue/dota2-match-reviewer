@@ -74,6 +74,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    boundary(r[0]);boundary(r[1]);
    if(Array.isArray(r[10]))for(let i=0;i<r[10].length;i+=4)boundary(r[10][i]);
   }
+  for(const [from,end,,,track,hp] of b.spiritBears||[]){
+   boundary(from);boundary(end);
+   for(let i=0;i<track.length;i+=4)boundary(track[i]);
+   for(let i=0;i<hp.length;i+=2)boundary(hp[i]);
+  }
   for(const row of b.dazzleProjection||[]){
    boundary(row[0]);boundary(row[1]);
    for(let j=0;j<row[7].length;j+=7)boundary(row[7][j]);
@@ -94,6 +99,21 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
  const known=(slot,t,team)=>slot>=0&&(d.teams[slot]===team||
    visible(d.frames[frameIndex(d.frames,t/1000)]?.[2]?.[slot]?.[7],team));
+ const summons=b.regions.filter(r=>(r[9]&16)&&b.names[b.casts[r[2]][1]]==='lone_druid_spirit_bear');
+ function visibleBear(t,team){
+  const life=b.spiritBears?.find(r=>r[0]<=t&&t<r[1]);
+  if(!life)return null;
+  const [from,,owner,handle,path,hp]=life;
+  const z=path.length?null:summons.find(r=>r[0]===from&&r[3]===handle);
+  const sample=(a,n)=>{
+   let l=0,h=a.length/n;
+   while(l<h){const m=(l+h)>>>1;if(a[m*n]<=t)l=m+1;else h=m;}
+   return l?a.slice((l-1)*n+1,l*n):null;
+  };
+  const [x,y,mask]=z?sample(z[11],4)??[z[4],z[5],z[8]]:sample(path,4);
+  if(d.teams[owner]!==team&&!visible(mask,team))return null;
+  return {handle,owner,from,point:[x,y],hp:sample(hp,2)[0]};
+ }
  // Gaze is indexed as an active self state rather than inferred from
  // the cast log. Require that exact state row and independently compare its
  // live location; the opposing team must know the owner from start to now.
@@ -332,6 +352,21 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      }
     }
    }
+   if(b.spiritBears){
+    const observed=visibleBear(t,team);
+    assert.equal(!!s.spiritBear,!!observed,d.id+' bear visibility '+t);
+    if(observed){
+     assert.equal(s.spiritBear.handle,observed.handle);
+     assert.deepEqual(Array.from(s.spiritBear.point),observed.point);
+     assert.equal(s.spiritBear.hp,observed.hp);
+    }
+   }
+   for(const [id,m] of s.druidStates||[]){
+    assert.ok(known(m.target,t,team)&&index.alive(m.target,t)&&all.druidStates.has(id),d.id+' hidden druid target');
+    const rows=records[m.target].get(id.split(':')[1]);
+    assert.ok(rows.some(r=>r.from===m.from&&t<r.end&&(d.teams[m.target]===team||
+     visible(r.mask,team)&&known(m.target,r.from,team))),d.id+' missing druid status');
+   }
    for(const z of s.dazzleSpirits||[]){
     const row=b.dazzleProjection?.find(r=>r[0]===z.from&&r[2]===z.actor&&r[4]===z.soul&&r[5]===z.phase&&r[0]<=t&&t<r[1]);
     assert.ok(row&&row[3]!==row[4],d.id+' inferred Dazzle entity');
@@ -446,7 +481,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(observedGaze(item,t,team)||observedOrbit(item,t,team)){cues++;continue}
     const c=b.casts[item.cast];
     assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
-    if(item.spirit){
+    const bearCast=c[2]===-1&&/^npc_dota_lone_druid_bear[1-4]?$/.test(b.names[c[23]]);
+    if(bearCast){
+     const before=visibleBear(c[0],team),now=visibleBear(t,team);
+     assert.ok(before&&now&&before.handle===c[5]&&before.from===now.from&&before.owner===c[24],d.id+' hidden bear cast');
+     if(s.casts.includes(item)||s.channels.includes(item)&&item.key==='lone_druid_spirit_bear_return')assert.deepEqual(Array.from(item.point),now.point);
+    }else if(item.spirit){
      const row=b.dazzleProjection?.find(r=>r[2]===c[2]&&r[4]===c[5]&&r[0]<=c[0]&&c[0]<r[1]&&r[5]!==1);
      assert.ok(row&&d.heroNames[c[2]]==='dazzle',d.id+' unbound projection cast');
      if(d.teams[c[2]]!==team)for(const at of [c[0],t]){
@@ -455,7 +495,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      }
      assert.deepEqual(Array.from(item.point),c.slice(13,15),d.id+' projection cast origin');
     }else assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
-    if(d.teams[c[2]]!==team)assert.ok(visible(c[4],team),d.id+' unknown cast mask');
+    if(d.teams[bearCast?c[24]:c[2]]!==team)assert.ok(visible(c[4],team),d.id+' unknown cast mask');
     if(item.key==='batrider_firefly'&&item.trails)assert.equal(d.teams[item.actor],team,d.id+' private fire path');
     if(item.aim){
      const click=c[19]??c[0];

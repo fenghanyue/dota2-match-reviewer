@@ -539,6 +539,9 @@ public final class BattleExport {
     // Spirit Bear reuses its full handle across summons. A new successful
     // summon (and a living unit) starts the new interval, even without a
     // creation notification. Never attach a clone to another druid.
+    private static final String BEAR="lone_druid_spirit_bear", RETURN_BEAR=BEAR+"_return",
+        ROAR="lone_druid_savage_roar", BEAR_ROAR=ROAR+"_bear";
+    private final List<Object[]> spiritBears=new ArrayList<>();
     private final Set<Integer> bears=new LinkedHashSet<>();
     private Entity bear(int owner) {
         Entity candidate=null;
@@ -549,6 +552,50 @@ public final class BattleExport {
             candidate=e;
         }
         return candidate;
+    }
+    // A living bear already present at the horn has no in-game summon log.
+    // Keep its entity interval separate from casts, but sample it exactly
+    // like subsequent summons. Neither the owner's path nor an attack gives
+    // the location of a bear.
+    private void observeBears(int tick) throws IOException {
+        if (bears.isEmpty() || !rules.enabled(BEAR)) return;
+        for (int h:bears) {
+            if (deleted.contains(h)) continue;
+            Entity e=entity(h);
+            Area old=active.get(h);
+            if (e==null || !e.isActive() || integer(n(e,"m_lifeState"),0)!=0 ||
+                    integer(n(e,"m_iHealth"),0)<=0 || integer(n(e,"m_iMaxHealth"),0)<=0) {
+                if (old!=null && old.health!=null) {active.remove(h);old.finish(now);}
+                continue;
+            }
+            if (old!=null) continue;
+            int j=ownerSlot(e);
+            if (j<0 || !"lone_druid".equals(game.heroNames[j]) || e!=bear(j)) continue;
+            Point p=position(e);
+            if (p==null) continue;
+            Cast observed=new Cast(-1,now,tick,BEAR,j,handle(game.heroes[j]),0,0,0,0,0,null,0,null,null);
+            active.put(h,new Area(observed,h,0,now,0,p,BattleRules.ENTITY|BattleRules.SUMMON));
+        }
+    }
+    // CP1 is attached to the actual emitter and CP2 gives its fear radius
+    // (including the talent). A second roar needs its own particle, even
+    // if the player owns Shard. The ally speed aura has a different radius.
+    private void roars(Cast c,Entity caster) throws IOException {
+        int owner=c.slot>=0?c.slot:ownerSlot(caster);
+        if (owner<0 || !"lone_druid".equals(game.heroNames[owner])) return;
+        int body=handle(game.heroes[owner]),spirit=handle(bear(owner));
+        if (c.source!=body && c.source!=spirit) return;
+        Set<Integer> emitted=new HashSet<>();
+        for (Particle p:particles.values()) {
+            if (!ROAR.equals(p.name) || p.used || p.age!=0 || p.victim!=p.owner ||
+                    p.owner!=body && p.owner!=spirit || !good(p.owner) || p.end==null ||
+                    p.width<=0 || p.width>4000 || !emitted.add(p.owner)) continue;
+            int at=Math.max(now,c.time),size=Math.round(p.width);
+            int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|BattleRules.INSTANT;
+            add(regions,at,at,c.id,p.owner,p.end.x,p.end.y,size,0,mask(entity(p.owner)),proof,at,
+                List.of(),List.of(),0,at,0,0,0,at,0,p.width,size,now,now,-1);
+            p.used=true;
+        }
     }
     private void cast(Log l,int time) throws IOException {
         int actor=l.realActor ? slot(l.actor) : -1;
@@ -673,8 +720,9 @@ public final class BattleExport {
                     c.tick,c.target,gain,-1,-1,c.flags|UD_RIP_HEAL,c.id);
             }
         }
+        if ((ROAR.equals(c.key)||BEAR_ROAR.equals(c.key)) && rules.enabled(c.key)) roars(c,unit);
         if (WEAVER_LAPSE.equals(c.key)||WEAVER_ALLY.equals(c.key)) weaverRewind(c,l,target);
-        if (actor>=0 && l.name.equals("lone_druid_spirit_bear") && rules.enabled(l.name)) {
+        if (actor>=0 && BEAR.equals(l.name) && rules.enabled(l.name)) {
             Entity bear=bear(actor);
             if (bear!=null) {
                 int h=handle(bear);
@@ -1106,10 +1154,13 @@ public final class BattleExport {
         Point axisEnd;
         Point center;
         final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
+        final List<Integer> health;
         int lastMask=-1,lastX,lastY,tombHealth=-1;
         Area(Cast cast,int parent,int serial,int start,int duration,Point center,int flags) {
             this.cast=cast;this.parent=parent;this.serial=serial;this.from=start;this.packetStart=now;
             this.center=center;normal=duration;evidence=flags;
+            health=BEAR.equals(cast.key) && cast.slot>=0 && (flags&BattleRules.SUMMON)!=0 &&
+                "lone_druid".equals(game.heroNames[cast.slot])?new ArrayList<>():null;
             pullStart=BattleRules.HOLE.equals(cast.key) && rules.enabled(cast.key) ? packet() : null;
             activated=start;observed=start;radiusAt=start;
             if ((flags&BattleRules.SUMMON)!=0 && start-cast.time>100 && BattleRules.initialGroup(cast.key))
@@ -1143,6 +1194,18 @@ public final class BattleExport {
                 position(entity(cast.target)) : position(parentEntity);
             int vis=mask(parentEntity);
             if (p==null) return;
+            if (health!=null) {
+                int max=integer(n(parentEntity,"m_iMaxHealth"),0),hp=integer(n(parentEntity,"m_iHealth"),0);
+                if (hp<=0 || max<=0) return;
+                int at=Math.max(now,from),percent=Math.min(100,Math.max(1,Math.round(100f*hp/max)));
+                if (!game.active) trimAfter(health,2,at);
+                int n=health.size();
+                if (n>0 && health.get(n-2)==at) health.set(n-1,percent);
+                else if (n==0 || health.get(n-1)!=percent) {
+                    if (++points>1900000) throw new SizeLimit();
+                    health.add(at);health.add(percent);
+                }
+            }
             if (center==null) {center=p;observed=now;}
             if (lastMask<0) firstMask=vis;
             boolean corrected=!game.active && trimAfter(changes,4,now);
@@ -1160,6 +1223,14 @@ public final class BattleExport {
             if (center==null || end<=from || observed>=end) {note("noAreaPosition");return;}
             if (rules.enabled(cast.key) && (cast.key.equals(BattleRules.WALL)
                     || cast.key.equals(BattleRules.REPLICA) || cast.key.equals(BattleRules.SLASH)) && axisEnd==null) return;
+            if (health!=null) {
+                trimAfter(health,2,end-1);
+                trimAfter(changes,4,end-1);
+                if (cast.id<0) changes.addAll(0,List.of(from,center.ix(),center.iy(),firstMask));
+                if (!health.isEmpty() && health.get(0)==from)
+                    add(spiritBears,from,end,cast.slot,parent,cast.id<0?changes:List.of(),health);
+                if (cast.id<0) return;
+            }
             if (cast.id<0 && UD_TOMB.equals(cast.key)) {
                 trimAfter(changes,4,end-1);
                 add(deathTombs,from,end,cast.tick,cast.slot,parent,center.ix(),center.iy(),normal,firstMask,serial,changes);
@@ -2282,7 +2353,13 @@ public final class BattleExport {
             }
         } else if (m.hasUpdateParticleEnt()) {
             var cp=m.getUpdateParticleEnt();
-            if (cp.getControlPoint()==1) p.victim=cp.getEntityHandle();
+            if (cp.getControlPoint()==1) {
+                p.victim=cp.getEntityHandle();
+                if (ROAR.equals(p.name) && cp.hasFallbackPosition()) {
+                    var v=cp.getFallbackPosition();
+                    p.end=world(v.getX(),v.getY());
+                }
+            }
             if (cp.getControlPoint()==3) p.chain=cp.getEntityHandle();
             if (cp.getControlPoint()==7 && BattleRules.AFTERIMAGE.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==0 && !BattleRules.AFTERIMAGE.equals(p.name)) {
@@ -4768,6 +4845,23 @@ public final class BattleExport {
             add(channels,ch.start,end,ch.cast.id,ch.normal,handle,0,0,0,ch.packetStart.tick,
                 anchor==null?ch.cast.target:anchor.parent,points==null?List.of():points);
         } else add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest));
+        if (RETURN_BEAR.equals(ch.cast.key) && rules.enabled(RETURN_BEAR)) {
+            Area z=active.get(ch.cast.source);
+            Entity e=entity(ch.cast.source);
+            Point p=position(e);
+            // A full channel can still end in a cancellation. Require
+            // both native Return particles on the very same bear. Even
+            // very short successful jumps have an observed start and end.
+            Point start=null;
+            boolean landed=false;
+            for (Particle part:particles.values()) if (part.age==0 && part.caster==ch.cast.source) {
+                if ("lone_druid_bear_blink_start".equals(part.name)) start=part.origin;
+                if ("lone_druid_bear_blink_end".equals(part.name)) landed=true;
+            }
+            if (z!=null && z.health!=null && z.from<=ch.start && z.lastMask>=0 && start!=null &&
+                    landed && p!=null && integer(n(e,"m_iHealth"),0)>0)
+                add(moves,now,now,ch.cast.id,-1,start.ix(),start.iy(),p.ix(),p.iy(),z.lastMask&mask(e));
+        }
         if (ch.tp!=null && ch.cast.slot>=0 && ch.cast.origin!=null && dest!=null) {
             Entity hero=game.heroes[ch.cast.slot];
             Point p=position(hero);
@@ -4812,6 +4906,7 @@ public final class BattleExport {
             if (old!=null && old.cast==c) continue;
             channelEnd(id);
             int normal=BattleRules.SPRING.equals(k) && !monkeySpring(c)?0:BattleCatalog.channel(k,c.level);
+            if (RETURN_BEAR.equals(k) && rules.enabled(k)) normal=3000;
             String chanMod=BattleRules.channelModifier(k);
             if (chanMod!=null) {
                 for (Modifier m:pendingMods) {
@@ -4849,7 +4944,8 @@ public final class BattleExport {
                 }
                 sampleShamanTarget(ch);
             }
-            if (ch.tp!=null && endedMods.contains(ch.tp.serial) ||
+            if (RETURN_BEAR.equals(ch.cast.key) && endedUnit(ch.cast.source) ||
+                    ch.tp!=null && endedMods.contains(ch.tp.serial) ||
                     (monkeySpring(ch.cast) || DEATH_WARD.equals(ch.cast.key)&&isWitchDoctorHandle(ch.cast.source)) &&
                         !awake(entity(ch.cast.source))) channelEnd(id);
         }
@@ -5098,6 +5194,7 @@ public final class BattleExport {
         ringmasterPops();
         ringmasterSpotlight();
         ringmasterParticles();
+        observeBears(tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);
         fingerBeams(tick);
@@ -5394,6 +5491,7 @@ public final class BattleExport {
         for (Relocation leg:relocating.values()) leg.stop(now+1);
         if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
+        if (!spiritBears.isEmpty()) out.put("spiritBears",spiritBears);
         if (!deathTombs.isEmpty()) out.put("deathTombs",deathTombs);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}

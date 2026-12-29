@@ -1114,6 +1114,8 @@ function packState(){
  ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&
+     s.kind!=='modifier_lone_druid_true_form'&&s.kind!=='modifier_lone_druid_savage_roar'&&
+     s.kind!=='modifier_lone_druid_spirit_bear_entangle_effect'&&
      s.kind!=='modifier_undying_flesh_golem'&&s.kind!=='modifier_undying_bite_zombie')continue;
   const death=deaths[s.target].find(t=>t>=s.from);
   if(valid(death))s.end=Math.min(s.end,death);

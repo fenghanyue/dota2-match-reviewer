@@ -10,6 +10,7 @@ const BattleView=(()=>{
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const relocate='wisp_relocate';
+ const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
  const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent';
  const decay='undying_decay',soulRip='undying_soul_rip',tombstone='undying_tombstone',fleshGolem='undying_flesh_golem';
@@ -46,6 +47,7 @@ const BattleView=(()=>{
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
   k===counter||k===manaVoid?'#dc9cff':k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
+  k===roar||k===roar+'_bear'?'#ffbd75':k==='lone_druid_entangle'?'#b9f685':k==='lone_druid_true_form'?'#ffdc81':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
@@ -140,7 +142,7 @@ const BattleView=(()=>{
     for(const [i,keys] of choices.groups) {
      const hero=data.heroNames[i];
      list+='<h3>'+(hero?img('hero',hero)+esc(name(hero)):'其他单位')+'</h3>';
-     list+=[...keys].map(k=>check(k,spell(k),art(k))).join('');
+     list+=[...keys].map(k=>check(k,k===roar+'_bear'?'野蛮咆哮（熊灵）':k===roar?'野蛮咆哮（本体）':spell(k),art(k))).join('');
     }
    }
    if(group==='item'){
@@ -284,6 +286,35 @@ const BattleView=(()=>{
     const anchor={...pin,anchorColor:'#ffbe65'},cls='battleHeroMark battleStatusTimer snapPassenger',ink='--mark-color:#ffbe65;';
     if(!pinAnnotation(anchor,72,20,cls,body(true),ink,true,true))
      pinAnnotation(anchor,38,20,cls,body(false),ink,false,true);
+   }
+   let bearPin;
+   if(scene.spiritBear){
+    const unit=scene.spiritBear,[u,v]=px(unit.point),r=Math.round(size*.41);
+    if(inView([u,v],r)){
+     const ink=data.teams[unit.owner]===2?'#78edaa':'#ff9288',d=size+3;
+     // Keep the observed anchor visible when a hero covers it.
+     const offsets=[[0,0],[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]];
+     const [dx,dy]=offsets.find(([x,y])=>free(u+x-r,v+y-r-5,r*2,r*2+5))??[0,0];
+     if(dx||dy){
+      circle(u,v,2.4,ink,'#10181e',1);
+      path([[u,v],[u+dx,v+dy]],ink,1.1,[2,2]);
+     }
+     bearPin={u:u+dx,v:v+dy};
+     const hp=unit.hp==null?'':'<i style="--hp:'+unit.hp+'%"></i>';
+     const mark='<span aria-label="熊灵'+(hp?' · 生命 '+unit.hp+'%':'')+'">'+art(bear)+hp+'</span>';
+     place('spiritBearPortrait',bearPin.u-r,bearPin.v-r,mark,'width:'+r*2+'px;height:'+r*2+'px;--team:'+ink+';');
+     reserve(bearPin.u-r,bearPin.v-r-5,r*2,r*2+5);
+    }
+   }
+   for(const m of scene.druidStates?.values()??[]){
+    const pin=points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    const clock=m.remaining>0?Math.max(.1,m.remaining/1000).toFixed(1):'';
+    const cls='battleHeroMark battleStatusTimer druidTimer',ink='--mark-color:'+color(m.key)+';';
+    const mark=show=>'<span aria-label="'+esc(m.label+(clock?' '+clock+'秒':''))+'">'+art(m.key)+
+      (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
+    if(!pinAnnotation(pin,clock?42:18,18,cls,mark(true),ink,true,true))
+     pinAnnotation(pin,18,18,cls,mark(false),ink,false,true);
    }
    for(const z of scene.tombstones??[]){
     const [x,y]=px(z.point);
@@ -1065,6 +1096,14 @@ const BattleView=(()=>{
      circle(...b,3.2,tint+'44',tint);
      continue;
     }
+    if(m.key===bearReturn){
+     const ink=color(bearReturn);
+     circle(...a,5,null,ink,1.6,[2,2]);
+     if(dist>5)arrow(a,b,ink,1.65,true);
+     circle(...b,size*.5+2,ink+'22',ink,1.6);
+     if(inView(b,20))label(m.key,b,3,-1,art(m.key),zoom>=2?'回归':'',ink);
+     continue;
+    }
     if(m.key===amBlink){
      const ink='#dc9aff',cut=Math.min(size/2+8,dist*.65);
      circle(...a,4,'#bf72ff50',ink,1.5);
@@ -1171,6 +1210,7 @@ const BattleView=(()=>{
        k==='morphling_morph_replicate'&&scene.badges.get(c.actor)?.some(m=>m.copy))continue;
     if((k===perch||k===spring||k===springEarly)&&monkeyBasics(c.actor))continue;
     if(k===army&&monkey(c.actor))continue;
+    if((k===roar||k===roar+'_bear'||k==='lone_druid_entangle')&&scene.areas.some(z=>z.cast===c.cast))continue;
     if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
     if(k===transfigure&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
@@ -1434,6 +1474,11 @@ const BattleView=(()=>{
    }
    for(const c of scene.channels){
     const pin=points.find(q=>q.i===c.actor);
+    if(c.key===bearReturn&&c.point){
+     const [u,v]=px(c.point);
+     if(inView([u,v],18))channelBar(bearPin??{u,v},c);
+     continue;
+    }
     if(c.key===relocate&&Object.hasOwn(c,'remaining')){
      const ink='#9af5eb';
      if(pin){
