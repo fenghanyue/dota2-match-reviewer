@@ -75,6 +75,7 @@ for(const id of require.main===module&&process.argv[2]?['9165658871','9166522899
   assert.equal(at(303.7).shields.get(j).remaining,1300);assert.equal(at(304).reflections.length,0);
   assert.equal(at(305).shields.size,0);
   checkUlt(566.067,'omniknight',400,{omniknight:264});
+  checkUlt(2101.167,'omniknight',500,{omniknight:97,mirana:99});
   const s=at(1652.467);
   assert.equal(at(1651.867).shields.get(j).remaining,1300);
   assert.equal(s.reflections[0].spell,bolt);assert.equal(s.reflections[0].target,slot('zuus'));
