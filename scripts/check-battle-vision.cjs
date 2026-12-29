@@ -193,7 +193,24 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
+   for(const m of s.skillTimers?.values()||[])
+    assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
+   for(const l of s.curseLines||[])
+    assert.ok(known(l.source,t,team)&&known(l.target,t,team),d.id+' hidden forced attack at '+t);
+   for(const z of s.iceRings||[])assert.ok(z.target!=null?known(z.target,t,team):d.teams[z.actor]===team);
    for(const f of s.flights){
+    if(f.key==='winter_wyvern_splinter_blast'){
+     const c=b.casts[f.cast],r=b.flights.find(a=>a[6]===f.cast&&a[9]===f.handle&&a[0]<=t);
+     assert.ok(r&&d.teams[f.actor]===team&&r[4]===f.target&&b.names[r[2]]===f.key);
+     if(f.target>=0)assert.ok(visible(r[14],team)&&known(f.target,r[0],team)&&known(f.target,t,team));
+     if(c[3]<0){
+      const first=b.flights.find(a=>a[6]===f.cast&&a[7]===c[5]&&a[16]===c[6]);
+      const when=f.shard?r[0]:t;
+      assert.ok(first&&d.creeps?.tracks.some(u=>u[0]===first[8]&&u[5]<=first[0]&&when<u[4]),
+       d.id+' missing public pivot at '+t);
+     }else if(f.shard)assert.ok(known(c[3],r[0],team));
+     continue;
+    }
     if(f.key==='shredder_timber_chain'||f.key==='shredder_chakram'){
      const c=b.casts[f.cast];
      const r=b.flights.find(a=>a[9]===f.handle&&a[6]===f.cast&&a[3]===f.actor&&a[0]<=t&&t<a[1]);
@@ -223,10 +240,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
      continue;
     }
-    if(f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
+    if(f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
      const r=b.flights.find(r=>r[5]===2&&r[3]===f.actor&&r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(r&&b.names[r[2]]===f.key&&b.casts[r[6]]?.[5]===r[7]&&d.teams[f.actor]===team&&
-      f.target===-1&&!f.targetHandle,d.id+' hidden Clockwerk flight or latch');
+      f.target===-1&&!f.targetHandle,d.id+' hidden linear flight or latch');
      continue;
     }
     if(['ringmaster_impalement','ringmaster_wheel','ringmaster_strongman_tonic'].includes(f.key)){
@@ -272,7 +289,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
-        ((['weaver-swarm','bat-oil','bat-lasso','storm-pull','storm-immune'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
+        ((['weaver-swarm','spear','bat-oil','bat-lasso','storm-pull','storm-immune'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
           visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
       d.id+' hidden status source at '+t+' '+m.key);
     }
@@ -521,7 +538,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       if(m.ended)assert.ok(row[1]<=t&&known(m.actor,row[1],team),d.id+' premature ball endpoint');
      }else assert.ok(s.badges.get(m.actor)?.some(v=>v.detail==='storm-pull'),d.id+' unconfirmed vortex');
      if(!m.ended)assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
-    }else if(m.key==='rattletrap_power_cogs'||m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
+    }else if(m.key==='huskar_inner_fire'||m.key==='keeper_of_the_light_blinding_light'||m.key==='rattletrap_power_cogs'||m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
      const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
        r[4]===m.origin[0]&&r[5]===m.origin[1]);
      assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
