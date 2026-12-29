@@ -291,6 +291,7 @@ const medusaGraspRoot='modifier_medusa_gorgon_grasp_root';
 const serialStates=new Map([[timeLockFreeze,'faceless_void_time_lock'],...invokerStates]);
 const caskStun='witch_doctor_paralyzing_cask';
 const isCaskStun=(kind,skill)=>kind==='modifier_stunned'&&skill===caskStun;
+const isSniperStun=(kind,skill)=>kind==='modifier_stunned'&&skill==='sniper_assassinate';
 const serialStateKey=(target,actor,kind)=>target+':'+key(actor)+':'+kind;
 function packMedusaGaze(b){
  if(b?.version!==1||!/^dota_v705[3-7]$/.test(data.mapBuild)||!Array.isArray(b.medusaGaze))return;
@@ -999,7 +1000,9 @@ function packState(){
   }
   if(!/^modifier_(add|remove|stack|stack_event)$/.test(e[2])||!e[5])continue;
   const k=j+':'+key(e[3])+':'+e[5], prior=active.get(k);
-  const serial=serialStates.has(e[5])||isCaskStun(e[5],e[9]),serialKey=serialStateKey(j,e[3],e[5]);
+  // The Scepter stun and a short interrupt can start together. Pair each
+  // with its own removal before folding the two visible timers.
+  const serial=serialStates.has(e[5])||isCaskStun(e[5],e[9])||isSniperStun(e[5],e[9]),serialKey=serialStateKey(j,e[3],e[5]);
   if(e[2]==='modifier_remove'){
    if(serial){
     // Keep each old instance until its own removal. For old exports with
@@ -1200,7 +1203,7 @@ function packState(){
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
-  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&
+  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&!isSniperStun(s.kind,s.skill)&&
      s.kind!=='modifier_lone_druid_true_form'&&s.kind!=='modifier_lone_druid_savage_roar'&&
      s.kind!=='modifier_lone_druid_spirit_bear_entangle_effect'&&
      s.kind!=='modifier_undying_flesh_golem'&&s.kind!=='modifier_undying_bite_zombie')continue;
@@ -1381,6 +1384,8 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   )))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
+ a=a.filter(({o})=>!isSniperStun(o.kind,o.skill)||!a.some(({o:p})=>p.from===o.from&&p.actor===o.actor&&
+  isSniperStun(p.kind,p.skill)&&p.expectedEnd>o.expectedEnd));
  const restoration=a.find(({o})=>o.switchSerial&&o.kind==='modifier_voodoo_restoration_aura');
  if(restoration){
   const self=a.find(({o})=>o.kind==='modifier_voodoo_restoration_heal'&&o.actor===restoration.o.actor);

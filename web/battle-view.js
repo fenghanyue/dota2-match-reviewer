@@ -19,6 +19,7 @@ const BattleView=(()=>{
  const wrShackle='windrunner_shackleshot',powershot='windrunner_powershot',windrun='windrunner_windrun',
   gale='windrunner_gale_force',focus='windrunner_focusfire';
  const relocate='wisp_relocate';
+ const assassinate='sniper_assassinate',grenade='sniper_concussive_grenade';
  const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
  const cgHook='rattletrap_hookshot',cgCogs='rattletrap_power_cogs',cgFlare='rattletrap_rocket_flare';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
@@ -59,6 +60,7 @@ const BattleView=(()=>{
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+  k===assassinate?'#ff8073':k===grenade?'#ffce77':
   k===wrShackle?'#ffd772':k===powershot||k===windrun?'#9df587':k===gale?'#8df9e4':k===focus?'#ff7160':
   k===cgHook?'#ffb85e':k===cgCogs?'#67f5ff':k===cgFlare?'#ffd574':
   k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
@@ -332,13 +334,18 @@ const BattleView=(()=>{
      '<span role="progressbar" aria-label="'+esc(title(c.key)+'蓄力')+'"'+value+'><i></i></span>',
      '--channel-color:'+color(c.key)+';--channel-progress:'+(known?percent:35)+'%;',true);
    }
-   for(const m of scene.focusTargets??[]){
+   for(const c of scene.aimBars??[]){
+    const pin=points.find(p=>p.i===c.actor);
+    if(pin)channelBar(pin,c);
+   }
+   for(const m of [...scene.focusTargets??[],...scene.crosshairs??[]]){
     const pin=points.find(p=>p.i===m.target),[x,y]=pin?[pin.u,pin.v]:px(m.point);
     if(!inView([x,y],8))continue;
     const radius=pin?size/2+3:10;
     circle(x,y,radius,null,'#281015',3);
-    circle(x,y,radius,null,color(focus),1.7);
-    const reticle='<svg viewBox="0 0 24 24" role="img" aria-label="集中火力目标"><circle cx="12" cy="12" r="8" fill="#351718" stroke="#ff7361" stroke-width="2.5"/>'+
+    circle(x,y,radius,null,color(m.key),1.7);
+    const caption=m.key===assassinate?'暗杀锁定':'集中火力目标';
+    const reticle='<svg viewBox="0 0 24 24" role="img" aria-label="'+caption+'"><circle cx="12" cy="12" r="8" fill="#351718" stroke="#ff7361" stroke-width="2.5"/>'+
      '<path d="M12 1v7m0 8v7M1 12h7m8 0h7" stroke="#fff9d9" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#ff524d"/></svg>';
     pinAnnotation({u:x,v:y,reticle:radius},24,24,'battleFocusTarget',reticle,'',true,true);
    }
@@ -531,8 +538,8 @@ const BattleView=(()=>{
     }
    }
    const copyAnchors=new Set();
-   for(const m of [...scene.skillTimers?.values()??[],...scene.clockStates?.values()??[]]){
-    const pin=points.find(p=>p.i===m.target);
+   for(const m of [...scene.skillTimers?.values()??[],...scene.clockStates?.values()??[],...scene.copyDisarms??[]]){
+    const pin=m.point&&m.key===grenade?{u:px(m.point)[0],v:px(m.point)[1],anchorColor:color(grenade)}:points.find(p=>p.i===m.target);
     if(!pin)continue;
     const tint=m.hot?'#ff7459':m.key?color(m.key):'#bec6dc';
     const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
@@ -824,7 +831,7 @@ const BattleView=(()=>{
     path(curve,color(curse),1.8);
     arrow(step(.43),step(Math.max(.58,1-(size/2+6)/len)), '#ffedff',2);
    }
-   const unitGroups=new Set();
+   const unitGroups=new Set(),rainCenters=new Map();
    for(const z of scene.areas){
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
@@ -1164,9 +1171,19 @@ const BattleView=(()=>{
      }
      continue;
     }
+    if(k===shrapnel&&z.remaining>0){
+     // Consecutive charges can use the exact same centre. Give each
+     // boundary a distinct label anchor, even at the minimum zoom.
+     const token=Math.round(x/20)+':'+Math.round(y/20),n=rainCenters.get(token)||0;
+     rainCenters.set(token,n+1);
+     const a=-.75+n*2.4,edge=Math.max(6,r);
+     const tag=zoom>=2?(z.warning?'预警 ':'弹雨 '):z.warning?'! ':'';
+     label(k,[clamp(x+edge*Math.cos(a),0,w),clamp(y+edge*Math.sin(a),0,h)],2,a,'',
+      tag+(Math.max(100,z.remaining)/1000).toFixed(1)+'秒',tint,z.cast);
+    }
     if(!z.radius){
      circle(x,y,4,tint+'88',tint,1.2);
-     if(zoom>=2.1)label(k,[x,y],5,-.6,art(k),z.warning?'预警':title(k),tint,z.warning?null:z.cast);
+     if(k!==shrapnel&&zoom>=2.1)label(k,[x,y],5,-.6,art(k),z.warning?'预警':title(k),tint,z.warning?null:z.cast);
      continue;
     }
     if(k===chrono||k===hole){
@@ -1210,7 +1227,7 @@ const BattleView=(()=>{
       path([[bx+2,by-6+t*7],[bx,by+t*7]],'#ffd28d77',.9);circle(bx,by+t*7,.9,'#ffda97');
      }
      const a=k===cloud?-.62:-.55;
-     if(zoom>=2.1&&!(k===army&&monkey(z.actor)))label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
+     if(k!==shrapnel&&zoom>=2.1&&!(k===army&&monkey(z.actor)))label(k,[x+Math.cos(a)*r*.94,y+Math.sin(a)*r*.94],4,a,'',(z.warning?'预警 · ':'')+title(k),tint,z.cast);
     }
    }
    const drainCounts=new Map();
@@ -1440,11 +1457,13 @@ const BattleView=(()=>{
       drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':color(m.key));
      }
     }
-    if(m.key===inner||m.key===blind||m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
+    if(m.key===grenade||m.key===inner||m.key===blind||m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
      const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.45)/dist:0;
      const tip=[b[0]+(a[0]-b[0])*trim,b[1]+(a[1]-b[1])*trim];
      path([a,tip],'#341614',3.7);
-     arrow(a,tip,color(m.key),2);
+     const tint=m.key===grenade&&m.ally?'#99f7ce':color(m.key);
+     arrow(a,tip,tint,2);
+     if(m.key===grenade&&m.ended)circle(...b,trim?size*.5+2:5,tint+'20',tint,1.5);
      continue;
     }
     if(m.key===hook){
@@ -1649,6 +1668,13 @@ const BattleView=(()=>{
     if(f.key===dagger){
      path([a,b],'#16263d',4);
      arrow(a,b,'#aefffc',2);
+     continue;
+    }
+    if(f.key===grenade||f.key===assassinate){
+     path([a,b],'#3d1914',4);
+     path([a,b],tint,2);
+     circle(...b,f.key===grenade?5:3,'#fff6d1',tint,1.8);
+     if(zoom>=2)label(f.key,b,3,-1,art(f.key),title(f.key),tint,f.cast);
      continue;
     }
     if(f.key===splinter){

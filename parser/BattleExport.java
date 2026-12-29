@@ -1034,6 +1034,7 @@ public final class BattleExport {
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
+        sniperTargets.clear();grenadeLaunches.clear();
         windLive.clear();windTimes.clear();
         instantCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         chakramTurns.clear();
@@ -1305,6 +1306,9 @@ public final class BattleExport {
             lastMask=vis;lastX=p.ix();lastY=p.iy();
         }
         void finish(int end) throws IOException {
+            finish(end,cast.id);
+        }
+        void finish(int end,int castId) throws IOException {
             // Keep the cast's clock origin for continuous pulls. The packet
             // clock can differ by one game tick from the combat log.
             int packetEnd=end;
@@ -1325,7 +1329,7 @@ public final class BattleExport {
                 add(deathTombs,from,end,cast.tick,cast.slot,parent,center.ix(),center.iy(),normal,firstMask,serial,changes);
                 return;
             }
-            Object[] row=a(from,end,cast.id,parent,center.x,center.y,radius,normal,firstMask,
+            Object[] row=a(from,end,castId,parent,center.x,center.y,radius,normal,firstMask,
                 evidence,activated,changes,waves,
                 axisEnd!=null && cast.key.equals(BattleRules.CRASH)?BattleRules.BAND:rules.shape(cast.key),
                 observed,serial,x(axisEnd),y(axisEnd),
@@ -2559,6 +2563,104 @@ public final class BattleExport {
         heroEffects.put(m.serial,row);
     }
 
+    private static final String ASSASSINATE="sniper_assassinate", GRENADE="sniper_concussive_grenade",
+        GRENADE_MODEL="sniper_shard_concussive_grenade_model", GRENADE_SLOW="modifier_"+GRENADE+"_slow";
+    private static final long UNIT_DISARMED=1L<<1;
+    private record SniperTarget(Modifier mod,Cast cast,int slot,int start,int mask,Point origin,Area copy) {}
+    private final Map<Integer,SniperTarget> sniperTargets=new LinkedHashMap<>();
+    private final List<Particle> grenadeLaunches=new ArrayList<>();
+
+    private boolean meepoCopy(Entity unit) {
+        int owner=ownerSlot(unit);
+        return owner>=0 && "meepo".equals(game.heroNames[owner]) && "meepo".equals(game.unitName(unit))
+            && Boolean.TRUE.equals(p(unit,"m_bIsClone")) && Boolean.FALSE.equals(p(unit,"m_bIsIllusion"));
+    }
+    private boolean sniperModifier(Modifier m,int tick) throws IOException {
+        int actor=slot(m.caster),target=slot(m.parent);
+        if (actor<0 || m.isAura) return false;
+        if (("modifier_"+ASSASSINATE).equals(m.name)) {
+            Entity button=entity(m.ability);
+            if (!rules.enabled(ASSASSINATE) || !ASSASSINATE.equals(spell(button)) ||
+                    !Boolean.TRUE.equals(p(button,"m_bInAbilityPhase"))) return false;
+            int aim=game.hasUpgrade(m.caster,true)?500:2000;
+            if (target<0) {
+                Entity unit=entity(m.parent);
+                if (!meepoCopy(unit)) return false;
+                Point origin=position(unit);
+                if (origin==null) return true;
+                // The cast is recorded only at release. Sample the actual
+                // copy now and bind it only after a matching successful cast.
+                Cast pending=new Cast(-1,now,tick,ASSASSINATE,actor,m.caster,m.ability,m.parent,m.level,0,0,null,0,null,null);
+                Area copy=new Area(pending,m.parent,m.serial,now,aim,origin,BattleRules.ENTITY|BattleRules.SPECIAL);
+                copy.bindingName=key(m.name);
+                sniperTargets.put(m.serial,new SniperTarget(m,pending,target,now,mask(unit),copy.center,copy));
+                return true;
+            }
+            // The lock can outlive the cast phase. Its advertised lifetime
+            // includes travel and must not be used as the aim duration.
+            Object[] row=a(now,target,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+                key(ASSASSINATE),-1,m.duration,m.ability,mask(entity(m.parent)),aim);
+            add(links,row);heroEffects.put(m.serial,row);
+            return true;
+        }
+        boolean slow=GRENADE_SLOW.equals(m.name);
+        if ((!slow && !"modifier_knockback".equals(m.name)) || !rules.enabled(GRENADE) ||
+                !GRENADE.equals(spell(entity(m.ability)))) return false;
+        Cast c=byAbility.get(m.ability);
+        if (c==null || !GRENADE.equals(c.key) || c.source!=m.caster || Math.abs(c.time-now)>1000) return true;
+        Entity unit=entity(m.parent);
+        Point origin=position(unit);
+        if (origin==null || target<0 && !meepoCopy(unit)) return true;
+        if (slow && (m.parent==m.caster || !disarmed(unit))) return true;
+        int start=c.tick==tick?c.time:Math.max(c.time,now);
+        if (target>=0) start=Math.max(c.time,modifierTime(target,tick,m.name,"modifier_add",start));
+        Area copy=null;
+        if (target<0) {
+            // Copies share a combat-log name. Keep their actual positions,
+            // visibility and serials, never the selected hero's path.
+            copy=new Area(c,m.parent,m.serial,start,m.duration,origin,BattleRules.ENTITY|BattleRules.SPECIAL);
+            copy.bindingName=key(m.name);
+        }
+        sniperTargets.put(m.serial,new SniperTarget(m,c,target,start,mask(unit),origin,copy));
+        return true;
+    }
+    private static boolean disarmed(Entity unit) {
+        Number flags=n(unit,"m_nUnitState64");
+        return flags!=null && (flags.longValue()&UNIT_DISARMED)!=0;
+    }
+    private void updateSniper(int tick) throws IOException {
+        for (var it=sniperTargets.values().iterator();it.hasNext();) {
+            SniperTarget z=it.next();
+            Modifier m=z.mod;
+            Entity u=entity(m.parent);
+            boolean slow=GRENADE_SLOW.equals(m.name);
+            boolean ended=endedMods.contains(m.serial)||!awake(u)||slow&&!disarmed(u);
+            if (z.copy!=null && u!=null) z.copy.sample();
+            if (!ended && game.active) continue;
+            it.remove();
+            int end=ended?now:now+1;
+            if (z.slot>=0 && endedMods.contains(m.serial))
+                end=modifierTime(z.slot,tick,m.name,"modifier_remove",end);
+            if (ASSASSINATE.equals(z.cast.key)) {
+                Cast shot=byAbility.get(m.ability);
+                if (shot!=null && ASSASSINATE.equals(shot.key) && shot.source==m.caster &&
+                        shot.target==m.parent && shot.time>=z.start && shot.time<end)
+                    z.copy.finish(end,shot.id);
+            } else if (z.copy!=null) {
+                if (!ended) z.copy.evidence|=BattleRules.CLIPPED;
+                z.copy.finish(end);
+            } else if (slow) {
+                add(links,z.start,z.slot,key(m.name),z.cast.slot,m.aura,m.serial,m.parent,m.caster,
+                    key(GRENADE),end,m.duration,m.ability,z.mask,z.cast.id);
+            } else {
+                Point dest=position(u);
+                if (endedMods.contains(m.serial)&&z.slot==slot(m.parent)&&end>z.start&&dest!=null&&!z.origin.near(dest))
+                    add(moves,z.start,end,z.cast.id,z.slot,x(z.origin),y(z.origin),x(dest),y(dest),
+                        z.mask&mask(u),-1,0,m.parent);
+            }
+        }
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         if (!m.isAura && (m.name.equals("modifier_"+FAN) || m.name.equals("modifier_phantom_assassin_blurred"))) {
             int actor=slot(m.caster),victim=slot(m.parent);
@@ -2570,6 +2672,8 @@ public final class BattleExport {
             }
         }
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
+        if ((m.name.equals("modifier_"+ASSASSINATE)||m.name.equals(GRENADE_SLOW)||m.name.equals("modifier_knockback"))
+                && sniperModifier(m,tick)) return;
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
         if ((FROZEN.equals(m.name)||CONTROLLED.equals(m.name)) && slot(m.parent)>=0 && slot(m.caster)>=0 &&
@@ -3206,6 +3310,11 @@ public final class BattleExport {
                 if (i==2) p.speed=v.getX();
             }
             else if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
+            if (i==2 && GRENADE_MODEL.equals(p.name)) p.width=v.getY();
+            if (i==5 && GRENADE_MODEL.equals(p.name)) {
+                p.axis=world(v.getX(),v.getY());
+                grenadeLaunches.add(p);
+            }
             if (i==5 && FLAMEBREAK.equals(p.name)) {
                 p.axis=world(v.getX(),v.getY());
                 flameStarts.add(p); // point-blank shots can be destroyed in this packet
@@ -3819,7 +3928,7 @@ public final class BattleExport {
     }
     private static final String TIMBER="shredder_timber_chain", WHIRL="shredder_whirling_death", CHAKRAM="shredder_chakram";
     private static final String CHAIN_PARTICLE="shredder_timberchain";
-    private int shredderTime(int actor,int tick,String mod,String action,int fallback) {
+    private int modifierTime(int actor,int tick,String mod,String action,int fallback) {
         // Keep the combat clock when the pull and a cast are delivered
         // in the same entity packet but happened on distinct game ticks.
         for (int i=game.events.size()-1;i>=0;i--) {
@@ -3848,7 +3957,7 @@ public final class BattleExport {
             // A point-blank pull can begin and end between network
             // snapshots. Both combat-log transitions and the paired
             // tree are still required when there is no modifier serial.
-            turn=shredderTime(c.slot,tick,"modifier_"+TIMBER,"modifier_add",pull==null?Integer.MIN_VALUE:now);
+            turn=modifierTime(c.slot,tick,"modifier_"+TIMBER,"modifier_add",pull==null?Integer.MIN_VALUE:now);
             if (turn==Integer.MIN_VALUE && !endedParticles.contains(id)) return;
         }
         float distance=p.axis.distance(p.origin);
@@ -4380,7 +4489,7 @@ public final class BattleExport {
             boolean dodged=dodge!=null && launch.dodgeable && (!dodge || launch.attack);
             int reason=0;
             if (saw!=null && endedParticles.contains(saw.particle)) {
-                int at=Math.min(now,shredderTime(actor,game.previousTick,"modifier_"+CHAKRAM+"_disarm","modifier_remove",now));
+                int at=Math.min(now,modifierTime(actor,game.previousTick,"modifier_"+CHAKRAM+"_disarm","modifier_remove",now));
                 if (end!=null) path.at(at,end,mask(dest),false);
                 if (at>from) finish(at,1);
                 return true;
@@ -5591,6 +5700,21 @@ public final class BattleExport {
             0,now,0,0,0,now,-1,0,f.radius,now,now,f.cast.clickError(f.point));
     }
     private void startLine(Linear l) throws IOException {
+        // A shard model and a native linear launch share CP0 and velocity.
+        // CP5 fixes the ground endpoint independently of the terrain height.
+        for (Particle p:grenadeLaunches) if (rules.enabled(GRENADE) && p.caster==l.source && p.axis!=null &&
+                p.origin!=null && p.origin.near(l.origin) && Math.abs(p.rx-Math.hypot(l.vx,l.vy))<1) {
+            Cast c=closest(GRENADE,l.source,0,100);
+            if (c==null || c.slot<0 || Math.abs(c.time-now)>100 || Math.abs(p.width-radius(c))>=1 ||
+                    !flashes.add(c.id)) return;
+            float len=p.origin.distance(p.axis);
+            if (len<1) return;
+            float scale=p.rx/len;
+            linear.put(l.id,a(c.time,0,key(GRENADE),c.slot,-1,2,c.id,l.source,0,l.id,
+                p.origin.x,p.origin.y,(p.axis.x-p.origin.x)*scale,(p.axis.y-p.origin.y)*scale,0,0,len,0,0,0));
+            flameLandings.put(l.id,new FlameLanding(c,p.axis,radius(c)));
+            return;
+        }
         BoxPop pop=boxProjectile(l);
         Cast cast=pop==null?lineCast(l):pop.box.cast;
         String k=pop!=null?RM_DAGGER:cast==null?rules.linear(l.resource):cast.key;
@@ -5670,7 +5794,25 @@ public final class BattleExport {
         for (int h:stops) {
             Object[] row=linear.remove(h);
             FlameLanding landing=flameLandings.remove(h);
-            if (row!=null && (int)row[0]<=now) {
+            if (row!=null && landing!=null && GRENADE.equals(landing.cast.key)) {
+                int at=Math.max(landing.cast.time,now);
+                // The packet clock can be a tick ahead or behind the
+                // damage clock. Keep this single impact on the hit frame.
+                for (int i=hits.size()-1;i>=0;i--) {
+                    Object[] hit=hits.get(i);
+                    if ((int)hit[7]!=game.previousTick) break;
+                    if (hit[1].equals(row[2]) && hit[2].equals(row[3]) && Math.abs((int)hit[0]-now)<=70) {
+                        at=Math.max(landing.cast.time,(int)hit[0]);
+                        break;
+                    }
+                }
+                row[1]=at;
+                add(flights,row);
+                int flags=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE;
+                add(regions,at,at,landing.cast.id,0,landing.point.x,landing.point.y,landing.radius,0,0,
+                    flags,at,List.of(),List.of(),0,at,0,0,0,at,-1,landing.radius,landing.radius,now,now,
+                    landing.cast.clickError(landing.point));
+            } else if (row!=null && (int)row[0]<=now) {
                 // A same-tick destroy still proves a launch. A zero length
                 // interval must not invent visible travel or a hit.
                 row[1]=chakramTurns.getOrDefault((int)row[6],now);
@@ -5679,6 +5821,7 @@ public final class BattleExport {
             }
         }
         dodges.clear();launches.clear();starts.clear();stops.clear();flameStarts.clear();
+        grenadeLaunches.clear();
     }
 
     /** Successful cast plus adjacent complete entity packets. The point
@@ -5820,7 +5963,7 @@ public final class BattleExport {
             boolean ended=endedMods.contains(entry.getKey());
             int end=now;
             if (TIMBER.equals(m.cast.key)) {
-                end=shredderTime(m.target,tick,"modifier_"+TIMBER,"modifier_remove",ended?now:Integer.MIN_VALUE);
+                end=modifierTime(m.target,tick,"modifier_"+TIMBER,"modifier_remove",ended?now:Integer.MIN_VALUE);
                 if (entry.getKey()<0) ended=end>=m.start;
             }
             if (!ended && now-m.start<6000) continue;
@@ -6379,6 +6522,7 @@ public final class BattleExport {
                 !recent.isEmpty() && recent.peekLast().tick==tick) updateLight(tick);
         updateNapalm();
         updateWeaverInvisibility();
+        if (!sniperTargets.isEmpty()) updateSniper(tick);
         updateNightModifiers();
         if (!snapPassengers.isEmpty()) updateSnap();
         updateCentaur();
