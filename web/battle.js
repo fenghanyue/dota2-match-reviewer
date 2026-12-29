@@ -35,6 +35,8 @@ const BattleIndex=(()=>{
  const hiddenWeaverState=k=>k==='modifier_shukuchi_geminate_attack_mark'||k==='modifier_shukuchi_slow'||
   /^modifier_weaver_(?:threads_of_fate|geminate_attack)(?:_|$)/.test(k);
  const walk='faceless_void_time_walk', reverse='faceless_void_time_walk_reverse';
+ const ball='storm_spirit_ball_lightning',remnant='storm_spirit_static_remnant',
+  vortex='storm_spirit_electric_vortex',pull='modifier_'+vortex+'_pull',overload='storm_spirit_overload';
  const trollAxes='troll_warlord_whirling_axes_melee',trollTrance='troll_warlord_battle_trance',
   trollRage='troll_warlord_berserkers_rage',trollRoot='modifier_'+trollRage+'_ensnare',trollBuff='modifier_'+trollTrance;
  const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze,stone=gazeSelf+'_stone',coldBlood='medusa_cold_blooded';
@@ -107,6 +109,7 @@ const BattleIndex=(()=>{
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
  for(const k of [silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [timber,whirl,chakram])importantSkills.add(k);
+ for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
  const targetedChannels={
@@ -461,6 +464,7 @@ const BattleIndex=(()=>{
     c[22]>=0&&c[22]===c[24]?'分身':'';
   const slot=j=>Number.isInteger(j)&&j>=0&&j<data.heroNames.length;
   const water=j=>slot(j)&&Replay.key(data.heroNames[j])==='morphling';
+  const storm=j=>slot(j)&&Replay.key(data.heroNames[j])==='storm_spirit';
   const monkey=(j,skill)=>hasMonkeyKing&&(Replay.key(data.heroNames[j])==='monkey_king'||skill===spring&&water(j));
   const same=(j,side)=>slot(j)&&(data.teams?.[j]===(side==='rad'?2:3));
   const own=(j,side)=>side==='all'||(side==='rad'||side==='dire')&&same(j,side);
@@ -798,9 +802,15 @@ const BattleIndex=(()=>{
   // Treat overlapping out/return/next-out arrows as one passage. A new
   // observed movement supersedes an older arrow only at its own start.
   const walks=new Map(),untilNextWalk=new WeakMap(),hasReturn=new Set();
+  const ballFlights=new Intervals(),ballCasts=new Set();
   for(const r of b?.moves||[]){
    const k=castKey(b.casts[r[2]]);
-   if(!faceless(r[3])||(k!==walk&&k!==reverse))continue;
+   if(k===ball){
+    const c=b.casts[r[2]];
+    if(!storm(r[3])||r[3]!==c[2]||r[0]<c[0]||r[0]>=r[1]||ballCasts.has(r[2]))continue;
+    ballCasts.add(r[2]);
+    ballFlights.add('ball',r,r[0],r[1]);
+   }else if(!faceless(r[3])||(k!==walk&&k!==reverse))continue;
    if(k===reverse)hasReturn.add(r[2]);
    if(!walks.has(r[3]))walks.set(r[3],[]);
    walks.get(r[3]).push(r);
@@ -937,6 +947,10 @@ const BattleIndex=(()=>{
     if(key===timber){
      if(r.length!==12||r[0]<c[0]||r[1]<r[0]||r[3]!==c[2]||!worldPoint(r.slice(9,11)))continue;
      hold=r[11]<0?390:0;
+    }else if(key===ball||key===vortex){
+     if(!storm(c[2])||!slot(r[3])||r[0]<c[0]||r[1]<=r[0]||
+        !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||(key===ball)!==(r[3]===c[2]))continue;
+     hold=key===ball?320:0;
     }
     if(key===waveform||key===adaptive){
      hold=key===waveform?760:420;
@@ -1249,6 +1263,10 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
+     const pulling=r.kind===pull&&r.skill===vortex;
+     if(pulling&&!allowedKey(vortex))continue;
+     if(!pulling&&r.kind.startsWith('modifier_storm_spirit_')&&p.stateMode==='default'&&
+        !p.overrides['state:'+r.kind])continue;
      if(!r.stolen&&Replay.key(r.actor)==='dazzle'&&
         (r.kind===dzGraveMod||r.kind===dzHex&&r.skill===dzPoison)){
       if(kind!=='state'||!p.layers.states||!allowedKey(r.skill)||!allowed(p,'state',r.kind,r.flags)||
@@ -1276,7 +1294,7 @@ const BattleIndex=(()=>{
      // Weaver is. Any enemy specialist badge still requires real vision.
      const batStatus=r.kind===oilState&&r.skill===napalm||r.kind===lassoState&&r.skill===lasso;
      const undeadStatus=r.kind===golemState&&r.skill===fleshGolem||r.kind===biteState&&r.skill===bite;
-     const reveal=(weaverStatus||batStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
+     const reveal=(pulling||weaverStatus||batStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
      if((batStatus||undeadStatus)&&(!reveal||!allowedKey(r.skill)))continue;
      if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
@@ -1442,6 +1460,12 @@ const BattleIndex=(()=>{
       const previous=holder.findIndex(m=>m.family===r.kind);
       if(previous<0)holder.push(mark);
       else if(mark.detail||!holder[previous].detail)holder[previous]=mark;
+     }else if(pulling&&reveal){
+      mark.detail='storm-pull';mark.label='电子涡流 · 牵引';
+      if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const previous=holder.findIndex(m=>m.detail===mark.detail);
+      if(previous<0)holder.push(mark);else holder[previous]=mark;
      }else if(weaverStatus){
       mark.detail=r.kind===swarmState?'weaver-swarm':'weaver-shukuchi';
       mark.label=r.kind===swarmState?'虫群附着':'缩地';
@@ -1493,6 +1517,12 @@ const BattleIndex=(()=>{
       if(!out.hits.some(h=>h.key===k&&h.target===target&&h.actor===r[2]&&h.at===from&&!!h.heal===heal))
        out.hits.push({key:k,actor:r[2],at:from,target,point:r.slice(5,7),phase:(t-from)/(end-from),heal,dazzle:true});
       continue;
+     }
+     if(k===overload||k===vortex)continue;
+     if(k===ball||k===remnant){
+      if(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||!worldPoint(r.slice(5,7))||
+         !(k===ball?p.layers.flights:p.layers.areas)||
+         out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]&&h.actor===r[2]))continue;
      }
      if((k===silCurse||k===silGlaives||k==='silencer_brain_drain')&&silencer(r[2]))continue; // keep periodic and attack damage in details
      if(k===silLast&&silencer(r[2])){
@@ -1553,6 +1583,9 @@ const BattleIndex=(()=>{
     }
     if(kind==='flights'){
      const k=cfg(r[2]),attack=r[5]===0;
+     // Existing observer-only bounce trajectories remain available when
+     // selected explicitly. The default cue is for the Shard cast only.
+     if(k===overload&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
      const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
@@ -1639,6 +1672,20 @@ const BattleIndex=(()=>{
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;
+    if(kind==='cast'&&(k===remnant||k===ball&&ballCasts.has(extra)||k===overload&&
+       (!(c[10]&4)||c[10]&(1|32|256))))continue;
+    if((kind==='impact'||kind==='regions')&&(k===remnant||k===ball||k===vortex)){
+     // A talent remnant belongs to its generating flight, but uses the
+     // remnant filter, icon and radius. Never draw the summon's lifetime.
+     const key=k===vortex?vortex:remnant,actor=c[2];
+     if(kind!=='impact'||!(r[9]&8)||!p.layers.areas||!allowedKey(key)||!showCast(c,side,t)||
+        !worldPoint(r.slice(4,6))||!(r[6]>0&&r[6]<=4000)||
+        (key===vortex?!(c[10]&2):cfg(r[25])!=='npc_dota_stormspirit_remnant')||
+        !own(actor,side)&&(!visible(r[8],side)||!known(actor,from,side)))continue;
+     out.areas.push({key,actor,cast:r[2],owner:r[3],point:r.slice(4,6),radius:r[6],impact:true,
+      from,phase:(t-from)/(end-from)});
+     continue;
+    }
     if(kind==='cast'&&k===silGlobal&&silencer(c[2])&&!(c[10]&(1|32|256))){
      // The ultimate is a public, non-positional cue. Do not include
      // the caster's position, targets, or the number of affected heroes.
@@ -1745,7 +1792,8 @@ const BattleIndex=(()=>{
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
      const projectionPoint=spiritCast&&worldPoint(c.slice(13,15))?c.slice(13,15):null;
-     const point=projectionPoint??hero(actor,t,side)??(side==='all'&&c[13]>0?c.slice(13,15):null);
+     const inFlight=storm(actor)&&worldPoint(c.slice(13,15))&&ballFlights.at(from).some(e=>e.row[3]===actor);
+     const point=projectionPoint??(inFlight?c.slice(13,15):hero(actor,t,side))??(side==='all'&&c[13]>0?c.slice(13,15):null);
      if(!point)continue;
      if(item)items.add(actor+':'+k);
      const aimAt=c[19]??from;
@@ -1769,7 +1817,7 @@ const BattleIndex=(()=>{
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
-     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,...(projectionPoint?{spirit:true}:{}),bearer:item&&actor<0?bearer(c):'',
+     out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,...(inFlight?{inFlight:true}:{}),...(projectionPoint?{spirit:true}:{}),bearer:item&&actor<0?bearer(c):'',
       toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
      if(k===tombstone&&p.layers.areas&&tombPoint(placedTombs.get(extra),t,side))out.casts.at(-1).deployed=true;
      if(k==='invoker_invoke'&&invoked?.has(extra)&&(side==='all'||same(actor,side)))
@@ -1817,6 +1865,21 @@ const BattleIndex=(()=>{
       continue;
      }
      if(!known(r[3],from,side)||!known(r[3],t,side))continue;
+     if(k===ball){
+      if(!p.layers.flights||!alive(actor,t)||!own(actor,side)&&!visible(r[8],side))continue;
+      const ended=t>=r[1],now=Math.min(t,r[1]),dest=ended?r.slice(6,8):hero(actor,t,side);
+      if(!dest||ended&&!own(actor,side)&&!known(actor,now,side))continue;
+      const tail=windTrails(actor,Math.max(from,now-380),now,side).at(-1)||[];
+      out.moves.push({key:k,cast:r[2],actor,origin:r.slice(4,6),dest,ended,trail:tail,
+       elapsed:t-from,fade:ended?(t-r[1])/320:0});
+      continue;
+     }
+     if(k===vortex){
+      if(!p.layers.flights||!p.layers.states||!allowed(p,'state',pull)||!visible(r[8],side)&&!own(r[3],side))continue;
+      const dest=hero(r[3],t,side);
+      if(dest)out.moves.push({key:k,cast:r[2],actor:r[3],origin:r.slice(4,6),dest,ended:false});
+      continue;
+     }
      if(isLapse(k)){
       if(!p.layers.flights||!own(actor,side)||!own(r[3],side)||!alive(r[3],t))continue;
       const origin=r.slice(4,6),dest=r.slice(6,8);
@@ -1885,6 +1948,8 @@ const BattleIndex=(()=>{
     for(const mark of display)delete mark.family;
     if(display.length)out.badges.set(j,display);else out.badges.delete(j);
    }
+   if(out.moves.some(m=>m.key===vortex))out.moves=out.moves.filter(m=>m.key!==vortex||
+    out.badges.get(m.actor)?.some(mark=>mark.detail==='storm-pull'));
    for(const z of out.areas){
     if(!controls.has(z.owner)||!p.layers.states)continue;
     const remaining=z.normal>0?Math.max(0,z.normal-(t-z.from)):null;

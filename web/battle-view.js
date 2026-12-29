@@ -10,6 +10,7 @@ const BattleView=(()=>{
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const timber='shredder_timber_chain',whirl='shredder_whirling_death',chakram='shredder_chakram';
+ const ball='storm_spirit_ball_lightning',remnant='storm_spirit_static_remnant',vortex='storm_spirit_electric_vortex';
  const relocate='wisp_relocate';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
  const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent';
@@ -47,6 +48,7 @@ const BattleView=(()=>{
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
   k===timber?'#ffd483':k===whirl?'#f7f49d':k===chakram?'#ff965a':
+  k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
@@ -972,6 +974,42 @@ const BattleView=(()=>{
      label(c.key,a,6,-1.1,art(c.key),zoom>=2?text:'',tint,c.cast);
     }
    }
+   // A short, deterministic arc. Each segment is taken from the current
+   // flight, clipped to the playhead. Use the displaced pin for the halo
+   // only; the start, trail and stop stay in world coordinates.
+   function lightning(m,start,head){
+    const ink=color(ball),pin=points.find(p=>p.i===m.actor);
+    ctx.save();
+    ctx.globalAlpha=1-m.fade;
+    const arc=[];
+    for(const point of m.trail){
+     const q=px(point),prev=arc.at(-1);
+     if(prev){
+      const dx=q[0]-prev[0],dy=q[1]-prev[1],n=Math.hypot(dx,dy);
+      if(n>5){
+       const d=(arc.length%4===1?1:-1)*Math.min(3,n/4)/n;
+       arc.push([prev[0]+dx*.48-dy*d,prev[1]+dy*.48+dx*d]);
+      }
+     }
+     arc.push(q);
+    }
+    if(arc.length>1){
+     path(arc,'#126fea97',6);path(arc,'#55bbff',3);path(arc,'#e2fbff',1.3);
+    }
+    if(m.elapsed<450)circle(...start,4,'#145fa3',ink,1.4);
+    if(m.ended){
+     circle(...head,6+m.fade*18,'#68beff30',ink,1.8);
+    }else if(pin){
+     const r=size/2+3,angle=time/140;
+     circle(pin.u,pin.v,r+2,'#398dff54','#248fff',2.4);
+     for(let j=0;j<3;j++){
+      const a=angle+j*tau/3;
+      const orbit=(t,d)=>[pin.u+Math.cos(t)*d,pin.v+Math.sin(t)*d];
+      path([orbit(a,r),orbit(a+.42,r+4),orbit(a+.49,r),orbit(a+1.2,r+2)],'#c1f5ff',1.8);
+     }
+    }
+    ctx.restore();
+   }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
     if(m.key===timber){
@@ -991,9 +1029,10 @@ const BattleView=(()=>{
      if(zoom>=1.8)label(m.key,tip,4,-1,art(m.key),'挂树牵引',ink,m.cast);
      continue;
     }
-    if(m.key===waveform||m.key===adaptive){
+    if(m.key===ball){lightning(m,a,b);continue}
+    if(m.key===waveform||m.key===adaptive||m.key===vortex){
      const ink=color(m.key),wave=m.key===waveform,pin=points.find(p=>p.i===m.actor);
-     const occupied=pin&&Math.hypot(pin.u-b[0],pin.v-b[1])<=size*.6;
+     const occupied=pin&&(m.key===vortex||Math.hypot(pin.u-b[0],pin.v-b[1])<=size*.6);
      if(dist>.2){
       const dx=(b[0]-a[0])/dist,dy=(b[1]-a[1])/dist;
       path([a,b],wave?'#0d748eaa':'#15374c',wave?5:3);
@@ -1135,7 +1174,7 @@ const BattleView=(()=>{
     if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
     if(k===transfigure&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
-    const a=pin&&!c.spirit?[pin.u,pin.v]:px(unit?.point??c.point);
+    const a=pin&&!c.spirit&&!c.inFlight?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(k!=='ringmaster_wheel'&&k!==dzPoison&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;
@@ -1316,7 +1355,7 @@ const BattleView=(()=>{
    }
    for(const g of trails)label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
    for(const hit of scene.hits){
-    const pin=hit.key===soulRip&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.key===soulRip||hit.key===ball||hit.key===remnant)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
@@ -1328,6 +1367,10 @@ const BattleView=(()=>{
       const d=.75+j*tau/4,u=Math.cos(d),v=Math.sin(d);
       path([[x+r*u,y+r*v],[x+(r+5)*u,y+(r+5)*v]],tint,2);
      }
+    }else if(hit.key===ball||hit.key===remnant){
+     const r=size/2+2+hit.phase*12;
+     circle(x,y,r,tint+'20','#0b5dd4',3.8);
+     circle(x,y,r,null,'#deffff',1.9,[5,2]);
     }else if(hit.dazzle&&hit.heal){
      const ink='#72efa1',r=Math.max(size/2,9)+hit.phase*12;
      circle(x,y,r,ink+'24',ink,2.1);

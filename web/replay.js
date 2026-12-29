@@ -714,6 +714,30 @@ function exactSilencerStates(b,deaths){
    expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
  }
 }
+// The victim's own modifier determines effective Vortex control. Keep
+// nominal duration separate from observed removal or death.
+function exactStormPulls(b,deaths){
+ const actor=heroIndex('storm_spirit'),skill='storm_spirit_electric_vortex',kind='modifier_'+skill+'_pull';
+ if(actor<0||b?.version!==1||!b.names.includes(kind))return;
+ const immune=recordedDebuffImmunity(b);
+ for(const row of b.links){
+  const [at,target,id,source,,serial,parent,caster,button,stop,duration,ability,mask,ref]=row;
+  const c=b.casts[ref];
+  if(source!==actor||b.names[id]!==kind||b.names[button]!==skill||!statuses[target]||
+     data.teams[target]===data.teams[source]||!entityHandle(parent)||!entityHandle(ability)||
+     !entityHandle(caster)||!Number.isInteger(serial)||c?.[2]!==source||c[5]!==caster||
+     c[6]!==ability||c[1]!==button||at<c[0]||!(stop>at))continue;
+  const list=statuses[target],from=at/1000;
+  const end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  for(let i=list.length-1;i>=0;i--){
+   const s=list[i];
+   if(s.kind===kind&&!s.stolen&&key(s.actor)==='storm_spirit'&&Math.abs(s.from-from)<.1)list.splice(i,1);
+  }
+  if(end>from)list.push({from,end,removed:end,target,kind,skill,tag:'电子涡流 · 牵引',
+   actor:data.heroNames[source],benefit:false,mask,flags:16,stacks:[],nonPiercingImmunity:immune[target],
+   expectedEnd:duration>0?(at+duration)/1000:null});
+ }
+}
 // Native spell intervals distinguish an attached beetle from its damage
 // ticks, and the invisible part of Shukuchi from its earlier fade.
 function exactWeaverStates(b,deaths){
@@ -1107,6 +1131,7 @@ function packState(){
  exactCentaurStates(data.battle,deaths);
  exactSilencerStates(data.battle,deaths);
  exactDazzleStates(data.battle,deaths);
+ exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  exactBatriderStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
@@ -1528,7 +1553,8 @@ function renderMap(){
   const mark=marks?.length?BattleView.badge(marks):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
-  const cls='marker '+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
+  const cls='marker '+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};

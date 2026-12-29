@@ -132,6 +132,10 @@
 .mapState.mapStateDetail-morph-stun{border-color:#a4dcff;background:#224b67;top:-6px}
 .mapStateDetail-morph-stun small{right:14px}
 
+.mapState.mapStateDetail-storm-pull{border-color:#bdabff;background:#403c90;z-index:1}
+.mapStateDetail-storm-pull small{right:13px;background:#201947;color:#eee6ff;font-weight:bold}
+.marker.battleLightning>.mapPortrait{box-shadow:0 0 8px 4px #30adff;filter:brightness(1.3) saturate(1.2)}
+
 /* A gold clock means pending; a violet crossed corner means actually silent. */
 .battleLabel.battleSpellAlert{font-size:13px;background:#2c152bef;border:1px solid #ff9fc7;box-shadow:0 2px 9px #1b071acc}
 .battleSpellAlert .replay-art{width:19px;height:19px}
