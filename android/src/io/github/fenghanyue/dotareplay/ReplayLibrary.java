@@ -403,6 +403,7 @@ final class ReplayLibrary {
                             if(layer.equals("heroMarks"))entry.capabilities.add("monkeyKing:1");
                             if(layer.equals("sunders"))entry.capabilities.add("sunders:1");
                             if(layer.equals("seerUnits"))entry.capabilities.add("seerUnits:1");
+                            if(layer.equals("spellSteals")||layer.equals("fadeBolts"))entry.capabilities.add("rubick:1");
                             if(layer.equals("windTargets"))entry.capabilities.add("windTargets:1");
                             if(layer.equals("spiritBears"))entry.capabilities.add("spiritBears:1");
                             if(layer.equals("dazzleProjection"))entry.capabilities.add("dazzle:1");

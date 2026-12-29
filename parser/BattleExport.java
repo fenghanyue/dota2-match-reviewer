@@ -1052,6 +1052,7 @@ public final class BattleExport {
     }
     void reset() {
         terrorRoster=false;reflectionStart.clear();mirrors.clear();otherHealthChanges.clear();sunderHealth.clear();healthTick=-1;
+        lifts.clear();boltHeads.clear();returningSpells.clear();
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
         ships.clear();xMarks.clear();
@@ -2826,6 +2827,134 @@ public final class BattleExport {
         return true;
     }
 
+    private static final String LIFT="rubick_telekinesis", LAND=LIFT+"_land", BOLT="rubick_fade_bolt",
+        STEAL="rubick_spell_steal", LIFT_MOD="modifier_"+LIFT;
+    private final Map<Integer,Area> lifts=new LinkedHashMap<>();
+    private final List<Object[]> fadeBolts=new ArrayList<>(),spellSteals=new ArrayList<>();
+    private record Bounce(Cast cast,int target,int at) {}
+    private final List<Bounce> boltHeads=new ArrayList<>();
+    private record Theft(Cast cast,int flight,int first,int second) {}
+    private final Map<Integer,Theft> returningSpells=new HashMap<>();
+
+    // The land buttons can be pressed several times. The marker supplies a
+    // direction and a revised throw clock, never the actual impact position.
+    private void updateLifts(int tick) throws IOException {
+        for (var it=lifts.values().iterator();it.hasNext();) {
+            Area lift=it.next();
+            Cast c=lift.cast;
+            int target=slot(lift.parent);
+            Particle landed=null;
+            for (Particle p:particles.values()) {
+                if (p.age!=0 || p.caster!=c.source || p.origin==null) continue;
+                if (LAND.equals(p.name) && p.binding==lift.parent) landed=p;
+                if (!(LIFT+"_marker").equals(p.name) || p.rx<=0 || p.rx>3) continue;
+                Cast direction=closest(c.source==lift.parent?LAND+"_self":LAND,c.source,0,120);
+                if (direction==null || direction.tick!=tick || direction.time<c.time) continue;
+                if (++points>1900000) throw new SizeLimit();
+                lift.waves.add(direction.time);lift.waves.add(p.origin.ix());lift.waves.add(p.origin.iy());
+                lift.waves.add(millis(p.rx));
+            }
+            if (!endedMods.contains(lift.serial) && !deleted.contains(lift.parent) && landed==null) {
+                lift.sample();
+                continue;
+            }
+            int stop=statusTime(tick,target,c.slot,LIFT_MOD,false,now);
+            if (target<0 && landed!=null) for (Modifier m:pendingMods) {
+                if (m.ability==c.ability && m.caster==c.source && "modifier_stunned".equals(m.name)
+                        && slot(m.parent)>=0) {
+                    stop=statusTime(tick,slot(m.parent),c.slot,m.name,true,now);
+                    break;
+                }
+            }
+            lift.finish(stop);
+            it.remove();
+            if (landed==null || stop<=lift.from || c.level<1 || c.level>4) continue;
+            Point q=landed.origin;
+            int radius=275+c.level*25+areaBonus(c);
+            add(regions,stop,stop,c.id,lift.parent,q.x,q.y,radius,0,mask(entity(lift.parent)),
+                BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.INSTANT,
+                stop,List.of(),List.of(),0,stop,lift.serial);
+        }
+    }
+
+    // The first bolt binds both endpoints. Each subsequent particle binds
+    // only CP1; CP0 supplies its measured launch position. Match exactly one
+    // live chain, never interpolate over a missing bounce or a second cast.
+    private void fadeBolt(Particle p,int tick) throws IOException {
+        boolean first=(BOLT+"_head").equals(p.name);
+        if (p.age!=0 || !good(p.victim) || !good(p.caster) || !rules.enabled(BOLT)) return;
+        int previous=p.binding;
+        Cast c;
+        if (first) {
+            c=closest(BOLT,p.caster,0,120);
+            if (c==null || c.tick!=tick || c.slot<0 || c.source!=previous) return;
+        } else {
+            if (p.owner!=p.victim || p.origin==null) return;
+            Bounce prior=null;
+            for (Bounce b:boltHeads) {
+                if (b.cast.source!=p.caster || now-b.at<150 || now-b.at>350 || b.target==p.victim) continue;
+                if (prior!=null) {note("ambiguousFadeBolt");return;}
+                prior=b;
+            }
+            if (prior==null) {note("unmatchedFadeBolt");return;}
+            c=prior.cast;
+            previous=prior.target;
+            boltHeads.remove(prior);
+        }
+        boltHeads.add(new Bounce(c,p.victim,now));
+        if (p.origin==null || p.end==null || previous==p.victim) return;
+        int at=first?c.time:statusTime(tick,slot(p.victim),c.slot,"modifier_"+BOLT+"_debuff",true,now);
+        add(fadeBolts,Math.max(at,c.time),c.id,previous,p.victim,slot(previous),slot(p.victim),
+            p.origin.ix(),p.origin.iy(),p.end.ix(),p.end.iy(),mask(entity(previous)),mask(entity(p.victim)));
+    }
+
+    // Slot 3 receives the new spell. With Scepter slot 4 may receive
+    // the previous spell; optional companion buttons can change as well.
+    private int stolenSlot(Entity unit,int i) {
+        return handle(game.reference(unit,"m_vecAbilities."+SHORT[i]));
+    }
+    private void spellReceived(Modifier m,int tick) throws IOException {
+        Theft theft=returningSpells.get(m.ability);
+        if (theft==null || m.caster!=m.parent || m.parent!=theft.cast.source || m.serial<=0 ||
+                m.duration<=0 || m.isAura || endedMods.contains(m.serial)) return;
+        Entity owner=entity(m.parent);
+        int primary=stolenSlot(owner,3);
+        Entity button=entity(primary);
+        String k=spell(button);
+        if (!good(primary) || k==null || k.startsWith("rubick_") || k.startsWith("item_") ||
+                !Boolean.TRUE.equals(p(button,"m_bStolen")) || Boolean.TRUE.equals(p(button,"m_bHidden")) ||
+                integer(n(button,"m_iLevel"),0)<=0 || integer(n(owner,"m_iHealth"),0)<=0 ||
+                primary==theft.first || primary==theft.second) return;
+        Cast c=theft.cast;
+        int at=statusTime(tick,c.slot,c.slot,m.name,true,now);
+        if (at<c.time || at-c.time>5000 || key(k)<0) return;
+        add(spellSteals,at,c.id,key(k),primary,m.serial,theft.flight);
+        returningSpells.remove(m.ability);
+    }
+
+    private void rubickPacket(int tick) throws IOException {
+        if (!boltHeads.isEmpty()) boltHeads.removeIf(b->now-b.at>350);
+        if (!returningSpells.isEmpty()) returningSpells.values().removeIf(s->now-s.cast.time>5000);
+        for (Launch l:launches) {
+            if (l.attack || !good(l.ability) || !good(l.source)) continue;
+            Cast c=byAbility.get(l.ability);
+            if (c==null || !STEAL.equals(c.key) || c.tick!=tick || c.target!=l.source ||
+                    c.source!=l.target || c.slot<0 || !"rubick".equals(game.heroNames[c.slot]) ||
+                    !rules.enabled(STEAL)) continue;
+            Entity r=entity(c.source);
+            returningSpells.put(l.ability,new Theft(c,l.id,stolenSlot(r,3),stolenSlot(r,4)));
+        }
+        for (Modifier m:pendingMods) {
+            if (("modifier_"+STEAL).equals(m.name)) spellReceived(m,tick);
+            if (!LIFT_MOD.equals(m.name) || m.isAura || m.serial<=0 || !rules.enabled(LIFT)) continue;
+            Cast c=byAbility.get(m.ability);
+            if (c==null || c.tick!=tick || c.source!=m.caster || c.slot<0 || !LIFT.equals(c.key)) continue;
+            lifts.put(m.serial,new Area(c,m.parent,m.serial,c.time,m.duration,position(entity(m.parent)),
+                BattleRules.ENTITY|BattleRules.SPECIAL));
+        }
+        if (!lifts.isEmpty()) updateLifts(tick);
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         if (!m.isAura && (m.name.equals("modifier_"+FAN) || m.name.equals("modifier_phantom_assassin_blurred"))) {
             int actor=slot(m.caster),victim=slot(m.parent);
@@ -3492,6 +3621,7 @@ public final class BattleExport {
                 wheelDurations.put(p.owner,millis(v.getY()));
             if (i==1 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")
                     || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
+            if (i==1 && (LIFT+"_marker").equals(p.name)) p.rx=v.getX();
             if (i==1 && INNER.equals(p.name)) p.width=v.getX();
             if (i==2 && p.name.equals("terrorblade_scepter") && v.getX()!=v.getZ()) return;
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
@@ -3510,7 +3640,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if (ROAR.equals(p.name) && cp.hasFallbackPosition()) {
+                if ((ROAR.equals(p.name) || BOLT.equals(p.name) || (BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
                 }
@@ -5748,6 +5878,13 @@ public final class BattleExport {
                 // The talent identifies the effect, not a particular
                 // active cast or the hero who owned the previous target.
                 k=bounce;
+            } else if (STEAL.equals(k) && rules.enabled(STEAL)) {
+                // This tracking shot flies from the victim back to Rubick.
+                Cast request=byAbility.get(l.ability);
+                if (request!=null && request.source==l.target && request.target==l.source &&
+                        request.tick==packetTick && STEAL.equals(request.key)) {
+                    c=request;actor=request.slot;
+                }
             } else if (anonymousEcho(l)) {
                 c=falconEcho(l);
             } else if (BattleRules.PHANTOM.equals(k) && rules.enabled(k)) {
@@ -7054,6 +7191,7 @@ public final class BattleExport {
         updateMedusaGaze();
         updateSilencer(tick);
         shamanJars.values().removeIf(j->now>j.expected+135);
+        rubickPacket(tick);
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
         for (int id:newUnits) unitStart(id,tick);
@@ -7089,6 +7227,7 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (BOLT.equals(p.name) || (BOLT+"_head").equals(p.name)) fadeBolt(p,tick);
             if (CHAIN_PARTICLE.equals(p.name) && rules.enabled(TIMBER)) {
                 timberChain(pair.getKey(),p,tick);
                 if (p.used || now-p.created>1200 || endedParticles.contains(pair.getKey())) it.remove();
@@ -7410,6 +7549,9 @@ public final class BattleExport {
         for (SeerUnit u:seerLive.values()) u.finish(now+1);
         if (!seerUnits.isEmpty()) out.put("seerUnits",seerUnits);
         for (Area z:xMarks.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
+        if (!fadeBolts.isEmpty()) out.put("fadeBolts",fadeBolts);
+        if (!spellSteals.isEmpty()) out.put("spellSteals",spellSteals);
+        for (Area z:lifts.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Area z:ridges.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Area z:stompWarnings.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection passenger:centaurPassengers.values()) passenger.close(now+1,true);
