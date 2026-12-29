@@ -729,3 +729,4 @@ require("./test-battle-wyvern.cjs").synthetic();
 require("./test-battle-brewmaster.cjs").synthetic();
 require("./test-battle-cinder.cjs").synthetic();
 require("./test-battle-jakiro.cjs").synthetic();
+require("./test-battle-bane.cjs").synthetic();
