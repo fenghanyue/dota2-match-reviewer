@@ -2827,7 +2827,7 @@ public final class BattleExport {
         return true;
     }
 
-    private static final String LIFT="rubick_telekinesis", LAND=LIFT+"_land", BOLT="rubick_fade_bolt",
+    private static final String LIFT="rubick_telekinesis", LAND=LIFT+"_land", FADE_BOLT="rubick_fade_bolt",
         STEAL="rubick_spell_steal", LIFT_MOD="modifier_"+LIFT;
     private final Map<Integer,Area> lifts=new LinkedHashMap<>();
     private final List<Object[]> fadeBolts=new ArrayList<>(),spellSteals=new ArrayList<>();
@@ -2881,12 +2881,12 @@ public final class BattleExport {
     // only CP1; CP0 supplies its measured launch position. Match exactly one
     // live chain, never interpolate over a missing bounce or a second cast.
     private void fadeBolt(Particle p,int tick) throws IOException {
-        boolean first=(BOLT+"_head").equals(p.name);
-        if (p.age!=0 || !good(p.victim) || !good(p.caster) || !rules.enabled(BOLT)) return;
+        boolean first=(FADE_BOLT+"_head").equals(p.name);
+        if (p.age!=0 || !good(p.victim) || !good(p.caster) || !rules.enabled(FADE_BOLT)) return;
         int previous=p.binding;
         Cast c;
         if (first) {
-            c=closest(BOLT,p.caster,0,120);
+            c=closest(FADE_BOLT,p.caster,0,120);
             if (c==null || c.tick!=tick || c.slot<0 || c.source!=previous) return;
         } else {
             if (p.owner!=p.victim || p.origin==null) return;
@@ -2903,7 +2903,7 @@ public final class BattleExport {
         }
         boltHeads.add(new Bounce(c,p.victim,now));
         if (p.origin==null || p.end==null || previous==p.victim) return;
-        int at=first?c.time:statusTime(tick,slot(p.victim),c.slot,"modifier_"+BOLT+"_debuff",true,now);
+        int at=first?c.time:statusTime(tick,slot(p.victim),c.slot,"modifier_"+FADE_BOLT+"_debuff",true,now);
         add(fadeBolts,Math.max(at,c.time),c.id,previous,p.victim,slot(previous),slot(p.victim),
             p.origin.ix(),p.origin.iy(),p.end.ix(),p.end.iy(),mask(entity(previous)),mask(entity(p.victim)));
     }
@@ -3640,7 +3640,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if ((ROAR.equals(p.name) || BOLT.equals(p.name) || (BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
+                if ((ROAR.equals(p.name) || FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
                 }
@@ -7227,7 +7227,7 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
-            if (BOLT.equals(p.name) || (BOLT+"_head").equals(p.name)) fadeBolt(p,tick);
+            if (FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) fadeBolt(p,tick);
             if (CHAIN_PARTICLE.equals(p.name) && rules.enabled(TIMBER)) {
                 timberChain(pair.getKey(),p,tick);
                 if (p.used || now-p.created>1200 || endedParticles.contains(pair.getKey())) it.remove();
