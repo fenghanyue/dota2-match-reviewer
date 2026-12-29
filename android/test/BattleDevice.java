@@ -150,11 +150,48 @@ public class BattleDevice extends Instrumentation {
                 "return 'PASS '+all+' seek(ms)='+drag+' frame(ms)='+frame})()");
         report(result);
         if(!result.startsWith("\"PASS"))throw new IOException(result);
-        if(!legacy){checkMapTiles();checkMapUnits();}
+        if(!legacy){
+            checkMapTiles();checkMapUnits();
+            if(id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
+        }
         checkPlayback(window);
         if(!legacy){checkConnections();checkBlocks();checkAim();}
         if(!legacy&&id.equals("9165034472")){checkInvoker();checkAuras();checkStances();}
         runOnMainSync(activity::finish);
+    }
+    private void checkHeroCues()throws Exception{
+        String result=js("""
+            (()=>{
+              stop();setView('all');
+              const at=t=>{seek(t);return battle.at(seekTime,view)};
+              if(data.id=='9166249957'){
+                for(const [time,n] of [[3610.45,3],[3610.84,2],[3613.17,1],[3616.18,0],[3610.45,3]]){
+                  const s=at(time);
+                  if(s.grips.length!==n||[...s.baneStates.values()].filter(m=>m.type==='grip').length!==+!!n)
+                    return 'FAIL grip '+time;
+                }
+                if(!at(3933.17).baneTransfers.length)return 'FAIL Nightmare transfer';
+              }
+              if(data.id=='9170099995'){
+                const s=at(1329.7);
+                for(const k of ['jakiro_ice_path','jakiro_macropyre'])
+                  if(!s.areas.some(z=>z.key===k&&z.axis))return 'FAIL '+k;
+                if([...s.badges.values()].flat().filter(m=>m.detail==='jakiro-stun').length!==4)
+                  return 'FAIL Ice Path targets';
+              }
+              if(data.id=='9169039960'){
+                for(const [time,burn] of [[165.16,false],[166.15,true]]){
+                  const marks=[...at(time).brewStates.values()];
+                  if(marks.length!==2||marks.some(m=>m.burning!==burn))return 'FAIL brew '+time;
+                }
+                if(at(697.82).brewSpirits[0]?.units.length!==3||at(712.067).brewSpirits.length)
+                  return 'FAIL Primal Split';
+              }
+              return 'PASS hero cues '+data.id;
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS hero cues"))throw new IOException(result);
     }
     private void checkInvoker()throws Exception{
         String result=js("""

@@ -68,6 +68,7 @@ function audit(file,legacy=false){
   assert.ok(by(at(t).flights,brew).some(o=>o.cast===f[6]));
   assert.equal(by(at(t,d.teams[f[3]]===2?'dire':'rad').flights,brew).length,0);
  }
+ assert.equal(flights.length,splashes.length);
  assert.equal(new Set(flights.map(f=>f[6])).size,flights.length);
  for(const r of b.brewStates){
   const [start,end,phase,,actor,handle,,normal]=r;
@@ -98,8 +99,11 @@ function audit(file,legacy=false){
  console.log(d.id,'claps, barrels, splashes, soaked, ignited, slow',rings.length,flights.length,splashes.length,
   ...[0,1,2].map(k=>b.brewStates.filter(r=>r[2]===k).length));
 }
-synthetic();
-if(process.argv[2])for(const id of ['9169039960','9169999913','9169799865'])
- audit(path.join(process.argv[2],id+'.json'));
-if(process.argv[3])audit(process.argv[3],true);
-console.log('PASS Cinder Brew and Thunder Clap');
+module.exports={synthetic};
+if(require.main===module){
+ synthetic();
+ if(process.argv[2])for(const id of ['9169039960','9169999913','9169799865'])
+  audit(path.join(process.argv[2],id+'.json'));
+ if(process.argv[3])audit(process.argv[3],true);
+ console.log('PASS Cinder Brew and Thunder Clap');
+}

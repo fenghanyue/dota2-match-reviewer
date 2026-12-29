@@ -162,13 +162,16 @@ function real(dir,id){
  }
  console.log('PASS',id,JSON.stringify(n));return n;
 }
-synthetic();
-const [dir,...requested]=process.argv.slice(2);
-if(dir){
- const ids=requested.length?requested:fs.readFileSync(path.join(__dirname,'../docs/battle/full-map/aim.tsv'),'utf8')
-  .split('\n').filter(s=>s.split('\t')[2]===breath).map(s=>s.split('\t')[0]);
- const total={};
- for(const id of ids)for(const [k,v] of Object.entries(real(dir,id)))total[k]=(total[k]||0)+v;
- if(!requested.length)assert.deepEqual([ids.length,total.unit,total.ground,total.paths,total.pyres,total.walls],[10,405,169,340,102,72]);
- console.log('PASS',ids.length,'DEM exports',total);
+module.exports={synthetic};
+if(require.main===module){
+ synthetic();
+ const [dir,...requested]=process.argv.slice(2);
+ if(dir){
+  const ids=requested.length?requested:fs.readFileSync(path.join(__dirname,'../docs/battle/full-map/aim.tsv'),'utf8')
+   .split('\n').filter(s=>s.split('\t')[2]===breath).map(s=>s.split('\t')[0]);
+  const total={};
+  for(const id of ids)for(const [k,v] of Object.entries(real(dir,id)))total[k]=(total[k]||0)+v;
+  if(!requested.length)assert.deepEqual([ids.length,total.unit,total.ground,total.paths,total.pyres,total.walls],[10,405,169,340,102,72]);
+  console.log('PASS',ids.length,'DEM exports',total);
+ }
 }
