@@ -1661,7 +1661,7 @@ public final class BattleExport {
     private static final String SHARDS="tusk_ice_shards", SNOW="tusk_snowball",
         ROLL="modifier_tusk_snowball_movement", RIDER=ROLL+"_friendly",
         WALRUS_PUNCH="tusk_walrus_punch", KICK="tusk_walrus_kick", BUDDIES="tusk_drinking_buddies";
-    private record TuskMotion(Cast cast,Modifier mod,int target,int start,Point from,int radius) {}
+    private record TuskMotion(Cast cast,Modifier mod,int target,int start,Point from,int radius,Area track) {}
     private final Map<Integer,TuskMotion> tuskMotions=new LinkedHashMap<>();
     private final Map<Integer,Object[]> snowballs=new HashMap<>();
 
@@ -1692,7 +1692,12 @@ public final class BattleExport {
         if (carrier) snowballs.put(m.serial,row);
         if ((kick && m.parent!=m.caster || pull && j>=0) && position(unit)!=null) {
             int radius=kick?250+areaBonus(c):0;
-            tuskMotions.put(m.serial,new TuskMotion(c,m,j,Math.max(now,c.time),position(unit),radius));
+            // A lethal kick closes the public creep's health track at once.
+            // The same entity can keep flying until air time actually ends.
+            int start=Math.max(now,c.time);
+            Area track=kick && j<0 && BattleCreeps.kind(name(unit),definition(unit),integer(n(unit,"m_iTeamNum"),-1),false)>=0
+                ? new Area(c,m.parent,m.serial,start,m.duration,position(unit),BattleRules.ENTITY|BattleRules.SPECIAL) : null;
+            tuskMotions.put(m.serial,new TuskMotion(c,m,j,start,position(unit),radius,track));
         }
         return true;
     }
@@ -1708,11 +1713,16 @@ public final class BattleExport {
         for (var it=tuskMotions.values().iterator();it.hasNext();) {
             TuskMotion motion=it.next();
             Modifier m=motion.mod;
+            Area track=motion.track;
+            if (track!=null && now>=motion.start) track.sample();
             if (!endedMods.contains(m.serial) && !deleted.contains(m.parent) && now-motion.start<3000) continue;
             it.remove();
             Entity unit=entity(m.parent);
             Point dest=position(unit);
             if (!endedMods.contains(m.serial) || dest==null || now<=motion.start || motion.from.distance(dest)<1) continue;
+            if (track!=null && !track.changes.isEmpty()) add(regions,motion.start,now,motion.cast.id,m.parent,
+                x(motion.from),y(motion.from),0,m.duration,track.firstMask,track.evidence,motion.start,
+                track.changes,List.of(),BattleRules.BAND,motion.start,m.serial);
             add(moves,motion.start,now,motion.cast.id,motion.target,x(motion.from),y(motion.from),x(dest),y(dest),
                 mask(unit)&mask(entity(m.caster)),m.parent,motion.radius,m.serial);
         }

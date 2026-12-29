@@ -1531,6 +1531,10 @@ const BattleView=(()=>{
      circle(...a,3,'#0f1a24',color(m.key),1.6);
      if(dist>4){arrow(a,tip,'#07172a',4.5);arrow(a,tip,color(m.key),2.6)}
      if(m.ended)circle(...b,size*.56,null,color(m.key),1.7);
+     else if(m.airborne){
+      circle(...b,5,'#1e2432',color(m.key),2);
+      if(zoom>=3)label(kick,b,3,-1,art(kick),'飞踢 '+(Math.max(100,m.remaining)/1000).toFixed(1));
+     }
      continue;
     }
     if(m.key===grenade||m.key===inner||m.key===blind||m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){

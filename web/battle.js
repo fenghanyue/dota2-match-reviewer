@@ -1222,7 +1222,17 @@ const BattleIndex=(()=>{
       !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||Math.abs(m.end-r[1])>70||Math.abs(m.from-r[0])>70)continue;
    const start=Math.max(c[0],m.from),row=[start,m.end,...r.slice(2)];
    if(m.end<=start)continue;
-   if(key===kick)index.add('tuskMove',row,start,m.end+360,m.r);
+   if(key===kick){
+    // The kick can kill a creep on contact. Keep its air-time trace
+    // independent of the public creep layer's live health and position.
+    if(r[3]===-1){
+     const trace=b.regions.find(z=>z[2]===r[2]&&z[3]===r[9]&&z[15]===r[11]&&
+      z[0]===r[0]&&z[1]===r[1]&&z[9]===9&&z[13]===3&&z[11].length);
+     const life=trace&&data.creeps?.tracks?.find(a=>a[0]===r[9]&&a[5]<=r[0]&&a[4]>=r[0]-70);
+     if(life)m.trace={path:trace[11],layer:life[2]<4?'lanes':'neutrals'};
+    }
+    index.add('tuskMove',row,start,m.end+360,m.r);
+   }
    else if(slot(r[3])&&data.teams[r[3]]===data.teams[c[2]]){
     if(!twinPulls.has(r[2]))twinPulls.set(r[2],[]);
     twinPulls.get(r[2]).push({row,link:m.r});
@@ -1555,6 +1565,7 @@ const BattleIndex=(()=>{
      index.add('plagueWard',{from,end,actor:b.casts[id][2],handle,point:[x,y],mask,track},from,end);
     continue;
    }
+   if(kind==='regions'&&castKey(b.casts[r[2]])===kick)continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    // Stay and return particles can be born together. The generic
    // CP0-only region then spans the returning projectile and has no
@@ -1820,11 +1831,15 @@ const BattleIndex=(()=>{
      const c=b.casts[r[2]],key=castKey(c),actor=r[3],ended=t>=r[1];
      if(!allowedKey(key)||!showCast(c,side,t))continue;
      const unit=slot(actor)?hero(actor,t,side):creeps?.(Math.min(t,r[1]-1),p.layers,null,[from,end,0,r[9]])[0];
-     if(!unit)continue;
+     const trace=!unit&&side==='all'&&tuskMotions.get(r[11])?.trace;
+     if(!unit&&(!trace||!p.layers[trace.layer]))continue;
      if(side!=='all'&&(!slot(actor)||!visible(extra[12],side)||!known(actor,from,side)||!known(actor,extra[0],side)||
         ended&&(!visible(r[8],side)||!known(actor,r[1],side)||!known(actor,extra[9],side))))continue;
-     const dest=ended?r.slice(6,8):slot(actor)?unit:[unit.x,unit.y];
-     if(p.layers.flights)out.moves.push({key,actor,cast:r[2],origin:r.slice(4,6),dest,ended,handle:r[9]});
+     const sample=trace?last(trace.path,t,4):-1;
+     const dest=ended?r.slice(6,8):slot(actor)?unit:unit?[unit.x,unit.y]:
+      sample<0?r.slice(4,6):trace.path.slice(sample+1,sample+3);
+     if(p.layers.flights)out.moves.push({key,actor,cast:r[2],origin:r.slice(4,6),dest,ended,handle:r[9],
+      ...trace&&!ended?{airborne:true,remaining:Math.max(0,extra[10]-(t-from))}:{}});
      if(ended&&key===kick&&p.layers.areas&&r[10]>0&&r[10]<=1000)
       out.areas.push({key,actor:c[2],cast:r[2],owner:r[9],point:dest,radius:r[10],impact:true,from:r[1],phase:(t-r[1])/360});
      continue;
