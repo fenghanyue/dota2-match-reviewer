@@ -233,13 +233,21 @@ public final class BattleExport {
     @OnMessage(CDOTAUserMsg_SpectatorPlayerUnitOrders.class)
     public void order(Context ctx,CDOTAUserMsg_SpectatorPlayerUnitOrders o) {
         if (!game.active) return;
+        if (!baneLive.isEmpty()&&o.getOrderType()==4&&!o.getQueue()&&o.getUnitsCount()<=64) {
+            int target=handle(index(o.getTargetIndex()));
+            for (int i=0;i<o.getUnitsCount();i++) {
+                int source=handle(index(o.getUnits(i)));
+                if (good(source)&&good(target)&&nightmareAttacks.size()<1024)
+                    nightmareAttacks.put(source,new Order(ctx.getTick(),source,0,null,4,target,null,o.getSequenceNumber()));
+            }
+        }
         // A move, stop, attack or queued order also invalidates the hint.
         if (o.getUnitsCount()>64) Arrays.fill(pendingAim,null);
         else for (int i=0;i<o.getUnitsCount();i++) {
             int j=slot(handle(index(o.getUnits(i))));
             if (j>=0) pendingAim[j]=null;
         }
-        if (o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=30) || !o.hasAbilityId()) return;
+        if (o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=30 && o.getOrderType()!=40) || !o.hasAbilityId()) return;
         Entity a=index(o.getAbilityId());
         String k=spell(a);
         if (k==null) return;
@@ -247,7 +255,9 @@ public final class BattleExport {
         for (int i=0;i<Math.min(64,o.getUnitsCount());i++) {
             Entity source=index(o.getUnits(i));
             if (source==null) continue;
-            if (o.getOrderType()==20) {
+            // Alternative cast mode is a private button change, not a successful Nightmare.
+            if (o.getOrderType()==40 && (!NIGHTMARE.equals(k) || !rules.enabled(k))) continue;
+            if (o.getOrderType()==20 || o.getOrderType()==40) {
                 if (autoOrders.size()<1024) autoOrders.merge(handle(a),handle(source),(first,last)->first.equals(last)?first:0);
                 continue;
             }
@@ -341,7 +351,7 @@ public final class BattleExport {
             Entity button=entity(handle);
             String k=spell(button);
             if (k==null || handle(findButton(game.heroes[j],k))!=handle) continue;
-            if (p(button,"m_bAutoCastState") instanceof Boolean on)
+            if (p(button,NIGHTMARE.equals(k)?"m_bAltCastState":"m_bAutoCastState") instanceof Boolean on)
                 add(actions,now,key(k),j,source,handle,on?1:0,-1,tick,0);
         }
         autoOrders.clear();autoChanges.clear();
@@ -393,6 +403,9 @@ public final class BattleExport {
         // game start. Hold one packet, then classify on the real horn.
         boolean closing=!game.active && closingLog(t,game.endTick,e.getTimestamp(),game.endTime);
         if (!game.active && !closing && (game.startTick>=0 || !cast || !realActor)) return;
+        if (game.active && (type.equals("modifier_add")||type.equals("modifier_remove")) &&
+                baneKind(k)>=0 && baneTimes.size()<4096)
+            baneTimes.put(new BaneStamp(baneKind(k),actor,target,type.equals("modifier_add")),logTime(e));
         if (game.active && realActor && "storm_spirit".equals(actor)) {
             if (type.equals("damage") && REMNANT.equals(k) && e.getValue()>0)
                 remnantDamageTime=logTime(e); // includes creeps and neutrals
@@ -822,7 +835,7 @@ public final class BattleExport {
     private final Map<Integer,Entity> objectives=new LinkedHashMap<>();
     private final Map<Integer,Integer> objectiveHealth=new HashMap<>();
     private final Map<Integer,Entity> channelChanges=new LinkedHashMap<>();
-    private record ButtonFields(FieldPath channel,FieldPath auto) {}
+    private record ButtonFields(FieldPath channel,FieldPath auto,FieldPath alt) {}
     private final Map<DTClass,ButtonFields> buttonFields=new IdentityHashMap<>();
     private final Map<Integer,Set<String>> talents=new HashMap<>();
 
@@ -897,6 +910,123 @@ public final class BattleExport {
                 c=null;
             monkeyMarks[j][kind]=new MonkeyMark(m,now,c);
         }
+    }
+
+    // The log dates the effect; the modifier table identifies the affected unit,
+    // the casting entity and its own spell. Two Grip illusions share a log name.
+    private static final String NIGHTMARE="bane_nightmare", GRIP="bane_fiends_grip";
+    private static int baneKind(String name) {
+        if (name==null) return -1;
+        return switch(name) {
+            case "modifier_"+NIGHTMARE -> 0;
+            case "modifier_"+NIGHTMARE+"_invulnerable" -> 1;
+            case "modifier_"+GRIP -> 2;
+            case "modifier_"+GRIP+"_cast_illusion" -> 3;
+            default -> -1;
+        };
+    }
+    private record BaneStamp(int kind,String actor,String target,boolean add) {}
+    private final Map<BaneStamp,Integer> baneTimes=new HashMap<>();
+    private final Map<Integer,BaneState> baneLive=new LinkedHashMap<>();
+    private final List<Object[]> baneStates=new ArrayList<>();
+    private final Map<Integer,Order> nightmareAttacks=new HashMap<>();
+    private final class BaneState {
+        final Modifier m;
+        final Cast cast;
+        final int kind,from,target,previous;
+        final String victim;
+        final Point direction;
+        final List<Integer> track=new ArrayList<>();
+        BaneState(Modifier m,Cast c,int kind,BaneState prior) {
+            this.m=m;cast=c;this.kind=kind;
+            target=slot(m.parent);victim=game.unitName(entity(m.parent));
+            from=Math.max(c.time,stamp(true));
+            previous=prior==null?0:prior.m.parent;
+            direction=kind!=0?null:prior!=null?prior.direction:nightmareVector(c,m);
+        }
+        int stamp(boolean add) {
+            Integer time=baneTimes.get(new BaneStamp(kind,game.heroNames[cast.slot],victim,add));
+            return time!=null && Math.abs(time-now)<=100 ? time : now;
+        }
+        void sample() throws IOException {
+            Entity a=entity(m.parent),b=entity(m.caster);
+            Point p=position(a),q=position(b);
+            int n=track.size(),tm=mask(a),sm=mask(b);
+            if (p==null||q==null||n>0&&track.get(n-7)>=now) return;
+            if (n>0&&track.get(n-6)==x(p)&&track.get(n-5)==y(p)&&track.get(n-4)==tm&&
+                    track.get(n-3)==x(q)&&track.get(n-2)==y(q)&&track.get(n-1)==sm) return;
+            if (++points>1900000) throw new SizeLimit();
+            track.add(n==0?from:now);track.add(x(p));track.add(y(p));track.add(tm);
+            track.add(x(q));track.add(y(q));track.add(sm);
+        }
+        void close(int end) throws IOException {
+            trimAfter(track,7,end-1);
+            if (end<=from||track.isEmpty()) return;
+            add(baneStates,from,end,cast.id,kind,target,m.parent,m.caster,m.ability,m.serial,
+                    m.duration,x(direction),y(direction),previous,track);
+        }
+    }
+    private Point nightmareVector(Cast c,Modifier m) {
+        if (c.target!=m.parent || !Boolean.FALSE.equals(p(entity(c.ability),"m_bAltCastState"))) return null;
+        Object[] row=casts.get(c.id);
+        if ((int)row[11]!=6) return null;
+        Point p=position(entity(c.target));
+        if (p!=null) for (Iterator<Order> it=orders.descendingIterator();it.hasNext();) {
+            Order o=it.next();
+            if (o.tick<(int)row[15]) break;
+            if (o.type==30 && o.tick==(int)row[15] && o.ability==c.ability && o.source==c.source &&
+                    o.target==c.target && o.point!=null && o.point.distance(p)>1)
+                return new Point(o.point.x-p.x,o.point.y-p.y);
+        }
+        return null;
+    }
+    private BaneState nightmareHandoff(Cast c,Modifier m,int tick) {
+        // An attack on a sleeper is intercepted before it launches or deals
+        // damage. Require the attack order AND a same-clock state handoff.
+        Order attack=nightmareAttacks.get(m.parent);
+        if (attack==null||tick-attack.tick>30||m.parent==c.source) return null;
+        for (BaneState s:baneLive.values()) {
+            if (s.cast!=c||s.kind!=0||attack.target!=s.m.parent||attack.tick<c.tick) continue;
+            Integer removed=baneTimes.get(new BaneStamp(0,game.heroNames[c.slot],s.victim,false));
+            Integer added=baneTimes.get(new BaneStamp(0,game.heroNames[c.slot],game.unitName(entity(m.parent)),true));
+            if (removed!=null&&removed.equals(added)&&Math.abs(removed-now)<=100) return s;
+        }
+        return null;
+    }
+    private Cast gripOwner(Modifier m) {
+        // The summon modifier binds the illusion handle to its real creator.
+        // The illusion's own channel then acts through a different button.
+        for (Modifier summon:modifiers.values()) if (summon.parent==m.caster&&
+                summon.name.equals("modifier_"+GRIP+"_illusion")&&summon.ability!=m.ability) {
+            Cast c=byAbility.get(summon.ability);
+            if (c!=null&&GRIP.equals(c.key)&&c.source==summon.caster&&c.target==m.parent&&
+                    now-c.time<=300&&c.slot>=0&&(c.flags&2)!=0) return c;
+        }
+        return null;
+    }
+    private void updateBane(int tick) throws IOException {
+        for (Modifier m:pendingMods) {
+            int kind=baneKind(m.name);
+            if (kind<0||endedMods.contains(m.serial)||!good(m.caster)||!good(m.ability)||
+                    m.duration<=0||endedUnit(m.parent)) continue;
+            String k=kind<2?NIGHTMARE:GRIP;
+            if (!rules.enabled(k)||!k.equals(spell(entity(m.ability)))) continue;
+            Cast c=kind==3?gripOwner(m):byAbility.get(m.ability);
+            if (c==null||c.slot<0||!k.equals(c.key)||kind!=3&&c.source!=m.caster||
+                    kind==2&&m.parent!=c.target) continue;
+            BaneState prior=kind==0?nightmareHandoff(c,m,tick):null;
+            BaneState state=new BaneState(m,c,kind,prior);
+            baneLive.put(m.serial,state);
+        }
+        if (baneLive.isEmpty()) return;
+        for (Iterator<BaneState> it=baneLive.values().iterator();it.hasNext();) {
+            BaneState s=it.next();Modifier m=s.m;
+            if (endedMods.contains(m.serial)||endedUnit(m.parent)||s.kind>=2&&endedUnit(m.caster)||
+                    s.kind==3&&real(n(entity(m.ability),"m_flChannelStartTime"),0)<=0) {
+                s.close(s.stamp(false));it.remove();
+            } else s.sample();
+        }
+        if (baneLive.isEmpty()) nightmareAttacks.clear();
     }
 
     private static final String NAPALM="batrider_sticky_napalm", FLAMEBREAK="batrider_flamebreak",
@@ -1037,6 +1167,7 @@ public final class BattleExport {
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        baneTimes.clear();baneLive.clear();nightmareAttacks.clear();
         stormMoves.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
@@ -1206,10 +1337,11 @@ public final class BattleExport {
     public void changed(Entity e,FieldPath[] paths,int count) {
         if (!game.active) return;
         ButtonFields fields=buttonFields.computeIfAbsent(e.getDtClass(),x->new ButtonFields(
-            e.getFieldPathForName("m_flChannelStartTime"),e.getFieldPathForName("m_bAutoCastState")));
+            e.getFieldPathForName("m_flChannelStartTime"),e.getFieldPathForName("m_bAutoCastState"),e.getFieldPathForName("m_bAltCastState")));
         for (int j=0;j<count;j++) {
             if (paths[j].equals(fields.channel)) channelChanges.put(e.getHandle(),e);
-            if (paths[j].equals(fields.auto)) autoChanges.add(e.getHandle());
+            if (paths[j].equals(fields.auto) || paths[j].equals(fields.alt) && NIGHTMARE.equals(spell(e)))
+                autoChanges.add(e.getHandle());
         }
     }
 
@@ -5974,6 +6106,11 @@ public final class BattleExport {
             if (old!=null && old.cast==c) continue;
             channelEnd(id);
             int normal=BattleRules.SPRING.equals(k) && !monkeySpring(c)?0:BattleCatalog.channel(k,c.level);
+            if (GRIP.equals(k) && rules.enabled(k)) {
+                // The advertised grip includes spell duration amplification.
+                for (Modifier m:pendingMods) if (baneKind(m.name)==2&&m.caster==c.source&&
+                        m.ability==id&&m.parent==c.target&&m.duration>0) normal=m.duration;
+            }
             if (RETURN_BEAR.equals(k) && rules.enabled(k)) normal=3000;
             String chanMod=BattleRules.channelModifier(k);
             if (chanMod!=null) {
@@ -6234,6 +6371,7 @@ public final class BattleExport {
         }
     }
     private void updateObjects(int tick) throws IOException {
+        updateBane(tick);
         updateConnections(tick);
         updateIoTethers();
         updateRelocates(tick);
@@ -6579,6 +6717,8 @@ public final class BattleExport {
             add(passives,s.start(),Math.min(now+1,s.end()),s.slot(),s.hero(),s.handle(),
                 ability,state,s.serial(),s.count());
         }
+        for (BaneState s:baneLive.values()) s.close(now+1);
+        if (!baneStates.isEmpty()) out.put("baneStates",baneStates);
         for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
         for (TrackedDebuff state:trackedDebuffs.values()) state.close(now+1);
         for (DazzleProjection z:dazzleLive.values()) z.finish(now+1);
