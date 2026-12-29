@@ -497,6 +497,27 @@ public final class ReplayLibraryTest {
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Witch Doctor ward layer");}
                 catch(IOException expected){}
             }
+            String anchor="[100,500,-1,0,1,22,12000,13000,10000,15,15,[100,12000,13000,15,16,300,12040,13050,15,12]]";
+            String twoPlayers=medusa.replace("\"heroNames\":[\"bex\"]","\"heroNames\":[\"tidehunter\",\"weaver\"]")
+                    .replace("\"teams\":[2]","\"teams\":[2,3]")
+                    .replace("[[2,3]],[]","[[2,3],[4,5]],[]")
+                    .replace("[[-1,6]],[]","[[-1,6],[0]],[]")
+                    .replace("[0],[]","[0,0],[]")
+                    .replace("\"life\":[[0,1]]","\"life\":[[0,1],[0,1]]")
+                    .replace("\"paths\":[[-1,2,3,100,4,0]]","\"paths\":[[-1,2,3,100,4,0],[-1,4,5,100,0,0]]");
+            String tide=twoPlayers.replace("\"hits\":[]","\"tideAnchors\":["+anchor+"],\"hits\":[]");
+            Files.writeString(file.toPath(),tide);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("tidehunterAnchor:1"),"record Tidehunter anchor layer");
+            for(String bad:List.of(anchor.replace("100,500","100,100"),anchor.replace("100,500","100,10000000"),
+                    anchor.replace("-1,0,1","9,0,1"),anchor.replace("-1,0,1","-1,0,0"),
+                    anchor.replace(",22,",",16777215,"),anchor.replace("[100,12000","[120,12000"),
+                    anchor.replace(",15,16,",",15,17,"),anchor.replace(",15,12]",",15,0]"),
+                    anchor.replace("300,12040","500,12040"),anchor.replace("15,12]","15]"))){
+                Files.writeString(file.toPath(),tide.replace(anchor,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Tidehunter anchor "+bad);}
+                catch(IOException expected){}
+            }
             for(String bad:List.of(
                     versioned.replace("frameDeltas\":1","frameDeltas\":2"),
                     versioned.replace("\"frameDeltas\":1,",""),

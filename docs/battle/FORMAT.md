@@ -283,6 +283,8 @@
 
 [半人马战行者](full-map/centaur.md)使用 `diagnostics.centaurEvidence`。`regions` 的跟随预警按蓄力状态结束，`centaur_warstomp` 落地粒子单独写瞬时行。`links` 记录马蹄践踏实际眩晕、真大招的独立受益者、马车主人及实际乘客。乘车 `connections` 的目标、施法、开始及结束沿用现有结构，第 5、6 列均取实际乘车状态序号；抛起阶段没有乘车连线。旧 JSON 可按原方式读取。
 
+[潮汐猎人](full-map/tidehunter.md)使用 `diagnostics.tidehunterEvidence` 与可选的 `battle.tideAnchors`。主动海妖外壳（`modifier_tidehunter_kraken_shell_boost`）与毁灭逐人眩晕（`modifier_tidehunter_ravage`）以真实起止与状态序号写入 `links`；被动强驱散（`tidehunter_krakenshell_purge` 粒子）写入 `links`（状态名 `tidehunter_kraken_shell_purge`，第 13 列记录同帧是否有战斗日志驱散）；20 级净化自动锚击写入 `links`（状态名 `tidehunter_anchor_hero`，第 13 列为实测半径），与手动锚击瞬时 `regions` 共用范围圈绘制并按 70 毫秒窗口去重。毁灭冲击波以固定圆心（`CP0`）、实测半径（7.42 基础 1,250 加范围加成）与传播时长（`round(半径 × 1000 / 725)` 毫秒）写入 `regions`。重如铁锚在弹道实际命中并生成 `modifier_tidehunter_dead_in_the_water` 后写入 `tideAnchors`，每行 12 列为 `[开始,结束,施放号,施法英雄,目标英雄,锚句柄,初始X,初始Y,标称时长,锚初始视野,目标初始视野,轨迹]`，轨迹按每 5 项 `[毫秒,X,Y,视野,生命]` 记录锚位移与 4 格（1–16 点）生命变化；旧 JSON 缺少上述字段时沿用通用回放。
+
 [光环与开关](auras.md)沿用以上字段。光环按目标位、状态、技能和施法位分组，来源单位在十名英雄之外时施法位为 -1。要求光环来源、目标、施法者、技能四个实体编号有效，起点双向唯一，起止偏差各至多 70 毫秒。双方都记录到终场时，结束取比赛时长加 1 毫秒。腐烂另按主英雄实体排除分身，用主身序号确定移除，多条候选至多相隔 70 毫秒，取最晚起点和共同视野。
 
 开关把 `casts` 的开启标记与同一英雄、技能、录像帧、比赛毫秒的无固定时长自身状态配对。同一施法者和技能实体的下一次开关、效果移除和比赛末尾中，取最早的界限。地图上的持续图标按原技能或物品筛选，详情按状态可见性筛选。

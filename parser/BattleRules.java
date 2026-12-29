@@ -118,7 +118,7 @@ final class BattleRules {
         return switch (resource) {
             case "abyssal_underlord_firestorm_wave" -> 4;
             case "ancient_ice_vortex", "lich_ice_spire" -> 5;
-            case "bex_cosmic_horrors_impact" -> 2;
+            case "bex_cosmic_horrors_impact", "tidehunter_anchor_hero" -> 2;
             default -> 1;
         };
     }
@@ -235,6 +235,8 @@ final class BattleRules {
             case "tusk_frostmage_snowball_tracking" -> "tusk_snowball";
             case "bristleback_ti7_nasal_goo_proj","bristleback_viscous_nasal_goo" -> "bristleback_viscous_nasal_goo";
             case "hoodwink_sharpshooter_projectile" -> "hoodwink_sharpshooter";
+            case "tidehunter_gush", "tidehunter_arcana_gush", "tidehunter_gush_upgrade" -> "tidehunter_gush";
+            case "tidehunter_anchor_chain_proj", "tidehunter_arcana_anchor_chain" -> "tidehunter_dead_in_the_water";
             default -> null;
         };
         return k!=null && enabled(k) ? k : null;
@@ -245,10 +247,10 @@ final class BattleRules {
     static boolean mapObject(String ability,String unit,String modifier) {
         if (unit==null || ability==null || unit.startsWith("npc_dota_hero_")) return false;
         if ("npc_dota_thinker".equals(unit)) return true;
-        // Zombies and spiderlings can carry the same ability's modifiers.
-        // Require the actual summon definition for tombstones and webs.
+        // Zombies, spiderlings and pre-spawned anchors are bound by their
+        // own verified entities instead of generic modifier presence.
         if (ability.equals("undying_tombstone") || ability.equals("broodmother_spin_web")
-                || ability.equals(SPIRIT)) return false;
+                || ability.equals(SPIRIT) || ability.equals("tidehunter_dead_in_the_water")) return false;
         return (sameCast(ability,modifier) || "modifier_kill".equals(modifier))
             && !unit.startsWith("npc_dota_creep_") && !unit.startsWith("npc_dota_neutral_")
             && !unit.equals("npc_dota_roshan") && !unit.equals("npc_dota_base_additive");
@@ -302,6 +304,7 @@ final class BattleRules {
             case "drow_ranger_wave_of_silence" -> new Width(250,250);
             case "drow_ranger_multishot" -> new Width(90,90);
             case "windrunner_powershot", "venomancer_venomous_gale" -> new Width(125,125);
+            case "tidehunter_gush" -> distance>=2000 ? new Width(260,260) : null;
             default -> null;
         };
     }
@@ -421,7 +424,7 @@ final class BattleRules {
     }
     static boolean direct(String k) {
         return k.equals("sniper_assassinate") || k.equals("sven_storm_bolt") ||
-            k.equals("dragon_knight_dragon_tail") || k.equals(CASK);
+            k.equals("dragon_knight_dragon_tail") || k.equals(CASK) || k.equals("tidehunter_gush");
     }
     static boolean motion(String k) {
         return k.equals("modifier_item_forcestaff_active") || k.startsWith("modifier_item_hurricane_pike_active")

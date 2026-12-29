@@ -754,3 +754,4 @@ require("./test-battle-venomancer.cjs").synthetic();
 require("./test-battle-leshrac.cjs").synthetic();
 require("./test-battle-lycan.cjs").synthetic();
 require("./test-battle-largo.cjs").synthetic();
+require("./test-battle-tidehunter.cjs").synthetic();

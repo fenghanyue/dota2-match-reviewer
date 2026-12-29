@@ -4,6 +4,8 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**v0.7.16 潮汐猎人回放**　[潮汐猎人](docs/battle/full-map/tidehunter.md)的毁灭以施放瞬间为固定圆心向外扩散，受影响英雄按实际命中顺序独立倒计时；普通与神杖巨浪分开显示追踪与推进波浪；海妖外壳区分主动计时与被动「强驱散」并支持同屏共存；手动与 20 级净化自动锚击共用实时范围圈；重如铁锚落地后同步跟踪锚位移、4 格生命、锁链与倒计时。
+
 **v0.7.15 五位英雄的战斗回放**　地图上可以看到[戴泽](docs/battle/full-map/dazzle.md)的薄葬倒计时和灵魂投影、[敌法师](docs/battle/full-map/antimage.md)的闪烁与法术反弹、[电炎绝手](docs/battle/full-map/snapfire.md)的逐发火球和队友被喷吐后的飞行轨迹、[独行德鲁伊](docs/battle/full-map/lone-druid.md)从开局起的熊灵位置与血条，以及[发条技师](docs/battle/full-map/clockwerk.md)的钩爪牵引、独立齿轮和照明火箭。已有比赛重新解析原始录像后可补齐新效果。
 
 **v0.7.14 沉默术士回放**　遗言分别显示等待和沉默，范围遗言按实体区分米波本体与分身。全领域静默在地图顶端提示，实际命中的英雄分别倒计时。[实录与复测](docs/battle/full-map/silencer.md)

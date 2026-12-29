@@ -18,7 +18,7 @@ final class ReplayEncoding {
     private int latestBrewEnd;
     private int latestBaneEnd;
     private int latestBattleUnitEnd,latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewStateEnd, latestDazzleEnd, latestBearEnd, latestWindEnd, latestSeerEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewStateEnd, latestDazzleEnd, latestBearEnd, latestWindEnd, latestSeerEnd, latestTideAnchorEnd;
     private int latestVenomEnd, latestPlagueWardEnd;
     private boolean hasDeltas, fullShape=true;
 
@@ -51,6 +51,7 @@ final class ReplayEncoding {
         if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
         if(latestWardEnd>Math.round(duration*1000)+1)throw invalid("deathWards duration");
         if(latestTombEnd>Math.round(duration*1000)+1)throw invalid("deathTombs duration");
+        if(latestTideAnchorEnd>Math.round(duration*1000)+1)throw invalid("tideAnchors duration");
         if(latestIoTetherEnd>Math.round(duration*1000)+1)throw invalid("ioTethers duration");
         if(latestIoOrbitEnd>Math.round(duration*1000)+1)throw invalid("ioSpirits duration");
         if(latestRelocateEnd>Math.round(duration*1000)+1)throw invalid("relocates duration");
@@ -768,6 +769,37 @@ final class ReplayEncoding {
         }
         j.endArray();
     }
+    private void tideAnchors(JsonReader j)throws IOException{
+        final String field="tideAnchors";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),cast=number(j,field),actor=number(j,field),
+                target=number(j,field),handle=number(j,field),x=number(j,field),y=number(j,field),
+                normal=number(j,field),anchorMask=number(j,field),targetMask=number(j,field);
+            if(from<0||end<=from||end>86500000||cast< -1||actor<0||actor>=32||target<0||target>=32||target==actor
+                    ||handle<=0||handle>=16777215||!relocatePoint(x,y)||normal<0||normal>86500000
+                    ||anchorMask<0||anchorMask>15||targetMask<0||targetMask>15)
+                throw invalid(field);
+            if(cast>=0)maxCast=Math.max(maxCast,cast);
+            maxPlayer=Math.max(maxPlayer,Math.max(actor,target));
+            latestTideAnchorEnd=Math.max(latestTideAnchorEnd,end);
+            int previous=from-1, samples=0;
+            j.beginArray();
+            while(j.hasNext()){
+                if(++points>2600000)throw invalid(field);
+                int t=number(j,field),px=number(j,field),py=number(j,field),mask=number(j,field),hp=number(j,field);
+                if(t<=previous||t>=end||(samples==0&&t!=from)||!relocatePoint(px,py)||mask<0||mask>15||hp<1||hp>16)
+                    throw invalid(field);
+                previous=t;samples++;
+            }
+            j.endArray();
+            if(samples==0||j.hasNext())throw invalid(field);
+            j.endArray();
+        }
+        j.endArray();
+    }
 
     void battle(JsonReader j)throws IOException{
         Set<String> seen=new HashSet<>();
@@ -824,6 +856,7 @@ final class ReplayEncoding {
                 case "medusaGaze": medusaGaze(j);break;
                 case "ioSpirits": ioSpirits(j);break;
                 case "deathWards": case "deathTombs": case "plagueWards": summonedUnits(j,field);break;
+                case "tideAnchors": tideAnchors(j);break;
                 case "links": rows(j,field,9,14);break;
                 case "hits": rows(j,field,8,14);break;
                 case "globals": rows(j,field,6,8);break;

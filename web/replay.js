@@ -512,6 +512,37 @@ function exactCentaurStates(b,deaths){
    nonPiercingImmunity:control&&immune[target].length?immune[target]:null});
  }
 }
+// Exact native Tidehunter Kraken Shell active buffs and per-hero Ravage stun
+// instances preserve true onset times, talent/amp/resistance durations and
+// early removals without breaking legacy exports that lack tidehunterEvidence.
+function exactTidehunterStates(b,deaths){
+ if(b?.version!==1||!b.diagnostics?.tidehunterEvidence)return;
+ const kraken='tidehunter_kraken_shell',boost='modifier_'+kraken+'_boost',
+  ravage='tidehunter_ravage',ravageMod='modifier_'+ravage;
+ const immune=recordedDebuffImmunity(b);
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--){
+  const s=list[i];
+  if(s.kind===boost||s.kind===ravageMod)list.splice(i,1);
+ }
+ const seen=new Set();
+ for(const r of b.links||[]){
+  const [at,target,mod,source,,serial,parent,caster,ability,end,nominal,button,rawMask]=r;
+  const kind=b.names[mod],skill=b.names[ability];
+  if(!statuses[target]||!statuses[source]||!entityHandle(parent)||!entityHandle(caster)||
+     !entityHandle(button)||!Number.isInteger(serial)||serial<=0||seen.has(serial)||!(end>at))continue;
+  const isBoost=kind===boost&&skill===kraken&&target===source&&parent===caster;
+  const isRavage=kind===ravageMod&&skill===ravage&&target!==source&&parent!==caster&&data.teams[source]!==data.teams[target];
+  if(!isBoost&&!isRavage)continue;
+  const from=at/1000,expectedEnd=nominal>0?(at+nominal)/1000:null;
+  const close=Math.min(data.duration+.001,end/1000,deaths[target].find(t=>t>=from)??Infinity);
+  if(close<=from)continue;
+  seen.add(serial);
+  statuses[target].push({from,end:close,removed:close,target,kind,skill,
+   actor:data.heroNames[source],tag:isBoost?'海妖外壳':'毁灭',
+   benefit:isBoost,expectedEnd,mask:Number.isInteger(rawMask)?rawMask:0,flags:isBoost?0:1,stacks:[],
+   nonPiercingImmunity:isRavage&&immune[target].length?immune[target]:null});
+ }
+}
 // These abilities apply immediately. Bind the actual modifier to a unique
 // cast in the same packet and on the same clock, never to a nearby click.
 const itemControls=new Map([
@@ -1108,7 +1139,7 @@ function packState(){
      s.removed=e[1];
      s.end=due.includes(s)?e[1]:Math.min(s.end,e[1]);
      if(e[9]===s.skill)s.control.removeMask=e[10];
-     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick';}
+     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick'||e[13]==='tidehunter_kraken_shell'&&!!data.battle?.diagnostics?.tidehunterEvidence;}
     }
     continue;
    }
@@ -1133,7 +1164,7 @@ function packState(){
    if(instance){
     instance.removed=e[1];
     if(data.battle?.version===1&&(e[12]&1)){
-     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick';
+     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick'||e[13]==='tidehunter_kraken_shell'&&!!data.battle?.diagnostics?.tidehunterEvidence;
     }
     // A trace paired within the packet tolerance supplies a more exact
     // end than the nominal float (e.g. 3.25 seconds, removed at +3.267).
@@ -1268,6 +1299,7 @@ function packState(){
  exactPlagues(data.battle,deaths);
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
+ exactTidehunterStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  if(data.battle?.phases||data.battle?.version===1&&data.heroNames.includes('leshrac')){
   const immunity=recordedDebuffImmunity(data.battle);
