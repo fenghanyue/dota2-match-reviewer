@@ -22,6 +22,7 @@ const BattleView=(()=>{
  const relocate='wisp_relocate';
  const brewSplit='brewmaster_primal_split',brewRock='brewmaster_earth_hurl_boulder',
   brewCyclone='brewmaster_storm_cyclone',brewPull='brewmaster_fire_pull';
+ const wolves='lycan_summon_wolves',howl='lycan_howl',wolfShift='lycan_shapeshift',wolfBite='lycan_wolf_bite';
  const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
  const cgHook='rattletrap_hookshot',cgCogs='rattletrap_power_cogs',cgFlare='rattletrap_rocket_flare';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
@@ -45,6 +46,7 @@ const BattleView=(()=>{
   item_force_staff:'推推',item_cyclone:'吹风',item_wind_waker:'大吹风',item_sheepstick:'羊刀',item_tpscroll:'回城',
   item_hurricane_pike:'长戟',item_power_treads:'假腿',item_meteor_hammer:'陨星锤',item_diffusal_blade:'净魂之刃',sniper_shrapnel:'榴霰弹',zuus_cloud:'雷云',
   zuus_thundergods_wrath:'雷神之怒',invoker_sun_strike:'天火',abyssal_underlord_firestorm:'火焰风暴',
+  [wolves]:'召狼',[howl]:'嗥叫',[wolfShift]:'变身',[wolfBite]:'饿狼撕咬',
   [nightVoid]:'虚空',[nightFear]:'伤残恐惧',[nightDark]:'黑暗飞升',[nightFeast]:'午夜盛宴',
   [callDown]:'召唤飞弹',[flak]:'高射火炮',[gyroHoming]:'追踪导弹',[spring]:'乾坤之跃',[springEarly]:'马上跃出'};
  const title=k=>Object.hasOwn(names,k)?names[k]:k.startsWith('item_')?item(k):spell(k);
@@ -70,6 +72,7 @@ const BattleView=(()=>{
   k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
   k===counter||k===manaVoid?'#dc9cff':k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
   k===brewRock?'#ffce7a':k===brewCyclone?'#82dbff':k===brewPull?'#ff9665':
+  k===wolfBite||k===wolfShift||k===howl?'#ffbd8c':
   k===roar||k===roar+'_bear'?'#ffbd75':k==='lone_druid_entangle'?'#b9f685':k==='lone_druid_true_form'?'#ffdc81':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
@@ -429,6 +432,18 @@ const BattleView=(()=>{
      place('spiritBearPortrait',bearPin.u-r,bearPin.v-r,mark,'width:'+r*2+'px;height:'+r*2+'px;--team:'+ink+';');
      reserve(bearPin.u-r,bearPin.v-r-5,r*2,r*2+5);
     }
+   }
+   for(const m of scene.wolfForms??[]){
+    const [u,v]=m.point?px(m.point):[];
+    const pin=m.point?(inView([u,v])?{u,v,anchorColor:color(m.key)}:null):points.find(p=>p.i===m.target);
+    if(!pin)continue;
+    if(m.prep){channelBar(pin,m);continue}
+    const clock=m.remaining>0?Math.max(.1,m.remaining/1000).toFixed(1):'';
+    const cls='battleHeroMark battleStatusTimer wolfTimer',ink='--mark-color:'+color(m.key)+';';
+    const mark=show=>'<span aria-label="'+esc(title(m.key)+(clock?' '+clock+'秒':''))+'">'+art(wolfShift)+
+      (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
+    if(!pinAnnotation(pin,clock?42:18,18,cls,mark(true),ink,true,true))
+     pinAnnotation(pin,18,18,cls,mark(false),ink,false,true);
    }
    for(const m of scene.druidStates?.values()??[]){
     const pin=points.find(p=>p.i===m.target);
@@ -977,6 +992,23 @@ const BattleView=(()=>{
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
+    if(k===wolves&&z.unit){
+     if(!inView([x,y]))continue;
+     const d=Math.round(clamp(size*.65,14,22)),ink=z.team===2?'#78edaa':'#ff9288';
+     const cls='spiritBearPortrait wolfPortrait'+(z.invisible?' concealed':'');
+     const hp=z.hp==null?'':'<i style="--hp:'+z.hp+'%"></i>';
+     const mark='<span aria-label="精灵狼'+(z.invisible?' · 隐身':'')+
+      (hp?' · 生命 '+z.hp+'%':'')+'">'+art(wolves)+hp+'</span>';
+     const style='--team:'+ink+';';
+     if(free(x-d/2,y-d/2-6,d,d+6)){
+      reserve(x-d/2,y-d/2-6,d,d+6);
+      place(cls,x-d/2,y-d/2-6,mark,'width:'+d+'px;height:'+(d+6)+'px;'+style);
+     }else{
+      circle(x,y,2.4,ink,'#10181e',1);
+      pinAnnotation({u:x,v:y,anchorColor:ink},d,d+6,cls,mark,style,false,true);
+     }
+     continue;
+    }
     if(k===fissure&&z.axis){
      const b=px(z.axis),d=Math.hypot(b[0]-x,b[1]-y),width=clamp(unit*112,4,18);
      ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b[1]-y,b[0]-x));
@@ -1868,6 +1900,12 @@ const BattleView=(()=>{
     if(k===transfigure&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin&&!c.spirit&&!c.inFlight?[pin.u,pin.v]:px(unit?.point??c.point);
+    if(k===howl){
+     label(k,a,1,-1,art(k),title(k)+(c.scope?' · '+c.scope:''));
+     continue;
+    }
+    if(k===wolves&&scene.areas.some(z=>z.unit&&z.cast===c.cast)||
+       (k===wolfBite||k===wolfShift)&&scene.wolfForms?.some(m=>m.key===k&&m.prep))continue;
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
     if(c.item&&scene.itemControls.some(m=>m.cast===c.cast&&m.target===c.actor))continue;
     if(k!=='ringmaster_wheel'&&k!==dzPoison&&k!==cookie&&scene.flights.some(f=>f.cast===c.cast&&f.key===k))continue;

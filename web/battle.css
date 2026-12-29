@@ -176,6 +176,10 @@
 .spiritBearPortrait { position:absolute; pointer-events:none; }
 .spiritBearPortrait span,.spiritBearPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
 .spiritBearPortrait span { box-shadow:0 0 0 1.5px var(--team),0 1px 4px 2px #101820; }
+.wolfPortrait { padding-top:6px; box-sizing:border-box; }
+.wolfPortrait span { position:relative; }
+.spiritBearPortrait.wolfPortrait.concealed span { outline:1.5px dashed var(--team); box-shadow:0 1px 4px 2px #101820; }
+.wolfPortrait.concealed img { opacity:.72; }
 .spiritBearPortrait i { position:absolute; left:0; top:-6px; width:100%; height:3px; border-radius:1px; background:linear-gradient(to right,var(--team) var(--hp),#141a20 var(--hp)); box-shadow:0 0 0 1px #141a20; }
 
 .baneCopy{width:20px;height:25px;pointer-events:none}

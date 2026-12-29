@@ -570,6 +570,29 @@ public final class BattleExport {
         }
         return owner;
     }
+    private static final String WOLVES="lycan_summon_wolves",HOWL="lycan_howl",
+        WOLF_BITE="lycan_wolf_bite",SHIFT="lycan_shapeshift",WOLF_FORM="modifier_"+SHIFT,
+        WOLF_PREP=WOLF_FORM+"_transform";
+    static final int HOWL_DAY=1<<24,HOWL_NIGHT=1<<25,HOWL_OVERRIDE=1<<26;
+
+    // The networked solar clock is a fraction of a full day, quantized
+    // to 16 bits. Darkness and other temporary overrides take precedence.
+    static int howlScope(int clock,float dawn,float dusk,Boolean darkness,Boolean night,Boolean day) {
+        if (darkness==null || night==null || day==null || day&&(darkness||night)) return 0;
+        if (darkness||night) return HOWL_NIGHT|HOWL_OVERRIDE;
+        if (day) return HOWL_DAY|HOWL_OVERRIDE;
+        if (clock<0 || clock>65535 || !(dawn>=0 && dawn<dusk && dusk<1)) return 0;
+        return clock>=(int)(dawn*65535) && clock<(int)(dusk*65535)?HOWL_DAY:HOWL_NIGHT;
+    }
+    static int howlScope(Entity rules) {
+        return howlScope(integer(n(rules,"m_pGameRules.m_iNetTimeOfDay"),-1),
+            real(n(rules,"m_pGameRules.m_flDaytimeStart"),-1),
+            real(n(rules,"m_pGameRules.m_flNighttimeStart"),-1),
+            (Boolean)p(rules,"m_pGameRules.m_bIsNightstalkerNight"),
+            (Boolean)p(rules,"m_pGameRules.m_bIsTemporaryNight"),
+            (Boolean)p(rules,"m_pGameRules.m_bIsTemporaryDay"));
+    }
+
     // Spirit Bear reuses its full handle across summons. A new successful
     // summon (and a living unit) starts the new interval, even without a
     // creation notification. Never attach a clone to another druid.
@@ -707,6 +730,7 @@ public final class BattleExport {
         if (Boolean.TRUE.equals(p(button,"m_bStolen"))) flags|=1;
         if (game.hasUpgrade(source,true)) flags|=2;
         if (game.hasUpgrade(source,false)) flags|=4;
+        if (HOWL.equals(l.name) && rules.enabled(HOWL)) flags|=howlScope(game.rules);
         int normal=BattleCatalog.radius(l.name,l.level);
         if (normal>0 && rules.enabled(l.name)) normal+=BattleCatalog.radiusBonus(l.name,talents.get(source));
         Point start=position(unit);
@@ -1520,6 +1544,21 @@ public final class BattleExport {
                 }
             }
         }
+        // Reuse the unit's position and visibility stream. Health and
+        // invisibility change less often and belong to this handle only.
+        void wolfVitals(Entity unit) throws IOException {
+            int hp=integer(n(unit,"m_iHealth"),0),max=integer(n(unit,"m_iMaxHealth"),0);
+            if (hp<=0 || max<hp || max>32768) return;
+            Number state=n(unit,"m_nUnitState64");
+            int stealth=state==null?0:(state.longValue()&UNIT_INVISIBLE)!=0?2:1;
+            int time=Math.max(from,now);
+            if (!game.active) trimAfter(waves,4,time);
+            int i=waves.size();
+            if (i>0 && waves.get(i-3)==hp && waves.get(i-2)==max && waves.get(i-1)==stealth) return;
+            if (i>0 && waves.get(i-4)==time) waves.subList(i-4,i).clear();
+            else if (++points>1900000) throw new SizeLimit();
+            waves.add(time);waves.add(hp);waves.add(max);waves.add(stealth);
+        }
         void sample() throws IOException {
             // A glacier's parent is its centre. The exported start point
             // and endpoint come from the marker, never from parent motion.
@@ -1547,6 +1586,7 @@ public final class BattleExport {
                     waves.add(Math.max(from,now));waves.add(hp);waves.add(max);waves.add(on);
                 }
             }
+            if (WOLVES.equals(cast.key) && (evidence&BattleRules.SUMMON)!=0) wolfVitals(parentEntity);
             if (UD_TOMB.equals(cast.key)) tombHealth=integer(n(parentEntity,"m_iHealth"),-1);
             // For Wukong keep the ring's measured centre stationary;
             // only the thinker's observed team mask can change.
@@ -1594,6 +1634,10 @@ public final class BattleExport {
                     } else add(spiritBears,from,end,cast.slot,parent,cast.id<0?changes:List.of(),health);
                 }
                 if (cast.id<0) return;
+            }
+            if (WOLVES.equals(cast.key)) {
+                trimAfter(waves,4,end-1);
+                trimAfter(changes,4,end-1);
             }
             if (cast.id<0 && UD_TOMB.equals(cast.key)) {
                 trimAfter(changes,4,end-1);
@@ -2834,7 +2878,43 @@ public final class BattleExport {
         heroEffects.put(m.serial,row);
     }
 
+    // The transition is a separate modifier, absent from the combat
+    // log. Its removal need not mean the hero actually transformed.
+    private void wolfShift(Modifier m,int tick) throws IOException {
+        // Bite applies the caster's Shapeshift ability to the ally.
+        // Keep the source cast and native modifier distinct.
+        if (!SHIFT.equals(spell(entity(m.ability)))) return;
+        Cast c=m.parent==m.caster?byAbility.get(m.ability):closest(WOLF_BITE,m.caster,0,1800);
+        boolean prep=WOLF_PREP.equals(m.name);
+        if (m.isAura || c==null || c.slot<0 || c.source!=m.caster || !rules.enabled(c.key) ||
+                (c.flags&(1|32))!=0 || !"lycan".equals(game.heroNames[c.slot]) ||
+                !(SHIFT.equals(c.key)?m.parent==c.source:WOLF_BITE.equals(c.key)&&m.parent==c.target) ||
+                (prep?c.tick!=tick:Math.abs(c.time-now)>1800)) return;
+        int target=slot(m.parent);
+        if (target>=0) {
+            if (prep) {
+                Object[] link=a(c.time,target,key(m.name),c.slot,m.aura,m.serial,m.parent,m.caster,
+                    key(c.key),-1,m.duration,c.ability,mask(entity(m.parent)),c.id);
+                add(links,link);
+                heroEffects.put(m.serial,link);
+                timedMods.put(m.serial,m);
+            }
+            return; // the hero's successful form is already in events
+        }
+        // A Bear or a second hero body must keep its own path even
+        // when its combat-log name matches a selected hero.
+        if (!WOLF_BITE.equals(c.key) || !good(m.parent) || !awake(entity(m.parent))) return;
+        Area z=new Area(c,m.parent,m.serial,Math.max(now,c.time),m.duration,position(entity(m.parent)),
+            BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.CLONE_BUFF);
+        z.bindingName=key(m.name);
+        cloneBuffs.put(m.serial,z);
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (WOLF_PREP.equals(m.name) || WOLF_FORM.equals(m.name)) {
+            wolfShift(m,tick);
+            return;
+        }
         if (!m.isAura && (m.name.equals("modifier_"+FAN) || m.name.equals("modifier_phantom_assassin_blurred"))) {
             int actor=slot(m.caster),victim=slot(m.parent);
             String skill=m.name.endsWith("blurred")?BLUR:FAN;
@@ -3091,6 +3171,9 @@ public final class BattleExport {
         }
         // The last few units of a short throw are still in flight.
         int start=CHAKRAM.equals(c.key)&&rules.enabled(CHAKRAM)?now:Math.abs(c.time-now)<=70?c.time:now;
+        // The combat clock can lead the spawn packet by one tick.
+        // On resummon, wait for creation of the new handles.
+        if (WOLVES.equals(c.key)) start=Math.max(now,c.time);
         Area old=active.get(m.parent);
         if (old!=null) {
             if (old.cast==c && m.name.equals("modifier_kill") && m.duration>0) old.normal=m.duration;
@@ -7264,7 +7347,11 @@ public final class BattleExport {
             maledicts.remove(serial);
             Object[] link=heroEffects.remove(serial);
             Modifier exact=timedMods.remove(serial);
-            if (link!=null) link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
+            if (link!=null) {
+                if (exact!=null && WOLF_PREP.equals(exact.name))
+                    link[9]=statusTime(tick,(int)link[1],(int)link[3],WOLF_FORM,true,now);
+                else link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
+            }
         }
         for (Modifier m:pendingMods) if (m.name.equals("modifier_stunned") && PUNCH.equals(spell(entity(m.ability)))) {
             int model=slot(m.parent)>=0?m.parent:integer(n(entity(m.parent),"m_hReplicatingOtherHeroModel"),0);
