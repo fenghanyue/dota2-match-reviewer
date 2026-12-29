@@ -3,11 +3,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out]=process.argv.slice(2);
-if(!dir||!out)throw Error('Usage: node scripts/capture-battle-<hero>.cjs <exports> <screenshots>');
+if(!dir)throw Error('Pass the directory with exported replays');
 const web=path.resolve(__dirname,'../web'),origin='http://localhost';
 const errors=[];
-fs.mkdirSync(out,{recursive:true});
-async function pageFor(browser,id){
+async function pageFor(browser,id,time){
  const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{
@@ -17,7 +16,7 @@ async function pageFor(browser,id){
   if(!fs.existsSync(file))return route.fulfill({status:404});
   return route.fulfill({path:file});
  });
- await page.goto(origin+'/replay.html?source=import&matchId='+id);
+ await page.goto(origin+'/replay.html?source=import&matchId='+id+(time==null?'':'&t='+time));
  await page.waitForFunction(id=>typeof battle!=='undefined'&&battle?.enhanced&&String(data.id)===id,id,{timeout:180000});
  return page;
 }
@@ -41,10 +40,11 @@ async function clock(page,times){
   const snap=()=>{const s=battle.at(seekTime,view);return JSON.stringify([Math.round(seekTime*1000),
    s],(_,value)=>value instanceof Map||value instanceof Set?[...value]:value)};
   const tick=d=>{const f=cb;cb=null;now+=d;if(!f)throw Error('missing frame');f(now)};
+  // Cancel pending native tile paints before replacing cancelAnimationFrame.
+  stop();setView('all');setZoom(1);
   try{
    Object.defineProperty(performance,'now',{configurable:true,value:()=>now});
    window.requestAnimationFrame=f=>{cb=f;return 1};window.cancelAnimationFrame=()=>{cb=null};
-   stop();setView('all');setZoom(1);
    for(const t of times){
     seek(t);const direct=snap();
     for(const rate of [.25,1,2]){
@@ -125,6 +125,8 @@ async function controls(page,time,key){
  },{time,key});
 }
 module.exports=async function capture(cases){
+ if(!out)throw Error('Pass the output directory for screenshots');
+ fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
   let page,id,clocks=0,views=0,switches=0;
@@ -159,3 +161,4 @@ module.exports=async function capture(cases){
   console.log('Zoom/views:',views,'pause/rates/reverse:',clocks,'skill switches:',switches);
  }finally{await browser.close()}
 };
+module.exports.pageFor=pageFor;

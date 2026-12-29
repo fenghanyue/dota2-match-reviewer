@@ -36,23 +36,29 @@ async function measure(browser,url,seconds){
     const [x,y]=pos(...focus);
     manualCamera=true;follow=false;panX=.5-x/100*zoom;panY=.5-y/100*zoom;renderMap();
     if(zoom!==8)throw Error('Expected 8x zoom');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    }
    for(let i=0;i<180;i++)run(frames,t+i/30);
    // The real loop skips updates when a frame falls behind and also
    // checks for crossed events. Time its work separately from fixed seeks.
    const playback=[],draw=seek;
    seek(t);
+   let framesDrawn=0,raf;
+   const countFrame=()=>{framesDrawn++;raf=requestAnimationFrame(countFrame)};
    seek=(...args)=>{
     const before=performance.now();
     draw(...args);void document.body.offsetWidth;
     playback.push(performance.now()-before);
    };
+   const began=performance.now();
    try{
+    raf=requestAnimationFrame(countFrame);
     play();
     await new Promise(resolve=>setTimeout(resolve,6000));
-   }finally{stop();seek=draw}
+   }finally{cancelAnimationFrame(raf);stop();seek=draw}
+   const elapsed=(performance.now()-began)/1000;
    if(!playback.length)throw Error('Playback did not advance');
-   return {id:data.id,ready,drag,frames,playback,base:t,heap:performance.memory.usedJSHeapSize,
+   return {id:data.id,ready,drag,frames,playback,base:t,updatesPerSecond:playback.length/elapsed,rafPerSecond:framesDrawn/elapsed,heap:performance.memory.usedJSHeapSize,
     roster:document.querySelectorAll('#roster button').length};
   },{base:seconds,focus});
   assert.deepEqual(errors,[]);assert.equal(stats.roster,10);
@@ -93,6 +99,7 @@ async function main(){
    return {id:list[0].id,base:list[0].base,...(focus.length?{zoom:8,focus}:{}),build:i?'new':'baseline',rounds:list.length,chromium:browser.version(),
     bytes:fs.statSync(builds[i].file).size,readyMs:q('ready',.5),seekMs:cost('drag'),stepMs:cost('frames'),
     playbackMs:cost('playback'),updates:list.map(x=>x.playback.length),
+    ...(focus.length?{updatesPerSecond:q('updatesPerSecond',.5),rafPerSecond:q('rafPerSecond',.5)}:{}),
     maxHeapMiB:+(Math.max(...list.map(x=>x.heap))/1048576).toFixed(1)};
   };
   console.log(JSON.stringify(trials.map(summarise),null,2));

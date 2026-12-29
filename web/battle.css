@@ -188,6 +188,12 @@
 .marker.battleReplica .pinHealth{height:4px;bottom:-5px}
 .fistAnchor{position:absolute;z-index:5;pointer-events:none;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:#fff3ad;border:2px solid #ff701c;box-shadow:0 0 0 1px #441808,0 0 8px 2px #ff792b}
 .fireClock{position:absolute;background:#311911ed;border:1px solid #f99757;border-radius:5px;color:#ffe1ac;font-size:10px;font-weight:700;line-height:15px;text-align:center;min-width:39px}
+.mapState.mapStateDetail-tb-copy{width:12px;height:12px;left:-4px;top:-5px}
+.mapState.mapStateDetail-tb-form,.mapState.mapStateDetail-tb-copy{border-color:#8ce7ff;background:#112d48}
+.mapState.mapStateDetail-tb-fear{top:12px;border-color:#d2b4ff;background:#3f2255}
+.mapState.mapStateDetail-tb-slow{border-color:#73e3ff;background:#204761}
+.mapState[class*="mapStateDetail-tb-"] small{right:13px;font-weight:bold}
+.battleSunder{position:absolute;text-align:center;background:#0d1927ed;border:1px solid var(--sunder);color:var(--sunder);font:700 11px/15px Arial;border-radius:4px;white-space:nowrap}
 .mapState.mapStateDetail-shaker-stun{background:#93432b;border-color:#ffdb83;color:#fff3b6;z-index:2}
 .mapStateDetail-shaker-stun small{right:13px;background:#592717;color:white;font-weight:bold}
 .mapState.mapStateDetail-totem{border-color:#ffcd78;top:13px}

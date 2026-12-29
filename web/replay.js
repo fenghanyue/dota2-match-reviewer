@@ -881,6 +881,8 @@ function exactDazzleStates(b,deaths){
 function timedHeroStates(b,deaths){
  if(typeof BattleIndex==='undefined')return;
  if(b?.version!==1||!b.names)return;
+ const tbImmunity=b.names.includes('modifier_terrorblade_reflection_slow')||b.names.includes('modifier_terrorblade_fear')?
+  recordedDebuffImmunity(b):null;
  const replaced=new Set();
  for(const [start,target,id,actor,,serial,parent,source,button,stop,duration,ability,mask] of b.links||[]){
   const skill=b.names[button],kind=b.names[id];
@@ -896,7 +898,8 @@ function timedHeroStates(b,deaths){
   const from=start/1000,expectedEnd=(start+duration)/1000;
   const end=Math.min(stop<0?expectedEnd:stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
   if(end>from)statuses[target].push({from,end,removed:stop<0?null:end,expectedEnd,actor:data.heroNames[actor],
-   target,kind,skill,tag:spec.label,benefit:spec.buff,flags:spec.stun?1:0,stacks:[],mask,serial});
+   target,kind,skill,tag:spec.label,benefit:spec.buff,flags:spec.stun?1:0,stacks:[],mask,serial,
+   nonPiercingImmunity:spec.detail?.startsWith('tb-')?tbImmunity?.[target]:undefined});
  }
 }
 function windrunnerStatuses(b,deaths){
@@ -1731,10 +1734,11 @@ function renderMap(){
   const r=rows[p.i],marks=p.ward||p.copy?null:scene?.badges.get(p.i);
   if(p.copy){
    const {anonymous,hp}=p.copy;
-   const bar=hp&&(anonymous||zoom>=3)?'<span class="pinHealth"><i style="width:'+hp+'%"></i></span>':'';
+   const bar=hp&&(anonymous||zoom>=3||data.heroNames[p.i]==='terrorblade')?'<span class="pinHealth"><i style="width:'+hp+'%"></i></span>':'';
    return {i:p.i,id:p.id,cls:'marker'+(anonymous?'':' battleReplica'),label:'选择'+name(data.heroNames[p.i])+(anonymous?'':' · 幻象'),
     layout:'--team:'+color(p.i)+';--size:'+(p.small||size)+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px',
-    html:Replay.minimapIcon(data.heroNames[p.i])+bar};
+    html:Replay.minimapIcon(data.heroNames[p.i])+bar+
+     (p.copy.meta?'<span class="mapState mapStateIcon mapStateDetail mapStateDetail-tb-copy" aria-label="魔化">'+img('spell','terrorblade_metamorphosis')+'</span>':'')};
   }
   const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
   const mark=marks?.length?BattleView.badge(marks,scene,p,points,size,w,h):'';
@@ -1754,7 +1758,7 @@ function renderMap(){
  if(mapUI)mapUI.updatePins(background,pins);
  else setMarkup('#dots',background+pins.map(p=>'<button class="'+p.cls+'" data-pick="'+p.i+
   '" aria-label="'+esc(p.label)+'" style="'+p.layout+'">'+p.html+'</button>').join(''));
- if(scene)mapUI?.draw(scene,points.filter(q=>!q.copy),project,w,h,size,zoom,time);
+ if(scene)mapUI?.draw(scene,points.filter(q=>!q.copy),project,w,h,size,zoom,time,points.filter(q=>q.copy));
 }
 function setZoom(z){
  zoom=clampZoom(z);follow=true;manualCamera=false;

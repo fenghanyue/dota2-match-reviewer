@@ -6,6 +6,8 @@
 
 [狙击手、巨牙海民和剧毒术士实录](battle/full-map/sniper-tusk-venomancer.md)包括重叠弹雨、暗杀与缴械、冰墙开口、雪球乘员、飞踢、蛇棒来源和多轮感染。
 
+[恐怖利刃、昆卡和拉比克实录](battle/full-map/tb-kunkka-rubick.md)可对照换血前后、洪流双方视角、两队船只相遇、能流经过野怪和窃取短提示。
+
 [祸乱之源](battle/full-map/bane.md)可看噩梦交接和魔爪逐条中断。[杰奇洛](battle/full-map/jakiro.md)可对照两段吐息、冰路分批冻结和神杖火路。[酒仙](battle/full-map/brewmaster.md)可看酒滴变成火焰、三只元素战士各自施法及合体。旧录像可重新解析原始文件，补齐独立实体和范围轨迹。
 
 [撼地者、黑暗贤者和幻影刺客](battle/full-map/shaker-seer-pa.md)可以查看沟壑余震、回音击命中人数、复制体、奔腾路径、模糊视野和刀阵逐人解除。
