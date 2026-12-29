@@ -66,6 +66,8 @@ const BattleIndex=(()=>{
  const dagger='phantom_assassin_stifling_dagger',strike='phantom_assassin_phantom_strike',
   blur='phantom_assassin_blur',blurred='modifier_phantom_assassin_blurred',fan='phantom_assassin_fan_of_knives';
  const lick='largo_catchy_lick',frog='largo_frogstomp',rhapsody='largo_amphibian_rhapsody';
+ // DOTA RuneType values with existing Replay.statusArtwork symbols.
+ const runeKinds={0:'doubledamage',1:'haste',3:'invis',4:'regen',6:'arcane',9:'shield'};
  const songs=new Set(['largo_song_fight_song','largo_song_double_time','largo_song_good_vibrations']);
  const timedStates=new Map([
   [earth,{kind:'modifier_stunned',detail:'earth-stun',label:'撕裂大地 · 眩晕',stun:true}],
@@ -2011,7 +2013,7 @@ const BattleIndex=(()=>{
    let point=at<0?tip:track.slice(at+1,at+3);
    if(!worldPoint(point))return;
    if(rune){
-    if(t<r[1])out.runes.set(handle,{point,type:r[26]});
+    if(t<r[1])out.runes.set(handle,{point,type:r[26],kind:'modifier_rune_'+(runeKinds[r[26]]||'unknown')});
     if(elapsed>=total)return;
    }
    // Creep and hero pins have their own clocks. Don't move a pin to

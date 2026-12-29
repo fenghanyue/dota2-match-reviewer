@@ -85,6 +85,13 @@ function synthetic(){
  switches(m,5.25,blue,s=>colors(s,0).includes(blue));
  switches(m,3.5,frog,s=>stunned(s,1));
  switches(m,2.15,lick,s=>s.runes.has(571));
+ // Map the network enum to the existing rune artwork. A missing symbol
+ // uses a neutral rune silhouette, including future unknown types.
+ for(const [type,kind] of [[0,'doubledamage'],[1,'haste'],[3,'invis'],[4,'regen'],[6,'arcane'],[9,'shield'],[-1,'unknown'],[255,'unknown']]){
+  const regions=b.regions.map(r=>r[3]===571?[...r.slice(0,26),type]:r);
+  const scene=load({...d,battle:{...b,regions}}).at(2.15);
+  assert.equal(scene.runes.get(571).kind,'modifier_rune_'+kind);
+ }
  // Old exports have no tongue, color or footfall evidence.
  const old=load({...d,battle:{...b,regions:b.regions.filter(r=>r[3]===802).map(r=>[...r.slice(0,12),[],...r.slice(13)])}});
  assert.ok(!old.at(1.1).licks.length&&!old.at(5.25).songs.length&&!stomps(old.at(4))[0].stomping);

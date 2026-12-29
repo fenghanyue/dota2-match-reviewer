@@ -2274,12 +2274,12 @@ const BattleView=(()=>{
     }else circle(x,y,5+hit.phase*15,null,tint,1.4);
     ctx.restore();
    }
-   for(const {point,type} of scene.runes?.values()||[]){
+   for(const {point,kind} of scene.runes?.values()||[]){
     const [x,y]=px(point);
     if(!inView([x,y],10))continue;
     reserve(x-9,y-9,18,18);
     place('battleHeroMark battleStatusTimer',x-9,y-9,'<span aria-label="神符">'+
-     Replay.statusArtwork(type===1?'modifier_rune_haste':'modifier_rune_unknown')+'</span>','width:18px;height:18px;--mark-color:#ffd866;');
+     Replay.statusArtwork(kind)+'</span>','width:18px;height:18px;--mark-color:#ffd866;');
    }
    for(const m of scene.licks||[]){
     const a=px(m.origin),b=px(m.head),q=px(m.point),ink=m.rune?'#ffd866':m.ally?'#85ffcb':'#ff99a2';
