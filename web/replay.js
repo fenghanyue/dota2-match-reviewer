@@ -872,7 +872,13 @@ function timedHeroStates(b,deaths){
   if(!spec)continue;
   const family=[actor,target,skill,kind].join('/');
   if(!replaced.has(family)){
-   statuses[target]=statuses[target].filter(s=>!(s.kind===kind&&s.skill===skill&&heroIndex(s.actor)===actor));
+   statuses[target]=statuses[target].filter(s=>{
+    if(s.kind!==kind||s.skill!==skill||heroIndex(s.actor)!==actor)return true;
+    // A dispel within one packet may leave no entity serial. Retain
+    // that measured log interval only when no matching link survived.
+    return skill==='largo_frogstomp'&&s.purged&&s.removed>s.from&&s.removed-s.from<=.07&&
+     !b.links.some(l=>l[1]===target&&l[3]===actor&&l[8]===button&&l[2]===id&&Math.abs(l[0]-s.from*1000)<=70);
+   });
    replaced.add(family);
   }
   const from=start/1000,expectedEnd=(start+duration)/1000;
