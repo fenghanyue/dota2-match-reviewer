@@ -18,6 +18,7 @@ const BattleView=(()=>{
  const ball='storm_spirit_ball_lightning',remnant='storm_spirit_static_remnant',vortex='storm_spirit_electric_vortex';
  const wrShackle='windrunner_shackleshot',powershot='windrunner_powershot',windrun='windrunner_windrun',
   gale='windrunner_gale_force',focus='windrunner_focusfire';
+ const snow='tusk_snowball',iceShards='tusk_ice_shards',walrusPunch='tusk_walrus_punch',kick='tusk_walrus_kick',buddies='tusk_drinking_buddies';
  const relocate='wisp_relocate';
  const assassinate='sniper_assassinate',grenade='sniper_concussive_grenade';
  const bear='lone_druid_spirit_bear',bearReturn=bear+'_return',roar='lone_druid_savage_roar';
@@ -74,6 +75,7 @@ const BattleView=(()=>{
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===curse?'#dc9dff':k===ice?'#6cf7ed':k===splinter||k===burn?'#91daff':
+  k===snow||k===iceShards?'#87eaff':k===buddies?'#85ffc3':k===walrusPunch||k===kick?'#ffc371':
   k===inner||k===leap||k===spear?'#ff964a':k===illuminate||k===blind||k===form?'#ffe89a':k===ignis?'#87efff':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
@@ -348,6 +350,31 @@ const BattleView=(()=>{
     const reticle='<svg viewBox="0 0 24 24" role="img" aria-label="'+caption+'"><circle cx="12" cy="12" r="8" fill="#351718" stroke="#ff7361" stroke-width="2.5"/>'+
      '<path d="M12 1v7m0 8v7M1 12h7m8 0h7" stroke="#fff9d9" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#ff524d"/></svg>';
     pinAnnotation({u:x,v:y,reticle:radius},24,24,'battleFocusTarget',reticle,'',true,true);
+   }
+   for(const m of scene.snowballs??[]){
+    const pin=points.find(p=>p.i===m.actor),ink=color(snow);
+    if(!pin)continue;
+    const {u,v}=pin,rad=size/2+2;
+    for(const trail of m.trails)if(trail.length>1){
+     path(trail.map(px),'#70dfff4d',size*.7);
+     path(trail.map(px),'#e6feffdd',2,[4,4]);
+    }
+    circle(u,v,rad,null,ink,2,m.rolling?[]:[4,3]);
+    const target=points.find(p=>p.i===m.target);
+    if(target){
+     const d=Math.hypot(target.u-u,target.v-v);
+     if(d>rad*2+5)arrow([u,v],[target.u-(target.u-u)*(rad+2)/d,target.v-(target.v-v)*(rad+2)/d],ink,1.6,true);
+     circle(target.u,target.v,rad,null,'#ffe59b',1.5,[4,2]);
+    }
+    const passengers=m.passengers.map(x=>data.heroNames[x.target]);
+    const faces=passengers.map(k=>img('hero',k)).join('');
+    const phase=m.breaking?'出球':m.rolling?'滚动':'蓄球';
+    const text=phase+(!m.breaking&&m.remaining?' '+(Math.max(100,m.remaining)/1000).toFixed(1):'');
+    const body=t=>'<span aria-label="'+esc(text+' · '+passengers.map(name).join('、'))+'">'+faces+(t?'<b>'+text+'</b>':'')+'</span>';
+    const cls='battleHeroMark battleStatusTimer',style='--mark-color:'+ink+';';
+    const anchor={...pin,anchorColor:ink};
+    if(!pinAnnotation(anchor,17*passengers.length+53,21,cls,body(true),style,true,true))
+     pinAnnotation(anchor,17*passengers.length+4,21,cls,body(false),style,true,true);
    }
    for(const m of scene.passengers??[]){
     const pin=points.find(p=>p.i===m.actor);
@@ -777,6 +804,11 @@ const BattleView=(()=>{
       path([[x,y-r*.5],[x,y-r*2.4],[x+r*1.3,y-r*1.9],[x,y-r*1.5]],tint,1.25);
      }
     }
+    const air=scene.tuskCreeps?.find(m=>m.handle===creep.handle);
+    if(air){
+     circle(x,y,r+3,null,color(air.key),1.4);
+     if(zoom>=3&&air.key!==snow)label(air.key,[x,y],3,-1,art(air.key),air.label+' '+(air.remaining/1000).toFixed(1));
+    }
     if(scene.snapStuns?.includes(creep.handle)){
      circle(x,y,r+2.5,null,'#ffda83',1.4);
      circle(x,y-r-6,2.2,'#fff2a8','#61443a',.9);
@@ -806,6 +838,18 @@ const BattleView=(()=>{
     }
    }
    for(const m of scene.skillTimers?.values()||[]){
+    if(m.key===walrusPunch||m.key===kick){
+     const pin=points.find(p=>p.i===m.target);
+     if(pin){
+      const x=pin.u,y=pin.v-size/2-4;
+      for(const dy of [0,-6]){
+       const up=[[x-6,y+dy],[x,y-4+dy],[x+6,y+dy]];
+       path(up,'#1a1327',4.3);
+       path(up,color(m.key),2.4);
+      }
+     }
+     continue;
+    }
     if(m.key!==ice&&!(m.key===curse&&m.label==='冰冻'))continue;
     const pin=points.find(p=>p.i===m.target);
     if(!pin)continue;
@@ -867,6 +911,22 @@ const BattleView=(()=>{
      if(slam&&z.count)label(k,[x,y],0,-1,'','回音击命中 '+z.count+' 人','#ffc479',z.cast);
      continue;
     }
+    if(k===iceShards&&z.stones){
+     const line=z.stones.map(px),d=clamp(unit*40,1.35,6.5);
+     if(!line.some(p=>inView(p,10)))continue;
+     path(line,'#092541',d*1.6+3);
+     path(line,'#71cdff',d*1.6);
+     path(line,'#dcfbff',1.2);
+     for(const [u,v] of line){
+      const gem=[[u-d,v],[u,v-d*1.6],[u+d,v],[u,v+d],[u-d,v]];
+      path(gem,'#0b4966',1.8);
+      ctx.fillStyle='#b3f4ff';ctx.fill();
+      path([[u-d,v],[u,v-d*1.6],[u,v+d]],'#fff',1.1);
+      reserve(u-d-1,v-d*1.6-1,d*2+2,d*2.6+2);
+     }
+     label(k,line[3],2,-1.3,art(k),'冰墙 '+(Math.max(100,z.remaining)/1000).toFixed(1)+'秒',tint,z.cast);
+     continue;
+    }
     if(k===ignis&&z.pips){
      if(!inView([x,y],r+6))continue;
      circle(x,y,r,z.lit?'#74eaff2e':'#376caa12',z.lit?'#aefbff':'#93c4ea88',z.lit?2:1.2,z.lit?[]:[4,4]);
@@ -884,7 +944,7 @@ const BattleView=(()=>{
      reserve(x-17,y-16,34,26);
      continue;
     }
-    if((k===blind||k===inner)&&z.impact){
+    if((k===blind||k===inner||k===kick)&&z.impact){
      circle(x,y,r,tint+'26',tint,1.8);
      circle(x,y,r*(.6+z.phase*.4),null,tint+'ae',1.1);
      continue;
@@ -1457,6 +1517,14 @@ const BattleView=(()=>{
       drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':color(m.key));
      }
     }
+    if(m.key===kick||m.key===buddies){
+     const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.55):0;
+     const tip=b.map((v,i)=>v+(a[i]-v)*trim/(dist||1));
+     circle(...a,3,'#0f1a24',color(m.key),1.6);
+     if(dist>4){arrow(a,tip,'#07172a',4.5);arrow(a,tip,color(m.key),2.6)}
+     if(m.ended)circle(...b,size*.56,null,color(m.key),1.7);
+     continue;
+    }
     if(m.key===grenade||m.key===inner||m.key===blind||m.key===flame||m.key===cookie||m.key===spit||m.key===cgCogs||m.key===cgHook){
      const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.45)/dist:0;
      const tip=[b[0]+(a[0]-b[0])*trim,b[1]+(a[1]-b[1])*trim];
@@ -1598,6 +1666,7 @@ const BattleView=(()=>{
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
+    if((k===walrusPunch||k===kick)&&[...scene.skillTimers.values()].some(m=>m.key===k)||k===buddies&&scene.moves.some(m=>m.cast===c.cast))continue;
     if(k===illuminate&&scene.channels.some(q=>q.cast===c.cast)||(k===inner||k===blind||k===ignis)&&scene.areas.some(q=>q.cast===c.cast))continue;
     if(k===kisses&&scene.channels.some(q=>q.cast===c.cast)||k==='snapfire_gobble_up'&&scene.passengers?.some(m=>m.actor===c.actor))continue;
     if(shift(c.actor,k)||k===waveform&&scene.moves.some(m=>m.cast===c.cast)||
@@ -1675,6 +1744,12 @@ const BattleView=(()=>{
      path([a,b],tint,2);
      circle(...b,f.key===grenade?5:3,'#fff6d1',tint,1.8);
      if(zoom>=2)label(f.key,b,3,-1,art(f.key),title(f.key),tint,f.cast);
+     continue;
+    }
+    if(f.key===iceShards){
+     path([a,b],'#103953',4);
+     arrow(a,b,tint,2.3);
+     circle(...b,5,'#f2ffff',tint,2);
      continue;
     }
     if(f.key===splinter){

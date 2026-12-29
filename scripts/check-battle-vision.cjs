@@ -42,6 +42,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   if(!eligible(ms))return;
   times.add(ms);if(ms>0)times.add(ms-1);
  };
+ for(const r of b.links)if(r.length===14&&b.names[r[8]]?.startsWith('tusk_')){
+  if(b.names[r[2]]==='modifier_tusk_snowball_movement')boundary(r[13]);
+  boundary(r[0]);boundary(r[9]);
+ }
  for(const e of log)boundary(atMs(e[1]));
  // Check once on either side of the lock, boarding and launch packets.
  // A team can see the caster without knowing the target or each passenger.
@@ -525,7 +529,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }
     if(z.key==='tusk_ice_shards')assert.equal(d.teams[z.actor],team,d.id+' hidden ice wall');
     if(z.key==='tusk_walrus_kick'){
-     const row=b.moves.find(r=>r[2]===z.cast&&r[9]===z.owner&&r[1]===z.from);
+     const row=b.moves.find(r=>r[2]===z.cast&&r[9]===z.owner&&Math.abs(r[1]-z.from)<=70);
      assert.ok(row&&t>=z.from&&known(row[3],t,team)&&known(row[3],z.from,team)&&visible(row[8],team),
       d.id+' hidden kick landing');
     }

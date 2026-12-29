@@ -13,6 +13,9 @@ const BattleIndex=(()=>{
   s.kind==='modifier_windrunner_tailwind_counter'||s.kind==='modifier_windrunner_powershot_slow';
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
+ const snow='tusk_snowball',launchSnow='tusk_launch_snowball',roll='modifier_'+snow+'_movement',
+  rider=roll+'_friendly',snowTarget='modifier_'+snow+'_target',iceShards='tusk_ice_shards',
+  walrusPunch='tusk_walrus_punch',kick='tusk_walrus_kick',buddies='tusk_drinking_buddies';
  const ioTether='wisp_tether',ioOvercharge='wisp_overcharge';
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
@@ -177,6 +180,7 @@ const BattleIndex=(()=>{
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
+ for(const k of [iceShards,snow,walrusPunch,kick,buddies])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  importantSkills.add(assassinate);
@@ -216,7 +220,7 @@ const BattleIndex=(()=>{
   if(k===nightAura||nightVoidSlow(k))return 'other';
   if(k===nightBuff)return 'buff';
   if(k===ghostWalk||k===shukuchiState||k===trollBuff||k===gazeSelf||k===stampState||k===cartState||k===mountState)return 'buff';
-  if(k===stone)return 'stun';
+  if(k===stone||k==='modifier_'+walrusPunch+'_air_time'||k==='modifier_'+kick+'_air_time')return 'stun';
   if(Object.hasOwn(groupControl,k))return 'control';
   // Hexes also set the silence bit. The full effect is a hex.
   if(k==='modifier_sheepstick_debuff'||k==='modifier_lion_voodoo'||k==='modifier_eul_cyclone'||k==='modifier_wind_waker')return 'stun';
@@ -907,7 +911,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(k===cgJet+'_toggle'||k===cg+'junk_mail')continue;
+    if(k===launchSnow&&snowLaunches.has(c)||k===cgJet+'_toggle'||k===cg+'junk_mail')continue;
     if(!validKey(k)||k===returnChakram||k===boomstick||k==='morphling_ebb_and_flow'||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter||k===resin)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
@@ -1128,6 +1132,84 @@ const BattleIndex=(()=>{
    for(let i=1;i<records.length;i++)untilNextWalk.set(records[i-1],records[i][0]);
   }
   const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
+  // The launcher button is optional. Only a movement serial on the caster
+  // creates a ball, and only a friendly serial on that same cast adds a rider.
+  const snowCasts=new Map(),snowLaunches=new Set(),tuskStates=new WeakSet(),tuskMotions=new Map();
+  const exactTusk=(r,c)=>c&&r[8]===c[1]&&r[3]===c[2]&&c[5]===r[7]&&c[6]===r[11];
+  const tuskInterval=r=>{
+   const from=r[0],end=r[9]<0?Math.min(from+r[10],millis(data.duration)+1):r[9];
+   // Combat time and the entity packet can be one tick apart. Keep
+   // each hero's own log boundary when the same serial is corroborated.
+   const state=statuses[r[1]]?.find(s=>s.kind===cfg(r[2])&&s.skill===cfg(r[8])&&
+    Replay.key(s.actor)===Replay.key(data.heroNames[r[3]])&&Math.abs(millis(s.from)-from)<=70);
+   if(state)tuskStates.add(state);
+   return {from:state?millis(state.from):from,end:finite(state?.removed)&&Math.abs(millis(state.removed)-end)<=70?
+    millis(state.removed):end};
+  };
+  const tuskLinks=(b?.links??[]).filter(r=>r.length===14&&slot(r[3])&&
+   [snow,walrusPunch,kick,buddies].includes(cfg(r[8]))&&r[10]>0&&r[10]<=10000&&
+   [r[5],r[6],r[7],r[11]].every(h=>Number.isInteger(h)&&h>0&&h<16777215));
+  const snowStarts=[];
+  for(const r of tuskLinks){
+   const mod=cfg(r[2]),key=cfg(r[8]),{from,end}=tuskInterval(r);
+   if(end<=from)continue;
+   if(key===snow&&mod===roll&&r[6]===r[7]&&r[1]===r[3]){
+    const cast=b.casts.findIndex(c=>exactTusk(r,c)&&Math.abs(c[0]-r[0])<=150);
+    if(cast<0)continue;
+    const c=b.casts[cast],start=Math.max(c[0],from);
+    const button=b.casts.find(a=>castKey(a)===launchSnow&&a[5]===r[7]&&a[0]>=start&&a[0]<=end);
+    if(button)snowLaunches.add(button);
+    const launched=button?.[0]??(r[13]>=start&&r[13]<=end?r[13]:null);
+    const ball={cast,c,actor:r[3],mask:r[12],from:start,end,launched,riders:[],victim:null};
+    snowCasts.set(cast,ball);
+   }else if(key===snow&&(mod===rider||mod===snowTarget))snowStarts.push({r,mod,from,end});
+   else if((key===walrusPunch||key===kick)&&mod==='modifier_'+key+'_air_time'||key===snow&&mod==='modifier_stunned'){
+    if(slot(r[1])&&r[1]===r[3])continue;
+    index.add('tuskControl',r,from,end,key);
+    if(key===kick)tuskMotions.set(r[5],{r,from,end});
+   }else if(key===buddies&&mod==='modifier_'+buddies+'_pull')tuskMotions.set(r[5],{r,from,end});
+  }
+  for(const {r,mod,from,end} of snowStarts){
+   const ball=snowCasts.get(r[13]);
+   if(!ball||!exactTusk(r,ball.c)||r[6]===r[7]||from>=ball.end||end<=ball.from)continue;
+   const copy=r[1]===-1,target=copy?data.heroNames.indexOf('meepo'):r[1];
+   const seat={from:Math.max(ball.from,from),end:Math.min(ball.end,end),target,copy,handle:r[6],mask:r[12]};
+   if(mod===snowTarget){
+    if(!copy&&slot(target)&&ball.c[7]===r[6]&&ball.c[3]===target)ball.victim=seat;
+   }else if(slot(target)&&data.teams[target]===data.teams[ball.actor]){
+    // The passenger's release can be logged one tick after the ball
+    // breaks. Keep their seat for that tick without extending the roll.
+    if(end>ball.end&&end-ball.end<=70)seat.end=end;
+    ball.riders.push(seat);
+    if(!copy){
+     if(!sheltered.has(target))sheltered.set(target,[]);
+     sheltered.get(target).push([seat.from,seat.end]);
+    }
+   }
+  }
+  for(const ball of snowCasts.values())index.add('snowball',ball,ball.from,
+   Math.max(ball.end,...ball.riders.map(m=>m.end)));
+  for(const k of [walrusPunch,kick])effects.set('modifier_'+k+'_air_time',[k===kick?'飞踢':'击飞',k,false]);
+  const twinPulls=new Map();
+  for(const r of b?.moves||[]){
+   const c=b.casts[r[2]],key=castKey(c);
+   if(key!==kick&&key!==buddies)continue;
+   const m=tuskMotions.get(r[11]);
+   if(!m||!exactTusk(m.r,c)||m.r[13]!==r[2]||m.r[6]!==r[9]||m.r[1]!==r[3]||
+      !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||Math.abs(m.end-r[1])>70||Math.abs(m.from-r[0])>70)continue;
+   const start=Math.max(c[0],m.from),row=[start,m.end,...r.slice(2)];
+   if(m.end<=start)continue;
+   if(key===kick)index.add('tuskMove',row,start,m.end+360,m.r);
+   else if(slot(r[3])&&data.teams[r[3]]===data.teams[c[2]]){
+    if(!twinPulls.has(r[2]))twinPulls.set(r[2],[]);
+    twinPulls.get(r[2]).push({row,link:m.r});
+   }
+  }
+  for(const [id,pair] of twinPulls){
+   const c=b.casts[id];
+   if(pair.length!==2||!pair.some(x=>x.row[9]===c[5])||!pair.some(x=>x.row[9]===c[7])||c[5]===c[7])continue;
+   for(const {row,link} of pair)index.add('tuskMove',row,row[0],row[1]+360,link);
+  }
   // A Relocate command point is not a successful displacement. Reserve a
   // single viewer cue for each independently witnessed phase and its own
   // passenger. Old imports without this optional stream keep their cues.
@@ -1406,6 +1488,7 @@ const BattleIndex=(()=>{
    let hold=1450;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
+    if(key===kick||key===buddies)continue;
     if(key===timber){
      if(r.length!==12||r[0]<c[0]||r[1]<r[0]||r[3]!==c[2]||!worldPoint(r.slice(9,11)))continue;
      hold=r[11]<0?390:0;
@@ -1510,6 +1593,7 @@ const BattleIndex=(()=>{
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
    out.seerUnits=[];out.daggerEnds=[];
+   out.snowballs=[];out.tuskCreeps=[];
    out.focusTargets=[];
    out.aimBars=[];out.crosshairs=[];out.copyDisarms=[];
    out.shields=new Map();out.reflections=[];
@@ -1614,6 +1698,50 @@ const BattleIndex=(()=>{
       out.moves.push({key:grenade,actor:-1,handle:r[3],cast:r[2],origin:r.slice(4,6),dest:point,ended:t>=r[1]});
      if(extra===grenadeSlow&&p.layers.states&&allowed(p,'state',grenadeSlow))
       out.copyDisarms.push({key:grenade,handle:r[3],point,label:'缴械',remaining:Math.max(1,from+r[7]-t)});
+     continue;
+    }
+    if(kind==='snowball'){
+     const {actor,c,cast,launched,victim}=r,rolling=launched!=null&&launched<=t;
+     if(!allowedKey(snow)||!p.layers.flights||!showCast(c,side,t)||!hero(actor,t,side)||
+        !own(actor,side)&&!visible(r.mask,side))continue;
+     const active=m=>m&&m.from<=t&&t<m.end;
+     const passengers=[{target:actor,handle:c[5]}];
+     for(const m of r.riders){
+      if(!active(m)||passengers.some(v=>v.handle===m.handle)||!m.copy&&!alive(m.target,t))continue;
+      if(!own(m.target,side)&&(m.copy||!visible(m.mask,side)||
+         !Replay.visible(rowAt(m.target,m.from),side)||!Replay.visible(rowAt(m.target,t),side)))continue;
+      passengers.push({target:m.target,handle:m.handle,copy:m.copy});
+     }
+     const target=active(victim)&&known(victim.target,victim.from,side)&&
+      (own(victim.target,side)||visible(victim.mask,side))&&hero(victim.target,t,side)?victim.target:null;
+     out.snowballs.push({key:snow,actor,cast,passengers,rolling,breaking:t>=r.end,target,point:hero(actor,t,side),
+      remaining:Math.max(0,3000-(t-(rolling?launched:from))),
+      trails:rolling?windTrails(actor,Math.max(launched,t-450),t,side):[]});
+     continue;
+    }
+    if(kind==='tuskControl'){
+     const key=extra,actor=r[3],target=r[1],mod=cfg(r[2]);
+     if(!p.layers.states||!allowedKey(key)||!allowed(p,'state',mod)||
+        !own(actor,side)&&(!visible(r[12],side)||!known(actor,from,side)||!known(actor,t,side)))continue;
+     const label=key===kick?'飞踢':key===walrusPunch?'击飞':'撞晕',remaining=Math.max(0,r[10]-(t-from));
+     if(slot(target)){
+      if(!hero(target,t,side)||!own(target,side)&&(!visible(r[12],side)||!known(target,from,side)))continue;
+      out.skillTimers.set(target+':'+key,{key,target,from,label,caption:true,remaining});
+     }else if(creeps&&(side==='all'||visible(r[12],side)&&own(actor,side))&&
+      creeps(t,p.layers,null,[from,end,0,r[6]]).length)out.tuskCreeps.push({key,handle:r[6],label,remaining});
+     continue;
+    }
+    if(kind==='tuskMove'){
+     const c=b.casts[r[2]],key=castKey(c),actor=r[3],ended=t>=r[1];
+     if(!allowedKey(key)||!showCast(c,side,t))continue;
+     const unit=slot(actor)?hero(actor,t,side):creeps?.(Math.min(t,r[1]-1),p.layers,null,[from,end,0,r[9]])[0];
+     if(!unit)continue;
+     if(side!=='all'&&(!slot(actor)||!visible(extra[12],side)||!known(actor,from,side)||!known(actor,extra[0],side)||
+        ended&&(!visible(r[8],side)||!known(actor,r[1],side)||!known(actor,extra[9],side))))continue;
+     const dest=ended?r.slice(6,8):slot(actor)?unit:[unit.x,unit.y];
+     if(p.layers.flights)out.moves.push({key,actor,cast:r[2],origin:r.slice(4,6),dest,ended,handle:r[9]});
+     if(ended&&key===kick&&p.layers.areas&&r[10]>0&&r[10]<=1000)
+      out.areas.push({key,actor:c[2],cast:r[2],owner:r[9],point:dest,radius:r[10],impact:true,from:r[1],phase:(t-r[1])/360});
      continue;
     }
     if(kind==='gobble'||kind==='snapStun'){
@@ -1981,6 +2109,7 @@ const BattleIndex=(()=>{
      out.skillTimers.set(r.target+':'+r.kind,{key,label,target:r.target,from,remaining,caption:true});
      continue;
     }
+    if(kind==='state'&&tuskStates.has(r))continue;
     if(kind==='state'&&(r.kind==='modifier_'+inner+'_knockback'||r.kind==='modifier_'+leap+'_charge'||
         r.skill===spear&&r.kind!==spearState))continue;
     if(kind==='state'&&r.kind==='modifier_'+ignis){
@@ -2302,6 +2431,9 @@ const BattleIndex=(()=>{
      if(k===shell||k==='phantom_assassin_coup_de_grace')continue;
      if(k===dagger&&(!p.layers.flights||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from)))continue;
+     if((k===snow||k===iceShards)&&!p.layers.flights||k===kick&&!p.layers.areas||
+        (k===snow||k===iceShards||k===kick||k===walrusPunch)&&(!slot(r[3])||r[12]&(32|128)||
+         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.target===r[3]&&h.at===from)))continue;
      if(k===timber||k===whirl||k===chakram){
       if(!slot(r[2])||!slot(r[3])||r[12]&(32|128)||!(r[9]>0)||data.teams[r[2]]===data.teams[r[3]]||
          !(k===whirl?p.layers.areas:p.layers.flights)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from&&h.actor===r[2]))continue;
@@ -2420,7 +2552,7 @@ const BattleIndex=(()=>{
      if(k===wrShackle&&t>=shackleImpact.get(r[6]))continue;
      // Bounce packets can have no actor slot even when the cast is known.
      if(k===overload&&(r[3]===-1||storm(r[3]))&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
-     if(k===shredder)continue;
+     if(k===shredder||k===snow&&snowCasts.has(r[6]))continue;
      const reflected=returnFlights.get(r);
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
@@ -2452,7 +2584,7 @@ const BattleIndex=(()=>{
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
        k===cookie&&r[5]===1&&launch[7]===r[8]&&same(r[4],side)&&r[4]===launch[3]);
-     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
+     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k===iceShards||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
      if(side!=='all'&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
@@ -2544,6 +2676,16 @@ const BattleIndex=(()=>{
      const wave=last(r[12],t,4);
      out.areas.push({key:k,cast:r[2],actor:c[2],point:r.slice(4,6),axis:r.slice(16,18),from,
       glow:wave>=0&&allowedKey(shock)&&t-r[12][wave]<380});
+     continue;
+    }
+    if(kind==='cast'&&(snowLaunches.has(c)||k===snow&&snowCasts.has(extra)))continue;
+    if(kind==='regions'&&k===iceShards){
+     if(!p.layers.areas||!allowedKey(k)||!own(c[2],side)||!showCast(c,side,t)||r[13]!==2||
+        (r[9]&10)!==10||r[12].length!==28||!(r[7]>0&&r[7]<=15000))continue;
+     const stones=[];
+     for(let i=0;i<28;i+=4)if(r[12][i]===from&&worldPoint(r[12].slice(i+1,i+3)))stones.push(r[12].slice(i+1,i+3));
+     if(stones.length===7)out.areas.push({key:k,actor:c[2],cast:r[2],owner:r[15],point:stones[3],radius:0,
+      stones,from,remaining:Math.max(0,r[7]-(t-from))});
      continue;
     }
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;

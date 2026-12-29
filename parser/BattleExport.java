@@ -1022,6 +1022,7 @@ public final class BattleExport {
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        tuskMotions.clear();snowballs.clear();
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
@@ -1648,6 +1649,93 @@ public final class BattleExport {
                 area.finish(now);
                 it.remove();
             } else area.sample();
+        }
+    }
+
+    private static final String SHARDS="tusk_ice_shards", SNOW="tusk_snowball",
+        ROLL="modifier_tusk_snowball_movement", RIDER=ROLL+"_friendly",
+        WALRUS_PUNCH="tusk_walrus_punch", KICK="tusk_walrus_kick", BUDDIES="tusk_drinking_buddies";
+    private record TuskMotion(Cast cast,Modifier mod,int target,int start,Point from,int radius) {}
+    private final Map<Integer,TuskMotion> tuskMotions=new LinkedHashMap<>();
+    private final Map<Integer,Object[]> snowballs=new HashMap<>();
+
+    private boolean tuskModifier(Modifier m,int j) throws IOException {
+        if (m.isAura || m.duration<=0 || slot(m.caster)<0) return false;
+        boolean carrier=ROLL.equals(m.name),guest=RIDER.equals(m.name),air=m.name.equals("modifier_"+WALRUS_PUNCH+"_air_time"),
+            kick=m.name.equals("modifier_"+KICK+"_air_time"),pull=m.name.equals("modifier_"+BUDDIES+"_pull");
+        String k=air?WALRUS_PUNCH:kick?KICK:pull?BUDDIES:SNOW;
+        if (!(carrier||guest||air||kick||pull||m.name.equals("modifier_tusk_snowball_target")||
+                m.name.equals("modifier_stunned")) || !k.equals(spell(entity(m.ability))) || !rules.enabled(k)) return false;
+        Cast c=byAbility.get(m.ability);
+        if (c!=null && (c.source!=m.caster || !k.equals(c.key) || Math.abs(now-c.time)>(k.equals(SNOW)?6200:150))) c=null;
+        if (!air && c==null) return false;
+        Entity unit=entity(m.parent);
+        if (carrier && (m.parent!=c.source || Math.abs(now-c.time)>150)) return false;
+        if (guest) {
+            int owner=j>=0?j:ownerSlot(unit);
+            if (m.parent==c.source || owner<0 || !Objects.equals(game.teams[c.slot],game.teams[owner])) return false;
+            if (j<0 && (!"meepo".equals(game.unitName(unit)) || !"meepo".equals(game.heroNames[owner]) ||
+                    !Boolean.TRUE.equals(p(unit,"m_bIsClone")) || !Boolean.FALSE.equals(p(unit,"m_bIsIllusion")))) return false;
+        }
+        // A punch may be a passive proc. Only an air-time modifier proves
+        // who was lifted. A Snowball launch can also happen automatically.
+        Object[] row=a(now,j,key(m.name),slot(m.caster),m.aura,m.serial,m.parent,m.caster,key(k),-1,
+            m.duration,m.ability,mask(unit)&mask(entity(m.caster)),carrier||c==null?-1:c.id);
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        if (carrier) snowballs.put(m.serial,row);
+        if ((kick && m.parent!=m.caster || pull && j>=0) && position(unit)!=null) {
+            int radius=kick?250+areaBonus(c):0;
+            tuskMotions.put(m.serial,new TuskMotion(c,m,j,Math.max(now,c.time),position(unit),radius));
+        }
+        return true;
+    }
+    private void updateTusk() throws IOException {
+        if (!snowballs.isEmpty()) {
+            // Read the native moving particle even when it starts and
+            // breaks in one packet. CP0 binds the carrier, CP1 the target.
+            for (Particle p:particles.values()) if (p.age==0 && SNOW.equals(p.name) &&
+                    p.caster==p.binding && good(p.victim))
+                for (Object[] r:snowballs.values()) if ((int)r[7]==p.caster && (int)r[13]<0) r[13]=now;
+            snowballs.entrySet().removeIf(e->endedMods.contains(e.getKey()) || deleted.contains((int)e.getValue()[6]));
+        }
+        for (var it=tuskMotions.values().iterator();it.hasNext();) {
+            TuskMotion motion=it.next();
+            Modifier m=motion.mod;
+            if (!endedMods.contains(m.serial) && !deleted.contains(m.parent) && now-motion.start<3000) continue;
+            it.remove();
+            Entity unit=entity(m.parent);
+            Point dest=position(unit);
+            if (!endedMods.contains(m.serial) || dest==null || now<=motion.start || motion.from.distance(dest)<1) continue;
+            add(moves,motion.start,now,motion.cast.id,motion.target,x(motion.from),y(motion.from),x(dest),y(dest),
+                mask(unit)&mask(entity(m.caster)),m.parent,motion.radius,m.serial);
+        }
+    }
+    private void tuskWall(Object[] flight) throws IOException {
+        int cast=(int)flight[6];
+        if (cast<0 || !Objects.equals(names.get(SHARDS),flight[2]) || !rules.enabled(SHARDS)) return;
+        Object[] c=casts.get(cast);
+        if (!flight[2].equals(c[1]) || !flight[7].equals(c[5]) || (int)c[2]<0) return;
+        // CP20 is the leading stone, not the centre of the circle. CP1–7
+        // alternate left and right. Keep the open ends disconnected.
+        for (var entry:particles.entrySet()) {
+            Particle p=entry.getValue();
+            if (p.age!=1 || p.used || p.shards==null || p.caster!=(int)c[5] || p.origin==null ||
+                    !p.origin.near(p.shards[1]) || p.waveDuration<=0 || p.waveDuration>15) continue;
+            double vx=(float)flight[12],vy=(float)flight[13],distance=(float)flight[16],speed=Math.hypot(vx,vy);
+            if (Math.hypot(p.origin.x-(float)flight[10]-distance*vx/speed,
+                    p.origin.y-(float)flight[11]-distance*vy/speed)>2) continue;
+            List<Integer> stones=new ArrayList<>();
+            for (int i:new int[]{6,4,2,1,3,5,7}) {
+                Point pt=p.shards[i];
+                if (pt==null) return;
+                stones.add(now);stones.add(x(pt));stones.add(y(pt));stones.add(0);
+            }
+            int duration=millis(p.waveDuration);
+            add(regions,now,now+duration,cast,0,p.origin.x,p.origin.y,0,duration,0,
+                BattleRules.PARTICLE|BattleRules.SPECIAL,now,List.of(),stones,BattleRules.BARRIER,now,entry.getKey());
+            p.used=true;
+            return;
         }
     }
 
@@ -2707,6 +2795,7 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
+        if ((m.name.startsWith("modifier_tusk_") || m.name.equals("modifier_stunned")) && tuskModifier(m,j)) return;
         if (WR_CONTROL.equals(m.name) && !m.isAura) windPair(m);
         if (windState(m,j)) return;
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
@@ -3000,6 +3089,7 @@ public final class BattleExport {
         final String name;
         final int caster,owner;
         Point origin,end,axis;
+        Point[] shards;
         float rx,ry,rz,width,waveDuration,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
         int binding,victim,chain,age,created;
         float graspDelay,graspRadius;
@@ -3281,6 +3371,13 @@ public final class BattleExport {
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
             int i=cp.getControlPoint();
+            if (SHARDS.equals(p.name)) {
+                if (p.shards==null) p.shards=new Point[8];
+                if (i>=1 && i<=7) p.shards[i]=world(v.getX(),v.getY());
+                if (i==20) p.origin=world(v.getX(),v.getY());
+                if (i==21 && v.getX()==v.getY() && v.getX()==v.getZ()) p.waveDuration=v.getX();
+                return;
+            }
             if (ILLUMINATE.equals(p.name)) {
                 if (i==1) {p.ux=v.getX();p.uy=v.getY();}
                 if (i==2) p.width=v.getX();
@@ -4124,6 +4221,7 @@ public final class BattleExport {
     private void particleStart(int id,Particle p) throws IOException {
         if (TRAIL.equals(p.name) && rules.enabled(SURGE)) {surgePatch(id,p);return;}
         if ((FISSURE.equals(p.name)||SHOCK.equals(p.name)) && rules.enabled(p.name)) {shakerParticle(id,p);return;}
+        if (p.shards!=null) return;
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
         if (((BLIND+"_aoe").equals(p.name) || INNER.equals(p.name)) && good(p.caster)) {
             boolean inner=INNER.equals(p.name);
@@ -5818,6 +5916,7 @@ public final class BattleExport {
                 row[1]=chakramTurns.getOrDefault((int)row[6],now);
                 add(flights,row);
                 if (landing!=null) flameImpact(landing);
+                tuskWall(row);
             }
         }
         dodges.clear();launches.clear();starts.clear();stops.clear();flameStarts.clear();
@@ -6526,6 +6625,7 @@ public final class BattleExport {
         updateNightModifiers();
         if (!snapPassengers.isEmpty()) updateSnap();
         updateCentaur();
+        if (!snowballs.isEmpty() || !tuskMotions.isEmpty()) updateTusk();
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
