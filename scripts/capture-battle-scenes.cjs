@@ -3,11 +3,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out]=process.argv.slice(2);
-if(!dir||!out)throw Error('Usage: node scripts/capture-battle-<hero>.cjs <exports> <screenshots>');
+if(!dir)throw Error('Pass the directory with exported replays');
 const web=path.resolve(__dirname,'../web'),origin='http://localhost';
 const errors=[];
-fs.mkdirSync(out,{recursive:true});
-async function pageFor(browser,id){
+async function pageFor(browser,id,time){
  const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',route=>{
@@ -17,7 +16,7 @@ async function pageFor(browser,id){
   if(!fs.existsSync(file))return route.fulfill({status:404});
   return route.fulfill({path:file});
  });
- await page.goto(origin+'/replay.html?source=import&matchId='+id);
+ await page.goto(origin+'/replay.html?source=import&matchId='+id+(time==null?'':'&t='+time));
  await page.waitForFunction(id=>typeof battle!=='undefined'&&battle?.enhanced&&String(data.id)===id,id,{timeout:45000});
  return page;
 }
@@ -84,6 +83,8 @@ async function observe(page,time,side,z,focus){
  },{time,side,z,focus});
 }
 module.exports=async function capture(cases){
+ if(!out)throw Error('Pass the output directory for screenshots');
+ fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
   let page,id,clocks=0,views=0;
@@ -115,3 +116,4 @@ module.exports=async function capture(cases){
   console.log('Zoom/views:',views,'pause/rates/reverse:',clocks);
  }finally{await browser.close()}
 };
+module.exports.pageFor=pageFor;

@@ -26,7 +26,7 @@
 
 本人技能按施法者和该英雄的技能内部名统计，剔除幻象来源和偷取标记。拉比克的窃取施放、确认获得、偷来的技能实际施放分开统计。子技能和开关都是施放集合中的子集。原始飞行段按施放编号逐条计数，含回程和被地图过滤的炮弹。
 
-复用统计取全图、默认推荐。在每次施放及其后 100 毫秒、关联记录起点和区间中点查询正式地图模型。由同一施放编号命中的范围、弹道、位移、引导或连线归为「有地图过程」，其余按是否读到施放提示拆成「仅施放」和「缺关联画面」。独立状态、普攻、单位和击中日志保留自己的显示规则。这个口径只给能关联到施放编号的过程计数。
+复用统计取全图、默认推荐。在每次施放及其后 100 毫秒、关联记录起点和区间中点查询正式地图模型。由同一施放编号命中的范围、弹道、位移、引导、连线或按实体句柄和区间确认的墓碑归为「有地图过程」，其余按是否读到施放提示拆成「仅施放」和「缺关联画面」。独立状态、普攻、单位和击中日志保留自己的显示规则。这个口径只给能关联到施放编号的过程计数。
 
 ## 复测方法
 
@@ -38,6 +38,7 @@ node scripts/test-battle-terrorblade.cjs "$current"
 node scripts/test-battle-kunkka.cjs "$current" "$old"
 node scripts/test-battle-rubick.cjs "$current" "$old"
 node scripts/test-battle-stolen-casts.cjs "$current"
+node scripts/test-battle-rubick-page.cjs "$current"
 node scripts/test-battle.cjs "$current"/*.json
 node scripts/test-battle.cjs "$old"/*.json
 node scripts/audit-stolen-casts.cjs "$current" docs/battle/full-map

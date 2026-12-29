@@ -11,7 +11,7 @@ const heroes=header.split(',').slice(1);
 const auxiliary=new Set(['bane_nightmare_end','bex_shriek_stop','crystal_maiden_freezing_field_stop',
  'elder_titan_return_spirit','kunkka_return','life_stealer_consume','monkey_king_primal_spring',
  'primal_beast_onslaught_release','ringmaster_tame_the_beasts_crack','techies_reactive_tazer_stop']);
-const spells=new Map(),native=new Map(),results=[];
+const spells=new Map(),native=new Map(),results=[],acquired=new Set();
 const layers=['areas','flights','moves','channels','connections'];
 function time(ms){
  return [Math.floor(ms/60000),Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')+
@@ -44,19 +44,33 @@ function audit(line){
   for(const r of b[field]||[]){
    const i=r[field==='flights'?6:2],entry=stolen.get(i);
    if(!entry)continue;
+   if(field==='regions'&&b.names[b.casts[i][1]]==='undying_tombstone'&&(r[9]&17)===17)entry.tomb=r;
    if(field==='flights'){flights++;entry.s.flights++}
    const start=Math.max(r[0],b.casts[i][0],field==='regions'?r[14]||0:0);
    entry.times.add(start);
    if(r[1]>start)entry.times.add(Math.floor((r[1]+start)/2));
   }
  }
- if(stolen.size){
+ const tokens=new Set();
+ if(who>=0){
   const {at}=load(d);
-  for(const [i,{s,times}] of stolen){
+  for(const [ms,i,spell] of b.spellSteals||[]){
+   const key=b.names[spell];
+   assert.ok(!tokens.has(i)&&abilities[key]?.name&&abilities[key]?.icon,id+' acquisition '+key);
+   tokens.add(i);acquired.add(key);
+   const notice=(t,side)=>at(t/1000,side).spellSteals.filter(m=>m.cast===i&&m.key===key&&m.actor===who);
+   assert.equal(notice(ms,'all').length,1,id+' missing '+key+' at '+ms);
+   assert.equal(notice(ms,d.teams[who]===2?'dire':'rad').length,0,id+' private '+key);
+   assert.equal(notice(ms+760,'all').length,0,id+' expired '+key);
+  }
+  for(const [i,{s,times,tomb}] of stolen){
    let detail=false,cue=false;
    for(const t of times){
     const scene=at(t/1000,'all');
     if(scene.casts.some(c=>c.cast===i&&c.actor===who&&!c.superseded))cue=true;
+    if(tomb&&t>=tomb[0]&&t<tomb[1]&&scene.tombstones.some(z=>z.handle===tomb[3])){
+     s.layers.add('tombstones');detail=true;
+    }
     for(const layer of layers)if(scene[layer].some(r=>r.cast===i)){
      s.layers.add(layer);detail=true;
     }
@@ -64,7 +78,12 @@ function audit(line){
    if(detail){s.process++;real++}else if(cue)s.cue++;else s.gap++;
   }
  }
- results.push([id,...expected,attempts,b.spellSteals?.length||0,stolen.size,sub,toggles,flights,real]);
+ const nativeCast=k=>b.casts.filter(c=>c[2]===who&&b.names[c[1]]===k&&!(c[10]&33)).length;
+ const lift='rubick_telekinesis',landings=new Set(b.regions.filter(r=>(r[9]&2048)&&b.casts[r[2]][2]===who&&
+  b.names[b.casts[r[2]][1]]===lift).map(r=>r[2]));
+ const hops=(b.fadeBolts||[]).filter(r=>b.casts[r[1]][2]===who);
+ results.push([id,...expected,attempts,tokens.size,stolen.size,sub,toggles,flights,real,
+  nativeCast(lift),landings.size,nativeCast('rubick_fade_bolt'),new Set(hops.filter(r=>r[2]===b.casts[r[1]][5]).map(r=>r[1])).size,hops.length]);
 }
 function write(name,columns,rows){
  const t=[columns,...rows].map(a=>a.join('\t')).join('\n')+'\n';
@@ -80,12 +99,13 @@ async function main(){
   return [k,abilities[k]?.name||'—',s.times,s.sub,s.toggles,s.scepter,s.shard,s.flights,s.process,s.cue,s.gap,
    [...s.layers].sort().join(',')||'—',s.sample];
  });
- console.log('matches / TB / Kunkka / Rubick / Steal / acquired / stolen / sub / toggle / flights / process',
+ console.log('matches / TB / Kunkka / Rubick / Steal / acquired / stolen / sub / toggle / flights / process / lift / landed / bolt / first / hops',
   results.length,...results[0].slice(1).map((_,i)=>total(i+1)));
+ console.log('distinct acquired skills',acquired.size);
  console.log('skills / process / cue / no linked cue',rows.length,...[8,9,10].map(i=>rows.reduce((n,r)=>n+r[i],0)));
  assert.deepEqual([total(1),total(2),total(3),total(4),total(6),rows.length],[4,9,32,739,1714,213]);
  fs.mkdirSync(out,{recursive:true});
- write('stolen-matches',['比赛','恐怖利刃','昆卡','拉比克','技能窃取','获得提示','偷来施放','子技能','开关','关联飞行段','有地图过程'],results);
+ write('stolen-matches',['比赛','恐怖利刃','昆卡','拉比克','技能窃取','获得提示','偷来施放','子技能','开关','关联飞行段','有地图过程','隔空取物','确认落地','弱化能流','确认首段','全部跳跃'],results);
  write('stolen-skills',['技能','名称','施放','子技能','开关','神杖','魔晶','关联飞行段','有地图过程','仅施放','缺关联画面','过程图层','首例'],rows);
  write('native-casts',['原英雄施放','名称','次数'],[...native.keys()].sort().map(k=>[k,abilities[k]?.name||'—',native.get(k)]));
 }

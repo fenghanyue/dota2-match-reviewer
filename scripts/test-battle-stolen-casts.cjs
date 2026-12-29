@@ -77,6 +77,18 @@ function real(dir){
   assert.ok(at(1331.2).channels.some(a=>a.cast===leap&&a.actor===j));
   assert.ok(!at(1331.2,'rad').channels.some(a=>a.cast===leap));
   assert.ok(!at(1331.334).channels.some(a=>a.cast===leap));
+  assert.ok(at(852.7,'dire').heroMarks.get(j)?.includes(0));
+  assert.ok(!at(852.7,'rad').heroMarks.has(j));
+  const ward=find('witch_doctor_death_ward',658067);
+  assert.ok(at(658.217).areas.some(a=>a.cast===ward&&a.actor===j));
+  assert.ok(at(658.217).channels.some(a=>a.cast===ward&&a.actor===j));
+  for(const [time,radius] of [[2153734,810],[3558000,824]]){
+   const i=find('monkey_king_wukongs_command',time),r=b.regions.find(a=>a[2]===i);
+   const ring=(ms,side)=>at(ms/1000,side).areas.find(z=>z.cast===i);
+   assert.equal(ring(time+150,'dire')?.radius,radius);
+   assert.equal(ring(time+150,'all')?.actor,j);
+   assert.ok(!ring(time+150,'rad')&&!ring(r[1],'all'));
+  }
  }
  {
   const {b,find,at,j,index}=open('9166249957'),i=find(ship,3481767);
@@ -86,10 +98,14 @@ function real(dir){
    assert.equal(shots.length,time===3484.6?2:1);
    assert.ok(shots.every(f=>f.cast===i));
   }
+  const grave=find('undying_tombstone',1731800),summon=b.regions.find(r=>r[2]===grave);
+  const present=(ms,side)=>at(ms/1000,side).tombstones.some(z=>z.handle===summon[3]);
+  assert.ok(!present(summon[0]-1,'all')&&present(summon[0]+150,'dire'));
+  assert.ok(!present(summon[1],'all')&&present(summon[1]-1,'all'));
   index.p.overrides['skill:'+ship]=false;
   assert.ok(!at(3484.6).flights.some(f=>f.key===ship));
  }
- console.log('PASS stolen unit/point Earth Spike, hook legs, Boundless Strike and Scepter ships');
+ console.log('PASS stolen unit/point Earth Spike, hook legs, channel, perch, ring, ward, tomb, strike and Scepter ships');
 }
 if(require.main===module){
  mock();
