@@ -78,6 +78,22 @@ function synthetic(){
  assert.equal(legacy.at(.5).plagueWards.length,1);
  assert.equal(of(legacy.at(.9).flights,plague).length,1);
 }
+function checkLegacy(dir){
+ const d=JSON.parse(fs.readFileSync(path.join(dir,'9169591966.json'))),{at}=load(d);
+ const ids=[2247982,11029025,14241151,16681164];
+ // These entities were all attributed to the manual cast at 33:54.
+ // Preserve their real lifetimes, including the gap between the two pairs.
+ const old=d.battle.regions.filter(z=>ids.includes(z[3]));
+ assert.equal(old.length,4);
+ assert.ok(old.every(z=>d.battle.casts[z[2]][0]===2034000));
+ for(const [t,expected] of [[2034.1,[]],[2037.65,[2247982,14241151]],[2037.7,ids],
+    [2077.633,[11029025,16681164]],[2077.7,[]],[2037.7,ids]]){
+  const scene=at(t);
+  assert.deepEqual(handles(scene.plagueWards).filter(h=>ids.includes(h)),expected);
+  assert.equal(scene.plagueLines.length,0);
+ }
+ console.log('Legacy Gale ward lifetimes OK');
+}
 function audit(dir){
  for(const id of ['9169591966','9165559999','9169499895']){
   const d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),b=d.battle,{at,index,run,slot}=load(d);
@@ -183,9 +199,9 @@ function audit(dir){
    links:lines.size});
  }
 }
-module.exports={synthetic,audit};
+module.exports={synthetic,audit,checkLegacy};
 if(require.main===module){
  synthetic();
- if(process.argv[2])audit(process.argv[2]);
+ if(process.argv[2]){audit(process.argv[2]);if(process.argv[3])checkLegacy(process.argv[3]);}
  else console.log('Venomancer projectile, summon, contagion, fog and legacy fixtures passed.');
 }
