@@ -729,6 +729,7 @@ require("./test-battle-kunkka.cjs").synthetic();
 require("./test-battle-stolen-casts.cjs").synthetic();
 require("./test-battle-phantom-assassin.cjs").synthetic();
 require("./test-battle-windrunner.cjs").synthetic();
+require("./test-battle-rubick.cjs").synthetic();
 require("./test-battle-antimage.cjs").synthetic();
 require("./test-battle-snapfire.cjs").synthetic();
 require("./test-battle-lone-druid.cjs").synthetic();

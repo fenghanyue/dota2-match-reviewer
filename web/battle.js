@@ -13,6 +13,9 @@ const BattleIndex=(()=>{
   s.kind==='modifier_windrunner_tailwind_counter'||s.kind==='modifier_windrunner_powershot_slow';
  const splitShot='medusa_split_shot',splitShotState='modifier_'+splitShot;
  const restoration='witch_doctor_voodoo_restoration',restorationOn='modifier_voodoo_restoration_aura';
+ const lift='rubick_telekinesis',land=lift+'_land',fadeBolt='rubick_fade_bolt',steal='rubick_spell_steal',
+  liftMod='modifier_'+lift,landButton=k=>k===land||k===land+'_self',
+  rubickAux=k=>/^modifier_rubick_(?:curiosity|fade_bolt|spell_steal|arcane_supremacy|telekinesis_stun)/.test(k);
  const ioTether='wisp_tether',ioOvercharge='wisp_overcharge';
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
@@ -197,6 +200,7 @@ const BattleIndex=(()=>{
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [torrent,xMark,ship,tidal])importantSkills.add(k);
+ for(const k of [lift,fadeBolt,steal])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
@@ -209,6 +213,7 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===liftMod)return 'control';
   if(k===forced||k===frozen)return 'control';
   if(statusClocks.has(k))return statusClocks.get(k)[2];
   if(timers.has(k))return timers.get(k)[2];
@@ -536,6 +541,22 @@ const BattleIndex=(()=>{
        r[2]===4&&(r[9]<1||r[9]>1000)||!track(r[10],4)||!r[10].length)fail(field,i);
     for(let j=0;j<r[10].length;j+=4)if(r[10][j]<r[0]||r[10][j]>r[1]||
         !Number.isInteger(r[10][j+3])||r[10][j+3]<0||r[10][j+3]>15)fail(field,i);
+   }
+  }
+  for(const [field,width,ability] of [['fadeBolts',12,fadeBolt],['spellSteals',6,steal]]){
+   const rows=raw[field];
+   if(rows===undefined)continue;
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   const handle=h=>h>0&&h<16777215;
+   for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(!Array.isArray(r)||r.length!==width||!r.every(x=>x===(x|0))||!stamp(r[0])||!ref(r[1],raw.casts))fail(field,i);
+    const c=raw.casts[r[1]];
+    if(raw.names[c[1]]!==ability||r[0]<c[0]||!handle(r[3]))fail(field,i);
+    if(ability===steal){
+     if(!ref(r[2],raw.names)||r[4]<=0||r[5]<=0)fail(field,i);
+    }else if(!handle(r[2])||r[2]===r[3]||r.slice(4,6).some(j=>j!==-1&&!ref(j,raw.life))||
+     r.slice(6,10).some(x=>x<=0||x>=32768)||r.slice(10).some(m=>m<0||m>15))fail(field,i);
    }
   }
   if(raw.windTargets!==undefined){
@@ -917,6 +938,7 @@ const BattleIndex=(()=>{
    return side==='all'||slot(actor)&&(same(actor,side)||
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }
+  if(data.heroNames.includes('rubick'))effects.set(liftMod,['升空',lift,false]);
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
    skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>sk!==boomstick&&sk!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter&&sk!==resin)));
@@ -1053,7 +1075,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(k===cgJet+'_toggle'||k===cg+'junk_mail'||k==='kunkka_return')continue;
+    if(landButton(k)||k===cgJet+'_toggle'||k===cg+'junk_mail'||k==='kunkka_return')continue;
     if(!validKey(k)||k===returnChakram||k===boomstick||k==='morphling_ebb_and_flow'||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter||k===resin)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
@@ -1066,7 +1088,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||rubickAux(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -1525,6 +1547,44 @@ const BattleIndex=(()=>{
       worldPoint(f.slice(10,12))&&Math.abs(f[16]-2000)<1&&Math.abs(speed-650)<1&&!f[14]&&!f[15])
     hulls.set(f[6]+':'+f[9],f);
   }
+  // Acquisition is an event, not a held-ability interval. The result
+  // is keyed by the cast, independent of any later changes in either slot.
+  const acquisitions=new Map(),liftRegions=new Map();
+  for(const r of b?.spellSteals||[]){
+   const c=b.casts[r[1]];
+   if(acquisitions.has(r[1])||data.heroNames[c[2]]!=='rubick'||r[0]-c[0]>5000)continue;
+   const life=b.life[c[2]],i=last(life,r[0]);
+   const death=i>=0?life[i+2]??Infinity:Infinity;
+   acquisitions.set(r[1],r[0]);
+   index.add('acquire',r,r[0],Math.min(death,r[0]+castDuration(steal)),c);
+  }
+  const creepAt=(handle,t)=>creeps?.(t,{lanes:true,neutrals:true},null,[t,0,0,handle])?.[0];
+  const priorHop=new Map();
+  for(const r of b?.fadeBolts||[]){
+   // The target can die on this tick. Keep its category for the next
+   // particle's fixed launch point without reacquiring a later lifetime.
+   const prev=priorHop.get(r[1]);
+   const source=prev?.target===r[2]?prev.kind:null;
+   const kind=r[5]>=0?null:(creepAt(r[3],r[0])??creepAt(r[3],r[0]-1))?.kind;
+   priorHop.set(r[1],{target:r[3],kind});
+   index.add('fadeBolt',r,r[0],r[0]+470,{source,kind});
+  }
+  for(const r of b?.regions||[])if(castKey(b.casts[r[2]])===lift&&(r[9]&8)&&!(r[9]&2048))
+   liftRegions.set(r[2],r);
+  function rubickTarget(j,handle,mask,from,t,side,hop=false,kind=null){
+   if(slot(j)){
+    if(own(j,side))return true;
+    if(!visible(mask,side)||!known(j,from,side)||!known(j,t,side))return false;
+    for(let i=Replay.frameIndex(frames,from/1000)+1;i<frames.length&&frames[i][1]*1000<=t;i++)
+     if(!known(j,millis(frames[i][1]),side))return false;
+    return true;
+   }
+   if(hop)return kind==null?side==='all':(kind<4?p.layers.lanes:p.layers.neutrals)&&(side==='all'||visible(mask,side));
+   const unit=creepAt(handle,from);
+   if(!unit)return side==='all'; // no team inference for unseen summons or illusions
+   if(!(unit.kind<4?p.layers.lanes:p.layers.neutrals))return false;
+   return side==='all'||visible(mask,side)&&!!creeps(t,p.layers,null,[from,0,0,handle]).length;
+  }
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='flights'&&cfg(r[2])===ship&&hulls.get(r[6]+':'+r[9])!==r)continue;
@@ -1550,6 +1610,13 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&castKey(b.casts[r[2]])===tbWave){
     if((r[9]&2056)===2056&&r[6]>0&&r[6]<=4000&&r[7]>0&&r[7]<=5000)
      index.add('quake',r,r[0],r[0]+r[7],tbWave);
+    continue;
+   }
+   if(kind==='regions'&&castKey(b.casts[r[2]])===lift){
+    if(r[9]&8){
+     if(r[9]&2048)index.add('landing',r,r[0],r[0]+420,liftRegions.get(r[2]));
+     else index.add('lift',r,r[0],r[1]);
+    }
     continue;
    }
    if(kind==='regions'&&castKey(b.casts[r[2]])===fan){
@@ -1686,6 +1753,7 @@ const BattleIndex=(()=>{
    unitScene(out,t,side);
    out.remnants=[];out.bursts=[];out.chains=[];out.rifts=[];
    out.seerUnits=[];out.daggerEnds=[];
+   out.spellSteals=[];out.fadeBolts=[];out.lifts=[];
    out.focusTargets=[];
    out.shields=new Map();out.reflections=[];
    out.druidStates=new Map();
@@ -1809,6 +1877,54 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='sunder'){exchange(out,r,t,side);continue}
+    if(kind==='acquire'){
+     const actor=extra[2];
+     if(allowedKey(steal)&&own(actor,side)&&hero(actor,t,side)&&hero(actor,from,side))
+      out.spellSteals.push({actor,cast:r[1],key:cfg(r[2]),at:from});
+     continue;
+    }
+    if(kind==='fadeBolt'){
+     const c=b.casts[r[1]],actor=c[2];
+     if(!p.layers.flights||!allowedKey(fadeBolt)||!showCast(c,side,t)||!known(actor,from,side)||
+        !rubickTarget(r[4],r[2],r[10],from,t,side,true,extra.source)||
+        !rubickTarget(r[5],r[3],r[11],from,t,side,true,extra.kind))continue;
+     out.fadeBolts.push({actor,cast:r[1],source:r[2],target:r[3],origin:r.slice(6,8),dest:r.slice(8,10),
+      sourceSlot:r[4],targetSlot:r[5],sourceWild:extra.source>=4,targetWild:extra.kind>=4,
+      at:from,phase:(t-from)/(end-from)});
+     continue;
+    }
+    if(kind==='lift'||kind==='landing'){
+     const c=b.casts[r[2]],actor=c[2],target=c[7]===r[3]?c[3]:-1,landed=kind==='landing';
+     if(!allowedKey(lift)||!showCast(c,side,t)||!known(actor,from,side)||
+        !rubickTarget(target,r[3],r[8],from,t,side)||!worldPoint(r.slice(4,6)))continue;
+     const z=landed?extra:r,i=z?last(z[11],t,4):-1;
+     if(!own(target,side)&&i>=0&&!visible(z[11][i+3],side))continue;
+     const point=landed||i<0?r.slice(4,6):z[11].slice(i+1,i+3);
+     const cue={actor,target,cast:r[2],handle:r[3],point,landed};
+     const canTrace=z&&z[3]===r[3]&&z[15]===r[15]&&p.layers.flights&&own(actor,side)&&
+      rubickTarget(target,z[3],z[8],z[0],t,side);
+     if(landed){
+      if(p.layers.areas&&r[6]>0&&r[6]<=2000){cue.radius=r[6];cue.phase=(t-from)/(end-from)}
+      if(canTrace&&Math.hypot(point[0]-z[4],point[1]-z[5])>=8)cue.origin=z.slice(4,6);
+     }else{
+      if(slot(target)&&!hero(target,t,side))continue;
+      const m=last(r[12],t,4);
+      let stop=from+r[7];
+      if(m>=0){
+       // Ally throws advertise a fresh delay when the landing point is set.
+       const team=slot(target)?data.teams[target]:creepAt(r[3],from)?.team;
+       if(team===data.teams[actor])stop=r[12][m]+r[12][m+3];
+       if(canTrace&&worldPoint(r[12].slice(m+1,m+3)))cue.aim=r[12].slice(m+1,m+3);
+      }
+      if(p.layers.states&&allowed(p,'state',liftMod)){
+       const remaining=Math.max(1,stop-t);
+       if(slot(target))out.skillTimers.set(target+':'+liftMod,{key:lift,label:'升空',caption:true,target,from,remaining});
+       else cue.remaining=remaining;
+      }
+     }
+     if(cue.aim||cue.origin||cue.radius||cue.remaining)out.lifts.push(cue);
+     continue;
+    }
     if(kind==='daggerEnd'){
      // A disappearance is not proof of damage or a spell block.
      if(!p.layers.flights||!allowedKey(dagger)||!own(r[3],side)||
@@ -2205,6 +2321,19 @@ const BattleIndex=(()=>{
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
+    if(kind==='state'&&r.skill===lift){
+     const state=r.kind===liftMod+'_stun'?liftMod:r.kind;
+     if((state===liftMod||state==='modifier_stunned')&&p.layers.states&&allowedKey(lift)&&
+        allowed(p,'state',state,r.flags)&&stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t))){
+      const id=r.target+':'+state;
+      const prior=out.skillTimers.get(id);
+      if(!prior||r.kind===liftMod&&prior.label==='眩晕')
+       out.skillTimers.set(id,{key:lift,label:r.kind===liftMod?'升空':'眩晕',caption:true,target:r.target,from,
+        remaining:finite(r.expectedEnd)?Math.max(1,millis(r.expectedEnd)-t):0});
+     }
+     continue;
+    }
+    if((kind==='state'||kind==='purge'||kind==='controlEnd')&&rubickAux(r.kind))continue;
     if(kind==='state'&&r.skill===splinter){
      if(r.kind==='modifier_stunned'&&p.layers.states&&allowedKey(splinter)&&allowed(p,'state',r.kind,r.flags)&&
         stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))
@@ -2561,7 +2690,9 @@ const BattleIndex=(()=>{
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
      if(k===ship||k===torrent||k===tidal||k==='kunkka_tidebringer')continue;
-     if(k===shell||k==='phantom_assassin_coup_de_grace')continue;
+     if(k===shell||k===lift||k==='phantom_assassin_coup_de_grace')continue;
+     // A missing or hidden hop still leaves its independently recorded hit.
+     if(k===fadeBolt&&out.fadeBolts.some(f=>f.actor===r[2]&&f.target===r[8]&&Math.abs(f.at-from)<=70))continue;
      if(k===dagger&&(!p.layers.flights||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from)))continue;
      if(k===timber||k===whirl||k===chakram){
@@ -2678,6 +2809,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='flights'){
      const k=cfg(r[2]),attack=r[5]===0;
+     if(k===steal&&r[6]>=0&&(t<b.casts[r[6]][0]||t>=acquisitions.get(r[6])))continue;
      // Existing observer-only bounce trajectories remain available when
      // selected explicitly. The default cue is for the Shard cast only.
      if(k===wrShackle&&t>=shackleImpact.get(r[6]))continue;
@@ -2814,6 +2946,7 @@ const BattleIndex=(()=>{
      out.moves.push({key:k,actor:target,cast:r[2],origin:r.slice(4,6),dest:ended?r.slice(6,8):hero(target,t,side),ended,manual});
      continue;
     }
+    if(kind==='cast'&&(landButton(k)||k===steal&&own(c[2],side)&&t>=acquisitions.get(extra)))continue;
     if(kind==='cast'&&(k===shell||k===surge||k===blur||k===strike&&strikes.has(extra)||k===fan||k===dagger))continue;
     if(kind==='moves'&&k===strike){
      const actor=c[2],team=r[9];
@@ -3084,7 +3217,7 @@ const BattleIndex=(()=>{
      const aimAt=c[19]??from;
      let aim=null;
      const liveAim=t>=(firstConnection.get(extra)??Infinity)&&(side==='all'||same(actor,side));
-     if(k!==tbSunder&&k!==strike&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
+     if(k!==tbSunder&&(k!==lift||!liftRegions.has(extra))&&(k!==fadeBolt||!b.fadeBolts)&&k!==strike&&k!==focus&&k!==gale&&k!==powershot&&(k!==vortex||!storm(actor))&&k!==cgHook&&k!==cgFlare&&(k!==silLast||c[11]!==5)&&k!==gobble&&k!==lasso&&k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
       else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);
