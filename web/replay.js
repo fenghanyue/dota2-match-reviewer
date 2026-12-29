@@ -1280,10 +1280,10 @@ function packState(){
  exactStormPulls(data.battle,deaths);
  exactTidehunterStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
- if(data.battle?.phases||data.battle?.version===1&&data.heroNames.includes('leshrac')){
+ if(data.battle?.phases||data.battle?.version===1&&data.heroNames.some(k=>k==='leshrac'||k==='riki')){
   const immunity=recordedDebuffImmunity(data.battle);
   for(const list of statuses)for(const s of list)if(s.kind==='modifier_ember_spirit_searing_chains'||
-      s.kind==='modifier_leshrac_decrepify'||s.kind==='modifier_stunned'&&
+      s.kind==='modifier_riki_smoke_screen'||s.kind==='modifier_leshrac_decrepify'||s.kind==='modifier_stunned'&&
       (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'))s.nonPiercingImmunity=immunity[s.target];
  }
  exactBatriderStates(data.battle,deaths);
@@ -1763,7 +1763,7 @@ function renderMap(){
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
   const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
   const jumping=scene?.moves.some(m=>m.actor===p.i&&m.key==='earthshaker_enchant_totem');
-  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};

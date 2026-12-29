@@ -48,6 +48,8 @@ const BattleIndex=(()=>{
   ['modifier_'+leap+'_taunt',[leap,'嘲讽','control']],
   ['modifier_'+leap+'_slow',[leap,'减速','control']],
  ]);
+ const smoke='riki_smoke_screen',blinkStrike='riki_blink_strike',tricks='riki_tricks_of_the_trade',
+  cloak='riki_backstab',backstab='riki_innate_backstab',rikiFade='modifier_riki_backstab';
  const plasma='razor_plasma_field',staticLink='razor_static_link',eye='razor_eye_of_the_storm';
  const razorAux=k=>/^modifier_razor_(?:plasma_field|static_link|eye_of_the_storm_)/.test(k);
  const timers=new Map([
@@ -234,7 +236,7 @@ const BattleIndex=(()=>{
  for(const k of [illuminate,blind,form,ignis,inner,spear,leap,burn,ice,curse,splinter])importantSkills.add(k);
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
- for(const k of [plasma,staticLink,eye,clap,cinder])importantSkills.add(k);
+ for(const k of [smoke,blinkStrike,tricks,cloak,plasma,staticLink,eye,clap,cinder])importantSkills.add(k);
  for(const k of [brewSplit,...brewActions.keys()])importantSkills.add(k);
  for(const k of [wolves,howl,wolfShift,wolfBite])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
@@ -266,6 +268,8 @@ const BattleIndex=(()=>{
   if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||
      k==='modifier_kez_falcon_rush'||k==='modifier_kez_ravens_veil_buff')return 'buff';
   if(k==='modifier_kez_katana_shard_debuff')return 'stun';
+  if(k===rikiFade)return 'buff';
+  if(k==='modifier_'+smoke)return 'silence';
   if(k===liftMod)return 'control';
   if(k===forced||k===frozen)return 'control';
   if(statusClocks.has(k))return statusClocks.get(k)[2];
@@ -851,6 +855,28 @@ const BattleIndex=(()=>{
   }
   const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
   const steps=new Intervals(),invisibility=new Intervals();
+  // A channel hides the body even with its artwork switched off. Track
+  // this separately from player vision, so a visible cast can still show
+  // its ground effect. Ground targeting never identifies a host.
+  const trickLives=new Intervals(),trickChannels=new Map(),trickZones=new Map();
+  const rikiCuts=new Map(),smokeCasts=new Set();
+  if(data.heroNames.includes('riki'))effects.set(rikiFade,['刀光谍影 · 隐身',cloak,true]);
+  const inTricks=(j,t)=>trickChannels.size&&trickLives.at(t).some(e=>e.extra===j);
+  for(const r of b?.channels||[]){
+   const c=b.casts[r[2]];
+   if(castKey(c)!==tricks||!slot(c[2])||r[4]!==c[6]||r[1]<=r[0])continue;
+   const from=Math.max(r[0],c[0]);
+   trickChannels.set(r[2],r);
+   trickLives.add('tricks',r,from,r[1],c[2]);
+   index.add('tricks',r,from,r[1],c);
+  }
+  // Cap each blink's two flashes at the next jump or disappearance.
+  for(const r of b?.moves||[])if(castKey(b.casts[r[2]])===blinkStrike){
+   if(!rikiCuts.has(r[3]))rikiCuts.set(r[3],[]);
+   rikiCuts.get(r[3]).push(r[0]);
+  }
+  for(const [id,r] of trickChannels)rikiCuts.get(b.casts[id][2])?.push(r[0]);
+  for(const cuts of rikiCuts.values())cuts.sort((a,b)=>a-b);
   const pinnedEdicts=new Map(),boltHits=new Set(),plasmaCasts=new Set();
   for(const r of b?.remnants||[])index.add('remnant',r,r[0],r[1]+(r[7]?350:0));
   for(const r of b?.phases||[]){
@@ -952,7 +978,7 @@ const BattleIndex=(()=>{
    }
   }
   function hero(j,t,side){
-   if(!slot(j)||!known(j,t,side)||!alive(j,t)||inTomb(j,t)||vanished(j,t))return null;
+   if(!slot(j)||!known(j,t,side)||!alive(j,t)||inTomb(j,t)||vanished(j,t)||inTricks(j,t))return null;
    const row=rowAt(j,t);
    if(data.heroNames[j]==='ember_spirit'){
     const step=steps.at(t).find(({row})=>row[2]===j);
@@ -2067,6 +2093,14 @@ const BattleIndex=(()=>{
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
    if(kind==='regions'){
     const c=b.casts[r[2]],key=castKey(c);
+    if(key===smoke)smokeCasts.add(r[2]);
+    if(key===tricks){
+     if(r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6))&&(r[9]&6)===6){
+      trickZones.set(r[2],r);
+      if(!trickChannels.has(r[2]))index.add('trickZone',r,Math.max(c[0],r[0],r[14]),r[1],c);
+     }
+     continue;
+    }
     if(key===plasma){
      // Two thinkers can spawn together. Only their particles identify
      // separate starts and turns. Never replay a legacy summon as a ring.
@@ -2155,6 +2189,12 @@ const BattleIndex=(()=>{
     }
     if(key===xMark||key===tidal)hold=650;
     if(key===totem||key===vacuum)hold=0;
+    if(key===blinkStrike){
+     if(r[0]!==r[1]||c[2]!==r[3]||r[0]<c[0]||!worldPoint(r.slice(4,6))||
+        !worldPoint(r.slice(6,8))||r[4]===r[6]&&r[5]===r[7])continue;
+     const cuts=rikiCuts.get(r[3]),next=cuts[last(cuts,r[0],1)+1];
+     hold=Math.min(420,(next??Infinity)-r[0]);
+    }
     if(key===amBlink||key===strike)hold=600;
     if(key===cookie||key===spit)hold=380;
     if(key===bearReturn)hold=760;
@@ -2214,7 +2254,7 @@ const BattleIndex=(()=>{
     index.add('impact',r,r[0],Math.max(r[0]+275,latch?pullEnds.get(r[2])||0:0));
    }
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
-   if(kind==='channels'&&[illuminate,kisses].includes(castKey(b.casts[r[2]]))){
+   if(kind==='channels'&&[illuminate,kisses,tricks].includes(castKey(b.casts[r[2]]))){
     continue;
    }
    const jumping=kind==='channels'&&castKey(b.casts[r[2]])===spring&&monkey(b.casts[r[2]]);
@@ -2357,6 +2397,23 @@ const BattleIndex=(()=>{
       if(p.layers.flights)for(let n=i;n>=0&&path[n]>=t-230;n-=4)trail.unshift(path.slice(n+1,n+3));
       out.remnants.push({actor,handle,point,trail,death:source===2,remaining:Math.max(0,start+normal-t)});
      }
+     continue;
+    }
+    if(kind==='tricks'||kind==='trickZone'){
+     const c=extra,cast=r[2],actor=c[2],z=trickZones.get(cast);
+     if(!allowedKey(tricks)||!showCast(c,side,t)||!alive(actor,t))continue;
+     const riding=!!(z?.[9]&32),host=riding&&c[7]===z[3]?c[3]:-1;
+     const i=riding?last(z[11],t,4):-1;
+     if(z&&!own(actor,side)&&(!visible(z[8],side)||i>=0&&!visible(z[11][i+3],side)))continue;
+     if(riding&&slot(host)&&(!known(host,from,side)||!hero(host,t,side)))continue;
+     // A legacy channel can lack a zone. Its own point is useful for
+     // placing the bar only, never for manufacturing an attack radius.
+     const point=riding&&slot(host)?hero(host,t,side):i>=0?z[11].slice(i+1,i+3):
+      z?z.slice(4,6):own(actor,side)?c.slice(13,15):null;
+     if(!point||!worldPoint(point))continue;
+     if(z&&p.layers.areas&&t>=z[0]&&t<z[1])out.areas.push({key:tricks,actor,cast,owner:z[3],point,radius:z[6],from});
+     if(kind==='tricks'&&p.layers.states)out.channels.push({key:tricks,actor,cast,point,host,
+      elapsed:t-from,normal:r[3],remaining:Math.max(0,r[3]-(t-from))});
      continue;
     }
     if(kind==='plasma'){
@@ -3082,6 +3139,17 @@ const BattleIndex=(()=>{
       out.skillTimers.set(r.target+':'+r.kind,{key:ignis,label:'牵引',target:r.target,from,remaining:0});
      continue;
     }
+    if(kind==='state'&&r.kind==='modifier_invisible'&&r.skill===cloak&&Replay.key(r.actor)==='riki'&&
+       data.heroNames[r.target]==='riki'){
+     // A sentry may grant sight long after fade. Test the present
+     // perspective, not the visibility mask at modifier creation.
+     if(p.layers.states&&allowedKey(cloak)&&allowed(p,'state',rikiFade)&&hero(r.target,t,side)){
+      const list=out.badges.get(r.target)||[];
+      if(!list.some(b=>b.key===rikiFade))list.push({key:rikiFade,skill:cloak,detail:'riki-fade',rank:4,label:'刀光谍影 · 隐身'});
+      out.badges.set(r.target,list);
+     }
+     continue;
+    }
     if(kind==='state'&&r.kind==='modifier_'+eye&&r.skill===eye){
      const id=r.target+':'+r.kind;
      if(!exactTimers.has(id)&&p.layers.states&&allowedKey(eye)&&allowed(p,'state',r.kind)&&
@@ -3165,6 +3233,8 @@ const BattleIndex=(()=>{
      if(r.skill===blur||r.kind===blurred||r.skill===strike||r.skill==='phantom_assassin_coup_de_grace'||
         r.kind==='modifier_phantom_assassin_mark_of_death')continue;
      if(sawState(r)||r.skill===breath||r.skill===punch&&r.kind==='modifier_knockback')continue;
+     if(r.skill===smoke&&(r.kind!=='modifier_'+smoke||!allowedKey(smoke))||
+        r.skill===blinkStrike||r.skill===tricks||r.skill===cloak)continue;
      if(razorAux(r.kind)||wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||tideHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
@@ -3455,6 +3525,9 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===blinkStrike||k===cloak||k===backstab&&inTricks(r[2],from))continue;
+     if(k===tricks&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
+        out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3])))continue;
      if(k===eye||k===staticLink)continue;
      if(k===plasma&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
         data.teams[r[2]]===data.teams[r[3]]||out.hits.some(h=>h.key===k&&h.at===from&&h.target===r[3]&&h.actor===r[2])))continue;
@@ -3751,6 +3824,8 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='cast'&&(songs.has(k)||k===lick&&onTongue.has(extra)))continue;
+    if(k===tricks&&(kind!=='cast'||trickChannels.has(extra)||trickZones.has(extra)))continue;
+    if(kind==='cast'&&(k===blinkStrike||k===smoke&&smokeCasts.has(extra)))continue;
     if(kind==='cast'&&(k===rush||k===staticLink||k===eye||k===plasma&&plasmaCasts.has(extra)))continue;
     if(kind==='cast'&&(k==='terrorblade_demon_zeal'||k==='terrorblade_dark_unity'))continue;
     if(kind==='cast'&&(k===ship||k===tidal||k===torrent||k==='kunkka_return'))continue;
@@ -3875,6 +3950,11 @@ const BattleIndex=(()=>{
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
     }else if(!allowedKey(k,c[2],c))continue;
     const actor=c[2],target=c[3];
+    if(k===blinkStrike&&kind==='moves'){
+     if(p.layers.flights&&hero(actor,t,side)&&(own(actor,side)||visible(r[8],side)&&known(actor,from,side)))
+      out.moves.push({key:k,actor,cast:r[2],origin:r.slice(4,6),dest:r.slice(6,8),ended:true,phase:(t-from)/420});
+     continue;
+    }
     const carrier=bearCast(c)?observedBear(c,t,side):null;
     if(k===bearReturn&&bearCast(c)){
      if(!carrier)continue;
@@ -3965,6 +4045,14 @@ const BattleIndex=(()=>{
      const mask=change<0?r[8]:r[11][change+3];
      if(side!=='all'&&!same(actor,side)&&(!visible(mask,side)||!visible(r[8],side)))continue;
      if(side!=='all'&&k==='lion_finger_of_death'&&(r[9]&256)&&!visible(r[8],side))continue;
+     if(k===smoke){
+      // The aura on each victim is refreshed in 50 ms steps. Only
+      // the fixed thinker has the smoke screen's normal duration.
+      if(r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6)))
+       out.areas.push({key:k,actor,cast:r[2],owner:r[3],point:r.slice(4,6),from,radius:r[6],
+        remaining:Math.max(0,r[7]-(t-from))});
+      continue;
+     }
      if(k===torrent){
       // Old exports contain a thinker position but no splash clock. Never
       // reveal its location to opponents based on the thinker's mask alone.

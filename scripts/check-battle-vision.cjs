@@ -405,6 +405,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     marks+=badges.length;
     for(const m of badges){
      if(m.key===null){assert.equal(m.skill,null);redacted++;continue}
+     if(m.detail==='riki-fade'){
+      assert.ok(d.heroNames[target]==='riki'&&index.hero(target,t,side)&&
+       records[target].get('modifier_invisible')?.some(r=>r.from<=t&&t<r.end),d.id+' unobserved cloak');
+      continue;
+     }
      if(m.detail==='pl-invisible'||m.detail==='flame-guard'){
       const row=b.phases.find(r=>r[2]===target&&b.names[r[3]]===m.skill&&r[0]<=t&&t<r[1]);
       assert.ok(row&&(d.teams[target]===team||m.detail==='flame-guard'&&visible(row[10],team)&&known(target,row[0],team)));
@@ -728,7 +733,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }else assert.equal(d.teams[actor],team,d.id+' private replica or trail');
    }
    for(const m of s.moves){
-    if(m.key==='kunkka_x_marks_the_spot'||m.key==='kunkka_tidal_wave'){
+    if(m.key==='riki_blink_strike'){
+     const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[0]+420);
+     assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team)&&
+      (d.teams[m.actor]===team||visible(row[8],team)),d.id+' hidden Blink Strike');
+     assert.deepEqual(Array.from(m.dest),row.slice(6,8));
+    }else if(m.key==='kunkka_x_marks_the_spot'||m.key==='kunkka_tidal_wave'){
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+650);
      assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team));
      if(m.ended)assert.ok(row[1]<=t&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[1],team));

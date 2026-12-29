@@ -70,6 +70,7 @@ const BattleView=(()=>{
  const strike='phantom_assassin_phantom_strike',fan='phantom_assassin_fan_of_knives',dagger='phantom_assassin_stifling_dagger';
  const torrent='kunkka_torrent',xMark='kunkka_x_marks_the_spot',ship='kunkka_ghostship',tidal='kunkka_tidal_wave';
  const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
+ const blinkStrike='riki_blink_strike',tricks='riki_tricks_of_the_trade';
  const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
@@ -91,6 +92,7 @@ const BattleView=(()=>{
   k===lift?'#baff77':k===bolt?'#5aff86':k===steal?'#c3ff91':
   k===timber?'#ffd483':k===whirl?'#f7f49d':k===chakram?'#ff965a':
   k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
+  k===tricks?'#ecb5ff':k===blinkStrike?'#87eeff':
   k===plasma?'#63dcff':k===staticLink?'#9cd9ff':k===eye?'#90bbff':
   k===tideGush?'#4ce4ff':k===tideKraken?'#6af2dd':k===tideAnchor?'#7ee8c4':k===tideRavage?'#46f0de':k===tideDead?'#8ecad8':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
@@ -1402,6 +1404,23 @@ const BattleView=(()=>{
      if(z.remaining>0)label(k,[x,y],4,-.85,art(k),(z.wheel?'爆炸':'聚光灯')+' · '+(z.remaining/1000).toFixed(1)+'秒',tint,z.cast);
      continue;
     }
+    if(k===tricks){
+     circle(x,y,r,'#8b56f52b','#331451',3.8);
+     circle(x,y,r,null,tint,1.8);
+     if(r>14)for(let j=0;j<8;j++){
+      const a=j*tau/8;
+      const pt=(radius,angle)=>[x+Math.cos(angle)*radius,y+Math.sin(angle)*radius];
+      path([pt(r-6,a-.09),pt(r,a),pt(r-3,a+.09)],'#ffdefc',1.6);
+     }
+     continue;
+    }
+    if(k===smoke){
+     circle(x,y,r,'#b37ee223',tint,1.5,[3,4]);
+     const text=z.remaining>0?(Math.max(100,z.remaining)/1000).toFixed(1)+'秒':'';
+     const caption=zoom>=2.1?title(k)+' '+text:text;
+     if(caption)label(k,[x+.7*r,y-.7*r],4,-.7,'',caption,tint,z.cast);
+     continue;
+    }
     if(k===plasma){
      if(r<1)continue;
      const ink=z.returning?'#b6a4ff':tint,sign=z.returning?-1:1;
@@ -1680,7 +1699,7 @@ const BattleView=(()=>{
      }
     }else{
      const band=z.shape===1;
-     circle(x,y,r,band?null:tint+(z.warning?'0b':'20'),tint,z.warning?1:1.4,z.warning?[2,5]:k===smoke?[3,4]:[6,4]);
+     circle(x,y,r,band?null:tint+(z.warning?'0b':'20'),tint,z.warning?1:1.4,z.warning?[2,5]:[6,4]);
      if(band&&r>4)circle(x,y,r-4,null,tint+'aa',1);
      if(k===shrapnel&&!z.warning)for(let j=0;j<18;j++){
       const a=2.4*j,l=r*.84*Math.sqrt(j/18),t=(j*.37+z.phase*1.8)%1;
@@ -2029,6 +2048,16 @@ const BattleView=(()=>{
     if(m.key===totem){
      if(m.trail.length>1)path(m.trail.map(px),'#ffc468',2.6,[4,3]);
      circle(...b,size*.62,null,'#ffda85',2.2,[6,3]);continue;
+    }
+    if(m.key===blinkStrike){
+     // Separate stationary marks. Neither endpoint follows the victim.
+     ctx.save();ctx.globalAlpha=1-m.phase*.8;
+     const [x,y]=a,d=8+m.phase*3;
+     const diamond=[[x-d,y],[x,y-d],[x+d,y],[x,y+d],[x-d,y]];
+     path(diamond,'#29183a',4);path(diamond,'#e8a5ff',2,[5,2]);
+     circle(...b,size/2+4+m.phase*5,null,'#14374e',4);
+     circle(...b,size/2+4+m.phase*5,null,color(m.key),2);
+     ctx.restore();continue;
     }
     if(m.key===amBlink){
      const ink='#dc9aff',cut=Math.min(size/2+8,dist*.65);
@@ -2519,11 +2548,15 @@ const BattleView=(()=>{
     if(inView(a,8))label(dagger,a,2,-1,art(dagger),d.dodged?'短匕被躲避':'短匕失效','#bce9f9',d.handle);
    }
    for(const hit of scene.hits){
-    const pin=(hit.kezFlash||hit.key===plasma||hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
+    const pin=(hit.kezFlash||hit.key===tricks||hit.key===plasma||hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.key===plasma){
+    if(hit.key===tricks){
+     const r=size/2+3+hit.phase*7;
+     circle(x,y,r,'#e1baff38','#ffe8ff',2.5);
+     path([[x-r,y+r],[x+r,y-r]],tint,2.6);
+    }else if(hit.key===plasma){
      circle(x,y,size/2+3+hit.phase*9,'#ccffff33','#e8ffff',2.5);
      circle(x,y,size/2+6+hit.phase*9,null,tint,1.5,[5,3]);
     }else if(hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram){
@@ -2658,6 +2691,11 @@ const BattleView=(()=>{
       reserve(u-s,v-s,s*2,s*2);
      }
      channelBar(c.detached||!pin?{u,v}:pin,c);
+     continue;
+    }
+    if(c.key===tricks&&c.point){
+     const [u,v]=px(c.point);
+     if(inView([u,v],18))wardTimer({u,v},c,'绝杀秘技引导',color(c.key));
      continue;
     }
     if(c.key===bearReturn&&c.point){
