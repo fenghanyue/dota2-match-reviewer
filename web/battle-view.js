@@ -567,12 +567,22 @@ const BattleView=(()=>{
     }
    }
    const copyAnchors=new Set();
+   // Keep each displaced Meepo visible under the cluster of timers.
+   for(const m of scene.copyDisarms??[]){
+    const [x,y]=px(m.point);
+    if(!inView([x,y],5))continue;
+    copyAnchors.add(m.handle);
+    circle(x,y,4,'#4b331a',color(grenade),1.5);
+    reserve(x-5,y-5,10,10);
+   }
    for(const m of [...scene.skillTimers?.values()??[],...scene.clockStates?.values()??[],...scene.copyDisarms??[]]){
-    const pin=m.point&&m.key===grenade?{u:px(m.point)[0],v:px(m.point)[1],anchorColor:color(grenade)}:points.find(p=>p.i===m.target);
+    const copy=m.point&&m.key===grenade;
+    if(copy&&!copyAnchors.has(m.handle))continue;
+    const pin=copy?{u:px(m.point)[0],v:px(m.point)[1],anchorColor:color(grenade)+'a8'}:points.find(p=>p.i===m.target);
     if(!pin)continue;
     const tint=m.hot?'#ff7459':m.key?color(m.key):'#bec6dc';
     const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
-    const markup=withTime=>'<span aria-label="'+esc(m.label+(clock?' '+clock+'秒':''))+'">'+
+    const markup=withTime=>'<span aria-label="'+esc((copy?'米波分身 · ':'')+m.label+(clock?' '+clock+'秒':''))+'">'+
      (m.key?art(m.key):'✦')+(withTime&&(clock||m.hot||m.caption)?'<b>'+(m.hot?'过热 ':m.caption?esc(m.label)+' ':'')+clock+'</b>':'')+'</span>';
     const cls='battleHeroMark battleStatusTimer clockTimer',ink='--mark-color:'+tint+';';
     if(!pinAnnotation(pin,m.caption?(clock?66:43):m.hot?63:clock?42:18,18,cls,markup(true),ink,false,true))

@@ -785,8 +785,9 @@ const BattleIndex=(()=>{
   }
   // The same target may be acquired again after a cancellation. Match
   // only the flight emitted within this serial, by all three handles.
-  const bullets=(b?.flights||[]).filter(f=>f[5]===1&&cfg(f[2])===assassinate);
+  const bullets=(b?.flights||[]).filter(f=>Array.isArray(f)&&f[5]===1&&cfg(f[2])===assassinate);
   for(const r of b?.links||[]){
+   if(!Array.isArray(r))continue;
    const kind=cfg(r[2]),skill=cfg(r[8]),target=r[1],actor=r[3];
    if(skill!==assassinate&&skill!==grenade||!slot(target)||!slot(actor)||
       ![r[6],r[7],r[11]].every(h=>Number.isInteger(h)&&h>0&&h<16777215))continue;
