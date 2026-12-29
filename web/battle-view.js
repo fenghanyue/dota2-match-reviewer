@@ -287,6 +287,12 @@ const BattleView=(()=>{
     const [x,y]=px(r.point);if(inView([x,y],10))reserve(x-6,y-6,12,12);
    }
    for(const {u,v,small=size} of copies)reserve(u-small/2-1,v-small/2-4,small+6,small+10);
+   // Keep labels off the ship itself, especially when the two teams'
+   // routes cross. Leave the full route available for status labels.
+   for(const f of scene.flights)if(f.key===ship){
+    const [x,y]=px(f.head),r=15*clamp(unit*115,.64,1.3);
+    if(inView([x,y],r))reserve(x-r,y-r,r*2,r*2);
+   }
    for(const z of scene.areas)if(z.key===cgCogs&&z.unit){
     const [x,y]=px(z.point),r=clamp(unit*54,2.8,8)+2;
     if(inView([x,y],r))reserve(x-r,y-r,2*r,2*r);
