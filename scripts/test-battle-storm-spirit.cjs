@@ -1,4 +1,4 @@
-// node scripts/test-battle-storm-spirit.cjs [directory of fresh compact DEM exports]
+// node scripts/test-battle-storm-spirit.cjs [directory of fresh compact DEM exports [match ID...]]
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {load}=require('./test-battle.cjs');
@@ -134,4 +134,116 @@ function synthetic(){
  assert.deepEqual(xy(moving(across.at(8.5))[0].dest),[26000,13000]);
  console.log('PASS Storm Spirit: native timing, partial flights, independent pulls, remnant evidence, visibility, filters, seek and legacy');
 }
-synthetic();
+function audit(directory,id,counts){
+ const d=JSON.parse(fs.readFileSync(path.join(directory,id+'.json'))),b=d.battle;
+ assert.equal(String(d.id),id);
+ const {at,index,run,slot}=load(d),hero=slot('storm_spirit');
+ const native=(r,k)=>b.casts[r[2]][2]===hero&&b.names[b.casts[r[2]][1]]===k;
+ const flights=b.moves.filter(m=>native(m,ball)),pulls=b.moves.filter(m=>native(m,vortex));
+ const bursts=b.regions.filter(r=>(r[9]&8)&&b.names[r[25]]===unit&&(native(r,remnant)||native(r,ball)));
+ assert.deepEqual([flights.length,pulls.length,bursts.length],counts);
+ assert.equal(new Set(bursts.map(r=>r[3]+'/'+r[15])).size,bursts.length);
+ const views=['all','rad','dire'],enemy=d.teams[hero]===2?'dire':'rad';
+ const times=new Set(),boundary=t=>{times.add(t-1);times.add(t)};
+ for(const r of [...flights,...pulls]){
+  assert.ok(r[1]>r[0]&&b.casts[r[2]][0]<=r[0]);
+  assert.ok(b.links.some(l=>l[13]===r[2]&&l[0]===r[0]&&l[1]===r[3]&&l[9]===r[1]));
+  boundary(r[0]);boundary(r[1]);
+ }
+ for(const r of bursts){
+  const seen=s=>of(s.areas,remnant).some(z=>z.owner===r[3]);
+  assert.ok(!seen(at((r[0]-1)/1000))&&seen(at(r[0]/1000))&&!seen(at((r[0]+275)/1000)));
+  boundary(r[0]);boundary(r[0]+275);
+ }
+ for(const r of b.hits)if(r[2]===hero&&[ball,remnant].includes(b.names[r[1]])&&
+    r[3]>=0&&r[9]>0&&!(r[12]&(32|128))){
+  const seen=s=>of(s.hits,b.names[r[1]]).some(h=>h.actor===hero&&h.target===r[3]&&h.at===r[0]);
+  assert.ok(!seen(at((r[0]-1)/1000))&&seen(at(r[0]/1000)));
+  boundary(r[0]);
+ }
+ for(const time of times)for(const side of views){
+  const scene=at(time/1000,side);
+  for(const m of moving(scene)){
+   assert.ok(index.hero(m.actor,time,side));
+   if(side===enemy)assert.equal(m.trail.length,0);
+  }
+  for(const m of pulled(scene)){
+   assert.ok(mark(scene,m.actor)&&!immune(scene,m.actor));
+   assert.ok(index.hero(m.actor,time,side)&&index.hero(hero,time,side));
+  }
+  assert.ok(!scene.areas.some(z=>z.actor===hero&&z.key===remnant&&z.unit));
+  assert.ok(!scene.hits.some(h=>h.actor===hero&&h.key===overload));
+ }
+ if(id==='9166522313'){
+  assert.equal(of(at(27.7).casts,remnant).length,0);
+  const q=at(28.467),z=of(q.areas,remnant)[0];
+  assert.equal(z.owner,2344694);assert.equal(z.radius,300);
+  assert.deepEqual(xy(z.point).map(Math.round),[15878,15874]);
+  assert.equal(of(q.hits,remnant)[0].target,slot('earthshaker'));
+  const expired=b.regions.find(r=>r[3]===10782409);
+  assert.equal(expired[1],1139067);
+  assert.ok(!bursts.some(r=>r[3]===expired[3])&&!of(at(1139.067).areas,remnant).length);
+  assert.deepEqual(xy(moving(at(407.567))[0].origin),[11123,21683]);
+  assert.equal(of(at(407.7).hits,ball)[0].target,slot('techies'));
+  const stop=moving(at(407.967))[0];
+  assert.ok(stop.ended);assert.deepEqual(xy(stop.dest),[11628,21442]);
+  // The raw order aimed at (20818,11693). Mana reached 0.5625 in the
+  // removal packet, leaving roughly 591 units of the order untravelled.
+  const dry=moving(at(760.467))[0];
+  assert.ok(dry.ended);assert.deepEqual(xy(dry.dest),[20855,11103]);
+  assert.equal(moving(at(760.787)).length,0);
+  const single=at(610.767),earth=slot('earthshaker');
+  assert.equal(mark(single,earth).remaining,'1.1');assert.equal(of(single.areas,vortex).length,0);
+  assert.equal(pulled(at(611.2))[0].actor,earth);assert.ok(!mark(at(611.867),earth));
+ }else if(id==='9166909862'){
+  for(const t of [2261.667,2261.75])assert.equal(of(at(t).casts,overload).length,1);
+  assert.equal(of(at(2261.666).casts,overload).length,0);
+  const s=at(2794.934);
+  assert.equal(of(s.areas,vortex)[0].radius,535);
+  for(const hero of ['sven','void_spirit','shadow_demon'])assert.equal(mark(s,slot(hero)).remaining,'2.2');
+  assert.equal(pulled(s).length,3);assert.equal(pulled(at(2795.367)).length,2);
+  assert.ok(mark(at(2795.366),slot('shadow_demon'))&&!mark(at(2795.367),slot('shadow_demon')));
+  assert.equal(pulled(at(2797.133)).length,0);
+  assert.equal(moving(at(903.904)).length,1);assert.equal(of(at(903.904).casts,ball).length,0);
+  const next=moving(at(2549.65));
+  assert.equal(next.length,1);assert.deepEqual(xy(next[0].origin),[23316,19627]);
+  assert.ok(next[0].trail.every(([x])=>x>=23316));
+  const shiva=of(at(2794.25).casts,'item_shivas_guard').find(r=>r.actor===hero);
+  assert.ok(shiva.inFlight);assert.deepEqual(xy(shiva.point),[22569,20116]);
+ }else{
+  const shaman=slot('shadow_shaman'),wind=slot('windrunner'),clinkz=slot('clinkz');
+  assert.deepEqual(xy(moving(at(3196.534))[0].origin),[9073,9732]);
+  for(const [t,target] of [[3198.167,shaman],[3198.2,wind],[3198.3,clinkz]])
+   assert.equal(of(at(t).hits,ball).at(-1).target,target);
+  assert.equal(pulled(at(3198.399)).length,0);
+  const mixed=at(3198.45),z=of(mixed.areas,vortex)[0];
+  assert.deepEqual(xy(z.point).map(Math.round),[12163,12600]);assert.equal(z.radius,475);
+  assert.ok(!moving(mixed)[0].ended&&moving(mixed)[0].trail.length>1);
+  assert.deepEqual(xy(of(mixed.casts,vortex)[0].point),[12163,12600]);
+  assert.ok(mark(mixed,shaman)&&immune(mixed,wind)&&immune(mixed,clinkz));
+  assert.equal(pulled(mixed).length,1);
+  assert.ok(!moving(at(3198.499))[0].ended&&moving(at(3198.5))[0].ended);
+  assert.deepEqual(xy(moving(at(3198.5))[0].dest),[12388,12809]);
+  assert.deepEqual(xy(of(at(3198.6).areas,vortex)[0].point),xy(z.point));
+  const talent=of(at(3199.234).areas,remnant).find(r=>r.owner===821826);
+  assert.equal(talent.cast,moving(mixed)[0].cast);
+  assert.ok(immune(at(3199.533),wind)&&mark(at(3199.534),wind));
+  assert.equal(pulled(at(3199.8)).length,2);assert.equal(pulled(at(3200.6)).length,0);
+  assert.ok(!immune(at(3200.6),clinkz));
+  assert.deepEqual(moving(at(3198.45)),moving(mixed));
+  run("BattleIndex.select(battle.p,'skill','none')");
+  index.p.overrides['skill:'+remnant]=true;
+  assert.equal(of(at(3199.234).areas,remnant).find(r=>r.owner===821826).cast,talent.cast);
+  assert.equal(moving(at(3198.45)).length+pulled(at(3198.45)).length,0);
+ }
+ console.log('PASS Storm Spirit DEM',id,'flights / pulls / bursts',...counts,'team-view boundary frames',times.size*views.length);
+}
+module.exports={synthetic};
+if(require.main===module){
+ synthetic();
+ const counts={'9166522313':[76,15,108],'9166909862':[190,38,181],'9167099957':[193,39,235]};
+ if(process.argv[2])for(const id of process.argv.length>3?process.argv.slice(3):Object.keys(counts)){
+  assert.ok(Object.hasOwn(counts,id),'Unknown Storm Spirit sample '+id);
+  audit(process.argv[2],id,counts[id]);
+ }
+}
