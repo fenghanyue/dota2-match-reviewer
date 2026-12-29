@@ -238,6 +238,18 @@ public final class ReplayLibraryTest {
                 ",\"frameDeltas\":1,\"battle\":{\"version\":1,\"names\":[],\"casts\":[],"+
                 "\"regions\":[],\"flights\":[],\"channels\":[],\"moves\":[],\"links\":[],\"hits\":[],"+
                 "\"globals\":[],\"life\":[[0,1]],\"paths\":[[-1,2,3,100,4,0]]}}";
+            String rune="[100,433,0,811,12000,13000,0,1200,15,11,100,[100,12400,13000,15],[],0,100,0,12400,13000,100,-1,0,0,100,0,-1,1,1]";
+            String lick=versioned.replace("\"names\":[]","\"names\":[\"largo_catchy_lick\",\"dota_item_rune\"]")
+                    .replace("\"casts\":[]","\"casts\":[[100,0,0,-1,15,401,502,811,28,1,0,26,0,12000,13000,26]]")
+                    .replace("\"regions\":[]","\"regions\":["+rune+"]");
+            Files.writeString(file.toPath(),lick);
+            ReplayLibrary.validate(file);
+            for(String bad:List.of(lick.replace("dota_item_rune","npc_dota_creep"),
+                    lick.replace("-1,1,1]","-1,1,1.5]"),lick.replace("-1,1,1]","-1,1,256]"))){
+                Files.writeString(file.toPath(),bad);
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid rune region");}
+                catch(IOException expected){}
+            }
             String passive=versioned.replace("\"names\":[]","\"names\":[\"sniper_keen_scope\",\"modifier_sniper_keen_scope\"],"+
                     "\"innates\":[[100,400,0,22,33,0,1,77,2]]");
             Files.writeString(file.toPath(),passive);

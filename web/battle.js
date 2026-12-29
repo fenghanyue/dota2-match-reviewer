@@ -429,7 +429,7 @@ const BattleIndex=(()=>{
  // A damaged reference must not silently select another ability or cast.
  function validate(raw,players,duration){
   const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
-  const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
+  const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,27],flights:[17,22],moves:[9,12],channels:[7,12],
    hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8],connections:[10,10],heroMarks:[4,4],swaps:[8,8]};
   for(const field of ['names','paths','life',...Object.keys(widths)]){
    if(['actions','shields','innates','connections','heroMarks','swaps'].includes(field)&&raw[field]===undefined)continue;
@@ -492,6 +492,8 @@ const BattleIndex=(()=>{
      // A recorded outcome still needs a valid timestamp at or after the observed end.
      if(field==='channels'&&raw.names[raw.casts[r[2]]?.[1]]===spring&&r[9]!=null&&
         (![0,1,2,3].includes(r[9])||r[1]<=r[0]||r[10]!=null&&(!stamp(r[10])||r[9]!==0&&r[10]<r[1])))fail(field,i);
+     if(field==='regions'&&r.length===27&&(raw.names[r[25]]!=='dota_item_rune'||
+        !Number.isInteger(r[26])||r[26]< -1||r[26]>255))fail(field,i);
      if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
     }else if(field==='flights'){
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
