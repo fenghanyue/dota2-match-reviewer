@@ -21,6 +21,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    if(start+275<=atMs(d.duration))times.add(start+275);
   }
  };
+ const tongues=new Map(),pulses=new Map();
+ for(const row of b.regions){
+  const c=b.casts[row[2]],key=b.names[c[1]];
+  if(key==='largo_catchy_lick')tongues.set(row[2],row);
+  if(key.startsWith('largo_song_'))pulses.set([c[0],c[2],key].join(':'),row);
+ }
+ moments([...tongues.values()],16);
+ moments([...pulses.values()],16);
+ moments((b.phases??[]).filter(r=>b.names[r[3]].startsWith('leshrac_')),20);
+ moments(b.regions.filter(r=>b.names[b.casts[r[2]][1]]==='leshrac_split_earth'),20);
  moments(b.seerUnits||[],24);
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
  // In 9166565166 a single Shadow Wave can log two heals at the
@@ -601,6 +611,20 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const c of s.cards)assert.ok(c.count<=s.badges.size,d.id+' inferred group size');
    for(const z of s.areas){
+    if(z.key==='lycan_summon_wolves'&&z.unit){
+     const row=b.regions.find(r=>r[3]===z.owner&&r[0]<=t&&t<r[1]&&(r[9]&17)===17&&
+      b.names[b.casts[r[2]][1]]===z.key);
+     assert.ok(row,d.id+' missing wolf life at '+t);
+     const path=row[11],actor=b.casts[row[2]][2];
+     let i=-4;while(i+4<path.length&&path[i+4]<=t)i+=4;
+     assert.deepEqual(Array.from(z.point),i<0?row.slice(4,6):path.slice(i+1,i+3));
+     if(d.teams[actor]!==team){
+      assert.ok(visible(i<0?row[8]:path[i+3],team),d.id+' hidden wolf at '+t);
+      assert.deepEqual([z.cast,z.actor,z.from],[null,-1,null]);
+      assert.ok(all.areas.some(a=>a.cast===row[2]&&a.owner===z.owner&&a.hp===z.hp&&a.invisible===z.invisible));
+      continue;
+     }
+    }
     if(observedOrbit(z,t,team))continue;
     assert.ok(!z.replica,d.id+' clone in team view');
     if(z.key==='kunkka_torrent'&&z.warning||z.key==='kunkka_ghostship')
@@ -727,7 +751,46 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(all.connections.some(v=>v.cast===m.cast&&v.handle===m.handle&&v.from===m.from),
      d.id+' absent global connection at '+t);
    }
+   for(const z of s.splitEarth){
+    if(!z.secondary)assert.equal(d.teams[d.heroNames.indexOf('leshrac')],team,d.id+' private Split Earth at '+t);
+    assert.ok(z.from<=t&&all.splitEarth.some(a=>a.from===z.from&&a.radius===z.radius&&a.impact===z.impact));
+    assert.ok(!('actor' in z)&&!('target' in z)&&!('cast' in z),'ground telegraph exposed a hero');
+   }
+   for(const a of s.leshAuras){
+    if(a.frozen)assert.equal(d.teams[a.actor],team,d.id+' hidden death location');
+    else assert.ok(known(a.actor,a.from,team)&&known(a.actor,t,team),d.id+' hidden moving aura');
+   }
+   for(const z of s.stormBolts){
+    for(const slot of [z.actor,z.previous,z.target])if(slot>=0)
+     assert.ok(known(slot,z.from,team)&&known(slot,t,team),d.id+' hidden lightning endpoint at '+t);
+    assert.ok(all.stormBolts.some(a=>a.handle===z.handle&&a.from===z.from));
+   }
+   for(const z of s.licks){
+    const row=tongues.get(z.cast);
+    assert.ok(row&&row[3]===z.handle&&row[0]===z.from&&known(z.actor,z.from,team)&&known(z.actor,t,team),
+     d.id+' unseen Lick caster at '+t);
+    if(z.target>=0)assert.ok(known(z.target,z.from,team)&&known(z.target,t,team),d.id+' hidden Lick target at '+t);
+    if(d.teams[z.target]!==team){
+     let mask=row[8];
+     for(let i=0;i<row[11].length&&row[11][i]<=t;i+=4)mask=row[11][i+3];
+     assert.ok(visible(row[8],team)&&visible(mask,team),d.id+' hidden tongue endpoint at '+t);
+    }
+   }
+   for(const [handle,rune] of s.runes)assert.deepEqual(rune,all.runes.get(handle),d.id+' unexpected rune position');
+   for(const beat of s.songs){
+    assert.ok(known(beat.actor,beat.from,team)&&known(beat.actor,t,team),d.id+' unseen performer');
+    for(const key of beat.keys){
+     const row=pulses.get([beat.from,beat.actor,key].join(':'));
+     assert.ok(row&&(d.teams[beat.actor]===team||visible(row[8],team)),d.id+' hidden song at '+t);
+    }
+   }
+   for(const m of s.wolfForms??[]){
+    if(m.point)assert.equal(d.teams[d.heroNames.indexOf('lycan')],team,d.id+' hidden bite recipient');
+    else assert.ok(known(m.target,t,team)&&index.alive(m.target,t),d.id+' hidden wolf form');
+    assert.ok(all.wolfForms.some(w=>w.key===m.key&&w.target===m.target&&w.prep===m.prep&&w.remaining===m.remaining));
+   }
    for(const item of [...s.casts,...s.toggles,...s.channels,...s.areas,...s.moves,...s.connections]){
+    if(item.key==='lycan_summon_wolves'&&item.unit&&item.cast===null){cues++;continue}
     if(item.cast===null&&s.toggles.includes(item)){
      assert.equal(d.teams[item.actor],team,d.id+' enemy opening switch');
      continue;

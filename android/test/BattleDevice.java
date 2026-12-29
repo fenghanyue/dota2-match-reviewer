@@ -152,6 +152,7 @@ public class BattleDevice extends Instrumentation {
         if(!result.startsWith("\"PASS"))throw new IOException(result);
         if(!legacy){
             checkMapTiles();checkMapUnits();
+            if(id.equals("9169526277")||id.equals("9167647966")||id.equals("9169723650"))checkSplitWolvesSongs();
             if(id.equals("9169469888")||id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
         }
         checkPlayback(window);
@@ -213,6 +214,41 @@ public class BattleDevice extends Instrumentation {
             """);
         report(result);
         if(!result.startsWith("\"PASS hero cues"))throw new IOException(result);
+    }
+    private void checkSplitWolvesSongs()throws Exception{
+        String result=js("""
+            (()=>{
+              stop();setView('all');setZoom(8);
+              const at=t=>{seek(t);return battle.at(seekTime,view)};
+              if(data.id=='9169526277'){
+                for(const [time,radius] of [[2462.1,369],[2465,414],[2471,459],[2473,0],[2465,414]]){
+                  const warnings=at(time).splitEarth.filter(z=>z.warning);
+                  if(warnings.length!==Number(!!radius)||radius&&warnings[0].radius!==radius)
+                    return 'FAIL Split Earth warning '+time;
+                }
+              }
+              if(data.id=='9167647966'){
+                const howl=at(1390.2).casts.find(c=>c.key==='lycan_howl');
+                if(howl?.scope!=='全图')return 'FAIL Howl during Dark Ascension';
+                for(const [time,count] of [[2157.4,1],[2158.3,2],[2176.2,1],[2183.2,0],[2158.3,2]]){
+                  if(at(time).wolfForms.filter(f=>!f.prep).length!==count)return 'FAIL wolf forms '+time;
+                }
+              }
+              if(data.id=='9169723650'){
+                for(const [time,second] of [[1845.1,'good_vibrations'],[1846.1,'good_vibrations'],
+                                             [1847.1,'double_time'],[1845.1,'good_vibrations']]){
+                  const pulses=at(time).songs;
+                  if(pulses.length!==1||pulses[0].keys.length!==2||
+                     !['fight_song',second].every(k=>pulses[0].keys.includes('largo_song_'+k)))
+                    return 'FAIL duet '+time;
+                }
+              }
+              setZoom(1);
+              return 'PASS split, wolves or songs '+data.id;
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS split, wolves or songs"))throw new IOException(result);
     }
     private void checkInvoker()throws Exception{
         String result=js("""

@@ -874,7 +874,13 @@ function timedHeroStates(b,deaths){
   if(!spec)continue;
   const family=[actor,target,skill,kind].join('/');
   if(!replaced.has(family)){
-   statuses[target]=statuses[target].filter(s=>!(s.kind===kind&&s.skill===skill&&heroIndex(s.actor)===actor));
+   statuses[target]=statuses[target].filter(s=>{
+    if(s.kind!==kind||s.skill!==skill||heroIndex(s.actor)!==actor)return true;
+    // A dispel within one packet may leave no entity serial. Retain
+    // that measured log interval only when no matching link survived.
+    return skill==='largo_frogstomp'&&s.purged&&s.removed>s.from&&s.removed-s.from<=.07&&
+     !b.links.some(l=>l[1]===target&&l[3]===actor&&l[8]===button&&l[2]===id&&Math.abs(l[0]-s.from*1000)<=70);
+   });
    replaced.add(family);
   }
   const from=start/1000,expectedEnd=(start+duration)/1000;
@@ -1082,7 +1088,7 @@ function packState(){
      s.removed=e[1];
      s.end=due.includes(s)?e[1]:Math.min(s.end,e[1]);
      if(e[9]===s.skill)s.control.removeMask=e[10];
-     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse;}
+     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick';}
     }
     continue;
    }
@@ -1107,7 +1113,7 @@ function packState(){
    if(instance){
     instance.removed=e[1];
     if(data.battle?.version===1&&(e[12]&1)){
-     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse;
+     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick';
     }
     // A trace paired within the packet tolerance supplies a more exact
     // end than the nominal float (e.g. 3.25 seconds, removed at +3.267).
@@ -1242,10 +1248,11 @@ function packState(){
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
- if(data.battle?.phases){
+ if(data.battle?.phases||data.battle?.version===1&&data.heroNames.includes('leshrac')){
   const immunity=recordedDebuffImmunity(data.battle);
   for(const list of statuses)for(const s of list)if(s.kind==='modifier_ember_spirit_searing_chains'||
-      s.kind==='modifier_stunned'&&s.skill==='chaos_knight_chaos_bolt')s.nonPiercingImmunity=immunity[s.target];
+      s.kind==='modifier_leshrac_decrepify'||s.kind==='modifier_stunned'&&
+      (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'))s.nonPiercingImmunity=immunity[s.target];
  }
  exactBatriderStates(data.battle,deaths);
  timedHeroStates(data.battle,deaths);
@@ -1255,6 +1262,7 @@ function packState(){
  ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&
+     s.kind!=='modifier_lycan_shapeshift'&&
      s.kind!=='modifier_lone_druid_true_form'&&s.kind!=='modifier_lone_druid_savage_roar'&&
      s.kind!=='modifier_lone_druid_spirit_bear_entangle_effect'&&
      s.kind!=='modifier_undying_flesh_golem'&&s.kind!=='modifier_undying_bite_zombie')continue;

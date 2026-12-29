@@ -510,7 +510,8 @@ function test(){
   }else if([healer,sticky,mine,book,wolf].includes(key)){
    index.p.overrides[(key===book?'item:':'skill:')+key]=true;
    const active=ms=>at(ms/1000).areas.filter(z=>z.key===key&&z.unit);
-   const [c]=b.casts,units=active(b.regions[0][0]);
+   const created=z=>key===wolf?Math.max(z[0],z[22]??z[0]):z[0];
+   const [c]=b.casts,units=active(created(b.regions[0]));
    assert.equal(units.length,key===book?4:key===wolf?(c[10]&4?3:2):1);
    assert.equal(new Set(units.map(z=>z.owner)).size,units.length);
    if(key===book){
@@ -524,7 +525,7 @@ function test(){
    }
    for(const z of b.regions){
     const find=ms=>active(ms).find(x=>x.owner===z[3]);
-    assert.equal(find(z[0]-1),undefined);
+    assert.equal(find(created(z)-1),undefined);
     if(z[11].length){
      const [ms,x,y]=z[11];
      assert.deepEqual([...find(ms).point],[x,y]);
@@ -747,3 +748,6 @@ require("./test-battle-cinder.cjs").synthetic();
 require("./test-battle-jakiro.cjs").synthetic();
 require("./test-battle-bane.cjs").synthetic();
 require("./test-battle-lancer-ember-chaos.cjs").synthetic();
+require("./test-battle-leshrac.cjs").synthetic();
+require("./test-battle-lycan.cjs").synthetic();
+require("./test-battle-largo.cjs").synthetic();

@@ -63,6 +63,18 @@ public final class ReplayReportTest {
     frozen.close(534);
     assert frozen.row.equals(Arrays.asList(15,0,4,4,534,0,800,500,100,
         -500,-15,-5,90,33,-4,-2,90)):frozen.row;
+    assert BattleExport.howlScope(16383,.25f,.75f,false,false,false)==BattleExport.HOWL_DAY;
+    assert BattleExport.howlScope(49151,.25f,.75f,false,false,false)==BattleExport.HOWL_NIGHT;
+    assert BattleExport.howlScope(1024,.25f,.75f,false,false,false)==BattleExport.HOWL_NIGHT;
+    assert BattleExport.howlScope(26000,.25f,.75f,true,false,false)==
+      (BattleExport.HOWL_NIGHT|BattleExport.HOWL_OVERRIDE);
+    assert BattleExport.howlScope(26000,.25f,.75f,false,true,false)==
+      (BattleExport.HOWL_NIGHT|BattleExport.HOWL_OVERRIDE);
+    assert BattleExport.howlScope(1000,.25f,.75f,false,false,true)==
+      (BattleExport.HOWL_DAY|BattleExport.HOWL_OVERRIDE);
+    assert BattleExport.howlScope(26000,.25f,.75f,true,false,true)==0;
+    assert BattleExport.howlScope(-1,.25f,.75f,false,false,false)==0;
+    assert BattleExport.howlScope(26000,.25f,.75f,null,false,false)==0;
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_lycan_wolf2",3,false)<0;
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",2,true)<0;
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Neutral","npc_dota_neutral_black_dragon",4,true)==5;

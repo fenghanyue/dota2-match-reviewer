@@ -256,10 +256,10 @@ public final class BattleExport {
             int j=slot(handle(index(o.getUnits(i))));
             if (j>=0) pendingAim[j]=null;
         }
-        if (o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=30 && o.getOrderType()!=40) || !o.hasAbilityId()) return;
+        if (o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=26 && o.getOrderType()!=30 && o.getOrderType()!=40) || !o.hasAbilityId()) return;
         Entity a=index(o.getAbilityId());
         String k=spell(a);
-        if (k==null) return;
+        if (k==null || o.getOrderType()==26 && (!LICK.equals(k) || !rules.enabled(k))) return;
         Point pos=o.hasPosition() ? world(o.getPosition().getX(),o.getPosition().getY()) : null;
         for (int i=0;i<Math.min(64,o.getUnitsCount());i++) {
             Entity source=index(o.getUnits(i));
@@ -424,6 +424,12 @@ public final class BattleExport {
         if (game.active && (type.equals("modifier_add")||type.equals("modifier_remove")) &&
                 baneKind(k)>=0 && baneTimes.size()<4096)
             baneTimes.put(new BaneStamp(baneKind(k),actor,target,type.equals("modifier_add")),logTime(e));
+        if (game.active && realActor && "leshrac".equals(actor) && type.equals("damage")) {
+            if (EARTH.equals(k)) stateTimes.put("damage"+EARTH,logTime(e));
+            if (LIGHTNING.equals(k)) stateTimes.put("bolt"+target,logTime(e));
+        }
+        if (game.active && realActor && FROGSTOMP.equals(k) && type.equals("damage"))
+            frogHits.put(actor,logTime(e));
         if (game.active && realActor && EMBER.equals(actor) && type.equals("damage") && FIST.equals(k)) attackAt=logTime(e);
         if (game.active && realActor && realTarget && k!=null &&
                 (PL.equals(actor)||CK.equals(actor)||"ember_spirit".equals(actor)) &&
@@ -598,6 +604,29 @@ public final class BattleExport {
         }
         return owner;
     }
+    private static final String WOLVES="lycan_summon_wolves",HOWL="lycan_howl",
+        WOLF_BITE="lycan_wolf_bite",SHIFT="lycan_shapeshift",WOLF_FORM="modifier_"+SHIFT,
+        WOLF_PREP=WOLF_FORM+"_transform";
+    static final int HOWL_DAY=1<<24,HOWL_NIGHT=1<<25,HOWL_OVERRIDE=1<<26;
+
+    // The networked solar clock is a fraction of a full day, quantized
+    // to 16 bits. Darkness and other temporary overrides take precedence.
+    static int howlScope(int clock,float dawn,float dusk,Boolean darkness,Boolean night,Boolean day) {
+        if (darkness==null || night==null || day==null || day&&(darkness||night)) return 0;
+        if (darkness||night) return HOWL_NIGHT|HOWL_OVERRIDE;
+        if (day) return HOWL_DAY|HOWL_OVERRIDE;
+        if (clock<0 || clock>65535 || !(dawn>=0 && dawn<dusk && dusk<1)) return 0;
+        return clock>=(int)(dawn*65535) && clock<(int)(dusk*65535)?HOWL_DAY:HOWL_NIGHT;
+    }
+    static int howlScope(Entity rules) {
+        return howlScope(integer(n(rules,"m_pGameRules.m_iNetTimeOfDay"),-1),
+            real(n(rules,"m_pGameRules.m_flDaytimeStart"),-1),
+            real(n(rules,"m_pGameRules.m_flNighttimeStart"),-1),
+            (Boolean)p(rules,"m_pGameRules.m_bIsNightstalkerNight"),
+            (Boolean)p(rules,"m_pGameRules.m_bIsTemporaryNight"),
+            (Boolean)p(rules,"m_pGameRules.m_bIsTemporaryDay"));
+    }
+
     // Spirit Bear reuses its full handle across summons. A new successful
     // summon (and a living unit) starts the new interval, even without a
     // creation notification. Never attach a clone to another druid.
@@ -719,6 +748,13 @@ public final class BattleExport {
         if (order!=null) {
             consumedOrders.put(source,order.sequence);
             Entity candidate=entity(order.target);
+            // CAST_RUNE logs dota_unknown. Restrict the order to a live
+            // rune handle. The tongue still requires the actual particle.
+            if (candidate!=null && order.type==26 && LICK.equals(l.name) && target<0 &&
+                    "CDOTA_Item_Rune".equals(name(candidate))) {
+                targetHandle=order.target;
+                proof=BattleRules.UNIT_ORDER;
+            }
             if (candidate!=null && order.type==6 && (BattleRules.sameUnit(l.target,definition(candidate)) ||
                     BattleRules.targetMatches(l.target,game.unitName(candidate),integer(n(candidate,"m_iTeamNum"),0)))) {
                 targetHandle=order.target;target=slot(targetHandle);
@@ -735,6 +771,7 @@ public final class BattleExport {
         if (Boolean.TRUE.equals(p(button,"m_bStolen"))) flags|=1;
         if (game.hasUpgrade(source,true)) flags|=2;
         if (game.hasUpgrade(source,false)) flags|=4;
+        if (HOWL.equals(l.name) && rules.enabled(HOWL)) flags|=howlScope(game.rules);
         int normal=BattleCatalog.radius(l.name,l.level);
         if (normal>0 && rules.enabled(l.name)) normal+=BattleCatalog.radiusBonus(l.name,talents.get(source));
         Point start=position(unit);
@@ -811,6 +848,7 @@ public final class BattleExport {
             }
         }
         if ((ROAR.equals(c.key)||BEAR_ROAR.equals(c.key)) && rules.enabled(c.key)) roars(c,unit);
+        if (actor>=0 && c.key.startsWith("largo_") && rules.enabled(c.key)) largoCast(c);
         if (WEAVER_LAPSE.equals(c.key)||WEAVER_ALLY.equals(c.key)) weaverRewind(c,l,target);
         if (VORTEX.equals(c.key) && c.slot>=0 && "storm_spirit".equals(l.actor) &&
                 (flags&2)!=0 && (flags&(1|32|256))==0 && start!=null && rules.enabled(VORTEX)) {
@@ -1139,7 +1177,9 @@ public final class BattleExport {
             if (game.startTick>=0) return;
             modifiers.remove(id);
             if (entry==null || k==null || entry.getParent()!=entry.getCaster() ||
-                    entry.getAura() || rules.toggleSource(k)==null) return;
+                    entry.getAura() || rules.toggleSource(k)==null && !("modifier_"+EDICT).equals(k)) return;
+            if (("modifier_"+EDICT).equals(k) && entry.hasCreationTime())
+                earlyEdicts.put(entry.getSerialNum(),entry.getCreationTime());
         }
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
@@ -1248,6 +1288,7 @@ public final class BattleExport {
         baneTimes.clear();baneLive.clear();nightmareAttacks.clear();
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
+        leshrac=-1;earthStart=talentBoltAt=-1;boltEnds.clear();leshracAuras.clear();earlyEdicts.clear();
         ships.clear();xMarks.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
         clearStormPacket();
@@ -1273,6 +1314,7 @@ public final class BattleExport {
         nightVoidHits.clear();nightVoidDone.clear();
         centaurMarks.clear();stompWarnings.clear();centaurPassengers.clear();
         callDownMarkers.clear();callDownEnds.clear();callDownSounds.clear();
+        frogSounds.clear();frogHits.clear();tongues.clear();
         deathWardCues.clear();wardForms.clear();
         ioOvercharge.clear();
         connecting.clear(); trollTrances.clear(); trollVision.clear(); trollAxes.clear();draining.clear();movementMarkers.clear();reverseEnds.clear();
@@ -1579,6 +1621,21 @@ public final class BattleExport {
                 }
             }
         }
+        // Reuse the unit's position and visibility stream. Health and
+        // invisibility change less often and belong to this handle only.
+        void wolfVitals(Entity unit) throws IOException {
+            int hp=integer(n(unit,"m_iHealth"),0),max=integer(n(unit,"m_iMaxHealth"),0);
+            if (hp<=0 || max<hp || max>32768) return;
+            Number state=n(unit,"m_nUnitState64");
+            int stealth=state==null?0:(state.longValue()&UNIT_INVISIBLE)!=0?2:1;
+            int time=Math.max(from,now);
+            if (!game.active) trimAfter(waves,4,time);
+            int i=waves.size();
+            if (i>0 && waves.get(i-3)==hp && waves.get(i-2)==max && waves.get(i-1)==stealth) return;
+            if (i>0 && waves.get(i-4)==time) waves.subList(i-4,i).clear();
+            else if (++points>1900000) throw new SizeLimit();
+            waves.add(time);waves.add(hp);waves.add(max);waves.add(stealth);
+        }
         void sample() throws IOException {
             // A glacier's parent is its centre. The exported start point
             // and endpoint come from the marker, never from parent motion.
@@ -1606,6 +1663,7 @@ public final class BattleExport {
                     waves.add(Math.max(from,now));waves.add(hp);waves.add(max);waves.add(on);
                 }
             }
+            if (WOLVES.equals(cast.key) && (evidence&BattleRules.SUMMON)!=0) wolfVitals(parentEntity);
             if (UD_TOMB.equals(cast.key)) tombHealth=integer(n(parentEntity,"m_iHealth"),-1);
             // For Wukong keep the ring's measured centre stationary;
             // only the thinker's observed team mask can change.
@@ -1653,6 +1711,10 @@ public final class BattleExport {
                     } else add(spiritBears,from,end,cast.slot,parent,cast.id<0?changes:List.of(),health);
                 }
                 if (cast.id<0) return;
+            }
+            if (WOLVES.equals(cast.key)) {
+                trimAfter(waves,4,end-1);
+                trimAfter(changes,4,end-1);
             }
             if (cast.id<0 && UD_TOMB.equals(cast.key)) {
                 trimAfter(changes,4,end-1);
@@ -2140,6 +2202,11 @@ public final class BattleExport {
             return;
         }
         if (m.getSoundeventHash()==CALL_DOWN_IMPACT_SOUND) {callDownSound(ctx,m);return;}
+        if (m.getSoundeventHash()==1913843527 && m.hasSourceEntityIndex() && rules.enabled(FROGSTOMP)) {
+            Point center=soundPoint(m);
+            if (center!=null) frogSounds.put(handle(index(m.getSourceEntityIndex())),center);
+            return;
+        }
         if (m.getSoundeventHash()==REMNANT_SOUND || m.getSoundeventHash()==VORTEX_SOUND) {
             stormSound(m);return;
         }
@@ -3009,6 +3076,38 @@ public final class BattleExport {
         heroEffects.put(m.serial,row);
     }
 
+    // The transition is a separate modifier, absent from the combat
+    // log. Its removal need not mean the hero actually transformed.
+    private void wolfShift(Modifier m,int tick) throws IOException {
+        // Bite applies the caster's Shapeshift ability to the ally.
+        // Keep the source cast and native modifier distinct.
+        if (!SHIFT.equals(spell(entity(m.ability)))) return;
+        Cast c=m.parent==m.caster?byAbility.get(m.ability):closest(WOLF_BITE,m.caster,0,1800);
+        boolean prep=WOLF_PREP.equals(m.name);
+        if (m.isAura || c==null || c.slot<0 || c.source!=m.caster || !rules.enabled(c.key) ||
+                (c.flags&(1|32))!=0 || !"lycan".equals(game.heroNames[c.slot]) ||
+                !(SHIFT.equals(c.key)?m.parent==c.source:WOLF_BITE.equals(c.key)&&m.parent==c.target) ||
+                (prep?c.tick!=tick:Math.abs(c.time-now)>1800)) return;
+        int target=slot(m.parent);
+        if (target>=0) {
+            if (prep) {
+                Object[] link=a(c.time,target,key(m.name),c.slot,m.aura,m.serial,m.parent,m.caster,
+                    key(c.key),-1,m.duration,c.ability,mask(entity(m.parent)),c.id);
+                add(links,link);
+                heroEffects.put(m.serial,link);
+                timedMods.put(m.serial,m);
+            }
+            return; // the hero's successful form is already in events
+        }
+        // A Bear or a second hero body must keep its own path even
+        // when its combat-log name matches a selected hero.
+        if (!WOLF_BITE.equals(c.key) || !good(m.parent) || !awake(entity(m.parent))) return;
+        Area z=new Area(c,m.parent,m.serial,Math.max(now,c.time),m.duration,position(entity(m.parent)),
+            BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.CLONE_BUFF);
+        z.bindingName=key(m.name);
+        cloneBuffs.put(m.serial,z);
+    }
+
     private static final String ODDS="legion_commander_overwhelming_odds", DUEL="legion_commander_duel",
         PRESS="legion_commander_press_the_attack", PRESS_MOD="modifier_"+PRESS;
 
@@ -3297,6 +3396,10 @@ public final class BattleExport {
     }
 
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if (WOLF_PREP.equals(m.name) || WOLF_FORM.equals(m.name)) {
+            wolfShift(m,tick);
+            return;
+        }
         if (kezSlot>=0 && kezModifier(m,tick)) return;
         if (!m.isAura && (PRESS_MOD.equals(m.name) || ("modifier_"+DUEL).equals(m.name))) {
             String skill=PRESS_MOD.equals(m.name)?PRESS:DUEL;
@@ -3320,6 +3423,11 @@ public final class BattleExport {
         if (terrorRoster && terrorModifier(m,tick)) return;
         kunkkaState(m,slot(m.parent),tick);
         if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
+        if ("modifier_stunned".equals(m.name) && slot(m.parent)>=0 && slot(m.caster)>=0 &&
+                FROGSTOMP.equals(spell(entity(m.ability))) && rules.enabled(FROGSTOMP)) {
+            timedLink(m,slot(m.parent),slot(m.caster),FROGSTOMP,tick);
+            return;
+        }
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
         if ((FROZEN.equals(m.name)||CONTROLLED.equals(m.name)) && slot(m.parent)>=0 && slot(m.caster)>=0 &&
@@ -3583,6 +3691,9 @@ public final class BattleExport {
         }
         // The last few units of a short throw are still in flight.
         int start=CHAKRAM.equals(c.key)&&rules.enabled(CHAKRAM)?now:Math.abs(c.time-now)<=70?c.time:now;
+        // The combat clock can lead the spawn packet by one tick.
+        // On resummon, wait for creation of the new handles.
+        if (WOLVES.equals(c.key)) start=Math.max(now,c.time);
         Area old=active.get(m.parent);
         if (old!=null) {
             if (old.cast==c && m.name.equals("modifier_kill") && m.duration>0) old.normal=m.duration;
@@ -3597,6 +3708,13 @@ public final class BattleExport {
         if (rules.auxiliary(c.key,m.name)) return;
         if ((c.key.equals(BattleRules.WALL) || c.key.equals(BattleRules.REPLICA)) && rules.enabled(c.key)) return; // use both measured endpoints
         Area z=new Area(c,m.parent,serial,start,m.duration,position(parent),evidence);
+        if (leshrac>=0 && c.slot==leshrac && c.tick==tick && EARTH.equals(c.key) && rules.enabled(EARTH) &&
+                m.name.equals("modifier_"+EARTH+"_thinker")) {
+            z.radius=z.expected=leshracRadius(c.source,c.radius);
+            z.normal=350;
+            z.evidence|=BattleRules.WARNING|BattleRules.SPECIAL;
+            if (z.radius>0) z.evidence|=BattleRules.SIZE;
+        }
         if (TORRENT.equals(c.key) && thinker && "modifier_kunkka_torrent_thinker".equals(m.name) &&
                 rules.enabled(TORRENT) && c.tick==tick && c.radius>0) {
             z.radius=z.expected=c.radius+kunkkaBonus(c);
@@ -3604,6 +3722,16 @@ public final class BattleExport {
             z.activated=Integer.MAX_VALUE; // wait for the splash at this thinker
         }
         Warning warning=hammerWarnings.get(c.id);
+        if (FROGSTOMP.equals(c.key) && rules.enabled(c.key) && z.center!=null) {
+            for (Particle p:particles.values()) if (p.age==0 && FROG_THROW.equals(p.name) &&
+                    p.binding==c.source && p.caster==c.source && z.center.near(p.end) &&
+                    p.width>0 && p.width<4000) {
+                z.radius=Math.round(p.width);z.measured=p.width;z.expected=radius(c);
+                z.residual=Math.round(z.center.distance(p.end)*1000);
+                z.evidence|=BattleRules.SPECIAL|BattleRules.PARTICLE|BattleRules.SIZE;
+                break;
+            }
+        }
         if (warning!=null && m.name.equals("modifier_item_meteor_hammer_land") && warning.point.near(z.center)) {
             z.radius=warning.radius;
             z.expected=warning.radius;z.measured=warning.radius;
@@ -3708,6 +3836,7 @@ public final class BattleExport {
         Point origin,end,axis;
         float rx,ry,rz,width,waveDuration,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
         int binding,victim,chain,age,created;
+        int song=-1;
         float graspDelay,graspRadius;
         boolean dirty=true,used;
         Curve curve;
@@ -3985,9 +4114,17 @@ public final class BattleExport {
                 p.ux=-2*q.getZ()*q.getW();
                 p.uy=1-2*q.getZ()*q.getZ();
             }
+            int i=cp.getControlPoint();
+            if (SONG_RING.equals(p.name) && i==3) {
+                // Red sends the CP3 update with its zero vector omitted.
+                float code=cp.getPosition().getX();
+                if (code==0 || code==1 || code==3) p.song=(int)code;
+            }
             if (!cp.hasPosition()) return;
             var v=cp.getPosition();
-            int i=cp.getControlPoint();
+            if (SONG_RING.equals(p.name) && i==1) p.width=v.getX();
+            if (i==2 && FROG_THROW.equals(p.name)) p.width=v.getY();
+            if (i==2 && lickParticle(p.name)) p.speed=v.getX();
             if (i==2 && KEZ_STRIKE.equals(p.name)) p.width=v.getY();
             if (i==2 && KEZ_WAVE.equals(p.name)) p.width=v.getX();
             if (i==2 && KEZ_HOOK.equals(p.name)) p.speed=v.getX();
@@ -4061,7 +4198,8 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if ((ROAR.equals(p.name) || FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
+                if ((ROAR.equals(p.name) || BOLT_FX.equals(p.name) || lickParticle(p.name) ||
+                        FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
                 }
@@ -4515,6 +4653,113 @@ public final class BattleExport {
     }
     private static final String CALL_DOWN="gyrocopter_call_down", CALL_DOWN_MARKER="gyro_calldown_marker",
         CALL_DOWN_THINKER="modifier_gyrocopter_call_down_thinker";
+    private static final String FROGSTOMP="largo_frogstomp", FROG_THROW=FROGSTOMP+"_projectile",
+        LICK="largo_catchy_lick", LICK_SELF=LICK+"_self", SONG_RING="largo_amphibian_rhapsody_aoe";
+    private static boolean lickParticle(String k) {
+        return LICK.equals(k)||LICK_SELF.equals(k)||(LICK+"_rubick").equals(k);
+    }
+    private final Map<Integer,Point> frogSounds=new HashMap<>();
+    private final Map<String,Integer> frogHits=new HashMap<>();
+    private final List<Tongue> tongues=new ArrayList<>();
+
+    // The tongue is a cosmetic particle. Its CP2 speed is independent of
+    // the target's knockback, which can already be active at cast time.
+    private final class Tongue {
+        final Cast cast;
+        final int target,serial,speed,maskAtStart,runeType;
+        final Point origin,tip;
+        final boolean rune;
+        final List<Integer> track=new ArrayList<>();
+        int released;
+        Tongue(Cast c,Particle p,int serial) {
+            cast=c;target=p.victim;this.serial=serial;speed=Math.round(p.speed);
+            origin=p.origin;tip=p.end;
+            Entity e=entity(target);
+            rune=e!=null && "CDOTA_Item_Rune".equals(name(e));
+            runeType=rune?integer(n(e,"m_iRuneType"),-1):-1;
+            maskAtStart=mask(e);
+        }
+        void sample(Entity e,Point pt) throws IOException {
+            int t=Math.max(now,cast.time),vis=mask(e),n=track.size();
+            if (serial!=0 && released==0 && endedMods.contains(serial)) released=t;
+            if (n>0 && track.get(n-3)==x(pt) && track.get(n-2)==y(pt) && track.get(n-1)==vis) return;
+            if (++points>1900000) throw new SizeLimit();
+            track.addAll(List.of(t,x(pt),y(pt),vis));
+        }
+        void finish(int end) throws IOException {
+            if (end<=cast.time) return;
+            trimAfter(track,4,end-1);
+            Object[] row=a(cast.time,end,cast.id,target,x(origin),y(origin),0,speed,maskAtStart,
+                BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SPECIAL,cast.time,track,List.of(),
+                BattleRules.BAND,cast.time,serial,x(tip),y(tip),cast.time,-1,0,0,cast.time,released,-1);
+            if (rune) {row=Arrays.copyOf(row,27);row[25]=key("dota_item_rune");row[26]=runeType;}
+            add(regions,row);
+        }
+    }
+
+    private void largoCast(Cast c) throws IOException {
+        if (LICK.equals(c.key)) {
+            for (Particle p:particles.values()) {
+                if (p.age!=0 || p.used || !lickParticle(p.name) ||
+                    p.caster!=c.source || p.binding!=c.source || !good(p.victim) ||
+                    p.origin==null || p.end==null || !(p.speed>=100 && p.speed<=10000)) continue;
+                if (c.target!=p.victim) continue;
+                int serial=0;
+                for (Modifier m:pendingMods) if (m.parent==p.victim && m.caster==c.source && m.ability==c.ability &&
+                        "modifier_largo_catchy_lick_knockback".equals(m.name)) serial=m.serial;
+                tongues.add(new Tongue(c,p,serial));
+                p.used=true;
+                return;
+            }
+            return;
+        }
+        // A button log may have no successful beat. CP3 identifies which
+        // song actually rang, including two different CP3s on one beat.
+        int song=switch(c.key) {
+            case "largo_song_fight_song" -> 0;
+            case "largo_song_good_vibrations" -> 1;
+            case "largo_song_double_time" -> 3;
+            default -> -1;
+        };
+        if (song<0 || c.origin==null) return;
+        for (Particle p:particles.values()) if (p.age==0 && !p.used && SONG_RING.equals(p.name) &&
+                p.caster==c.source && p.owner==c.source && p.song==song && p.width>0 && p.width<4000) {
+            int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
+            add(regions,c.time,c.time,c.id,c.source,x(c.origin),y(c.origin),Math.round(p.width),0,
+                c.mask&mask(entity(c.source)),proof,c.time,List.of(),List.of(),BattleRules.RING,c.time,0);
+            p.used=true;
+            return;
+        }
+    }
+
+    private void largoPacket() throws IOException {
+        // The sound is emitted once by the ground thinker even on empty
+        // ground. A matching damage log refines its clock by up to one tick.
+        for (var e:frogSounds.entrySet()) {
+            Area z=active.get(e.getKey());
+            if (z==null || !FROGSTOMP.equals(z.cast.key) || z.cast.slot<0 || z.center==null ||
+                    !z.center.near(e.getValue()) || z.radius<=0) continue;
+            int at=frogHits.getOrDefault(game.heroNames[z.cast.slot],now);
+            if (Math.abs(at-now)>70) at=now;
+            if (at<z.from || !z.waves.isEmpty() && at<=z.waves.get(z.waves.size()-4)) continue;
+            if (++points>1900000) throw new SizeLimit();
+            if (z.waves.isEmpty()) z.activated=at;
+            z.evidence|=BattleRules.WAVE;
+            z.waves.addAll(List.of(at,x(z.center),y(z.center),z.radius));
+        }
+        frogHits.clear();frogSounds.clear();
+        for (var it=tongues.iterator();it.hasNext();) {
+            Tongue tongue=it.next();
+            Entity target=entity(tongue.target);
+            Point pt=position(target);
+            if (pt==null || deleted.contains(tongue.target) || !target.isActive() ||
+                    !tongue.rune && (now-tongue.cast.time>=1500 || integer(n(target,"m_lifeState"),0)!=0)) {
+                tongue.finish(Math.max(now,tongue.cast.time+1));
+                it.remove();
+            } else tongue.sample(target,pt);
+        }
+    }
+
     private static final int CALL_DOWN_IMPACT_SOUND=(int)4144497953L;
     private record CallDownMarker(int source,int time,Point center,int radius) {}
     private record CallDownSound(int tick,int index,Point center) {}
@@ -7859,6 +8104,169 @@ public final class BattleExport {
         }
     }
 
+    // Leshrac, 7.42. Defilement reads the total, including fractional
+    // attribute gains. Particle radii already include BOTH kinds of bonus.
+    private static final String EARTH="leshrac_split_earth", EDICT="leshrac_diabolic_edict",
+        LIGHTNING="leshrac_lightning_storm", NIHIL="leshrac_greater_lightning_storm",
+        DECREPIFY="modifier_leshrac_decrepify", BOLT_FX="leshrac_lightning_bolt";
+    private int leshrac=-1,earthStart=-1,earthMask,talentBoltAt=-1;
+    private final Map<Integer,Float> earlyEdicts=new HashMap<>();
+    private record LeshracAura(Modifier m,String key,int start,int radius,int vis,int normal) {}
+    private final Map<Integer,LeshracAura> leshracAuras=new LinkedHashMap<>();
+    private record BoltEnd(int at,int handle,int slot,Point point,int mask,boolean automatic) {}
+    private final List<BoltEnd> boltEnds=new ArrayList<>();
+    private int leshracRadius(int source,int base) {
+        if (base<=0) return 0;
+        Entity unit=entity(source);
+        Number flags=n(unit,"m_nUnitState64");
+        // PASSIVES_DISABLED (7.42). Viper Strike disables Defilement.
+        if (flags!=null && (flags.longValue()&(1L<<30))!=0) return base+areaBonus(source);
+        float intel=real(n(unit,"m_flIntellectTotal"),-1);
+        if (intel<0 || intel>3000) return 0;
+        return base+areaBonus(source)+Math.round(.6f*intel);
+    }
+    private void splitEarth(Particle impact) throws IOException {
+        if (impact.origin==null || impact.rx<=0 || impact.rx>4000 ||
+                impact.rx!=impact.ry || impact.ry!=impact.rz) return;
+        // The spell can land on empty ground. The impact particle itself,
+        // not a damage count, ends the current warning. Prefer log time.
+        int at=eventTime("damage",EARTH);
+        Area z=null,due=null;
+        int matches=0;
+        for (Area a:active.values()) {
+            if (!EARTH.equals(a.cast.key) || a.cast.source!=impact.caster ||
+                    a.center==null || !a.center.near(impact.origin) || at<=a.from) continue;
+            z=a;
+            matches++;
+            // A fresh cast can overlap a Shard repeat at the same point.
+            // Use timing only to disambiguate an observed impact, allowing
+            // two server ticks of skew. Never create a wave from the clock.
+            if (Math.abs(at-a.from-a.normal)<=70) {
+                if (due!=null) return;
+                due=a;
+            }
+        }
+        if (matches>1) z=due;
+        if (z==null) return;
+        z.evidence|=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.WAVE|BattleRules.SPECIAL;
+        z.measured=impact.rx;
+        z.residual=Math.round(z.center.distance(impact.origin)*1000);
+        z.activated=at;
+        z.waves.addAll(List.of(at,z.center.ix(),z.center.iy(),Math.round(impact.rx)));
+        if (z.radius==0) {z.radius=Math.round(impact.rx);z.radiusAt=at;}
+        active.remove(z.parent);
+        z.finish(at);
+        impact.used=true;
+        // Shard creates a separate CP1 for the next radius only on the
+        // first two impacts. Never pre-schedule either of the repeats.
+        if ((z.cast.flags&4)==0 || endedMods.contains(z.serial)) return;
+        for (Particle p:particles.values()) if (p.age==0 && !p.used && p.caster==impact.caster &&
+                p.name.equals(EARTH+"_aoe") && impact.origin.near(p.origin) &&
+                p.ry==0 && p.rz==0 && Math.abs(p.rx-impact.rx-45)<.05) {
+            Area next=new Area(z.cast,z.parent,z.serial,at,5000,z.center,
+                BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|
+                BattleRules.WARNING|BattleRules.SECONDARY);
+            next.radius=next.expected=Math.round(p.rx);
+            next.firstMask=mask(entity(z.parent));
+            active.put(z.parent,next);
+            p.used=true;
+            break;
+        }
+    }
+    // CP0 is above the first victim, then at the preceding strike's
+    // position. CP1 binds this victim and provides its hit position. A
+    // missing or ambiguous predecessor must never bridge two distant hits.
+    private void lightningBolt(Particle p,Entity hero) throws IOException {
+        if (p.origin==null || p.end==null || !good(p.victim)) return;
+        Entity victim=entity(p.victim);
+        int source=handle(hero),target=slot(p.victim),vis=mask(victim);
+        // A dying unit can still relay a bolt without taking damage.
+        // Keep that particle as an endpoint but never synthesize a hit.
+        Integer log=stateTimes.get("bolt"+definition(victim));
+        int at=log!=null && Math.abs(log-now)<=80 ? log : now;
+        BoltEnd prev=null;
+        if (!good(p.owner) && p.origin.near(p.end)) {
+            Cast c=closest(LIGHTNING,source,0,340);
+            // A queued order can refer to the next creep. Only supersede it
+            // with a bound non-hero particle and matching cast + damage logs.
+            boolean confirmed=target<0 && log!=null && log==at;
+            boolean manual=c!=null && (c.flags&256)==0 && at-c.time>=180 &&
+                (c.target==p.victim || (!good(c.target)||confirmed)&&sameSource(c.targetName,victim));
+            boolean automatic=talentBoltAt>=0 && now-talentBoltAt<=80;
+            if (manual==automatic) return;
+            if (automatic) talentBoltAt=-1;
+            prev=new BoltEnd(at,source,leshrac,position(hero),mask(hero)&(manual?c.mask:15),automatic);
+        } else if (p.owner==p.victim) {
+            for (BoltEnd b:boltEnds) if (at-b.at>=180 && at-b.at<=320 && p.origin.near(b.point)) {
+                if (prev!=null) return;
+                prev=b;
+            }
+        }
+        if (prev==null || prev.point==null) return;
+        for (BoltEnd b:boltEnds) if (b.at==at && b.handle==p.victim) return;
+        phase(at,at+1,leshrac,LIGHTNING,p.victim,target,prev.point,p.end,
+            vis&prev.mask&mask(hero),prev.handle,prev.slot+1+(prev.automatic?16:0));
+        boltEnds.add(new BoltEnd(at,p.victim,target,p.end,vis,prev.automatic));
+    }
+    private void closeLeshracAuras(int tick,boolean closing) throws IOException {
+        for (var it=leshracAuras.values().iterator();it.hasNext();) {
+            LeshracAura a=it.next();
+            Modifier m=a.m;
+            if (!closing && !endedMods.contains(m.serial) && !deleted.contains(m.parent)) continue;
+            int end=closing?now+1:statusTime(tick,leshrac,leshrac,m.name,false,now);
+            phase(a.start,end,leshrac,a.key,m.parent,leshrac,null,null,a.vis,a.normal,a.radius);
+            it.remove();
+        }
+    }
+    private void leshracTick(int tick) throws IOException {
+        Entity hero=game.heroes[leshrac];
+        int source=handle(hero);
+        if (rules.enabled(EARTH)) {
+            Entity button=game.reference(hero,"m_vecAbilities."+SHORT[0]);
+            boolean preparing=Boolean.TRUE.equals(p(button,"m_bInAbilityPhase")) && EARTH.equals(spell(button));
+            if (preparing && earthStart<0) {earthStart=now;earthMask=mask(hero);}
+            if (!preparing && earthStart>=0) {
+                Cast c=byAbility.get(handle(button));
+                boolean cast=c!=null && c.tick==tick && c.source==source && EARTH.equals(c.key);
+                if (good(source)) phase(earthStart,cast?c.time:now,leshrac,EARTH,source,leshrac,
+                    null,null,earthMask,700,cast?1:0);
+                earthStart=-1;
+            }
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && EARTH.equals(p.name)) splitEarth(p);
+        }
+        if (rules.enabled(LIGHTNING)) {
+            // Unlike a hand cast, the talent starts a native storm on the
+            // Nova owner and strikes immediately or one packet later.
+            for (Modifier m:pendingMods) if (m.parent==source && m.caster==source &&
+                    m.name.equals("modifier_"+LIGHTNING) && LIGHTNING.equals(spell(entity(m.ability))) &&
+                    talents.getOrDefault(source,Set.of()).contains("special_bonus_unique_leshrac_pulse_nova_lightning")) {
+                Cast c=byAbility.get(m.ability);
+                if (c!=null && c.tick==tick) continue;
+                for (Modifier active:modifiers.values()) if (active.parent==source && active.caster==source &&
+                        active.name.equals("modifier_leshrac_pulse_nova")) talentBoltAt=now;
+            }
+            if (!boltEnds.isEmpty()) boltEnds.removeIf(b->now-b.at>400);
+            for (Particle p:particles.values()) if (p.age==0 && BOLT_FX.equals(p.name)) lightningBolt(p,hero);
+        }
+        closeLeshracAuras(tick,false);
+        for (Modifier m:pendingMods) if (m.caster==source && m.parent==source && !endedMods.contains(m.serial)) {
+            String key=m.name.equals("modifier_"+EDICT)?EDICT:m.name.equals(DECREPIFY+"_aura")?NIHIL:null;
+            if (key==null || !rules.enabled(key) || !key.equals(spell(entity(m.ability)))) continue;
+            int start=statusTime(tick,leshrac,leshrac,m.name,true,now);
+            int radius=leshracRadius(source,key.equals(EDICT)?450:550);
+            Cast c=byAbility.get(m.ability);
+            int vis=mask(hero)&(c!=null && c.tick==tick ? c.mask : 0);
+            // A live pre-horn Edict keeps its remaining lifetime but does
+            // not add a new cast or a new eight-second timer at the horn.
+            int normal=m.duration;
+            if (tick==game.startTick && key.equals(EDICT)) {
+                Float born=earlyEdicts.get(m.serial);
+                normal=born==null?0:Math.max(0,normal+millis(born-game.startTime));
+            }
+            leshracAuras.put(m.serial,new LeshracAura(m,key,start,radius,vis,normal));
+        }
+    }
+
     private void updateObjects(int tick) throws IOException {
         updateBane(tick);
         updateConnections(tick);
@@ -7870,7 +8278,11 @@ public final class BattleExport {
             maledicts.remove(serial);
             Object[] link=heroEffects.remove(serial);
             Modifier exact=timedMods.remove(serial);
-            if (link!=null) link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
+            if (link!=null) {
+                if (exact!=null && WOLF_PREP.equals(exact.name))
+                    link[9]=statusTime(tick,(int)link[1],(int)link[3],WOLF_FORM,true,now);
+                else link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
+            }
             Area mark=xMarks.remove(serial);
             if (mark!=null) closeMark(mark,link==null?now:(int)link[9],tick);
         }
@@ -7884,6 +8296,7 @@ public final class BattleExport {
             if (rules.enabled(BattleRules.SHIP)) shipLaunch(l,tick);
         }
         seerPacket(tick);
+        largoPacket();
         // A talent remnant can be created in the packet ending its flight.
         shakerPacket(tick);
         finishStormPacket();
@@ -8064,6 +8477,7 @@ public final class BattleExport {
         if (!clockRoster && t==game.startTick) clockRoster=Arrays.asList(game.heroNames).contains("rattletrap");
         if (t==game.startTick) {
             lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);terrorRoster=slot("terrorblade")>=0;
+            leshrac=slot("leshrac");
         }
         recordLogs();
         if (!livePhases.isEmpty()) finishPhases(now,false);
@@ -8073,6 +8487,7 @@ public final class BattleExport {
             emberTick(t);
             if (dash!=null) paths[ember].at(now,position(game.heroes[ember]),mask(game.heroes[ember]),false);
         }
+        if (leshrac>=0) leshracTick(t);
         stateTimes.clear();
         actions(t);
         updateChannels(t);
@@ -8194,6 +8609,7 @@ public final class BattleExport {
     }
     Map<String,Object> finish(List<Object> events) throws IOException {
         statusChannels(events);
+        for (Tongue tongue:tongues) tongue.finish(now+1);
         terminalTeleports();
         for (Channel ch:openChannels.values()) if (DEATH_WARD.equals(ch.cast.key) && isWitchDoctorHandle(ch.cast.source) && now>=ch.start)
             add(channels,ch.start,now+1,ch.cast.id,ch.normal,ch.cast.ability,0,0,-3);
@@ -8254,6 +8670,7 @@ public final class BattleExport {
         if (fist!=null) fist.close(now+1,null);
         for (Remnant r:burning.values()) r.close(now+1,null,false);
         if (!remnants.isEmpty()) out.put("remnants",remnants);
+        closeLeshracAuras(packetTick,true);
         finishPhases(now+1,true);
         for (Replica r:copies.values()) r.close(now+1);
         if (!sunders.isEmpty()) out.put("sunders",sunders);
