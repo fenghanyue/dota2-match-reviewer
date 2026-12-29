@@ -1239,10 +1239,11 @@ function packState(){
  exactDazzleStates(data.battle,deaths);
  exactStormPulls(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
- if(data.battle?.phases){
+ if(data.battle?.phases||data.battle?.version===1&&data.heroNames.includes('leshrac')){
   const immunity=recordedDebuffImmunity(data.battle);
   for(const list of statuses)for(const s of list)if(s.kind==='modifier_ember_spirit_searing_chains'||
-      s.kind==='modifier_stunned'&&s.skill==='chaos_knight_chaos_bolt')s.nonPiercingImmunity=immunity[s.target];
+      s.kind==='modifier_leshrac_decrepify'||s.kind==='modifier_stunned'&&
+      (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'))s.nonPiercingImmunity=immunity[s.target];
  }
  exactBatriderStates(data.battle,deaths);
  timedHeroStates(data.battle,deaths);

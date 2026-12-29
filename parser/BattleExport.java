@@ -406,6 +406,10 @@ public final class BattleExport {
         if (game.active && (type.equals("modifier_add")||type.equals("modifier_remove")) &&
                 baneKind(k)>=0 && baneTimes.size()<4096)
             baneTimes.put(new BaneStamp(baneKind(k),actor,target,type.equals("modifier_add")),logTime(e));
+        if (game.active && realActor && "leshrac".equals(actor) && type.equals("damage")) {
+            if (EARTH.equals(k)) stateTimes.put("damage"+EARTH,logTime(e));
+            if (LIGHTNING.equals(k)) stateTimes.put("bolt"+target,logTime(e));
+        }
         if (game.active && realActor && EMBER.equals(actor) && type.equals("damage") && FIST.equals(k)) attackAt=logTime(e);
         if (game.active && realActor && realTarget && k!=null &&
                 (PL.equals(actor)||CK.equals(actor)||"ember_spirit".equals(actor)) &&
@@ -1185,6 +1189,7 @@ public final class BattleExport {
         baneTimes.clear();baneLive.clear();nightmareAttacks.clear();
         stormMoves.clear();
         seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
+        leshrac=-1;earthStart=talentBoltAt=-1;boltEnds.clear();leshracAuras.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
@@ -3100,6 +3105,13 @@ public final class BattleExport {
         if (rules.auxiliary(c.key,m.name)) return;
         if ((c.key.equals(BattleRules.WALL) || c.key.equals(BattleRules.REPLICA)) && rules.enabled(c.key)) return; // use both measured endpoints
         Area z=new Area(c,m.parent,serial,start,m.duration,position(parent),evidence);
+        if (leshrac>=0 && c.slot==leshrac && c.tick==tick && EARTH.equals(c.key) && rules.enabled(EARTH) &&
+                m.name.equals("modifier_"+EARTH+"_thinker")) {
+            z.radius=z.expected=leshracRadius(c.source,c.radius);
+            z.normal=350;
+            z.evidence|=BattleRules.WARNING|BattleRules.SPECIAL;
+            if (z.radius>0) z.evidence|=BattleRules.SIZE;
+        }
         Warning warning=hammerWarnings.get(c.id);
         if (warning!=null && m.name.equals("modifier_item_meteor_hammer_land") && warning.point.near(z.center)) {
             z.radius=warning.radius;
@@ -3513,7 +3525,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==6 && CHAKRAM_RETURN.equals(p.name)) p.binding=cp.getEntityHandle();
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
-                if (ROAR.equals(p.name) && cp.hasFallbackPosition()) {
+                if ((ROAR.equals(p.name)||BOLT_FX.equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
                 }
@@ -7102,6 +7114,145 @@ public final class BattleExport {
         }
     }
 
+    // Leshrac, 7.42. Defilement reads the total, including fractional
+    // attribute gains. Particle radii already include BOTH kinds of bonus.
+    private static final String EARTH="leshrac_split_earth", EDICT="leshrac_diabolic_edict",
+        LIGHTNING="leshrac_lightning_storm", NIHIL="leshrac_greater_lightning_storm",
+        DECREPIFY="modifier_leshrac_decrepify", BOLT_FX="leshrac_lightning_bolt";
+    private int leshrac=-1,earthStart=-1,earthMask,talentBoltAt=-1;
+    private record LeshracAura(Modifier m,String key,int start,int radius,int vis) {}
+    private final Map<Integer,LeshracAura> leshracAuras=new LinkedHashMap<>();
+    private record BoltEnd(int at,int handle,int slot,Point point,int mask,boolean automatic) {}
+    private final List<BoltEnd> boltEnds=new ArrayList<>();
+    private int leshracRadius(int source,int base) {
+        float intel=real(n(entity(source),"m_flIntellectTotal"),-1);
+        if (base<=0 || intel<0 || intel>3000) return 0;
+        return base+areaBonus(source)+Math.round(.6f*intel);
+    }
+    private void splitEarth(Particle impact) throws IOException {
+        if (impact.origin==null || impact.rx<=0 || impact.rx>4000 ||
+                impact.rx!=impact.ry || impact.ry!=impact.rz) return;
+        Area z=null;
+        for (Area a:active.values()) {
+            if (!EARTH.equals(a.cast.key) || a.cast.source!=impact.caster ||
+                    a.center==null || !a.center.near(impact.origin)) continue;
+            if (z!=null) return; // simultaneous impacts at the same point
+            z=a;
+        }
+        if (z==null) return;
+        // The spell can land on empty ground. The impact particle itself,
+        // not a damage count, ends the current warning. Prefer log time.
+        int at=eventTime("damage",EARTH);
+        if (at<=z.from) return;
+        z.evidence|=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.WAVE|BattleRules.SPECIAL;
+        z.measured=impact.rx;
+        z.residual=Math.round(z.center.distance(impact.origin)*1000);
+        z.activated=at;
+        z.waves.addAll(List.of(at,z.center.ix(),z.center.iy(),Math.round(impact.rx)));
+        if (z.radius==0) {z.radius=Math.round(impact.rx);z.radiusAt=at;}
+        active.remove(z.parent);
+        z.finish(at);
+        impact.used=true;
+        // Shard creates a separate CP1 for the next radius only on the
+        // first two impacts. Never pre-schedule either of the repeats.
+        if ((z.cast.flags&4)==0 || endedMods.contains(z.serial)) return;
+        for (Particle p:particles.values()) if (p.age==0 && !p.used && p.caster==impact.caster &&
+                p.name.equals(EARTH+"_aoe") && impact.origin.near(p.origin) &&
+                p.ry==0 && p.rz==0 && Math.abs(p.rx-impact.rx-45)<.05) {
+            Area next=new Area(z.cast,z.parent,z.serial,at,5000,z.center,
+                BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|
+                BattleRules.WARNING|BattleRules.SECONDARY);
+            next.radius=next.expected=Math.round(p.rx);
+            next.firstMask=mask(entity(z.parent));
+            active.put(z.parent,next);
+            p.used=true;
+            break;
+        }
+    }
+    // CP0 is above the first victim, then at the preceding strike's
+    // position. CP1 binds this victim and provides its hit position. A
+    // missing or ambiguous predecessor must never bridge two distant hits.
+    private void lightningBolt(Particle p,Entity hero) throws IOException {
+        if (p.origin==null || p.end==null || !good(p.victim)) return;
+        Entity victim=entity(p.victim);
+        int source=handle(hero),target=slot(p.victim),vis=mask(victim);
+        // A dying unit can still relay a bolt without taking damage.
+        // Keep that particle as an endpoint but never synthesize a hit.
+        Integer log=stateTimes.get("bolt"+definition(victim));
+        int at=log!=null && Math.abs(log-now)<=80 ? log : now;
+        BoltEnd prev=null;
+        if (!good(p.owner) && p.origin.near(p.end)) {
+            Cast c=closest(LIGHTNING,source,0,340);
+            boolean manual=c!=null && (c.flags&256)==0 && at-c.time>=180 &&
+                (c.target==p.victim || !good(c.target)&&sameSource(c.targetName,victim));
+            boolean automatic=talentBoltAt>=0 && now-talentBoltAt<=80;
+            if (manual==automatic) return;
+            if (automatic) talentBoltAt=-1;
+            prev=new BoltEnd(at,source,leshrac,position(hero),mask(hero)&(manual?c.mask:15),automatic);
+        } else if (p.owner==p.victim) {
+            for (BoltEnd b:boltEnds) if (at-b.at>=180 && at-b.at<=320 && p.origin.near(b.point)) {
+                if (prev!=null) return;
+                prev=b;
+            }
+        }
+        if (prev==null || prev.point==null) return;
+        for (BoltEnd b:boltEnds) if (b.at==at && b.handle==p.victim) return;
+        phase(at,at+1,leshrac,LIGHTNING,p.victim,target,prev.point,p.end,
+            vis&prev.mask&mask(hero),prev.handle,prev.slot+1+(prev.automatic?16:0));
+        boltEnds.add(new BoltEnd(at,p.victim,target,p.end,vis,prev.automatic));
+    }
+    private void closeLeshracAuras(int tick,boolean closing) throws IOException {
+        for (var it=leshracAuras.values().iterator();it.hasNext();) {
+            LeshracAura a=it.next();
+            Modifier m=a.m;
+            if (!closing && !endedMods.contains(m.serial) && !deleted.contains(m.parent)) continue;
+            int end=closing?now+1:statusTime(tick,leshrac,leshrac,m.name,false,now);
+            phase(a.start,end,leshrac,a.key,m.parent,leshrac,null,null,a.vis,m.duration,a.radius);
+            it.remove();
+        }
+    }
+    private void leshracTick(int tick) throws IOException {
+        Entity hero=game.heroes[leshrac];
+        int source=handle(hero);
+        if (rules.enabled(EARTH)) {
+            Entity button=game.reference(hero,"m_vecAbilities."+SHORT[0]);
+            boolean preparing=Boolean.TRUE.equals(p(button,"m_bInAbilityPhase")) && EARTH.equals(spell(button));
+            if (preparing && earthStart<0) {earthStart=now;earthMask=mask(hero);}
+            if (!preparing && earthStart>=0) {
+                Cast c=byAbility.get(handle(button));
+                boolean cast=c!=null && c.tick==tick && c.source==source && EARTH.equals(c.key);
+                if (good(source)) phase(earthStart,cast?c.time:now,leshrac,EARTH,source,leshrac,
+                    null,null,earthMask,700,cast?1:0);
+                earthStart=-1;
+            }
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && EARTH.equals(p.name)) splitEarth(p);
+        }
+        if (rules.enabled(LIGHTNING)) {
+            // Unlike a hand cast, the talent starts a native storm on the
+            // Nova owner and strikes immediately or one packet later.
+            for (Modifier m:pendingMods) if (m.parent==source && m.caster==source &&
+                    m.name.equals("modifier_"+LIGHTNING) && LIGHTNING.equals(spell(entity(m.ability))) &&
+                    talents.getOrDefault(source,Set.of()).contains("special_bonus_unique_leshrac_pulse_nova_lightning")) {
+                Cast c=byAbility.get(m.ability);
+                if (c!=null && c.tick==tick) continue;
+                for (Modifier active:modifiers.values()) if (active.parent==source && active.caster==source &&
+                        active.name.equals("modifier_leshrac_pulse_nova")) talentBoltAt=now;
+            }
+            if (!boltEnds.isEmpty()) boltEnds.removeIf(b->now-b.at>400);
+            for (Particle p:particles.values()) if (p.age==0 && BOLT_FX.equals(p.name)) lightningBolt(p,hero);
+        }
+        closeLeshracAuras(tick,false);
+        for (Modifier m:pendingMods) if (m.caster==source && m.parent==source && !endedMods.contains(m.serial)) {
+            String key=m.name.equals("modifier_"+EDICT)?EDICT:m.name.equals(DECREPIFY+"_aura")?NIHIL:null;
+            if (key==null || !rules.enabled(key) || !key.equals(spell(entity(m.ability)))) continue;
+            int start=statusTime(tick,leshrac,leshrac,m.name,true,now);
+            int radius=leshracRadius(source,key.equals(EDICT)?450:550);
+            Cast c=byAbility.get(m.ability);
+            int vis=mask(hero)&(c!=null && c.tick==tick ? c.mask : 0);
+            leshracAuras.put(m.serial,new LeshracAura(m,key,start,radius,vis));
+        }
+    }
+
     private void updateObjects(int tick) throws IOException {
         updateBane(tick);
         updateConnections(tick);
@@ -7284,6 +7435,7 @@ public final class BattleExport {
         if (!clockRoster && t==game.startTick) clockRoster=Arrays.asList(game.heroNames).contains("rattletrap");
         if (t==game.startTick) {
             lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);
+            leshrac=slot("leshrac");
         }
         recordLogs();
         if (!livePhases.isEmpty()) finishPhases(now,false);
@@ -7292,6 +7444,7 @@ public final class BattleExport {
             emberTick(t);
             if (dash!=null) paths[ember].at(now,position(game.heroes[ember]),mask(game.heroes[ember]),false);
         }
+        if (leshrac>=0) leshracTick(t);
         stateTimes.clear();
         actions(t);
         updateChannels(t);
@@ -7464,6 +7617,7 @@ public final class BattleExport {
         if (fist!=null) fist.close(now+1,null);
         for (Remnant r:burning.values()) r.close(now+1,null,false);
         if (!remnants.isEmpty()) out.put("remnants",remnants);
+        closeLeshracAuras(packetTick,true);
         finishPhases(now+1,true);
         for (Replica r:copies.values()) r.close(now+1);
         if (!replicas.isEmpty()) out.put("replicas",replicas);

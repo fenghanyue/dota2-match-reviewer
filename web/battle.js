@@ -32,7 +32,10 @@ const BattleIndex=(()=>{
  const wyvern='winter_wyvern_',burn=wyvern+'arctic_burn',ice=wyvern+'cold_embrace',
   curse=wyvern+'winters_curse',splinter=wyvern+'splinter_blast';
  const forced='modifier_'+curse,frozen=forced+'_aura';
+ const earth='leshrac_split_earth',edict='leshrac_diabolic_edict',lightning='leshrac_lightning_storm',
+  nihil='leshrac_greater_lightning_storm',pulse='leshrac_pulse_nova',decrepify='modifier_leshrac_decrepify';
  const statusClocks=new Map([
+  [decrepify,[nihil,'缴械','silence']],
   ['modifier_'+burn+'_flight',[burn,'飞行','buff']],
   ['modifier_'+ice,[ice,'物免','buff']],
   ['modifier_'+inner+'_disarm',[inner,'沉默','silence']],
@@ -63,6 +66,7 @@ const BattleIndex=(()=>{
  const dagger='phantom_assassin_stifling_dagger',strike='phantom_assassin_phantom_strike',
   blur='phantom_assassin_blur',blurred='modifier_phantom_assassin_blurred',fan='phantom_assassin_fan_of_knives';
  const timedStates=new Map([
+  [earth,{kind:'modifier_stunned',detail:'earth-stun',label:'撕裂大地 · 眩晕',stun:true}],
   [fan,{kind:'modifier_'+fan,detail:'pa-break',label:'破坏'}],
   [surge,{kind:'modifier_'+surge,detail:'surge',label:'奔腾',buff:true}],
   [shell,{kind:'modifier_'+shell,detail:'shell',label:'离子外壳',buff:true}],
@@ -194,6 +198,7 @@ const BattleIndex=(()=>{
  for(const k of [fist,chains,guard,fire,activate,lance,rush,doppel,juxta,phantasm,bolt,rift,charge,halt])importantSkills.add(k);
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
+ for(const k of [earth,edict,lightning,nihil,pulse])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  const nightmare='bane_nightmare',grip='bane_fiends_grip',sleep='modifier_'+nightmare,
@@ -215,7 +220,7 @@ const BattleIndex=(()=>{
   if(k===invulnerable||k===gripCopy)return 'buff';
   if(k==='modifier_'+brewCyclone)return 'stun';
   if(k===chainsMod)return 'root';
-  if(k===guardMod||k===juxtaMod)return 'buff';
+  if(k===guardMod||k===juxtaMod||k==='modifier_'+edict||k===decrepify+'_aura')return 'buff';
   if(k==='modifier_'+trueForm)return 'buff';
   if(k==='modifier_'+roar)return 'stun';
   if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
@@ -737,9 +742,17 @@ const BattleIndex=(()=>{
   }
   const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
   const steps=new Intervals(),invisibility=new Intervals();
+  const pinnedEdicts=new Map(),boltHits=new Set();
   for(const r of b?.remnants||[])index.add('remnant',r,r[0],r[1]+(r[7]?350:0));
   for(const r of b?.phases||[]){
    const key=cfg(r[3]),vanish=key===doppel||key===phantasm;
+   if(key===edict){
+    // Only the FIRST death in this particular modifier interval applies.
+    // A buyback may move the hero but can never move this field.
+    const death=b.globals.find(g=>g[1]===0&&g[2]===r[2]&&r[0]<=g[0]&&g[0]<r[1]);
+    if(death)pinnedEdicts.set(r,death);
+   }
+   if(key===lightning&&slot(r[5]))boltHits.add(r[0]+':'+r[5]);
    if(vanish)hiddenBodies.add('hidden',r,r[0],r[1]);
    if(key===fist&&r[12]===1)steps.add('step',r,r[0],r[1]);
    // On a return packet the combat log can precede the ordinary path
@@ -750,7 +763,7 @@ const BattleIndex=(()=>{
      steps.add('landing',r,r[1],path[i]);
    }
    if(key===juxta)invisibility.add('invisible',r,r[0],r[1]);
-   const hold=key===rift?540:vanish||key===activate||key===charge&&r[12]===1?450:key===rush?180:key===chains?319:
+   const hold=key===lightning?219:key===rift?540:vanish||key===activate||key===charge&&r[12]===1?450:key===rush?180:key===chains?319:
     key===fist?(r[12]===0?220:r[12]===1?0:129):0;
    index.add('phase',r,r[0],r[1]+hold,key);
   }
@@ -1826,6 +1839,14 @@ const BattleIndex=(()=>{
    // CP0-only region then spans the returning projectile and has no
    // thinker. Keep just the native flight for this immediate turnaround.
    if(kind==='regions'&&castKey(b.casts[r[2]])===chakram&&!r[3])continue;
+   if(kind==='regions'&&castKey(b.casts[r[2]])===earth&&(r[9]&72)===72){
+    const c=b.casts[r[2]],at=r[10],secondary=!!(r[9]&256);
+    if(r[0]<c[0]||!worldPoint(r.slice(4,6))||secondary&&(!(c[10]&4)||!(r[9]&2)))continue;
+    if(r[6]>0&&r[6]<4000)index.add('earthWarning',r,Math.max(r[0],r[14],r[18]),r[1]);
+    if((r[9]&128)&&at===r[1]&&r[12].length===4&&r[12][0]===at&&r[12][3]>0&&r[12][3]<4000)
+     index.add('earthBurst',r,at,at+275);
+    continue;
+   }
    if(kind==='regions'&&castKey(b.casts[r[2]])===fan){
     if((r[9]&2048)&&r[6]>0&&r[6]<=2000)index.add('quake',r,r[0],r[0]+r[6],fan);
     continue;
@@ -1960,6 +1981,7 @@ const BattleIndex=(()=>{
    out.brewStates=new Map();
    out.clockStates=new Map();out.skillTimers=new Map();
    out.iceRings=[];out.curseLines=[];
+   out.splitEarth=[];out.leshAuras=[];out.stormBolts=[];
    const primaries=new Map(),attackers=[];
    const items=new Set(),controls=new Map();
    let shownSwitches,baneEvents;
@@ -1987,8 +2009,48 @@ const BattleIndex=(()=>{
      }
      continue;
     }
+    if(kind==='earthWarning'||kind==='earthBurst'){
+     const c=b.casts[r[2]],impact=kind==='earthBurst',secondary=!!(r[9]&256);
+     // The first warning is private. A Shard's next telegraph reveals
+     // the ground position only, never the caster, heading or victims.
+     if(!p.layers.areas||!allowedKey(earth)||!secondary&&!own(c[2],side))continue;
+     out.splitEarth.push({key:earth,point:r.slice(4,6),radius:impact?r[12][3]:r[6],
+      from,impact,warning:!impact,secondary});
+     continue;
+    }
     if(kind==='phase'){
      const [start,stop,actor,,handle,target,x,y,tx,ty,mask,normal,detail]=r,key=extra;
+     if(key===earth){
+      if(p.layers.states&&allowedKey(key)&&own(actor,side)&&hero(actor,t,side))
+       out.earthWindup={key,actor,elapsed:t-start,normal};
+      continue;
+     }
+     if(key===edict||key===nihil){
+      if(!allowedKey(key)||!p.layers.areas&&!p.layers.states||
+         !own(actor,side)&&(!visible(mask,side)||!known(actor,start,side)))continue;
+      const death=pinnedEdicts.get(r),frozen=!!death&&death[0]<=t;
+      if(frozen&&!own(actor,side))continue;
+      const point=frozen?death.slice(3,5):hero(actor,t,side);
+      if(!point||!worldPoint(point))continue;
+      const state=key===edict?'modifier_'+edict:decrepify+'_aura';
+      const timer=p.layers.states&&allowed(p,'state',state);
+      const radius=p.layers.areas&&detail>0&&detail<4000?detail:0;
+      if(radius||timer)out.leshAuras.push({key,actor,point,from:start,frozen,radius,
+       remaining:timer&&normal>0?Math.max(0,start+normal-t):0});
+      continue;
+     }
+     if(key===lightning){
+      const previous=(detail&15)-1;
+      if(!allowedKey(key)||!p.layers.flights||!worldPoint([x,y])||!worldPoint([tx,ty])||
+         side!=='all'&&(!visible(mask,side)||!known(actor,start,side)||!known(actor,t,side)))continue;
+      // Non-roster handles need a continuous visible track in team views.
+      const shown=(j,h)=>side==='all'||(slot(j)?known(j,start,side)&&known(j,t,side):
+       creeps&&creeps(t,p.layers,null,[start,stop,0,h]).length>0);
+      if(!shown(previous,normal)||!shown(target,handle))continue;
+      out.stormBolts.push({key,actor,target,handle,previous,automatic:!!(detail&16),from:start,
+       origin:[x,y],dest:[tx,ty],fade:(t-start)/(end-start)});
+      continue;
+     }
      if(key===rift){
       if(!p.layers.flights||!allowedKey(key)||!own(actor,side)||!worldPoint([x,y])||!worldPoint([tx,ty]))continue;
       if(detail===1&&side!=='all'&&(!visible(mask,side)||!slot(target)||!known(target,start,side)||!known(target,t,side)))continue;
@@ -2501,6 +2563,8 @@ const BattleIndex=(()=>{
      out.toggles.push({key,actor,point,item,cast:extra});
      continue;
     }
+    if(kind==='state'&&(r.kind==='modifier_'+edict||r.kind===decrepify+'_aura'||
+       r.kind==='modifier_'+pulse||r.kind.startsWith('modifier_'+lightning)||r.skill==='leshrac_defilement'))continue;
     if(kind==='state'&&r.skill===splinter){
      if(r.kind==='modifier_stunned'&&p.layers.states&&allowedKey(splinter)&&allowed(p,'state',r.kind,r.flags)&&
         stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))
@@ -2514,7 +2578,8 @@ const BattleIndex=(()=>{
      const [key,label]=statusClocks.get(r.kind);
      if(key!==r.skill||key===inner&&!(r.flags&4)||!p.layers.states||!allowedKey(key)||
         !allowed(p,'state',r.kind,r.flags)||!stateAllowed(r,side,t)||!own(r.target,side)&&!sourceKnown(r,side,t))continue;
-     const remaining=finite(r.expectedEnd)?Math.max(1,millis(r.expectedEnd)-t):0;
+     // The 50 ms duration is an aura refresh interval, not a countdown.
+     const remaining=key!==nihil&&finite(r.expectedEnd)?Math.max(1,millis(r.expectedEnd)-t):0;
      out.skillTimers.set(r.target+':'+r.kind,{key,label,target:r.target,from,remaining,caption:true});
      continue;
     }
@@ -2862,6 +2927,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===edict||k===pulse||k===earth&&(!p.layers.areas||!(r[9]>0)||r[12]&(32|128))||k===lightning&&(!p.layers.flights||boltHits.has(from+':'+r[3])))continue;
      if(k===shell||k==='phantom_assassin_coup_de_grace')continue;
      if(k===dagger&&(!p.layers.flights||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from)))continue;
@@ -3383,7 +3449,7 @@ const BattleIndex=(()=>{
      if(rewind){
       aim=own(actor,side)&&t>=rewind[0]?rewind.slice(4,6):null;
      }
-     if(k===activate&&b.remnants||k===rift&&out.rifts.length)aim=null;
+     if(k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning)aim=null;
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];

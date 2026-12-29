@@ -62,7 +62,9 @@ const BattleView=(()=>{
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
- const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+ const earth='leshrac_split_earth',edict='leshrac_diabolic_edict',nihil='leshrac_greater_lightning_storm';
+ const color=k=>k===earth?'#a7f4ff':k===edict?'#ff9976':k===nihil?'#cf9cff':
+  Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k===wrShackle?'#ffd772':k===powershot||k===windrun?'#9df587':k===gale?'#8df9e4':k===focus?'#ff7160':
   k===cgHook?'#ffb85e':k===cgCogs?'#67f5ff':k===cgFlare?'#ffd574':
   k===cookie?'#ffcd72':k===kisses||k===spit?'#ff8651':k==='snapfire_scatterblast'?'#ffda96':
@@ -101,13 +103,13 @@ const BattleView=(()=>{
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='jakiro-slow'?'❄':r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
-    freeze||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
+    freeze||r.detail==='earth-stun'||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='jakiro-stun')&&blocked(-1)){
+   if(pin&&(r.detail==='earth-stun'||r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='jakiro-stun')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -902,6 +904,34 @@ const BattleView=(()=>{
     if(Math.hypot(a[0]-b[0],a[1]-b[1])<1)return;
     path([a,b],'#16142f',4);arrow(a,b,ink,2.4);circle(...a,2.3,ink,'#16142f',1);
    }
+   for(const z of scene.leshAuras||[]){
+    const [u,v]=px(z.point),tint=color(z.key),r=z.radius*unit;
+    if(r>0&&inView([u,v],r+3)){
+     circle(u,v,r,tint+'10',tint+'bd',1.6,z.key===edict?[5,3]:[]);
+     if(z.frozen)circle(u,v,3,tint,'#2e1b20',1);
+    }
+    if(!z.remaining||!inView([u,v],16))continue;
+    const anchor=z.frozen?{u,v,anchorColor:tint}:points.find(p=>p.i===z.actor);
+    if(!anchor)continue;
+    const clock=(Math.max(100,z.remaining)/1000).toFixed(1);
+    const content='<span aria-label="'+esc(title(z.key)+' · 剩余 '+clock+' 秒')+'">'+art(z.key)+'<b>'+clock+'</b></span>';
+    pinAnnotation(anchor,42,18,'battleHeroMark battleStatusTimer clockTimer',content,'--mark-color:'+tint+';',false,true);
+   }
+   for(const z of scene.splitEarth||[]){
+    const [x,y]=px(z.point),r=z.radius*unit;
+    if(!inView([x,y],r+3))continue;
+    if(z.warning){
+     circle(x,y,r,'#86deff12','#a7f4ffce',1.6,[4,3]);
+    }else{
+     ctx.save();ctx.globalAlpha=clamp(1-(time-z.from)/275,0,1);
+     circle(x,y,r,'#a3f5ff73','#f4ffff',2);
+     for(let j=0;j<7;j++){
+      const a=tau*j/7,pt=(d,b)=>[x+r*d*Math.cos(b),y+r*d*Math.sin(b)];
+      path([pt(.14,a),pt(.58,a-.23),pt(.91,a)],'#eeffff',1.7);
+     }
+     ctx.restore();
+    }
+   }
    for(const z of scene.iceRings||[]){
     const [x,y]=px(z.point),r=z.radius*unit;
     if(!inView([x,y],r+3))continue;
@@ -1465,6 +1495,15 @@ const BattleView=(()=>{
     }
     ctx.restore();
    }
+   if(scene.earthWindup){
+    const pin=points.find(p=>p.i===scene.earthWindup.actor);
+    if(pin)channelBar(pin,scene.earthWindup);
+   }
+   for(const b of scene.stormBolts||[]){
+    const a=px(b.origin),dest=px(b.dest);
+    const mid=b.origin.map((v,i)=>(v+b.dest[i])/2);
+    lightning({trail:[b.origin,mid,b.dest],fade:b.fade,elapsed:0,ended:true},a,dest);
+   }
    if(scene.windup){
     const pin=points.find(p=>p.i===scene.windup.actor);
     if(pin)channelBar(pin,scene.windup);
@@ -1814,7 +1853,7 @@ const BattleView=(()=>{
      pinAnnotation(pin,40,18,mark,'<span aria-label="'+esc(caption)+'">'+icon+'<b>'+clock+'</b></span>',style,shield,true);
    }
    for(const c of scene.casts){
-    if(c.superseded)continue;
+    if(c.superseded||scene.leshAuras?.some(z=>z.actor===c.actor&&z.key===c.key&&z.remaining>0))continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     if(k===illuminate&&scene.channels.some(q=>q.cast===c.cast)||(k===inner||k===blind||k===ignis)&&scene.areas.some(q=>q.cast===c.cast))continue;
     if(k===kisses&&scene.channels.some(q=>q.cast===c.cast)||k==='snapfire_gobble_up'&&scene.passengers?.some(m=>m.actor===c.actor))continue;
@@ -2159,6 +2198,8 @@ const BattleView=(()=>{
      circle(x,y,r,null,'#d996ff',2.2);
      ctx.shadowBlur=0;
      circle(x,y,r*.66,null,'#9e5acc',1.2);
+    }else if(hit.key===earth){
+     circle(x,y,size/2+3+hit.phase*6,null,tint,1.7);
     }else if(hit.key===callDown){
      // A target flash is keyed to an observed damage event, not to the
      // blast timer. The ground ring has its own, independent lifetime.
