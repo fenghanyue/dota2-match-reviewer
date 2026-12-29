@@ -825,6 +825,10 @@ const BattleView=(()=>{
     arrow(step(.43),step(Math.max(.58,1-(size/2+6)/len)), '#ffedff',2);
    }
    const unitGroups=new Set();
+   for(const rule of BattleIndex.heroRules)rule.draw({
+    scene,points,ctx,path,circle,px,unit,size,pinAnnotation,art,label,clamp,inView,
+    arrow,band,place,reserve,zoom,time,free,w,h,drawHookHead,drawChain
+   });
    for(const z of scene.areas){
     // The second anchor is already drawn on the primary trap.
     if(z.thread&&z.secondary)continue;
@@ -1644,6 +1648,7 @@ const BattleView=(()=>{
    }
    const trails=[];
    for(const f of scene.flights){
+    if(f.key==='clinkz_burning_barrage'&&f.barrage)continue;
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
     if(f.key===dagger){

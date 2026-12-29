@@ -729,3 +729,6 @@ require("./test-battle-clockwerk.cjs").synthetic();
 require("./test-battle-keeper.cjs").synthetic();
 require("./test-battle-huskar.cjs").synthetic();
 require("./test-battle-wyvern.cjs").synthetic();
+require("./test-battle-legion.cjs").synthetic();
+require("./test-battle-kez.cjs").synthetic();
+require("./test-battle-clinkz.cjs").synthetic();

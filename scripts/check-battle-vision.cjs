@@ -240,7 +240,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
      continue;
     }
-    if(f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
+    if(f.key==='clinkz_burning_barrage'||f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
      const r=b.flights.find(r=>r[5]===2&&r[3]===f.actor&&r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(r&&b.names[r[2]]===f.key&&b.casts[r[6]]?.[5]===r[7]&&d.teams[f.actor]===team&&
       f.target===-1&&!f.targetHandle,d.id+' hidden linear flight or latch');
