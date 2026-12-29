@@ -401,6 +401,7 @@ final class ReplayLibrary {
                         while(j.hasNext()){
                             String layer=j.nextName();
                             if(layer.equals("heroMarks"))entry.capabilities.add("monkeyKing:1");
+                            if(layer.equals("silencerStates"))entry.capabilities.add("silencer:1");
                             if(layer.equals("medusaGaze"))entry.capabilities.add("medusa:1");
                             if(layer.equals("deathWards"))entry.capabilities.add("witchDoctorWard:1");
                             if(layer.equals("deathTombs"))entry.capabilities.add("undyingDeathTomb:1");

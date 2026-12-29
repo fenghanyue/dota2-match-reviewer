@@ -74,6 +74,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    boundary(r[0]);boundary(r[1]);
    if(Array.isArray(r[10]))for(let i=0;i<r[10].length;i+=4)boundary(r[10][i]);
   }
+  for(const row of b.silencerStates||[]){
+   boundary(row[0]);boundary(row[1]);
+   for(let j=0;j<row[11].length;j+=4)boundary(row[11][j]);
+  }
   for(const row of b.medusaGaze||[]){
    boundary(row[0]);boundary(row[1]);
    if(Array.isArray(row[13]))for(let j=0;j<row[13].length;j+=4)boundary(row[13][j]);
@@ -305,6 +309,17 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     }
    }
    for(const h of s.hits){
+    if(h.target===-1&&['silencer_last_word','silencer_curse_of_the_silent'].includes(h.key)){
+     const mode=h.key==='silencer_last_word'?1:3;
+     const row=b.silencerStates?.find(r=>r[2]===mode&&r[4]===h.actor&&r[5]===h.handle&&
+      !!r[10]&&Math.abs(r[0]-h.at)<=35);
+     assert.ok(row&&h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team),d.id+' unconfirmed clone hit');
+     if(d.teams[row[3]]!==team){
+      let i=-1;for(let j=0;j<row[11].length&&row[11][j]<=t;j+=4)i=j;
+      assert.ok(i>=0&&visible(row[8],team)&&visible(row[11][i+3],team),d.id+' hidden clone hit');
+     }
+     continue;
+    }
     if(h.burst)assert.ok(b.hits.some(r=>r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&
      b.names[r[1]]==='witch_doctor_maledict'&&(r[12]&2048)!==0),d.id+' unproven curse burst');
     assert.ok(h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team)&&

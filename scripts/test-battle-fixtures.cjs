@@ -715,3 +715,4 @@ require("./test-battle-weaver.cjs").synthetic();
 require("./test-battle-batrider.cjs").synthetic();
 require("./test-battle-morphling.cjs").synthetic();
 require("./test-battle-undying.cjs").synthetic();
+require("./test-battle-silencer.cjs").synthetic();

@@ -813,6 +813,19 @@ public final class BattleExport {
         if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
             napalmChanges.put(entry.getSerialNum(),entry);
         Modifier old=modifiers.get(id);
+        if (entry!=null && silencerKind(k)>=0 && entry.hasCreationTime()) {
+            Float before=silencerCreation.put(entry.getSerialNum(),entry.getCreationTime());
+            // Refresh of an existing entity can keep its serial. A newer
+            // creation time, not a stack packet, restarts the advertised clock.
+            if (old!=null && old.serial==entry.getSerialNum()&&old.parent==entry.getParent()&&
+                    before!=null&&entry.getCreationTime()>before+.01f&&entry.hasDuration()) {
+                Modifier refreshed=new Modifier(old.serial,old.parent,old.caster,old.ability,old.aura,
+                    old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
+                modifiers.put(id,refreshed);
+                pendingMods.add(refreshed);
+                return;
+            }
+        }
         if (old!=null && entry!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent()) return;
         if (entry!=null && "modifier_broodmother_sticky_snare".equals(k) && rules.enabled(BattleRules.SNARE)
                 && entry.hasVStart() && entry.hasVEnd()) {
@@ -828,6 +841,7 @@ public final class BattleExport {
         if (old!=null) {
             if (CALL_DOWN_THINKER.equals(old.name) && rules.enabled(CALL_DOWN)) callDownEnds.add(old);
             endedMods.add(old.serial);
+            if (entry==null || old.serial!=entry.getSerialNum()) silencerCreation.remove(old.serial);
             Motion motion=forced.get(old.serial);
             if (motion!=null && BattleRules.WALK_REVERSE.equals(motion.cast.key)) {
                 Point point=position(entity(old.parent));
@@ -848,7 +862,7 @@ public final class BattleExport {
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
-        weaverCuts.clear();shukuchi.clear();
+        weaverCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
@@ -3173,6 +3187,107 @@ public final class BattleExport {
     private boolean endedUnit(int h) {
         return deleted.contains(h) || integer(n(entity(h),"m_iHealth"),0)<=0;
     }
+    private static final String SIL_LAST="silencer_last_word", SIL_GLOBAL="silencer_global_silence",
+        SIL_CURSE="silencer_curse_of_the_silent", SIL_AREA_TALENT="special_bonus_unique_silencer_4";
+    private final List<Object[]> silencerStates=new ArrayList<>();
+    private final Map<Integer,SilencerState> silencerActive=new LinkedHashMap<>();
+    private final Map<Integer,Float> silencerCreation=new HashMap<>();
+
+    private static int silencerKind(String name) {
+        if (name==null) return -1;
+        return switch (name) {
+            case "modifier_"+SIL_LAST -> 0;
+            case "modifier_"+SIL_LAST+"_disarm" -> 1;
+            case "modifier_"+SIL_GLOBAL -> 2;
+            case "modifier_"+SIL_CURSE -> 3;
+            default -> -1;
+        };
+    }
+    private final class SilencerState {
+        final Modifier m;
+        final int from=now,kind,target,actor,targetMask,sourceMask;
+        final boolean copy;
+        final List<Integer> track=new ArrayList<>();
+        SilencerState(Modifier m,int kind,int target,int actor,boolean copy) {
+            this.m=m;this.kind=kind;this.target=target;this.actor=actor;this.copy=copy;
+            targetMask=mask(entity(m.parent));sourceMask=mask(entity(m.caster));
+        }
+        void sample() throws IOException {
+            if (!copy) return;
+            Entity unit=entity(m.parent);
+            Point point=position(unit);
+            int x=x(point),y=y(point),vis=mask(unit),n=track.size();
+            if (point==null || n>0&&track.get(n-3)==x&&track.get(n-2)==y&&track.get(n-1)==vis) return;
+            if (++points>1900000) throw new SizeLimit();
+            track.add(now);track.add(x);track.add(y);track.add(vis);
+        }
+        void close(int end) throws IOException {
+            trimAfter(track,4,end-1);
+            if (end>from&&(!copy||!track.isEmpty()))
+                add(silencerStates,from,end,kind,target,actor,m.parent,m.serial,m.duration,targetMask,sourceMask,copy?1:0,track);
+        }
+    }
+    private void updateSilencer(int tick) throws IOException {
+        for (var it=silencerActive.values().iterator();it.hasNext();) {
+            SilencerState state=it.next();
+            if (endedMods.contains(state.m.serial)||endedUnit(state.m.parent)) {
+                state.close(now);it.remove();
+            } else state.sample();
+        }
+        for (Modifier m:pendingMods) {
+            int kind=silencerKind(m.name);
+            if (kind<0||endedMods.contains(m.serial)||endedUnit(m.parent)) continue;
+            int actor=slot(m.caster),target=slot(m.parent);
+            if (actor<0||!"silencer".equals(game.heroNames[actor])||m.caster==m.parent) continue;
+            String expected=kind<2?SIL_LAST:kind==2?SIL_GLOBAL:SIL_CURSE,button=spell(entity(m.ability));
+            if (!rules.enabled(expected)||!(expected.equals(button)||kind==3&&SIL_GLOBAL.equals(button))) continue;
+            Entity unit=entity(m.parent);
+            boolean copy=target<0;
+            if (copy) {
+                // A Geomancer has no selected-hero path. Keep the attacked
+                // handle and its own vision/position, never the main hero's.
+                if (!"meepo".equals(game.unitName(unit))) continue;
+                target=ownerSlot(unit);
+                if (target<0||!"meepo".equals(game.heroNames[target])) continue;
+            }
+            if (Objects.equals(game.teams[actor],game.teams[target])) continue;
+            SilencerState state=new SilencerState(m,kind,target,actor,copy);
+            SilencerState prior=silencerActive.put(m.serial,state);
+            if (prior!=null) prior.close(now);
+            state.sample();
+        }
+        for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick<tick) break;
+            if (c.tick!=tick||!SIL_LAST.equals(c.key)||!rules.enabled(SIL_LAST)||c.slot<0||
+                    !"silencer".equals(game.heroNames[c.slot])||(c.flags&(1|32|256))!=0) continue;
+            Object[] cast=casts.get(c.id);
+            if (!Integer.valueOf(5).equals(cast[11])||
+                    !talents.getOrDefault(c.source,Set.of()).contains(SIL_AREA_TALENT)) continue;
+            // Observed point order consumed by the successful cast. The
+            // optional late order is usable only when the same cast owns it.
+            Point point=c.click;
+            if (point==null) {
+                int orderTick=(int)cast[15];
+                for (Iterator<Order> ordersIt=orders.descendingIterator();ordersIt.hasNext();) {
+                    Order order=ordersIt.next();
+                    if (order.tick==orderTick&&order.source==c.source&&order.ability==c.ability&&
+                            order.sequence==consumedOrders.getOrDefault(c.source,-1)) {point=order.point;break;}
+                }
+            }
+            if (point==null) continue;
+            int radius=250+areaBonus(c);
+            boolean mismatch=false;
+            for (Modifier m:pendingMods) if (("modifier_"+SIL_LAST).equals(m.name)&&m.caster==c.source&&m.ability==c.ability) {
+                Point target=position(entity(m.parent));
+                if (target!=null&&point.distance(target)>radius+64) {mismatch=true;break;}
+            }
+            if (mismatch) continue;
+            int at=Math.max(c.time,now),proof=BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
+            add(regions,at,at,c.id,0,point.x,point.y,radius,0,0,proof,at,List.of(),List.of(),
+                0,at,0,0,0,at,-1,0,radius,now,now,0);
+        }
+    }
     private static final String GAZE="medusa_stone_gaze", GAZE_SELF="modifier_"+GAZE,
         GAZE_STONE=GAZE_SELF+"_stone", COLD_BLOODED="medusa_cold_blooded";
     private final List<Object[]> medusaGazeRows=new ArrayList<>();
@@ -4495,6 +4610,20 @@ public final class BattleExport {
                 && Objects.equals(l.actor,other.actor) && l.target.equals(other.target)) return 0;
         return c.target;
     }
+    private int silencerMeepoHit(int actor,int owner) {
+        int source=handle(game.heroes[actor]),victim=0;
+        // Combat-log hero names do not distinguish the Geomancers. Bind
+        // only a unique same-packet silence application to its full handle.
+        for (Modifier m:pendingMods) {
+            if (m.caster!=source || !("modifier_"+SIL_LAST+"_disarm").equals(m.name) ||
+                    !SIL_LAST.equals(spell(entity(m.ability)))) continue;
+            Entity unit=entity(m.parent);
+            if (!"meepo".equals(game.unitName(unit)) || (slot(m.parent)!=owner && ownerSlot(unit)!=owner)) continue;
+            if (victim!=0 && victim!=m.parent) return 0;
+            victim=m.parent;
+        }
+        return victim;
+    }
     private void recordLogs() throws IOException {
         Map<Integer,List<Object[]>> pulses=maledictSounds.isEmpty()?null:new HashMap<>();
         if (!opening.isEmpty()) {
@@ -4534,6 +4663,13 @@ public final class BattleExport {
                     // proximity alone. Keep the hit at the observed target.
                     boolean rip=UD_RIP.equals(l.name);
                     int victim=target>=0?handle(game.heroes[target]):rip?ripUnit(l,actor):caskRelay(l,actor);
+                    boolean silMeepo=actor>=0&&"silencer".equals(game.heroNames[actor])&&"meepo".equals(l.target)
+                        &&SIL_LAST.equals(l.name)&&rules.enabled(SIL_LAST);
+                    if (silMeepo) {
+                        int owner=slot(l.target);
+                        if (owner<0 || !good(victim=silencerMeepoHit(actor,owner))) continue;
+                        target=slot(victim); // do not redirect a clone hit to the main hero
+                    }
                     Point p=position(entity(victim));
                     if (p!=null) {
                         int id=key(l.name);
@@ -4625,6 +4761,7 @@ public final class BattleExport {
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
+        updateSilencer(tick);
         shamanJars.values().removeIf(j->now>j.expected+135);
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
@@ -4912,9 +5049,13 @@ public final class BattleExport {
                 ability,state,s.serial(),s.count());
         }
         for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
+        for (SilencerState state:silencerActive.values()) state.close(now+1);
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
         out.put("version",1);out.put("names",new ArrayList<>(names.keySet()));
         if (!medusaGazeRows.isEmpty()) out.put("medusaGaze",medusaGazeRows);
+        if (Arrays.asList(game.heroNames).contains("silencer")&&
+                (rules.enabled(SIL_LAST)||rules.enabled(SIL_GLOBAL)||rules.enabled(SIL_CURSE)))
+            out.put("silencerStates",silencerStates);
         for (int j=0;j<10;j++) endIoOrbit(j,now+1);
         if (!ioSpiritRows.isEmpty()) out.put("ioSpirits",ioSpiritRows);
         for (Relocation leg:relocating.values()) leg.stop(now+1);

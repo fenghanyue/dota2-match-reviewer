@@ -10,6 +10,7 @@ const BattleView=(()=>{
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const relocate='wisp_relocate';
+ const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent';
  const decay='undying_decay',soulRip='undying_soul_rip',tombstone='undying_tombstone',fleshGolem='undying_flesh_golem';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
@@ -40,6 +41,7 @@ const BattleView=(()=>{
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+  k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
@@ -351,6 +353,32 @@ const BattleView=(()=>{
      pinAnnotation(pin,16,16,'battleHeroMark',
       '<svg viewBox="0 0 14 14" role="img" aria-label="'+title+'">'+glyph+'</svg>','--mark-color:'+ink+';');
     }
+   }
+   // A non-positional announcement stays at the top of the viewport,
+   // independent of camera zoom, and does not carry hero coordinates.
+   for(const notice of scene.spellAlerts??[]){
+    const bw=130,bh=29,x=(w-bw)/2,y=8;
+    place('battleLabel battleSpellAlert',x,y,art(notice.key)+'<b>'+esc(title(notice.key))+'</b>',
+     'width:'+bw+'px;height:'+bh+'px;--accent:'+color(notice.key));
+    reserve(x,y,bw,bh);
+   }
+   const copyAnchors=new Set();
+   for(const m of scene.silencerStates?.values()??[]){
+    const tint=['#f2d49a','#e6a3ff','#ff9fc7'][m.mode];
+    const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v,anchorColor:tint+'a8'}})():points.find(p=>p.i===m.target);
+    if(!pin||!inView([pin.u,pin.v],19))continue;
+    const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+    const desc=m.label+(m.copy?' · 米波分身':'')+(clock?' '+clock+'秒':'');
+    const glyph=m.mode===0?'◷':m.mode===1?'×':'';
+    const markup=show=>'<span aria-label="'+esc(desc)+'">'+art(m.key)+(glyph?'<em aria-hidden="true">'+glyph+'</em>':'')+
+      (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
+    const cls='battleHeroMark battleStatusTimer silencerTimer silencerTimer'+m.mode,ink='--mark-color:'+tint+';';
+    if(m.copy&&!copyAnchors.has(m.handle)){
+     copyAnchors.add(m.handle);
+     circle(pin.u,pin.v,5,'#281938dd',tint,1.5);
+    }
+    if(!pinAnnotation(pin,clock?42:18,18,cls,markup(true),ink,true,true))
+     pinAnnotation(pin,18,18,cls,markup(false),ink,true,true);
    }
    function path(coords,tint,width=1,dash=[]){
     ctx.beginPath();ctx.setLineDash(dash);

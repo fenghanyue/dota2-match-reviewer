@@ -255,7 +255,7 @@ const Replay=(()=>{
    ['silencer_global_silence','silencer_global_silence'],
    ['silencer_curse_of_the_silent','silencer_curse_of_the_silent'],
    ['silencer_last_word','silencer_last_word'],
-   ['silencer_last_word_disarm','silencer_last_word','遗言缴械'],
+   ['silencer_last_word_disarm','silencer_last_word','遗言沉默'],
    ['tidehunter_anchor_smash','tidehunter_anchor_smash'],
    ['tidehunter_gush','tidehunter_gush'],
    ['tidehunter_ravage','tidehunter_ravage'],

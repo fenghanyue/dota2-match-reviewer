@@ -15,7 +15,7 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -32,6 +32,7 @@ final class ReplayEncoding {
         return value;
     }
     void check(boolean encoded,int players,double duration)throws IOException{
+        if(latestSilencerEnd>Math.round(duration*1000)+1)throw invalid("silencerStates duration");
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
         if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
         if(latestWardEnd>Math.round(duration*1000)+1)throw invalid("deathWards duration");
@@ -329,6 +330,37 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    private void silencerStates(JsonReader j)throws IOException {
+        final String field="silencerStates";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),kind=number(j,field);
+            int target=number(j,field),actor=number(j,field),parent=number(j,field),serial=number(j,field);
+            int duration=number(j,field),mask=number(j,field),sourceMask=number(j,field),copy=number(j,field);
+            if(from<0||end<=from||end>86500000||kind<0||kind>3||target<0||target>=32
+                ||actor<0||actor>=32||actor==target||parent<=0||parent>=16777215||serial<0
+                ||duration< -1||duration>86500000||mask<0||mask>15||sourceMask<0||sourceMask>15
+                ||copy<0||copy>1)throw invalid(field);
+            maxPlayer=Math.max(maxPlayer,Math.max(target,actor));
+            latestSilencerEnd=Math.max(latestSilencerEnd,end);
+            j.beginArray();
+            int previous=from,observations=0;
+            while(j.hasNext()){
+                if(copy!=1||++points>2600000)throw invalid(field);
+                int time=number(j,field),x=number(j,field),y=number(j,field),vis=number(j,field);
+                if(time<previous||time>=end||x<=0||x>=32768||y<=0||y>=32768||vis<0||vis>15)
+                    throw invalid(field);
+                previous=time;observations++;
+            }
+            j.endArray();
+            if(copy==1&&observations==0||j.hasNext())throw invalid(field);
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     private void medusaGaze(JsonReader j)throws IOException{
         final String field="medusaGaze";
         j.beginArray();
@@ -467,6 +499,7 @@ final class ReplayEncoding {
                 case "heroMarks": rows(j,field,4,4);break;
                 case "relocates": relocates(j);break;
                 case "swaps": rows(j,field,8,8);break;
+                case "silencerStates": silencerStates(j);break;
                 case "medusaGaze": medusaGaze(j);break;
                 case "ioSpirits": ioSpirits(j);break;
                 case "deathWards": case "deathTombs": summonedUnits(j,field);break;

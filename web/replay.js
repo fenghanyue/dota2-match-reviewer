@@ -692,6 +692,28 @@ function shamanStatuses(b,deaths){
  }
  for(const s of breaks)statuses[s.target].push(s);
 }
+// Replace name-only reports with selected-hero native intervals. The
+// other Meepos get separate map marks, never the roster hero's status list.
+function exactSilencerStates(b,deaths){
+ if(b?.version!==1||!Array.isArray(b.silencerStates))return;
+ const actor=heroIndex('silencer');
+ if(actor<0)return;
+ const last='silencer_last_word',ult='silencer_global_silence',curse='silencer_curse_of_the_silent',
+  spells=[last,last,ult,curse], kinds=['modifier_'+last,'modifier_'+last+'_disarm','modifier_'+ult,'modifier_'+curse],
+  labels=['遗言 · 等待触发','遗言沉默','全领域静默','奥术诅咒'];
+ for(const list of statuses)for(let i=list.length-1;i>=0;i--)
+  if(kinds.includes(list[i].kind)&&key(list[i].actor)==='silencer'&&!list[i].stolen)list.splice(i,1);
+ for(const r of b.silencerStates){
+  if(!Array.isArray(r)||r.length!==12)continue;
+  const [start,stop,phase,target,source,handle,serial,normal,mask,sourceMask,copy]=r;
+  if(copy!==0||source!==actor||!statuses[target]||!kinds[phase]||!entityHandle(handle)||!Number.isInteger(serial))continue;
+  const from=start/1000,end=Math.min(stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
+  if(!(end>from))continue;
+  statuses[target].push({from,end,removed:end,target,kind:kinds[phase],skill:spells[phase],tag:labels[phase],
+   actor:data.heroNames[source],benefit:false,mask:mask&sourceMask,flags:phase===1||phase===2?4:0,
+   expectedEnd:normal>0?(start+normal)/1000:null,stacks:[]});
+ }
+}
 // Native spell intervals distinguish an attached beetle from its damage
 // ticks, and the invisible part of Shukuchi from its earlier fade.
 function exactWeaverStates(b,deaths){
@@ -1044,6 +1066,7 @@ function packState(){
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
+ exactSilencerStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
  exactBatriderStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
