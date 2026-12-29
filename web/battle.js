@@ -882,6 +882,7 @@ const BattleIndex=(()=>{
    return [...seen.values()];
   }
   function stateAllowed(s,side,t){
+   if(s.bane&&!baneTarget(s.bane,t,side))return false;
    // These non-piercing effects can remain attached during immunity. The
    // underlying interval is kept, but its control cue is suspended.
    if(s.nonPiercingImmunity?.some(([from,end])=>from<=t&&t<end))return false;
@@ -893,6 +894,7 @@ const BattleIndex=(()=>{
   // A visible control may have a hidden source. Only the target badge
   // crosses that boundary, never the owner's direction, loadout or location.
   function sourceKnown(s,side,t){
+   if(s.bane&&!showCast(b.casts[s.bane[2]],side,t))return false;
    if(s.control&&!showCast(b.casts[s.control.cast],side,t))return false;
    const actor=data.heroNames.indexOf(Replay.key(s.actor));
    return side==='all'||slot(actor)&&(same(actor,side)||
@@ -984,22 +986,49 @@ const BattleIndex=(()=>{
    if(phase===2)clapHits.add(actor+':'+target+':'+from);
    index.add(phase===2?'clapHit':'brewState',r,from,phase===2?from+330:end);
   }
-  const baneKinds=[sleep,invulnerable,gripped,gripCopy],baneNative=new Set(),baneRows=b?.baneStates||[];
+  const baneKinds=[sleep,invulnerable,gripped,gripCopy],baneRows=b?.baneStates||[],motion=[];
   // A transfer needs a verified attack in the DEM and an exact handoff on
   // this caster's own spell. A stolen cast has a different cast and handle.
   if(baneRows.length){
-   const ends=new Map(),awake=new Set(),damage=new Set(),purged=new Set(),death=new Set();
+   const ends=new Map(),awake=new Set(),damage=new Set(),purged=new Set(),death=new Set(),wakeTimes=new Set();
+   const precise=new Set(),earlyMotionEnd=new Set();
+   const token=(t,j,k,actor)=>[t,j,k,Replay.key(actor)].join(':');
    for(const r of baneRows){
     index.add('bane',r,r[0],r[1]);
-    baneNative.add(r[4]+':'+baneKinds[r[3]]);
-    if(r[3]===0)ends.set([r[1],r[2],r[5]].join(':'),r);
+    if(r[3]===0){
+     ends.set([r[1],r[2],r[5]].join(':'),r);
+     wakeTimes.add(r[1]);
+    }
+    if(slot(r[4]))precise.add(token(r[0],r[4],baneKinds[r[3]],data.heroNames[b.casts[r[2]][2]]));
    }
    for(const c of b.casts)if(castKey(c)===nightmare+'_end'&&c[11]===9)awake.add(c[0]+':'+c[5]);
    for(const e of data.events){
-    const stamp=millis(e[1])+':'+Replay.key(e[4]);
+    const t=millis(e[1]);
+    // Some motion controllers are removed before their add in the same
+    // packet. Such a zero-length push must not block later sleepwalking.
+    if(e[2]==='modifier_remove'&&(e[12]&16))
+     earlyMotionEnd.add(token(t,data.heroNames.indexOf(Replay.key(e[4])),e[5],e[3]));
+    if(!wakeTimes.has(t))continue;
+    const stamp=t+':'+Replay.key(e[4]);
     if(e[2]==='death')death.add(stamp);
     else if(e[2]==='damage'&&e[6]>0)damage.add(stamp);
     else if(e[2]==='modifier_remove'&&e[5]===sleep&&(e[12]&1))purged.add(stamp);
+   }
+   for(const e of data.extraDamage||[])if(e[5]>0&&wakeTimes.has(millis(e[1]))&&slot(e[3]))
+    damage.add(millis(e[1])+':'+Replay.key(data.heroNames[e[3]]));
+   // Share the native per-serial lifetimes with the selected hero panel.
+   // Keep unmatched combat entries as generic fallback for partial exports.
+   for(const [j,list] of statuses.entries()){
+    statuses[j]=list.filter(s=>!baneKinds.includes(s.kind)||!precise.has(token(millis(s.from),j,s.kind,s.actor)));
+    motion[j]=list.filter(s=>(s.flags&16)&&!earlyMotionEnd.has(token(millis(s.from),j,s.kind,s.actor)))
+     .map(s=>[millis(s.from),millis(s.end)]);
+   }
+   for(const r of b.moves)if(slot(r[3]))motion[r[3]].push(r);
+   for(const r of baneRows)if(slot(r[4])){
+    const [from,end,id,mode,target]=r,c=b.casts[id],kind=baneKinds[mode],skill=castKey(c);
+    statuses[target].push({from:from/1000,end:end/1000,target,actor:data.heroNames[c[2]],kind,skill,
+     expectedEnd:(from+r[9])/1000,tag:mode<2?Replay.effect[kind][0]:'魔爪',
+     benefit:mode===1||mode===0&&data.teams[c[2]]===data.teams[target],flags:0,mask:r[13][3],stacks:[],bane:r});
    }
    for(const r of baneRows)if(r[12]){
     const old=ends.get([r[0],r[2],r[12]].join(':'));
@@ -1024,14 +1053,19 @@ const BattleIndex=(()=>{
   function sleepwalk(r,t,side){
    // Require the vector order, continuous observed movement at 7.42's
    // 110 units/s and no overlapping motion controller. Never extrapolate.
-   const a=r[13],i=last(a,t,7),dx=r[10],dy=r[11];
-   if(!(dx||dy)||i<14||t-a[i]>70)return null;
+   const a=r[13],i=last(a,t,7);
+   if(!r[10]||!r[11]||i<14||t-a[i]>70)return null;
    let j=i-14;
    while(j>=7&&a[i]-a[j]<120)j-=7;
    const dt=a[i]-a[j],x=a[i+1]-a[j+1],y=a[i+2]-a[j+2],len=Math.hypot(x,y);
-   if(dt<90||dt>230||len<dt*.095||len>dt*.125||x*dx+y*dy<len*Math.hypot(dx,dy)*.85)return null;
-   for(let k=j;k<=i;k+=7)if(!own(r[4],side)&&!visible(a[k+3],side))return null;
-   if(statuses[r[4]]?.some(s=>(s.flags&16)&&millis(s.from)<=t&&millis(s.end)>a[j]))return null;
+   if(dt<90||dt>230||len<dt*.095||len>dt*.125)return null;
+   for(let k=j;k<=i;k+=7){
+    if(!own(r[4],side)&&(!visible(a[k+3],side)||slot(r[4])&&!known(r[4],a[k],side)))return null;
+    if(k===j)continue;
+    const stride=Math.hypot(a[k+1]-a[k-6],a[k+2]-a[k-5]);
+    if(Math.abs(stride-(a[k]-a[k-7])*.11)>1.5)return null;
+   }
+   if(motion[r[4]]?.some(s=>s[0]<=t&&s[1]>a[j]))return null;
    return [x/len,y/len];
   }
   function baneEffect(out,ev,t,side){
@@ -1041,8 +1075,9 @@ const BattleIndex=(()=>{
    const point=baneTarget(r,t,side);
    if(kind==='wake'){
     // The end reason uses private combat facts and appears only at removal.
-    if(point&&own(target,side)&&allowed(p,'state',sleep))
-     out.baneWakes.push({key,target,point,reason:extra});
+    const at=extra==='阵亡'?a.slice(-6,-4):point;
+    if(at&&own(target,side)&&allowed(p,'state',sleep))
+     out.baneWakes.push({key,target,point:at,reason:extra});
     return;
    }
    if(kind==='transfer'){
@@ -1090,6 +1125,7 @@ const BattleIndex=(()=>{
   const lassoTargets=new Map(),switchEnds=new Map(),stormImmune=new Map(),
    castDuration=k=>k===silGlobal?1450:k.startsWith('item_')?1450:760;
   for(const list of statuses)for(const s of list){
+   if(s.bane)continue;
    const from=millis(s.from);
    if(s.stormImmunity)stormImmune.set(s.target,s.stormImmunity);
    let owner=0;
@@ -2164,8 +2200,7 @@ const BattleIndex=(()=>{
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
      if(r.kind===wet||r.kind==='modifier_'+clap)continue;
-     if(baneKinds.includes(r.kind)&&(baneNative.has(r.target+':'+r.kind)||
-       !allowedKey(r.kind.startsWith(sleep)?nightmare:grip)))continue;
+     if(baneKinds.includes(r.kind)&&!allowedKey(r.kind.startsWith(sleep)?nightmare:grip))continue;
      if(sawState(r)||r.skill===breath)continue;
      if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){

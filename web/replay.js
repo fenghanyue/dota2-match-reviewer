@@ -1391,6 +1391,13 @@ function statusIcons(j){
     o.stacks.some(([t,,mask,end])=>t<=seekTime&&seekTime<end&&allowed(mask)))
   )))
   .sort((x,y)=>stablePriority(x.o)-stablePriority(y.o));
+ // Multiple Grip emitters share one victim control clock. Only deadlines
+ // advertised by the currently observable, still-active instances count.
+ const grip=({o})=>o.bane&&o.bane[3]>=2;
+ if(a.some(grip)){
+  const longest=a.filter(grip).reduce((x,y)=>x.o.expectedEnd>=y.o.expectedEnd?x:y);
+  a=a.filter(entry=>!grip(entry)||entry===longest);
+ }
  const restoration=a.find(({o})=>o.switchSerial&&o.kind==='modifier_voodoo_restoration_aura');
  if(restoration){
   const self=a.find(({o})=>o.kind==='modifier_voodoo_restoration_heal'&&o.actor===restoration.o.actor);
