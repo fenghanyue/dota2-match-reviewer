@@ -4,6 +4,8 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**v0.7.8 暗影萨满回放**　枷锁显示真实连线和引导进度，友军不再误判为受控；普通蛇棒与魔晶巨蛇分别跟踪，保留变鸡、破坏及实录命中。[实录与复测](docs/battle/full-map/shadow-shaman.md)
+
 **v0.7.7 暗影恶魔回放**　地图显示禁锢球、毒层和真实爆毒。邪恶净化与邪恶净愈分别显示状态、倒计时和实际伤害或治疗。[实录与复测](docs/battle/full-map/shadow-demon.md)
 
 **v0.7.6 暗夜魔王回放**　魔晶虚空按实际主目标画圈，伤残恐惧范围与实录沉默独立计时，黑暗飞升只在夜魔头像显示倒计时。[实录时间与复测](docs/battle/full-map/night-stalker.md)

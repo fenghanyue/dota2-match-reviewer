@@ -67,6 +67,7 @@ final class BattleRules {
     static String channelModifier(String key) {
         return switch (key) {
             case DISMEMBER -> "modifier_pudge_dismember";
+            case "shadow_shaman_shackles" -> "modifier_shadow_shaman_shackles";
             default -> null;
         };
     }

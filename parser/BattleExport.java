@@ -1241,6 +1241,74 @@ public final class BattleExport {
         return matched==1;
     }
 
+    private static final String SS="shadow_shaman_", SS_HEX=SS+"voodoo",
+        SS_SHACKLES=SS+"shackles", SS_FOWL=SS+"fowl_play", SS_URN=SS+"urnaconda", SS_WARDS=SS+"mass_serpent_ward";
+    private static final String SS_HEX_TALENT="special_bonus_unique_shadow_shaman_7";
+    private static final String SS_WARD_MOD="modifier_shadow_shaman_serpent_ward", SS_JAR="shadowshaman_snake_jar";
+    private record ShamanJar(int particle,Cast cast,Point launch,Point impact,int expected,int radius) {}
+    private final Map<Integer,ShamanJar> shamanJars=new LinkedHashMap<>();
+    private void shamanJar(int id,Particle p) {
+        if (!rules.enabled(SS_URN)||!good(p.caster)||p.origin==null||p.axis==null||
+             !(p.speed>0&&p.speed<=2500)||p.width!=225) return;
+        Cast c=closest(SS_URN,p.caster,0,170);
+        if (c==null || Math.abs(p.created-c.time)>100 || shamanJars.containsKey(c.id)) return;
+        shamanJars.put(c.id,new ShamanJar(id,c,p.origin,p.axis,c.time+Math.round(p.speed),(int)p.width));
+        p.used=true;
+    }
+    private Cast shamanWard(Entity e,Entity owner) throws IOException {
+        int h=e.getHandle(),ownerHandle=owner.getHandle();
+        Modifier lifetime=null;
+        for (Modifier m:pendingMods) if (m.parent==h && m.caster==ownerHandle && SS_WARD_MOD.equals(m.name)) {
+            if (lifetime!=null) return null;
+            lifetime=m;
+        }
+        if (lifetime==null || lifetime.duration!=15000) {
+            // New summoned rows must originate with their actual ordinary
+            // cast; do not let an older cast claim a ward of unknown type.
+            Cast prev=closest(SS_WARDS,ownerHandle,0,2000);
+            return prev!=null&&(lifetime!=null&&lifetime.duration==45000||Math.abs(now-prev.time)<=100)?prev:null;
+        }
+        Point at=position(e);
+        ShamanJar observed=null;
+        if (at!=null) for (ShamanJar jar:shamanJars.values()) {
+            if (jar.cast.source!=ownerHandle || Math.abs(now-jar.expected)>135 ||
+                    at.distance(jar.impact)>jar.radius) continue;
+            if (observed!=null) return null;
+            observed=jar;
+        }
+        if (observed==null) return null;
+        shamanJars.remove(observed.cast.id);
+        Cast c=observed.cast;
+        // CP0 and CP5 are the native launch and impact; the spawning
+        // modifier and full handle prove arrival and ownership.
+        if (observed.launch.distance(observed.impact)>1 && now>c.time)
+            finishShot(new Shot(c,c.time,observed.launch,observed.impact,
+                1000*observed.launch.distance(observed.impact)/(now-c.time),0),observed.particle,now,false);
+        int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
+        add(regions,now,now,c.id,0,observed.impact.x,observed.impact.y,observed.radius,0,mask(e),
+            proof,now,List.of(),List.of(),0,now,0,0,0,now,-1,observed.radius,observed.radius,now,now,c.clickError(observed.impact));
+        return c;
+    }
+    private boolean shamanStatus(Modifier m,int target) throws IOException {
+        if (target<0 || m.isAura) return false;
+        String k=switch(m.name) {
+            case "modifier_shadow_shaman_shackles" -> SS_SHACKLES;
+            case "modifier_shadow_shaman_voodoo" -> SS_HEX;
+            case "modifier_shadow_shaman_self_hex", "modifier_shadow_shaman_chicken_speed" -> SS_FOWL;
+            default -> null;
+        };
+        if (k==null || !rules.enabled(k)) return false;
+        int actor=slot(m.caster);
+        if (actor<0 || (SS_FOWL.equals(k)?m.caster!=m.parent ||
+              !"shadow_shaman".equals(game.heroNames[actor]):!k.equals(spell(entity(m.ability))))) return false;
+        Object[] row=a(now,target,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,key(k),-1,
+            m.duration,m.ability,mask(entity(m.parent))&mask(entity(m.caster)),
+            SS_HEX.equals(k)&&talents.getOrDefault(m.caster,Set.of()).contains(SS_HEX_TALENT)?1:0);
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        return true;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         boolean graspRoot=false;
         if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
@@ -1251,7 +1319,8 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
-        if (shadowDemonStatus(m,j) || nightModifier(m,j) || exactMaledict(m,j)) return;
+        if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
+        if (shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
             if (BattleRules.blastModifier(m.name) && !m.isAura &&
@@ -1459,7 +1528,7 @@ public final class BattleExport {
         }
         return only;
     }
-    private void unitStart(int handle,int tick) {
+    private void unitStart(int handle,int tick) throws IOException {
         if (slot(handle)>=0) return;
         Entity e=entity(handle);
         if (e==null) return;
@@ -1482,10 +1551,14 @@ public final class BattleExport {
             if (j>=0) owner=game.heroes[j];
         }
         if (owner==null) return;
-        Cast c=ward ? placedWard(specific,owner,tick) : closest(ability,owner.getHandle(),0,2000);
+        Cast c=SS_WARDS.equals(ability)&&rules.enabled(SS_URN)?shamanWard(e,owner)
+                :ward?placedWard(specific,owner,tick):closest(ability,owner.getHandle(),0,2000);
         if (c==null || !ward && BattleRules.samePacketSpawn(ability) && c.tick!=tick) return;
         if (ward && integer(n(e,"m_iTeamNum"),-1)!=integer(n(entity(c.source),"m_iTeamNum"),0)) return;
-        Area z=new Area(c,handle,0,Math.max(c.time,now),0,position(e),BattleRules.ENTITY|BattleRules.SUMMON);
+        int life=0;
+        if (SS_WARDS.equals(ability)&&rules.enabled(SS_URN)) for (Modifier m:pendingMods)
+            if (m.parent==handle&&m.caster==owner.getHandle()&&SS_WARD_MOD.equals(m.name)) {life=m.duration;break;}
+        Area z=new Area(c,handle,0,Math.max(c.time,now),life,position(e),BattleRules.ENTITY|BattleRules.SUMMON);
         if (specific!=null) z.bindingName=key(specific);
         active.put(handle,z);
     }
@@ -1612,7 +1685,8 @@ public final class BattleExport {
             if (i==2 && (p.name.startsWith("invoker_glacierwall") ||
                     p.name.equals("hoodwink_bushwhack_projectile"))) p.speed=v.getX();
             if (i==1) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
-            if (i==3) p.axis=world(v.getX(),v.getY());
+            if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
+            if (i==2&&SS_JAR.equals(p.name)) {p.speed=v.getX();p.width=v.getY();}
             if (i==4 && BattleRules.AFTERIMAGE.equals(p.name)) p.origin=world(v.getX(),v.getY());
             if (i==2 && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
@@ -2188,6 +2262,7 @@ public final class BattleExport {
         }
     }
     private void particleStart(int id,Particle p) throws IOException {
+        if (SS_JAR.equals(p.name)) {shamanJar(id,p);return;}
         if (CALL_DOWN_MARKER.equals(p.name)) {callDownMarker(p);return;}
         if (GORGON_TELL.equals(p.name)) {graspRing(id,p);return;}
         if (GORGON.equals(p.name)) return;
@@ -3552,6 +3627,40 @@ public final class BattleExport {
         return from+duration;
     }
     private record Channel(int start,Cast cast,int normal,Teleport tp,Packet packetStart) {}
+    private final Map<Integer,Modifier> shamanChannelTargets=new HashMap<>();
+    private final Map<Integer,List<Integer>> shamanChannelTracks=new HashMap<>();
+    private static final int SS_SHOCK_PULSE=8192;
+    private void sampleShamanTarget(Channel ch) throws IOException {
+        Modifier anchor=shamanChannelTargets.get(ch.cast.ability);
+        int h=anchor==null?ch.cast.target:anchor.parent;
+        if (!good(h) || slot(h)>=0 || endedUnit(h)) return;
+        Entity target=entity(h);
+        Point p=position(target);
+        if (p==null) return;
+        List<Integer> track=shamanChannelTracks.computeIfAbsent(ch.cast.ability,k->new ArrayList<>());
+        int i=track.size()-4, vis=mask(target);
+        if (i>=0&&track.get(i+1)==p.ix()&&track.get(i+2)==p.iy()&&track.get(i+3)==vis) return;
+        if (++points>1900000) throw new SizeLimit();
+        track.add(now);track.add(p.ix());track.add(p.iy());track.add(vis);
+    }
+    private boolean shamanPulse(Log l,int actor) {
+        if (actor<0 || !SS_SHACKLES.equals(l.name) || !rules.enabled(l.name)) return false;
+        int origin=handle(game.heroes[actor]);
+        Cast cast=closest(SS_SHACKLES,origin,0,6500);
+        Channel activeChannel=cast==null?null:openChannels.get(cast.ability);
+        if (cast==null||!game.hasUpgrade(origin,true)||l.time<cast.time||
+                activeChannel==null&&Math.abs(l.time-cast.time)>70) return false;
+        // Periodic drain affects only the bound enemy. Same packet real
+        // side hits are Scepter shock, not drain; identify pulses to the
+        // bound enemy too when their actual per-target particle appears.
+        int victim=l.realTarget?handle(game.heroes[slot(l.target)]):0;
+        int bound=(int)casts.get(cast.id)[7];
+        if (!good(bound)||!good(victim)) return false;
+        if (bound!=victim) return true;
+        for (Particle p:particles.values()) if ("shadowshaman_ether_shock".equals(p.name)&&p.caster==origin&&
+                p.victim==victim && Math.abs(now-p.created)<=35) return true;
+        return false;
+    }
     private final Map<Integer,Channel> openChannels=new LinkedHashMap<>();
     private record SpringRelease(Channel channel,Object[] row,int end,boolean early,int radius) {}
     private final Map<Integer,SpringRelease> springReleases=new HashMap<>();
@@ -3637,7 +3746,12 @@ public final class BattleExport {
         else if (ch.tp!=null && ch.start>ch.cast.time)
             add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest),
                 -2,ch.packetStart.tick,ch.tp.serial);
-        else add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest));
+        else if (SS_SHACKLES.equals(ch.cast.key)) {
+            Modifier anchor=shamanChannelTargets.remove(handle);
+            List<Integer> points=shamanChannelTracks.remove(handle);
+            add(channels,ch.start,end,ch.cast.id,ch.normal,handle,0,0,0,ch.packetStart.tick,
+                anchor==null?ch.cast.target:anchor.parent,points==null?List.of():points);
+        } else add(channels,ch.start,end,ch.cast.id,ch.normal,handle,x(dest),y(dest));
         if (ch.tp!=null && ch.cast.slot>=0 && ch.cast.origin!=null && dest!=null) {
             Entity hero=game.heroes[ch.cast.slot];
             Point p=position(hero);
@@ -3687,6 +3801,13 @@ public final class BattleExport {
                 for (Modifier m:pendingMods) {
                     if (chanMod.equals(m.name) && m.caster==c.source && m.ability==c.ability && m.duration>0) {
                         normal=m.duration;
+                        if (SS_SHACKLES.equals(k)) {
+                            shamanChannelTargets.put(id,m);
+                            Object[] row=casts.get(c.id);
+                            row[7]=m.parent;
+                            row[3]=slot(m.parent);
+                            row[16]=(int)row[16]|BattleRules.LOG_TARGET;
+                        }
                         break;
                     }
                 }
@@ -3701,6 +3822,15 @@ public final class BattleExport {
         channelChanges.clear();
         for (int id:new ArrayList<>(openChannels.keySet())) {
             Channel ch=openChannels.get(id);
+            if (SS_SHACKLES.equals(ch.cast.key)) {
+                Modifier anchor=shamanChannelTargets.get(id);
+                if (endedUnit(ch.cast.source) || anchor!=null &&
+                        (endedMods.contains(anchor.serial)||endedUnit(anchor.parent)) ||
+                        anchor==null&&good(ch.cast.target)&&endedUnit(ch.cast.target)) {
+                    channelEnd(id);continue;
+                }
+                sampleShamanTarget(ch);
+            }
             if (ch.tp!=null && endedMods.contains(ch.tp.serial) ||
                     (monkeySpring(ch.cast) || DEATH_WARD.equals(ch.cast.key)&&isWitchDoctorHandle(ch.cast.source)) &&
                         !awake(entity(ch.cast.source))) channelEnd(id);
@@ -3823,7 +3953,7 @@ public final class BattleExport {
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
-                            l.amount,l.category,slot(l.owner),l.flags|(poisonBurst?SD_POISON_BURST_HIT:0),-1);
+                            l.amount,l.category,slot(l.owner),l.flags|(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0),-1);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -3876,6 +4006,9 @@ public final class BattleExport {
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
+        shamanJars.values().removeIf(j->now>j.expected+135);
+        for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
+            shamanJar(e.getKey(),e.getValue());
         for (int id:newUnits) unitStart(id,tick);
         for (Area z:active.values()) if (!deleted.contains(z.parent)) z.sample();
         voodooAreas(tick);

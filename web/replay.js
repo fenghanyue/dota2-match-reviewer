@@ -579,6 +579,57 @@ function shadowDemonStatuses(b,deaths){
  }
  for(const s of breaks)statuses[s.target].push(s);
 }
+const shamanMods={
+ modifier_shadow_shaman_voodoo:'shadow_shaman_voodoo',
+ modifier_shadow_shaman_shackles:'shadow_shaman_shackles',
+ modifier_shadow_shaman_self_hex:'shadow_shaman_fowl_play',
+ modifier_shadow_shaman_chicken_speed:'shadow_shaman_fowl_play'
+};
+function shamanStatuses(b,deaths){
+ const traces=new Map();
+ for(const r of b?.links??[]){
+  const kind=b.names?.[r[2]],skill=b.names?.[r[8]];
+  if(!Object.hasOwn(shamanMods,kind)||shamanMods[kind]!==skill||!statuses[r[1]]||!statuses[r[3]]||
+     !entityHandle(r[6])||!entityHandle(r[7]))continue;
+  const id=r[1]+':'+r[3]+':'+kind;
+  if(!traces.has(id))traces.set(id,[]);
+  traces.get(id).push(r);
+ }
+ const used=new Set(),breaks=[];
+ for(const list of statuses)for(const s of list){
+  if(!Object.hasOwn(shamanMods,s.kind))continue;
+  const actor=heroIndex(s.actor),id=s.target+':'+actor+':'+s.kind;
+  const matching=(traces.get(id)??[]).filter(r=>!used.has(r)&&Math.abs(s.from*1000-r[0])<=70)
+   .sort((a,b)=>Math.abs(s.from*1000-a[0])-Math.abs(s.from*1000-b[0]));
+  const r=matching[0];
+  if(r){
+   used.add(r);s.from=r[0]/1000;
+   if(r[9]>r[0])s.end=r[9]/1000;
+   if(r[10]>0)s.expectedEnd=(r[0]+r[10])/1000;
+  }
+  const death=deaths[s.target].find(t=>t>=s.from);
+  if(valid(death))s.end=Math.min(s.end,death);
+  if(s.skill==='shadow_shaman_shackles'&&actor>=0&&data.teams?.[actor]&&data.teams[actor]===data.teams[s.target]){
+   s.kind='modifier_shadow_shaman_shackles_ally';s.benefit=true;s.flags&=~7;s.tag='枷锁 · 友军连接';
+  }
+  if(s.kind==='modifier_shadow_shaman_voodoo'&&r?.[13]===1&&s.from<s.end)
+   breaks.push({...s,kind:'modifier_shadow_shaman_voodoo_break',tag:'破坏',flags:0,stacks:[]});
+ }
+ for(const r of [...traces.values()].flat()){
+  const kind=b.names[r[2]];
+  // Self-hex is transmitted as an active modifier even when the combat
+  // log reports only the speed companion. Keep one transform in details.
+  if(used.has(r)||kind!=='modifier_shadow_shaman_self_hex'||r[1]!==r[3]||r[6]!==r[7]||r[9]<=r[0])continue;
+  const target=r[1],from=r[0]/1000,end=Math.min(r[9]/1000,deaths[target].find(t=>t>=from)??Infinity);
+  if(end<=from)continue;
+  const speed=statuses[target].find(s=>s.kind==='modifier_shadow_shaman_chicken_speed'&&
+   s.skill===shamanMods[kind]&&Math.abs(s.from-from)<=.07);
+  if(speed)statuses[target].splice(statuses[target].indexOf(speed),1);
+  statuses[target].push({from,end,removed:end,target,kind,actor:data.heroNames[r[3]],skill:shamanMods[kind],
+   benefit:true,tag:'禽戏',mask:r[12],expectedEnd:r[10]>0?(r[0]+r[10])/1000:null,flags:0,stacks:[]});
+ }
+ for(const s of breaks)statuses[s.target].push(s);
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -804,6 +855,7 @@ function packState(){
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
+ shamanStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
   if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
   const death=deaths[s.target].find(t=>t>=s.from);
@@ -973,7 +1025,7 @@ function statusIcons(j){
  const allowed=m=>(m&(k<<2))!==0&&(m&k)!==0;
  const entitled=view==='all'||teamside(teamOf(j))===view;
  const ms=Math.floor(seekTime*1000+.000001);
- let a=statuses[j].filter(o=>(o.kind!=='modifier_invoker_ghost_walk_self'||entitled)&&o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask))&&
+ let a=statuses[j].filter(o=>(entitled||o.kind!=='modifier_invoker_ghost_walk_self'&&o.skill!=='shadow_shaman_fowl_play')&&o.from<=seekTime&&seekTime<o.end&&(entitled||allowed(o.mask))&&
    (!battle?.enhanced||battle.stateAllowed(o,view,ms)))
   .map(o=>({o,st:lastChangeAt(o.stacks,seekTime)}))
   // For an enemy the replay must also prove this count was observable.

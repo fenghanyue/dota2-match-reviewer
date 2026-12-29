@@ -147,9 +147,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
    for(const f of s.flights){
-    assert.ok(['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&
-      d.heroNames[f.actor]==='invoker'&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&
-      b.flights.some(r=>r[5]===2&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]),
+    const flight=b.flights.find(r=>r[5]===2&&r[9]===f.handle&&r[3]===f.actor&&r[0]<=t&&t<r[1]);
+    const ownJar=f.key==='shadow_shaman_urnaconda'&&flight&&b.names[flight[2]]===f.key&&
+      b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7];
+    const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';
+    assert.ok((ownInvoker||ownJar)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
       d.id+' observer trajectory in '+side);
    }
    for(const a of s.actions){
@@ -165,6 +167,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     marks+=badges.length;
     for(const m of badges){
      if(m.key===null){assert.equal(m.skill,null);redacted++;continue}
+     if(m.skill==='shadow_shaman_fowl_play')assert.equal(d.teams[target],team,d.id+' true chicken in enemy view');
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
@@ -241,6 +244,18 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(!m.reveal)assert.equal(m.key,null,d.id+' hidden source');
     else assert.ok(m.key===b.names[row[8]]&&(d.teams[row[4]]===team||visible(row[11],team)&&
      known(row[4],m.from,team)&&known(row[4],t,team)),d.id+' hidden Medusa source');
+   }
+   for(const c of s.channels)if(c.key==='shadow_shaman_shackles'&&c.targetPoint){
+    if(c.target>=0)assert.ok(known(c.target,t,team)&&index.alive(c.target,t),d.id+' hidden Shackles target');
+    else{
+     const row=b.channels.find(r=>r[2]===c.cast&&r[0]<=t&&t<r[1]);
+     if(Array.isArray(row?.[10])){
+      const track=row[10];let i=0;
+      while(i+4<track.length&&track[i+4]<=t)i+=4;
+      assert.ok(track[i]<=t&&visible(track[i+3],team)&&track[i+1]===c.targetPoint[0]&&
+       track[i+2]===c.targetPoint[1],d.id+' hidden Shackles unit');
+     }
+    }
    }
    for(const h of s.hits){
     if(h.burst)assert.ok(b.hits.some(r=>r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&

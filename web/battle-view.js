@@ -36,6 +36,7 @@ const BattleView=(()=>{
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
   k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
+  k==='shadow_shaman_ether_shock'?'#ead76e':k==='shadow_shaman_urnaconda'?'#b8ef79':
   k==='shadow_demon_shadow_poison_release'||k==='shadow_demon_demonic_cleanse'?'#82fa82':
   k==='shadow_demon_demonic_purge'||k==='shadow_demon_disruption'?'#ca8bff':
   k===blast?'#5aebdc':k===drain?'#5cf2ff':k===finger?'#ff5e7e':k===chrono||k===hole?'#ccb1ff':k===poison?'#c3ff70':k===shrapnel?'#ffb660':
@@ -51,8 +52,8 @@ const BattleView=(()=>{
   const details=marks.filter(m=>m.detail).map(r=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
-   const label=(r.detail==='sd-break'?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
-   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:r.detail==='sd-break'?'⊘':art(r.skill))+
+   const label=((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
+   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill))+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':r.count?'<small>'+esc(r.count)+'</small>':'')+'</span>';
   }).join('');
   if(!m)return details;
@@ -659,6 +660,15 @@ const BattleView=(()=>{
       if(zoom>=2.1)label(icon,[x,y],8,-.6,art(icon),sentry?'岗哨守卫':'侦察守卫',ink);
       continue;
      }
+     if(k==='shadow_shaman_mass_serpent_ward'||k==='shadow_shaman_urnaconda'){
+      const big=k==='shadow_shaman_urnaconda',rr=big?8:4.6,ink=big?'#d0fd99':'#a8dc78';
+      circle(x,y,rr,'#183019',ink,big?2:1.35);
+      path([[x-rr*.58,y+rr*.48],[x,y-rr*.55],[x+rr*.58,y+rr*.48]],ink,1.45);
+      if(zoom>=2.5&&inView([x,y],12)&&!unitGroups.has(z.cast)){
+       unitGroups.add(z.cast);label(k,[x,y],8,-.6,art(k),big?'巨蛇守卫':'群蛇守卫',ink);
+      }
+      continue;
+     }
      if(r>0)circle(x,y,r,null,tint,1.1,[4,4]);
      circle(x,y,4,'#111e29',tint,1.3);
      path([[x-2,y],[x+2,y]],tint);path([[x,y-2],[x,y+2]],tint);
@@ -1013,7 +1023,9 @@ const BattleView=(()=>{
     const [x,y]=px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.flash){
+    if(hit.pulse){
+     const r=7+hit.phase*13;circle(x,y,r,null,'#ffd18a',1.7,[3,2]);
+    }else if(hit.flash){
      const r=Math.max(size/2+3,10)+hit.phase*15;
      ctx.shadowBlur=7;ctx.shadowColor=tint;
      circle(x,y,r,null,tint,2.2);
