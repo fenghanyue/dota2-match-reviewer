@@ -41,7 +41,7 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=9;
+    private static final int NATIVE_REVISION=10;
     private static final int INDEX_VERSION=4;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");
@@ -409,6 +409,7 @@ final class ReplayLibrary {
                             if(layer.equals("brewSpirits"))entry.capabilities.add("brewSpirits:1");
                             if(layer.equals("spiritBears"))entry.capabilities.add("spiritBears:1");
                             if(layer.equals("dazzleProjection"))entry.capabilities.add("dazzle:1");
+                            if(layer.equals("venomancerStates"))entry.capabilities.add("venomancer:1");
                             if(layer.equals("brewStates"))entry.capabilities.add("brewStates:1");
                             if(layer.equals("silencerStates"))entry.capabilities.add("silencer:1");
                             if(layer.equals("medusaGaze"))entry.capabilities.add("medusa:1");

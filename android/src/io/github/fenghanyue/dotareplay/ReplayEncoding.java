@@ -19,6 +19,7 @@ final class ReplayEncoding {
     private int latestBaneEnd;
     private int latestBattleUnitEnd,latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
     private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewStateEnd, latestDazzleEnd, latestBearEnd, latestWindEnd, latestSeerEnd, latestTideAnchorEnd;
+    private int latestVenomEnd, latestPlagueWardEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -38,6 +39,8 @@ final class ReplayEncoding {
         if(latestBrewEnd>Math.round(duration*1000)+1)throw invalid("brewSpirits or brewPulls duration");
         if(latestBaneEnd>Math.round(duration*1000)+1)throw invalid("baneStates duration");
         if(latestSeerEnd>Math.round(duration*1000)+1)throw invalid("seerUnits duration");
+        if(latestVenomEnd>Math.round(duration*1000)+1)throw invalid("venomancerStates duration");
+        if(latestPlagueWardEnd>Math.round(duration*1000)+1)throw invalid("plagueWards duration");
         if(latestBattleUnitEnd>Math.round(duration*1000)+1)throw invalid("battle unit duration");
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
@@ -627,6 +630,7 @@ final class ReplayEncoding {
     }
 
     private void trackedDebuffs(JsonReader j,String field,int maxKind)throws IOException {
+        boolean venom=field.equals("venomancerStates");
         j.beginArray();
         while(j.hasNext()){
             if(++facts>350000)throw invalid(field);
@@ -634,12 +638,13 @@ final class ReplayEncoding {
             int from=number(j,field),end=number(j,field),kind=number(j,field);
             int target=number(j,field),actor=number(j,field),parent=number(j,field),serial=number(j,field);
             int duration=number(j,field),mask=number(j,field),sourceMask=number(j,field),copy=number(j,field);
-            if(from<0||end<=from||end>86500000||kind<0||kind>maxKind||target<0||target>=32
+            if(from<0||end<=from||end>86500000||kind<0||kind>maxKind||target<(venom&&copy==1&&kind<3?-1:0)||target>=32
                 ||actor<0||actor>=32||actor==target||parent<=0||parent>=16777215||serial<0
                 ||duration< -1||duration>86500000||mask<0||mask>15||sourceMask<0||sourceMask>15
                 ||copy<0||copy>1)throw invalid(field);
             maxPlayer=Math.max(maxPlayer,Math.max(target,actor));
-            if(field.equals("brewStates"))latestBrewStateEnd=Math.max(latestBrewStateEnd,end);
+            if(venom)latestVenomEnd=Math.max(latestVenomEnd,end);
+            else if(field.equals("brewStates"))latestBrewStateEnd=Math.max(latestBrewStateEnd,end);
             else latestSilencerEnd=Math.max(latestSilencerEnd,end);
             j.beginArray();
             int previous=from,observations=0;
@@ -651,6 +656,10 @@ final class ReplayEncoding {
                 previous=time;observations++;
             }
             j.endArray();
+            if(venom){
+                int ability=number(j,field);
+                if(ability<=0||ability>=16777215)throw invalid(field);
+            }
             if(copy==1&&observations==0||j.hasNext())throw invalid(field);
             j.endArray();
         }
@@ -693,7 +702,7 @@ final class ReplayEncoding {
     }
 
     private void summonedUnits(JsonReader j,String field)throws IOException{
-        final boolean tomb=field.equals("deathTombs");
+        final boolean tomb=field.equals("deathTombs"), plague=field.equals("plagueWards");
         j.beginArray();
         while(j.hasNext()){
             if(++facts>350000)throw invalid(field);
@@ -705,7 +714,12 @@ final class ReplayEncoding {
                     ||handle<=0||handle>=16777215||x<0||x>32768||y<0||y>32768
                     ||nominal< -1||nominal>86500000||unitMask<0||unitMask>15)
                 throw invalid(field);
-            if(tomb){
+            if(plague){
+                if(kindOrTick< -1||ownerMaskOrSerial<0||ownerMaskOrSerial>=16777215||
+                   !relocatePoint(x,y)||kindOrTick<0&&ownerMaskOrSerial!=0)throw invalid(field);
+                latestPlagueWardEnd=Math.max(latestPlagueWardEnd,end);
+                maxCast=Math.max(maxCast,kindOrTick);
+            }else if(tomb){
                 if(kindOrTick<=0||ownerMaskOrSerial<=0||nominal<=0||!relocatePoint(x,y))throw invalid(field);
                 latestTombEnd=Math.max(latestTombEnd,end);
             }else{
@@ -718,7 +732,7 @@ final class ReplayEncoding {
             while(j.hasNext()){
                 if(++points>2600000)throw invalid(field);
                 int t=number(j,field),px=number(j,field),py=number(j,field),mask=number(j,field);
-                if(t<previous||t>=end||px<0||px>32768||py<0||py>32768||mask<0||mask>15||tomb&&!relocatePoint(px,py))throw invalid(field);
+                if(t<previous||t>=end||px<0||px>32768||py<0||py>32768||mask<0||mask>15||(tomb||plague)&&!relocatePoint(px,py))throw invalid(field);
                 previous=t;
             }
             j.endArray(); j.endArray();
@@ -828,7 +842,7 @@ final class ReplayEncoding {
                 case "heroMarks": rows(j,field,4,4);break;
                 case "relocates": relocates(j);break;
                 case "swaps": rows(j,field,8,8);break;
-                case "silencerStates": trackedDebuffs(j,field,3);break;
+                case "silencerStates": case "venomancerStates": trackedDebuffs(j,field,3);break;
                 case "brewStates": trackedDebuffs(j,field,2);break;
                 case "baneStates": baneStates(j);break;
                 case "spellSteals": case "fadeBolts": rubickEvents(j,field);break;
@@ -841,7 +855,7 @@ final class ReplayEncoding {
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;
                 case "ioSpirits": ioSpirits(j);break;
-                case "deathWards": case "deathTombs": summonedUnits(j,field);break;
+                case "deathWards": case "deathTombs": case "plagueWards": summonedUnits(j,field);break;
                 case "tideAnchors": tideAnchors(j);break;
                 case "links": rows(j,field,9,14);break;
                 case "hits": rows(j,field,8,14);break;
