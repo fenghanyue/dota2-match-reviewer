@@ -14,7 +14,7 @@ import java.util.Set;
 final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
-    private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
+    private int latestBattleUnitEnd,latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
     private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
     private boolean hasDeltas, fullShape=true;
 
@@ -32,6 +32,7 @@ final class ReplayEncoding {
         return value;
     }
     void check(boolean encoded,int players,double duration)throws IOException{
+        if(latestBattleUnitEnd>Math.round(duration*1000)+1)throw invalid("battle unit duration");
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
@@ -373,6 +374,48 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    // Packet positions are absolute observations. The low four bits of
+    // a replica point are the same vision mask as a hero frame.
+    private void battleUnits(JsonReader j,String field)throws IOException {
+        boolean replica=field.equals("replicas"),phase=field.equals("phases");
+        int[] r=new int[phase?13:replica?10:8];
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            for(int i=0;i<r.length;i++)r[i]=number(j,field);
+            int handle=r[phase?4:replica?5:3];
+            if(r[0]<0||r[1]<=r[0]||r[1]>86500000||r[2]<0||r[2]>=32||
+                    handle<=0||handle>=16777215)throw invalid(field);
+            maxPlayer=Math.max(maxPlayer,r[2]);
+            latestBattleUnitEnd=Math.max(latestBattleUnitEnd,r[1]);
+            if(phase){
+                if(r[3]<0||r[5]< -1||r[5]>=32||r[10]<0||r[10]>15)throw invalid(field);
+                for(int i=6;i<=9;i++)if(r[i]<0||r[i]>32768)throw invalid(field);
+                maxName=Math.max(maxName,r[3]);
+                maxPlayer=Math.max(maxPlayer,r[5]);
+            }else{
+                if(replica){
+                    if(r[3]<0||r[3]>=32||r[6]<=0||r[7]< -1)throw invalid(field);
+                    maxPlayer=Math.max(maxPlayer,r[3]);
+                    maxName=Math.max(maxName,r[7]);
+                }else if(r[4]<=0||r[5]<=0||r[6]<0||r[6]>2||r[7]<0||r[7]>1)throw invalid(field);
+                j.beginArray();
+                int last=-1;
+                while(j.hasNext()){
+                    int t=number(j,field),x=number(j,field),y=number(j,field),state=number(j,field);
+                    if(++points>2600000||last<0&&t!=r[0]||t<=last||t>=r[1]||
+                            !relocatePoint(x,y)||state<0||state>(replica?3231:15))throw invalid(field);
+                    last=t;
+                }
+                if(last<0)throw invalid(field);
+                j.endArray();
+            }
+            if(j.hasNext())throw invalid(field);
+            j.endArray();
+        }
+        j.endArray();
+    }
     // A dead Spirit Bear can return with the same handle. Validate
     // independent, disjoint lifetimes for each controlling hero.
     private void spiritBears(JsonReader j)throws IOException {
@@ -604,6 +647,7 @@ final class ReplayEncoding {
                 case "swaps": rows(j,field,8,8);break;
                 case "silencerStates": silencerStates(j);break;
                 case "windTargets": windTargets(j);break;
+                case "replicas": case "phases": case "remnants": battleUnits(j,field);break;
                 case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;
