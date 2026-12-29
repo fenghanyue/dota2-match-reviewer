@@ -718,7 +718,8 @@ function exactSilencerStates(b,deaths){
 // nominal duration separate from observed removal or death.
 function exactStormPulls(b,deaths){
  const actor=heroIndex('storm_spirit'),skill='storm_spirit_electric_vortex',kind='modifier_'+skill+'_pull';
- if(actor<0||b?.version!==1||!b.names.includes(kind))return;
+ if(actor<0||b?.version!==1||!Array.isArray(b.names)||!b.names.includes(kind)||
+    !Array.isArray(b.links)||!Array.isArray(b.casts))return;
  const immune=recordedDebuffImmunity(b);
  for(const row of b.links){
   const [at,target,id,source,,serial,parent,caster,button,stop,duration,ability,mask,ref]=row;
@@ -815,7 +816,7 @@ function exactDazzleStates(b,deaths){
 // separate intervals so a later Windrun refresh never lengthens an earlier bar.
 function windrunnerStatuses(b,deaths){
  const actor=heroIndex('windrunner');
- if(actor<0||!Array.isArray(b?.windTargets))return;
+ if(actor<0||b?.version!==1||!Array.isArray(b.windTargets)||!Array.isArray(b.names))return;
  const specs={
   modifier_windrunner_shackle_shot:['windrunner_shackleshot','束缚',false],
   modifier_stunned:['windrunner_shackleshot','眩晕',false],

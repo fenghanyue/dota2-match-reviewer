@@ -22,6 +22,8 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   }
  };
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
+ // Include the last live packet and the removal, even in the short run.
+ for(const r of b.windTargets||[])for(const ms of [r[0]-1,r[0],r[1]-1,r[1]])if(ms>=0)times.add(ms);
  const tombs=[...(b.deathTombs||[])];
  for(const z of b.regions){
   const c=b.casts[z[2]];
@@ -74,6 +76,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    boundary(r[0]);boundary(r[1]);
    if(Array.isArray(r[10]))for(let i=0;i<r[10].length;i+=4)boundary(r[10][i]);
   }
+  for(const row of b.windTargets||[])for(let j=0;j<row[10].length;j+=7)boundary(row[10][j]);
   for(const row of b.dazzleProjection||[]){
    boundary(row[0]);boundary(row[1]);
    for(let j=0;j<row[7].length;j+=7)boundary(row[7][j]);
@@ -163,6 +166,15 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
    for(const f of s.flights){
+    if(f.key==='shredder_timber_chain'||f.key==='shredder_chakram'){
+     const c=b.casts[f.cast];
+     const r=b.flights.find(a=>a[9]===f.handle&&a[6]===f.cast&&a[3]===f.actor&&a[0]<=t&&t<a[1]);
+     assert.ok(c&&r&&b.names[c[1]]===f.key&&b.names[r[2]]===f.key&&c[0]<=t&&
+      c[5]===r[7]&&c[2]===f.actor&&d.teams[f.actor]===team,d.id+' hidden or unbound saw at '+t);
+     if(f.retract)assert.ok(r[5]===1&&r[8]===c[5]&&r[16]===c[6]&&f.target===f.actor,d.id+' wrong return');
+     else assert.ok(r[5]===2&&f.target===-1&&!f.targetHandle,d.id+' unverified outgoing saw');
+     continue;
+    }
     if(f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'){
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[5]===1&&r[3]===f.actor&&r[4]===f.target&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(row&&d.teams[f.actor]===team&&f.target>=0&&!f.targetHandle&&visible(row[14],team),
@@ -211,7 +223,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
-        ((['weaver-swarm','bat-oil','bat-lasso'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
+        ((['weaver-swarm','bat-oil','bat-lasso','storm-pull','storm-immune'].includes(m.detail)||m.detail==='undying-bite'&&m.key==='modifier_undying_bite_zombie')&&d.teams[target]===team||d.teams[r.actor]===team||
           visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
       d.id+' hidden status source at '+t+' '+m.key);
     }
@@ -396,7 +408,17 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(z.passenger!=null)assert.ok(proved[5]===z.passenger&&d.teams[z.passenger]===team,d.id+' hidden passenger');
    }
    for(const m of s.moves){
-    if(m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
+    if(m.key==='storm_spirit_ball_lightning'||m.key==='storm_spirit_electric_vortex'){
+     const ball=m.key==='storm_spirit_ball_lightning';
+     const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+(ball?320:0));
+     assert.ok(row&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[0],team)&&
+       known(m.actor,t,team),d.id+' Storm Spirit movement in fog at '+t);
+     if(ball){
+      if(d.teams[m.actor]!==team)assert.ok(!m.trail?.length,d.id+' private ball trail');
+      if(m.ended)assert.ok(row[1]<=t&&known(m.actor,row[1],team),d.id+' premature ball endpoint');
+     }else assert.ok(s.badges.get(m.actor)?.some(v=>v.detail==='storm-pull'),d.id+' unconfirmed vortex');
+     if(!m.ended)assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
+    }else if(m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
      const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
        r[4]===m.origin[0]&&r[5]===m.origin[1]);
      assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
@@ -404,9 +426,37 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      if(m.key==='morphling_adaptive_strike_agi')assert.equal(b.casts[m.cast][3],m.actor,d.id+' wrong adaptive target');
     }else assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
    }
+   for(const m of [...(s.focusTargets||[]),...s.connections.filter(z=>z.key==='windrunner_shackleshot')]){
+    const r=b.windTargets?.find(a=>a[2]===m.cast&&a[7]===m.handle&&a[0]<=t&&t<a[1]);
+    const c=b.casts[m.cast];
+    assert.ok(r&&c&&b.names[c[1]]===m.key&&c[2]===m.actor&&c[0]<=r[0]&&
+      known(m.actor,c[0],team)&&known(m.actor,t,team)&&
+      (d.teams[m.actor]===team||visible(c[4],team)),d.id+' unobserved Windranger cast at '+t);
+    const [start,,,type,,a,,,bSlot,,path]=r;
+    let i=0;
+    while(i+7<path.length&&path[i+7]<=t)i+=7;
+    const point=(j,offset)=>{
+     if(d.teams[j]!==team){
+      assert.ok(visible(path[offset+2],team)&&visible(path[i+offset+2],team),d.id+' hidden endpoint at '+t);
+      if(j>=0)assert.ok(known(j,start,team)&&known(j,t,team),d.id+' hidden hero endpoint at '+t);
+     }
+     return j>=0?Array.from(index.hero(j,t,side)):path.slice(i+offset,i+offset+2);
+    };
+    assert.equal(m.target,bSlot);
+    if(type===2){
+     assert.equal(m.key,'windrunner_focusfire');
+     assert.deepEqual(Array.from(m.point),point(bSlot,4));
+     assert.ok(all.focusTargets.some(v=>v.cast===m.cast&&v.handle===m.handle));
+    }else{
+     assert.equal(m.source,a);
+     assert.deepEqual(Array.from(m.origin),point(a,1));
+     if(type===0)assert.ok(m.tree&&d.teams[m.actor]===team,d.id+' private tree endpoint');
+     assert.deepEqual(Array.from(m.dest),type===0?path.slice(4,6):point(bSlot,4));
+    }
+   }
    for(const m of s.connections){
     if(m.key==='troll_warlord_battle_trance')assert.ok(m.target>=0,d.id+' unseen nonhero target');
-    assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
+    if(m.key!=='windrunner_shackleshot')assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
     if(m.key==='batrider_flaming_lasso'){
      assert.ok(known(m.source,m.from,team)&&known(m.source,t,team),d.id+' hidden lasso anchor');
