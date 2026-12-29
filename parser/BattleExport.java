@@ -696,7 +696,6 @@ public final class BattleExport {
             add(regions,time,time,c.id,source,start.x,start.y,size,0,c.mask&mask(unit),
                 BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT,time,
                 List.of(),List.of(),0,time,0);
-            paths[c.slot].at(time,start,mask(unit),false);
         }
         if (actor>=0 && l.name.equals("lone_druid_spirit_bear") && rules.enabled(l.name)) {
             Entity bear=bear(actor);
@@ -4821,7 +4820,7 @@ public final class BattleExport {
             Entity unit=entity(mod.parent);
             Point to=position(unit);
             if (m.from==null || to==null || end<=m.start || slot(mod.parent)!=m.target) continue;
-            if (BALL.equals(m.cast.key) && end<=now) paths[m.target].at(end,to,mask(unit),false);
+            if (BALL.equals(m.cast.key) && game.active && end<=now+70) paths[m.target].at(end,to,mask(unit),false);
             add(moves,m.start,end,m.cast.id,m.target,x(m.from),y(m.from),x(to),y(to),m.visibility);
         }
         if (!remnantSounds.isEmpty()) for (int h:deleted) {
@@ -5344,7 +5343,6 @@ public final class BattleExport {
         }
     }
     private void updateObjects(int tick) throws IOException {
-        finishStormPacket();
         updateConnections(tick);
         updateIoTethers();
         updateRelocates(tick);
@@ -5356,6 +5354,8 @@ public final class BattleExport {
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        // A talent remnant can be created in the packet ending its flight.
+        finishStormPacket();
         clearStormPacket();
         updateWindTargets();
         updateNapalm();
