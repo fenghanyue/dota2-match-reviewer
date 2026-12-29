@@ -48,7 +48,7 @@ function fixture(){
  const second=cast(2070,ball,13000);
  moves.push([2070,2220,second,0,13000,13000,13300,13000,15]);
  strike(2400,overload,1);cast(2420,overload,13300);cast(2440,overload,13300,4|256);cast(2460,overload,13300,4);
- flights.push([2510,2600,n(overload),0,1,1,-1,0,501,102,13000,13000,1400,[-2511,13000,13000,90,100,0],15,1,0]);
+ flights.push([2510,2600,n(overload),-1,1,1,-1,0,501,102,13000,13000,1400,[-2511,13000,13000,90,100,0],15,1,0]);
  const single=cast(3300,vortex,13300,0,3);
  control(3,3300,4400,1100,single);
  const frame=(t,x,vision=15,vision2=15)=>[t/10,t/1000,[x,12900,13050,13150].map((u,j)=>
@@ -198,6 +198,7 @@ function audit(directory,id,counts){
  }else if(id==='9166909862'){
   for(const t of [2261.667,2261.75])assert.equal(of(at(t).casts,overload).length,1);
   assert.equal(of(at(2261.666).casts,overload).length,0);
+  for(const t of [2795.45,2797.14])assert.equal(of(at(t).flights,overload).length,0,'passive bounces in recommended mode');
   const s=at(2794.934);
   assert.equal(of(s.areas,vortex)[0].radius,535);
   for(const hero of ['sven','void_spirit','shadow_demon'])assert.equal(mark(s,slot(hero)).remaining,'2.2');

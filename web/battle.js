@@ -1700,7 +1700,8 @@ const BattleIndex=(()=>{
      // Existing observer-only bounce trajectories remain available when
      // selected explicitly. The default cue is for the Shard cast only.
      if(k===wrShackle&&t>=shackleImpact.get(r[6]))continue;
-     if(k===overload&&storm(r[3])&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
+     // Bounce packets can have no actor slot even when the cast is known.
+     if(k===overload&&(r[3]===-1||storm(r[3]))&&p.skillMode==='default'&&!p.overrides['skill:'+k])continue;
      const meteor=k==='invoker_chaos_meteor'&&r[5]===2&&r[18]>0&&r[18]===r[19];
      const ringDagger=k===rmDagger&&r[5]===2;
      const boxDagger=ringDagger&&!!(r[20]&rmBoxDagger);
