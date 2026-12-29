@@ -2830,7 +2830,8 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='cast'&&(k===returnChakram||sawCasts.has(extra)))continue;
-    if(kind==='cast'&&stormCast(c)&&(k===remnant&&storm(c[2])||k===ball&&ballCasts.has(extra)||k===overload&&
+    if(kind==='cast'&&stormCast(c)&&(k===remnant&&storm(c[2])||k===ball&&
+       (ballCasts.has(extra)||ballFlights.at(from).some(({row:r})=>r[3]===c[2]))||k===overload&&
        (!(c[10]&4)||c[10]&(1|32|256))))continue;
     if((kind==='impact'||kind==='regions')&&stormCast(c)&&(k===remnant||k===ball||k===vortex)){
      // A talent remnant belongs to its generating flight, but uses the
