@@ -48,6 +48,19 @@ function real(dir,id){
  }
  const counts=channels.map(r=>balls(kisses).filter(f=>f[6]===r[2]).length);
  assert.ok(impacts(cookie).every(z=>z[6]>=300));
+ // Both casts have a cookie in flight. Neither produces a hop or an impact.
+ const missed=id===ids[0]?1675200:1038267;
+ const cast=b.casts.findIndex(c=>c[0]===missed&&b.names[c[1]]===cookie);
+ const flight=b.flights.find(f=>f[6]===cast&&f[5]===1);
+ assert.ok(cast>=0&&flight&&flight[8]===b.casts[cast][7]);
+ assert.ok(!b.moves.some(m=>m[2]===cast)&&!b.regions.some(z=>z[2]===cast));
+ if(id===ids[0]){
+  assert.equal(flight[4],slot('sniper'));
+  assert.ok(b.globals.some(g=>g[1]===0&&g[2]===flight[4]&&g[0]>=missed&&g[0]<flight[1]));
+ }else{
+  assert.equal(flight[4],slot('pudge'));
+  assert.ok(b.channels.some(r=>key(r)==='pudge_dismember'&&r[0]<=flight[1]&&flight[1]<r[1]));
+ }
  if(id===ids[0]){
   assert.deepEqual(counts,[8,8,8,8,8,8]);
   assert.equal(balls(cookie).length,20);
