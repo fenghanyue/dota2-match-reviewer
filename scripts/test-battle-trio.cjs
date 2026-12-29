@@ -29,6 +29,43 @@ function checkLedger(){
  assert.deepEqual(distribution,[5,3,26,47,33,70]);
  assert.deepEqual(['unit','tree',army,barrage,'arrows'].map(total),[380,251,5,184,862]);
 }
+// --all checks the 45 raw ledgers against actual cast rows, and checks
+// anchor geometry against the independently classified combat-log targets.
+function checkSkills(s,d){
+ const b=d.battle,actor=c=>d.heroNames[c[2]],counts=new Map();
+ assert.equal(String(d.id),s.id);
+ for(const c of b.casts){
+  const k=b.names[c[1]];
+  if(c[2]>=0&&k.startsWith(actor(c)+'_'))counts.set(k,(counts.get(k)||0)+1);
+ }
+ for(const key of header.slice(1,header.indexOf('unit')))
+  assert.equal(counts.get(key)||0,s[key],s.id+' '+key);
+ const units=new Set(),trees=new Set(),odds=new Set();
+ let model;
+ for(const z of b.regions){
+  const i=z[2],c=b.casts[i],k=b.names[c[1]];
+  if(actor(c)==='kez'&&k==='kez_grappling_claw'&&(z[9]&512)&&z[20]>0){
+   assert.ok(z[1]>=z[0]&&z[16]>0&&z[17]>0,s.id+' claw anchor '+i);
+   // Four point-blank unit casts create and destroy the particle in the
+   // same packet. The real tracking projectile and hit survive separately.
+   if(z[1]===z[0]){
+    assert.ok(c[3]>=0&&c[7]===z[3]&&Math.hypot(z[4]-z[16],z[5]-z[17])<150,s.id);
+    const hit=b.hits.find(h=>h[1]===c[1]&&h[2]===c[2]&&h[3]===c[3]&&h[0]>=c[0]&&h[0]<=c[0]+70);
+    model??=require('./test-battle.cjs').load(d);
+    const launch=model.at((c[0]+1)/1000);
+    assert.equal(launch.flights.filter(f=>f.cast===i).length,1,s.id);
+    assert.ok(!launch.kez.some(cue=>cue.kind==='hook'),s.id);
+    assert.ok(hit&&model.at(hit[0]/1000).hits.some(h=>h.key===k&&h.target===c[3]),s.id);
+   }
+   (z[3]===0?trees:units).add(i);
+  }
+  if(actor(c)==='legion_commander'&&k==='legion_commander_overwhelming_odds'&&(z[9]&2048))odds.add(i);
+ }
+ assert.equal(units.size,s.unit,s.id+' unit anchors');
+ assert.equal(trees.size,s.tree,s.id+' tree anchors');
+ assert.equal(odds.size,s.legion_commander_overwhelming_odds,s.id+' odds circles');
+ console.log('PASS',s.id,'casts and geometry');
+}
 function checkReplay(s,d){
  const b=d.battle,j=d.heroNames.indexOf('clinkz'),launchesByTick=[],armies=[];
  assert.equal(String(d.id),s.id);
@@ -62,10 +99,13 @@ function checkReplay(s,d){
 module.exports={checkLedger};
 if(require.main===module){
  checkLedger();
- const dirs=process.argv.slice(2);
- if(dirs.length)for(const s of samples)if(s[barrage]||s[army]){
+ const dirs=process.argv.slice(2),all=dirs[0]==='--all';
+ if(all)dirs.shift();
+ if(all||dirs.length)for(const s of samples)if(all||s[barrage]||s[army]){
   const file=dirs.map(dir=>path.join(dir,s.id+'.json')).find(p=>fs.existsSync(p));
   assert.ok(file,'Missing export for '+s.id);
-  checkReplay(s,JSON.parse(fs.readFileSync(file,'utf8')));
+  const d=JSON.parse(fs.readFileSync(file,'utf8'));
+  if(all)checkSkills(s,d);
+  if(s[barrage]||s[army])checkReplay(s,d);
  }
 }
