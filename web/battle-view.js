@@ -101,7 +101,7 @@ const BattleView=(()=>{
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
+   if(pin&&(r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -142,16 +142,17 @@ const BattleView=(()=>{
   dots.appendChild(bases);
   function updatePins(background,rows){
    if(bases.markup!==background){bases.innerHTML=background;bases.markup=background}
-   const live=new Set(rows.map(r=>r.i));
+   const live=new Set(rows.map(r=>r.id??r.i));
    for(const [i,pin] of pins)if(!live.has(i)){pin.remove();pins.delete(i)}
    for(const r of rows){
-    let pin=pins.get(r.i);
+    const id=r.id??r.i;
+    let pin=pins.get(id);
     if(!pin){
      pin=document.createElement('button');
-     pin.dataset.pick=r.i;
-     pins.set(r.i,pin);
+     pins.set(id,pin);
      dots.appendChild(pin);
     }
+    if(pin.dataset.pick!==String(r.i))pin.dataset.pick=r.i;
     if(pin.className!==r.cls)pin.className=r.cls;
     if(pin.getAttribute('aria-label')!==r.label)pin.setAttribute('aria-label',r.label);
     if(pin.markup!==r.html){pin.innerHTML=r.html;pin.markup=r.html}
@@ -272,6 +273,12 @@ const BattleView=(()=>{
     cls,html,layout:'left:'+Math.round(x)+'px;top:'+Math.round(y)+'px;'+style
    });
    for(const {u,v} of points)reserve(u-size/2-1,v-size/2-4,size+6,size+10);
+   for(const r of scene.rifts||[]){
+    const [x,y]=px(r.dest);reserve(x-10,y-10,20,20);
+   }
+   for(const r of scene.replicas||[]){
+    const [x,y]=px(r.point);if(inView([x,y],10))reserve(x-6,y-6,12,12);
+   }
    for(const z of scene.areas)if(z.key===cgCogs&&z.unit){
     const [x,y]=px(z.point),r=clamp(unit*54,2.8,8)+2;
     if(inView([x,y],r))reserve(x-r,y-r,2*r,2*r);
@@ -1335,6 +1342,59 @@ const BattleView=(()=>{
     }
     ctx.restore();
    }
+   if(scene.windup){
+    const pin=points.find(p=>p.i===scene.windup.actor);
+    if(pin)channelBar(pin,scene.windup);
+   }
+   for(const r of (scene.rifts||[]).sort((a,b)=>b.role-a.role)){
+    const a=px(r.origin),b=px(r.dest),ink=['#ff9a4f','#72edff','#ffe6bc'][r.role];
+    if(r.role===2)arrow(a,b,ink+'c0',1.4,true);
+    else{
+     arrow(a,b,'#211821',4.6);arrow(a,b,ink,2.8);
+     circle(...a,3,'#1e1e23',ink,1.6);
+    }
+   }
+   for(const r of scene.remnants||[]){
+    const a=px(r.point);
+    if(r.trail.length>1){path(r.trail.map(px),'#ec4d20a8',5);path(r.trail.map(px),'#ffce7b',2)}
+    if(!inView(a,12))continue;
+    const [x,y]=a;
+    circle(x,y,10,'#3c1913ef','#ff9a44',1.7,r.death?[3,2]:[]);
+    ctx.fillStyle='#ffac47';ctx.beginPath();ctx.moveTo(x-5,y+2);
+    ctx.quadraticCurveTo(x-6,y-2,x+1,y-8);ctx.quadraticCurveTo(x+2,y-4,x+5,y+1);
+    ctx.bezierCurveTo(x+7,y+7,x-4,y+9,x-5,y+2);ctx.fill();
+    circle(x,y+3,2.6,'#fff3bb');
+    const clock=Math.max(.1,r.remaining/1000).toFixed(1);
+    if(zoom>=1.8)pinAnnotation({u:x,v:y},42,16,'fireClock',(r.death?'† ':'')+clock+'s','',false,true);
+   }
+   for(const r of scene.bursts||[]){
+    const a=px(r.point),rad=r.radius*unit;
+    circle(...a,rad,'#ff682424','#ffb147',1.8);
+    circle(...a,rad*(time-r.at)/350,null,'#ffdd98',1.5);
+   }
+   if(scene.sleight&&scene.sleight.origin[0])circle(...px(scene.sleight.origin),5,'#482313','#ffb865',1.5,[2,2]);
+   if(scene.strike){
+    const [x,y]=px(scene.strike.point),kind=scene.strike.kind;
+    // Hero / copy / lane / camp. Unknown targets keep a plain spark.
+    if(kind===4)path([[x-4,y-4],[x+4,y-4],[x+4,y+4],[x-4,y+4],[x-4,y-4]],'#ffd36b',1.6);
+    else if(kind===5)path([[x,y-6],[x+6,y+4],[x-6,y+4],[x,y-6]],'#ffd36b',1.6);
+    else circle(x,y,kind===6?3:7,'#ff962236','#ffd36b',1.6,kind===3?[3,3]:[]);
+   }
+   for(const r of scene.chains||[]){
+    const a=px(r.origin),b=px(r.dest);
+    path([a,b],'#4a180b',5);path([a,b],'#ff7e31',3.4);path([a,b],'#fff3ab',2,[4,3]);
+    circle(...b,4,'#ff6e30','#ffdc7e',1.5);
+   }
+   for(const m of scene.blinks||[]){
+    const [x,y]=px(m.point),ink=m.key==='phantom_lancer_doppelwalk'?'#80edff':'#ff995d';
+    circle(x,y,m.arrival?size*.67:10,ink+'24',ink,1.8,m.arrival?[]:[3,3]);
+    if(!m.arrival)circle(x,y,3,ink);
+   }
+   for(const m of scene.trails||[]){
+    const trail=m.trail.map(px),tint=m.key==='phantom_lancer_phantom_edge'?'#8af5ff':'#ffad53';
+    if(m.handle){path(trail,'#ffe7c6c4',1.2,[3,3]);continue}
+    path(trail,'#211c26',5);path(trail,tint,2.6);circle(...trail[0],2.5,tint);
+   }
    for(const z of scene.seerUnits||[]){
     const [x,y]=px(z.point);
     if(!inView([x,y],22))continue;
@@ -1657,6 +1717,9 @@ const BattleView=(()=>{
      if(f.shard)arrow(a,b,'#ddfaff',1.6);
      else circle(...b,5,'#dcfcff','#58bdf9',2);
      continue;
+    }
+    if(f.imitation){
+     path([a,b],tint+'9a',1.3,[3,3]);circle(...b,2,tint+'ac');continue;
     }
     if(f.key===timber){
      const pin=points.find(q=>q.i===f.actor),anchor=pin?[pin.u,pin.v]:f.casterPoint?px(f.casterPoint):a;

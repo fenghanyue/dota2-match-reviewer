@@ -393,6 +393,10 @@ public final class BattleExport {
         // game start. Hold one packet, then classify on the real horn.
         boolean closing=!game.active && closingLog(t,game.endTick,e.getTimestamp(),game.endTime);
         if (!game.active && !closing && (game.startTick>=0 || !cast || !realActor)) return;
+        if (game.active && realActor && EMBER.equals(actor) && type.equals("damage") && FIST.equals(k)) attackAt=logTime(e);
+        if (game.active && realActor && realTarget && k!=null &&
+                (PL.equals(actor)||CK.equals(actor)||"ember_spirit".equals(actor)) &&
+                (type.equals("modifier_add")||type.equals("modifier_remove"))) stateTimes.put(type+k,logTime(e));
         if (game.active && realActor && "storm_spirit".equals(actor)) {
             if (type.equals("damage") && REMNANT.equals(k) && e.getValue()>0)
                 remnantDamageTime=logTime(e); // includes creeps and neutrals
@@ -1015,7 +1019,11 @@ public final class BattleExport {
             modifiers.remove(id);
         }
         if (entry==null || k==null || !good(entry.getParent())) return;
-        if (!entry.hasAbility() && !BattleRules.control(k) && !k.equals("modifier_teleporting") && !bunkerModifier(k)) return;
+        if (lancer>=0||knight>=0) {
+            if ("modifier_illusion".equals(k)) births.put(entry.getParent(),new Birth(entry.getParent(),entry.getCaster(),entry.getSerialNum()));
+            if ("modifier_phantom_lancer_juxtapose_illusion".equals(k)) variants.put(entry.getParent(),entry.getStackCount());
+        }
+        if (!entry.hasAbility() && !((lancer>=0||knight>=0)&&"modifier_illusion".equals(k)) && !BattleRules.control(k) && !k.equals("modifier_teleporting") && !bunkerModifier(k)) return;
         Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
             entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
         modifiers.put(id,mod);
@@ -6293,7 +6301,7 @@ public final class BattleExport {
                                 tr.path.at(l.time,p,mask(entity(victim)),false);
                                 if (tr.castId>=0) hits.get(hits.size()-1)[13]=tr.castId;
                             }
-                        } else if (BattleRules.direct(l.name)) {
+                        } else if (BattleRules.direct(l.name)||(BOLT.equals(l.name)||LANCE.equals(l.name))&&rules.enabled(l.name)) {
                             Tracking candidate=null;
                             for (Tracking tr:tracking.values()) {
                                 if (tr.name!=id || tr.actor!=actor || tr.launch.target!=victim ||
@@ -6352,6 +6360,364 @@ public final class BattleExport {
             }
         }
     }
+    // Replicas are pooled: the same full handle can acquire a new
+    // modifier_illusion. A duration refresh keeps the original serial.
+    private static final String PL="phantom_lancer", CK="chaos_knight",
+        LANCE=PL+"_spirit_lance", DOPPEL=PL+"_doppelwalk", RUSH=PL+"_phantom_edge",
+        JUXTA=PL+"_juxtapose", PHANTASM=CK+"_phantasm", BOLT=CK+"_chaos_bolt",
+        RIFT=CK+"_reality_rift", CHARGE=CK+"_armageddon";
+    private record Birth(int parent,int creator,int serial) {}
+    private final Map<Integer,Birth> births=new LinkedHashMap<>();
+    private final Map<Integer,Integer> variants=new HashMap<>();
+    private final Map<Integer,Replica> copies=new LinkedHashMap<>();
+    private final List<Object[]> replicas=new ArrayList<>(),phases=new ArrayList<>();
+    private final Map<Integer,Object[]> livePhases=new HashMap<>();
+    private final Map<String,Integer> stateTimes=new HashMap<>();
+    private int lancer=-1,knight=-1;
+    private static boolean absent(Entity e) {
+        Number state=n(e,"m_nUnitState64");
+        return state!=null && (state.longValue()&(1L<<33))!=0;
+    }
+    private final class Replica {
+        final Birth birth;
+        final int model,owner,controller,variant,from;
+        final String skill;
+        final List<Integer> track=new ArrayList<>();
+        Point last;
+        int stamp=-1,flags=-1;
+        Replica(Birth b,int model,int owner,Entity e,String skill,int start) {
+            this.birth=b;this.model=model;this.owner=owner;this.from=start;
+            controller=integer(n(e,"m_iPlayerID"),-1);
+            variant=variants.getOrDefault(b.parent,-1);
+            this.skill=skill;
+        }
+        void sample(Entity unit,int t) throws IOException {
+            Point pos=position(unit);
+            if (pos==null || t<from) return;
+            int hp=integer(n(unit,"m_iHealth"),0),max=integer(n(unit,"m_iMaxHealth"),0);
+            int state=mask(unit)|(absent(unit)?16:0)|
+                (max>0&&hp>0?Math.min(100,Math.max(1,Math.round(hp*100f/max)))<<5:0);
+            if (last!=null && flags==state && (last.near(pos)||t-stamp<64&&last.distance(pos)<90)) return;
+            if (t==stamp) track.subList(track.size()-4,track.size()).clear();
+            else if (++points>1900000) throw new SizeLimit();
+            track.add(t);track.add(x(pos));track.add(y(pos));track.add(state);
+            last=pos;flags=state;stamp=t;
+        }
+        void close(int end) throws IOException {
+            trimAfter(track,4,end-1);
+            if (!track.isEmpty()&&end>from) add(replicas,from,end,model,owner,controller,birth.parent,
+                birth.serial,key(skill),birth.creator,variant,track);
+        }
+    }
+    private void phase(int from,int end,int actor,String skill,int handle,int target,
+                       Point origin,Point dest,int vis,int normal,int detail) throws IOException {
+        if (actor<0 || from<0 || end<=from || !rules.enabled(skill)) return;
+        add(phases,from,end,actor,key(skill),handle,target,x(origin),y(origin),x(dest),y(dest),vis,normal,detail);
+    }
+    private int eventTime(String type,String name) {
+        Integer time=stateTimes.get(type+name);
+        return time!=null&&Math.abs(time-now)<=70?time:now;
+    }
+    private void beginPhase(Modifier m,int actor,String skill,int detail) {
+        Point p=position(entity(m.parent));
+        int from=eventTime("modifier_add",m.name);
+        livePhases.put(m.serial,a(from,actor,skill,m,p,mask(entity(m.parent)),detail));
+    }
+    private void finishPhases(int end,boolean closing) throws IOException {
+        for (var it=livePhases.values().iterator();it.hasNext();) {
+            Object[] row=it.next();
+            Modifier m=(Modifier)row[3];
+            Entity unit=entity(m.parent);
+            if (!closing && !endedMods.contains(m.serial) && awake(unit) &&
+                    (!JUXTA.equals(row[2]) || n(unit,"m_nUnitState64")!=null && (n(unit,"m_nUnitState64").longValue()&UNIT_INVISIBLE)!=0)) continue;
+            int stop=closing?end:eventTime("modifier_remove",m.name);
+            phase((int)row[0],stop,(int)row[1],(String)row[2],m.parent,slot(m.parent),
+                (Point)row[4],position(unit),(int)row[5],m.duration,(int)row[6]);
+            it.remove();
+        }
+    }
+    private final Map<Integer,Integer> vanished=new HashMap<>();
+    private final Map<Integer,Point> departure=new HashMap<>();
+    private void vanish(int j,String skill,int tick) throws IOException {
+        if (j<0 || !rules.enabled(skill)) return;
+        Entity e=game.heroes[j];
+        if (vanished.containsKey(j)) {
+            if (absent(e)&&awake(e)) return;
+            phase(vanished.remove(j),now,j,skill,handle(e),j,departure.remove(j),
+                  awake(e)?position(e):null,mask(e),0,0);
+            instantCuts.add(j);
+        }
+        if (!absent(e)) return;
+        Cast c=closest(skill,handle(e),0,100);
+        if (c!=null && c.tick==tick && c.slot==j) {
+            vanished.put(j,Math.min(c.time,now));departure.put(j,previous[j]);
+            instantCuts.add(j);
+        }
+    }
+    private void replicaTick(int tick) throws IOException {
+        vanish(lancer,DOPPEL,tick);vanish(knight,PHANTASM,tick);
+        // Scepter can also take living allies out of the world.
+        if (knight>=0) {
+            for (int j=0;j<10;j++) if (j!=lancer&&j!=knight&&vanished.containsKey(j)) vanish(j,PHANTASM,tick);
+            for (Modifier m:pendingMods) {
+                if (m.caster!=handle(game.heroes[knight])||!m.name.equals("modifier_"+PHANTASM)) continue;
+                int j=slot(m.parent);
+                if (j<0 || j==knight || !absent(entity(m.parent)) || vanished.containsKey(j)) continue;
+                vanished.put(j,now);departure.put(j,previous[j]);instantCuts.add(j);
+            }
+        }
+        if (knight>=0) knightTick(tick);
+
+        for (Modifier m:pendingMods) {
+            if (endedMods.contains(m.serial)) continue;
+            if (lancer>=0 && slot(m.parent)==lancer && m.caster==m.parent) {
+                if (m.name.equals("modifier_phantom_lancer_phantom_edge_boost")) beginPhase(m,lancer,RUSH,0);
+                if (m.name.equals("modifier_phantom_lancer_juxtapose_invisibility") &&
+                        n(entity(m.parent),"m_nUnitState64")!=null &&
+                        (n(entity(m.parent),"m_nUnitState64").longValue()&UNIT_INVISIBLE)!=0) beginPhase(m,lancer,JUXTA,0);
+            }
+        }
+        for (Birth b:births.values()) {
+            Entity unit=entity(b.parent);
+            if (unit==null || slot(b.parent)>=0 || !awake(unit)) continue;
+            int model=slot(integer(n(unit,"m_hReplicatingOtherHeroModel"),0));
+            if (model<0) continue;
+            int owner=ownerSlot(unit);
+            Replica creator=copies.get(b.creator);
+            int actor=creator==null?slot(b.creator):creator.owner;
+            // Scepter copies name the allied hero as caster of both
+            // modifiers, but the ability handle belongs to Chaos Knight.
+            String skill=null;
+            if (knight>=0) for (Modifier m:pendingMods) {
+                if (m.parent!=b.parent || !PHANTASM.equals(spell(entity(m.ability))) ||
+                        handle(findButton(game.heroes[knight],PHANTASM))!=m.ability) continue;
+                if (m.name.equals("modifier_chaos_knight_phantasm_illusion")) skill=PHANTASM;
+                if (m.name.equals("modifier_chaos_knight_phantasm_illusion_shard")) skill=BOLT;
+            }
+            if (actor<0 || actor!=lancer&&actor!=knight&&skill==null || model!=actor&&skill==null) continue;
+            if (owner<0 || integer(n(unit,"m_iTeamNum"),0)!=integer(n(game.heroes[actor],"m_iTeamNum"),-1)) continue;
+            Replica old=copies.get(b.parent);
+            if (old!=null && old.birth.serial==b.serial) continue;
+            if (old!=null) old.close(now);
+            if (actor==lancer) for (Modifier m:pendingMods)
+                if (m.caster==b.creator && m.name.equals("modifier_phantom_lancer_spirit_lance")) skill=LANCE;
+            if (actor==lancer) {
+                if (absent(unit)&&vanished.containsKey(actor)) skill=DOPPEL;
+                else if (skill==null && variants.containsKey(b.parent)) skill=JUXTA;
+            }
+            if (actor==knight && vanished.containsKey(actor) && skill==null) skill=PHANTASM;
+            int from=now;
+            if (actor==lancer && JUXTA.equals(skill)) {
+                Cast c=closest(skill,handle(game.heroes[actor]),0,70);
+                if (c!=null&&c.tick==tick) from=Math.min(now,c.time);
+            }
+            Replica copy=new Replica(b,model,owner,unit,skill,from);
+            copies.put(b.parent,copy);
+            copy.sample(unit,from);
+        }
+        births.clear();variants.clear();
+        for (var it=copies.values().iterator();it.hasNext();) {
+            Replica r=it.next();
+            Entity unit=entity(r.birth.parent);
+            if (unit==null || deleted.contains(r.birth.parent) || endedMods.contains(r.birth.serial) ||
+                    integer(n(unit,"m_iHealth"),1)<=0 || integer(n(unit,"m_lifeState"),0)!=0 ||
+                    slot(integer(n(unit,"m_hReplicatingOtherHeroModel"),0))!=r.model) {
+                r.close(now);it.remove();
+            } else r.sample(unit,now);
+        }
+    }
+
+    private static final String EMBER="ember_spirit", FIST=EMBER+"_sleight_of_fist",
+        CHAINS=EMBER+"_searing_chains", GUARD=EMBER+"_flame_guard",
+        FIRE=EMBER+"_fire_remnant", DASH=EMBER+"_activate_fire_remnant";
+    private int ember=-1,attackAt=-1;
+    private final List<Object[]> remnants=new ArrayList<>();
+    private final Map<Integer,Remnant> burning=new LinkedHashMap<>();
+    private Sleight fist;
+    private Modifier dash;
+    private int dashStart;
+    private Point dashOrigin;
+    private final class Remnant {
+        final Modifier m;
+        final int from,source;
+        final List<Integer> track=new ArrayList<>();
+        Point last;
+        int vis=-1;
+        Remnant(Modifier m,int tick) {
+            this.m=m;
+            Cast c=closest(FIRE,m.caster,m.ability,80);
+            source=c!=null&&c.tick==tick?1:!awake(entity(m.caster))?2:0;
+            from=source==1?c.time:eventTime("modifier_add","modifier_"+FIRE+"_timer");
+        }
+        void sample() throws IOException {
+            Entity unit=entity(m.parent);
+            Point p=position(unit);
+            if (p==null || last!=null&&last.near(p)&&mask(unit)==vis) return;
+            int time=last==null?from:Math.max(now,from);
+            if (!track.isEmpty()&&track.get(track.size()-4)==time) track.subList(track.size()-4,track.size()).clear();
+            if (++points>1900000) throw new SizeLimit();
+            last=p;vis=mask(unit);
+            track.add(time);track.add(x(p));track.add(y(p));track.add(vis);
+        }
+        void close(int end,Point hero,boolean activating) throws IOException {
+            trimAfter(track,4,end-1);
+            if (track.isEmpty() || end<=from) return;
+            // One thinker per visit. The three hero timer entries may all
+            // disappear at the last stop. Natural expiry is independent.
+            boolean consumed=activating&&hero!=null&&last.distance(hero)<360&&
+                end-from<m.duration&&endedMods.contains(m.serial);
+            add(remnants,from,end,ember,m.parent,m.serial,m.duration,source,consumed?1:0,track);
+        }
+    }
+    // Each step is a held packet position. The combat log clock may be one
+    // tick earlier than the entity update, including an in-flight cast.
+    private final class Sleight {
+        final Modifier m;
+        final int from;
+        final Point origin;
+        Point point,prior;
+        int at,tick,vis;
+        Sleight(Modifier m) {
+            this.m=m;from=eventTime("modifier_add",m.name);
+            origin=previous[ember];
+        }
+        void step(int t,int packet,Point pos,int mask) throws IOException {
+            if (pos==null || t<from || point!=null&&point.ix()==pos.ix()&&point.iy()==pos.iy()&&vis==mask) return;
+            if (point!=null) flush(t);
+            prior=point==null?origin:point;
+            point=pos;at=t;tick=packet;vis=mask;
+        }
+        void flush(int stop) throws IOException {
+            if (point!=null) phase(at,stop,ember,FIST,m.parent,ember,point,prior,vis,tick,1);
+        }
+        void close(int end,Point dest) throws IOException {
+            flush(end);
+            phase(from,end,ember,FIST,m.parent,ember,origin,dest,mask(entity(m.parent)),0,0);
+        }
+    }
+    private void emberTick(int tick) throws IOException {
+        Entity hero=game.heroes[ember];
+        Point pos=position(hero);
+        int h=handle(hero);
+        Cast chain=closest(CHAINS,h,0,80);
+        if (chain!=null&&chain.tick!=tick) chain=null;
+        boolean ending=dash!=null&&(endedMods.contains(dash.serial)||!awake(hero));
+        if (fist!=null&&(endedMods.contains(fist.m.serial)||!awake(hero))) {
+            int end=eventTime("modifier_remove",fist.m.name);
+            // One packet can include a cast strictly before the return.
+            // Preserve that cast's observed position for the last substep.
+            if (chain!=null && chain.time<end && chain.time>=fist.at)
+                fist.step(chain.time,tick,pos,mask(hero));
+            fist.close(end,awake(hero)?pos:null);
+            if (awake(hero)) paths[ember].at(end,pos,mask(hero),true);
+            fist=null;instantCuts.add(ember);
+        }
+        for (Modifier m:pendingMods) {
+            if (m.caster!=h||endedMods.contains(m.serial)) continue;
+            if (m.name.equals("modifier_"+FIRE+"_thinker")&&rules.enabled(FIRE))
+                burning.put(m.serial,new Remnant(m,tick));
+            if (m.name.equals("modifier_"+CHAINS)&&chain!=null&&chain.ability==m.ability) {
+                Entity victim=entity(m.parent);
+                Point dest=position(victim);
+                if (pos!=null&&dest!=null)
+                    phase(chain.time,chain.time+1,ember,CHAINS,m.parent,slot(m.parent),pos,dest,
+                          mask(hero)&mask(victim),m.duration,0);
+            }
+            if (m.parent!=h) continue;
+            if (m.name.equals("modifier_"+GUARD)) beginPhase(m,ember,GUARD,0);
+            if (m.name.equals("modifier_"+FIST+"_caster")&&rules.enabled(FIST)) {
+                fist=new Sleight(m);instantCuts.add(ember);
+            }
+            if (m.name.equals("modifier_"+FIRE)&&rules.enabled(DASH)) {
+                dash=m;dashOrigin=previous[ember];dashStart=eventTime("modifier_add",m.name);
+            }
+        }
+        if (fist!=null) {
+            int at=now;
+            if (attackAt>=0&&Math.abs(attackAt-now)<=70) at=attackAt;
+            for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
+                Cast c=it.next();
+                if (c.tick!=tick) break;
+                if (c.source==h&&c.time>=fist.from) at=Math.min(at,c.time);
+            }
+            fist.step(fist.point==null?fist.from:Math.max(at,fist.from),tick,pos,mask(hero));
+            for (Particle p:particles.values()) if (p.age==0 && "ember_spirit_sleightoffist_tgt".equals(p.name)
+                    && p.origin!=null&&good(p.binding)&&attackAt>=fist.from) {
+                Entity target=entity(p.binding);
+                int j=slot(p.binding);
+                int kind=j>=0?2:target!=null&&good(integer(n(target,"m_hReplicatingOtherHeroModel"),0))?3:
+                    target!=null&&name(target).contains("Creep_Lane")?4:
+                    integer(n(target,"m_iTeamNum"),0)==4?5:6;
+                phase(attackAt,attackAt+1,ember,FIST,p.binding,j,pos,p.origin,mask(hero)&mask(target),tick,kind);
+            }
+        }
+        attackAt=-1;
+        int finish=ending?eventTime("modifier_remove",dash.name):now;
+        for (var it=burning.values().iterator();it.hasNext();) {
+            Remnant r=it.next();
+            if (endedMods.contains(r.m.serial)||deleted.contains(r.m.parent)) {
+                r.close(finish,pos,dash!=null);it.remove();
+            } else r.sample();
+        }
+        if (ending) {
+            phase(dashStart,finish,ember,DASH,h,ember,dashOrigin,pos,mask(hero),0,0);
+            paths[ember].at(finish,pos,mask(hero),false);
+            dash=null;
+        }
+    }
+
+    // Rift particles identify participants during the cast point. Keep
+    // refreshing their positions until a successful cast, including creeps.
+    private record RiftUnit(int seen,Point point,int vis) {}
+    private final Map<Integer,RiftUnit> gathering=new LinkedHashMap<>();
+    private final Map<Integer,Integer> riftStarts=new HashMap<>();
+    private void knightTick(int tick) throws IOException {
+        int source=handle(game.heroes[knight]);
+        for (Modifier m:pendingMods) {
+            if (m.caster!=source || endedMods.contains(m.serial)) continue;
+            if (m.name.equals("modifier_chaos_knight_armageddon_windup") && m.parent==source)
+                beginPhase(m,knight,CHARGE,0);
+            if (m.name.equals("modifier_chaos_knight_armageddon_charge") && m.parent==source)
+                beginPhase(m,knight,CHARGE,1);
+            if (m.name.equals("modifier_chaos_knight_armageddon_formation") && copies.containsKey(m.parent))
+                beginPhase(m,knight,CHARGE,2);
+        }
+        if (!rules.enabled(RIFT)) return;
+        for (Particle p:particles.values()) if (p.age==0&&p.caster==source&&good(p.binding)&&
+                (p.name.equals(RIFT)||p.name.equals(RIFT+"_lite"))) riftStarts.put(p.binding,now);
+        Cast c=closest(RIFT,source,0,100);
+        if (c!=null&&c.tick==tick) {
+            for (Modifier m:pendingMods) if (m.caster==source&&m.ability==c.ability&&
+                    m.name.equals("modifier_chaos_knight_reality_rift_debuff")&&
+                    (!good(c.target)||m.parent==c.target)) {
+                for (var pair:gathering.entrySet()) {
+                    int id=pair.getKey();
+                    RiftUnit old=pair.getValue();
+                    Entity unit=entity(id);
+                    Point to=position(unit);
+                    if (old.seen+100<now||to==null||old.point.distance(to)<2) continue;
+                    int role=id==source?0:id==m.parent?1:2;
+                    if (role==2 && !copies.containsKey(id)) continue;
+                    int j=slot(id);
+                    if (j>=0) {
+                        instantCuts.add(j);
+                        paths[j].at(c.time,to,mask(unit),true);
+                    }
+                    phase(c.time,c.time+1,knight,RIFT,id,j,old.point,to,old.vis&mask(unit),0,role);
+                }
+                break;
+            }
+            gathering.clear();riftStarts.clear();
+        }
+        riftStarts.entrySet().removeIf(pair->pair.getValue()+900<now||deleted.contains(pair.getKey()));
+        gathering.clear();
+        for (int id:riftStarts.keySet()) {
+            Entity unit=entity(id);
+            Point point=position(unit);
+            if (point!=null) gathering.put(id,new RiftUnit(now,point,mask(unit)));
+        }
+    }
+
     private void updateObjects(int tick) throws IOException {
         updateConnections(tick);
         updateIoTethers();
@@ -6513,7 +6879,17 @@ public final class BattleExport {
         if (t==game.startTick || !dazzleRoster) dazzleRoster=Arrays.asList(game.heroNames).contains("dazzle");
         if (dazzleRoster) updateDazzle(t);
         if (!clockRoster && t==game.startTick) clockRoster=Arrays.asList(game.heroNames).contains("rattletrap");
+        if (t==game.startTick) {
+            lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);
+        }
         recordLogs();
+        if (!livePhases.isEmpty()) finishPhases(now,false);
+        if (lancer>=0||knight>=0) replicaTick(t);
+        if (ember>=0) {
+            emberTick(t);
+            if (dash!=null) paths[ember].at(now,position(game.heroes[ember]),mask(game.heroes[ember]),false);
+        }
+        stateTimes.clear();
         actions(t);
         updateChannels(t);
         maledictSounds.clear();
@@ -6682,6 +7058,13 @@ public final class BattleExport {
         List<Object> tracks=new ArrayList<>();
         for (Path p:paths) tracks.add(p.data);
         Map<String,Object> out=new LinkedHashMap<>();
+        if (fist!=null) fist.close(now+1,null);
+        for (Remnant r:burning.values()) r.close(now+1,null,false);
+        if (!remnants.isEmpty()) out.put("remnants",remnants);
+        finishPhases(now+1,true);
+        for (Replica r:copies.values()) r.close(now+1);
+        if (!replicas.isEmpty()) out.put("replicas",replicas);
+        if (!phases.isEmpty()) out.put("phases",phases);
         // Append innate names after the existing dictionaries are complete.
         List<Object[]> passives=new ArrayList<>();
         for (BattleInnates.Span s:innates.finish(now+1)) {
