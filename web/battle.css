@@ -228,3 +228,8 @@
 .battleTideAnchorHp i{display:block;width:4px;height:6px;border-radius:1px;background:#1d333b;border:1px solid #598996}
 .battleTideAnchorHp i.on{background:#7cf6e8;border-color:#bffef7}
 .battleTideAnchorHp i.half{background:linear-gradient(90deg,#7cf6e8 50%,#1d333b 50%);border-color:#93e3db}
+
+.dkFormMark{position:relative;display:inline-grid;place-items:center;width:18px;height:16px;color:var(--mark-color)}
+.dkFormMark svg{width:15px;height:15px;fill:currentColor;stroke:#301a36;stroke-width:.6}
+.dkFormMark svg circle{fill:#fff;stroke:none}
+.dkFormMark small{position:absolute;bottom:0;right:-3px;background:#211832;color:#fff;font:700 8px/1 system-ui;padding:1px;border-radius:2px}

@@ -425,7 +425,7 @@ final class BattleRules {
     }
     static boolean direct(String k) {
         return k.equals("sniper_assassinate") || k.equals("sven_storm_bolt") ||
-            k.equals("dragon_knight_dragon_tail") || k.equals(CASK) || k.equals("tidehunter_gush");
+            k.equals("dragon_knight_dragon_tail") || k.equals("alchemist_unstable_concoction_throw") || k.equals(CASK) || k.equals("tidehunter_gush");
     }
     static boolean motion(String k) {
         return k.equals("modifier_item_forcestaff_active") || k.startsWith("modifier_item_hurricane_pike_active")
