@@ -3,6 +3,8 @@ const main='9165034472',shard='9166522850',shot='sniper_assassinate',rain='snipe
 const invoker=['sniper','invoker'],techies=['sniper','techies'],rainfall=[11527,21072],duel=['sniper','faceless_void'];
 require('./capture-battle-scenes.cjs')([
  [main,418.933,'01-lock',8,invoker,shot],
+ [main,418.933,'01b-radiant',8,invoker,'rad'],
+ [main,418.933,'01c-dire',8,invoker,'dire'],
  [main,420.2,'02-flight',8,invoker,shot],
  [main,420.467,'03-hit',8,invoker,shot],
  [main,514.8,'04-warning',8,rainfall,rain],
@@ -24,4 +26,6 @@ require('./capture-battle-scenes.cjs')([
  [shard,3090.4,'16d-three',8,[22098,21735],rain],
  ['9169499976',2388.16,'17-pair',8,['sniper','antimage','obsidian_destroyer'],bomb],
  ['9169499895',2772.23,'18-meepo',8,['sniper','meepo'],bomb],
+ ['9169499895',2772.45,'19-meepo-land',8,['sniper','meepo'],bomb],
+ ['9169499895',2774.534,'20-meepo-end',8,'meepo'],
 ]);
