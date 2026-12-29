@@ -12,6 +12,10 @@ const BattleIndex=(()=>{
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
  const relocate='wisp_relocate';
+ const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi',morph='morphling_replicate',
+  morphBack='morphling_morph_replicate',strShift='morphling_morph_str',agiShift='morphling_morph_agi',
+  morphManager='modifier_'+morph+'_manager',shiftSkill=k=>k===strShift||k===agiShift,
+  morphHidden=s=>s.kind==='modifier_morphling_adaptive_strike'||s.skill==='morphling_ebb_and_flow';
  const swarm='weaver_the_swarm',shukuchi='weaver_shukuchi',lapse='weaver_time_lapse',allyLapse=lapse+'_ally',
   swarmState='modifier_weaver_swarm_debuff',shukuchiState='modifier_weaver_shukuchi';
  const isLapse=k=>k===lapse||k===allyLapse;
@@ -80,6 +84,7 @@ const BattleIndex=(()=>{
   'windrunner_powershot invoker_emp invoker_tornado invoker_ice_wall invoker_chaos_meteor abyssal_underlord_firestorm '+blast+' '+
   'witch_doctor_paralyzing_cask lion_impale lion_voodoo lion_mana_drain mirana_arrow sven_storm_bolt '+
   'spirit_breaker_charge_of_darkness wisp_tether pudge_meat_hook '+relocate+' '+perch+' '+spring+' '+swap+' '+walk+' '+reverse+' '+trollAxes+' '+trollRage+' '+gaze+' '+coldBlood+' '+deathWard+' '+switcheroo).split(' '));
+ for(const k of [waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  // Future heroes such as bane_fiends_grip can opt in here once verified.
  const targetedChannels={
@@ -91,6 +96,7 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
   if(k===ssChicken||k===ssChickenSpeed)return 'buff';
   if(k==='modifier_'+ssHex||k==='modifier_'+ssShackles)return 'stun';
   if(k===ssFriend)return 'other';
@@ -385,7 +391,8 @@ const BattleIndex=(()=>{
   const bearer=c=>/^npc_dota_lone_druid_bear[1-4]?$/.test(cfg(c[23]))?'熊灵':
     c[22]>=0&&c[22]===c[24]?'分身':'';
   const slot=j=>Number.isInteger(j)&&j>=0&&j<data.heroNames.length;
-  const monkey=j=>hasMonkeyKing&&Replay.key(data.heroNames[j])==='monkey_king';
+  const water=j=>slot(j)&&Replay.key(data.heroNames[j])==='morphling';
+  const monkey=(j,skill)=>hasMonkeyKing&&(Replay.key(data.heroNames[j])==='monkey_king'||skill===spring&&water(j));
   const same=(j,side)=>slot(j)&&(data.teams?.[j]===(side==='rad'?2:3));
   const own=(j,side)=>side==='all'||(side==='rad'||side==='dire')&&same(j,side);
   const hiddenSwaps=b?.heroMarks?.some(r=>r[3]===1)?new Intervals():null;
@@ -411,7 +418,7 @@ const BattleIndex=(()=>{
   const showCast=(c,side,t)=>c&&c[0]<=t&&(side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j)=>validKey(k)&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
+  const allowedKey=(k,j)=>validKey(k)&&k!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
    allowed(p,'skill',k)&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
     Object.hasOwn(p.overrides,'skill:'+k)));
   // Private detail data. A visible enemy, including a public kill,
@@ -451,7 +458,7 @@ const BattleIndex=(()=>{
   }
   for(const [i,heroName] of data.heroNames.entries()){
    const k=Replay.key(heroName);
-   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter)));
+   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>sk!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter)));
    if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
    if(k==='faceless_void')skills.get(i).add(reverse);
    if(k==='centaur')skills.get(i).add(mount);
@@ -497,7 +504,7 @@ const BattleIndex=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(!validKey(k)||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter)continue;
+    if(!validKey(k)||k==='morphling_ebb_and_flow'||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter)continue;
     if(k.startsWith('item_'))items.add(k);
     else{
      // A clone can share the selected hero's name but never its handle.
@@ -508,7 +515,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||morphHidden(s)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -703,14 +710,20 @@ const BattleIndex=(()=>{
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
+   let hold=1450;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
+    if(key===waveform||key===adaptive){
+     hold=key===waveform?760:420;
+     if(!water(c[2])||r[0]<c[0]||r[1]<r[0]||!worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||
+        (key===waveform?r[3]!==c[2]:!slot(c[3])||r[3]!==c[3]||r[3]===c[2]))continue;
+    }
     if(isLapse(key)){
      if(!validRewind(r,c,key)||rewinds.has(r[2]))continue;
      rewinds.set(r[2],r);
     }
    }
-   const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+1450,untilNextWalk.get(r)??Infinity):r[1];
+   const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+hold,untilNextWalk.get(r)??Infinity):r[1];
    index.add(kind,r,r[0],end);
    if(kind==='regions'&&castKey(b.casts[r[2]])==='pudge_meat_hook'&&(r[9]&2048)){
     const info=hookCatch.get(r[2])||{slot:-1,handle:0,catchUnit:null};
@@ -737,8 +750,9 @@ const BattleIndex=(()=>{
    // prolong the warning or identify any particular victim.
    if(kind==='regions'&&(r[9]&2048))index.add('impact',r,r[0],r[0]+275);
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
-   if(kind==='channels'&&(r[3]>0||monkey(b.casts[r[2]][2])&&castKey(b.casts[r[2]])===spring)&&(end>r[0]||r[7]===-1&&end===r[0])){
-    if(monkey(b.casts[r[2]][2])&&castKey(b.casts[r[2]])===spring){
+   const jumping=kind==='channels'&&castKey(b.casts[r[2]])===spring&&monkey(b.casts[r[2]][2],spring);
+   if(kind==='channels'&&(r[3]>0||jumping)&&(end>r[0]||r[7]===-1&&end===r[0])){
+    if(jumping){
      if(springEnds[r[9]]){
       const proof=Math.max(end,r[10]??end);
       index.add('springEnd',r,proof,proof+700);
@@ -920,7 +934,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(morphHidden(r)||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -956,7 +970,34 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(centaurBadge(r)){
+     if(shiftSkill(r.skill)&&r.kind==='modifier_'+r.skill&&water(r.target)){
+      // A tap followed by an immediate off event must not leave a
+      // 760 ms cast caption. Only the active toggle receives an icon.
+      if(!reveal||!allowedKey(r.skill)||r.switchCast==null||!showCast(b.casts[r.switchCast],side,t))continue;
+      mark.detail=r.skill===strShift?'morph-str':'morph-agi';
+      mark.label=r.skill===strShift?'转力量':'转敏捷';
+      holder.push(mark);
+     }else if(r.kind===morphManager&&water(r.target)){
+      if(!reveal||!r.copiedHero||!r.forms||!allowedKey(morph))continue;
+      const form=r.forms.find(([start,end])=>start<=t&&t<end);
+      // The stored return window is private when back in base form.
+      // A visible transformation never reveals the copied hero's position.
+      if(!own(r.target,side)&&(!form||!visible(form[2],side)||!known(r.target,form[0],side)||
+         !known(r.copySlot,millis(r.from),side)))continue;
+      mark.detail=form?'morph-copy':'morph-base';mark.copy=r.copiedHero;
+      mark.label=(form?'变形 · ':'本体 · 可切换为')+Replay.name(mark.copy);
+      if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      holder.push(mark);
+     }else if(r.kind==='modifier_stunned'&&r.skill===adaptive){
+      if(reveal){
+       if(!allowedKey(adaptive))continue;
+       mark.detail='morph-stun';mark.label='变体打击 · 眩晕';
+       if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      }
+      holder.push(mark);
+     }else if(centaurBadge(r)){
       if(reveal&&!allowedKey(r.skill)||!reveal&&r.skill!==stomp)continue;
       mark.family=r.kind;
       if(reveal){
@@ -1074,6 +1115,7 @@ const BattleIndex=(()=>{
      if(k.startsWith(rm)&&(r[3]<0||r[9]<=0||
        ![rmWhip,rmBox,rmDagger,rmWheel].includes(k)||
        !(r[12]&rmHit)&&k!==rmWhip&&k!==rmBox))continue;
+     if((k===waveform||k===adaptive)&&(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)))continue;
      if(k===swarm||k===shukuchi&&(!shukuchiHits.has(r)||!p.layers.flights))continue;
      const burst=k===maledict&&!!(r[12]&2048),flash=k===sdRelease||k===sdCleanse;
      if(k===maledict&&b?.diagnostics?.maledictEvidence&&Replay.key(data.heroNames[r[2]])==='witch_doctor'&&!burst)continue;
@@ -1178,9 +1220,9 @@ const BattleIndex=(()=>{
     const replica=kind==='regions'&&(r[9]&32768)?cfg(r[25]):null;
     // A Spring channel can start on the entity clock before the combat
     // log. Only its owner/full view may see that exact first tick.
-    if(kind==='channels'&&monkey(c[2])&&k===spring){if(!own(c[2],side))continue;}
+    if(kind==='channels'&&monkey(c[2],k)&&k===spring){if(!own(c[2],side))continue;}
     else if(kind==='channels'&&k===deathWard&&Replay.key(data.heroNames[c[2]])==='witch_doctor'&&own(c[2],side)){}
-    else if(!(kind==='regions'&&monkey(c[2])&&k===army&&(r[9]&8)&&own(c[2],side))&&
+    else if(!(kind==='regions'&&monkey(c[2],k)&&k===army&&(r[9]&8)&&own(c[2],side))&&
         !showCast(c,side,t))continue;
     if(replica){
      if(!p.layers.states||side!=='all'||!allowed(p,'state',replica))continue;
@@ -1316,9 +1358,9 @@ const BattleIndex=(()=>{
        rewind:true,ally:k===allyLapse,at:from,phase:(t-from)/(end-from)});
       continue;
      }
-     if(k===blast&&!p.layers.flights)continue;
+     if((k===blast||k===adaptive||k===waveform)&&!p.layers.flights)continue;
      if(side!=='all'){
-      if(k===blast){
+      if(k===blast||k===adaptive){
        if(!visible(r[8],side)||!showCast(c,side,from)||!showCast(c,side,t)||
           t>=r[1]&&!known(r[3],r[1],side))continue;
       }else if(!same(r[3],side)||!same(actor,side))continue;
@@ -1394,7 +1436,7 @@ const BattleIndex=(()=>{
   function playbackTime(from,to,side){
    const missed=index.missed(millis(from),millis(to),r=>{
     const c=b.casts[r[2]];
-    return allowedKey(castKey(c))&&(monkey(c[2])&&castKey(c)===spring?own(c[2],side):showCast(c,side,r[0]));
+    return allowedKey(castKey(c))&&(monkey(c[2],spring)&&castKey(c)===spring?own(c[2],side):showCast(c,side,r[0]));
    });
    return missed===null?to:missed/1000;
   }

@@ -118,7 +118,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   if(c&&item.key==='witch_doctor_death_ward'&&c[0]-t<=70&&item.elapsed!=null&&
      d.heroNames[c[2]]==='witch_doctor'&&(team==null||d.teams[c[2]]===team))
    return b.channels.some(r=>r[2]===item.cast&&r[0]<=t&&t<r[1]&&t-r[0]===item.elapsed);
-  if(!c||c[0]-t>70||!b.heroMarks||d.heroNames[c[2]]!=='monkey_king'||team!=null&&d.teams[c[2]]!==team)return false;
+  if(!c||c[0]-t>70||!b.heroMarks||team!=null&&d.teams[c[2]]!==team)return false;
+  const hero=d.heroNames[c[2]];
+  if(hero!=='monkey_king'&&!(hero==='morphling'&&item.key==='monkey_king_primal_spring'))return false;
   if(item.key==='monkey_king_primal_spring'&&item.elapsed!=null&&item.outcome==null)
    return b.channels.some(r=>r[2]===item.cast&&r.length>=11&&r[0]<=t&&t<r[1]&&t-r[0]===item.elapsed);
   return item.key==='monkey_king_wukongs_command'&&item.from!=null&&
@@ -308,11 +310,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(z.passenger!=null)assert.ok(proved[5]===z.passenger&&d.teams[z.passenger]===team,d.id+' hidden passenger');
    }
    for(const m of s.moves){
-    if(m.key==='invoker_deafening_blast'){
+    if(m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'){
      const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
        r[4]===m.origin[0]&&r[5]===m.origin[1]);
      assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
-       (t<r[1]||known(m.actor,r[1],team)),d.id+' unknown blast movement path');
+       (t<r[1]||known(m.actor,r[1],team)),d.id+' unknown knockback path');
+     if(m.key==='morphling_adaptive_strike_agi')assert.equal(b.casts[m.cast][3],m.actor,d.id+' wrong adaptive target');
     }else assert.ok(d.teams[m.actor]===team,d.id+' hidden movement path');
    }
    for(const m of s.connections){

@@ -7,6 +7,7 @@ const BattleView=(()=>{
  const tau=2*Math.PI,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
+ const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
  const relocate='wisp_relocate';
  const callDown='gyrocopter_call_down',flak='gyrocopter_flak_cannon',gyroHoming='gyrocopter_homing_missile';
  const stomp='centaur_hoof_stomp',cartRide='centaur_mount';
@@ -37,6 +38,7 @@ const BattleView=(()=>{
   voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death',
   hook='pudge_meat_hook',dismember='pudge_dismember';
  const color=k=>Object.hasOwn(targetedChannels,k)?targetedChannels[k].color:k===hook?'#ff8c5a':
+  k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
   k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===lapse||k===allyLapse?'#66f2ce':k==='weaver_the_swarm'?'#d9ec79':k==='weaver_shukuchi'?'#8ceee8':k===stomp?'#e9a96b':k===nightVoid?'#b5a1ff':k===nightFear?'#e0a2f0':k===callDown?'#ffba62':k===gyroHoming?'#9ce7f8':k==='medusa_cold_blooded'?'#b6e97a':k==='invoker_chaos_meteor'?'#ff9c52':k===avalanche?'#f4bc9c':k===nova?'#91d6ff':k===smoke?'#d9b2ff':k===voodoo?'#e7a6ff':
@@ -57,7 +59,9 @@ const BattleView=(()=>{
    const freeze=r.detail==='cold-freeze';
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
-   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+(freeze?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill))+
+   const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
+    freeze?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
+   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+icon+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':r.count?'<small>'+esc(r.count)+'</small>':'')+'</span>';
   }).join('');
   if(!m)return details;
@@ -67,7 +71,10 @@ const BattleView=(()=>{
    (regular.length>1?'<sup>+'+(regular.length-1)+'</sup>':'')+'</span>';
  }
  function mount(model,data,review,render,clock){
+  const water=actor=>Replay.key(data.heroNames[actor])==='morphling';
   const monkey=actor=>model.hasMonkeyKing&&Replay.key(data.heroNames[actor])==='monkey_king';
+  const monkeyBasics=actor=>monkey(actor)||model.hasMonkeyKing&&water(actor);
+  const shift=(actor,key)=>water(actor)&&(key==='morphling_morph_str'||key==='morphling_morph_agi');
   const $=s=>document.querySelector(s),canvas=$('#battleCanvas'),ctx=canvas.getContext('2d');
   const labels=$('#battleLabels'),quick=$('#quickLayers'),button=$('#mapLayers'),p=model.p;
   let activeGroup='global';
@@ -620,7 +627,7 @@ const BattleView=(()=>{
      continue;
     }
     if(!inView([x,y],r+3))continue;
-    if(k===spring&&monkey(z.actor)){
+    if(k===spring&&monkeyBasics(z.actor)){
      if(z.warning||r<=0)continue;
      // The jump has landed. Contrast the boundary against the terrain
      // without adding a second cast caption or a fake airborne arc.
@@ -801,6 +808,26 @@ const BattleView=(()=>{
    }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(m.key===waveform||m.key===adaptive){
+     const ink=color(m.key),wave=m.key===waveform,pin=points.find(p=>p.i===m.actor);
+     const occupied=pin&&Math.hypot(pin.u-b[0],pin.v-b[1])<=size*.6;
+     if(dist>.2){
+      const dx=(b[0]-a[0])/dist,dy=(b[1]-a[1])/dist;
+      path([a,b],wave?'#0d748eaa':'#15374c',wave?5:3);
+      const trim=occupied?size/2+3:0;
+      if(dist>trim+5)arrow(a,[b[0]-dx*trim,b[1]-dy*trim],ink,wave?2.1:1.7);
+      else if(occupied){
+       // The real push can be smaller than a pin. Keep its world line
+       // to scale and put only the directional chevron outside the pin.
+       const x=pin.u+dx*(trim+6),y=pin.v+dy*(trim+6);
+       const chevron=[[x-dy*4,y+dx*4],[x+dx*5,y+dy*5],[x+dy*4,y-dx*4]];
+       path(chevron,'#0a1724',4);path(chevron,ink,2);
+      }
+      if(wave)circle(...a,3,null,ink+'c0',1.25);
+     }
+     if(wave&&m.ended)circle(...b,occupied?size/2+3:6,ink+'20',ink,1.7);
+     continue;
+    }
     if(m.rewind){
      const ink=color(m.key),age=time-m.at;
      if(Math.hypot(m.origin[0]-m.dest[0],m.origin[1]-m.dest[1])>=48&&dist>=4){
@@ -911,10 +938,12 @@ const BattleView=(()=>{
    for(const c of scene.casts){
     if(c.superseded)continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
-    if(k===perch&&monkey(c.actor))continue;
+    if(shift(c.actor,k)||k===waveform&&scene.moves.some(m=>m.cast===c.cast)||
+       k==='morphling_morph_replicate'&&scene.badges.get(c.actor)?.some(m=>m.copy))continue;
+    if((k===perch||k===spring||k===springEarly)&&monkeyBasics(c.actor))continue;
     if(k===army&&monkey(c.actor))continue;
     if(k==='shadow_shaman_shackles'&&scene.channels.some(q=>q.key===k&&q.cast===c.cast&&q.bar&&!q.interrupted))continue;
-    if((k===spring||k===springEarly||k===transfigure)&&monkey(c.actor))continue;
+    if(k===transfigure&&monkey(c.actor))continue;
     const unit=scene.areas.find(z=>z.replica&&z.cast===c.cast);
     const a=pin?[pin.u,pin.v]:px(unit?.point??c.point);
     if(c.aim&&c.origin[0]>0&&time-c.at<500)arrow(px(c.origin),px(c.aim),'#e1f7ffbb',1.1,true);
@@ -937,6 +966,7 @@ const BattleView=(()=>{
      color(k),c.item||suffix||unit?null:c.cast);
    }
    for(const c of scene.toggles){
+    if(shift(c.actor,c.key))continue;
     const pin=points.find(q=>q.i===c.actor),k=c.key;
     const a=pin?[pin.u,pin.v]:px(c.point);
     label(k,a,c.item?3:7,c.item?1.95:-1.1,art(k),(zoom>=2?switchName(k)+' · ':'')+switchText(k,true),'#93ffcb');
@@ -965,6 +995,7 @@ const BattleView=(()=>{
    }
    const trails=[];
    for(const f of scene.flights){
+    if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
     if(f.key===blast&&f.cone){
      // A forward-moving band with a bright front. Keep the world
@@ -1162,7 +1193,7 @@ const BattleView=(()=>{
      if(pin&&!c.interrupted)wardTimer(pin,c,'死亡守卫引导','#efbd86');
      continue;
     }
-    if(c.key===spring&&monkey(c.actor)||c.charge){
+    if(c.key===spring&&monkeyBasics(c.actor)||c.charge){
      if(pin)channelBar(pin,c);
      continue;
     }
