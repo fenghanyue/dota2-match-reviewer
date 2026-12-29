@@ -959,6 +959,24 @@ public final class BattleExport {
                 return;
             }
         }
+        boolean cinder=entry!=null && ("modifier_"+CINDER).equals(k) && rules.enabled(CINDER);
+        if (cinder && entry.hasCreationTime() && entry.hasDuration()) {
+            // The physical barrel hit is not ignition. The same serial gets
+            // a new start and *remaining* duration on ignition. Compare the
+            // two expiry stamps, including same-tick updates and resistance.
+            int serial=entry.getSerialNum();
+            float expiry=entry.getCreationTime()+entry.getDuration();
+            Float previous=brewExpiry.put(serial,expiry);
+            if (previous!=null && expiry>previous+0.05f && expiry<=previous+3.01f &&
+                    old!=null && old.serial==serial && old.parent==entry.getParent() &&
+                    old.ability==entry.getAbility() && ignited.add(serial)) {
+                Modifier burning=new Modifier(serial,old.parent,old.caster,old.ability,old.aura,
+                    old.name,entry.getAbilityLevel(),millis(entry.getDuration()),old.isAura);
+                modifiers.put(id,burning);
+                pendingMods.add(burning);
+                return;
+            }
+        }
         if (entry!=null && silencerKind(k)>=0 && entry.hasCreationTime()) {
             Float before=silencerCreation.put(entry.getSerialNum(),entry.getCreationTime());
             // Refresh of an existing entity can keep its serial. A newer
@@ -989,6 +1007,9 @@ public final class BattleExport {
             endedMods.add(old.serial);
             if (entry==null || old.serial!=entry.getSerialNum()) {
                 silencerCreation.remove(old.serial);
+                if (("modifier_"+CINDER).equals(old.name)) {
+                    brewExpiry.remove(old.serial);ignited.remove(old.serial);
+                }
                 windTimes.remove(old.serial);
             }
             Motion motion=forced.get(old.serial);
@@ -1015,9 +1036,10 @@ public final class BattleExport {
         Arrays.fill(pendingAim,null);
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
+        brewExpiry.clear();ignited.clear();barrels.clear();
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
         windLive.clear();windTimes.clear();
-        instantCuts.clear();shukuchi.clear();silencerActive.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        instantCuts.clear();shukuchi.clear();trackedDebuffs.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
         chakramTurns.clear();
         for (Path p:paths) p.timberSpeed=0;
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
@@ -2919,6 +2941,11 @@ public final class BattleExport {
         p.used=true;
         // Rubick's temporary stacks can expire between launch and impact.
         int at=Math.max(cast.time,now),base=ray?launchRadius:radius(cast);
+        if (CINDER.equals(skill)) {
+            Barrel barrel=barrels.remove(cast.id);
+            if (barrel!=null && barrel.shot.aim.near(p.origin) && at>cast.time)
+                finishShot(barrel.shot,barrel.id,at,false);
+        }
         float measured=rules.candidate(skill,p.name,p.rx,p.ry,p.rz),expected=base;
         float size=rules.size(skill,p.name,base,p.rx,p.ry,p.rz);
         if (BattleRules.WHIP.equals(skill) && measured>0) {
@@ -3507,7 +3534,31 @@ public final class BattleExport {
         p.used=true;
     }
 
+    // Two linear dummy projectiles carry the barrel and the wider spray.
+    // Only the visible barrel has both world endpoints (CP0/CP3) and CP1
+    // speed. Pair it with the independent landing particle by cast number.
+    private record Barrel(int id,Shot shot) {}
+    private final Map<Integer,Barrel> barrels=new HashMap<>();
+    private void brewParticle(int id,Particle p) throws IOException {
+        boolean barrel=BARREL.equals(p.name);
+        String key=barrel?CINDER:CLAP;
+        if (!rules.enabled(key)||p.origin==null||!good(p.caster)||p.rx<=0||p.rx!=p.ry||p.rx!=p.rz) return;
+        Cast c=closest(key,p.caster,0,100);
+        if (c==null||c.slot<0||Math.abs(c.time-now)>100) return;
+        if (barrel) {
+            if (p.axis==null||p.rx!=950||p.origin.distance(p.axis)<1) return;
+            barrels.put(c.id,new Barrel(id,new Shot(c,c.time,p.origin,p.axis,p.rx,0)));
+        } else {
+            if (p.rx>4000||!flashes.add(c.id)) return;
+            int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE;
+            add(regions,c.time,c.time,c.id,c.source,p.origin.x,p.origin.y,p.rx,0,mask(entity(c.source)),proof,
+                c.time,List.of(),List.of(),BattleRules.RING,c.time,0,0,0,c.time,-1,p.rx,400+areaBonus(c),now,now,-1);
+        }
+        p.used=true;
+    }
+
     private void particleStart(int id,Particle p) throws IOException {
+        if (CLAP.equals(p.name)||BARREL.equals(p.name)) {brewParticle(id,p);return;}
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
         if (SNAP_BLOB.equals(p.name)||SNAP_LINGER.equals(p.name)||SNAP_LAND.equals(p.name)) {
             snapParticle(id,p);return;
@@ -4090,10 +4141,15 @@ public final class BattleExport {
                     0,-1,-1,DZ_TOUCH,-1);
         }
     }
+    private static final String CINDER="brewmaster_cinder_brew", CLAP="brewmaster_thunder_clap",
+        BARREL="brewmaster_barrel_of_ale";
+    private final List<Object[]> brewStates=new ArrayList<>();
+    private final Map<Integer,Float> brewExpiry=new HashMap<>();
+    private final Set<Integer> ignited=new HashSet<>();
     private static final String SIL_LAST="silencer_last_word", SIL_GLOBAL="silencer_global_silence",
         SIL_CURSE="silencer_curse_of_the_silent", SIL_AREA_TALENT="special_bonus_unique_silencer_4";
     private final List<Object[]> silencerStates=new ArrayList<>();
-    private final Map<Integer,SilencerState> silencerActive=new LinkedHashMap<>();
+    private final Map<Integer,TrackedDebuff> trackedDebuffs=new LinkedHashMap<>();
     private final Map<Integer,Float> silencerCreation=new HashMap<>();
 
     private static int silencerKind(String name) {
@@ -4106,12 +4162,14 @@ public final class BattleExport {
             default -> -1;
         };
     }
-    private final class SilencerState {
+    private final class TrackedDebuff {
         final Modifier m;
+        final List<Object[]> rows;
         final int from=now,kind,target,actor,targetMask,sourceMask;
         final boolean copy;
         final List<Integer> track=new ArrayList<>();
-        SilencerState(Modifier m,int kind,int target,int actor,boolean copy) {
+        TrackedDebuff(List<Object[]> rows,Modifier m,int kind,int target,int actor,boolean copy) {
+            this.rows=rows;
             this.m=m;this.kind=kind;this.target=target;this.actor=actor;this.copy=copy;
             targetMask=mask(entity(m.parent));sourceMask=mask(entity(m.caster));
         }
@@ -4127,23 +4185,31 @@ public final class BattleExport {
         void close(int end) throws IOException {
             trimAfter(track,4,end-1);
             if (end>from&&(!copy||!track.isEmpty()))
-                add(silencerStates,from,end,kind,target,actor,m.parent,m.serial,m.duration,targetMask,sourceMask,copy?1:0,track);
+                add(rows,from,end,kind,target,actor,m.parent,m.serial,m.duration,targetMask,sourceMask,copy?1:0,track);
         }
     }
-    private void updateSilencer(int tick) throws IOException {
-        for (var it=silencerActive.values().iterator();it.hasNext();) {
-            SilencerState state=it.next();
+    private void updateTrackedDebuffs(int tick) throws IOException {
+        for (var it=trackedDebuffs.values().iterator();it.hasNext();) {
+            TrackedDebuff state=it.next();
             if (endedMods.contains(state.m.serial)||endedUnit(state.m.parent)) {
                 state.close(now);it.remove();
             } else state.sample();
         }
         for (Modifier m:pendingMods) {
-            int kind=silencerKind(m.name);
+            boolean brew=("modifier_"+CINDER).equals(m.name)||("modifier_"+CLAP).equals(m.name);
+            int kind=brew?(m.name.endsWith(CLAP)?2:ignited.contains(m.serial)?1:0):silencerKind(m.name);
             if (kind<0||endedMods.contains(m.serial)||endedUnit(m.parent)) continue;
             int actor=slot(m.caster),target=slot(m.parent);
-            if (actor<0||!"silencer".equals(game.heroNames[actor])||m.caster==m.parent) continue;
-            String expected=kind<2?SIL_LAST:kind==2?SIL_GLOBAL:SIL_CURSE,button=spell(entity(m.ability));
-            if (!rules.enabled(expected)||!(expected.equals(button)||kind==3&&SIL_GLOBAL.equals(button))) continue;
+            if (actor<0||m.caster==m.parent) continue;
+            String button=spell(entity(m.ability));
+            if (brew) {
+                String expected=kind==2?CLAP:CINDER;
+                if (m.isAura||m.duration<=0||!expected.equals(button)||!rules.enabled(expected)) continue;
+            } else {
+                if (!"silencer".equals(game.heroNames[actor])) continue;
+                String expected=kind<2?SIL_LAST:kind==2?SIL_GLOBAL:SIL_CURSE;
+                if (!rules.enabled(expected)||!(expected.equals(button)||kind==3&&SIL_GLOBAL.equals(button))) continue;
+            }
             Entity unit=entity(m.parent);
             boolean copy=target<0;
             if (copy) {
@@ -4154,8 +4220,8 @@ public final class BattleExport {
                 if (target<0||!"meepo".equals(game.heroNames[target])) continue;
             }
             if (Objects.equals(game.teams[actor],game.teams[target])) continue;
-            SilencerState state=new SilencerState(m,kind,target,actor,copy);
-            SilencerState prior=silencerActive.put(m.serial,state);
+            TrackedDebuff state=new TrackedDebuff(brew?brewStates:silencerStates,m,kind,target,actor,copy);
+            TrackedDebuff prior=trackedDebuffs.put(m.serial,state);
             if (prior!=null) prior.close(now);
             state.sample();
         }
@@ -5826,7 +5892,8 @@ public final class BattleExport {
         updateTroll(tick);
         updateDeathWards(tick);
         updateMedusaGaze();
-        updateSilencer(tick);
+        updateTrackedDebuffs(tick);
+        if (!barrels.isEmpty()) barrels.values().removeIf(b->now-b.shot.from>3000);
         shamanJars.values().removeIf(j->now>j.expected+135);
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
@@ -5851,6 +5918,7 @@ public final class BattleExport {
             if (p!=null) {
                 // At point-blank range creation and destruction can be
                 // in one packet. Keep the launch but draw no travel time.
+                if (BARREL.equals(p.name)) brewParticle(id,p);
                 if (p.shot==null && p.name.equals("hoodwink_bushwhack_projectile")) particleStart(id,p);
                 if (p.shot!=null) finishShot(p.shot,id,now,false);
             }
@@ -6129,7 +6197,7 @@ public final class BattleExport {
                 ability,state,s.serial(),s.count());
         }
         for (MedusaGaze mark:medusaGazes.values()) mark.finish(now+1);
-        for (SilencerState state:silencerActive.values()) state.close(now+1);
+        for (TrackedDebuff state:trackedDebuffs.values()) state.close(now+1);
         for (DazzleProjection z:dazzleLive.values()) z.finish(now+1);
         if (!dazzleProjection.isEmpty()) out.put("dazzleProjection",dazzleProjection);
         for (DeathWardCue ward:deathWardCues.values()) ward.finish(now+1);
@@ -6138,6 +6206,7 @@ public final class BattleExport {
         if (Arrays.asList(game.heroNames).contains("silencer")&&
                 (rules.enabled(SIL_LAST)||rules.enabled(SIL_GLOBAL)||rules.enabled(SIL_CURSE)))
             out.put("silencerStates",silencerStates);
+        if (!brewStates.isEmpty()) out.put("brewStates",brewStates);
         for (int j=0;j<10;j++) endIoOrbit(j,now+1);
         if (!ioSpiritRows.isEmpty()) out.put("ioSpirits",ioSpiritRows);
         for (Relocation leg:relocating.values()) leg.stop(now+1);
