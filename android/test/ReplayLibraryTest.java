@@ -561,6 +561,15 @@ public final class ReplayLibraryTest {
         check(score(lib,A)==9,"fresh native parse with richer map upgrades legacy");
         publish(lib,fixture(stage,A,false,1),false,null);
         check(score(lib,A)==9,"older JSON cannot downgrade");
+        // New links and moves reuse existing layer names. An on-device
+        // reimport must be able to upgrade those rows with the same index.
+        JSONObject prior=new JSONObject((String)preferences.get("meta:"+A));
+        preferences.put("meta:"+A,prior.put("nativeRevision",9).toString());
+        lib=new ReplayLibrary(dir,prefs());
+        publish(lib,fixture(stage,A,true,11),true,null);
+        check(score(lib,A)==11,"reimport upgrades pre-Sniper battle rows");
+        publish(lib,fixture(stage,A,true,12),true,null);
+        check(score(lib,A)==11,"same exporter still deduplicates");
         publish(lib,fixture(stage,A,true,10),true,A);
         check(score(lib,A)==10&&score(lib,B)==8,"explicit comparable reparse only updates requested match");
         try{publish(lib,fixture(stage,B,true,3),true,A);throw new AssertionError("wrong match accepted");}
