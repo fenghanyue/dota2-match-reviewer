@@ -374,6 +374,18 @@ public final class ReplayLibraryTest {
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Bane interval "+bad);}
                 catch(IOException expected){}
             }
+            String replica="[100,500,1,0,1,22,91,330,17,11,[100,12000,13000,15]]";
+            String withReplica=silencerBattle.replace("\"hits\":[]","\"hits\":[],\"seerUnits\":["+replica+"]");
+            playerFixture(file,withReplica);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("seerUnits:1"),"keep native replica track");
+            for(String bad:List.of(replica.replace("500,1","500,7"),replica.replace("100,500","100,125502"),
+                    replica.replace("13000,15","13000,16"),replica.replace("22,91","22,0"),
+                    replica.replace("[100,12000","[600,12000"),replica.replace("0,1,22","0,2,22"))){
+                playerFixture(file,withReplica.replace(replica,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid replica "+bad);}
+                catch(IOException expected){}
+            }
             String bear="[0,500,1,22,[0,12000,13000,15],[0,100,450,10]]";
             String withBear=silencerBattle.replace("\"hits\":[]","\"hits\":[],\"spiritBears\":["+bear+",[500,601,1,22,[],[500,100]]]");
             playerFixture(file,withBear);
