@@ -110,7 +110,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    boundary(row[0]);boundary(row[1]);
    for(let j=0;j<row[7].length;j+=7)boundary(row[7][j]);
   }
-  for(const row of b.silencerStates||[]){
+  for(const row of [...(b.silencerStates||[]),...(b.brewStates||[])]){
    boundary(row[0]);boundary(row[1]);
    for(let j=0;j<row[11].length;j+=4)boundary(row[11][j]);
   }
@@ -270,6 +270,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      }else if(f.shard)assert.ok(known(c[3],r[0],team));
      continue;
     }
+    if(f.key==='brewmaster_earth_hurl_boulder'){
+     const c=b.casts[f.cast],row=b.flights.find(r=>r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
+     assert.ok(c&&row&&row[7]===c[5]&&row[8]===c[7]&&row[16]===c[6]&&c[3]===f.target&&
+      d.teams[c[24]]===team&&visible(row[14],team)&&known(f.target,t,team),d.id+' hidden Brewling flight');
+     for(let i=frameIndex(d.frames,row[0]/1000);i<=frameIndex(d.frames,t/1000);i++)
+      assert.ok(d.teams[f.target]===team||visible(d.frames[i][2]?.[f.target]?.[7],team),d.id+' hidden boulder target');
+     continue;
+    }
     if(f.key==='shredder_timber_chain'||f.key==='shredder_chakram'){
      const c=b.casts[f.cast];
      const r=b.flights.find(a=>a[9]===f.handle&&a[6]===f.cast&&a[3]===f.actor&&a[0]<=t&&t<a[1]);
@@ -319,11 +327,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7];
     const ownSwarm=f.key==='weaver_the_swarm'&&flight&&b.names[flight[2]]===f.key&&d.heroNames[f.actor]==='weaver'&&
       b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7]&&b.casts[flight[6]][0]<=t;
-    const ownFlame=f.key==='batrider_flamebreak'&&flight&&b.names[flight[2]]===f.key&&
+    const ownThrown=['batrider_flamebreak','brewmaster_cinder_brew'].includes(f.key)&&flight&&b.names[flight[2]]===f.key&&
       b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
       b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
     const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';
-    assert.ok((ownInvoker||ownJar||ownSwarm||ownFlame)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
+    assert.ok((ownInvoker||ownJar||ownSwarm||ownThrown)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
       d.id+' observer trajectory in '+side);
    }
    for(const a of s.actions){
@@ -522,6 +530,17 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(b.names[c[1]]==='antimage_counterspell'&&c[10]&256&&known(m.actor,t,team)&&known(m.actor,c[0],team));
     if(m.aim||m.spell)assert.ok(visible(c[4],team)&&known(c[3],t,team)&&known(c[3],c[0],team),d.id+' hidden reflected spell');
    }
+   for(const m of s.brewStates?.values()??[]){
+    if(!m.copy)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden brew target');
+    if(!m.handle)continue;
+    const r=b.brewStates.find(r=>r[0]===m.from&&r[1]>t&&r[5]===m.handle&&r[2]===Number(m.burning));
+    assert.ok(r&&r[0]<=t&&(d.teams[m.target]===team||visible(r[8],team)),d.id+' unverified brew mark');
+    if(m.copy){
+     let i=-1;for(let j=0;j<r[11].length&&r[11][j]<=t;j+=4)i=j;
+     assert.ok(i>=0&&(d.teams[m.target]===team||visible(r[11][i+3],team)),d.id+' hidden brew clone');
+     assert.deepEqual(Array.from(m.point),r[11].slice(i+1,i+3));
+    }
+   }
    for(const m of s.clockStates?.values()??[]){
     // A generic truesight row may share a rocket's skill, target and start.
     const source=b.links.find(r=>Number.isInteger(r[12])&&r[1]===m.target&&r[0]===m.from&&r[0]<=t&&(r[9]<0||t<r[9])&&
@@ -554,9 +573,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      assert.ok(d.teams[r[3]]===team||visible(r[8],team)&&visible(samples[i+3],team),d.id+' hidden carrier hit');
      continue;
     }
-    if(h.target===-1&&['silencer_last_word','silencer_curse_of_the_silent'].includes(h.key)){
-     const mode=h.key==='silencer_last_word'?1:3;
-     const row=b.silencerStates?.find(r=>r[2]===mode&&r[4]===h.actor&&r[5]===h.handle&&
+    if(h.target===-1&&['silencer_last_word','silencer_curse_of_the_silent','brewmaster_thunder_clap'].includes(h.key)){
+     const clap=h.key==='brewmaster_thunder_clap',mode=clap?2:h.key==='silencer_last_word'?1:3;
+     const row=(clap?b.brewStates:b.silencerStates)?.find(r=>r[2]===mode&&r[4]===h.actor&&r[5]===h.handle&&
       !!r[10]&&Math.abs(r[0]-h.at)<=35);
      assert.ok(row&&h.at<=t&&known(h.actor,h.at,team)&&known(h.actor,t,team),d.id+' unconfirmed clone hit');
      if(d.teams[row[3]]!==team){

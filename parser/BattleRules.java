@@ -10,6 +10,7 @@ final class BattleRules {
     static final String TROLL_AXES="troll_warlord_whirling_axes_melee", TROLL_TRANCE="troll_warlord_battle_trance",
         TROLL_ENSNARE="modifier_troll_warlord_berserkers_rage_ensnare";
     static final String WALK_REVERSE="faceless_void_time_walk_reverse";
+    static final String BREATH="jakiro_dual_breath", ICE_PATH="jakiro_ice_path", PYRE="jakiro_macropyre";
     static final Set<String> PUSH=Set.of("item_force_staff","item_hurricane_pike","item_force_boots",
         "item_psychic_headband","item_tpscroll","furion_teleportation","antimage_blink","queenofpain_blink",
         "pangolier_swashbuckle","faceless_void_time_walk","slark_pounce","mirana_leap");
@@ -482,8 +483,8 @@ final class BattleRules {
         return switch (k) {
             case "disruptor_kinetic_field", "mars_arena_of_blood", "monkey_king_wukongs_command" -> RING;
             case WALL, REPLICA, SNARE, "earthshaker_fissure" -> BARRIER;
-            case SLASH, FINGER -> BAND;
-            case FIRE -> CONE;
+            case SLASH, FINGER, ICE_PATH, PYRE -> BAND;
+            case FIRE, BREATH -> CONE;
             default -> 0;
         };
     }

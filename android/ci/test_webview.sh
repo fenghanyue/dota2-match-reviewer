@@ -79,7 +79,12 @@ extra() {
 }
 extra 447 9168079939_1594545068.dem.bz2
 extra 405 9169499873_389066106.dem.bz2
+# Exercise the new hero cues in the offline Android 14 player. These
+# additional replays need only the current desktop export.
 if [[ $mode == webview ]]; then
+  extra 189 9166249957_1698505117.dem.bz2
+  extra 154 9170099995_1908616169.dem.bz2
+  extra 271 9169039960_1851286398.dem.bz2
   extra 202 9166999913_2116158128.dem.bz2
   extra 153 9169591966_1041022396.dem.bz2
   extra 271 9169499895_365403528.dem.bz2
@@ -88,7 +93,7 @@ for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
   case "$id" in
-    9166999913|9169591966|9169499895) ;;
+    9166249957|9170099995|9169039960|9166999913|9169591966|9169499895) ;;
     *) CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json" ;;
   esac
   # Compare the APK's native output to the desktop export before indexing.
@@ -118,12 +123,15 @@ exercise() {
       9166999913) export BATTLE_START_SECONDS=9 ;;
       9169591966) export BATTLE_START_SECONDS=2037 ;;
       9169499895) export BATTLE_START_SECONDS=2778 ;;
+      9166249957) export BATTLE_START_SECONDS=3610 ;;
+      9170099995) export BATTLE_START_SECONDS=1327.8 ;;
+      9169039960) export BATTLE_START_SECONDS=695.7 ;;
       9165034472) export BATTLE_START_SECONDS=2476 ;;
       9168079939) export BATTLE_START_SECONDS=1972.1 ;;
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
     esac
     case "$variant:$id" in
-      old:9166999913|old:9169591966|old:9169499895) continue ;;
+      old:9166249957|old:9170099995|old:9169039960|old:9166999913|old:9169591966|old:9169499895) continue ;;
     esac
     echo "Testing $mode $variant $id"
     if [[ $mode == import && $variant == old ]]; then

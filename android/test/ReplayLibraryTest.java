@@ -344,6 +344,12 @@ public final class ReplayLibraryTest {
             String silencerBattle=",\"battle\":{\"version\":1,\"names\":[],\"casts\":[],\"regions\":[],\"flights\":[],"+
                 "\"channels\":[],\"moves\":[],\"links\":[],\"hits\":[],\"globals\":[],\"life\":[[0,1],[0,1]],"+
                 "\"paths\":[[],[]],\"silencerStates\":["+silencerState+"]}";
+            String brewBattle=silencerBattle.replace("silencerStates","brewStates");
+            playerFixture(file,brewBattle);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("brewStates:1"),"record Cinder Brew intervals");
+            playerFixture(file,brewBattle.replace("500,1,1","500,3,1"));
+            try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid brew phase");}
+            catch(IOException expected){}
             playerFixture(file,silencerBattle);
             ReplayLibrary.validate(file);
             check(ReplayLibrary.prepare(file,false).capabilities.contains("silencer:1"),"record native Silencer intervals");
@@ -353,6 +359,19 @@ public final class ReplayLibraryTest {
                     silencerState.replace("100,500","100,125502"))){
                 playerFixture(file,silencerBattle.replace(silencerState,bad));
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Silencer interval "+bad);}
+                catch(IOException expected){}
+            }
+            String bane="[100,500,0,0,1,22,11,13,37,3000,0,0,0,[100,12000,13000,15,13000,14000,13]]";
+            String withBane=silencerBattle.replace("\"hits\":[]","\"hits\":[],\"baneStates\":["+bane+"]")
+                .replace("\"names\":[],\"casts\":[]","\"names\":[\"bane_nightmare\"],\"casts\":[[100,0,0,1,15,11,13,22,3,1,0,6,0,13000,14000,3]]");
+            playerFixture(file,withBane);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("bane:1"),"record Bane states");
+            for(String bad:List.of(bane.replace("500,0","500,1"),bane.replace(",1,22,",",2,22,"),
+                    bane.replace("11,13","11,0"),bane.replace("14000,13","14000,16"),
+                    bane.replace("[100,12000","[99,12000"),bane.replace("100,500","100,125502"))){
+                playerFixture(file,withBane.replace(bane,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Bane interval "+bad);}
                 catch(IOException expected){}
             }
             String replica="[100,500,1,0,1,22,91,330,17,11,[100,12000,13000,15]]";
