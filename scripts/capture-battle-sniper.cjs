@@ -24,7 +24,7 @@ require('./capture-battle-scenes.cjs')([
  [shard,1311.5,'16b-cancel',6,['sniper','zuus'],shot],
  [shard,1311.933,'16c-alive',6,['sniper','zuus']],
  [shard,3090.4,'16d-three',8,[22098,21735],rain],
- ['9169499976',2388.16,'17-pair',8,['sniper','antimage','obsidian_destroyer'],bomb],
+ ['9169499976',2388.49,'17-pair',8,['sniper','antimage','obsidian_destroyer'],bomb],
  ['9169499895',2772.23,'18-meepo',8,['sniper','meepo'],bomb],
  ['9169499895',2772.45,'19-meepo-land',8,['sniper','meepo'],bomb],
  ['9169499895',2774.534,'20-meepo-end',8,'meepo'],
