@@ -1640,6 +1640,7 @@ const BattleView=(()=>{
     const pt=d=>a.map((v,i)=>v+(b[i]-v)*d/len);
     const start=pt(Math.min(size/2,len*.2)),tip=pt(len-Math.min(size/2+4,len*.25));
     arrow(start,tip,'#241939',4);arrow(start,tip,'#ffdf92',2.6);
+    guides.push({a:start,b:tip,r:7});
     label(m.key,pt(len*.5),1,-1.45,art(m.key),'转移','#ffdf92');
    }
    for(const m of scene.baneWakes??[])label(m.key,px(m.point),2,-1.3,art(m.key),m.reason,'#9ef3d4');
