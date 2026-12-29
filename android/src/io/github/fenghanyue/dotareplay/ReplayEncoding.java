@@ -15,7 +15,7 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestBattleUnitEnd,latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestBearEnd, latestWindEnd, latestSeerEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -32,6 +32,7 @@ final class ReplayEncoding {
         return value;
     }
     void check(boolean encoded,int players,double duration)throws IOException{
+        if(latestSeerEnd>Math.round(duration*1000)+1)throw invalid("seerUnits duration");
         if(latestBattleUnitEnd>Math.round(duration*1000)+1)throw invalid("battle unit duration");
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
@@ -374,6 +375,39 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    private void seerUnits(JsonReader j)throws IOException{
+        String field="seerUnits";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),type=number(j,field);
+            int actor=number(j,field),target=number(j,field);
+            if(from<0||end<=from||end>86500000||type<0||type>6||actor<0||target<0&&
+                    (target!=-1||type!=0&&type!=4))throw invalid(field);
+            maxPlayer=Math.max(maxPlayer,Math.max(actor,target));
+            for(int k=0;k<3;k++){
+                int handle=number(j,field);
+                if(handle<=0||handle>=16777215)throw invalid(field);
+            }
+            // A final Surge patch carries its own full duration, even if
+            // the match ended while the patch was still fading.
+            latestSeerEnd=Math.max(latestSeerEnd,type==4?from:end);
+            int serial=number(j,field),value=number(j,field);
+            if(serial<=0||value<0||value>=16777215||type==4&&(value<1||value>1000))throw invalid(field);
+            int last=from;
+            j.beginArray();
+            if(!j.hasNext())throw invalid(field);
+            while(j.hasNext()){
+                int t=number(j,field),x=number(j,field),y=number(j,field),mask=number(j,field);
+                if(++points>2600000||t<last||t>end||x<0||x>32768||y<0||y>32768||mask<0||mask>15)
+                    throw invalid(field);
+                last=t;
+            }
+            j.endArray();j.endArray();
+        }
+        j.endArray();
+    }
     // Packet positions are absolute observations. The low four bits of
     // a replica point are the same vision mask as a hero frame.
     private void battleUnits(JsonReader j,String field)throws IOException {
@@ -648,6 +682,7 @@ final class ReplayEncoding {
                 case "silencerStates": silencerStates(j);break;
                 case "windTargets": windTargets(j);break;
                 case "replicas": case "phases": case "remnants": battleUnits(j,field);break;
+                case "seerUnits": seerUnits(j);break;
                 case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;

@@ -4,13 +4,101 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out,only]=process.argv.slice(2);
-if(!dir||!out)throw Error('Usage: node scripts/capture-battle-31.cjs <exports> <out> [shredder|storm_spirit|windrunner]');
+if(!dir||!out)throw Error('Usage: node scripts/capture-battle-31.cjs <exports> <out> [hero key]');
 const web=path.resolve(__dirname,'../web'),origin='http://localhost';
 const results=[],errors=[];
 fs.mkdirSync(out,{recursive:true});
 // The fourth field is an optional fixed camera centre or a hero to follow.
 // The fifth selects a frame for the controls. The last selects a team view.
 const matches=[
+ ['phantom_assassin','9166249949',[
+  [546.866,'blur-before',8,[12200,22900]],
+  [546.867,'blur-start',8,[12200,22900],'blur'],
+  [547.732,'blur-own',8,[12200,22900],null,'dire'],
+  [547.732,'blur-hidden',8,[12200,22900],null,'rad'],
+  [547.733,'blur-exposed',8,[12200,22900],null,'rad'],
+  [547.733,'blur-active-only',8,[12200,22900]],
+  [547.800,'blur-end',8,[12200,22900]],
+  [2952.600,'dagger-start',8,[14300,12800]],
+  [2952.733,'dagger-air',8,[14300,12800],'stifling_dagger'],
+  [2952.800,'dagger-two',8,[14300,12800]],
+  [2952.967,'dagger-three',8,[14300,12800]],
+  [2953.500,'dagger-end',8,[14300,12800]],
+ ]],
+ ['phantom_assassin','9169199960',[
+  [905.732,'strike-before',8,[15550,15080]],
+  [905.8,'strike-enemy',8,[15550,15080],'phantom_strike'],
+  [906.333,'strike-gap',8,[15550,15080]],
+  [908.300,'strike-ally',8,[15200,15700]],
+  [908.833,'strike-end',8,[15200,15700]]
+ ]],
+ ['phantom_assassin','9165149911',[
+  [136.05,'strike-creep',8,[11440,22320]],
+  [321.800,'strike-neutral',8,[9950,23940]],
+  [321.800,'strike-hidden',8,[9950,23940],null,'rad'],
+  [2081.53,'dagger-chase',8,[10900,13050]],
+  [2081.633,'dagger-dodge',8,[10900,13050]]
+ ]],
+ ['phantom_assassin','9169949906',[
+  [3136.366,'fan-before',8,[16320,12600]],
+  [3136.400,'fan-first',8,[16320,12600]],
+  [3136.600,'fan-second',8,[16320,12600]],
+  [3136.867,'fan-three',8,[16320,12600],'fan_of_knives'],
+  [3137.100,'fan-willow',8,[16320,12600]],
+  [3138.900,'fan-tiny',8,[16320,12600]],
+  [3140.600,'fan-end',8,[16320,12600]]
+ ]],
+ ['dark_seer','9166522313',[
+  [27.090,'shell-before',8,[22718,12406]],
+  [27.200,'shell-creep',8,[22718,12406],'ion_shell'],
+  [37,'shell-two',7,[22250,11050]],
+  [47.450,'shell-self',8],
+  [82.500,'shell-ally',8,'bounty_hunter'],
+  [1469.900,'surge-start',7,'storm_spirit'],
+  [1475.330,'surge-hit',6,[15480,16300],'surge'],
+  [1475.900,'surge-residue',6,[15480,16300]],
+  [1482.600,'surge-end',6,[15480,16300]],
+ ]],
+ ['dark_seer','9169999913',[[2742,'surge-three',8]]],
+ ['dark_seer','9167699873',[
+  [1920.790,'vacuum-before',7,[19980,17880]],
+  [1920.920,'vacuum-pull',7,[19980,17880],'vacuum'],
+  [1921.160,'wall-start',7,[19980,17880]],
+  [1921.280,'wall-contact',7,[19980,17880],'wall_of_replica'],
+  [1921.410,'wall-settle',7,[19980,17880]],
+  [1922.600,'wall-copies',7,[19980,17880]],
+  [1923.610,'wall-death',7,[19980,17880]],
+  [1926.880,'wall-clear',7,[19980,17880]],
+ ]],
+ ['dark_seer','9166909862',[
+  [2249.410,'punch-start',8,[15900,22250]],
+  [2249.720,'punch-copy',8,[15900,22250],'normal_punch'],
+  [2250.030,'punch-stun',8,[15900,22250]],
+  [2250.110,'punch-end',8,[15900,22250]],
+  [2255.680,'punch-expire',8,[15900,22250]],
+  [2484.760,'punch-illusion',8,[19800,17700]],
+ ]],
+ ['earthshaker','9165149911',[
+  [1104.060,'fissure-before',7,[9430,18030]],
+  [1104.180,'fissure-form',7,[9430,18030],'fissure'],
+  [1108.380,'fissure-shock',7,[9430,18030],'aftershock'],
+  [1111.570,'fissure-end',7,[9430,18030]],
+ ]],
+ ['earthshaker','9166522960',[
+  [1482.433,'totem-start',7,[22520,21500]],
+  [1482.970,'totem-leap',7,[22520,21500],'enchant_totem'],
+  [1483.590,'totem-land',7,[22520,21500]],
+  [1502.530,'totem-self',8],
+  [1503.170,'totem-spent',8],
+  [2193.840,'totem-interrupted',7,[14708,12147]],
+ ]],
+ ['earthshaker','9165769863',[
+  [1818.600,'echo-blink',6],
+  [1818.685,'echo-start',6],
+  [1818.850,'echo-hits',6,null,'echo_slam'],
+  [1818.940,'echo-late',6],
+  [1820.330,'echo-end',6],
+ ]],
  ['shredder','9166565166',[
   [514.70,'chakram-launch',6,[10360,19850]],
   [516,'chakram-spin',6,[10360,19850],'chakram'],
@@ -143,6 +231,13 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
   const ui={ball:count('.battleLightning'),pull:count('.mapStateDetail-storm-pull small'),immune:count('.mapStateDetail-storm-immune small'),
    focus:count('.battleFocusTarget'),run:count('.mapStateDetail-wr-run small'),
    shackle:count('.mapStateDetail-wr-shackle small'),stun:count('.mapStateDetail-wr-stun'),
+   blur:count('.battleBlur'),breaks:count('.mapStateDetail-pa-break small'),
+   pa:count('.marker[data-pick="'+data.heroNames.indexOf('phantom_assassin')+'"]'),
+   jumps:scene.moves.filter(z=>z.key==='phantom_assassin_phantom_strike').map(z=>z.relation),
+   shell:count('.mapStateDetail-shell'),surge:count('.mapStateDetail-surge'),copies:count('.seerCopy'),
+   punch:count('.mapStateDetail-punch-stun'),patches:scene.seerUnits.filter(u=>u.radius).length,
+   leap:count('.battleLeap'),totem:count('.mapStateDetail-totem'),quake:count('.mapStateDetail-shaker-stun'),
+   echo:document.querySelector('.map').textContent.includes('回音击命中 4 人'),
    charge:count('.battleChannelBar [role="progressbar"]')};
   return {centre,keys,marks,ui,side};
  },{hero,t:time,z:zoom,focus,side});
@@ -163,6 +258,32 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
 // Test drawn badges as well as the indexed canvas data. Check both sides
 // of expiry and ensure all three recall commands share one physical disc.
 function verify(stem,{ui,keys}){
+ if(stem.startsWith('blur-'))assert.equal(ui.blur,Number(['blur-start','blur-own'].includes(stem)),stem);
+ if(stem==='blur-hidden'||stem==='strike-hidden'){assert.equal(ui.pa,0);assert.equal(ui.jumps.length,0)}
+ if(stem==='blur-exposed')assert.equal(ui.pa,1);
+ if(stem.startsWith('strike-')){
+  const relation=({'strike-enemy':'enemy','strike-ally':'ally','strike-creep':'enemy','strike-neutral':'neutral'})[stem];
+  assert.deepEqual(ui.jumps,relation?[relation]:[],stem);
+ }
+ if(stem.startsWith('fan-')){
+  const n={'fan-before':0,'fan-first':1,'fan-second':2,'fan-three':3,'fan-willow':2,'fan-tiny':1,'fan-end':0};
+  assert.equal(ui.breaks,n[stem],stem);
+  assert.equal(keys.areas?.filter(k=>k.endsWith('fan_of_knives')).length||0,Number(['fan-first','fan-second','fan-three'].includes(stem)));
+ }
+ if(stem==='dagger-dodge'){assert.equal(keys.daggerEnds?.length,1);assert.ok(!keys.hits)}
+ if(stem==='dagger-air')assert.equal(keys.flights.length,6);
+ if(stem==='totem-leap'){assert.equal(ui.leap,1);assert.equal(ui.totem,0)}
+ if(stem==='totem-self'||stem==='totem-land'){assert.equal(ui.leap,0);assert.equal(ui.totem,1)}
+ if(stem==='totem-spent')assert.equal(ui.totem,0);
+ if(stem==='echo-hits'||stem==='echo-late'){assert.equal(ui.quake,1);assert.ok(ui.echo,stem)}
+ if(stem==='fissure-form')assert.equal(ui.quake,1);
+ if(stem==='surge-three')assert.equal(ui.surge,3);
+ if(stem==='surge-residue'){assert.equal(ui.surge,0);assert.ok(ui.patches)}
+ if(stem==='wall-contact'||stem==='wall-settle')assert.equal(ui.copies,4);
+ if(stem==='wall-death')assert.equal(ui.copies,3);
+ if(stem==='punch-stun')assert.equal(ui.punch,1);
+ if(stem==='punch-end')assert.equal(ui.punch,0);
+ if(stem==='shell-self'||stem==='shell-ally')assert.ok(ui.shell);
  const count=(layer,key)=>keys[layer]?.filter(k=>k===key).length||0;
  const saw='shredder_chakram',chain='shredder_timber_chain',remnant='storm_spirit_static_remnant';
  const disc=count('flights',saw)+count('areas',saw);
@@ -255,6 +376,8 @@ async function controls(page,t,key){
  try{
   for(const [hero,id,cases] of matches){
    if(only&&hero!==only)continue;
+   // The default capture can use either of the two documented sample sets.
+   if(!only&&!fs.existsSync(path.join(dir,id+'.json')))continue;
    const page=await open(browser,id);
    for(const sample of cases){
     const [t,stem,,,skill]=sample,observed=await frame(page,hero,sample);

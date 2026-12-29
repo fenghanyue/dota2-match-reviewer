@@ -481,7 +481,7 @@ final class BattleRules {
         if (!enabled(k)) return 0;
         return switch (k) {
             case "disruptor_kinetic_field", "mars_arena_of_blood", "monkey_king_wukongs_command" -> RING;
-            case WALL, REPLICA, SNARE -> BARRIER;
+            case WALL, REPLICA, SNARE, "earthshaker_fissure" -> BARRIER;
             case SLASH, FINGER -> BAND;
             case FIRE -> CONE;
             default -> 0;
