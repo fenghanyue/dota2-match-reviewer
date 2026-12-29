@@ -55,6 +55,15 @@
 | 9166599927 | 23:10.167 施放肉钩，出钩轨迹从 23:10.200 到 23:10.867。 | [23:10.700](../../images/issue31/rubick/18-hook.jpg) |
 | 9167699957 | 17:29.867 施放擎天一击，起点约 (18871, 18782)，朝左下方，范围半宽 178。 | [17:29.940](../../images/issue31/rubick/25-strike.jpg) |
 
+### 偷来的召唤物、引导和持续区域
+
+| 比赛 | 正式页 | 实录证据 |
+| --- | --- | --- |
+| 9166249957 | [28:52.200 墓碑](../../images/issue31/rubick/26-tomb.jpg) | 28:51.800 拉比克放下墓碑，句柄 12159420，28:59.733 消失。按施放号与句柄跟随这个墓碑。 |
+| 9167699957 | [10:58.400 死亡守卫](../../images/issue31/rubick/27-ward.jpg) | 10:58.067 放下守卫，实体活动到 11:04.933。共用召唤区域和本次引导记录，守卫每发攻击的专属归属还需单独核对。 |
+| 9167699957 | [22:11.250 乾坤之跃](../../images/issue31/rubick/28-charge.jpg) | 拉比克在树上，引导条在 22:11.200–22:11.333 可见。匹配引导与施放的技能实体 2169、录像帧 46396。 |
+| 9167699957 | [35:54.200 猴子猴孙](../../images/issue31/rubick/29-ring.jpg) | 35:53.734 施放，实测半径 810，35:59.767 收尾。59:18.000 又一次施放，实测半径 824。两个圈各用独立的实体记录。 |
+
 ## 复测与边界
 
 在仓库根目录执行。`current` 和 `old` 分别指向当前、旧版解析器生成的导出目录，文件名为比赛编号加 `.json`。截图脚本还会对每个时刻切换全图、天辉、夜魇与 2、4、8 倍缩放，按 0.25、1、2 倍速度播放，核对暂停、快进和回拖后画面与直接定位一致。
@@ -62,6 +71,7 @@
 ```bash
 node scripts/test-battle-fixtures.cjs
 node scripts/test-battle-rubick.cjs "$current" "$old"
+node scripts/test-battle-rubick-page.cjs "$current"
 node scripts/check-battle-vision.cjs "$current"/{9165199984,9165658871,9166599927,9166249957}.json
 node scripts/capture-battle-rubick.cjs "$current" docs/images/issue31/rubick
 ```
