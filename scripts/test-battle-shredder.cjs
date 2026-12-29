@@ -23,7 +23,8 @@ function fixture(){
    flights:[line(100,500,hook,0,10),line(1000,1400,first,2,11),
     [1400,1800,2,0,0,1,first,501,501,12,12360,13000,900,[-1401,12360,13000,200,-135,80,200,-120,125],0,1,602,120,200],
     line(2100,2500,miss,0,13,1),line(3000,3300,second,2,14)],
-   regions:[[540,540,spin,501,12069,13001,325,0,15,2062,540,[],[],1,540,0],
+   regions:[[1000,1800,first,0,12360,13000,200,0,0,6,1000,[],[],0,1400,0],
+    [540,540,spin,501,12069,13001,325,0,15,2062,540,[],[],1,540,0],
     [3300,3650,second,701,12270,13000,200,0,5,7,3300,[],[],0,3300,99]],
    moves:[[500,700,hook,0,12000,13000,12380,13000,15,12975,13010,-77]],
    hits:[hit(540,1),hit(620,0),hit(1100,2),hit(1600,2),hit(3500,2)]}};
@@ -31,6 +32,7 @@ function fixture(){
 function synthetic(){
  const {at,index}=load(fixture()),p=index.p;
  assert.equal(at(.099).flights.length,0);
+ assert.ok(!index.choices(6,'all').groups.get(0).has(recall));
  assert.equal(at(.3).flights[0].head[0],12480);
  assert.equal(at(.499).moves.length,0,'no future anchor');
  const latched=at(.5).moves[0];
@@ -71,20 +73,30 @@ function synthetic(){
  p.skillMode='all';assert.equal(blades(at(1.6))[0].radius,undefined);
  p.layers.flights=false;assert.equal(at(.65).moves.length,0);assert.equal(blades(at(1.6)).length,0);
  p.skill=false;p.layers.areas=true;assert.equal(at(.65).areas.length,0);
+ // A malformed recall must not borrow its sibling launch's permission.
+ for(const col of [7,8,16]){
+  const wrong=fixture();wrong.battle.flights[2][col]++;
+  const replay=load(wrong);
+  assert.equal(blades(replay.at(1.6,'rad')).length,0);
+  assert.equal(by(replay.at(1.6).hits,disc).length,0);
+ }
+ const instant=fixture(),fire=instant.battle.flights[1],contact=instant.battle.hits[2];
+ fire[0]=fire[1]=1033;contact[0]=1000;contact[7]=30;
+ assert.equal(by(load(instant).at(1).hits,disc).length,1);
+ contact[7]++;assert.equal(by(load(instant).at(1).hits,disc).length,0);
  const old=fixture();old.battle.moves=[];old.battle.flights=old.battle.flights.filter(r=>r[2]===2&&r[5]===2);
  const legacy=load(old);
  assert.equal(legacy.at(.6).moves.length,0);assert.equal(blades(legacy.at(1.6)).length,0);
  assert.equal(blades(legacy.at(3.5)).length,1);
 }
-synthetic();
-console.log('Timbersaw synthetic cases passed');
+module.exports={synthetic};
 function audit(dir,id){
  const d=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),b=d.battle,slot=d.heroNames.indexOf('shredder');
  const {at,index}=load(d),side=d.teams[slot]===2?'rad':'dire',other=side==='rad'?'dire':'rad';
  const key=i=>b.names[b.casts[i][1]],casts=k=>b.casts.filter(c=>c[2]===slot&&b.names[c[1]]===k);
  const launch=k=>b.flights.filter(r=>b.names[r[2]]===k&&r[3]===slot&&r[5]===2);
  const regions=k=>b.regions.filter(r=>key(r[2])===k&&b.casts[r[2]][2]===slot);
- const saw=launch(disc),hooks=launch(chain),rings=regions(whirl),idle=regions(disc);
+ const saw=launch(disc),hooks=launch(chain),rings=regions(whirl),idle=regions(disc).filter(r=>r[3]);
  const back=b.flights.filter(r=>b.names[r[2]]===disc&&r[3]===slot&&r[5]===1);
  const pulls=b.moves.filter(r=>key(r[2])===chain&&r[3]===slot);
  const misses=hooks.filter(r=>r[21]===1),cuts=pulls.filter(r=>r[11]<0);
@@ -108,6 +120,21 @@ function audit(dir,id){
   assert.equal(at(t,side).flights.filter(same).length,1);
   assert.equal(at(t,other).flights.filter(same).length,0);
   if(key(cast)===disc)assert.equal(blades(at(t)).filter(same).length,1);
+ }
+ assert.equal(idle.length,id==='9166565166'?72:113);
+ // Each transition is half-open, including same-tick arrivals and
+ // immediate returns. Check before and at every boundary in both files.
+ for(const r of saw){
+  const cast=r[6],same=x=>x.cast===cast;
+  const stay=idle.find(z=>z[2]===cast),ret=back.find(z=>z[6]===cast);
+  if(!stay)assert.equal(ret?.[0],r[1]);
+  const parts=[r,stay,ret].filter(Boolean);
+  for(const t of new Set(parts.flatMap(x=>[x[0]-1,x[0],x[1]-1,x[1]]))){
+   if(t<0||t>d.duration*1000)continue;
+   const expected=parts.some(x=>x[0]<=t&&t<x[1]&&b.casts[cast][0]<=t);
+   const displayed=blades(at(t/1000)).filter(same);
+   assert.equal(displayed.length,Number(expected),id+' disc '+cast+' at '+t);
+  }
  }
  for(const z of idle){
   const out=saw.find(r=>r[6]===z[2]),ret=back.find(r=>r[6]===z[2]);
@@ -135,7 +162,7 @@ function audit(dir,id){
   const k=b.names[h[1]],t=h[0];
   if(h[2]!==slot||h[3]<0||h[12]&(32|128)||![chain,whirl,disc].includes(k))continue;
   const same=x=>x.key===k&&x.actor===slot&&x.at===t&&x.target===h[3];
-  const pass=r=>r[0]<=t&&t<=r[1];
+  const pass=r=>r[0]<=t&&t<=r[1]||r[5]===2&&r[0]===r[1]&&b.casts[r[6]][8]===h[7]&&t===b.casts[r[6]][0];
   const hit=k===chain?0:k===whirl?1:back.some(pass)?3:saw.some(pass)?2:-1;
   assert.equal(at(t/1000).hits.filter(same).length,hit<0?0:1,id+' hit '+t);
   if(hit>=0){contact[hit]++;assert.ok(!at((t-1)/1000).hits.some(same));}
@@ -143,6 +170,8 @@ function audit(dir,id){
  if(id==='9166565166'){
   assert.equal(by(at(515.133).hits,disc)[0].target,d.heroNames.indexOf('chaos_knight'));
   assert.equal(by(at(515.867).hits,disc).length,0);
+  assert.equal(by(at(2183.067).hits,disc)[0].target,d.heroNames.indexOf('juggernaut'));
+  assert.equal(blades(at(2183.067)).length,0,'point-blank hit, no invented travel');
   assert.equal(blades(at(515.4))[0].radius,200);
   assert.equal(blades(at(517.233))[0].retract,true);
   for(const t of [605.533,605.733,605.9,606.199]){
@@ -152,6 +181,8 @@ function audit(dir,id){
   assert.equal(blades(at(606.2)).length,0);
   assert.equal(by(at(631.133).hits,disc)[0].target,d.heroNames.indexOf('spirit_breaker'));
   assert.equal(by(at(1052.533).moves,chain)[0].missed,true);
+  for(const [from,end] of [[1696433,1696500],[1777067,1777100]])
+   assert.ok(pulls.some(r=>r[0]===from&&r[1]===end),'short pull '+from);
   const head=by(at(1059.5).flights,chain)[0].head;
   assert.ok(Math.abs(head[0]-15535)<2&&Math.abs(head[1]-17760)<2);
   assert.deepEqual(Array.from(by(at(1059.7).moves,chain)[0].tree),[16192,17984]);
@@ -172,8 +203,21 @@ function audit(dir,id){
  }else{
   assert.ok(hooks.some(r=>Math.abs(Math.hypot(r[12],r[13])-4900)<1),'chain speed talent');
   assert.equal(blades(at(2154.3))[0].retract,true,'automatic distance recall');
+  assert.equal(blades(at(1558.367)).length,1,'arrival immediately followed by recall');
+  assert.equal(blades(at(1558.367))[0].retract,true);
+  assert.deepEqual(saw.filter(f=>!back.some(r=>r[6]===f[6])).map(r=>r[0]),[664067,1069000,1253667,1459867]);
+  assert.equal(by(at(2455.7).moves,chain).length,0,'destroyed chain never latched');
  }
  console.log({id,counts,idle:idle.length,returnLogs:casts(recall).length,contact});
 }
-if(process.argv[2])for(const id of ['9166565166','9167699957'])
- if(fs.existsSync(path.join(process.argv[2],id+'.json')))audit(process.argv[2],id);
+if(require.main===module){
+ synthetic();
+ console.log('Timbersaw synthetic cases passed');
+ if(process.argv[2]){
+  const ids=['9166565166','9167699957'],selected=process.argv.length>3?process.argv.slice(3):ids;
+  for(const id of selected){
+   assert.ok(ids.includes(id),'unsupported Timbersaw match '+id);
+   audit(process.argv[2],id);
+  }
+ }
+}

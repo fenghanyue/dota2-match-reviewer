@@ -959,15 +959,20 @@ const BattleIndex=(()=>{
   }
   const whipStrikes=new Map((b?.regions||[]).filter(z=>castKey(b.casts[z[2]])===rmWhip&&(z[9]&2048))
    .map(z=>[z[2],z[0]]));
-  const sawPasses=new Intervals(),sawCasts=new Set();
+  const sawPasses=new Intervals(),sawCasts=new Set(),sawFlights=new WeakSet();
   for(const r of b?.flights||[]){
    const k=cfg(r[2]),c=b.casts[r[6]];
-   if((k!==chakram&&k!==timber)||!c||castKey(c)!==k||c[2]!==r[3]||c[5]!==r[7])continue;
+   if((k!==chakram&&k!==timber)||!c||castKey(c)!==k||c[2]!==r[3]||c[5]!==r[7]||
+      r[5]!==2&&!(k===chakram&&r[5]===1))continue;
    if(k===chakram){
     if(r[5]===1&&(r[8]!==c[5]||r[16]!==c[6]||r[4]!==r[3]))continue;
+    // A point-blank launch and stop can share the native packet.
+    // Allow its own cast tick to prove a hit without extending the flight.
+    if(r[5]===2&&r[0]===r[1]&&r[0]>c[0]&&r[0]-c[0]<=70)
+     sawPasses.add('instant',r,c[0],r[0],c[8]);
     sawPasses.add('pass',r,Math.max(r[0],c[0]),r[1]+1);
    }else if(r[21]===1)index.add('miss',r,r[1],r[1]+390);
-   sawCasts.add(r[6]);
+   sawFlights.add(r);sawCasts.add(r[6]);
   }
   const rewinds=new Map(),dazzleFlightUntil=new WeakMap();
   function seenDazzleFlight(row,side,t){
@@ -1005,6 +1010,10 @@ const BattleIndex=(()=>{
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone))continue;
+   // Stay and return particles can be born together. The generic
+   // CP0-only region then spans the returning projectile and has no
+   // thinker. Keep just the native flight for this immediate turnaround.
+   if(kind==='regions'&&castKey(b.casts[r[2]])===chakram&&!r[3])continue;
    let hold=1450;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
@@ -1610,7 +1619,7 @@ const BattleIndex=(()=>{
       if(!slot(r[2])||!slot(r[3])||r[12]&(32|128)||!(r[9]>0)||data.teams[r[2]]===data.teams[r[3]]||
          !(k===whirl?p.layers.areas:p.layers.flights)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from&&h.actor===r[2]))continue;
       // The stationary pulse has exactly the same inflictor as both passes.
-      if(k===chakram&&!sawPasses.at(from).some(e=>e.row[3]===r[2]))continue;
+      if(k===chakram&&!sawPasses.at(from).some(e=>e.row[3]===r[2]&&(e.kind==='pass'||e.extra===r[7])))continue;
      }
      if(dazzle(r[2])&&[dzPoison,dzWave,dzGrave,dzSpirit].includes(k)){
       const heal=!!(r[12]&dzHeal),touch=!!(r[12]&dzTouch),target=r[3];
@@ -1715,7 +1724,8 @@ const BattleIndex=(()=>{
      const ownFlame=shot&&castKey(shot)===flame&&r[3]===shot[2]&&r[7]===shot[5]&&
       same(r[3],side)&&showCast(shot,side,t);
      const ownDazzle=side!=='all'&&k===dzPoison&&r[5]===1&&same(r[3],side)&&dazzle(r[3])&&seenDazzleFlight(r,side,t);
-     const saw=(k===timber||k===chakram)&&sawCasts.has(r[6]);
+     const saw=sawFlights.has(r);
+     if(!saw&&(k===timber||k===chakram)&&(r[5]===1||r[6]>=0))continue;
      if(saw&&(!own(r[3],side)||!showCast(b.casts[r[6]],side,t)))continue;
      if(side!=='all'&&!saw&&!ownDazzle&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownFlame)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
