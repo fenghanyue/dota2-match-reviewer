@@ -590,7 +590,7 @@ public class ReplayExport {
    }
    if(m!=previousMask[i])update=true;previousMask[i]=m;
   }
-  if(battle!=null)battle.tick(t,pickup);
+  if(battle!=null)battle.tick(t,pickup,synthetic);
   // Accumulate changes during a pause, then sample the complete live packet.
   if(creeps!=null&&(!paused||!active))creeps.tick((int)Math.round(estimatedClock*1000));
   if(!active)readPermanentBuffs();

@@ -11,6 +11,111 @@ fs.mkdirSync(out,{recursive:true});
 // The fourth field is an optional fixed camera centre or a hero to follow.
 // The fifth selects a frame for the controls. The last selects a team view.
 const matches=[
+ ['legion_commander','9165034472',[
+  [668.799,'duel-before',8],
+  [668.800,'duel-start',8,null,'duel'],
+  [669.200,'duel-odds',8,null,'overwhelming_odds'],
+  [669.200,'duel-dire',8,null,null,'dire'],
+  [669.200,'duel-radiant',8,null,null,'rad'],
+  [671.566,'duel-last',8],
+  [671.567,'duel-won',8],
+  [673.800,'duel-clear',8]
+ ]],
+ ['legion_commander','9166522899',[
+  [1020.800,'duel-sniper',8,'sniper'],
+  [1024.200,'duel-sniper-won',8,'sniper']
+ ]],
+ ['legion_commander','9168299959',[
+  [1667.050,'duel-necro',8],
+  [1669.200,'press-victory',8,null,'press_the_attack'],
+  [1671.300,'press-timer',8],
+  [1674.133,'press-ended',8],
+  [1846.850,'press-group',6],
+  [1849.150,'press-group-timers',6],
+  [2340.420,'press-auto-pair',8],
+  [2406.850,'odds-shard',8]
+ ]],
+ ['legion_commander','9167091610',[
+  [1662.400,'duel-cast-only',8]
+ ]],
+ ['kez','9166429977',[
+  [0,'kez-opening',8],
+  [7.700,'echo-cast',7,[17400,13740]],
+  [7.830,'echo-first',7,[17400,13740],'echo_slash'],
+  [8.500,'echo-between',7,[17400,13740]],
+  [9.130,'echo-second',7,[17400,13740]],
+  [183.820,'sai-before',8],
+  [183.900,'sai-switch',8,null,'switch_weapons'],
+  [184.100,'sai-parry',8,null,'shodo_sai'],
+  [185.567,'sai-end',8],
+  [205.913,'claw-unit-flight',8],
+  [205.980,'claw-unit-attached',8,null,'grappling_claw'],
+  [206.100,'claw-unit-land',8],
+  [593.350,'veil-wave',6,null,'ravens_veil'],
+  [593.500,'veil-first',6],
+  [593.720,'veil-second',6],
+  [593.720,'veil-hidden',6,null,null,'rad'],
+  [593.720,'veil-own',6,null,null,'dire'],
+  [594.010,'veil-third',6],
+  [594.170,'veil-toss',6],
+  [594.380,'veil-silence',6],
+  [769.820,'claw-tree-flight',8],
+  [770.050,'claw-tree-attached',8],
+  [770.700,'claw-tree-land',8],
+  [1007.600,'katana-control',8,'omniknight','kazurai_katana'],
+  [1007.800,'katana-end',8],
+  [1744.250,'rush-on',8,null,'falcon_rush'],
+  [1892.232,'dance-before',8],
+  [1892.400,'dance-charge',8],
+  [1893.300,'dance-one',8,null,'raptor_dance'],
+  [1893.600,'dance-two',8],
+  [1893.900,'dance-three',8],
+  [1894.200,'dance-four',8],
+  [1894.500,'dance-five',8],
+  [1895.000,'dance-end',8],
+  [2164.650,'rush-dash',8]
+ ]],
+ ['kez','9166828402',[
+  [2678.067,'parry-start',8],
+  [2678.170,'parry-stun',8],
+  [2678.240,'parry-cancel',8],
+  [2678.534,'parry-end',8]
+ ]],
+ ['clinkz','9165769863',[
+  [1169.933,'barrage-aim',7],
+  [1170.060,'barrage-one',7],
+  [1170.780,'barrage-mid',7,null,'burning_barrage'],
+  [1171.700,'barrage-six',7],
+  [1171.967,'barrage-flying',7],
+  [1172.800,'barrage-clear',7],
+  [1945.800,'walk-fade',8],
+  [1946.500,'walk-invisible',8,null,'wind_walk'],
+  [1954.580,'walk-pact',8],
+  [1960.766,'walk-last',8],
+  [1954.580,'walk-hidden',8,null,null,'dire'],
+  [1960.850,'walk-archers',8],
+  [1960.850,'walk-fog',8,null,null,'dire'],
+  [1961.250,'walk-reappear',8,null,null,'dire'],
+  [1962.220,'walk-strafe',8,null,'strafe'],
+  [1963.800,'walk-strafe-end',8],
+  [2376.260,'barrage-partial',7],
+  [2376.560,'barrage-two',7],
+  [2376.700,'barrage-interrupted',7],
+  [2377.600,'barrage-partial-end',7]
+ ]],
+ ['clinkz','9166249886',[
+  [2651.180,'barrage-short',8],
+  [2651.233,'barrage-short-end',8]
+ ]],
+ ['clinkz','9167449899',[
+  [3827.380,'army-start',8,[20572,20072]],
+  [3827.650,'army-growing',8,[20572,20072]],
+  [3828.150,'army-full',8,[20572,20072],'burning_army'],
+  [4019.450,'army-second-start',8,[21989,19696]],
+  [4019.750,'army-second-growing',8,[21989,19696]],
+  [4020.150,'army-second-full',8,[21989,19696]],
+  [4023.350,'army-coexist',8,[21950,19450]]
+ ]],
  ['jakiro','9170099995',[
   [1328.000,'ice-warning',8,[10025,13320]],
   [1328.200,'ice-first',8,[10025,13320],'ice_path'],
@@ -252,7 +357,17 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
   }
   const marks=[...document.querySelectorAll('.map [aria-label]')].map(e=>e.getAttribute('aria-label'));
   const count=s=>document.querySelectorAll('.map '+s).length;
-  const ui={ball:count('.battleLightning'),pull:count('.mapStateDetail-storm-pull small'),immune:count('.mapStateDetail-storm-immune small'),
+  const ui={
+   weapon:count('.kezWeapon'),kez:scene.kez?.map(s=>s.kind==='state'?s.text:
+    s.kind==='wave'?'wave'+s.number:s.kind==='hook'?(s.tree?'tree':'unit')+(s.latched?'Latch':'Flight'):s.kind),
+   hits:scene.hits.filter(r=>r.key==='kez_echo_slash').map(r=>data.heroNames[r.target]).sort(),
+   preparing:scene.channels.some(r=>r.key==='kez_raptor_dance'&&r.bar),
+   archers:scene.clinkzArchers?.map(r=>r.handle).sort(),walk:scene.skillTimers.get('modifier_clinkz_wind_walk')?.label,
+   channel:scene.channels.some(r=>r.key==='clinkz_burning_barrage'&&r.bar&&!r.interrupted),
+   arrows:scene.flights.filter(f=>f.barrage).length,
+   legion:scene.legion?.map(c=>[c.kind,c.radius??c.bonus??data.heroNames[c.target]]),
+   duel:count('.legionDuel'),win:count('.legionWin'),press:count('.legionPress'),
+   ball:count('.battleLightning'),pull:count('.mapStateDetail-storm-pull small'),immune:count('.mapStateDetail-storm-immune small'),
    focus:count('.battleFocusTarget'),run:count('.mapStateDetail-wr-run small'),
    shackle:count('.mapStateDetail-wr-shackle small'),stun:count('.mapStateDetail-wr-stun'),
    blur:count('.battleBlur'),breaks:count('.mapStateDetail-pa-break small'),
@@ -283,6 +398,62 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
 // Test drawn badges as well as the indexed canvas data. Check both sides
 // of expiry and ensure all three recall commands share one physical disc.
 function verify(stem,{ui,keys}){
+ if(ui.kez){
+  const has=(name,present=true)=>assert.equal(ui.kez.includes(name),present,stem+' '+name);
+  if(stem==='echo-first'||stem==='echo-second'){
+   has(stem==='echo-first'?'wave1':'wave2');
+   assert.deepEqual(ui.hits,stem==='echo-first'?['antimage','pudge']:['antimage']);
+  }
+  if(stem.startsWith('sai-')||stem.startsWith('parry-'))
+   has('guard',['sai-parry','parry-start','parry-stun'].includes(stem));
+  if(stem.startsWith('parry-'))has('招架眩晕',['parry-stun','parry-cancel'].includes(stem));
+  if(stem.startsWith('claw-')){
+   const target=stem.includes('tree')?'tree':'unit';
+   has(target+'Flight',stem.endsWith('flight'));has(target+'Latch',stem.endsWith('attached'));
+  }
+  if(stem==='veil-hidden'||stem==='veil-own')assert.equal(ui.weapon,Number(stem==='veil-own'));
+  if(stem==='katana-control'||stem==='katana-end')has('锁定',stem==='katana-control');
+  if(stem==='rush-on')has('天隼冲击');
+  if(stem==='rush-dash')has('dash');
+  if(stem.startsWith('dance-')){
+   const round=['one','two','three','four','five'].indexOf(stem.slice(6))+1;
+   assert.deepEqual(ui.kez.filter(k=>k.startsWith('wave')),round?['wave'+round]:[],stem);
+   assert.equal(ui.preparing,stem==='dance-charge',stem);
+  }
+ }
+ if(ui.archers){
+  assert.equal(ui.archers.length,new Set(ui.archers).size,stem);
+  if(stem.startsWith('barrage-')){
+   assert.equal(ui.channel,!['barrage-flying','barrage-clear','barrage-interrupted','barrage-short-end','barrage-partial-end'].includes(stem),stem);
+   if(stem==='barrage-interrupted')assert.equal(ui.arrows,2);
+   if(stem==='barrage-short-end')assert.equal(ui.arrows,1);
+   if(stem==='barrage-clear'||stem==='barrage-partial-end')assert.equal(ui.arrows,0);
+  }
+  if(stem==='walk-fade')assert.equal(ui.walk,'渐隐');
+  if(stem==='walk-pact'||stem==='walk-invisible')assert.equal(ui.walk,'隐身');
+  if(stem==='walk-hidden')assert.equal(ui.walk,undefined);
+  if(stem==='walk-fog')assert.equal(ui.archers.length,3);
+  if(['walk-archers','walk-strafe','walk-reappear'].includes(stem))assert.equal(ui.archers.length,4,stem);
+  if(stem==='army-full'||stem==='army-second-full')assert.ok(ui.archers.length>=6,stem);
+  if(stem==='army-coexist')assert.ok(ui.archers.length>6,stem);
+ }
+ if(ui.legion&&/^(duel-|press-|odds-)/.test(stem)){
+  const cues=kind=>ui.legion.filter(c=>c[0]===kind).map(c=>c[1]);
+  assert.equal(ui.duel,cues('duel').length,stem);
+  assert.equal(ui.press,cues('press').length,stem);
+  assert.equal(ui.win,cues('winner').length,stem);
+  if(['duel-start','duel-odds','duel-last','duel-sniper','duel-necro'].includes(stem))assert.equal(ui.duel,1,stem);
+  if(['duel-before','duel-won','duel-sniper-won','duel-clear','duel-cast-only','press-victory'].includes(stem))assert.equal(ui.duel,0,stem);
+  if(stem==='duel-odds')assert.deepEqual(cues('odds'),[600]);
+  if(stem==='odds-shard')assert.deepEqual(cues('odds'),[700]);
+  if(stem.endsWith('-won'))assert.deepEqual(cues('winner'),[10]);
+  if(stem==='press-victory')assert.deepEqual(cues('winner'),[30]);
+  if(stem==='press-group'||stem==='press-victory')assert.deepEqual(cues('pressArea'),[500]);
+  if(stem.startsWith('press-group'))assert.equal(ui.press,3,stem);
+  if(stem==='press-timer'||stem==='press-victory')assert.equal(ui.press,1,stem);
+  if(stem==='press-auto-pair'){assert.equal(ui.press,2);assert.deepEqual(cues('pressArea'),[500]);assert.deepEqual(cues('winner'),[30]);}
+  if(stem==='press-ended')assert.equal(ui.press,0,stem);
+ }
  if(stem.startsWith('blur-'))assert.equal(ui.blur,Number(['blur-start','blur-own'].includes(stem)),stem);
  if(stem==='blur-hidden'||stem==='strike-hidden'){assert.equal(ui.pa,0);assert.equal(ui.jumps.length,0)}
  if(stem==='blur-exposed')assert.equal(ui.pa,1);
