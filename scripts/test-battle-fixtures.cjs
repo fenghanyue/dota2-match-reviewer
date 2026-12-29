@@ -732,3 +732,4 @@ require("./test-battle-wyvern.cjs").synthetic();
 require("./test-battle-legion.cjs").synthetic();
 require("./test-battle-kez.cjs").synthetic();
 require("./test-battle-clinkz.cjs").synthetic();
+require("./test-battle-lancer-ember-chaos.cjs").synthetic();

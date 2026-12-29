@@ -170,6 +170,10 @@
 .spiritBearPortrait span,.spiritBearPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
 .spiritBearPortrait span { box-shadow:0 0 0 1.5px var(--team),0 1px 4px 2px #101820; }
 .spiritBearPortrait i { position:absolute; left:0; top:-6px; width:100%; height:3px; border-radius:1px; background:linear-gradient(to right,var(--team) var(--hp),#141a20 var(--hp)); box-shadow:0 0 0 1px #141a20; }
+.marker.battleReplica{z-index:1;opacity:.76;border-width:1.3px;border-style:dashed}
+.marker.battleReplica .pinHealth{height:4px;bottom:-5px}
+.fistAnchor{position:absolute;z-index:5;pointer-events:none;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:#fff3ad;border:2px solid #ff701c;box-shadow:0 0 0 1px #441808,0 0 8px 2px #ff792b}
+.fireClock{position:absolute;background:#311911ed;border:1px solid #f99757;border-radius:5px;color:#ffe1ac;font-size:10px;font-weight:700;line-height:15px;text-align:center;min-width:39px}
 .mapState.mapStateDetail-shaker-stun{background:#93432b;border-color:#ffdb83;color:#fff3b6;z-index:2}
 .mapStateDetail-shaker-stun small{right:13px;background:#592717;color:white;font-weight:bold}
 .mapState.mapStateDetail-totem{border-color:#ffcd78;top:13px}
