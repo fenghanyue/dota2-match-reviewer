@@ -183,6 +183,12 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   return item.key==='monkey_king_wukongs_command'&&item.from!=null&&
    b.regions.some(r=>r[2]===item.cast&&(r[9]&10)===10&&r[0]<=t&&t<r[1]&&r[14]<=t);
  };
+ const kez=d.heroNames.indexOf('kez'),clinkz=d.heroNames.indexOf('clinkz');
+ const archers=new Map();
+ for(const r of b.regions)if(b.names[r[25]]==='npc_dota_clinkz_skeleton_archer'){
+  if(!archers.has(r[3]))archers.set(r[3],[]);
+  archers.get(r[3]).push(r);
+ }
  for(const t of [...times].sort((a,b)=>a-b)){
   const all=at(t/1000);
   for(const item of [...all.casts,...all.toggles,...all.channels,...all.areas,...all.moves,...all.connections]){
@@ -205,6 +211,30 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   for(const [side,team] of [['rad',2],['dire',3]]){
    const s=at(t/1000,side);
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
+   for(const cue of s.legion||[]){
+    for(const slot of [cue.actor,cue.target])if(slot!=null)
+     assert.ok(known(slot,t,team),d.id+' hidden Legion participant at '+t);
+   }
+   for(const cue of s.kez||[]){
+    if(cue.target>=0)assert.ok(known(cue.target,t,team),d.id+' hidden Kez target at '+t);
+    if(cue.kind==='weapon')assert.ok(known(kez,t,team),d.id+' hidden weapon at '+t);
+    else if(cue.kind==='state'){
+     if(cue.key)assert.ok(known(kez,t,team)&&known(kez,cue.from,team),d.id+' hidden state source at '+t);
+     if(cue.text==='隐身')assert.equal(d.teams[kez],team,d.id+' private invisibility');
+    }else assert.equal(d.teams[kez],team,d.id+' private Kez geometry at '+t);
+   }
+   if(d.teams[clinkz]!==team){
+    assert.ok(!s.flights.some(f=>f.barrage)&&!s.clinkzUnitHits?.length,d.id+' private barrage at '+t);
+    for(const a of s.clinkzArchers||[]){
+     const row=archers.get(a.handle)?.find(r=>r[0]<=t&&r[14]<=t&&t<r[1]);
+     assert.ok(row,d.id+' absent archer at '+t);
+     let mask=row[8];
+     for(let i=0;i<row[11].length&&row[11][i]<=t;i+=4)mask=row[11][i+3];
+     assert.ok(visible(mask,team),d.id+' hidden archer at '+t);
+     if(a.key)assert.ok(visible(row[8],team)&&a.cast===row[2]&&known(clinkz,t,team)&&
+      known(clinkz,b.casts[row[2]][0],team),d.id+' hidden archer source at '+t);
+    }
+   }
    for(const m of s.skillTimers?.values()||[])
     assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
    for(const l of s.curseLines||[])
