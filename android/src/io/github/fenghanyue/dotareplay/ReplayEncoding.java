@@ -375,6 +375,36 @@ final class ReplayEncoding {
 
     // A dead Spirit Bear can return with the same handle. Validate
     // independent, disjoint lifetimes for each controlling hero.
+    private void seerUnits(JsonReader j)throws IOException{
+        String field="seerUnits";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),type=number(j,field);
+            int actor=number(j,field),target=number(j,field);
+            if(from<0||end<=from||end>86500000||type<0||type>6||actor<0||target<0&&
+                    (target!=-1||type!=0&&type!=4))throw invalid(field);
+            maxPlayer=Math.max(maxPlayer,Math.max(actor,target));
+            for(int k=0;k<3;k++){
+                int handle=number(j,field);
+                if(handle<=0||handle>=16777215)throw invalid(field);
+            }
+            int serial=number(j,field),value=number(j,field);
+            if(serial<=0||value<0||value>=16777215||type==4&&(value<1||value>1000))throw invalid(field);
+            int last=from;
+            j.beginArray();
+            if(!j.hasNext())throw invalid(field);
+            while(j.hasNext()){
+                int t=number(j,field),x=number(j,field),y=number(j,field),mask=number(j,field);
+                if(++points>2600000||t<last||t>end||x<0||x>32768||y<0||y>32768||mask<0||mask>15)
+                    throw invalid(field);
+                last=t;
+            }
+            j.endArray();j.endArray();
+        }
+        j.endArray();
+    }
     private void spiritBears(JsonReader j)throws IOException {
         String field="spiritBears";
         int[] ends=new int[32];
@@ -604,6 +634,7 @@ final class ReplayEncoding {
                 case "swaps": rows(j,field,8,8);break;
                 case "silencerStates": silencerStates(j);break;
                 case "windTargets": windTargets(j);break;
+                case "seerUnits": seerUnits(j);break;
                 case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;

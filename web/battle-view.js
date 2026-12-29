@@ -45,6 +45,8 @@ const BattleView=(()=>{
  const switchName=k=>Object.hasOwn(switchNames,k)?switchNames[k]:title(k);
  const switchText=(k,on)=>k==='troll_warlord_switch_stance'?(on?'近战':'远程'):(on?'开':'关');
  const art=k=>img(k.startsWith('item_')?'item':'spell',k===allyLapse?lapse:k);
+ const vacuum='dark_seer_vacuum',wall='dark_seer_wall_of_replica',shell='dark_seer_ion_shell',
+  surge='dark_seer_surge',punch='dark_seer_normal_punch';
  const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
  const amBlink='antimage_blink',counter='antimage_counterspell',manaVoid='antimage_mana_void';
  const avalanche='tiny_avalanche',nova='crystal_maiden_crystal_nova',smoke='riki_smoke_screen',
@@ -58,6 +60,7 @@ const BattleView=(()=>{
   k===roar||k===roar+'_bear'?'#ffbd75':k==='lone_druid_entangle'?'#b9f685':k==='lone_druid_true_form'?'#ffdc81':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
+  k===vacuum?'#91eaff':k===wall?'#c595ff':k===surge?'#c0ff95':k===punch?'#ffbe67':
   k===timber?'#ffd483':k===whirl?'#f7f49d':k===chakram?'#ff965a':
   k===ball?'#8fddff':k===remnant?'#66f7fe':k===vortex?'#b9a5ff':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
@@ -84,7 +87,7 @@ const BattleView=(()=>{
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
-    freeze||r.detail==='wr-stun'||r.detail==='shaker-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
+    freeze||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
@@ -715,6 +718,13 @@ const BattleView=(()=>{
      path(line,'#ffc277d6',clamp(width*.08,1,2.8));
     }
    }
+   for(const z of scene.seerUnits||[])if(z.key===surge){
+    const [x,y]=px(z.point),r=z.radius*unit;
+    if(!inView([x,y],r))continue;
+    ctx.save();ctx.globalAlpha=Math.min(1,z.fade*2);
+    circle(x,y,r,'#8a51f433','#b688fe73',1);
+    circle(x,y,Math.max(1,r*.09),'#c0ff95');ctx.restore();
+   }
    const targets=[],units=model.unitsAt(time,scene.flights);
    for(const creep of units){
     if(scene.passengers?.some(m=>m.handle===creep.handle))continue;
@@ -724,6 +734,10 @@ const BattleView=(()=>{
     const tint=team===2?'#53f5b1':team===3?'#ff696c':kind===5?'#ffb351':'#ffda76';
     const r=boss?clamp(unit*80,7.5,11):clamp(unit*42,wild?2.65:2.15,5)+(kind===5||kind===3?1:0);
     const edge='#10161f';
+    if(scene.seerUnits?.some(z=>z.key===shell&&z.handle===creep.handle)){
+     circle(x,y,r+3,'#a049dd65','#d596ff',1.7);
+     circle(x+r+2,y-r-2,3,'#ad47f9','#f7dfff',1.4);
+    }
     if(creep.targeted)targets.push([x,y,r+2.5]);
     if(boss){
      circle(x,y,r,edge,tint,1.3);
@@ -761,6 +775,10 @@ const BattleView=(()=>{
    for(const [x,y,r] of targets){
     circle(x,y,r,null,'#09141dc9',2.8);
     circle(x,y,r,null,'#fff',1.2);
+   }
+   function displacement(a,b,ink){
+    if(Math.hypot(a[0]-b[0],a[1]-b[1])<1)return;
+    path([a,b],'#16142f',4);arrow(a,b,ink,2.4);circle(...a,2.3,ink,'#16142f',1);
    }
    const unitGroups=new Set();
    for(const z of scene.areas){
@@ -1237,6 +1255,26 @@ const BattleView=(()=>{
     }
     ctx.restore();
    }
+   for(const z of scene.seerUnits||[]){
+    const [x,y]=px(z.point);
+    if(!inView([x,y],22))continue;
+    if(z.origin){
+     displacement(px(z.origin),px(z.endPoint),'#ffbd5f');
+     circle(x,y,size*.64,null,'#ffbc54',2.4,[4,3]);
+    }else if(z.copy){
+     const ink=data.teams[z.actor]===2?'#51edbb':'#ff847e';
+     const icon='<span aria-label="'+esc(title(z.key)+' · '+name(z.copy)+'幻象')+'">'+
+      Replay.minimapIcon(z.copy)+'<b>幻象</b>'+(z.stun?'<small>晕 '+z.stun+'</small>':'')+'</span>';
+     const pin={u:x,v:y,anchorColor:ink},style='--team:'+ink;
+     if(free(x-11,y-13,22,29)){
+      place('seerCopy',x-11,y-13,icon,style);reserve(x-11,y-13,22,29);
+     }else if(!pinAnnotation(pin,22,29,'seerCopy',icon,style,false,true))
+      place('seerCopy',x-11,y-13,icon,style);
+     circle(x,y,2.5,ink,'#321657',1.2);
+    }else if(z.key===shell&&!units.some(u=>u.handle===z.handle)){
+     circle(x,y,5,'#a049dd65','#d596ff',1.7);
+    }
+   }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
     if(m.key===timber){
@@ -1344,6 +1382,7 @@ const BattleView=(()=>{
      if(inView(b,20))label(m.key,b,3,-1,art(m.key),zoom>=2?'回归':'',ink);
      continue;
     }
+    if(m.key===vacuum){displacement(a,b,'#abfaff');continue;}
     if(m.key===totem){
      if(m.trail.length>1)path(m.trail.map(px),'#ffc468',2.6,[4,3]);
      circle(...b,size*.62,null,'#ffda85',2.2,[6,3]);continue;

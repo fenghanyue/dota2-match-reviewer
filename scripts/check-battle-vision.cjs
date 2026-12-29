@@ -21,6 +21,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    if(start+275<=atMs(d.duration))times.add(start+275);
   }
  };
+ moments(b.seerUnits||[],24);
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
  // In 9166565166 a single Shadow Wave can log two heals at the
  // same position and time, with different masks. Exercise both teams.
@@ -484,8 +485,25 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(proved&&all.relocates.some(r=>r.cast===z.cast&&r.phase===z.phase&&r.at===z.at),d.id+' unsupported Relocate');
     if(z.passenger!=null)assert.ok(proved[5]===z.passenger&&d.teams[z.passenger]===team,d.id+' hidden passenger');
    }
+   for(const u of s.seerUnits||[]){
+    const typeKey=u.copy?u.key==='dark_seer_wall_of_replica'?1:2:u.radius?4:u.origin?3:0;
+    const r=b.seerUnits.find(r=>r[2]===typeKey&&r[5]===u.handle&&r[0]<=t&&t<r[1]);
+    assert.ok(r&&r[2]<=4,d.id+' unverified copy');
+    const [from,,type,actor,target,,,,,,path]=r;
+    let i=0;while(i+4<path.length&&path[i+4]<=t)i+=4;
+    assert.deepEqual(Array.from(u.point),path.slice(i+1,i+3));
+    if(type===0||type===3){
+     assert.ok(known(actor,from,team)&&known(actor,t,team));
+     if(type===0||d.teams[target]!==team)assert.ok(visible(path[i+3],team));
+     if(type===3)assert.ok(known(target,from,team)&&known(target,t,team));
+    }else assert.equal(d.teams[actor],team,d.id+' private replica or trail');
+   }
    for(const m of s.moves){
-    if(m.key==='storm_spirit_ball_lightning'||m.key==='storm_spirit_electric_vortex'){
+    if(m.key==='dark_seer_vacuum'){
+     const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]);
+     assert.ok(row&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[0],team)&&known(m.actor,t,team));
+     assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
+    }else if(m.key==='storm_spirit_ball_lightning'||m.key==='storm_spirit_electric_vortex'){
      const ball=m.key==='storm_spirit_ball_lightning';
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+(ball?320:0));
      assert.ok(row&&(d.teams[m.actor]===team||visible(row[8],team))&&known(m.actor,row[0],team)&&

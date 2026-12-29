@@ -1012,6 +1012,7 @@ public final class BattleExport {
     }
     void reset() {
         stormMoves.clear();
+        seerLive.clear();pulls.clear();surging.clear();walls.clear();punchTriggers.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
@@ -2206,7 +2207,7 @@ public final class BattleExport {
                 // A line of ground pulses starts at the exact CP0 of a
                 // live Shard thinker. Coalesce them without refreshing it.
                 for (Area z:ridges.values()) if (z.cast.source==p.caster && z.serial>0 && p.origin.near(z.center))
-                    z.waves.addAll(List.of(now,x(p.origin),y(p.origin),Math.round(p.rx)));
+                    z.waves.addAll(List.of(Math.max(p.created,z.from),x(p.origin),y(p.origin),Math.round(p.rx)));
             } else if (p.owner==p.caster) {
                 Cast trigger=null;
                 for (Iterator<Cast> it=recent.descendingIterator();it.hasNext();) {
@@ -2234,8 +2235,173 @@ public final class BattleExport {
     }
     private final Map<Integer,Integer> lastShock=new HashMap<>();
 
+    private static final String VACUUM="dark_seer_vacuum", SHELL="dark_seer_ion_shell",
+        SURGE="dark_seer_surge", PUNCH="dark_seer_normal_punch", TRAIL=SURGE+"_trail";
+    private static final int SHELL_UNIT=0,WALL_COPY=1,PUNCH_COPY=2,PUNCH_PUSH=3,SURGE_PATCH=4,COPY_PUSH=5,COPY_STUN=6;
+    private final List<Object[]> seerUnits=new ArrayList<>();
+    private final Map<Integer,SeerUnit> seerLive=new LinkedHashMap<>();
+    private final Map<Integer,Motion> pulls=new LinkedHashMap<>();
+    private final Map<Integer,Modifier> surging=new LinkedHashMap<>();
+    private final Map<Integer,Area> walls=new LinkedHashMap<>();
+    private record PunchTrigger(int time,Modifier mod,int model) {}
+    private final List<PunchTrigger> punchTriggers=new ArrayList<>();
+
+    // A duplicate is its own entity. Never follow its model's selected hero.
+    private final class SeerUnit {
+        final int from,kind,actor,target,original,wall;
+        final Modifier mod;
+        final List<Integer> path=new ArrayList<>();
+        SeerUnit(int at,int kind,int actor,int target,Modifier m,int original,int wall) {
+            from=at;this.kind=kind;this.actor=actor;this.target=target;
+            mod=m;this.original=original;this.wall=wall;
+        }
+        void sample(int at,Point p,int vis) throws IOException {
+            if (p==null) return;
+            int n=path.size();
+            if (n>0 && (at<=path.get(n-4) ||
+                    path.get(n-3)==p.ix() && path.get(n-2)==p.iy() && path.get(n-1)==vis)) return;
+            if (++points>1900000) throw new SizeLimit();
+            path.add(at);path.add(p.ix());path.add(p.iy());path.add(vis);
+        }
+        void finish(int end) throws IOException {
+            if (end<=from || path.isEmpty()) return;
+            trimAfter(path,4,end);
+            if (!path.isEmpty()) add(seerUnits,from,end,kind,actor,target,mod.parent,original,
+                mod.ability,mod.serial,wall,path);
+        }
+    }
+    private boolean seerModifier(Modifier m,int tick) throws IOException {
+        if (m.isAura) return false;
+        int actor=slot(m.caster),j=slot(m.parent);
+        if (m.name.equals("modifier_darkseer_wallofreplica_illusion") ||
+                m.name.equals("modifier_darkseer_normal_punch_illusion")) {
+            if (j<0 && m.parent==m.caster) seerCopy(m);
+            return true;
+        }
+        if (actor<0) return false;
+        String k=switch(m.name) {
+            case "modifier_dark_seer_vacuum" -> VACUUM;
+            case "modifier_dark_seer_surge" -> SURGE;
+            case "modifier_dark_seer_ion_shell" -> SHELL;
+            case "modifier_stunned","modifier_knockback" -> PUNCH;
+            default -> null;
+        };
+        if (k==null || !rules.enabled(k) || !k.equals(spell(entity(m.ability)))) return false;
+        Cast c=byAbility.get(m.ability);
+        if (VACUUM.equals(k)) {
+            if (j>=0 && c!=null && c.source==m.caster && c.tick==tick && previous[j]!=null)
+                pulls.put(m.serial,new Motion(c,j,c.time,previous[j],mask(entity(m.parent)),null));
+        } else if (PUNCH.equals(k) && j<0) {
+            int model=integer(n(entity(m.parent),"m_hReplicatingOtherHeroModel"),0);
+            if (slot(model)>=0 && m.duration>0) {
+                int type=m.name.equals("modifier_knockback")?COPY_PUSH:COPY_STUN;
+                seerLive.put(m.serial,new SeerUnit(now,type,actor,slot(model),m,model,m.duration));
+            }
+        } else if (PUNCH.equals(k) && m.name.equals("modifier_knockback")) {
+            if (j>=0 && m.duration>0) {
+                int at=statusTime(tick,j,actor,m.name,true,now);
+                SeerUnit u=new SeerUnit(at,PUNCH_PUSH,actor,j,m,m.parent,0);
+                u.sample(at,previous[j],mask(entity(m.parent)));
+                seerLive.put(m.serial,u);
+            }
+        } else if (m.duration>0) {
+            if (SURGE.equals(k)) surging.put(m.serial,m);
+            if (j>=0) timedLink(m,j,actor,k,tick);
+            else if (SHELL.equals(k)) {
+                int at=c!=null && c.tick==tick && c.source==m.caster?c.time:now;
+                SeerUnit u=new SeerUnit(at,SHELL_UNIT,actor,-1,m,m.parent,0);
+                u.sample(at,position(entity(m.parent)),mask(entity(m.parent)));
+                seerLive.put(m.serial,u);
+            }
+        }
+        return true;
+    }
+    private void seerCopy(Modifier m) throws IOException {
+        boolean wall=m.name.equals("modifier_darkseer_wallofreplica_illusion");
+        String skill=wall?BattleRules.REPLICA:PUNCH;
+        if (!rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) return;
+        Entity e=entity(m.parent);
+        int original=integer(n(e,"m_hReplicatingOtherHeroModel"),0),j=slot(original);
+        if (j<0 || !Objects.equals(definition(e),game.heroNames[j])) return;
+        int actor=-1,anchor=0;
+        if (wall) {
+            // CP1 binds original -> replica. Its remaining lifetime selects
+            // the source thinker even if several walls share the ability.
+            for (Particle p:particles.values()) if (p.age==0 && p.name.equals(BattleRules.REPLICA+"_replicate")
+                    && p.owner==original && p.victim==m.parent) {
+                for (Area z:walls.values()) if (z.cast.source==p.caster && z.cast.ability==m.ability &&
+                        Math.abs(z.from+z.normal-now-m.duration)<=120) {
+                    if (anchor!=0) return;
+                    actor=z.cast.slot;anchor=z.parent;
+                }
+                // A contact in the wall's creation packet precedes the
+                // particle-area pass. Its thinker is already in this packet.
+                for (Modifier w:pendingMods) if (w.name.equals("modifier_"+skill) && w.caster==p.caster &&
+                        w.ability==m.ability && Math.abs(w.duration-m.duration)<=100) {
+                    if (anchor!=0) return;
+                    actor=slot(w.caster);anchor=w.parent;
+                }
+            }
+        } else {
+            // Punch can hit an illusion or stun without a knockback.
+            for (PunchTrigger hit:punchTriggers) if (hit.model==original && hit.mod.ability==m.ability &&
+                    now-hit.time>=0 && now-hit.time<1000) {
+                if (actor>=0) return;
+                actor=slot(hit.mod.caster);anchor=hit.mod.parent;
+            }
+        }
+        if (actor<0 || integer(n(e,"m_iTeamNum"),-1)!=integer(n(game.heroes[actor],"m_iTeamNum"),-2) ||
+                handle(game.reference(e,"m_hOwnerEntity"))!=handle(game.reference(game.heroes[actor],"m_hOwnerEntity"))) return;
+        seerLive.put(m.serial,new SeerUnit(now,wall?WALL_COPY:PUNCH_COPY,actor,j,m,original,anchor));
+    }
+    private void seerPacket(int tick) throws IOException {
+        for (var it=pulls.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();Motion m=entry.getValue();
+            if (!endedMods.contains(entry.getKey()) && now-m.start<1500) continue;
+            it.remove();
+            Point dest=position(game.heroes[m.target]);
+            int end=statusTime(tick,m.target,m.cast.slot,"modifier_"+VACUUM,false,now);
+            if (endedMods.contains(entry.getKey()) && dest!=null && end>m.start && m.from.distance(dest)>1)
+                add(moves,m.start,end,m.cast.id,m.target,x(m.from),y(m.from),x(dest),y(dest),m.visibility);
+        }
+        for (var it=seerLive.values().iterator();it.hasNext();) {
+            SeerUnit u=it.next();Modifier m=u.mod;
+            Entity e=entity(m.parent);
+            boolean done=endedMods.contains(m.serial) || deleted.contains(m.parent) || e==null ||
+                integer(n(e,"m_iHealth"),1)<=0;
+            int t=done && u.kind==PUNCH_PUSH?statusTime(tick,u.target,u.actor,m.name,false,now):now;
+            if (!done || u.kind==PUNCH_PUSH || u.kind==COPY_PUSH) u.sample(Math.max(t,u.from),position(e),mask(e));
+            if (done) {u.finish(t);it.remove();}
+        }
+        punchTriggers.removeIf(hit->now-hit.time>=1000);
+        walls.values().removeIf(z->endedMods.contains(z.serial)||deleted.contains(z.parent)||now>=z.from+z.normal);
+    }
+    private void surgePatch(int id,Particle p) throws IOException {
+        if (p.origin==null || !good(p.caster) || !(p.speed>0 && p.speed<=15 && p.width>0 && p.width<=1000)) return;
+        // Each emitted particle has its own thinker, centre, size and expiry.
+        // A toggle-off, Blink or gap in vision never creates an interpolated strip.
+        Modifier carrier=null;
+        float nearest=100;
+        for (Modifier m:surging.values()) {
+            Point xy=position(entity(m.parent));
+            if (xy==null) continue;
+            float distance=xy.distance(p.origin);
+            int j=slot(m.parent);
+            if (j>=0 && previous[j]!=null) distance=Math.min(distance,previous[j].distance(p.origin));
+            if (distance<nearest) {nearest=distance;carrier=m;}
+        }
+        if (carrier==null) return;
+        int actor=slot(carrier.caster);
+        if (actor<0) return;
+        int radius=Math.round(p.width);
+        add(seerUnits,now,now+millis(p.speed),SURGE_PATCH,actor,slot(carrier.parent),p.caster,
+            carrier.parent,carrier.ability,carrier.serial,radius,
+            List.of(now,x(p.origin),y(p.origin),mask(entity(p.caster))));
+        p.used=true;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
-        if (shakerModifier(m,slot(m.parent),tick)) return;
+        if (seerModifier(m,tick) || shakerModifier(m,slot(m.parent),tick)) return;
         if ((BALL_MOD.equals(m.name) || VORTEX_PULL.equals(m.name) || REMNANT_THINKER.equals(m.name))
                 && stormModifier(m,tick)) return;
         if ("modifier_tombstone_hp".equals(m.name)&&deathTomb(m,tick)) return;
@@ -2830,7 +2996,8 @@ public final class BattleExport {
             if (i==2 && (p.name.startsWith("invoker_glacierwall") ||
                     p.name.equals("hoodwink_bushwhack_projectile") || SNAP_BLOB.equals(p.name) || SNAP_LINGER.equals(p.name))) p.speed=v.getX();
             if (i==1 && (p.end==null || !p.name.equals(CG_HOOK))) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
-            if (i==2 && FISSURE.equals(p.name)) p.speed=v.getX();
+            if (i==2 && (FISSURE.equals(p.name)||TRAIL.equals(p.name))) p.speed=v.getX();
+            if (i==3 && TRAIL.equals(p.name) && v.getX()==v.getY()) p.width=v.getX();
             if (i==2 && (CG_HOOK.equals(p.name)||CG_FLARE.equals(p.name))) p.speed=v.getX();
             if (i==1 && CG_LIGHT.equals(p.name)) p.rx=v.getX();
             if (CHAIN_PARTICLE.equals(p.name)) {
@@ -2934,7 +3101,11 @@ public final class BattleExport {
         }
         if (Math.abs(measured-length)>1) return;
         int duration=skill.equals(BattleRules.REPLICA)?30000:0;
-        Area z=new Area(c,0,0,Math.max(c.time,now),duration,p.origin,evidence);
+        Modifier wall=null;
+        if (skill.equals(BattleRules.REPLICA)) for (Modifier m:pendingMods)
+            if (m.name.equals("modifier_"+skill) && m.caster==c.source && m.ability==c.ability) wall=m;
+        Area z=new Area(c,wall==null?0:wall.parent,wall==null?0:wall.serial,Math.max(c.time,now),duration,p.origin,evidence);
+        if (wall!=null) {z.normal=wall.duration;walls.put(wall.parent,z);}
         z.axisEnd=end;
         z.radius=width;
         if (skill.equals(BattleRules.SLASH)) {z.expected=width;z.measured=p.width;}
@@ -3640,6 +3811,7 @@ public final class BattleExport {
     }
 
     private void particleStart(int id,Particle p) throws IOException {
+        if (TRAIL.equals(p.name) && rules.enabled(SURGE)) {surgePatch(id,p);return;}
         if ((FISSURE.equals(p.name)||SHOCK.equals(p.name)) && rules.enabled(p.name)) {shakerParticle(id,p);return;}
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
         if (SNAP_BLOB.equals(p.name)||SNAP_LINGER.equals(p.name)||SNAP_LAND.equals(p.name)) {
@@ -5947,7 +6119,12 @@ public final class BattleExport {
             Modifier exact=timedMods.remove(serial);
             if (link!=null) link[9]=exact==null?now:statusTime(tick,(int)link[1],(int)link[3],exact.name,false,now);
         }
+        for (Modifier m:pendingMods) if (m.name.equals("modifier_stunned") && PUNCH.equals(spell(entity(m.ability)))) {
+            int model=slot(m.parent)>=0?m.parent:integer(n(entity(m.parent),"m_hReplicatingOtherHeroModel"),0);
+            if (slot(model)>=0) punchTriggers.add(new PunchTrigger(now,m,model));
+        }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        seerPacket(tick);
         // A talent remnant can be created in the packet ending its flight.
         shakerPacket(tick);
         finishStormPacket();
@@ -6057,6 +6234,8 @@ public final class BattleExport {
         chakramTurns.clear();
         endMotions(tick);
         expireSpringReleases();
+        // A final trail patch can arrive in the packet removing Surge.
+        if (!surging.isEmpty()) surging.keySet().removeAll(endedMods);
         snareVectors.clear();pendingMods.clear();endedMods.clear();newUnits.clear();endedParticles.clear();
     }
     void tick(int t,int pickedUp) throws IOException {
@@ -6292,6 +6471,8 @@ public final class BattleExport {
             Object[] row=heroEffects.get(serial);
             if (row!=null) row[9]=now+1;
         }
+        for (SeerUnit u:seerLive.values()) u.finish(now+1);
+        if (!seerUnits.isEmpty()) out.put("seerUnits",seerUnits);
         for (Area z:ridges.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Area z:stompWarnings.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}
         for (Connection passenger:centaurPassengers.values()) passenger.close(now+1,true);

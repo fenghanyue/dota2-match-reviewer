@@ -40,7 +40,12 @@ const BattleIndex=(()=>{
  const hiddenWeaverState=k=>k==='modifier_shukuchi_geminate_attack_mark'||k==='modifier_shukuchi_slow'||
   /^modifier_weaver_(?:threads_of_fate|geminate_attack)(?:_|$)/.test(k);
  const fissure='earthshaker_fissure',shock='earthshaker_aftershock',totem='earthshaker_enchant_totem',echo='earthshaker_echo_slam';
+ const vacuum='dark_seer_vacuum',wall='dark_seer_wall_of_replica',shell='dark_seer_ion_shell',
+  surge='dark_seer_surge',punch='dark_seer_normal_punch';
  const timedStates=new Map([
+  [surge,{kind:'modifier_'+surge,detail:'surge',label:'奔腾',buff:true}],
+  [shell,{kind:'modifier_'+shell,detail:'shell',label:'离子外壳',buff:true}],
+  [punch,{kind:'modifier_stunned',detail:'punch-stun',label:'普通一拳 · 眩晕',stun:true}],
   [fissure,{kind:'modifier_'+fissure+'_stun',detail:'shaker-stun',label:'眩晕',stun:true}],
   [shock,{kind:'modifier_stunned',detail:'shaker-stun',label:'眩晕',stun:true}],
   [totem,{kind:'modifier_'+totem,detail:'totem',label:'强化图腾',buff:true}],
@@ -147,7 +152,7 @@ const BattleIndex=(()=>{
  for(const k of [cgHook,cgCogs,cgFlare,cgJet,cgOver,cgBattery])importantSkills.add(k);
  for(const k of [amBlink,counter,manaVoid,silLast,silGlobal,silCurse,waveform,adaptive,morph,morphBack,strShift,agiShift])importantSkills.add(k);
  for(const k of [bear,bearReturn,entangle,roar,bearRoar,trueForm])importantSkills.add(k);
- for(const k of [fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
+ for(const k of [vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
@@ -165,7 +170,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_'+roar)return 'stun';
   if(k!=='modifier_stunned'&&clockMarks.has(k))return clockMarks.get(k)[2];
   if(k===morphManager||k==='modifier_'+strShift||k==='modifier_'+agiShift)return 'buff';
-  if(k==='modifier_'+totem)return 'buff';
+  if(k==='modifier_'+totem||k==='modifier_'+surge||k==='modifier_'+shell)return 'buff';
   if(k===windrunMod||k===focusMod)return 'buff';
   if(k==='modifier_'+counter)return 'buff';
   if(k===lassoState)return 'stun';
@@ -426,6 +431,19 @@ const BattleIndex=(()=>{
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
         (r[6]!==-1&&!ref(r[6],raw.casts))||(r[5]===2?r.length<18:!track(r[13],3)))fail(field,i);
     }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
+   }
+  }
+  if(raw.seerUnits!==undefined){
+   const field='seerUnits',rows=raw[field];
+   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger)||
+       !stamp(r[0])||!stamp(r[1])||r[1]<=r[0]||r[2]<0||r[2]>6||!ref(r[3],raw.life)||
+       !(r[4]===-1&&(r[2]===0||r[2]===4)||ref(r[4],raw.life))||
+       !r.slice(5,8).every(h=>h>0&&h<16777215)||r[8]<=0||r[9]<0||r[9]>=16777215||
+       r[2]===4&&(r[9]<1||r[9]>1000)||!track(r[10],4)||!r[10].length)fail(field,i);
+    for(let j=0;j<r[10].length;j+=4)if(r[10][j]<r[0]||r[10][j]>r[1]||
+        !Number.isInteger(r[10][j+3])||r[10][j+3]<0||r[10][j+3]>15)fail(field,i);
    }
   }
   if(raw.windTargets!==undefined){
@@ -1157,6 +1175,10 @@ const BattleIndex=(()=>{
    (k===lapse?r[3]===c[2]:r[3]===c[3]&&r[3]!==c[2]&&data.teams[r[3]]===data.teams[c[2]]);
   // Attribute positive damage, including late reflections, to a single
   // release by the same real caster. Only count targets already hit.
+  const vacuumEnds=new Map();
+  for(const r of b?.moves||[])if(castKey(b.casts[r[2]])===vacuum)
+   vacuumEnds.set(r[2],Math.max(r[1],vacuumEnds.get(r[2])||0));
+  for(const r of b?.seerUnits||[])index.add('seer',r,r[0],r[1]);
   const echoHits=new Map(),slams=new Map();
   for(const [id,c] of (b?.casts||[]).entries())if(castKey(c)===echo&&slot(c[2])){
    if(!slams.has(c[2]))slams.set(c[2],[]);
@@ -1208,7 +1230,7 @@ const BattleIndex=(()=>{
         !worldPoint(r.slice(4,6))||!worldPoint(r.slice(6,8))||(key===ball)!==(r[3]===c[2]))continue;
      hold=key===ball?320:0;
     }
-    if(key===totem)hold=0;
+    if(key===totem||key===vacuum)hold=0;
     if(key===amBlink)hold=600;
     if(key===cookie||key===spit)hold=380;
     if(key===bearReturn)hold=760;
@@ -1251,6 +1273,9 @@ const BattleIndex=(()=>{
    // A terminal particle proves an effect at a point; it does not
    // prolong the warning or identify any particular victim.
    if(kind==='regions'&&(r[9]&2048)){
+    if(castKey(b.casts[r[2]])===vacuum&&vacuumEnds.has(r[2])){
+     index.add('impact',r,r[0],vacuumEnds.get(r[2]));continue;
+    }
     const latch=castKey(b.casts[r[2]])===cgHook&&r[6]===0;
     index.add('impact',r,r[0],Math.max(r[0]+275,latch?pullEnds.get(r[2])||0:0));
    }
@@ -1290,6 +1315,7 @@ const BattleIndex=(()=>{
   }
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
+   out.seerUnits=[];
    out.focusTargets=[];
    out.shields=new Map();out.reflections=[];
    out.druidStates=new Map();
@@ -1302,6 +1328,35 @@ const BattleIndex=(()=>{
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='seer'){
+     const [,,type,actor,target,handle,original,,,value,path]=r;
+     const key=[shell,wall,punch,punch,surge,punch,punch][type],i=last(path,t,4);
+     if(i<0||!allowedKey(key))continue;
+     const point=path.slice(i+1,i+3);
+     if(type===0){
+      if(!p.layers.states||!allowed(p,'state','modifier_'+shell)||!visible(path[i+3],side)||
+         !own(actor,side)&&(!known(actor,from,side)||!known(actor,t,side)))continue;
+      out.seerUnits.push({key,handle,point,from});
+     }else if(type===4){
+      if(p.layers.areas&&own(actor,side))
+       out.seerUnits.push({key,handle,point,radius:value,fade:(end-t)/(end-from)});
+     }else if(type===5||type===6){
+      // Only an observer can identify the opposing illusion that was hit.
+      if(side!=='all')continue;
+      if(type===5&&p.layers.flights)out.seerUnits.push({key,handle,point,origin:path.slice(1,3),endPoint:path.slice(-3,-1)});
+      if(type===6&&p.layers.states&&allowed(p,'state','modifier_stunned'))
+       out.seerUnits.push({key,handle,point,actor:target,copy:data.heroNames[target],
+        stun:Math.max(.1,(value-t+from)/1000).toFixed(1)});
+     }else if(type===3){
+      if(!p.layers.flights||!known(target,from,side)||!known(target,t,side)||!hero(target,t,side)||
+         !own(actor,side)&&(!known(actor,from,side)||!known(actor,t,side))||
+         !own(target,side)&&(!visible(path[3],side)||!visible(path[i+3],side)))continue;
+      out.seerUnits.push({key,handle,target,point,origin:path.slice(1,3),endPoint:side==='all'?path.slice(-3,-1):point});
+     }else if(p.layers.areas&&own(actor,side)){
+      out.seerUnits.push({key,handle,point,actor,copy:data.heroNames[target],original,wall:value});
+     }
+     continue;
+    }
     if(kind==='quake'){
      const c=b.casts[r[2]],actor=c[2];
      if(!p.layers.areas||!allowedKey(extra)||!showCast(c,side,t)||!worldPoint(r.slice(4,6))||
@@ -1641,7 +1696,7 @@ const BattleIndex=(()=>{
           r.kind===dzPoisonMod+'_self'||r.skill==='dazzle_innate_weave'))continue;
      if(Replay.key(r.actor)==='silencer'&&!r.stolen&&(silKinds.includes(r.kind)||
         r.skill===silGlaives||r.skill==='silencer_brain_drain'))continue;
-     if(sawState(r))continue;
+     if(sawState(r)||r.skill===punch&&r.kind==='modifier_knockback')continue;
      if(wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
@@ -1685,8 +1740,8 @@ const BattleIndex=(()=>{
      const timed=timedState(r.skill,r.kind);
      if(timed){
       if(!allowedKey(r.skill)||!reveal&&!timed.stun)continue;
-      mark.label=timed.label;mark.detail=timed.detail;
-      if(timed.detail!=='totem'&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+      mark.label=!reveal?'眩晕':timed.label;mark.detail=timed.detail;
+      if(timed.detail!=='totem'&&timed.detail!=='shell'&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
       const old=holder.findIndex(m=>m.detail===mark.detail);
       if(old<0)holder.push(mark);
@@ -1895,6 +1950,7 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===shell)continue;
      if(k===timber||k===whirl||k===chakram){
       if(!slot(r[2])||!slot(r[3])||r[12]&(32|128)||!(r[9]>0)||data.teams[r[2]]===data.teams[r[3]]||
          !(k===whirl?p.layers.areas:p.layers.flights)||out.hits.some(h=>h.key===k&&h.target===r[3]&&h.at===from&&h.actor===r[2]))continue;
@@ -2104,6 +2160,17 @@ const BattleIndex=(()=>{
      continue;
     }
     const c=kind==='cast'?r:b.casts[r[2]],k=castKey(c);
+    if(kind==='cast'&&(k===shell||k===surge))continue;
+    if((kind==='regions'||kind==='impact')&&(k===surge||k===shell))continue;
+    if(kind==='moves'&&k===vacuum){
+     const target=r[3];
+     if(!p.layers.flights||!allowedKey(k)||!showCast(c,side,t)||!known(target,from,side)||
+        !own(target,side)&&!visible(r[8],side))continue;
+     const point=hero(target,t,side);
+     if(point)out.moves.push({key:k,actor:target,cast:r[2],origin:r.slice(4,6),
+      dest:side==='all'?r.slice(6,8):point,point});
+     continue;
+    }
     if(kind==='regions'&&k===fissure){
      if(!p.layers.areas||!allowedKey(k)||!showCast(c,side,t)||r[13]!==2||!worldPoint(r.slice(16,18))||
          !own(c[2],side))continue;
