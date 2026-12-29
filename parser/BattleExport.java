@@ -2186,6 +2186,19 @@ public final class BattleExport {
             if (close>q.from) add(channels,q.from,close,c.id,q.mod.duration,c.ability,x(q.origin),y(q.origin),
                 -4,q.mod.parent,x(q.aim),y(q.aim),release);
         }
+        // Spirit Form can expire in the cast packet. Match both anchors
+        // before the particle loop advances the age of either particle.
+        for (var pair:particles.entrySet()) {
+            Particle p=pair.getValue();
+            if (p.age!=0 || p.used || !ILLUMINATE.equals(p.name) || !good(p.caster)) continue;
+            Cast c=closest(ILLUMINATE,p.caster,0,70);
+            if (c==null || c.slot<0 || c.tick!=tick || !waveOf(p,c,c.origin)) continue;
+            for (Particle q:particles.values()) if (q.age==0 && q.caster==c.source &&
+                    (ILLUMINATE+"_charge_spirit_form").equals(q.name) && p.origin.near(q.end)) {
+                emitWave(c,pair.getKey(),p,Math.max(now,c.time));
+                break;
+            }
+        }
         for (var it=lightWaves.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Object[] wave=pair.getValue();
@@ -3625,19 +3638,6 @@ public final class BattleExport {
 
     private void particleStart(int id,Particle p) throws IOException {
         if (WHIRL.equals(p.name) && rules.enabled(WHIRL)) {whirlingDeath(p);return;}
-        if (ILLUMINATE.equals(p.name) && rules.enabled(ILLUMINATE) && good(p.caster)) {
-            // Spirit Form can expire in the cast packet. No charge modifier
-            // survives that packet, but both particle anchors are present.
-            Cast c=closest(ILLUMINATE,p.caster,0,70);
-            if (c!=null && c.slot>=0 && waveOf(p,c,c.origin)) {
-                for (Particle q:particles.values()) if (q.age==0 && q.caster==c.source &&
-                        (ILLUMINATE+"_charge_spirit_form").equals(q.name) && p.origin.near(q.end)) {
-                    emitWave(c,id,p,Math.max(now,c.time));
-                    break;
-                }
-            }
-            return;
-        }
         if ((BLIND+"_aoe").equals(p.name) && rules.enabled(BLIND) && p.end!=null && good(p.caster)) {
             Cast c=closest(BLIND,p.caster,0,100);
             if (c!=null && c.slot>=0 && p.width>=425 && p.width<=1500) {
@@ -5959,7 +5959,8 @@ public final class BattleExport {
         finishStormPacket();
         clearStormPacket();
         updateWindTargets();
-        if (!charges.isEmpty() || !lightWaves.isEmpty()) updateLight(tick);
+        if (!charges.isEmpty() || !lightWaves.isEmpty() || rules.enabled(ILLUMINATE) &&
+                !recent.isEmpty() && recent.peekLast().tick==tick) updateLight(tick);
         updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
