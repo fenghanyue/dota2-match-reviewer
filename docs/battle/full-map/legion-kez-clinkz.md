@@ -45,7 +45,7 @@
 |9165769863|32:40.767 四具弓手同时出现。夜魇先见三具，0.4 秒后见齐四具。32:42.133 扫射前后四个实体句柄完全相同。|[32:40.850](../../images/issue31/legion-kez-clinkz/walk-archers.jpg) [32:40.850 夜魇](../../images/issue31/legion-kez-clinkz/walk-fog.jpg) [32:41.250 夜魇](../../images/issue31/legion-kez-clinkz/walk-reappear.jpg) [32:42.220](../../images/issue31/legion-kez-clinkz/walk-strafe.jpg)|
 |9165769863|19:29.933 引导，19:29.967 至 19:31.633 共六箭，射程 850。19:31.967 收条，最后几箭继续飞。|[19:29.933](../../images/issue31/legion-kez-clinkz/barrage-aim.jpg) [19:30.780](../../images/issue31/legion-kez-clinkz/barrage-mid.jpg) [19:31.700](../../images/issue31/legion-kez-clinkz/barrage-six.jpg) [19:31.967](../../images/issue31/legion-kez-clinkz/barrage-flying.jpg)|
 |9165769863|39:36.067 引导，.100 和 .434 各一箭，射程 1060。39:36.700 收条，两箭仍在飞行。|[39:36.560](../../images/issue31/legion-kez-clinkz/barrage-two.jpg) [39:36.700](../../images/issue31/legion-kez-clinkz/barrage-interrupted.jpg) [39:37.600](../../images/issue31/legion-kez-clinkz/barrage-partial-end.jpg)|
-|9166249886|44:11.133 引导，.134 只发一箭，.233 收条。|[44:11.180](../../images/issue31/legion-kez-clinkz/barrage-short.jpg) [44:11.233](../../images/issue31/legion-kez-clinkz/barrage-short-end.jpg)|
+|9166249886|44:11.133 引导，.134 只发一箭，.233 收条并到达录像末帧。近身箭头被头像挡住时，头像边缘亮起方向标。|[44:11.180](../../images/issue31/legion-kez-clinkz/barrage-short.jpg) [44:11.233](../../images/issue31/legion-kez-clinkz/barrage-short-end.jpg)|
 |9167449899|63:47.300 起按方向排出六具。66:59.334 第二次施放，.367 首具出现。末具在 67:02.434 提前移除，随后五具与骨隐步六具共存。|[63:47.380](../../images/issue31/legion-kez-clinkz/army-start.jpg) [63:47.650](../../images/issue31/legion-kez-clinkz/army-growing.jpg) [63:48.150](../../images/issue31/legion-kez-clinkz/army-full.jpg) [66:59.750](../../images/issue31/legion-kez-clinkz/army-second-growing.jpg) [67:00.150](../../images/issue31/legion-kez-clinkz/army-second-full.jpg) [67:03.350](../../images/issue31/legion-kez-clinkz/army-coexist.jpg)|
 
 三局逐具检查 731 具弓手的出生、可见性和消失，涉及 182 次骨隐步。神杖弓手也使用骨隐步技能句柄，归属需交叉检查实际召唤中心、朝向和出生顺序。9168599952 的首具弓手比施法日志早 33 毫秒，以实体出现为准。两局神杖共 5 排 30 具。
@@ -72,6 +72,8 @@
 |连续步进 P95|27.6 ms|29.0 ms|
 |播放更新 P95|19.8 ms|25.5 ms|
 |JavaScript 堆采样|103.3 MiB|109.3 MiB|
+
+再固定输入为同一份 31,788,250 字节的导出，用同期主分支 `b6e8703` 与 `ae6514e` 各跑四轮。冷开中位数 1,660.7 和 1,744.2 毫秒，差 83.5 毫秒。拖动定位 P95 为 41.6 和 38.6 毫秒。两组测量分别比较整批导出和同一输入，受机器负载影响。
 
 ## 复测
 

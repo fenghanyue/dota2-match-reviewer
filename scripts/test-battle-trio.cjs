@@ -34,7 +34,7 @@ function checkReplay(s,d){
  assert.equal(String(d.id),s.id);
  const counts=new Map();
  const {at}=require('./test-battle.cjs').load(d);
- const live=(ms,cast)=>at(ms/1000).channels.find(c=>c.cast===cast&&!c.interrupted);
+ const live=(ms,cast)=>at(ms/1000).channels.find(c=>c.cast===cast);
  for(const f of b.flights)if(f[3]===j&&f[5]===2&&b.names[f[2]]===barrage){
   const i=f[6],c=b.casts[i];
   assert.ok(c&&c[2]===j&&c[1]===f[2]&&c[5]===f[7],s.id+' unbound arrow '+f[9]);

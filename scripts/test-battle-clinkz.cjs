@@ -52,7 +52,7 @@ function synthetic(){
  assert.equal(at(3.8,'dire').clinkzArchers[0].cast,undefined);
  assert.equal(active(at(6))[0].aim.width,0);
  assert.equal(active(at(6.033))[0].aim.width,200);
- assert.equal(active(at(6.6)).length,0);
+ assert.ok(!at(6.6).channels.some(c=>c.key===barrage));
  assert.equal(shots(at(6.032)).length,0);
  assert.equal(shots(at(6.033)).length,1);
  assert.equal(shots(at(6.366)).length,2);
@@ -176,7 +176,7 @@ function replay(dir,id){
     assert.ok(dx*vx+dy*vy>.99*Math.hypot(dx,dy)*Math.hypot(vx,vy));
    }
   }
-  assert.ok(!active(ms(r[1])).some(c=>c.cast===r[2]));
+  assert.ok(!ms(r[1]).channels.some(c=>c.cast===r[2]));
  }
  for(const f of arrows){
   if(f[1]===f[0]||f[6]<0)continue;

@@ -108,9 +108,11 @@ const BattleClinkz=(()=>{
    // channels. A real arrow keeps its own lifetime after its channel ends.
    out.channels=out.channels.filter(c=>{
     if(c.actor!==actor||c.key!==barrage)return true;
-    if(!p.layers.states||!alive(actor,t))return false;
+    // At cancellation the remaining shots are the only map cue. The
+    // generic interruption caption would cover a short, single shot.
+    if(c.interrupted||!p.layers.states||!alive(actor,t))return false;
     c.bar=true;
-    if(friendly&&p.layers.flights&&!c.interrupted)c.aim=aim(c.cast,t);
+    if(friendly&&p.layers.flights)c.aim=aim(c.cast,t);
     return true;
    });
    out.flights=out.flights.filter(f=>{
@@ -128,7 +130,7 @@ const BattleClinkz=(()=>{
   }
   return {at};
  }
- function draw({scene,ctx,path,circle,px,unit,clamp,inView,arrow,band,reserve}){
+ function draw({scene,points,size,ctx,path,circle,px,unit,clamp,inView,arrow,band,reserve}){
   if(!scene.clinkzArchers)return;
   for(const c of scene.channels)if(c.key===barrage&&c.aim){
    const {origin,end,width}=c.aim,a=px(origin),b=px(end);
@@ -141,10 +143,21 @@ const BattleClinkz=(()=>{
     const [x,y,near,far]=f.cone;
     band(px([x,y]),b,near*unit,far*unit,'#ffad50',false,true);
    }
+   reserve(Math.min(a[0],b[0])-3,Math.min(a[1],b[1])-3,Math.abs(b[0]-a[0])+6,Math.abs(b[1]-a[1])+6);
    path([a,b],'#802b16',4.5);
    if(Math.hypot(b[0]-a[0],b[1]-a[1])>1)arrow(a,b,'#ffb130',2.4);
    path([a,b],'#fff7c7',1.15);
    circle(...b,2.2,'#fff4a6','#ff732d',1.1);
+   // An interrupted, point-blank launch can spend its whole visible life
+   // behind the portrait. Mark the bearing on its rim without moving the tip.
+   const pin=points.find(p=>p.i===f.actor),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+   if(pin&&len>0&&Math.hypot(pin.u-b[0],pin.v-b[1])<size/2+6){
+    const edge=(d,offset)=>[pin.u+(dx*d-dy*offset)/len,pin.v+(dy*d+dx*offset)/len];
+    const rim=size/2+(dy>Math.abs(dx)?8:3); // clear the health bar below
+    const chevron=[edge(rim,-4),edge(rim+6,0),edge(rim,4)];
+    path(chevron,'#8a3912',4);path(chevron,'#ffde85',2);
+    const [x,y]=chevron[1];reserve(x-6,y-6,12,12);
+   }
   }
   for(const h of scene.clinkzUnitHits){
    const [x,y]=px(h.point);
