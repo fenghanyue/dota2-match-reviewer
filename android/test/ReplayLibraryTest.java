@@ -293,6 +293,20 @@ public final class ReplayLibraryTest {
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid connection "+bad);}
                 catch(IOException expected){}
             }
+            String path="[100,12000,13000,15,300,12001,13000,12]";
+            String shackles=mapped.replace("\"names\":[],\"casts\":[]",
+                    "\"names\":[\"shadow_shaman_shackles\"],\"casts\":[[100,0,0,-1,15,66,77,321,44,1,0,6,0,12000,13000,42]]")
+                    .replace("\"channels\":[]","\"channels\":[[100,500,0,2400,77,0,0,0,44,321,"+path+"]]");
+            for(String good:List.of(shackles,shackles.replace(path,"[]"))){
+                Files.writeString(file.toPath(),good);
+                ReplayLibrary.validate(file);
+            }
+            for(String bad:List.of("[100,12000,13000]","[100,12000,13000,16]","[100,-1,13000,15]",
+                    "[100,1,1,15,90,1,1,15]","[100,1,1,[]]","[],42")){
+                Files.writeString(file.toPath(),shackles.replace(path,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Shackles track "+bad);}
+                catch(IOException expected){}
+            }
             String marks="[100,400,0,0]";
             String swap="[149,300,0,0,12000,13000,12100,13200]";
             String monkey=mapped.replace("\"names\":[],\"casts\":[]",
@@ -324,6 +338,20 @@ public final class ReplayLibraryTest {
                     medusa.replace(clone,clone.replace("[120,12000","[280,12000")))){
                 Files.writeString(file.toPath(),bad);
                 try{publish(lib,file,true,A);throw new AssertionError("accepted invalid Medusa layer");}
+                catch(IOException expected){}
+            }
+            String tomb="[100,500,41,0,22,12000,13000,30000,15,777,[100,12000,13000,15]]";
+            String undead=medusa.replace("\"hits\":[]","\"deathTombs\":["+tomb+"],\"hits\":[]");
+            Files.writeString(file.toPath(),undead);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("undyingDeathTomb:1"),"record death talent Tombstone");
+            for(String bad:List.of(tomb.replace("100,500","100,100"),tomb.replace("100,500","100,10000000"),
+                    tomb.replace("500,41,0","500,0,0"),tomb.replace("500,41,0","500,41,3"),
+                    tomb.replace(",22,",",16777215,"),tomb.replace("[100,12000","[500,12000"),
+                    tomb.replace(",777,",",0,"),tomb.replace(",30000,",",0,"),
+                    tomb.replace("13000,15]","13000,16]"),tomb.replace("13000,15]","13000]"))){
+                Files.writeString(file.toPath(),undead.replace(tomb,bad));
+                try{publish(lib,file,true,A);throw new AssertionError("accepted invalid death talent Tombstone");}
                 catch(IOException expected){}
             }
             String ward="[100,500,0,0,22,12000,13000,400,15,15,[100,12000,13000,15]]";

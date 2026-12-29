@@ -17,6 +17,14 @@ for(const id of ['9165199984','9165679765','9168341861','9166999913']){
  const icons=(ms,side)=>scene(ms,side).heroMarks.get(j)||[];
  assert.ok(index.hasMonkeyKing&&j>=0,id);
  for(const [start,end,who,kind] of b.heroMarks){
+  if(d.heroNames[who]==='morphling'){
+   assert.equal(kind,0,'Morphling can only copy the tree state');
+   const home=d.teams[who]===2?'rad':'dire',away=home==='rad'?'dire':'rad';
+   assert.ok(scene(start,home).heroMarks.get(who)?.includes(0));
+   assert.ok(!scene(start,away).heroMarks.get(who));
+   assert.ok(scene(start).badges.get(who)?.some(m=>m.detail==='morph-copy'&&m.copy==='monkey_king'));
+   continue;
+  }
   assert.equal(who,j,id);
   assert.equal(icons(start,'all').includes(kind),true);
   assert.equal(icons(start,own).includes(kind),true);
@@ -54,13 +62,15 @@ for(const id of ['9165199984','9165679765','9168341861','9166999913']){
   counts.charge++;
  }
  for(const r of b.regions.filter(r=>key(r)===spring&&(r[9]&2048))){
-  const [time,,cid,,x,y,radius]=r;
-  const only=(ms,side)=>scene(ms,side).areas.filter(z=>z.cast===cid&&z.key===spring);
+  const [time,,cid,,x,y,radius]=r,actor=b.casts[cid][2];
+  const home=d.teams[actor]===2?'rad':'dire',away=home==='rad'?'dire':'rad';
+  assert.ok(actor===j||d.heroNames[actor]==='morphling');
+  const only=(ms,side)=>scene(ms,side).areas.filter(z=>z.cast===cid&&z.key===spring&&z.actor===actor);
   assert.ok(radius>=375&&radius<=4000);
   assert.equal(only(time-1,'all').length,0);
   assert.equal(only(time,'all').length,1);
-  eq(only(time,own)[0]?.point,[x,y]);assert.equal(only(time,own)[0].radius,radius);
-  assert.equal(only(time,enemy).length,0);
+  eq(only(time,home)[0]?.point,[x,y]);assert.equal(only(time,home)[0].radius,radius);
+  assert.equal(only(time,away).length,0);
   assert.equal(only(time+275,'all').length,0);
   assert.equal(only(time,'all').length,1,'reverse seek restores impact once');
   counts.land++;

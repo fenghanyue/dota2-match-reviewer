@@ -722,6 +722,101 @@ function exactWeaverStates(b,deaths){
    expectedEnd:duration>0?(start+duration)/1000:null,weaverNative:true});
  }
 }
+// The combat log gives the copy window and the hero being copied. The
+// native form modifier turns on/off inside that window, independently of
+// its remaining time. A target dying does not end Morphling's own form.
+function packMorphling(b,deaths){
+ const j=heroIndex('morphling');
+ if(j<0||b?.version!==1)return;
+ const morph='morphling_replicate',strike='morphling_adaptive_strike_agi',
+  form='modifier_'+morph,manager=form+'_manager';
+ const casts=b.casts.filter(c=>c[2]===j&&entityHandle(c[5])&&!(c[10]&32));
+ const switches=casts.filter(c=>b.names[c[1]]==='morphling_morph_replicate');
+ const native=(b.links||[]).filter(l=>l[1]===j&&b.names[l[8]]===morph&&l[3]>=-1&&
+  entityHandle(l[6])&&entityHandle(l[7])&&entityHandle(l[11])&&l[6]!==l[7]);
+ for(const s of statuses[j]){
+  if(s.kind!==manager||s.skill!==morph)continue;
+  const copy=heroIndex(s.actor),at=Math.round(s.from*1000);
+  if(copy<0||copy===j)continue;
+  const c=casts.find(c=>b.names[c[1]]===morph&&Math.abs(c[0]-at)<=70&&
+   (c[10]&128?c[3]===-1&&entityHandle(c[7])&&c[16]===3:c[3]===copy));
+  if(!c)continue;
+  const rows=native.filter(l=>l[3]===c[3]&&l[6]===c[5]&&l[7]===c[7]&&l[11]===c[6]&&b.casts[l[13]]===c);
+  const window=rows.find(l=>b.names[l[2]]===manager&&Math.abs(l[0]-at)<=70);
+  // An illusion's type is known from the successful manager event.
+  // Never map that unit to the real hero or make its position public.
+  s.actor=data.heroNames[j];s.copiedHero=data.heroNames[copy];s.copySlot=c[3];
+  s.mask&=c[3]===-1?0:c[4];s.benefit=true;
+  s.from=Math.max(c[0],at)/1000;
+  if(window){
+   if(window[9]>=0)s.end=window[9]/1000;
+   if(window[10]>0)s.expectedEnd=(window[0]+window[10])/1000;
+   s.forms=rows.filter(l=>b.names[l[2]]===form).map(l=>[l[0],l[9]<0?Infinity:l[9],l[12]]);
+  }else{
+   // Legacy files carry successful switches but no form-entity lifetime.
+   s.forms=[[c[0],Infinity,c[4]]];
+   for(const toggle of switches){
+    if(toggle[5]!==c[5]||toggle[0]<=c[0]||toggle[0]>=s.end*1000)continue;
+    if(s.forms.at(-1)[1]===Infinity)s.forms.at(-1)[1]=toggle[0];
+    else s.forms.push([toggle[0],Infinity,toggle[4]]);
+   }
+  }
+  s.end=Math.min(s.end,deaths[j].find(t=>t>=s.from)??Infinity);
+ }
+ const stuns=(b.links||[]).filter(l=>l[3]===j&&b.names[l[8]]===strike&&
+  b.names[l[2]]==='modifier_stunned'&&entityHandle(l[6])&&entityHandle(l[7])&&entityHandle(l[11]));
+ const immunity=stuns.length?recordedDebuffImmunity(b):null;
+ for(const list of statuses)for(const s of list){
+  if(s.kind!=='modifier_stunned'||s.skill!==strike||heroIndex(s.actor)!==j)continue;
+  const row=stuns.find(l=>l[1]===s.target&&Math.abs(l[0]-s.from*1000)<=70);
+  if(row){
+   s.from=row[0]/1000;
+   if(row[9]>=0)s.end=row[9]/1000;
+   if(row[10]>0)s.expectedEnd=(row[0]+row[10])/1000;
+   if(Number.isInteger(row[12]))s.mask&=row[12];
+   s.nonPiercingImmunity=immunity[s.target];
+  }
+  s.end=Math.min(s.end,deaths[s.target].find(t=>t>=s.from)??Infinity);
+ }
+}
+// A Napalm refresh carries the actual count even for talent attacks,
+// Flamebreak and Shard. Never synthesize a count from damage packets.
+// Replace only the corresponding holder's log rows in enhanced exports.
+function exactBatriderStates(b,deaths){
+ if(b?.version!==1)return;
+ const oil='batrider_sticky_napalm',lasso='batrider_flaming_lasso',groups=new Map();
+ for(const r of b.links??[]){
+  const [start,target,id,source,,serial,parent,caster,spell,stop,duration,button,mask,value]=r;
+  const kind=b.names[id],skill=b.names[spell];
+  if((skill!==oil&&skill!==lasso)||kind!=='modifier_'+skill||!statuses[target]||!statuses[source]||
+     source===target||!entityHandle(parent)||!entityHandle(caster)||parent===caster||!entityHandle(button)||
+     !Number.isInteger(serial)||!Number.isInteger(value)||value<0||!Number.isInteger(stop))continue;
+  const from=start/1000,end=Math.min(stop<0?data.duration+.001:stop/1000,deaths[target].find(t=>t>=from)??Infinity);
+  if(!(end>from))continue;
+  const cast=skill===lasso?b.casts[value]:null;
+  if(skill===lasso&&(!cast||b.names[cast[1]]!==skill||cast[2]!==source||cast[5]!==caster||cast[6]!==button||
+     start<cast[0]||start-cast[0]>100)||skill===oil&&!value)continue;
+  const actor=data.heroNames[source],group=target+':'+source+':'+kind;
+  if(!groups.has(group))groups.set(group,[]);
+  groups.get(group).push({from,end,removed:end,target,kind,skill,actor,tag:effect[kind][0],benefit:false,mask,
+   expectedEnd:duration>0?(start+duration)/1000:null,flags:0,stacks:cast?[]:[[from,value,mask]],
+   ...(cast?{lassoCast:value,handle:parent}:{})});
+ }
+ for(const rows of groups.values()){
+  const {target,kind,actor}=rows[0],list=statuses[target];
+  for(let i=list.length-1;i>=0;i--){
+   const s=list[i];
+   if(s.kind!==kind||key(s.actor)!==actor)continue;
+   // ActiveModifiers sampling starts at the horn. Keep a pregame
+   // stack until its first native update, including a level-one fight.
+   if(s.from<0&&s.skill===oil){
+    s.stacks=s.stacks.filter(([t])=>t<0);
+    s.end=Math.min(s.end,rows[0].from,s.stacks.at(-1)?.[3]??s.expectedEnd??Infinity);
+   }else list.splice(i,1);
+  }
+  list.push(...rows);
+ }
+}
 function packState(){
  slots.clear();
  for(let i=0;i<data.heroNames.length;i++)slots.set(key(data.heroNames[i]),i);
@@ -914,13 +1009,14 @@ function packState(){
     if(prior.stackOnly&&e[6]===0){prior.end=e[1];active.delete(k)}
     else if(e[1]<prior.end){
      let refreshedUntil=null;
-     if(prior.refreshWithStack&&e[6]>0&&e[6]>(prior.stacks.at(-1)?.[1]??0)&&valid(e[7])&&e[7]>0){
+     if(prior.refreshWithStack&&e[6]>0&&valid(e[7])&&e[7]>0&&
+        (e[5]==='modifier_batrider_sticky_napalm'||e[6]>(prior.stacks.at(-1)?.[1]??0))){
       refreshedUntil=e[1]+e[7];
       prior.end=Math.max(prior.end,refreshedUntil);
      }
      prior.stacks.push([e[1],e[6],e[10],refreshedUntil]);
     }
-   }else if(e[6]>0&&(e[5]==='modifier_'+sdPoison||
+   }else if(e[6]>0&&(e[5]==='modifier_'+sdPoison||e[5]==='modifier_batrider_sticky_napalm'||
       e[5]==='modifier_monkey_king_quadruple_tap_bonuses'&&key(e[3])==='monkey_king'&&key(e[4])==='monkey_king')){
     jinguFirstCount.set(k,e);
    }else if(standalone&&e[6]>0&&key(e[3])===standalone[2]&&key(e[4])===standalone[2]){
@@ -943,16 +1039,19 @@ function packState(){
  pairAuras(data.battle,active);
  pairSerialStates(data.battle,serialGroups);
  packMedusaGaze(data.battle);
+ packMorphling(data.battle,deaths);
  graspSerialStates(data.battle);
  exactMaledictStates(data.battle,deaths);
  exactNightStalkerStates(data.battle,deaths);
  exactCentaurStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
+ exactBatriderStates(data.battle,deaths);
  shadowDemonStatuses(data.battle,deaths);
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
-  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
+  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&
+     s.kind!=='modifier_undying_flesh_golem'&&s.kind!=='modifier_undying_bite_zombie')continue;
   const death=deaths[s.target].find(t=>t>=s.from);
   if(valid(death))s.end=Math.min(s.end,death);
  }
@@ -1365,7 +1464,8 @@ function renderMap(){
   const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
   const mark=marks?.length?BattleView.badge(marks):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
-  const cls='marker '+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
+  const cls='marker '+(waving?'battleWaveform ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const html=(p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};

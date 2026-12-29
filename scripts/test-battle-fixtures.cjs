@@ -710,5 +710,8 @@ function test(){
  test();
 })().catch(e=>{console.error(e);process.exitCode=1});
 
-// Boundary coverage for Weaver supplements the core fixture suite.
+// Keep hero-specific boundary cases in the standard offline CI suite.
 require("./test-battle-weaver.cjs").synthetic();
+require("./test-battle-batrider.cjs").synthetic();
+require("./test-battle-morphling.cjs").synthetic();
+require("./test-battle-undying.cjs").synthetic();

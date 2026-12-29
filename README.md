@@ -4,6 +4,8 @@
 
 **[下载最新版 APK](https://github.com/fenghanyue/dota2-match-reviewer/releases/latest)** · [导入录像](#导入录像) · [复盘一波肉山团](#复盘一波肉山团) · [构建与测试](#构建与测试)
 
+**v0.7.13 蝙蝠骑士、变体精灵和不朽尸王回放**　[蝙蝠骑士](docs/battle/full-map/batrider.md)的普攻天赋和技能共用燃油层数，火路与枷锁跟着战况变化。[变体精灵](docs/battle/full-map/morphling.md)显示转力量、转敏捷、波浪位移和当前复制的英雄。[不朽尸王](docs/battle/full-map/undying.md)的噬魂用颜色区分回血和伤害，墓碑被打掉时倒计时同步消失。
+
 **v0.7.12 编织者回放**　默认显示虫群弹道和附着；缩地按实际入隐显示半透明头像和倒计时；时光倒流标记真实起点和落点，区分神杖施法指向和队友的回溯位移。[实录与复测](docs/battle/full-map/weaver.md)
 
 **v0.7.11 半人马战行者回放**　马蹄践踏的预警圈随蓄力移动，眩晕和奔袭冲撞逐人计时；马车与真实乘客独立显示；减益免疫一生效就撤下践踏眩晕角标。[实录与复测](docs/battle/full-map/centaur.md)
