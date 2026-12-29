@@ -241,7 +241,9 @@ const BattleView=(()=>{
     if(d.group){settings(d.group);return}
     if(d.choice){
      p.overrides[group+':'+d.choice]=on;
-     el.setAttribute('aria-pressed',String(on));
+     // Manual overrides use the internal spell key for every caster.
+     for(const row of root.querySelectorAll('[data-choice]'))
+      if(row.dataset.choice===d.choice)row.setAttribute('aria-pressed',String(on));
      persist();
      if(group!=='state')return;
     }

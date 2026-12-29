@@ -726,6 +726,7 @@ require("./test-battle-storm-spirit.cjs").synthetic();
 require("./test-battle-earthshaker.cjs").synthetic();
 require("./test-battle-dark-seer.cjs").synthetic();
 require("./test-battle-kunkka.cjs").synthetic();
+require("./test-battle-stolen-casts.cjs").synthetic();
 require("./test-battle-phantom-assassin.cjs").synthetic();
 require("./test-battle-windrunner.cjs").synthetic();
 require("./test-battle-antimage.cjs").synthetic();

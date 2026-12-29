@@ -83,5 +83,8 @@ function real(dir){
  }
  console.log('PASS stolen unit/point Earth Spike, hook legs, Boundless Strike and Scepter ships');
 }
-mock();
-if(process.argv[2])real(process.argv[2]);
+if(require.main===module){
+ mock();
+ if(process.argv[2])real(process.argv[2]);
+}
+module.exports={synthetic:mock};
