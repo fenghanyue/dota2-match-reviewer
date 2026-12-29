@@ -7,7 +7,7 @@ function createLoader(){
  const saved=new Map(),localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
  const ctx=vm.createContext({console,URLSearchParams,location:{search:''},localStorage,fetch:()=>new Promise(()=>{})});
  const run=code=>vm.runInContext(code,ctx);
- for(const f of ['data','common','battle-catalog','battle-legion','battle-kez','battle-clinkz','battle','replay']){
+ for(const f of ['data','common','battle-catalog','battle-legion','battle-kez','battle-clinkz','battle-marci-enchantress-enigma','battle','replay']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/'+f+'.js'),'utf8'),ctx,{filename:f+'.js'});
  }
  return fixture=>{

@@ -33,6 +33,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  moments(b.regions.filter(r=>b.names[b.casts[r[2]][1]]==='leshrac_split_earth'),20);
  moments(b.seerUnits||[],24);
  moments(b.actions||[],20);moments(b.casts,60);moments(b.regions,32);moments(b.channels,24);moments(b.flights,24);moments(b.hits,30);
+ const jumps=new Set(['marci_grapple','marci_companion_run','enchantress_bunny_hop']);
+ for(const r of b.moves)if(jumps.has(b.names[b.casts[r[2]][1]])){
+  times.add(r[0]);times.add(Math.floor((r[0]+r[1])/2));times.add(r[1]);
+ }
+ for(const r of b.links)if(/^(marci|enchantress|enigma)_/.test(b.names[r[8]])){
+  times.add(r[0]);if(r[9]>=0)times.add(r[9]);
+ }
+ for(const r of b.hits)if(b.names[b.casts[r[13]]?.[1]]==='enchantress_bunny_hop')times.add(r[0]);
  // In 9166565166 a single Shadow Wave can log two heals at the
  // same position and time, with different masks. Exercise both teams.
  for(const r of b.hits)if(b.names[r[1]]==='dazzle_shadow_wave'&&(r[12]&(1<<20)))times.add(r[0]);
@@ -323,8 +331,14 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       known(clinkz,b.casts[row[2]][0],team),d.id+' hidden archer source at '+t);
     }
    }
-   for(const m of s.skillTimers?.values()||[])
+   for(const m of s.skillTimers?.values()||[]){
     assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
+    if(/^(marci|enchantress|enigma)_/.test(m.key)){
+     const source=d.heroNames.indexOf(m.key.split('_')[0]);
+     assert.ok(known(source,m.from,team)&&known(source,t,team)&&known(m.target,m.from,team),
+      d.id+' hidden skill timer source or target at '+t);
+    }
+   }
    for(const a of s.aimBars||[]){
     assert.ok(known(a.actor,a.from,team)&&known(a.actor,t,team)&&a.elapsed===t-a.from&&
      all.aimBars.some(v=>v.actor===a.actor&&v.from===a.from),d.id+' hidden aim at '+t);
@@ -741,6 +755,13 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      (d.teams[m.target]===team||visible(r.mask,team)&&known(m.target,r.from,team))),d.id+' hidden Dazzle badge');
    }
    for(const h of s.hits){
+    if(h.key==='enchantress_bunny_hop'){
+     const hit=b.hits.find(r=>b.names[r[1]]==='enchantress_impetus'&&r[0]===h.at&&r[2]===h.actor&&
+      r[3]===h.target&&r[9]>0&&b.names[b.casts[r[13]]?.[1]]===h.key);
+     assert.ok(hit&&visible(hit[4],team)&&b.flights.some(f=>f[6]===hit[13]&&f[7]===b.casts[f[6]][5]&&
+      f[8]===hit[8]&&f[1]===h.at&&f[15]===4&&known(h.target,f[0],team)&&
+      (d.teams[h.target]===team||visible(f[14],team))),d.id+' hidden hop hit at '+t);
+    }
     if(h.dazzle){
      const own=d.teams[h.target]===team;
      const r=b.hits.find(r=>b.names[r[1]]===h.key&&r[0]===h.at&&r[2]===h.actor&&r[3]===h.target&&
@@ -872,7 +893,21 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const m of s.moves){
     if(observedBreaker(m,t,team))continue;
-    if(m.key==='riki_blink_strike'){
+    if(jumps.has(m.key)){
+     const c=b.casts[m.cast],r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[9]===m.handle&&r[10]===m.arc);
+     assert.ok(r&&r[0]<=t&&known(c[2],r[0],team)&&m.ended===(t>=r[1]),d.id+' wrong jump leg');
+     assert.deepEqual(Array.from(m.origin),r.slice(4,6));
+     if(m.actor<0){
+      const track=b.regions.find(z=>z[2]===m.cast&&z[3]===m.handle&&z[15]===r[11]);
+      assert.ok(track&&d.teams[c[2]]===team,d.id+' private non-hero motion');
+      let i=-4;while(i+4<track[11].length&&track[11][i+4]<=t)i+=4;
+      assert.deepEqual(Array.from(m.dest),m.ended?r.slice(6,8):i<0?r.slice(4,6):track[11].slice(i+1,i+3));
+     }else{
+      assert.ok(known(m.actor,r[0],team)&&known(m.actor,t,team),d.id+' hidden jump target');
+      if(m.ended)assert.ok(known(m.actor,r[1],team)&&(d.teams[m.actor]===team||visible(r[8],team)));
+      assert.deepEqual(Array.from(m.dest),m.ended?r.slice(6,8):Array.from(index.hero(m.actor,t,side)));
+     }
+    }else if(m.key==='riki_blink_strike'){
      const row=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[0]+420);
      assert.ok(row&&known(m.actor,row[0],team)&&known(m.actor,t,team)&&
       (d.teams[m.actor]===team||visible(row[8],team)),d.id+' hidden Blink Strike');
