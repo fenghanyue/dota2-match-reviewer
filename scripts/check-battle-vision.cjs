@@ -176,6 +176,10 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   return Math.abs(item.radius-(r0*(1-fraction)+track[i+4]*fraction))<1e-6;
  };
  const observedBeforeCast=(item,c,t,team)=>{
+  if(c&&item.key==='tusk_ice_shards'&&b.names[c[1]]===item.key&&item.from<=t&&c[0]-item.from<=70&&
+     (team==null||d.teams[c[2]]===team)&&item.stones?.length===7)
+   return b.regions.some(r=>r[2]===item.cast&&r[0]===item.from&&r[1]>t&&(r[9]&10)===10&&r[15]===item.owner)&&
+    b.flights.some(f=>f[6]===item.cast&&f[5]===2&&f[7]===c[5]&&f[1]===item.from);
   if(c&&item.key==='wisp_relocate'&&d.heroNames[c[2]]==='wisp'&&
      (team==null||d.teams[c[2]]===team)&&c[0]-t<=100&&item.elapsed!=null)
    return (b.relocates||[]).some(r=>r[2]===item.cast&&r[3]===0&&r[0]<=t&&t<r[1]&&t-r[0]===item.elapsed);

@@ -2828,7 +2828,9 @@ const BattleIndex=(()=>{
     }
     if(kind==='cast'&&(snowLaunches.has(c)||k===snow&&snowCasts.has(extra)))continue;
     if(kind==='regions'&&k===iceShards){
-     if(!p.layers.areas||!allowedKey(k)||!own(c[2],side)||!showCast(c,side,t)||r[13]!==2||
+     // A point-blank shard can arrive in the same server packet as
+     // launch, one update before the combat-log cast timestamp.
+     if(!p.layers.areas||!allowedKey(k)||!own(c[2],side)||c[0]>from+70||r[13]!==2||
         (r[9]&10)!==10||r[12].length!==28||!(r[7]>0&&r[7]<=15000))continue;
      const stones=[];
      for(let i=0;i<28;i+=4)if(r[12][i]===from&&worldPoint(r[12].slice(i+1,i+3)))stones.push(r[12].slice(i+1,i+3));
