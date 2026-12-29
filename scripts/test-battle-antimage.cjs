@@ -22,6 +22,24 @@ function synthetic(){
  assert.equal(at(1.8,'rad').casts.find(c=>c.key===ult).aim,null,'hidden target');
  d.battle.moves=[];
  assert.equal(load(d).at(1).moves.length,0,'legacy stream without measured motion');
+ // A refreshed buff, early removal and a reflected level-three Void.
+ // The reflected effect lands on the caster. The original order remains.
+ const effect=(tick,t,op,src,dst,kind,skill,duration)=>
+  [tick,t,'modifier_'+op,src,dst,kind,0,duration,null,skill,15,null];
+ const buff=(t,op)=>effect(Math.round(t*30),t,op,'antimage','antimage','modifier_'+shield,shield,1.3);
+ const stun=(t,op)=>effect(Math.round(t*30),t,op,'zuus','antimage','modifier_stunned',ult,1.1);
+ d.events=[buff(.2,'add'),buff(.9,'add'),buff(1.4,'remove'),stun(1.8,'add'),stun(2.9,'remove')];
+ d.battle.regions=[[1800,1800,3,10,12000,13000,500,500,15,2056,1800,[],[],0,1800,0]];
+ d.battle.hits=[[1800,2,1,0,15,12000,13000,54,10,190,0,1,512,-1]];
+ const replay=load(d);
+ assert.equal(replay.at(.9).shields.get(0).remaining,1300);
+ assert.equal(replay.at(1.4).shields.size,0);
+ const reflected=replay.at(1.8);
+ assert.equal(reflected.areas[0].owner,10);
+ assert.equal(reflected.areas[0].radius,500);
+ assert.equal(reflected.hits[0].target,0);
+ assert.equal(replay.at(2.899).badges.get(0)[0].skill,ult);
+ assert.ok(!replay.at(2.9).badges.has(0));
  console.log('Anti-Mage synthetic checks passed');
 }
 synthetic();
