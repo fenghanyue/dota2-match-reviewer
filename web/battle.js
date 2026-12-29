@@ -759,14 +759,20 @@ const BattleIndex=(()=>{
   // needs its own native serial; nonheroes use the sampled full handle.
   if(b?.windTargets?.length){
    const observed=new Map();
-   for(const list of statuses)for(const s of list)if(s.windSerial)
-    observed.set(s.handle+':'+s.windSerial,s);
+   for(const list of statuses)for(const s of list)if(s.windSerial){
+    const key=s.handle+':'+s.windSerial;
+    if(!observed.has(key))observed.set(key,[]);
+    observed.get(key).push(s);
+   }
    for(const r of b.windTargets){
     const [from,end,id,type,a,j,first,h,k,second]=r,c=b.casts[id];
     if(Replay.key(data.heroNames[c[2]])!=='windrunner')continue;
+    // A refresh may preserve the serial while moving the reticle.
+    const state=(handle,serial,target)=>observed.get(handle+':'+serial)?.find(s=>
+     s.target===target&&s.windCaster===c[5]&&s.windButton===c[6]&&millis(s.from)<end&&millis(s.end)>from);
     const states=[];
-    if(slot(j))states.push(observed.get(a+':'+first));
-    if(type===1&&slot(k))states.push(observed.get(h+':'+second));
+    if(slot(j))states.push(state(a,first,j));
+    if(type===1&&slot(k))states.push(state(h,second,k));
     if(states.some(s=>!s||s.kind!==(type===2?focusMod:wrShackleMod)))continue;
     index.add('windTarget',r,Math.max(from,...states.map(s=>millis(s.from))),
      Math.min(end,...states.map(s=>millis(s.end))),states);
@@ -1411,7 +1417,7 @@ const BattleIndex=(()=>{
       if(!reveal&&!stun)continue;
       mark.detail=stun?'wr-stun':r.skill===wrShackle?'wr-shackle':r.skill===windrun?'wr-run':'wr-focus';
       mark.label=stun?'眩晕':r.skill===wrShackle?'束缚击':r.skill===windrun?'风行':'集中火力';
-      if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+      if(finite(r.expectedEnd)&&(r.windSerial||millis(r.expectedEnd)>t))
        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
       const old=holder.findIndex(m=>m.detail===mark.detail);
       if(old<0)holder.push(mark);else holder[old]=mark;
@@ -1888,7 +1894,7 @@ const BattleIndex=(()=>{
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
      if(k===wrShackle&&t>=shackleImpact.get(extra))continue;
-     if(k==='windrunner_tailwind'||(k===windrun||k===focus)&&b.windTargets)continue;
+     if(k==='windrunner_tailwind'||(k===windrun||k===focus)&&b.windTargets&&Replay.key(data.heroNames[actor])==='windrunner')continue;
      if(ioRadiusButtons.has(k)||k===ssFowl||k===mount||k===dirge)continue;
      if(k===ssShock&&(c[10]&256))continue;
      if(k===reverse&&hasReturn.has(extra))continue;

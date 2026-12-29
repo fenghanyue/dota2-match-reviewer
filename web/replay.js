@@ -841,8 +841,8 @@ function windrunnerStatuses(b,deaths){
    s={from,target,kind,skill,actor:'windrunner',tag:spec[1],benefit:spec[2],flags:spec[2]?0:1,stacks:[]};
    statuses[target].push(s);
   }
-  Object.assign(s,{end,removed:end,expectedEnd,windSerial:serial,handle:parent,
-   mask:Number.isInteger(mask)&&mask>=0&&mask<=15?mask:0});
+  Object.assign(s,{end,removed:end,expectedEnd,windSerial:serial,windCaster:caster,windButton:button,handle:parent,
+   mask:Number.isInteger(mask)&&mask>=0&&mask<=15?mask&(s.mask??15):0});
  }
 }
 function packMorphling(b,deaths){

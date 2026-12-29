@@ -26,10 +26,10 @@ function synthetic(){
     cast(5700,3,-1,25),cast(6800,2),cast(8000,1),cast(9000,1),cast(10200,1),cast(11500,4),cast(11700,0,1)],
    links:[link(1000,1900,3000,1,5,0,1),link(1000,1600,3000,2,5,0,2),link(2300,2700,2000,1,5,0,3),
     link(3300,3800,2000,1,5,0,4),link(4300,4900,600,1,6,0,5),link(4800,5700,20000,0,8,3,6),
-    link(5700,6600,20000,0,8,3,7),link(6800,7000,3000,0,7,2,8),link(7000,7800,6500,0,7,2,8)],
+    link(5700,6600,20000,0,8,3,6),link(6800,7000,3000,0,7,2,8),link(7000,7800,6500,0,7,2,8)],
    windTargets:[target(1000,1600,0,1,1,13,2,2,16000,12000),target(2300,2700,1,0,3,0,-1,0,15360,12288,0),
     target(3300,3800,2,1,4,22,-1,11,15750,12010),target(4800,5700,4,2,6,13,2,0,16000,12000),
-    target(5700,6600,5,2,7,25,-1,0,14500,12000)],
+    target(5700,6600,5,2,6,25,-1,0,14500,12000)],
    channels:[[8000,8300,7,1000,21,0,0],[9000,10000,8,1000,21,0,0],[10200,10500,9,1000,21,0,0]],
    flights:[arc(8300,9300,7),arc(10000,11000,8),
     [11700,11900,0,0,1,1,11,11,12,21,15000,12000,1650,[11700,15000,12000,100,165,0],15,2,20]],
@@ -84,7 +84,17 @@ function synthetic(){
  assert.throws(()=>load(clone),/windTargets/);
  delete clone.battle.windTargets;
  clone.battle.regions[0][9]=7;
- assert.equal(field(load(clone).at(11.5)).axis,null,'a point alone has no wind direction');
+ const legacy=load(clone);
+ assert.equal(field(legacy.at(11.5)).axis,null,'a point alone has no wind direction');
+ assert.ok(!legacy.at(5).focusTargets.length&&!rope(legacy.at(1)).length,'no target inference for old files');
+ const hidden=structuredClone(d);
+ hidden.battle.windTargets[0][9]=999;
+ hidden.battle.windTargets[4][10].push(5900,15000,12000,15,14500,12000,10);
+ const watch=load(hidden);
+ assert.ok(!rope(watch.at(1)).length,'a different modifier cannot prove the second endpoint');
+ assert.equal(watch.at(5.9,'rad').focusTargets.length,0,'building in fog');
+ assert.equal(watch.at(5.9).focusTargets.length,1);
+ assert.ok(badge(watch.at(5.9,'rad'),0,focus));
 }
 synthetic();
 console.log('Windrunner synthetic controls, visibility, charge, filters and rewind passed');
@@ -129,6 +139,7 @@ function audit(dir,id){
   if(type===1&&k>=0)assert.ok(b.links.some(l=>l[1]===k&&l[5]===second&&l[6]===h&&l[7]===c[5]));
   const live=scene=>(type===2?scene.focusTargets:rope(scene)).some(m=>m.cast===id);
   assert.ok(!live(at((from-1)/1000))&&!live(at(end/1000)));
+  assert.ok(live(at((from+end)/2000)),`missing target ${from}..${end}`);
   for(let i=0;i<samples.length;i+=7)times.add(samples[i]);
   times.add(from);times.add(end);times.add(end-1);
  }
@@ -170,6 +181,9 @@ function audit(dir,id){
   const creep=rope(at(2018))[0];
   assert.equal(creep.handle,13420165);assert.equal(creep.source,legion);
   assert.ok(index.unitsAt(2018000,[]).some(u=>u.handle===creep.handle));
+  const frog=rope(at(937.5))[0];
+  assert.equal(frog.handle,5587941);
+  assert.ok(index.unitsAt(937500,[]).some(u=>u.handle===frog.handle&&u.key==='npc_dota_neutral_grown_frog'));
   assert.equal(rope(at(149.633)).length,0);
   assert.equal(badge(at(149.633),zeus,shackle).detail,'wr-stun');
   assert.equal(badge(at(149.633),zeus,shackle).remaining,'0.6');
@@ -179,23 +193,53 @@ function audit(dir,id){
   assert.ok(at(151.267).hits.some(h=>h.key===shot&&h.target===zeus));
   assert.equal(at(552.067).focusTargets[0].target,legion);
   assert.equal(badge(at(552.067),actor,focus).remaining,'20.0');
+  assert.equal(at(792.066,team).focusTargets[0].target,slot('sniper'));
+  assert.equal(at(792.067,team).focusTargets.length,0,'Sniper left vision');
+  assert.equal(at(792.067).focusTargets[0].target,slot('sniper'));
+  assert.equal(badge(at(792.067,team),actor,focus).remaining,'19.4');
+  assert.equal(at(793,team).focusTargets[0].target,slot('sniper'));
+  assert.equal(at(1560.167).focusTargets.length,0,'same-tick add and remove');
+  assert.ok(!badge(at(1560.167),actor,focus));
+  for(const t of [1281.167,1555.167]){
+   assert.equal(badge(at(t-.001),actor,windrun)?.remaining,'3.5','no early purge countdown');
+   assert.ok(!badge(at(t),actor,windrun));
+  }
   assert.equal(bars.length,57);assert.equal(early,13);
  }
  if(id==='9166189874'){
   const tower=at(609).focusTargets[0];
   assert.ok(tower&&tower.target===-1&&tower.handle%16384===982);
   assert.ok(d.events.some(e=>e[1]===609&&e[5]===focus&&e[4]==='npc_dota_goodguys_tower1_top'));
+  assert.ok(at(613.266).focusTargets.length);assert.equal(at(613.267).focusTargets.length,0,'tower destroyed');
+  assert.ok(badge(at(613.267),actor,focus));assert.ok(!badge(at(613.3),actor,focus));
   const z=field(at(2546.5));
   assert.equal(z.radius,900);assert.equal(z.normal,3000);
   assert.ok(z.axis&&Math.abs(z.axis[0]-z.point[0]-46.95)<1&&Math.abs(z.axis[1]-z.point[1]-898.77)<1);
-  assert.ok(!field(at(2549.5)));
+  assert.equal(counts.directions,4);
+  assert.ok(!field(at(2546.399)));assert.ok(field(at(2546.4))?.axis);
+  assert.ok(!field(at(2549.434)));
  }
  if(id==='9168899966'){
   assert.equal(badge(at(2495.067),actor,windrun)?.remaining,'6.8');
   assert.equal(badge(at(2496.067),actor,windrun)?.remaining,'5.8');
-  assert.ok(!badge(at(2501.9),actor,windrun));
+  assert.equal(badge(at(2501.832),actor,windrun)?.remaining,'0.1');
+  assert.ok(!badge(at(2501.833),actor,windrun));
+ }
+ if(id==='9167099957'){
+  assert.equal(counts.dodges,3);
+  for(const t of [852.267,2406.934,2456.400]){
+   assert.ok(flight(at(t-.001),shackle));assert.ok(!flight(at(t),shackle));
+   assert.ok(!badge(at(t),slot('storm_spirit'),shackle));assert.equal(rope(at(t)).length,0);
+  }
+  for(const t of [1461.267,2679.933]){
+   assert.equal(at(t).focusTargets.length,0,'avoid mapping an illusion to its owner');
+   assert.ok(badge(at(t),actor,focus));
+  }
  }
  console.log(counts);
 }
-if(process.argv[2])for(const id of process.argv.length>3?process.argv.slice(3):['9165034472','9166189874','9168899966'])
- audit(process.argv[2],id);
+if(process.argv[2]){
+ const ids=process.argv.length>3?process.argv.slice(3):['9165034472','9166189874','9168899966'];
+ if(process.argv.length===3&&fs.existsSync(path.join(process.argv[2],'9167099957.json')))ids.push('9167099957');
+ for(const id of ids)audit(process.argv[2],id);
+}
