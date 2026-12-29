@@ -1595,7 +1595,20 @@ const BattleView=(()=>{
       drawChain(b,pin?[pin.u,pin.v]:px(z.point),z.ally?'#67ffc1':color(m.key));
      }
     }
-    if(m.key===kick||m.key===buddies){
+    if(m.key===buddies){
+     // At the meeting point two overlapping portraits move apart in
+     // screen space. Offset the short shaft, keeping both world anchors.
+     const normal=(b[0]>=a[0]?1:-1)*size*.91/dist;
+     const lift=p=>[p[0]+(b[1]-a[1])*normal,p[1]-(b[0]-a[0])*normal];
+     const tail=lift(a),tip=lift(b),ink=color(m.key);
+     for(const p of [a,b])path([p,lift(p)],ink,1.2,[2,2]);
+     circle(...a,2.5,'#0f1a24',ink,1.5);
+     if(m.ended)circle(...b,3,'#0f1a24',ink,1.5);
+     arrow(tail,tip,'#07172a',4.5);
+     arrow(tail,tip,ink,2.6);
+     continue;
+    }
+    if(m.key===kick){
      const trim=points.some(p=>p.i===m.actor&&Math.hypot(p.u-b[0],p.v-b[1])<=size*.55)?Math.min(size/2+3,dist*.55):0;
      const tip=b.map((v,i)=>v+(a[i]-v)*trim/(dist||1));
      circle(...a,3,'#0f1a24',color(m.key),1.6);
