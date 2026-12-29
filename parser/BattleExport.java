@@ -2951,9 +2951,10 @@ public final class BattleExport {
         Particle p=particles.get(id);
         if (p==null || p.used) return;
         p.dirty=true;
-        if (m.hasSetParticleFowProperties() && BattleRules.STAFF.equals(p.name)) {
+        if (m.hasSetParticleFowProperties() && (BattleRules.STAFF.equals(p.name)||p.name.startsWith("jakiro_"))) {
             var f=m.getSetParticleFowProperties();
-            if (f.hasFowControlPoint() && f.getFowControlPoint()==0 && f.getFowControlPoint2()==1
+            int end=p.name.startsWith(BattleRules.BREATH)?3:1;
+            if (f.hasFowControlPoint() && f.getFowControlPoint()==0 && f.getFowControlPoint2()==end
                     && f.getFowRadius()>0 && f.getFowRadius()<4000)
                 p.fowRadius=f.getFowRadius();
         } else if (m.hasUpdateParticleTransform()) {
@@ -2972,6 +2973,14 @@ public final class BattleExport {
                 if (i==10) p.waveDuration=v.getX();
             } else if (i==2 && (ILLUMINATE+"_charge_spirit_form").equals(p.name)) {
                 p.ux=v.getX();p.uy=v.getY();
+            }
+            if (p.name.startsWith(BattleRules.BREATH)) {
+                // CP2 expands repeatedly, including twice in the first packet.
+                if (i==2 && p.width==0 && v.getX()==v.getY()) p.width=v.getX();
+                if (i==4) p.speed=v.getX()-1;
+            } else if (BattleRules.ICE_PATH.equals(p.name)||p.name.startsWith(BattleRules.PYRE)) {
+                if (i==2) {p.speed=v.getX();p.ux=v.getZ();}
+                if (i==4 && v.getX()==v.getY()) p.width=v.getX();
             }
             // The afterimage requires CP4 and CP7. CP0 must neither
             // supply a missing value nor overwrite either one.
@@ -3005,7 +3014,7 @@ public final class BattleExport {
             if (i==1 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")
                     || p.name.equals("ringmaster_wheel_aoe") || p.name.equals("ringmaster_spotlight_lightshaft"))) {p.rx=v.getX();p.ry=v.getY();p.rz=v.getZ();}
             if (i==1 && INNER.equals(p.name)) p.width=v.getX();
-            if (i==2 && v.getX()==v.getY()) p.width=v.getX();
+            if (i==2 && v.getX()==v.getY() && !p.name.startsWith(BattleRules.BREATH)) p.width=v.getX();
             if (i==2 && (GORGON_TELL.equals(p.name) || GORGON.equals(p.name))) {
                 p.graspDelay=v.getX();
                 if (GORGON.equals(p.name)) p.graspRadius=v.getY();
@@ -3054,6 +3063,70 @@ public final class BattleExport {
         for (Order o:orders) if (o.type==5 && o.source==c.source && o.ability==c.ability
                 && o.key.equals(c.key) && c.tick-o.tick>ORDER_TICKS && p.origin.equals(o.point)) return true;
         return false;
+    }
+    // Jakiro's point and unit casts emit the same *fixed* world axes.
+    // CP1 is velocity for Dual Breath, a destination for the other two.
+    // The click and the victim's later position never define the axis.
+    private static final String FROST=BattleRules.BREATH+"_ice", HEAT=BattleRules.BREATH+"_fire",
+        ICE_EDGE=BattleRules.PYRE+"_ice_edge";
+    private void jakiroAxis(int id,Particle p,int tick) throws IOException {
+        boolean breath=FROST.equals(p.name)||HEAT.equals(p.name), ice=BattleRules.ICE_PATH.equals(p.name),
+            edge=ICE_EDGE.equals(p.name), fire=HEAT.equals(p.name);
+        String skill=breath?BattleRules.BREATH:ice?BattleRules.ICE_PATH:BattleRules.PYRE;
+        Point end=breath?p.axis:p.end;
+        if (!rules.enabled(skill)||!good(p.caster)||p.origin==null||end==null) return;
+        Cast c=null;
+        for (Cast candidate:recent) {
+            if (candidate.source!=p.caster||!skill.equals(candidate.key)) continue;
+            int dt=tick-candidate.tick;
+            if (fire?dt<6||dt>8:dt!=0) continue;
+            if (c!=null) return;
+            c=candidate;
+        }
+        if (c==null||c.slot<0||c.level<1||!good(c.ability)) return;
+        double length=p.origin.distance(end);
+        if (length<100||length>4000||!(p.speed>0)) return;
+        int start=c.time+(fire?200:0),normal=millis(p.speed);
+        int flags=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.VECTOR;
+        if (fire||edge) flags|=BattleRules.SECONDARY;
+        Area z=new Area(c,0,0,start,normal,p.origin,flags);
+        z.axisEnd=end;
+        if (breath) {
+            // The particle traverses the whole distance in CP4.x - 1 s.
+            // Compare CP1 to both components of CP3 - CP0, even for the
+            // longer talent shot or an increased area/cast range.
+            if (normal>4000 || Math.hypot(p.rx*p.speed-(end.x-p.origin.x),p.ry*p.speed-(end.y-p.origin.y))>1 ||
+                    p.width<150 || p.width>1000 || p.fowRadius!=p.width+125) return;
+            z.radius=Math.round(p.width);
+            z.measured=p.width;
+            z.expected=150+areaBonus(c);
+            z.observed=Math.max(start,now);
+        } else if (ice) {
+            // CP2 includes the telegraph in its duration and reflects
+            // both skill level and the +0.4 second talent.
+            if (normal<3200||normal>5100||millis(p.ux)!=200) return;
+            z.activated=start+200;
+            z.evidence|=BattleRules.WARNING;
+            z.expected=150+areaBonus(c);
+            if (p.fowRadius==z.expected) z.radius=z.expected;
+        } else {
+            // The flame particle is released immediately. Its CP2, not
+            // that release, marks expiry. Each upgrade rail has its own
+            // measured start and end, offset along and across the flame.
+            if (normal!=((c.flags&2)!=0?15000:10000)) return;
+            if (edge) {
+                if ((c.flags&2)==0) return;
+                z.radius=50;
+            } else {
+                if (p.width<250||p.width>1000||p.width!=p.fowRadius) return;
+                z.radius=Math.round(p.width);
+                z.measured=p.width;
+                z.expected=250+areaBonus(c)/2;
+            }
+        }
+        if (z.measured>0 && z.measured==z.expected) z.evidence|=BattleRules.SIZE;
+        if (breath||ice) particleAreas.put(id,z);
+        else z.finish(start+normal);
     }
     private void measuredAxis(int id,Particle p,String skill,Point end,int width,int length) {
         if (p.origin==null || end==null || !good(p.caster)) return;
@@ -6218,7 +6291,16 @@ public final class BattleExport {
                 if (p.shot!=null) finishShot(p.shot,id,now,false);
             }
             Area z=particleAreas.remove(id);
-            if (z!=null) z.finish(now);
+            if (z!=null) {
+                int end=now;
+                if (BattleRules.ICE_PATH.equals(z.cast.key)||BattleRules.BREATH.equals(z.cast.key)) {
+                    // Two game ticks per particle packet. Preserve early
+                    // destruction, align quantised normal expiry to CP2/4.
+                    int elapsed=now-z.packetStart;
+                    end=z.from+(elapsed+70<z.normal?elapsed:z.normal);
+                }
+                z.finish(end);
+            }
         }
         graspRings.values().removeIf(ring->now>ring.expected+120);
         // Some CPs arrive in a subsequent packet. Retain only the
@@ -6226,6 +6308,12 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (FROST.equals(p.name)||HEAT.equals(p.name)||BattleRules.ICE_PATH.equals(p.name)||
+                    BattleRules.PYRE.equals(p.name)||ICE_EDGE.equals(p.name)) {
+                jakiroAxis(pair.getKey(),p,tick);
+                it.remove();
+                continue;
+            }
             if (CHAIN_PARTICLE.equals(p.name) && rules.enabled(TIMBER)) {
                 timberChain(pair.getKey(),p,tick);
                 if (p.used || now-p.created>1200 || endedParticles.contains(pair.getKey())) it.remove();
