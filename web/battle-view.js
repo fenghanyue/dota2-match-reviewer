@@ -9,6 +9,7 @@ const BattleView=(()=>{
  const napalm='batrider_sticky_napalm',flame='batrider_flamebreak',firefly='batrider_firefly',lasso='batrider_flaming_lasso';
  const lapse='weaver_time_lapse',allyLapse=lapse+'_ally';
  const waveform='morphling_waveform',adaptive='morphling_adaptive_strike_agi';
+ const timber='shredder_timber_chain',whirl='shredder_whirling_death',chakram='shredder_chakram';
  const relocate='wisp_relocate';
  const dzPoison='dazzle_poison_touch',dzGrave='dazzle_shallow_grave',dzSpirit='dazzle_nothl_projection';
  const silLast='silencer_last_word',silGlobal='silencer_global_silence',silCurse='silencer_curse_of_the_silent';
@@ -45,6 +46,7 @@ const BattleView=(()=>{
   k===dzPoison?'#a7e876':k===dzGrave||k===dzSpirit?'#cd9df7':
   k===silLast?'#e6a3ff':k===silGlobal?'#ff9fc7':k===silCurse?'#be9dff':
   k===waveform?'#58e3ff':k===adaptive?'#93d7ff':
+  k===timber?'#ffd483':k===whirl?'#f7f49d':k===chakram?'#ff965a':
   k===decay?'#caef7b':k===tombstone?'#d8e4a2':k===soulRip?'#b7e897':k==='ringmaster_wheel'?'#ffc16e':k==='ringmaster_the_box'?'#dea6fa':
   k==='ringmaster_impalement'?'#ffc78e':k==='ringmaster_spotlight'?'#e8f7ca':
   k===napalm?'#f5d56b':k===flame?'#ff9350':k===firefly?'#ff6e3d':k===lasso?'#ffac42':
@@ -483,6 +485,26 @@ const BattleView=(()=>{
      path([[cx-pxv*lw,cy-pyv*lw],[cx+pxv*lw,cy+pyv*lw]],i%2?'#ffe6d2d8':tint,i%2?1.25:1.05);
     }
    }
+   // Animate from elapsed game time. Keep a small readable hub at low
+   // zoom without inflating the hit radius in world space.
+   function saw(point,r,retract=false){
+    const [x,y]=point,ink=retract?'#ffcd72':color(chakram);
+    if(!inView(point,r+10))return;
+    if(r>0){
+     circle(x,y,r,null,'#251611',3);
+     circle(x,y,r,ink+'2d',ink,1.45);
+    }
+    const edge=clamp(r*.78,6,18),teeth=[];
+    for(let j=0;j<10;j++){
+     const angle=time*.005+j*tau/10;
+     for(const [a,d] of [[angle,edge],[angle+.06,edge*.69],[angle+.46,edge*.72]])
+      teeth.push([x+d*Math.cos(a),y+d*Math.sin(a)]);
+    }
+    path([...teeth,teeth[0]],'#211710',2.5);
+    ctx.fillStyle=ink;ctx.fill();
+    circle(x,y,edge*.53,'#4c2c1e','#ffedcc',1);
+    circle(x,y,edge*.19,'#fff5d3');
+   }
    function drawHookHead(tip,angle,tint){
     const c=Math.cos(angle),s=Math.sin(angle);
     const pt=(x,y)=>[tip[0]+x*c-y*s,tip[1]+x*s+y*c];
@@ -624,6 +646,11 @@ const BattleView=(()=>{
     if(z.thread&&z.secondary)continue;
     const k=z.key,[x,y]=px(z.point),r=z.radius*unit,tint=color(k);
     if(k===firefly&&z.trails)continue;
+    if(k===chakram&&r>0){
+     saw([x,y],r);
+     if(zoom>=2)label(k,[x,y],4,-1,art(k),title(k),tint,z.cast);
+     continue;
+    }
     if((k===napalm||k===flame)&&z.impact&&r>0){
      ctx.save();ctx.globalAlpha=1-z.phase*z.phase;
      circle(x,y,r,tint+(k===flame?'4b':'26'),tint,1.8);
@@ -947,6 +974,23 @@ const BattleView=(()=>{
    }
    for(const m of scene.moves){
     const a=px(m.origin),b=px(m.dest),dist=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(m.key===timber){
+     const pin=points.find(q=>q.i===m.actor),anchor=pin?[pin.u,pin.v]:b;
+     if(m.ended){
+      const ink=m.missed?'#d0d5dc':'#ff9f86';
+      if(zoom>=1.8)label(m.key,anchor,3,-1,art(m.key),m.missed?'锯链放空':'牵引中断',ink,m.cast);
+      continue;
+     }
+     const tip=px(m.tree),ink=color(timber);
+     if(dist>3)path([a,b],ink+'a0',2,[3,2]);
+     drawChain(anchor,tip,ink);
+     circle(...tip,6,'#26492c','#b1fc94',1.6);
+     const [x,y]=tip;
+     path([[x-3,y+1],[x,y-3],[x+3,y+1],[x-3,y+1]],'#c6ffac',1.4);
+     path([[x,y+1],[x,y+4]],'#c6ffac',1.4);
+     if(zoom>=1.8)label(m.key,tip,4,-1,art(m.key),'挂树牵引',ink,m.cast);
+     continue;
+    }
     if(m.key===waveform||m.key===adaptive){
      const ink=color(m.key),wave=m.key===waveform,pin=points.find(p=>p.i===m.actor);
      const occupied=pin&&Math.hypot(pin.u-b[0],pin.v-b[1])<=size*.6;
@@ -1145,6 +1189,20 @@ const BattleView=(()=>{
    for(const f of scene.flights){
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':color(f.key);
+    if(f.key===timber){
+     const pin=points.find(q=>q.i===f.actor),anchor=pin?[pin.u,pin.v]:f.casterPoint?px(f.casterPoint):a;
+     drawChain(anchor,b,tint);
+     drawHookHead(b,Math.atan2(b[1]-anchor[1],b[0]-anchor[0]),tint);
+     if(zoom>=1.8&&inView(b,8))label(f.key,b,3,-.9,art(f.key),title(f.key),tint,f.cast);
+     continue;
+    }
+    if(f.key===chakram){
+     path([a,b],'#372519',3);
+     arrow(a,b,'#ffe29a',1.6);
+     saw(b,(f.radius||0)*unit,f.retract);
+     if(zoom>=2&&inView(b,8))label(f.key,b,3,-1,art(f.key),f.retract?'收回飞轮':'锯齿飞轮',tint,f.cast);
+     continue;
+    }
     if(f.key===flame){
      path([a,b],'#ff653fa6',3);
      circle(...b,4.5,'#ffe273',tint,2);
@@ -1262,7 +1320,15 @@ const BattleView=(()=>{
     const [x,y]=pin?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;
     ctx.save();ctx.globalAlpha=1-hit.phase*.9;
-    if(hit.dazzle&&hit.heal){
+    if(hit.key===timber||hit.key===whirl||hit.key===chakram){
+     const r=Math.max(size/2+3,10)+hit.phase*12;
+     circle(x,y,r,null,'#30140d',3);
+     circle(x,y,r,null,'#fff186',1.8);
+     for(let j=0;j<4;j++){
+      const d=.75+j*tau/4,u=Math.cos(d),v=Math.sin(d);
+      path([[x+r*u,y+r*v],[x+(r+5)*u,y+(r+5)*v]],tint,2);
+     }
+    }else if(hit.dazzle&&hit.heal){
      const ink='#72efa1',r=Math.max(size/2,9)+hit.phase*12;
      circle(x,y,r,ink+'24',ink,2.1);
      path([[x-3,y],[x+3,y]],ink,1.5);path([[x,y-3],[x,y+3]],ink,1.5);
