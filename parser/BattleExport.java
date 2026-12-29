@@ -3024,7 +3024,7 @@ public final class BattleExport {
     }
     private static final String TIMBER="shredder_timber_chain", WHIRL="shredder_whirling_death", CHAKRAM="shredder_chakram";
     private static final String CHAIN_PARTICLE="shredder_timberchain";
-    private int shredderTime(int actor,int tick,String mod,String action) {
+    private int shredderTime(int actor,int tick,String mod,String action,int fallback) {
         // Keep the combat clock when the pull and a cast are delivered
         // in the same entity packet but happened on distinct game ticks.
         for (int i=game.events.size()-1;i>=0;i--) {
@@ -3035,7 +3035,7 @@ public final class BattleExport {
                 if (Math.abs(t-now)<=70) return t;
             }
         }
-        return now;
+        return fallback;
     }
     private void timberChain(int id,Particle p,int tick) throws IOException {
         if (p.origin==null || p.binding!=p.caster || p.axis==null || !(p.speed>0&&p.speed<8000)) return;
@@ -3046,24 +3046,31 @@ public final class BattleExport {
         // tree particle and motion controller prove an anchored pull.
         boolean missed=p.victim==c.source;
         Modifier pull=null;
+        int turn=now;
         if (!missed) {
             for (Modifier m:pendingMods) if (m.parent==c.source && m.caster==c.source && m.ability==c.ability &&
                     ("modifier_"+TIMBER).equals(m.name)) pull=m;
-            if (pull==null && !endedParticles.contains(id)) return;
+            // A point-blank pull can begin and end between network
+            // snapshots. Both combat-log transitions and the paired
+            // tree are still required when there is no modifier serial.
+            turn=shredderTime(c.slot,tick,"modifier_"+TIMBER,"modifier_add",pull==null?Integer.MIN_VALUE:now);
+            if (turn==Integer.MIN_VALUE && !endedParticles.contains(id)) return;
         }
         float distance=p.axis.distance(p.origin);
         if (!(distance>0 && distance<8000)) return;
-        int turn=Math.max(c.time,missed?now:shredderTime(c.slot,tick,"modifier_"+TIMBER,"modifier_add"));
+        boolean latched=!missed && turn!=Integer.MIN_VALUE;
+        turn=Math.max(c.time,latched?turn:now);
         float scale=p.speed/distance;
         add(flights,c.time,turn,key(TIMBER),c.slot,-1,2,c.id,c.source,0,id,p.origin.x,p.origin.y,
             (p.axis.x-p.origin.x)*scale,(p.axis.y-p.origin.y)*scale,0,0,distance,0,0,0,BattleRules.PARTICLE,missed?1:0);
         flashes.add(c.id);p.used=true;
-        if (pull==null || previous[c.slot]==null || p.end==null) return;
+        if (!latched || previous[c.slot]==null || p.end==null) return;
         for (Particle tree:particles.values()) if (tree.age==0 && (TIMBER+"_tree").equals(tree.name) &&
                 tree.caster==c.source && p.end.near(tree.origin)) {
             paths[c.slot].timberSpeed=p.speed;
-            paths[c.slot].at(turn,previous[c.slot],previousHeroMask[c.slot],false);
-            forced.put(pull.serial,new Motion(c,c.slot,turn,previous[c.slot],mask(entity(c.source)),tree.origin));
+            Point from=c.tick==tick?p.origin:previous[c.slot];
+            paths[c.slot].at(turn,from,previousHeroMask[c.slot],false);
+            forced.put(pull==null?~id:pull.serial,new Motion(c,c.slot,turn,from,mask(entity(c.source)),tree.origin));
             break;
         }
     }
@@ -3427,7 +3434,7 @@ public final class BattleExport {
             boolean dodged=dodge!=null && launch.dodgeable && (!dodge || launch.attack);
             int reason=0;
             if (saw!=null && endedParticles.contains(saw.particle)) {
-                int at=Math.min(now,shredderTime(actor,game.previousTick,"modifier_"+CHAKRAM+"_disarm","modifier_remove"));
+                int at=Math.min(now,shredderTime(actor,game.previousTick,"modifier_"+CHAKRAM+"_disarm","modifier_remove",now));
                 if (end!=null) path.at(at,end,mask(dest),false);
                 if (at>from) finish(at,1);
                 return true;
@@ -4850,14 +4857,19 @@ public final class BattleExport {
         for (var it=forced.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             Motion m=entry.getValue();
-            if (!endedMods.contains(entry.getKey()) && now-m.start<6000) continue;
+            boolean ended=endedMods.contains(entry.getKey());
+            int end=now;
+            if (TIMBER.equals(m.cast.key)) {
+                end=shredderTime(m.target,tick,"modifier_"+TIMBER,"modifier_remove",ended?now:Integer.MIN_VALUE);
+                if (entry.getKey()<0) ended=end>=m.start;
+            }
+            if (!ended && now-m.start<6000) continue;
             it.remove();
             Entity hero=game.heroes[m.target];
             Point p=position(hero);
             if (TIMBER.equals(m.cast.key)) {
                 paths[m.target].timberSpeed=0;
-                if (handle(hero)==m.cast.source && p!=null && endedMods.contains(entry.getKey())) {
-                    int end=shredderTime(m.target,tick,"modifier_"+TIMBER,"modifier_remove");
+                if (handle(hero)==m.cast.source && p!=null && ended) {
                     // A successful arrival can displace the unit from
                     // blocked terrain. A tree-break particle at the same
                     // anchor takes precedence over the resulting gap.
@@ -4866,7 +4878,7 @@ public final class BattleExport {
                         if (tree.age==1 && "shredder_tree_dmg".equals(tree.name) &&
                                 tree.caster==m.cast.source && m.requested.near(tree.origin)) interrupted=false;
                     if (end>=m.start) add(moves,m.start,end,m.cast.id,m.target,x(m.from),y(m.from),x(p),y(p),
-                        m.visibility&mask(hero),x(m.requested),y(m.requested),interrupted?-entry.getKey():entry.getKey());
+                        m.visibility&mask(hero),x(m.requested),y(m.requested),(interrupted?-1:1)*Math.abs(entry.getKey()));
                 }
                 continue;
             }
