@@ -952,7 +952,8 @@ function packState(){
  shamanStatuses(data.battle,deaths);
  ringmasterStatuses(data.battle,deaths);
  for(const list of statuses)for(const s of list){
-  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill))continue;
+  if(!invokerStates.has(s.kind)&&!isCaskStun(s.kind,s.skill)&&
+     s.kind!=='modifier_undying_flesh_golem'&&s.kind!=='modifier_undying_bite_zombie')continue;
   const death=deaths[s.target].find(t=>t>=s.from);
   if(valid(death))s.end=Math.min(s.end,death);
  }

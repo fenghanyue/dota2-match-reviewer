@@ -53,6 +53,13 @@ public final class BattleExport {
     private record Shukuchi(Modifier modifier,int start,int slot) {}
     private final Map<Integer,Shukuchi> shukuchi=new HashMap<>();
 
+    private static final String UD_TOMB="undying_tombstone", UD_RIP="undying_soul_rip";
+    private static final String UD_BUNKER="modifier_undying_tombstone_bunker";
+    private static final int UD_RIP_HEAL=32768;
+    private static boolean bunkerModifier(String k) {
+        return UD_BUNKER.equals(k)||(UD_BUNKER+"_friendly").equals(k);
+    }
+    private final List<Object[]> deathTombs=new ArrayList<>();
     private final int[] aegis = new int[10];
     private final List<Object[]> shields=new ArrayList<>(),actions=new ArrayList<>();
     private final List<Object[]> heroMarks=new ArrayList<>(),swaps=new ArrayList<>();
@@ -387,14 +394,14 @@ public final class BattleExport {
         boolean death=type.equals("death") && (realTarget || "npc_dota_roshan".equals(target)
             || (target!=null && (target.contains("_tower") || BARRACKS.matcher(target).matches())));
         boolean damage=type.equals("damage")&&k!=null&&e.hasValue()&&e.getValue()>0&&
-            (realTarget||k.equals("witch_doctor_paralyzing_cask"));
+            (realTarget||k.equals("witch_doctor_paralyzing_cask")||UD_RIP.equals(k)&&realActor);
         boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
-        boolean cleanseHeal=type.equals("heal") && SD_CLEANSE.equals(k) && realActor && realTarget
+        boolean measuredHeal=type.equals("heal") && realActor && (SD_CLEANSE.equals(k)&&realTarget||UD_RIP.equals(k))
             && e.hasValue() && e.getValue()>0;
         boolean poisonBoundary=realActor && realTarget && SD_POISON_MOD.equals(k)
             && (type.equals("modifier_add") || type.equals("modifier_remove") || type.equals("modifier_stack_event"));
-        if (!death && !damage && !cleanseHeal && !poisonBoundary && !expiry && !relay && !(cast && k!=null)) return;
+        if (!death && !damage && !measuredHeal && !poisonBoundary && !expiry && !relay && !(cast && k!=null)) return;
         int time=game.active||closing?logTime(e):0;
         if (time<0) return;
         int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)
@@ -623,6 +630,16 @@ public final class BattleExport {
             }
             casts.set(c.id,row);
         }
+        if (UD_RIP.equals(c.key)&&actor>=0&&target<0&&at!=null) {
+            // Tombstones have no HEAL log. Compare only the same live entity
+            // in the packet of a successful, target-confirmed Soul Rip.
+            Area tomb=active.get(c.target);
+            if (tomb!=null && UD_TOMB.equals(tomb.cast.key) && tomb.tombHealth>0) {
+                int gain=integer(n(entity(c.target),"m_iHealth"),0)-tomb.tombHealth;
+                if (gain>0) add(hits,time,key(c.key),actor,-1,c.mask&mask(entity(c.target)),at.ix(),at.iy(),
+                    c.tick,c.target,gain,-1,-1,c.flags|UD_RIP_HEAL,c.id);
+            }
+        }
         if (WEAVER_LAPSE.equals(c.key)||WEAVER_ALLY.equals(c.key)) weaverRewind(c,l,target);
         if (actor>=0 && l.name.equals("lone_druid_spirit_bear") && rules.enabled(l.name)) {
             Entity bear=bear(actor);
@@ -783,7 +800,7 @@ public final class BattleExport {
             modifiers.remove(id);
         }
         if (entry==null || k==null || !good(entry.getParent())) return;
-        if (!entry.hasAbility() && !BattleRules.control(k) && !k.equals("modifier_teleporting")) return;
+        if (!entry.hasAbility() && !BattleRules.control(k) && !k.equals("modifier_teleporting") && !bunkerModifier(k)) return;
         Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
             entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
         modifiers.put(id,mod);
@@ -980,7 +997,7 @@ public final class BattleExport {
         Point axisEnd;
         Point center;
         final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
-        int lastMask=-1,lastX,lastY;
+        int lastMask=-1,lastX,lastY,tombHealth=-1;
         Area(Cast cast,int parent,int serial,int start,int duration,Point center,int flags) {
             this.cast=cast;this.parent=parent;this.serial=serial;this.from=start;this.packetStart=now;
             this.center=center;normal=duration;evidence=flags;
@@ -1010,6 +1027,7 @@ public final class BattleExport {
                 BattleRules.ARMY.equals(cast.key) && isMonkey(cast.slot);
             Entity parentEntity=entity(parent);
             if (parentEntity==null) return;
+            if (UD_TOMB.equals(cast.key)) tombHealth=integer(n(parentEntity,"m_iHealth"),-1);
             // For Wukong keep the ring's measured centre stationary;
             // only the thinker's observed team mask can change.
             Point p=fixedArmy?center:(evidence & BattleRules.FOLLOW)!=0 ?
@@ -1033,6 +1051,11 @@ public final class BattleExport {
             if (center==null || end<=from || observed>=end) {note("noAreaPosition");return;}
             if (rules.enabled(cast.key) && (cast.key.equals(BattleRules.WALL)
                     || cast.key.equals(BattleRules.REPLICA) || cast.key.equals(BattleRules.SLASH)) && axisEnd==null) return;
+            if (cast.id<0 && UD_TOMB.equals(cast.key)) {
+                trimAfter(changes,4,end-1);
+                add(deathTombs,from,end,cast.tick,cast.slot,parent,center.ix(),center.iy(),normal,firstMask,serial,changes);
+                return;
+            }
             Object[] row=a(from,end,cast.id,parent,center.x,center.y,radius,normal,firstMask,
                 evidence,activated,changes,waves,
                 axisEnd!=null && cast.key.equals(BattleRules.CRASH)?BattleRules.BAND:rules.shape(cast.key),
@@ -1616,7 +1639,53 @@ public final class BattleExport {
         return true;
     }
 
+    // Only an active bunker modifier on a selected hero can hide that hero.
+    // Require a direct tomb handle, or a unique ability/owner and co-located
+    // tomb. Cooldown, orders and an ally standing nearby do not qualify.
+    private void bunker(Modifier m) throws IOException {
+        int target=slot(m.parent);
+        if (target<0 || endedMods.contains(m.serial) || m.isAura) return;
+        Area found=null;
+        Point p=position(entity(m.parent));
+        for (Area z:active.values()) {
+            if (!UD_TOMB.equals(z.cast.key) || z.cast.slot<0 || deleted.contains(z.parent) ||
+                    integer(n(entity(z.parent),"m_iTeamNum"),-1)!=integer(n(entity(m.parent),"m_iTeamNum"),-2)) continue;
+            if (m.caster!=z.parent && handle(game.reference(entity(m.ability),"m_hOwnerEntity"))!=z.parent &&
+                    (m.caster!=z.cast.source || m.ability!=z.cast.ability || p==null || z.center==null || p.distance(z.center)>64)) continue;
+            if (found!=null) return;
+            found=z;
+        }
+        if (found==null) return;
+        Object[] row=a(now,target,key(m.name),found.cast.slot,m.aura,m.serial,m.parent,found.cast.source,
+            key(UD_TOMB),-1,m.duration,m.ability,mask(entity(m.parent)),found.parent);
+        add(links,row);heroEffects.put(m.serial,row);
+    }
+    // The level 25 talent creates a real tombstone without a cast log.
+    // Bind its HP modifier to a new tomb and the owner's death in that packet.
+    // Reuse Area for its lifetime and visibility, never emit a fabricated cast.
+    private boolean deathTomb(Modifier m,int tick) {
+        int actor=slot(m.caster);
+        if (actor<0 || !"undying".equals(game.heroNames[actor]) || m.duration<=0 || !newUnits.contains(m.parent)
+                || !talents.getOrDefault(m.caster,Set.of()).contains("special_bonus_unique_undying_3")
+                || !UD_TOMB.equals(spell(entity(m.ability)))) return false;
+        Entity tomb=entity(m.parent);
+        if (handle(game.reference(tomb,"m_hOwnerEntity"))!=m.caster ||
+                !UD_TOMB.equals(rules.summon(game.unitName(tomb),definition(tomb)))) return false;
+        Cast prior=byAbility.get(m.ability);
+        if (prior!=null && prior.tick==tick && prior.source==m.caster) return false;
+        for (int i=globals.size()-1;i>=0;i--) {
+            Object[] r=globals.get(i);
+            if ((int)r[5]!=tick) break;
+            if ((int)r[1]!=0 || (int)r[2]!=actor) continue;
+            Cast source=new Cast(-1,(int)r[0],tick,UD_TOMB,actor,m.caster,m.ability,0,m.level,0,0,null,0,null,null);
+            active.put(m.parent,new Area(source,m.parent,m.serial,Math.max(source.time,now),m.duration,
+                position(tomb),BattleRules.ENTITY|BattleRules.SUMMON));
+            return true;
+        }
+        return false;
+    }
     private void modifierStart(Modifier m,int tick) throws IOException {
+        if ("modifier_tombstone_hp".equals(m.name)&&deathTomb(m,tick)) return;
         boolean graspRoot=false;
         if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
                 && GORGON.equals(spell(entity(m.ability)))) {
@@ -4277,6 +4346,17 @@ public final class BattleExport {
         }
         return result;
     }
+    // Non-hero names are not unique. In a group of identical creeps we
+    // cannot assign one of several siphon damage records to the ordered unit.
+    private int ripUnit(Log l,int actor) {
+        if (actor<0 || l.target==null || (l.flags&128)!=0) return 0;
+        Cast c=closest(UD_RIP,handle(game.heroes[actor]),0,100);
+        if (c==null || c.tick!=l.tick || !good(c.target) || slot(c.target)>=0 ||
+                !l.target.equals(c.targetName) || active.containsKey(c.target)&&UD_TOMB.equals(active.get(c.target).cast.key)) return 0;
+        for (Log other:logs) if (other!=l && l.tick==other.tick && l.type.equals(other.type) && UD_RIP.equals(other.name)
+                && Objects.equals(l.actor,other.actor) && l.target.equals(other.target)) return 0;
+        return c.target;
+    }
     private void recordLogs() throws IOException {
         Map<Integer,List<Object[]>> pulses=maledictSounds.isEmpty()?null:new HashMap<>();
         if (!opening.isEmpty()) {
@@ -4314,7 +4394,8 @@ public final class BattleExport {
                     if (actor<0 && target<0) continue;
                     // Never attach a damage tick to the most recent cast by
                     // proximity alone. Keep the hit at the observed target.
-                    int victim=target<0 ? caskRelay(l,actor) : handle(game.heroes[target]);
+                    boolean rip=UD_RIP.equals(l.name);
+                    int victim=target>=0?handle(game.heroes[target]):rip?ripUnit(l,actor):caskRelay(l,actor);
                     Point p=position(entity(victim));
                     if (p!=null) {
                         int id=key(l.name);
@@ -4322,7 +4403,8 @@ public final class BattleExport {
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
-                            l.amount,l.category,slot(l.owner),l.flags|(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
+                            l.amount,l.category,slot(l.owner),l.flags|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)
+                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),-1);
                         if (pulses!=null && maledictPulse(l,actor,target,victim))
                             pulses.computeIfAbsent(victim,x->new ArrayList<>()).add(hits.get(hits.size()-1));
                         // A direct hit may precede the geometric arrival by
@@ -4407,6 +4489,7 @@ public final class BattleExport {
         for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
         for (int id:newUnits) unitStart(id,tick);
+        for (Modifier m:pendingMods) if (bunkerModifier(m.name)) bunker(m);
         ringmasterPops();
         ringmasterSpotlight();
         ringmasterParticles();
@@ -4697,6 +4780,7 @@ public final class BattleExport {
         for (Relocation leg:relocating.values()) leg.stop(now+1);
         if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
+        if (!deathTombs.isEmpty()) out.put("deathTombs",deathTombs);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}
         for (Area z:nightFearAreas.values()) {z.evidence|=BattleRules.CLIPPED;z.finish(now+1);}

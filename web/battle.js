@@ -12,6 +12,11 @@ const BattleIndex=(()=>{
  const blast='invoker_deafening_blast',deathWard='witch_doctor_death_ward',switcheroo='witch_doctor_voodoo_switcheroo';
  const missile='gyrocopter_homing_missile',missileUnit='npc_dota_gyrocopter_homing_missile';
  const relocate='wisp_relocate';
+ const decay='undying_decay',soulRip='undying_soul_rip',tombstone='undying_tombstone',fleshGolem='undying_flesh_golem',
+  bite='undying_bite',dirge='undying_ceaseless_dirge',golemState='modifier_'+fleshGolem,biteState='modifier_'+bite+'_zombie',
+  dirgeState='modifier_'+dirge+'_buff',bunkerState='modifier_'+tombstone+'_bunker',ripHeal=32768;
+ const undyingSkills=new Set([decay,soulRip,tombstone,fleshGolem,bite,dirge]);
+ const hiddenUndyingState=k=>/^modifier_undying_(?:tombstone_zombie|decay_|flesh_golem_)/.test(k);
  const swarm='weaver_the_swarm',shukuchi='weaver_shukuchi',lapse='weaver_time_lapse',allyLapse=lapse+'_ally',
   swarmState='modifier_weaver_swarm_debuff',shukuchiState='modifier_weaver_shukuchi';
  const isLapse=k=>k===lapse||k===allyLapse;
@@ -91,6 +96,8 @@ const BattleIndex=(()=>{
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
+  if(k===golemState||k===dirgeState||k===bunkerState)return 'buff';
+  if(k===biteState)return 'silence';
   if(k===ssChicken||k===ssChickenSpeed)return 'buff';
   if(k==='modifier_'+ssHex||k==='modifier_'+ssShackles)return 'stun';
   if(k===ssFriend)return 'other';
@@ -153,7 +160,7 @@ const BattleIndex=(()=>{
   if(g==='item')return recommendedItems.has(k);
   if(g==='state')return k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
-  return k===maledict||importantSkills.has(k)||BattleCatalog.recommended.has(k);
+  return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
  function visible(mask,side){
@@ -275,7 +282,7 @@ const BattleIndex=(()=>{
  }
  // Mirror the library's limits for files served by a desktop player.
  // A damaged reference must not silently select another ability or cast.
- function validate(raw,players){
+ function validate(raw,players,duration){
   const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
   const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,26],flights:[17,22],moves:[9,12],channels:[7,12],
    hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8],connections:[10,10],heroMarks:[4,4],swaps:[8,8]};
@@ -347,6 +354,18 @@ const BattleIndex=(()=>{
     }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
    }
   }
+  if(raw.deathTombs!==undefined){
+   if(!Array.isArray(raw.deathTombs)||(count+=raw.deathTombs.length)>350000)fail('deathTombs');
+   const point=(x,y)=>x>0&&x<32768&&y>0&&y<32768;
+   for(const [i,r] of raw.deathTombs.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isInteger)||!stamp(r[0])||!stamp(r[1])||
+       r[1]<=r[0]||r[1]>Math.round(duration*1000)+1||r[2]<=0||!ref(r[3],raw.life)||r[4]<=0||r[4]>=16777215||
+       !point(r[5],r[6])||r[7]<=0||r[7]>86500000||r[8]<0||r[8]>15||r[9]<=0||!track(r[10],4))fail('deathTombs',i);
+    const a=r[10];
+    for(let j=0;j<a.length;j+=4)if(a[j]<r[0]||a[j]>=r[1]||!a.slice(j+1,j+4).every(Number.isInteger)||
+       !point(a[j+1],a[j+2])||a[j+3]<0||a[j+3]>15)fail('deathTombs',i);
+   }
+  }
   if(raw.ioTethers!==undefined){
    if(!Array.isArray(raw.ioTethers)||(count+=raw.ioTethers.length)>350000)fail('ioTethers');
    const confirmed=new Map((raw.connections||[]).filter(r=>raw.names[raw.casts[r[2]]?.[1]]===ioTether)
@@ -372,7 +391,7 @@ const BattleIndex=(()=>{
  function create(data,statuses,publicEvents,towers,invoked){
   const raw=data.battle, enhanced=raw?.version===1;
   if(raw!=null&&!enhanced)throw Error('战斗数据版本暂不支持，请更新播放器');
-  if(enhanced)validate(raw,data.heroNames.length);
+  if(enhanced)validate(raw,data.heroNames.length,data.duration);
   const b=enhanced?raw:null, hasMonkeyKing=Array.isArray(b?.heroMarks), frames=data.frames,index=new Intervals();
   const skills=new Map(),effects=new Map(),correspondence=new Map(),trackCache=new WeakMap();
   const p=preferences(), paths=b?.paths.map(decode);
@@ -393,7 +412,8 @@ const BattleIndex=(()=>{
   const rowAt=(j,t)=>frames[Replay.frameIndex(frames,t/1000)]?.[2]?.[j];
   const disguiseStart=(j,t,side)=>own(j,side)?null:
    hiddenSwaps?.at(t).find(({row})=>row[2]===j)?.from??null;
-  const known=(j,t,side)=>own(j,side)||slot(j)&&Replay.visible(rowAt(j,t),side)===true&&
+  const sheltered=new Map(),inTomb=(j,t)=>sheltered.get(j)?.some(([a,b])=>a<=t&&t<b);
+  const known=(j,t,side)=>own(j,side)||slot(j)&&!inTomb(j,t)&&Replay.visible(rowAt(j,t),side)===true&&
    disguiseStart(j,t,side)===null;
   function alive(j,t){
    const log=b?.life[j];
@@ -404,7 +424,7 @@ const BattleIndex=(()=>{
    return rowAt(j,t)?.[2]>0;
   }
   function hero(j,t,side){
-   if(!slot(j)||!known(j,t,side)||!alive(j,t))return null;
+   if(!slot(j)||!known(j,t,side)||!alive(j,t)||inTomb(j,t))return null;
    const row=rowAt(j,t);
    return sample(paths?.[j],t)??(row&&finite(row[0])&&finite(row[1])?row.slice(0,2):null);
   }
@@ -508,7 +528,7 @@ const BattleIndex=(()=>{
     }
    }
    for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
+    if(!validKey(s.kind)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
     const t=millis(s.from);
     if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
     if(s.flags)flags.set(s.kind,s.flags);
@@ -535,6 +555,17 @@ const BattleIndex=(()=>{
    const title=g==='aegis'&&e.caption?.includes('首次')?'首次持有':g==='barracks'?e.caption.replace(/被摧毁$/,''):globalNames[g];
    index.add('global',e,at,at+2100,{g,h,title,point,eventId:e.eventId});
   }
+  // An ordinary death, a buyback or an Aegis never supplies this cue.
+  // Match the known innate trigger to the same death tick, at the death point.
+  const undead=data.heroNames.indexOf('undying');
+  if(undead>=0&&b)for(const e of data.events||[]){
+   if(e[2]!=='modifier_add'||e[5]!==dirgeState||e[9]!==dirge||
+      Replay.key(e[3])!=='undying'||Replay.key(e[4])!=='undying')continue;
+   const death=where.get(e[0]+':death:'+undead);
+   if(!death||!death[3]||!death[4])continue;
+   const from=Math.max(death[0],millis(e[1]));
+   index.add('dirge',e,from,from+Math.min(2000,e[7]>0?millis(e[7]):2000),death.slice(3,5));
+  }
   for(const r of b?.shields||[]){
    if(!Array.isArray(r)||r[1]!==0||!r[4]||!r[5])continue;
    const pickup=b.shields.find(q=>q[1]===1&&q[0]>=r[0]);
@@ -542,10 +573,16 @@ const BattleIndex=(()=>{
   }
   // A packet can contain several successful Power Treads uses and just
   // one final m_iStat. Never label an earlier use with that later value.
+  const decayPackets=new Set(),ripTargets=new Map(),undyingPacket=(actor,tick,value)=>actor+':'+tick+':'+value;
   const treadPackets=new Map(),treadPacket=c=>c[8]+':'+c[5]+':'+c[6];
   for(const [i,c] of (b?.casts||[]).entries()){
    if(!Array.isArray(c)||!castKey(c))continue;
    const at=c[0];
+   if(castKey(c)===decay&&slot(c[2])&&!(c[10]&32))decayPackets.add(undyingPacket(c[2],c[8],at));
+   if(castKey(c)===soulRip&&slot(c[2])&&c[7]>0&&c[7]<16777215&&!(c[10]&(32|128))){
+    const id=undyingPacket(c[2],c[8],c[7]);
+    ripTargets.set(id,ripTargets.has(id)?null:c);
+   }
    if(castKey(c)==='item_power_treads'&&c[6]>0){
     const id=treadPacket(c),prev=treadPackets.get(id);
     if(!prev||prev[0]<=at)treadPackets.set(id,c);
@@ -677,6 +714,51 @@ const BattleIndex=(()=>{
    if(!(end>from))continue;
    index.add('missileUnit',r,from,end,moving);
   }
+  // Index summoned tombs by full handle. The talent contributes a native
+  // entity interval without inventing a cast. Never reuse a spawn timer.
+  const tombs=new Map(),placedTombs=new Map();
+  function addTomb(from,end,actor,handle,point,normal,mask,track){
+   if(!slot(actor)||!(end>from)||!Number.isInteger(handle)||handle<=0||handle>=16777215||!worldPoint(point))return;
+   const tomb={from,end,actor,handle,point,normal,mask,track,occupants:[]};
+   if(!tombs.has(handle))tombs.set(handle,[]);
+   tombs.get(handle).push(tomb);
+   index.add('tomb',tomb,from,end);
+   return tomb;
+  }
+  for(const z of b?.regions||[]){
+   const c=b.casts[z[2]];
+   if(castKey(c)!==tombstone||(z[9]&17)!==17||z.length>25&&!/^npc_dota_unit_tombstone[1-5]$/.test(cfg(z[25])))continue;
+   placedTombs.set(z[2],addTomb(Math.max(z[0],z[14],c[0]),z[1],c[2],z[3],z.slice(4,6),z[7],z[8],z[11]));
+  }
+  for(const r of b?.deathTombs||[]){
+   const death=where.get(r[2]+':death:'+r[3]);
+   if(undead===r[3]&&death&&r[0]>=death[0]&&r[0]-death[0]<=100)
+    addTomb(r[0],r[1],r[3],r[4],r.slice(5,7),r[7],r[8],r[10]);
+  }
+  for(const r of b?.links||[]){
+   const mod=cfg(r[2]),target=r[1];
+   if((mod!==bunkerState&&mod!==bunkerState+'_friendly')||cfg(r[8])!==tombstone||!slot(target)||!slot(r[3])||
+      data.teams[target]!==data.teams[r[3]]||!(r[5]>0&&r[6]>0&&r[7]>0&&r[13]>0))continue;
+   const z=tombs.get(r[13])?.find(o=>o.actor===r[3]&&o.from<=r[0]+70&&r[0]<o.end);
+   if(!z)continue;
+   const from=Math.max(r[0],z.from),life=b.life[target],at=last(life,from);
+   if(at>=0&&life[at+1]!==1)continue;
+   const end=Math.min(z.end,r[9]===-1?z.end:r[9],at>=0?life[at+2]??Infinity:Infinity);
+   if(!Number.isInteger(from)||!Number.isInteger(end)||end<=from)continue;
+   z.occupants.push([from,end,target]);
+   if(!sheltered.has(target))sheltered.set(target,[]);
+   sheltered.get(target).push([from,end]);
+  }
+  function tombPoint(z,t,side){
+   if(!z||t<z.from||t>=z.end)return null;
+   const i=last(z.track,t,4),mask=i<0?z.mask:z.track[i+3];
+   if(!own(z.actor,side)&&!visible(mask,side))return null;
+   return i<0?z.point:z.track.slice(i+1,i+3);
+  }
+  function ripTomb(c,t,side){
+   const z=tombs.get(c[7])?.find(o=>o.from<=c[0]&&c[0]<o.end);
+   return tombPoint(z,c[0],side)&&tombPoint(z,t,side);
+  }
   const whipStrikes=new Map((b?.regions||[]).filter(z=>castKey(b.casts[z[2]])===rmWhip&&(z[9]&2048))
    .map(z=>[z[2],z[0]]));
   const rewinds=new Map();
@@ -702,7 +784,7 @@ const BattleIndex=(()=>{
   const shukuchiHits=new Set(shukuchiFirst.values());
   for(const kind of ['regions','channels','flights','moves','hits'])for(const r of b?.[kind]||[]){
    if(!Array.isArray(r))continue;
-   if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])))continue;
+   if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone))continue;
    if(kind==='moves'){
     const c=b.casts[r[2]],key=castKey(c);
     if(isLapse(key)){
@@ -766,10 +848,30 @@ const BattleIndex=(()=>{
   }
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
+   out.tombstones=[];out.revivals=[];
    const items=new Set(),controls=new Map();
    let shownSwitches;
    for(const ev of index.at(t)){
     const {kind,row:r,from,end,extra}=ev;
+    if(kind==='dirge'){
+     if(!alive(undead,t)&&p.layers.states&&allowedKey(dirge)&&allowed(p,'state',dirgeState)&&
+        (own(undead,side)||visible(r[10],side)&&known(undead,from,side)&&known(undead,t,side)))
+      out.revivals.push({key:dirge,actor:undead,point:extra,at:from});
+     continue;
+    }
+    if(kind==='tomb'){
+     if(!p.layers.areas||!allowedKey(tombstone))continue;
+     const point=tombPoint(r,t,side);
+     if(!point)continue;
+     const ownTomb=own(r.actor,side);
+     const occupant=ownTomb&&p.layers.states&&allowed(p,'state',bunkerState)?
+      r.occupants.find(([a,b,j])=>a<=t&&t<b&&alive(j,t))?.[2]:null;
+     // Hide the start time of a tomb first seen through fog. A future
+     // destruction packet may remove it early, never shorten its clock.
+     const remaining=(ownTomb||visible(r.mask,side))&&r.normal>0?Math.max(0,r.normal-(t-from)):0;
+     out.tombstones.push({key:tombstone,handle:r.handle,point,remaining,occupant:occupant??null});
+     continue;
+    }
     if(kind==='ioRelocate'){
      const [start,end,cast,phase,actor,passenger,ox,oy,dx,dy,,,normal,,px0,py0,px1,py1]=r;
      if(!own(actor,side)||!allowedKey(relocate,actor)||!alive(actor,t))continue;
@@ -920,7 +1022,7 @@ const BattleIndex=(()=>{
      continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
+     if(hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
       continue;
@@ -929,7 +1031,9 @@ const BattleIndex=(()=>{
       r.kind===shukuchiState&&r.skill===shukuchi;
      // The affected team can see its own beetle without learning where
      // Weaver is. Any enemy specialist badge still requires real vision.
-     const reveal=weaverStatus&&own(r.target,side)||sourceKnown(r,side,t);
+     const undeadStatus=r.kind===golemState&&r.skill===fleshGolem||r.kind===biteState&&r.skill===bite;
+     const reveal=(weaverStatus||undeadStatus)&&own(r.target,side)||sourceKnown(r,side,t);
+     if(undeadStatus&&(!reveal||!allowedKey(r.skill)))continue;
      if(weaverStatus&&(!reveal||!allowedKey(r.skill)||r.kind===shukuchiState&&!r.weaverNative))continue;
      if(reveal&&(r.kind===graspRoot&&!allowedKey(grasp)||r.kind==='modifier_stunned'&&r.skill===nightVoid&&!allowedKey(nightVoid)))continue;
      const ended=kind==='controlEnd';
@@ -956,7 +1060,14 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     if(centaurBadge(r)){
+     if(undeadStatus){
+      mark.detail=r.kind===golemState?'undying-golem':'undying-bite';
+      mark.label=r.kind===golemState?'血肉傀儡':'僵尸撕咬';
+      if(finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+       mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
+      const previous=holder.findIndex(m=>m.detail===mark.detail);
+      if(previous<0)holder.push(mark);else holder[previous]=mark;
+     }else if(centaurBadge(r)){
       if(reveal&&!allowedKey(r.skill)||!reveal&&r.skill!==stomp)continue;
       mark.family=r.kind;
       if(reveal){
@@ -1068,6 +1179,22 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===soulRip){
+      // Siphoned neighbours have the same inflictor and tick. Only the
+      // ordered handle may flash, and only a measured heal is green.
+      const c=ripTargets.get(undyingPacket(r[2],r[7],r[8])),heal=!!(r[12]&ripHeal);
+      if(!c||c[3]!==r[3]||r[0]!==c[0]||!(r[9]>0)||r[12]&(32|128)||!worldPoint(r.slice(5,7))||
+         !p.layers.areas||!allowedKey(k)||!showCast(c,side,t)||!visible(r[4],side))continue;
+      if(slot(r[3])){
+       if(!known(r[3],from,side)||!known(r[3],t,side)||heal!==(data.teams[r[2]]===data.teams[r[3]]))continue;
+      }else if(side!=='all'&&!ripTomb(c,t,side))continue;
+      if(!out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from))
+       out.hits.push({key:k,actor:r[2],at:from,target:r[3],handle:r[8],point:r.slice(5,7),phase:(t-from)/(end-from),heal});
+      continue;
+     }
+     // Reflected or periodic damage can inherit Decay as the inflictor.
+     if(k===decay&&(!p.layers.areas||!slot(r[3])||r[9]<=0||r[12]&(32|128)||
+         !decayPackets.has(undyingPacket(r[2],r[7],r[0]))))continue;
      // For Ringmaster, periodic damage is not a fresh impact. Fresh
      // exports mark actual qualifying packets; legacy files retain only
      // damage records whose original spell is independently unambiguous.
@@ -1241,7 +1368,7 @@ const BattleIndex=(()=>{
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){
-     if(ioRadiusButtons.has(k)||k===ssFowl||k===mount)continue;
+     if(ioRadiusButtons.has(k)||k===ssFowl||k===mount||k===dirge)continue;
      if(k===ssShock&&(c[10]&256))continue;
      if(k===reverse&&hasReturn.has(extra))continue;
      const item=k.startsWith('item_');
@@ -1254,6 +1381,7 @@ const BattleIndex=(()=>{
      if(k!==callDown&&k!==missile&&k!==flak&&k!==nightFeast&&k!==nightDark&&k!==nightFear&&t>=aimAt&&actor!==target&&!liveAim){
       if(slot(target)&&known(target,aimAt,side)&&known(target,t,side))
        aim=c[17]>0&&c[18]>0?c.slice(17,19):hero(target,aimAt,side);
+      else if(k===soulRip&&target<0&&c[16]===3&&side!=='all')aim=ripTomb(c,t,side);
       else if(side==='all'&&c[16]>0&&c[17]>0&&c[18]>0){
        const first=firstLaunch.get(c);
        if(!first||first.matches&&first.time<=t)aim=c.slice(17,19);
@@ -1270,6 +1398,7 @@ const BattleIndex=(()=>{
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];
      out.casts.push({key:k,item,actor,point,aim,origin:c.slice(13,15),at:from,cast:extra,bearer:item&&actor<0?bearer(c):'',
       toggle:c[10]&24,stat,charges:c[21],trigger:!!(c[10]&256),switchWard});
+     if(k===tombstone&&p.layers.areas&&tombPoint(placedTombs.get(extra),t,side))out.casts.at(-1).deployed=true;
      if(k==='invoker_invoke'&&invoked?.has(extra)&&(side==='all'||same(actor,side)))
       out.casts.at(-1).invoked=invoked.get(extra);
      if(t>=switchEnds.get(extra))out.casts.at(-1).superseded=true;
