@@ -35,6 +35,22 @@ function synthetic(){
  assert.equal(by(at(1.21).hits,clap).length,1);
  index.p.overrides['skill:'+brew]=true;index.p.overrides['state:'+wet]=false;
  assert.equal(at(1.21).brewStates.size,0);
+ // Purification can coincide with a native extension. Neither that damage
+ // nor a fear talent alone should create a status without a real interval.
+ const fear=wet+'_fear',control=(t,op)=>[t*30,t,'modifier_'+op,'brewmaster','axe',fear,1,1,false,brew,15,0,0];
+ const sample={...d,heroNames:['brewmaster','axe','omniknight'],teams:[2,3,2],events:[
+  [60,2,'damage','omniknight','axe','omniknight_purification',90,null,null,null,15,null,0],
+  control(2,'add'),control(2.7,'remove')],
+  battle:{...d.battle,brewStates:[row(1000,2000,0,1,10,5000),row(2000,8000,1,1,10,7000)]}};
+ const f=load(sample),afraid=t=>!!f.at(t).badges.get(1)?.some(m=>m.key===fear);
+ assert.ok(!afraid(1.999)&&afraid(2)&&afraid(2.699)&&!afraid(2.7));
+ assert.equal(f.at(2).brewStates.get(10).remaining,7000);
+ f.index.p.overrides['state:'+fear]=false;
+ assert.ok(!afraid(2.2)&&f.at(2.2).brewStates.get(10).burning);
+ sample.events=sample.events.slice(0,1);
+ sample.battle.brewStates=[row(1000,6000,0,1,10,5000)];
+ const withoutRefresh=load(sample).at(2.2);
+ assert.ok(!withoutRefresh.brewStates.get(10).burning&&!withoutRefresh.badges.has(1));
  d.battle.brewStates[0][2]=3;
  assert.throws(()=>load(d),/brewStates/);
 }
