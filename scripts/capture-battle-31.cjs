@@ -133,7 +133,9 @@ async function frame(page,hero,[time,stem,zoom,focus,,side='all']){
   panX=.5-x*z/100;panY=.5-y*z/100;renderMap();
   const keys={};
   for(const [layer,rows] of Object.entries(scene)){
-   const effects=[...rows.values()].flat().map(o=>o.skill||o.key).filter(k=>k?.includes?.(hero+'_'));
+   // Lists and per-hero maps coexist with single optional objects (Spirit Bear).
+   const entries=typeof rows?.values==='function'?[...rows.values()].flat():[rows];
+   const effects=entries.map(o=>o?.skill||o?.key).filter(k=>k?.includes?.(hero+'_'));
    if(effects.length)keys[layer]=effects;
   }
   const marks=[...document.querySelectorAll('.map [aria-label]')].map(e=>e.getAttribute('aria-label'));
