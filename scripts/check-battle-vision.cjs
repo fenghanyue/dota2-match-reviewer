@@ -161,8 +161,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7];
     const ownSwarm=f.key==='weaver_the_swarm'&&flight&&b.names[flight[2]]===f.key&&d.heroNames[f.actor]==='weaver'&&
       b.casts[flight[6]]?.[2]===f.actor&&b.casts[flight[6]]?.[5]===flight[7]&&b.casts[flight[6]][0]<=t;
+    const ownFlame=f.key==='batrider_flamebreak'&&flight&&b.names[flight[2]]===f.key&&
+      b.names[b.casts[flight[6]]?.[1]]===f.key&&b.casts[flight[6]][2]===f.actor&&
+      b.casts[flight[6]][5]===flight[7]&&b.casts[flight[6]][0]<=t;
     const ownInvoker=['invoker_chaos_meteor','invoker_deafening_blast'].includes(f.key)&&d.heroNames[f.actor]==='invoker';
-    assert.ok((ownInvoker||ownJar||ownSwarm)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
+    assert.ok((ownInvoker||ownJar||ownSwarm||ownFlame)&&d.teams[f.actor]===team&&f.target===-1&&!f.targetHandle&&flight,
       d.id+' observer trajectory in '+side);
    }
    for(const a of s.actions){
@@ -182,7 +185,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      const options=records[target].get(m.key)||[];
      assert.ok(options.some(r=>r.from<=t&&t<r.end&&
         (d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team))&&
-        (m.detail==='weaver-swarm'&&d.teams[target]===team||d.teams[r.actor]===team||
+        (['weaver-swarm','bat-oil','bat-lasso'].includes(m.detail)&&d.teams[target]===team||d.teams[r.actor]===team||
           visible(r.mask,team)&&known(r.actor,r.from,team)&&known(r.actor,t,team))),
       d.id+' hidden status source at '+t+' '+m.key);
     }
@@ -308,7 +311,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(z.passenger!=null)assert.ok(proved[5]===z.passenger&&d.teams[z.passenger]===team,d.id+' hidden passenger');
    }
    for(const m of s.moves){
-    if(m.key==='invoker_deafening_blast'){
+    if(m.key==='invoker_deafening_blast'||m.key==='batrider_flamebreak'){
      const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
        r[4]===m.origin[0]&&r[5]===m.origin[1]);
      assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
@@ -319,6 +322,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     if(m.key==='troll_warlord_battle_trance')assert.ok(m.target>=0,d.id+' unseen nonhero target');
     assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
+    if(m.key==='batrider_flaming_lasso'){
+     assert.ok(known(m.source,m.from,team)&&known(m.source,t,team),d.id+' hidden lasso anchor');
+     if(m.source!==m.actor)assert.ok(s.connections.some(v=>v.cast===m.cast&&v.target===m.source),
+       d.id+' second leash without primary target');
+    }
     if(m.overcharged){
      const r=(b.ioTethers||[]).find(r=>r[2]===m.cast&&r[3]===m.handle&&r[0]===m.from&&r[0]<=t&&t<r[1]);
      assert.ok(m.key==='wisp_tether'&&r&&r[5].some((a,i)=>i%2===0&&a<=t&&t<r[5][i+1]),d.id+' boost from wrong recipient');
@@ -336,6 +344,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
     assert.ok(c&&(c[0]<=t||observedBeforeCast(item,c,t,team)),d.id+' early cue at '+t);
     assert.ok(known(c[2],c[0],team)&&known(c[2],t,team),d.id+' hidden caster at '+t);
     if(d.teams[c[2]]!==team)assert.ok(visible(c[4],team),d.id+' unknown cast mask');
+    if(item.key==='batrider_firefly'&&item.trails)assert.equal(d.teams[item.actor],team,d.id+' private fire path');
     if(item.aim){
      const click=c[19]??c[0];
      assert.ok(click<=t&&known(c[3],click,team)&&known(c[3],t,team),d.id+' target at '+t);

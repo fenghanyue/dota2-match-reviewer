@@ -94,7 +94,7 @@ final class BattleRules {
         String k=switch (resource) {
             case "sandking_scorpion_strike_aoe" -> "sandking_scorpion_strike";
             case "undying_decay" -> "undying_decay";
-            case "batrider_stickynapalm_impact" -> "batrider_sticky_napalm";
+            case "batrider_stickynapalm_impact", "batrider_crownfall_immortal_sticky_napalm" -> "batrider_sticky_napalm";
             case "brewmaster_cinder_brew_aoe" -> "brewmaster_cinder_brew";
             case "ember_spirit_sleight_of_fist_cast" -> "ember_spirit_sleight_of_fist";
             case "silencer_curse_aoe" -> "silencer_curse_of_the_silent";

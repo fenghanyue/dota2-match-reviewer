@@ -744,6 +744,35 @@ public final class BattleExport {
         }
     }
 
+    private static final String NAPALM="batrider_sticky_napalm", FLAMEBREAK="batrider_flamebreak",
+        FIREFLY="batrider_firefly", LASSO="batrider_flaming_lasso";
+    // ActiveModifiers reuses the same serial on a refresh. A cap refresh
+    // changes creation time even when the stack count stays the same.
+    private final Map<Integer,CDOTAModifierBuffTableEntry> napalmChanges=new LinkedHashMap<>();
+    private final Map<Integer,Float> napalmTimes=new HashMap<>();
+    private void updateNapalm() throws IOException {
+        for (CDOTAModifierBuffTableEntry e:napalmChanges.values()) {
+            int serial=e.getSerialNum(),parent=e.getParent(),source=e.getCaster();
+            int target=slot(parent),actor=slot(source);
+            if (endedMods.contains(serial) || target<0 || actor<0 || actor==target || e.getAura() ||
+                    !NAPALM.equals(spell(entity(e.getAbility())))) continue;
+            int count=e.getStackCount();
+            Object[] previous=heroEffects.get(serial);
+            if (previous!=null) {
+                if (previous[13].equals(count) && Objects.equals(napalmTimes.get(serial),e.getCreationTime())) continue;
+                previous[9]=now;
+                heroEffects.remove(serial);
+            }
+            if (count<=0) continue;
+            napalmTimes.put(serial,e.getCreationTime());
+            Object[] row=a(now,target,key("modifier_"+NAPALM),actor,e.getAuraOwner(),serial,parent,source,
+                key(NAPALM),-1,millis(e.getDuration()),e.getAbility(),mask(entity(parent)),count);
+            add(links,row);
+            heroEffects.put(serial,row);
+        }
+        napalmChanges.clear();
+    }
+
     void modifier(int id,String k,CDOTAModifierBuffTableEntry entry) {
         innates.update(id,k,entry);
         if (entry!=null && ("modifier_rubick_curiosity".equals(k)
@@ -759,6 +788,8 @@ public final class BattleExport {
             if (entry==null || k==null || entry.getParent()!=entry.getCaster() ||
                     entry.getAura() || rules.toggleSource(k)==null) return;
         }
+        if (entry!=null && ("modifier_"+NAPALM).equals(k) && rules.enabled(NAPALM) && entry.hasStackCount())
+            napalmChanges.put(entry.getSerialNum(),entry);
         Modifier old=modifiers.get(id);
         if (old!=null && entry!=null && old.serial==entry.getSerialNum() && old.parent==entry.getParent()) return;
         if (entry!=null && "modifier_broodmother_sticky_snare".equals(k) && rules.enabled(BattleRules.SNARE)
@@ -794,6 +825,7 @@ public final class BattleExport {
         Arrays.fill(pendingAim,null);
         Arrays.fill(previousHeroHandle,0);
         Arrays.fill(previousHeroAlive,false);
+        napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
         weaverCuts.clear();shukuchi.clear();
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
@@ -1616,6 +1648,29 @@ public final class BattleExport {
         return true;
     }
 
+    private boolean batriderStatus(Modifier m,int target) throws IOException {
+        boolean fly=("modifier_"+FIREFLY).equals(m.name);
+        if (target<0 || m.isAura || !fly && !("modifier_"+LASSO).equals(m.name)) return false;
+        String skill=fly?FIREFLY:LASSO;
+        Cast c=byAbility.get(m.ability);
+        if (c==null || c.slot<0 || Math.abs(now-c.time)>100 || !skill.equals(c.key) ||
+                !rules.enabled(skill) || !skill.equals(spell(entity(m.ability)))) return false;
+        int value=c.id;
+        if (fly) {
+            if (m.parent!=m.caster || c.source!=m.caster || m.duration<=0) return false;
+            // CP1 is the radius of the fire path, not the debuff on a victim.
+            value=0;
+            for (Particle p:particles.values()) if (p.age<=1 && FIREFLY.equals(p.name) && p.caster==m.caster &&
+                    p.binding==m.parent && p.rx==p.ry && p.ry==p.rz && p.rx>=100 && p.rx<=1500)
+                value=Math.round(p.rx);
+        } else if (c.source==m.parent || (c.source!=m.caster && ((c.flags&2)==0 || c.target!=m.caster))) return false;
+        Object[] row=a(Math.max(now,c.time),target,key(m.name),c.slot,m.aura,m.serial,m.parent,c.source,key(skill),
+            -1,m.duration,m.ability,mask(entity(m.parent))&mask(entity(c.source)),value);
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        return true;
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         boolean graspRoot=false;
         if (m.name.equals("modifier_"+GORGON+"_root") && !m.isAura && rules.enabled(GORGON)
@@ -1627,6 +1682,7 @@ public final class BattleExport {
         }
         int j=slot(m.parent);
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
+        if (batriderStatus(m,j)) return;
         if (ringmasterState(m,j) || shamanStatus(m,j) || shadowDemonStatus(m,j) || nightModifier(m,j) || centaurModifier(m,j,tick) || exactMaledict(m,j)) return;
         if (j>=0) {
             Cast c=byAbility.get(m.ability);
@@ -1657,9 +1713,12 @@ public final class BattleExport {
                 boolean blast=BattleRules.BLAST.equals(c.key) && c.source!=m.parent &&
                     m.name.equals("modifier_invoker_deafening_blast_knockback") &&
                     now>=c.time && now-c.time<=1500;
+                boolean flame=FLAMEBREAK.equals(c.key) && c.source!=m.parent &&
+                    m.name.equals("modifier_flamebreak_knockback") && FLAMEBREAK.equals(spell(entity(m.ability))) &&
+                    now>=c.time && now-c.time<=1500;
                 boolean pull=BattleRules.pullMotion(c.key,m.name) && c.target==m.parent
                     && Math.abs(now-c.time)<300;
-                if ((hop||push||reverse||blast||pull||cushion) && previous[j]!=null) {
+                if ((hop||push||reverse||blast||flame||pull||cushion) && previous[j]!=null) {
                     Point origin=previous[j], requested=null;
                     if (reverse) {
                         // CP0 corroborates the last observed location before
@@ -1670,7 +1729,7 @@ public final class BattleExport {
                             requested=p.end;
                         }
                     }
-                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast||pull?Math.max(now,c.time):c.time,
+                    forced.put(m.serial,new Motion(c,j,hop||reverse||blast||flame||pull?Math.max(now,c.time):c.time,
                         origin,mask(game.heroes[j]),requested));
                 }
             }
@@ -2008,6 +2067,10 @@ public final class BattleExport {
                     p.name.equals("hoodwink_bushwhack_projectile"))) p.speed=v.getX();
             if (i==1) {p.end=world(v.getX(),v.getY());p.endZ=v.getZ();}
             if (i==3||i==5&&SS_JAR.equals(p.name)) p.axis=world(v.getX(),v.getY());
+            if (i==5 && FLAMEBREAK.equals(p.name)) {
+                p.axis=world(v.getX(),v.getY());
+                flameStarts.add(p); // point-blank shots can be destroyed in this packet
+            }
             if (i==2&&SS_JAR.equals(p.name)) {p.speed=v.getX();p.width=v.getY();}
             if (i==4 && BattleRules.AFTERIMAGE.equals(p.name)) p.origin=world(v.getX(),v.getY());
             if (i==3 && (p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize"))
@@ -3839,6 +3902,23 @@ public final class BattleExport {
         }
         return matchResource(l.resource,l.source,3500);
     }
+    private record FlameLanding(Cast cast,Point point,int radius) {}
+    private final List<Particle> flameStarts=new ArrayList<>();
+    private final Map<Integer,FlameLanding> flameLandings=new HashMap<>();
+    private void flameLanding(Linear l,Cast c) {
+        // CP5 supplies the ground point. The launch distance includes
+        // vertical travel, so an extrapolated 2D endpoint can overshoot it.
+        for (Particle p:flameStarts) if (p.caster==l.source &&
+                p.axis!=null && p.origin!=null && p.origin.near(l.origin) && Math.abs(p.rx-Math.hypot(l.vx,l.vy))<1) {
+            flameLandings.put(l.id,new FlameLanding(c,p.axis,radius(c)));
+            return;
+        }
+    }
+    private void flameImpact(FlameLanding f) throws IOException {
+        int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE;
+        add(regions,now,now,f.cast.id,0,f.point.x,f.point.y,f.radius,0,0,proof,now,List.of(),List.of(),
+            0,now,0,0,0,now,-1,0,f.radius,now,now,f.cast.clickError(f.point));
+    }
     private void startLine(Linear l) throws IOException {
         BoxPop pop=boxProjectile(l);
         Cast cast=pop==null?lineCast(l):pop.box.cast;
@@ -3897,6 +3977,9 @@ public final class BattleExport {
             line=Arrays.copyOf(line,21);
             line[20]=RM_BOX_DAGGER;
         }
+        flameLandings.remove(l.id);
+        if (cast!=null && FLAMEBREAK.equals(k) && cast.source==l.source && rules.enabled(k))
+            flameLanding(l,cast);
         if (linear.put(l.id,line)!=null)
             note("linearReuse");
     }
@@ -3911,14 +3994,16 @@ public final class BattleExport {
         for (Linear l:starts) startLine(l);
         for (int h:stops) {
             Object[] row=linear.remove(h);
+            FlameLanding landing=flameLandings.remove(h);
             if (row!=null && (int)row[0]<=now) {
                 // A same-tick destroy still proves a launch. A zero length
                 // interval must not invent visible travel or a hit.
                 row[1]=now;
                 add(flights,row);
+                if (landing!=null) flameImpact(landing);
             }
         }
-        dodges.clear();launches.clear();starts.clear();stops.clear();
+        dodges.clear();launches.clear();starts.clear();stops.clear();flameStarts.clear();
     }
 
     /** Successful cast plus adjacent complete entity packets. The point
@@ -4392,11 +4477,13 @@ public final class BattleExport {
         updateRelocates(tick);
         monkeyStates(tick);
         for (int serial:endedMods) {
+            napalmTimes.remove(serial);
             maledicts.remove(serial);
             Object[] link=heroEffects.remove(serial);
             if (link!=null) link[9]=now;
         }
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
         updateCentaur();
