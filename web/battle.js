@@ -3300,8 +3300,11 @@ const BattleIndex=(()=>{
     // Wolves can scout outside their owner's vision. Query only the last
     // sample of this life, never a later position or a sibling's health.
     if(kind==='regions'&&k===wolves&&(r[9]&16)){
-     if(!p.layers.areas||!allowedKey(k)||t<r[14]||t<c[0]||!slot(c[2])||
-        !/^npc_dota_lycan_wolf[1-4]$/.test(cfg(r[25])))continue;
+     // Older exports may backdate a spawn to its combat log. The
+     // creation packet is the first proof of the new generation.
+     const born=Math.max(from,r[22]??from);
+     if(!p.layers.areas||!allowedKey(k)||t<born||t<r[14]||t<c[0]||!slot(c[2])||
+        r[25]!=null&&!/^npc_dota_lycan_wolf[1-4]$/.test(cfg(r[25])))continue;
      const i=last(r[11],t,4),j=last(r[12],t,4),friendly=own(c[2],side);
      if(!friendly&&!visible(i<0?r[8]:r[11][i+3],side))continue;
      const point=i<0?r.slice(4,6):r[11].slice(i+1,i+3);
@@ -3309,7 +3312,7 @@ const BattleIndex=(()=>{
      const [life,max,stealth]=j<0?[]:r[12].slice(j+1,j+4);
      const hp=life>0&&max>=life?Math.max(1,Math.round(100*life/max)):null;
      out.areas.push({key:k,unit:true,unitKey:cfg(r[25]),owner:r[3],radius:0,point,hp,team:data.teams[c[2]],
-      invisible:stealth===2,actor:friendly?c[2]:-1,cast:friendly?r[2]:null,from:friendly?from:null});
+      invisible:stealth===2,actor:friendly?c[2]:-1,cast:friendly?r[2]:null,from:friendly?born:null});
      continue;
     }
     if(kind==='regions'&&k===wolfBite&&(r[9]&32768)){
