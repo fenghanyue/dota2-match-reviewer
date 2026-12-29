@@ -1631,7 +1631,8 @@ const BattleIndex=(()=>{
        out.hits.push({key:k,actor:r[2],at:from,target,point:r.slice(5,7),phase:(t-from)/(end-from),heal,dazzle:true});
       continue;
      }
-     if((k===overload||k===vortex)&&storm(r[2]))continue;
+     // Shard-enhanced attacks name the ally who attacked.
+     if(k===overload&&!(r[12]&1)||k===vortex&&storm(r[2]))continue;
      if((k===ball||k===remnant)&&storm(r[2])){
       if(!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||!worldPoint(r.slice(5,7))||
          !(k===ball?p.layers.flights:p.layers.areas)||

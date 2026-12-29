@@ -112,6 +112,9 @@ function synthetic(){
  const old=fixture();old.battle.moves=[];old.battle.links=[];old.battle.regions=old.battle.regions.filter(r=>r[9]&16);
  const legacy=load(old);assert.ok(!legacy.at(.86).areas.length);assert.equal(legacy.at(.86).hits.length,1);
  assert.equal(moving(legacy.at(1.5)).length,0);
+ const ally=fixture();ally.teams[2]=ally.teams[0];
+ ally.battle.hits.find(h=>ally.battle.names[h[1]]===overload)[2]=2;
+ assert.equal(of(load(ally).at(2.56).hits,overload).length,0);
  const bkb=fixture(),b=bkb.battle;
  const buff=b.names.push('modifier_black_king_bar_immune','item_black_king_bar')-2;
  b.links.push([1500,1,buff,1,0,161,501,501,buff+1,2200,700,606,15]);
@@ -199,6 +202,9 @@ function audit(directory,id,counts){
   for(const t of [2261.667,2261.75])assert.equal(of(at(t).casts,overload).length,1);
   assert.equal(of(at(2261.666).casts,overload).length,0);
   for(const t of [2795.45,2797.14])assert.equal(of(at(t).flights,overload).length,0,'passive bounces in recommended mode');
+  const allied=b.hits.filter(r=>r[2]!==hero&&b.names[r[1]]===overload&&!(r[12]&1));
+  assert.equal(allied.length,9);
+  for(const r of allied)assert.equal(of(at(r[0]/1000).hits,overload).length,0,'Shard-enhanced ally attacks');
   const s=at(2794.934);
   assert.equal(of(s.areas,vortex)[0].radius,535);
   for(const hero of ['sven','void_spirit','shadow_demon'])assert.equal(mark(s,slot(hero)).remaining,'2.2');
