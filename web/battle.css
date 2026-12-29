@@ -31,6 +31,8 @@
 .mapState.mapStateDetail-wr-focus{border-color:#ff7160;background:#7e2118}
 .mapStateDetail-wr-focus small{color:#ffd8c8}
 .mapState[class*="mapStateDetail-wr-"] small{right:13px;font-weight:bold}
+.mapState.mapStateDetail-wr-shackle.wrRight{left:auto;right:-6px}
+.mapState.mapStateDetail-wr-shackle.wrRight small{left:13px;right:auto}
 .battleFocusTarget svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1px #000)}
 .mapState.mapStateDetail-maledict{top:13px;border-color:#d996ff;background:#492564}
 .mapState.mapStateDetail-ghost-walk{top:10px;border-color:#dccaff;background:#473762}

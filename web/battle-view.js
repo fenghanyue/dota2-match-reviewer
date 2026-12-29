@@ -66,7 +66,7 @@ const BattleView=(()=>{
  const gaze='medusa_stone_gaze',gazeSelf='modifier_'+gaze;
  const stoneGlyph='<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.2 7.3 4.6 3l4.1-1 3.4 4.7-1.8 4.8H4zM4.6 3l2.5 4.8 5-1.1M7.1 7.8 4 11.5"/></svg>';
  const symbols=['Ⅱ','✦','×','⌁','◆','•'];
- function badge(marks){
+ function badge(marks,scene,slot){
   if(!marks?.length)return '';
   const regular=marks.filter(m=>!m.detail),m=regular[0];
   const details=marks.filter(m=>m.detail).map(r=>{
@@ -75,7 +75,10 @@ const BattleView=(()=>{
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
     freeze||r.detail==='wr-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break')?'⊘':art(r.skill);
-   return '<span class="mapState'+extra+'" aria-label="'+esc(label)+'">'+icon+
+   // A short rope can be completely hidden by a timer on the same side.
+   const right=!m&&r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
+    (c.source===slot&&c.origin[0]>c.dest[0]||c.target===slot&&c.dest[0]>c.origin[0]));
+   return '<span class="mapState'+extra+(right?' wrRight':'')+'" aria-label="'+esc(label)+'">'+icon+
     (r.remaining?'<small>'+esc(r.remaining)+'</small>':r.count?'<small>'+esc(r.count)+'</small>':'')+'</span>';
   }).join('');
   if(!m)return details;
@@ -240,6 +243,7 @@ const BattleView=(()=>{
     // a countdown. Keep the candidate close and apply the same no-overlap test.
     if(diagonal)for(const dy of [-edge-bh/2-11,edge+bh/2+9])
      for(const dx of [-edge-bw/2-2,edge+bw/2+4])offsets.push([dx,dy]);
+    if(cls==='battleFocusTarget')offsets.sort((a,b)=>a[1]-b[1]);
     for(const step of [0,9,18]){
      for(const [dx,dy] of offsets){
       const x=Math.round(u+dx+Math.sign(dx)*step-bw/2),y=Math.round(v+dy+Math.sign(dy)*step-bh/2);
