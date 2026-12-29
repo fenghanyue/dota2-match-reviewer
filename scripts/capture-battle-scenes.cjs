@@ -82,11 +82,53 @@ async function observe(page,time,side,z,focus){
   if(zoom!==z||view!==side||Math.abs(seekTime-time)>.001)throw Error('View mismatch');
  },{time,side,z,focus});
 }
+// For an active effect, exercise the actual timeline and skill buttons.
+// Compare the complete scene after restoring preferences and seeking back.
+async function controls(page,time,key){
+ await page.evaluate(({time,key})=>{
+  const check=(ok,what)=>{if(!ok)throw Error(data.id+' '+time+' '+key+' '+what)};
+  const click=selector=>{
+   const button=document.querySelector(selector);
+   check(button,selector);button.click();
+  };
+  const slide=t=>{
+   const range=document.querySelector('#seek');
+   range.value=t;
+   for(const type of ['input','change'])range.dispatchEvent(new Event(type,{bubbles:true}));
+   check(Math.abs(seekTime-t)<1e-6&&timer===null,'timeline');
+  };
+  const scene=()=>battle.at(seekTime,view);
+  const snapshot=()=>JSON.stringify(scene(),(_,v)=>v instanceof Map||v instanceof Set?[...v]:v);
+  const units=()=>JSON.stringify(battle.unitsAt(Math.round(time*1000),scene().flights)
+   .map(({handle,x,y,hp})=>[handle,x,y,hp]));
+  const initial=snapshot(),creeps=units();
+  for(const side of ['rad','dire','all']){
+   setView(side);setZoom(8);
+   const before=snapshot();
+   check(zoom===8&&creeps===units(),'units in '+side);
+   for(const t of [time-1,time,time+1,time]){
+    slide(t);
+    if(t===time)check(before===snapshot(),'seek in '+side);
+   }
+  }
+  click('#mapLayers');click('#quickLayers [data-a="mapOptions"]');click('.mapPrefs [data-group="skill"]');
+  const mode=m=>click('.mapModes [data-mode="'+m+'"]');
+  const choice='.mapChoices [data-choice="'+key+'"]';
+  const selected=()=>document.querySelector(choice)?.getAttribute('aria-pressed')==='true';
+  check(selected(),'recommended');
+  mode('none');const empty=snapshot();
+  click(choice);check(selected()&&empty!==snapshot(),'single skill');
+  click(choice);check(!selected()&&empty===snapshot(),'disabled');
+  mode('all');check(selected()&&empty!==snapshot(),'all');
+  mode('default');review.closeSheet();
+  check(initial===snapshot(),'restore recommended');
+ },{time,key});
+}
 module.exports=async function capture(cases){
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
-  let page,id,clocks=0,views=0;
-  for(const [match,t,stem,z,focus] of cases){
+  let page,id,clocks=0,views=0,switches=0;
+  for(const [match,t,stem,z,focus,key] of cases){
    if(id!==match){
     if(page)await page.close();
     page=await pageFor(browser,match);id=match;
@@ -94,6 +136,7 @@ module.exports=async function capture(cases){
    await observe(page,t,'all',z,focus);
    await artReady(page);
    await page.screenshot({path:path.join(out,stem+'.jpg'),quality:90,animations:'disabled'});
+   if(key){await controls(page,t,key);switches++}
    clocks+=await clock(page,[t]);
    for(const side of ['rad','dire','all'])for(const level of [2,4,8]){
     await observe(page,t,side,level,focus);views++;
@@ -110,6 +153,6 @@ module.exports=async function capture(cases){
    console.log(match,t,stem,'ok');
   }
   assert.deepEqual(errors,[]);
-  console.log('Zoom/views:',views,'pause/rates/reverse:',clocks);
+  console.log('Zoom/views:',views,'pause/rates/reverse:',clocks,'skill switches:',switches);
  }finally{await browser.close()}
 };

@@ -43,6 +43,16 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
   times.add(ms);if(ms>0)times.add(ms-1);
  };
  for(const e of log)boundary(atMs(e[1]));
+ // Check once on either side of the lock, boarding and launch packets.
+ // A team can see the caster without knowing the target or each passenger.
+ for(const r of b.links)if(['sniper_assassinate','sniper_concussive_grenade','tusk_snowball',
+    'tusk_walrus_punch','tusk_walrus_kick','tusk_drinking_buddies'].includes(b.names[r[8]])){
+  boundary(r[0]);boundary(r[9]);
+  if(b.names[r[2]]==='modifier_tusk_snowball_movement')boundary(r[13]);
+ }
+ for(const r of b.flights)if(['sniper_assassinate','sniper_concussive_grenade'].includes(b.names[r[2]])){
+  boundary(r[0]);boundary(r[1]);
+ }
  const records=run('statuses').map(xs=>{
   const rows=new Map();
   for(const x of xs){
@@ -195,6 +205,27 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    assert.equal(JSON.stringify(s.globals),expected,d.id+' public mismatch at '+t);
    for(const m of s.skillTimers?.values()||[])
     assert.ok(known(m.target,t,team),d.id+' hidden timer at '+t);
+   for(const a of s.aimBars||[]){
+    assert.ok(known(a.actor,a.from,team)&&known(a.actor,t,team)&&a.elapsed===t-a.from&&
+     all.aimBars.some(v=>v.actor===a.actor&&v.from===a.from),d.id+' hidden aim at '+t);
+   }
+   for(const a of s.crosshairs||[]){
+    // Combat log timestamps and the network packet may be two ticks apart.
+    const lock=b.links.find(r=>Math.abs(r[0]-a.from)<=70&&r[1]===a.target&&r[3]===a.actor&&
+     b.names[r[2]]==='modifier_sniper_assassinate'&&(r[9]===-1||r[9]+70>t));
+    assert.ok(lock&&d.teams[a.actor]===team&&visible(lock[12],team)&&known(a.target,a.from,team)&&
+     known(a.target,t,team)&&index.alive(a.target,t),d.id+' private crosshair at '+t);
+    assert.deepEqual(Array.from(a.point),Array.from(index.hero(a.target,t,side)));
+   }
+   for(const a of s.copyDisarms||[]){
+    const row=b.regions.find(r=>r[3]===a.handle&&r[0]<=t&&t<r[1]&&
+     b.names[r[25]]==='modifier_sniper_concussive_grenade_slow');
+    assert.ok(row&&visible(row[8],team),d.id+' hidden disarm at '+t);
+    let sample=[row[4],row[5],row[8]];
+    for(let i=0;i<row[11].length&&row[11][i]<=t;i+=4)sample=row[11].slice(i+1,i+4);
+    assert.ok(visible(sample[2],team),d.id+' hidden disarmed unit at '+t);
+    assert.deepEqual(Array.from(a.point),sample.slice(0,2));
+   }
    for(const l of s.curseLines||[])
     assert.ok(known(l.source,t,team)&&known(l.target,t,team),d.id+' hidden forced attack at '+t);
    for(const z of s.iceRings||[])assert.ok(z.target!=null?known(z.target,t,team):d.teams[z.actor]===team);
@@ -220,7 +251,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(r[5]===2&&f.target===-1&&!f.targetHandle,d.id+' unverified outgoing saw');
      continue;
     }
-    if(f.key==='phantom_assassin_stifling_dagger'||f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
+    if(f.key==='sniper_assassinate'||f.key==='phantom_assassin_stifling_dagger'||f.key==='dazzle_poison_touch'&&d.heroNames[f.actor]==='dazzle'||f.reflected&&d.heroNames[f.actor]==='antimage'){
      const row=b.flights.find(r=>b.names[r[2]]===f.key&&r[5]===1&&r[3]===f.actor&&r[4]===f.target&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(row&&d.teams[f.actor]===team&&f.target>=0&&!f.targetHandle&&visible(row[14],team),
       d.id+' hidden tracking projectile source');
@@ -240,7 +271,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
      else assert.ok(row[5]===2&&f.target===-1&&!f.targetHandle,d.id+' hidden fireball target');
      continue;
     }
-    if(f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
+    if(f.key==='sniper_concussive_grenade'||f.key==='keeper_of_the_light_illuminate'||f.key==='rattletrap_rocket_flare'||f.key==='rattletrap_hookshot'){
      const r=b.flights.find(r=>r[5]===2&&r[3]===f.actor&&r[6]===f.cast&&r[9]===f.handle&&r[0]<=t&&t<r[1]);
      assert.ok(r&&b.names[r[2]]===f.key&&b.casts[r[6]]?.[5]===r[7]&&d.teams[f.actor]===team&&
       f.target===-1&&!f.targetHandle,d.id+' hidden linear flight or latch');
@@ -538,7 +569,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
       if(m.ended)assert.ok(row[1]<=t&&known(m.actor,row[1],team),d.id+' premature ball endpoint');
      }else assert.ok(s.badges.get(m.actor)?.some(v=>v.detail==='storm-pull'),d.id+' unconfirmed vortex');
      if(!m.ended)assert.deepEqual(Array.from(m.dest),Array.from(index.hero(m.actor,t,side)));
-    }else if(m.key==='huskar_inner_fire'||m.key==='keeper_of_the_light_blinding_light'||m.key==='rattletrap_power_cogs'||m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
+    }else if(m.key==='sniper_concussive_grenade'||m.key==='huskar_inner_fire'||m.key==='keeper_of_the_light_blinding_light'||m.key==='rattletrap_power_cogs'||m.key==='invoker_deafening_blast'||m.key==='morphling_adaptive_strike_agi'||m.key==='batrider_flamebreak'){
      const r=b.moves.find(r=>r[2]===m.cast&&r[3]===m.actor&&r[0]<=t&&t<r[1]+1450&&
        r[4]===m.origin[0]&&r[5]===m.origin[1]);
      assert.ok(r&&visible(r[8],team)&&known(m.actor,r[0],team)&&known(m.actor,t,team)&&
