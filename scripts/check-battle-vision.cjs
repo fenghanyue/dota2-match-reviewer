@@ -785,7 +785,11 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const m of s.connections){
     if(m.key==='troll_warlord_battle_trance')assert.ok(m.target>=0,d.id+' unseen nonhero target');
-    if(m.key!=='windrunner_shackleshot')assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
+    if(m.key==='razor_static_link'){
+     assert.ok(b.phases.some(r=>r[12]===m.cast&&r[4]===m.handle&&r[11]===m.from&&
+      r[0]<=t&&t<r[1]&&visible(r[10],team)),d.id+' hidden static link at '+t);
+     assert.ok(known(m.actor,m.from,team)&&known(m.actor,t,team));
+    }else if(m.key!=='windrunner_shackleshot')assert.equal(d.teams[m.actor],team,d.id+' other team connection at '+t);
     if(m.target>=0)assert.ok(known(m.target,m.from,team)&&known(m.target,t,team),d.id+' hidden endpoint at '+t);
     if(m.key==='batrider_flaming_lasso'){
      assert.ok(known(m.source,m.from,team)&&known(m.source,t,team),d.id+' hidden lasso anchor');

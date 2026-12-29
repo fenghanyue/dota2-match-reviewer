@@ -1287,6 +1287,7 @@ public final class BattleExport {
         if (game.active) pendingMods.add(mod);
     }
     void reset() {
+        staticLinks.clear();
         shredTargets.clear();barrageDamage.clear();
         kezHooks.clear();kezTrees.clear();kezAttack=0;kezSlot=-1;kezRush=kezDash=null;
         terrorRoster=false;reflectionStart.clear();mirrors.clear();otherHealthChanges.clear();sunderHealth.clear();healthTick=-1;
@@ -3691,6 +3692,12 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
+        if (j>=0 && m.parent==m.caster && ("modifier_"+RAZOR_EYE).equals(m.name) &&
+                RAZOR_EYE.equals(spell(entity(m.ability))) && rules.enabled(RAZOR_EYE)) {
+            // Refresher can leave two independent serials on the same hero.
+            timedLink(m,j,j,RAZOR_EYE,tick);
+            return;
+        }
         if (WR_CONTROL.equals(m.name) && !m.isAura) windPair(m);
         if (windState(m,j) || brewModifier(m,j,tick)) return;
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
@@ -4065,13 +4072,100 @@ public final class BattleExport {
         final int caster,owner;
         Point origin,end,axis;
         float rx,ry,rz,width,waveDuration,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
-        int binding,victim,chain,age,created;
+        int binding,victim,chain,age,created,plasmaTurn;
         int song=-1;
         float graspDelay,graspRadius;
         boolean dirty=true,used;
         Curve curve;
         Shot shot;
         Particle(String name,int caster,int owner){this.name=name;this.caster=caster;this.owner=owner;}
+    }
+
+    private static final String PLASMA="razor_plasma_field", PLASMA_FX="razor_plasmafield",
+        PLASMA_TALENT="special_bonus_unique_razor_plasmafield_second_ring",
+        STATIC_LINK="razor_static_link", RAZOR_EYE="razor_eye_of_the_storm";
+
+    // Both thinkers are created at cast time. Their particles are staggered
+    // and end in the same packets as their respective thinkers. CP1 carries
+    // speed, outer radius and direction (+1 outward, -1 inward).
+    static int plasmaStart(int cast,int spawn,int particle,boolean talent) {
+        int delay=particle-spawn;
+        if (delay==0 || talent && Math.abs(delay-800)<=70) return cast+delay;
+        return -1;
+    }
+    private void plasmaField(Particle p,boolean ended) {
+        if (p.age==0) p.created=now;
+        if (p.binding!=p.caster || !good(p.caster) || !(p.rx>0 && p.rx<4000 && p.ry>0 && p.ry<4000)) return;
+        if (p.rz==-1 && p.plasmaTurn==0) {
+            p.plasmaTurn=now;
+            p.axis=position(entity(p.caster));
+        }
+        if (!ended || p.plasmaTurn<=p.created || p.plasmaTurn>=now) return;
+        Area match=null;
+        for (Area z:active.values()) if (z.cast.source==p.caster && PLASMA.equals(z.cast.key) &&
+                (deleted.contains(z.parent)||integer(n(entity(z.parent),"m_iHealth"),1)==0)) {
+            if (match!=null) return;
+            match=z;
+        }
+        if (match==null) return;
+        int start=plasmaStart(match.cast.time,match.packetStart,p.created,
+            talents.getOrDefault(p.caster,Set.of()).contains(PLASMA_TALENT));
+        if (start<0 || start>=p.plasmaTurn) return;
+        match.activated=match.radiusAt=start;
+        match.radius=Math.round(p.ry);
+        match.measured=p.ry;
+        match.evidence|=BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
+        match.waves.addAll(List.of(p.plasmaTurn,x(p.axis),y(p.axis),Math.round(p.rx)));
+    }
+
+    // Only the caster's drain modifier and the beam describe the live
+    // connection. The damage modifiers can linger and the vision modifier
+    // may disappear a packet later. CP1 is a full handle, even on illusions.
+    private final Map<Integer,StaticLink> staticLinks=new LinkedHashMap<>();
+    private final class StaticLink {
+        final Cast cast;
+        final int target,slot,serial,initial;
+        int from,visibility;
+        Point dest;
+        StaticLink(Cast c,int target,int serial) {
+            this.cast=c;this.target=target;this.slot=slot(target);this.serial=serial;
+            from=c.time;
+            initial=visibility=c.mask & mask(entity(c.source)) & mask(entity(target));
+            dest=position(entity(target));
+        }
+        void close(int end) throws IOException {
+            if (slot>=0 || dest!=null)
+                phase(from,end,cast.slot,STATIC_LINK,target,slot,cast.origin,dest,visibility,cast.time,cast.id);
+        }
+        void sample() throws IOException {
+            if (slot>=0 || now<=from) return;
+            Entity unit=entity(target);
+            Point next=position(unit);
+            int vis=initial & mask(unit);
+            if (visibility==vis && Objects.equals(next,dest)) return;
+            close(now);
+            from=now;dest=next;visibility=vis;
+        }
+    }
+    private void staticLink(int id,Particle p,int tick) {
+        if (p.age!=0 || p.caster!=p.binding || !good(p.victim) || endedParticles.contains(id)) return;
+        Cast c=closest(STATIC_LINK,p.caster,0,80);
+        if (c==null || c.slot<0 || c.tick!=tick || good(c.target)&&c.target!=p.victim) return;
+        for (Modifier m:pendingMods) if (("modifier_"+STATIC_LINK).equals(m.name) &&
+                m.parent==p.caster && m.caster==p.caster && (!good(c.ability)||c.ability==m.ability)) {
+            staticLinks.put(id,new StaticLink(c,p.victim,m.serial));
+            return;
+        }
+    }
+    private void sampleStaticLinks() throws IOException {
+        for (var it=staticLinks.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            StaticLink s=entry.getValue();
+            if (endedParticles.contains(entry.getKey()) || endedMods.contains(s.serial) ||
+                    endedUnit(s.cast.source) || endedUnit(s.target)) {
+                s.close(now);it.remove();
+            } else s.sample();
+        }
     }
     // The vector form of Illusory Orb has no linear projectile message.
     // CP1 gives its origin, CP0 is repeatedly updated until destruction.
@@ -8599,6 +8693,14 @@ public final class BattleExport {
         for (var it=particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
+            if (PLASMA_FX.equals(p.name) && rules.enabled(PLASMA)) {
+                boolean ended=endedParticles.contains(pair.getKey());
+                plasmaField(p,ended);
+                if (ended || now-p.created>4500) it.remove();
+                else p.age++;
+                continue;
+            }
+            if (STATIC_LINK.equals(p.name) && rules.enabled(STATIC_LINK)) staticLink(pair.getKey(),p,tick);
             if (kezSlot>=0 && KEZ_HOOK.equals(p.name) && rules.enabled(KEZ_CLAW)) {
                 kezHook(pair.getKey(),p);
                 if (endedParticles.contains(pair.getKey()) || now-p.created>4000) {
@@ -8644,6 +8746,7 @@ public final class BattleExport {
                 if (now-p.curve.from>15000) {note("trailNoEnd");it.remove();}
             } else if (p.used || ++p.age>3) it.remove();
         }
+        if (!staticLinks.isEmpty()) sampleStaticLinks();
         updateNightVoid();
         resolveCallDown(tick);
         // The last wave can be launched in the packet closing its thinker.
@@ -8910,6 +9013,7 @@ public final class BattleExport {
         for (Remnant r:burning.values()) r.close(now+1,null,false);
         if (!remnants.isEmpty()) out.put("remnants",remnants);
         closeLeshracAuras(packetTick,true);
+        for (StaticLink s:staticLinks.values()) s.close(now+1);
         finishPhases(now+1,true);
         for (Replica r:copies.values()) r.close(now+1);
         if (!sunders.isEmpty()) out.put("sunders",sunders);

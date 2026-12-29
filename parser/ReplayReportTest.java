@@ -13,6 +13,14 @@ public final class ReplayReportTest {
     assert ReplayExport.shareWeaverLapseCooldown(30f,0f).floatValue()==30f; // first self packet
     assert ReplayExport.shareWeaverLapseCooldown(null,0f).floatValue()==0f;
     assert ReplayExport.shareWeaverLapseCooldown(null,null)==null;
+    // The two Plasma Field thinkers can be born together. Preserve the
+    // observed launch offset (including packet quantisation) exactly once.
+    assert BattleExport.plasmaStart(1033,1000,1000,false)==1033;
+    assert BattleExport.plasmaStart(1033,1000,1000,true)==1033;
+    assert BattleExport.plasmaStart(1033,1000,1800,true)==1833;
+    assert BattleExport.plasmaStart(1033,1000,1867,true)==1900;
+    assert BattleExport.plasmaStart(1033,1000,1800,false)==-1;
+    assert BattleExport.plasmaStart(1033,1000,2600,true)==-1;
     var clock = new ReplayExport("1", 2, 0, null, null, 0);
     clock.startTick=clock.previousTick=100;
     clock.updateClock(100,false,20);
