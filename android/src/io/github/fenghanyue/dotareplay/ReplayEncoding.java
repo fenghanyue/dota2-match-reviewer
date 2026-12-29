@@ -15,7 +15,7 @@ final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
-    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd;
+    private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestDazzleEnd, latestWindEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -32,6 +32,7 @@ final class ReplayEncoding {
         return value;
     }
     void check(boolean encoded,int players,double duration)throws IOException{
+        if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
         if(latestSilencerEnd>Math.round(duration*1000)+1)throw invalid("silencerStates duration");
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
@@ -331,6 +332,46 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    // Both endpoints are sampled together, with independent vision masks.
+    private void pairedTrack(JsonReader j,String field,int from,int end)throws IOException {
+        j.beginArray();
+        int previous=from,observations=0;
+        while(j.hasNext()){
+            if(++points>2600000)throw invalid(field);
+            int time=number(j,field);
+            if(time<previous||time>=end||observations==0&&time!=from)throw invalid(field);
+            for(int i=0;i<2;i++){
+                int x=number(j,field),y=number(j,field),mask=number(j,field);
+                if(x<=0||x>=32768||y<=0||y>=32768||mask<0||mask>15)throw invalid(field);
+            }
+            observations++;previous=time;
+        }
+        j.endArray();
+        if(observations==0||j.hasNext())throw invalid(field);
+    }
+    private void windTargets(JsonReader j)throws IOException {
+        final String field="windTargets";
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),cast=number(j,field),kind=number(j,field);
+            int a=number(j,field),first=number(j,field),serial=number(j,field);
+            int b=number(j,field),second=number(j,field),otherSerial=number(j,field);
+            if(from<0||end<=from||end>86500000||cast<0||kind<0||kind>2||
+                a<=0||a>=16777215||b>=16777215||a==b||serial<=0||
+                first< -1||first>=32||second< -1||second>=32||
+                (kind==0?b!=0||second!=-1:b<=0)||(kind==1?otherSerial<=0:otherSerial!=0)||
+                kind==2&&first<0)throw invalid(field);
+            maxCast=Math.max(maxCast,cast);
+            maxPlayer=Math.max(maxPlayer,Math.max(first,second));
+            latestWindEnd=Math.max(latestWindEnd,end);
+            pairedTrack(j,field,from,end);
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     private void dazzleProjection(JsonReader j)throws IOException {
         String field="dazzleProjection";
         j.beginArray();
@@ -344,20 +385,7 @@ final class ReplayEncoding {
                 throw invalid(field);
             maxPlayer=Math.max(maxPlayer,actor);
             latestDazzleEnd=Math.max(latestDazzleEnd,end);
-            j.beginArray();
-            int previous=from,observations=0;
-            while(j.hasNext()){
-                if(++points>2600000)throw invalid(field);
-                int time=number(j,field);
-                if(time<previous||time>=end||observations==0&&time!=from)throw invalid(field);
-                for(int i=0;i<2;i++){
-                    int x=number(j,field),y=number(j,field),mask=number(j,field);
-                    if(x<=0||x>=32768||y<=0||y>=32768||mask<0||mask>15)throw invalid(field);
-                }
-                observations++;previous=time;
-            }
-            j.endArray();
-            if(observations==0||j.hasNext())throw invalid(field);
+            pairedTrack(j,field,from,end);
             j.endArray();
         }
         j.endArray();
@@ -533,6 +561,7 @@ final class ReplayEncoding {
                 case "relocates": relocates(j);break;
                 case "swaps": rows(j,field,8,8);break;
                 case "silencerStates": silencerStates(j);break;
+                case "windTargets": windTargets(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;
                 case "ioSpirits": ioSpirits(j);break;

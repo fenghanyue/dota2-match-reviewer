@@ -367,6 +367,24 @@ public final class ReplayLibraryTest {
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Dazzle phase "+bad);}
                 catch(IOException expected){}
             }
+            String pair="[100,500,0,1,22,1,71,23,0,72,[100,12000,13000,13,14000,15000,15]]";
+            String wind=silencerBattle.replace("\"names\":[]","\"names\":[\"windrunner_shackleshot\"]")
+                .replace("\"casts\":[]","\"casts\":[[50,0,0,1,15,55,12,22,0,1,0,6,0,12000,13000,0]]")
+                .replace("\"hits\":[]","\"hits\":[],\"windTargets\":["+pair+"]");
+            playerFixture(file,wind);
+            ReplayLibrary.validate(file);
+            check(ReplayLibrary.prepare(file,false).capabilities.contains("windTargets:1"),"record Windranger targets");
+            playerFixture(file,wind.replace("0,1,22,1,71,23,0,72","0,0,22,1,71,0,-1,0"));
+            ReplayLibrary.validate(file);
+            for(String bad:List.of(pair.replace("0,1,22","1,1,22"),pair.replace("0,1,22","0,3,22"),
+                    pair.replace("23,0,72","22,0,72"),pair.replace("23,0,72","23,2,72"),
+                    pair.replace("23,0,72","23,0,0"),pair.replace("15000,15","15000,16"),
+                    pair.replace("100,500","100,125502"),pair.replace("[100,12000","[110,12000"),
+                    pair.replace("15000,15","15000"),pair.replace("14000,15000","0,15000"))){
+                playerFixture(file,wind.replace(pair,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Windranger endpoints "+bad);}
+                catch(IOException expected){}
+            }
             String tomb="[100,500,41,0,22,12000,13000,30000,15,777,[100,12000,13000,15]]";
             String undead=medusa.replace("\"hits\":[]","\"deathTombs\":["+tomb+"],\"hits\":[]");
             Files.writeString(file.toPath(),undead);
