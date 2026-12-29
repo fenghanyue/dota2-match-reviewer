@@ -126,7 +126,7 @@ final class ReplayEncoding {
                 if(column==1)x=stride==3?x+value:value;
                 else y=stride==3?y+value:value;
                 if(x<0||y<0||x>32768||y>32768)throw invalid(field);
-            }
+            }else if(field.equals("channels")&&(value<0||value>15))throw invalid(field);
         }
         if(i%stride!=0)throw invalid(field);
         j.endArray();
@@ -145,7 +145,12 @@ final class ReplayEncoding {
                 if(col>=max)throw invalid(field);
                 if(field.equals("regions")&&(col==11||col==12))track(j,4,field);
                 else if(field.equals("flights")&&col==13&&kind!=2)track(j,3,field);
-                else{
+                else if(field.equals("channels")&&col==10&&j.peek()==JsonToken.BEGIN_ARRAY){
+                    // Shackles ends with [time,x,y,vision,...] for non-hero targets,
+                    // or [] for a hero. Other channels can use a numeric proof time.
+                    track(j,4,field);
+                    if(j.hasNext())throw invalid(field);
+                }else{
                     double value=decimal(j,field);
                     if((col==0||col==1&&(child||flight))&&(value<0||value>86500000||value!=(int)value))
                         throw invalid(field);
