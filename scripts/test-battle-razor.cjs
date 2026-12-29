@@ -90,5 +90,26 @@ function check(dir){
  assert.deepEqual([counts.casts,counts.rings,counts.double],[448,470,22]);
  console.log(counts);
 }
-if(process.argv[2])check(process.argv[2]);
+// This extra replay is outside the 147-match corpus. Keep its counts separate.
+function refresher(dir){
+ const d=JSON.parse(fs.readFileSync(path.join(dir,'9168772455.json'))),b=d.battle,j=d.heroNames.indexOf('razor');
+ const rows=b.links.filter(r=>r[1]===j&&b.names[r[2]]===buff&&r[0]>=3300000);
+ assert.equal(rows.length,2);
+ const [first,second]=rows;
+ assert.notEqual(first[5],second[5]);
+ assert.equal(first[7],second[7]);
+ assert.deepEqual(rows.map(r=>[r[0],r[9],r[10]]),[[3302300,3332300,30000],[3307767,3335167,30000]]);
+ assert.ok(b.casts.some(r=>r[2]===j&&r[0]===3307367&&b.names[r[1]]==='item_refresher_shard'));
+ const {at}=load(d);
+ const times=[first[0]-1,first[0],second[0]-1,second[0],3307800,3310000,
+  first[9]-1,first[9],3332334,second[9]-1,second[9],second[0]];
+ for(const t of times)for(const side of ['all','rad','dire']){
+  const list=timers(at(t/1000,side)),active=rows.filter(r=>r[0]<=t&&t<r[9]);
+  assert.ok(list.length<=1);
+  const clocks=list.length?Array.from(list[0].clocks||[list[0].remaining]):[];
+  assert.deepEqual(clocks,active.map(r=>r[0]+r[10]-t),t+' '+side);
+ }
+}
+if(process.argv[3]==='--refresher')refresher(process.argv[2]);
+else if(process.argv[2])check(process.argv[2]);
 console.log('Razor OK');

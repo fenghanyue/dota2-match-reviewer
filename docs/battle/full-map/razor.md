@@ -18,6 +18,14 @@
 - 9166249949 在 00:49.533 连接幻影刺客，00:53.333 连接粒子、抽攻和目标视野状态同时结束，01:05.300 移除攻击力增减。9168899930 在 58:56.367 至 58:59.634 连接幽鬼幻象。
 - 9166249949 在 02:16.167 放电环，巫妖两次受伤 43、50。09:00.400 至 09:30.400 风暴之眼持续 30 秒。
 
+### 补充实录 · 刷新后两次风暴之眼重叠
+
+另从 [OpenDota 9168772455](https://www.opendota.com/matches/9168772455) 定位到 [Valve 原始录像](http://replay187.valve.net/570/9168772455_1182191361.dem.bz2)，地图 `dota_v7056`。压缩文件为 Zstandard，SHA-256 为 `9d4d9065824c5cf441c8a91076ebb2d40ce3198f9d0764bb37d86bed59a471d3`。本局单列，以上统计仍取 5 局。
+
+按原始实体的状态序号区分两次风暴之眼，用同帧战斗日志校准起止时间。雷泽在 55:02.300 开大（序号 138864），55:07.367 用刷新球碎片，55:07.767 再开大（序号 139347）。55:07.800 同一图标显示 24.5 秒和 30.0 秒。第一份在 55:32.300 到期，55:32.334 只剩第二份的 5.4 秒。55:35.167 雷泽阵亡，第二份随即结束。
+
+全图、天辉、夜魇逐一检查两份计时的起止边界、中途进入和回退。正式录像页通过 18 组视角与缩放、6 组暂停变速和回退，以及风暴之眼的单项开关、全选和恢复推荐。
+
 ### 正式录像页，推荐模式，8 倍
 
 | 比赛 | 前 | 后 |
@@ -26,10 +34,18 @@
 | 9166249949 | [02:16.800 去程](../../images/issue31/razor/field-out.jpg) | [02:17.900 回程](../../images/issue31/razor/field-back.jpg) |
 | 9166249949 | [09:08.400 剩 22 秒](../../images/issue31/razor/storm-active.jpg) | [09:30.400 到期](../../images/issue31/razor/storm-ended.jpg) |
 | 9169339972 | [42:21.300 两圈反向](../../images/issue31/razor/double-cross.jpg) | [42:22.500 仅余副圈](../../images/issue31/razor/double-one.jpg) |
+| 9168772455 | [55:07.800 双大重叠](../../images/issue31/razor/storm-overlap.jpg) | [55:32.334 仅余第二份](../../images/issue31/razor/storm-second.jpg) |
 
 在仓库根目录运行。目录内按比赛号命名，例如 `9166249949.json`。省略第一条命令的目录参数可单独运行构造测试，覆盖刷新重叠、先到期先移除、目标进入迷雾、开关及旧文件。
 
 ```sh
 node scripts/test-battle-razor.cjs "$EXPORTS"
 node scripts/capture-battle-razor.cjs "$EXPORTS" "$SHOTS/razor"
+```
+
+复测刷新双大时，另将补充录像解析为 `$BONUS/9168772455.json`，再运行下列两条命令。
+
+```sh
+node scripts/test-battle-razor.cjs "$BONUS" --refresher
+node scripts/capture-battle-razor.cjs "$BONUS" "$SHOTS/razor" --refresher
 ```
