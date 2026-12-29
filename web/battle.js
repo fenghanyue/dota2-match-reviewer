@@ -65,11 +65,14 @@ const BattleIndex=(()=>{
   surge='dark_seer_surge',punch='dark_seer_normal_punch';
  const dagger='phantom_assassin_stifling_dagger',strike='phantom_assassin_phantom_strike',
   blur='phantom_assassin_blur',blurred='modifier_phantom_assassin_blurred',fan='phantom_assassin_fan_of_knives';
+ const lick='largo_catchy_lick',frog='largo_frogstomp',rhapsody='largo_amphibian_rhapsody';
+ const songs=new Set(['largo_song_fight_song','largo_song_double_time','largo_song_good_vibrations']);
  const timedStates=new Map([
   [earth,{kind:'modifier_stunned',detail:'earth-stun',label:'撕裂大地 · 眩晕',stun:true}],
   [fan,{kind:'modifier_'+fan,detail:'pa-break',label:'破坏'}],
   [surge,{kind:'modifier_'+surge,detail:'surge',label:'奔腾',buff:true}],
   [shell,{kind:'modifier_'+shell,detail:'shell',label:'离子外壳',buff:true}],
+  [frog,{kind:'modifier_stunned',detail:'shaker-stun',label:'蛙力千钧 · 眩晕',stun:true}],
   [punch,{kind:'modifier_stunned',detail:'punch-stun',label:'普通一拳 · 眩晕',stun:true}],
   [fissure,{kind:'modifier_'+fissure+'_stun',detail:'shaker-stun',label:'眩晕',stun:true}],
   [shock,{kind:'modifier_stunned',detail:'shaker-stun',label:'眩晕',stun:true}],
@@ -204,6 +207,7 @@ const BattleIndex=(()=>{
  for(const k of [dagger,strike,blur,fan,vacuum,wall,shell,surge,punch,fissure,shock,totem,echo,"earthshaker_slugger",timber,whirl,chakram])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
  for(const k of [earth,edict,lightning,nihil,pulse])importantSkills.add(k);
+ for(const k of [lick,frog,rhapsody,...songs])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
  // Reusable targeted channeled disables (horizontal caster bar + target lock).
  const nightmare='bane_nightmare',grip='bane_fiends_grip',sleep='modifier_'+nightmare,
@@ -1315,6 +1319,7 @@ const BattleIndex=(()=>{
    const phase=realms.get(c[2])?.at(c[0]).find(e=>[e.row[3],e.row[4]].includes(c[5]));
    if(phase){const old=realmCasts.get(phase.row);if(!old||c[0]<old[0])realmCasts.set(phase.row,c);}
   }
+  const onTongue=new Set(),lickTargets=new Map();
   const lassoTargets=new Map(),switchEnds=new Map(),stormImmune=new Map(),
    castDuration=k=>k===silGlobal?1450:k.startsWith('item_')?1450:760;
   for(const list of statuses)for(const s of list){
@@ -1447,6 +1452,7 @@ const BattleIndex=(()=>{
      r[11]===c[6]&&r[8]===c[1]&&r[0]>=at&&r[0]-at<=100&&r[10]>0&&r[10]<=60000&&r[13]>=100&&r[13]<=1500);
     if(trail)index.add('firefly',trail,trail[0],trail[0]+trail[10],i);
    }
+   if(castKey(c)===lick&&slot(c[3]))lickTargets.set(c[8]+':'+c[3],c);
    if(castKey(c)===decay&&slot(c[2])&&!(c[10]&32))decayPackets.add(undyingPacket(c[2],c[8],at));
    if(castKey(c)===soulRip&&slot(c[2])&&c[7]>0&&c[7]<16777215&&!(c[10]&(32|128))){
     const id=undyingPacket(c[2],c[8],c[7]);
@@ -1463,6 +1469,13 @@ const BattleIndex=(()=>{
       c[5]>0&&worldPoint(c.slice(13,15))&&!steps.at(at).some(e=>e.row[2]===c[2]))
     steps.add('cast',c,at,at+1);
    index.add('cast',c,at,at+castDuration(castKey(c)),i);
+  }
+  // Regeneration can also come from a kill. Only an attributed purge
+  // on the actual target, in the release packet, warrants a dispel cue.
+  if(lickTargets.size)for(const e of data.events){
+   if(e[2]!=='modifier_remove'||!(e[12]&1)||e[13]!==lick)continue;
+   const target=data.heroNames.indexOf(Replay.key(e[4])),c=lickTargets.get(e[0]+':'+target),at=millis(e[1]);
+   if(c&&c[0]<=at&&at-c[0]<=70)index.add('lickPurge',c,at,at+450,e[10]);
   }
   for(const a of b?.actions||[])index.add('action',a,a[0],a[0]+760);
   // An order that names the right unit type may still point to another
@@ -1846,6 +1859,27 @@ const BattleIndex=(()=>{
     index.add('daggerEnd',r,r[1],r[1]+420);
    if(kind==='flights'&&cfg(r[2])===splinter)continue;
    if(kind==='regions'&&(!Array.isArray(r[11])||!Array.isArray(r[12])||castKey(b.casts[r[2]])===tombstone||castKey(b.casts[r[2]])===bear&&(r[9]&16)))continue;
+   if(kind==='regions'){
+    const c=b.casts[r[2]],key=castKey(c);
+    if(songs.has(key)){
+     if((r[9]&2062)===2062&&r[0]===c[0]&&r[3]===c[5]&&slot(c[2])&&
+        r[6]>0&&r[6]<4000&&worldPoint(r.slice(4,6)))index.add('song',r,r[0],r[0]+480,c);
+     continue;
+    }
+    if(key===lick){
+     const rune=cfg(r[25])==='dota_item_rune';
+     if((r[9]&11)===11&&slot(c[2])&&r[0]===c[0]&&r[1]>r[0]&&r[3]>0&&r[3]<16777215&&
+        c[7]===r[3]&&(!rune||c[11]===26&&c[3]===-1)&&r[7]>=100&&r[7]<=10000&&
+        worldPoint(r.slice(4,6))&&worldPoint(r.slice(16,18))){
+      onTongue.add(r[2]);
+      // A killed creep can disappear in the release packet. Only the
+      // cosmetic may complete its return using the confirmed endpoint.
+      const end=slot(c[3])?r[1]:Math.max(r[1],r[0]+Math.ceil(2*lickTravel(r)+55));
+      index.add('tongue',r,r[0],end,c);
+     }
+     continue;
+    }
+   }
    // Stay and return particles can be born together. The generic
    // CP0-only region then spans the returning projectile and has no
    // thinker. Keep just the native flight for this immediate turnaround.
@@ -1958,6 +1992,47 @@ const BattleIndex=(()=>{
     }else if(endedEarly(r))index.add('interrupted',r,end,end+700);
    }
   }
+  function lickTravel(r){
+   return Math.max(35,Math.hypot(r[16]-r[4],r[17]-r[5])*1000/r[7]);
+  }
+  function tongue(out,r,c,t,side){
+   const [from,,cast,handle,x,y,,,mask,,,track]=r,actor=c[2],target=c[3];
+   if(!allowedKey(lick)||!p.layers.flights||!showCast(c,side,t)||!hero(actor,t,side))return;
+   const rune=cfg(r[25])==='dota_item_rune',self=actor===target,at=last(track,t,4);
+   const tip=r.slice(16,18),origin=[x,y],elapsed=t-from;
+   const travel=lickTravel(r);
+   const total=self?300:travel*2+55;
+   if(!rune&&elapsed>=total)return;
+   const ownTarget=slot(target)&&own(target,side);
+   if(!ownTarget&&(!visible(mask,side)||at>=0&&!visible(track[at+3],side)))return;
+   if(slot(target)&&(!known(target,from,side)||!hero(target,t,side)))return;
+   let point=at<0?tip:track.slice(at+1,at+3);
+   if(!worldPoint(point))return;
+   if(rune){
+    if(t<r[1])out.runes.set(handle,{point,type:r[26]});
+    if(elapsed>=total)return;
+   }
+   // Creep and hero pins have their own clocks. Don't move a pin to
+   // meet the tongue or infer a pull from distance and ability level.
+   if(slot(target))point=hero(target,t,side);
+   else if(!rune&&t<r[1]){
+    const u=creeps?.(t,p.layers,null,r)[0];
+    if(u)point=[u.x,u.y];
+   }
+   const trail=[];
+   if(t<r[1]&&(rune||r[15]>0&&(!r[23]||t<r[23]))){
+    trail.push(tip);
+    for(let i=0;i<=at;i+=4){
+     if(!ownTarget&&!visible(track[i+3],side)){trail.length=0;continue;}
+     trail.push(track.slice(i+1,i+3));
+    }
+   }
+   const stage=self?'self':elapsed<travel?'out':elapsed<travel+55?'contact':'back';
+   const fraction=Math.min(1,elapsed/travel,(total-elapsed)/travel);
+   const head=origin.map((v,i)=>v+(point[i]-v)*fraction);
+   out.licks.push({key:lick,actor,target,handle,cast,from,origin,point,head,trail,stage,
+    phase:elapsed/total,ally:slot(target)&&data.teams[actor]===data.teams[target],rune});
+  }
   // Trace Wind Waker only along observed positions through the playhead.
   // A jump starts a fresh segment. Enemy paths stay private in team views.
   function windTrails(j,start,now,side,dashing=false){
@@ -1992,6 +2067,7 @@ const BattleIndex=(()=>{
    out.tombstones=[];out.revivals=[];out.silencerStates=new Map();out.spellAlerts=[];
    out.brewStates=new Map();
    out.clockStates=new Map();out.skillTimers=new Map();
+   out.licks=[];out.songs=[];out.runes=new Map();
    out.iceRings=[];out.curseLines=[];
    out.splitEarth=[];out.leshAuras=[];out.stormBolts=[];
    const primaries=new Map(),attackers=[];
@@ -2006,6 +2082,21 @@ const BattleIndex=(()=>{
      brewScene(out,ev,t,side);continue;
     }
     if((kind==='state'||kind==='purge'||kind==='controlEnd')&&brewDetails.has(r))continue;
+    if(kind==='lickPurge'){
+     if(p.layers.states&&allowedKey(lick)&&showCast(r,side,t)&&hero(r[3],t,side)&&
+        (own(r[3],side)||known(r[3],from,side)&&visible(extra,side)))out.purges.add(r[3]);
+     continue;
+    }
+    if(kind==='tongue'){tongue(out,r,extra,t,side);continue}
+    if(kind==='song'){
+     const actor=extra[2],key=castKey(extra);
+     if(!p.layers.areas||!allowedKey(key)||!showCast(extra,side,t)||!hero(actor,t,side)||
+        !own(actor,side)&&!visible(r[8],side))continue;
+     let beat=out.songs.find(b=>b.actor===actor&&b.from===from);
+     if(!beat)out.songs.push(beat={actor,from,point:r.slice(4,6),radius:r[6],phase:(t-from)/(end-from),keys:[]});
+     if(!beat.keys.includes(key))beat.keys.push(key);
+     continue;
+    }
     if(kind==='remnant'){
      const [start,stop,actor,handle,,normal,source,consumed,path]=r;
      if(!own(actor,side)||!p.layers.areas)continue;
@@ -2584,6 +2675,12 @@ const BattleIndex=(()=>{
     }
     if(kind==='state'&&(r.kind==='modifier_'+edict||r.kind===decrepify+'_aura'||
        r.kind==='modifier_'+pulse||r.kind.startsWith('modifier_'+lightning)||r.skill==='leshrac_defilement'))continue;
+    if(kind==='state'&&r.kind.startsWith('modifier_largo_')){
+     if(r.kind==='modifier_'+rhapsody+'_self'&&p.layers.states&&r.switchCast!=null&&allowedKey(rhapsody)&&
+        stateAllowed(r,side,t)&&showCast(b.casts[r.switchCast],side,t))
+      out.skillTimers.set(r.target+':'+rhapsody,{key:rhapsody,label:'演奏',caption:true,target:r.target,from});
+     continue;
+    }
     if(kind==='state'&&r.skill===splinter){
      if(r.kind==='modifier_stunned'&&p.layers.states&&allowedKey(splinter)&&allowed(p,'state',r.kind,r.flags)&&
         stateAllowed(r,side,t)&&(own(r.target,side)||sourceKnown(r,side,t)))
@@ -2956,6 +3053,7 @@ const BattleIndex=(()=>{
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
      if(k===edict||k===pulse||k===earth&&(!p.layers.areas||!(r[9]>0)||r[12]&(32|128))||k===lightning&&(!p.layers.flights||boltHits.has(from+':'+r[3])))continue;
      if(k===packHunter||k===howl||k===shell||k==='phantom_assassin_coup_de_grace')continue;
+     if(songs.has(k)||k===frog||k==='largo_croak_of_genius'||k===lick&&lickTargets.has(r[7]+':'+r[3]))continue;
      if(k===dagger&&(!p.layers.flights||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.actor===r[2]&&h.handle===r[8]&&h.at===from)))continue;
      if(jakiroAxis(k))continue; // statuses and axes already carry the map cues
@@ -3220,6 +3318,7 @@ const BattleIndex=(()=>{
        normal:r[7],elapsed:t-from,remaining:Math.max(0,r[7]-t+from)});
      continue;
     }
+    if(kind==='cast'&&(songs.has(k)||k===lick&&onTongue.has(extra)))continue;
     if(kind==='cast'&&k===rush)continue;
     if(kind==='cast'&&(k===shell||k===surge||k===blur||k===strike&&strikes.has(extra)||k===fan||k===dagger))continue;
     if(kind==='moves'&&k===strike){
@@ -3454,6 +3553,7 @@ const BattleIndex=(()=>{
       reflected:k==='lion_finger_of_death'&&cfg(r[25])==='item_lotus_orb',
       ...(k===rmWheel?{wheel:true,remaining:wave>=0&&t<r[12][wave]+(r[7]||2500)?r[12][wave]+(r[7]||2500)-t:0}:
        k===rmSpot?{spotlight:true,remaining:Math.max(0,(r[7]||0)-(t-from))}:{}),
+      ...(k===frog?{stomping:wave>=0&&t-r[12][wave]<220}:{}),
       formation:r[9]&8192?Math.max(0,t-r[10])*.6:null,
       phase:wave>=0?(t-r[12][wave])/1000:(t-(k===grasp||k===callDown?r[10]:from))/1000,normal:r[7],from});
     }else if(kind==='cast'){

@@ -1079,7 +1079,7 @@ function packState(){
      s.removed=e[1];
      s.end=due.includes(s)?e[1]:Math.min(s.end,e[1]);
      if(e[9]===s.skill)s.control.removeMask=e[10];
-     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse;}
+     if(e[12]&1){s.purged=true;s.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick';}
     }
     continue;
    }
@@ -1104,7 +1104,7 @@ function packState(){
    if(instance){
     instance.removed=e[1];
     if(data.battle?.version===1&&(e[12]&1)){
-     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse;
+     instance.purged=true;instance.quietPurge=e[13]===sdPurge||e[13]===sdCleanse||e[13]==='largo_catchy_lick';
     }
     // A trace paired within the packet tolerance supplies a more exact
     // end than the nominal float (e.g. 3.25 seconds, removed at +3.267).
