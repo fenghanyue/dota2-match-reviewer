@@ -4,8 +4,8 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {once}=require('node:events'),assert=require('node:assert/strict');
-const [oldWeb,oldJson,newWeb,newJson,rounds='3',start='2476']=process.argv.slice(2);
-if(!newJson||!Number.isInteger(+rounds)||+rounds<1||!Number.isFinite(+start))throw Error('node scripts/benchmark-battle.cjs old/web old.json web new.json [rounds] [startSeconds]');
+const [oldWeb,oldJson,newWeb,newJson,rounds='3',start='2476',focus]=process.argv.slice(2);
+if(!newJson||!Number.isInteger(+rounds)||+rounds<1||!Number.isFinite(+start))throw Error('node scripts/benchmark-battle.cjs old/web old.json web new.json [rounds] [startSeconds] [heroAt8x]');
 const builds=[[oldWeb,oldJson],[newWeb,newJson]].map(([root,file])=>({root:fs.realpathSync(root),file:fs.realpathSync(file)}));
 const mime={js:'text/javascript',html:'text/html',css:'text/css',json:'application/json',svg:'image/svg+xml'};
 const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.floor(q*values.length)];
@@ -16,7 +16,7 @@ async function measure(browser,url,seconds){
  try{
   await page.goto(url+'/replay.html?t='+seconds,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof data!=='undefined'&&data&&document.querySelector('#roster button'),null,{timeout:120000});
-  const stats=await page.evaluate(async base=>{
+  const stats=await page.evaluate(async ({base,focus})=>{
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const ready=performance.now(),drag=[],frames=[];
    // Force layout on each step. Exclude the wait between callbacks.
@@ -27,11 +27,20 @@ async function measure(browser,url,seconds){
    };
    for(let i=1;i<=80;i++)run(drag,(i*767.28)%endTime());
    const t=Math.max(0,Math.min(base,endTime()-6));
+   if(focus){
+    setView('all');seek(t);setZoom(8);
+    const p=battle.hero(data.heroNames.indexOf(focus),Math.round(t*1000),'all');
+    if(!p||zoom!==8)throw Error('Missing 8x focus '+focus);
+    const [x,y]=pos(p[0],p[1]);
+    manualCamera=true;follow=false;panX=.5-x/100*zoom;panY=.5-y/100*zoom;renderMap();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   }
    for(let i=0;i<180;i++)run(frames,t+i/30);
    // The real loop skips updates when a frame falls behind and also
    // checks for crossed events. Time its work separately from fixed seeks.
    const playback=[],draw=seek;
    seek(t);
+   const began=performance.now();
    seek=(...args)=>{
     const before=performance.now();
     draw(...args);void document.body.offsetWidth;
@@ -42,9 +51,9 @@ async function measure(browser,url,seconds){
     await new Promise(resolve=>setTimeout(resolve,6000));
    }finally{stop();seek=draw}
    if(!playback.length)throw Error('Playback did not advance');
-   return {id:data.id,ready,drag,frames,playback,base:t,heap:performance.memory.usedJSHeapSize,
+   return {id:data.id,ready,drag,frames,playback,base:t,updatesPerSecond:playback.length*1000/(performance.now()-began),heap:performance.memory.usedJSHeapSize,
     roster:document.querySelectorAll('#roster button').length};
-  },seconds);
+  },{base:seconds,focus});
   assert.deepEqual(errors,[]);assert.equal(stats.roster,10);
   return stats;
  }finally{await page.close()}
@@ -83,6 +92,7 @@ async function main(){
    return {id:list[0].id,base:list[0].base,build:i?'new':'baseline',rounds:list.length,chromium:browser.version(),
     bytes:fs.statSync(builds[i].file).size,readyMs:q('ready',.5),seekMs:cost('drag'),stepMs:cost('frames'),
     playbackMs:cost('playback'),updates:list.map(x=>x.playback.length),
+    ...(focus?{focus,zoom:8,updatesPerSecond:q('updatesPerSecond',.5)}:{}),
     maxHeapMiB:+(Math.max(...list.map(x=>x.heap))/1048576).toFixed(1)};
   };
   console.log(JSON.stringify(trials.map(summarise),null,2));
