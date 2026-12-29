@@ -402,6 +402,7 @@ final class ReplayLibrary {
                             String layer=j.nextName();
                             if(layer.equals("heroMarks"))entry.capabilities.add("monkeyKing:1");
                             if(layer.equals("windTargets"))entry.capabilities.add("windTargets:1");
+                            if(layer.equals("brewSpirits"))entry.capabilities.add("brewSpirits:1");
                             if(layer.equals("spiritBears"))entry.capabilities.add("spiritBears:1");
                             if(layer.equals("dazzleProjection"))entry.capabilities.add("dazzle:1");
                             if(layer.equals("brewStates"))entry.capabilities.add("brewStates:1");

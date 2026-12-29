@@ -14,6 +14,7 @@ import java.util.Set;
 final class ReplayEncoding {
     private int pathCount=-1, lifeCount=-1, heroCount=-1, cells, facts, points;
     private int names, casts, maxName=-1, maxCast=-1, maxPlayer=-1;
+    private int latestBrewEnd;
     private int latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
     private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestBrewEnd, latestDazzleEnd, latestBearEnd, latestWindEnd;
     private boolean hasDeltas, fullShape=true;
@@ -32,6 +33,7 @@ final class ReplayEncoding {
         return value;
     }
     void check(boolean encoded,int players,double duration)throws IOException{
+        if(latestBrewEnd>Math.round(duration*1000)+1)throw invalid("brewSpirits or brewPulls duration");
         if(latestWindEnd>Math.round(duration*1000)+1)throw invalid("windTargets duration");
         if(latestBearEnd>Math.round(duration*1000)+1)throw invalid("spiritBears duration");
         if(latestDazzleEnd>Math.round(duration*1000)+1)throw invalid("dazzleProjection duration");
@@ -374,6 +376,45 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    private void brewUnits(JsonReader j,String field)throws IOException {
+        final boolean pull=field.equals("brewPulls");
+        j.beginArray();
+        while(j.hasNext()){
+            if(++facts>350000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),cast=number(j,field);
+            if(from<0||end<=from||end>86500000||cast<0)throw invalid(field);
+            latestBrewEnd=Math.max(latestBrewEnd,end);
+            maxCast=Math.max(maxCast,cast);
+            if(pull){
+                int fire=number(j,field),target=number(j,field),ally=number(j,field);
+                if(fire<=0||target<=0||fire==target||ally<0||ally>1)throw invalid(field);
+                for(int point=0;point<2;point++){
+                    int x=number(j,field),y=number(j,field);
+                    if(x<0||x>=32768||y<0||y>=32768||(x==0)!=(y==0))throw invalid(field);
+                }
+                int mask=number(j,field);
+                if(mask<0||mask>15)throw invalid(field);
+                pairedTrack(j,field,from,end);
+            }else{
+                int handle=number(j,field),reason=number(j,field);
+                if(handle<=0||handle>=16777215||reason<0||reason>3)throw invalid(field);
+                int previous=-1;
+                j.beginArray();
+                while(j.hasNext()){
+                    if(++points>2600000)throw invalid(field);
+                    int time=number(j,field),hp=number(j,field);
+                    if(time<=previous||time>=end||previous<0&&time!=from||hp<=0||hp>100)throw invalid(field);
+                    previous=time;
+                }
+                j.endArray();
+                if(previous<0||j.hasNext())throw invalid(field);
+            }
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     // A dead Spirit Bear can return with the same handle. Validate
     // independent, disjoint lifetimes for each controlling hero.
     private void spiritBears(JsonReader j)throws IOException {
@@ -606,6 +647,7 @@ final class ReplayEncoding {
                 case "silencerStates": trackedDebuffs(j,field,3);break;
                 case "brewStates": trackedDebuffs(j,field,2);break;
                 case "windTargets": windTargets(j);break;
+                case "brewSpirits": case "brewPulls": brewUnits(j,field);break;
                 case "spiritBears": spiritBears(j);break;
                 case "dazzleProjection": dazzleProjection(j);break;
                 case "medusaGaze": medusaGaze(j);break;

@@ -1050,6 +1050,7 @@ public final class BattleExport {
         napalmChanges.clear();napalmTimes.clear();flameLandings.clear();flameStarts.clear();
         windLive.clear();windTimes.clear();
         instantCuts.clear();shukuchi.clear();trackedDebuffs.clear();silencerCreation.clear();dazzleLive.clear();dazzleTouch.clear();dazzleRoster=false;
+        splitBodies.clear();firePulls.clear();
         chakramTurns.clear();
         for (Path p:paths) p.timberSpeed=0;
         readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
@@ -1224,6 +1225,107 @@ public final class BattleExport {
         return true;
     }
 
+    private static final String BREW_SPLIT="brewmaster_primal_split", BREW_ROCK="brewmaster_earth_hurl_boulder",
+        BREW_CYCLONE="brewmaster_storm_cyclone", BREW_PULL="brewmaster_fire_pull",
+        BREW_MOVEMENT="modifier_brewmaster_void_astral_pull_movement";
+    private final Map<Integer,Cast> splitBodies=new HashMap<>();
+    private final List<Object[]> brewSpirits=new ArrayList<>(),brewPulls=new ArrayList<>();
+    private final Map<Integer,FirePull> firePulls=new LinkedHashMap<>();
+
+    // The type-30 vector immediately precedes the target order. It proves
+    // the direction the player chose, never the destination of either unit.
+    private Point pullVector(Cast c) {
+        Order vector=null;
+        for (Order o:orders) {
+            if (o.source!=c.source || c.ability!=o.ability || o.target!=c.target ||
+                    o.tick>c.tick || c.tick-o.tick>ORDER_TICKS) continue;
+            if (o.type==30) vector=o;
+            if (o.type==6 && vector!=null && o.tick>=vector.tick && o.tick-vector.tick<=2 && vector.sequence+1==o.sequence &&
+                    o.sequence==consumedOrders.getOrDefault(c.source,-1)) return vector.point;
+        }
+        return null;
+    }
+    // Fire and the carried unit have separate motion controllers. A
+    // second controller on the same ability is required even for allies.
+    private final class FirePull {
+        final Cast cast;
+        final int fire,target,ally;
+        final Point vector;
+        final List<Integer> track=new ArrayList<>();
+        FirePull(Cast c,int casterSerial,int targetSerial) {
+            cast=c;fire=casterSerial;target=targetSerial;vector=pullVector(c);
+            ally=integer(n(entity(c.source),"m_iTeamNum"),0)==integer(n(entity(c.target),"m_iTeamNum"),-1)?1:0;
+        }
+        boolean sample() throws IOException {
+            Entity a=entity(cast.source),b=entity(cast.target);
+            Point p=position(a),q=position(b);
+            if (p==null||q==null||deleted.contains(cast.source)||deleted.contains(cast.target)||
+                    integer(n(a,"m_iHealth"),0)<=0||integer(n(b,"m_iHealth"),0)<=0) {
+                finish(now,null,0);return false;
+            }
+            if (endedMods.contains(target)||endedMods.contains(fire)) {
+                finish(now,q,mask(a)&mask(b));return false;
+            }
+            int at=track.isEmpty()?cast.time:now;
+            if (track.isEmpty()||at>track.get(track.size()-7)) {
+                if (++points>1900000) throw new SizeLimit();
+                Collections.addAll(track,at,x(p),y(p),mask(a),x(q),y(q),mask(b));
+            }
+            return true;
+        }
+        void finish(int end,Point released,int visibility) throws IOException {
+            trimAfter(track,7,end-1);
+            if (!track.isEmpty()) add(brewPulls,cast.time,end,cast.id,fire,target,ally,
+                x(vector),y(vector),x(released),y(released),visibility,track);
+        }
+    }
+    private boolean brewModifier(Modifier m,int j,int tick) throws IOException {
+        if (m.isAura || !("modifier_stunned".equals(m.name)||m.name.startsWith("modifier_brewmaster_"))) return false;
+        Cast c=byAbility.get(m.ability);
+        if (c==null || c.source!=m.caster || !rules.enabled(c.key)) return false;
+        if (BREW_SPLIT.equals(c.key) && ("modifier_"+BREW_SPLIT).equals(m.name) &&
+                j>=0 && j==c.slot && m.parent==c.source && m.duration>0 && now-c.time<=2000) {
+            splitBodies.put(m.serial,c);
+            instantCuts.add(j);
+        } else if (c.slot<0 && c.target==m.parent && now-c.time<=4000) {
+            if (BREW_PULL.equals(c.key) && BREW_MOVEMENT.equals(m.name) && c.tick==tick) {
+                for (Modifier other:pendingMods) if (other.parent==c.source && other.caster==c.source &&
+                        other.ability==c.ability && m.name.equals(other.name) && !endedMods.contains(other.serial)) {
+                    firePulls.put(m.serial,new FirePull(c,other.serial,m.serial));
+                    break;
+                }
+                return true;
+            }
+            if (j<0 || m.duration<=0 || !(BREW_ROCK.equals(c.key)&&"modifier_stunned".equals(m.name)
+                    || BREW_CYCLONE.equals(c.key)&&("modifier_"+BREW_CYCLONE).equals(m.name))) return false;
+        } else return false;
+        Object[] row=a(now,j,key(m.name),c.slot,m.aura,m.serial,m.parent,m.caster,key(c.key),-1,
+            m.duration,c.ability,mask(entity(m.parent)),c.id);
+        add(links,row);
+        heroEffects.put(m.serial,row);
+        return true;
+    }
+    private void updateSpirits(int tick) throws IOException {
+        for (var it=splitBodies.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            if (!endedMods.contains(entry.getKey())) continue;
+            Cast c=entry.getValue();
+            it.remove();
+            // A release can return the body away from the last Earth
+            // observation. Insert an actual, non-interpolated hero sample.
+            instantCuts.add(c.slot);
+            boolean dead=integer(n(entity(c.source),"m_iHealth"),-1)==0,cancel=false;
+            if (!dead && (c.flags&2)!=0) for (Order o:orders) {
+                if (o.tick!=tick || o.type!=8 || !(BREW_SPLIT+"_cancel").equals(o.key)) continue;
+                Area z=active.get(o.source);
+                if (z!=null && z.cast==c && z.health!=null) cancel=true;
+            }
+            for (Area z:active.values()) if (z.cast==c && z.health!=null)
+                z.brewExit=dead?1:cancel?3:2;
+        }
+        for (var it=firePulls.values().iterator();it.hasNext();) if (!it.next().sample()) it.remove();
+    }
+
     private final class Area {
         final Cast cast;
         final int parent,serial,from,packetStart;
@@ -1233,7 +1335,7 @@ public final class BattleExport {
         // control point. Compare CP0 to a thinker or an earlier launch CP1.
         int residual=-1,expected,bindingName=-1;
         float measured;
-        int peer,threadParticle=-1;
+        int peer,threadParticle=-1,brewExit;
         Point axisEnd;
         Point center;
         final List<Integer> changes=new ArrayList<>(),waves=new ArrayList<>();
@@ -1243,8 +1345,9 @@ public final class BattleExport {
         Area(Cast cast,int parent,int serial,int start,int duration,Point center,int flags) {
             this.cast=cast;this.parent=parent;this.serial=serial;this.from=start;this.packetStart=now;
             this.center=center;normal=duration;evidence=flags;
-            health=BEAR.equals(cast.key) && cast.slot>=0 && (flags&BattleRules.SUMMON)!=0 &&
-                "lone_druid".equals(game.heroNames[cast.slot])?new ArrayList<>():null;
+            health=cast.slot>=0 && (flags&BattleRules.SUMMON)!=0 &&
+                (BEAR.equals(cast.key) && "lone_druid".equals(game.heroNames[cast.slot]) ||
+                 BREW_SPLIT.equals(cast.key) && rules.enabled(BREW_SPLIT))?new ArrayList<>():null;
             pullStart=BattleRules.HOLE.equals(cast.key) && rules.enabled(cast.key) ? packet() : null;
             activated=start;observed=start;radiusAt=start;
             if ((flags&BattleRules.SUMMON)!=0 && start-cast.time>100 && BattleRules.initialGroup(cast.key))
@@ -1330,8 +1433,12 @@ public final class BattleExport {
                 trimAfter(health,2,end-1);
                 trimAfter(changes,4,end-1);
                 if (cast.id<0) changes.addAll(0,List.of(from,center.ix(),center.iy(),firstMask));
-                if (!health.isEmpty() && health.get(0)==from)
-                    add(spiritBears,from,end,cast.slot,parent,cast.id<0?changes:List.of(),health);
+                if (!health.isEmpty() && health.get(0)==from) {
+                    if (BREW_SPLIT.equals(cast.key)) {
+                        if (brewExit==0 && integer(n(entity(parent),"m_iHealth"),-1)==0) brewExit=1;
+                        add(brewSpirits,from,end,cast.id,parent,brewExit,health);
+                    } else add(spiritBears,from,end,cast.slot,parent,cast.id<0?changes:List.of(),health);
+                }
                 if (cast.id<0) return;
             }
             if (cast.id<0 && UD_TOMB.equals(cast.key)) {
@@ -2287,7 +2394,7 @@ public final class BattleExport {
         }
         int j=slot(m.parent);
         if (WR_CONTROL.equals(m.name) && !m.isAura) windPair(m);
-        if (windState(m,j)) return;
+        if (windState(m,j) || brewModifier(m,j,tick)) return;
         if (SS_WARD_MOD.equals(m.name)&&rules.enabled(SS_URN)) return; // bind once from the authentic new entity
         if (j>=0&&!m.isAura&&(m.name.equals("modifier_"+DZ_GRAVE)||m.name.equals("modifier_hexxed"))) {
             String k=m.name.equals("modifier_hexxed")?DZ_POISON:DZ_GRAVE;
@@ -6071,6 +6178,7 @@ public final class BattleExport {
         updateWindTargets();
         if (!charges.isEmpty() || !lightWaves.isEmpty() || rules.enabled(ILLUMINATE) &&
                 !recent.isEmpty() && recent.peekLast().tick==tick) updateLight(tick);
+        if (!splitBodies.isEmpty()||!firePulls.isEmpty()) updateSpirits(tick);
         updateNapalm();
         updateWeaverInvisibility();
         updateNightModifiers();
@@ -6400,6 +6508,9 @@ public final class BattleExport {
         if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
         if (!spiritBears.isEmpty()) out.put("spiritBears",spiritBears);
+        for (FirePull pull:firePulls.values()) pull.finish(now+1,null,0);
+        if (!brewSpirits.isEmpty()) out.put("brewSpirits",brewSpirits);
+        if (!brewPulls.isEmpty()) out.put("brewPulls",brewPulls);
         if (!deathTombs.isEmpty()) out.put("deathTombs",deathTombs);
         if (!passives.isEmpty()) out.put("innates",passives);
         for (Spotlight spot:spotlights.values()) {spot.area.evidence|=BattleRules.CLIPPED;spot.area.finish(now+1);}
