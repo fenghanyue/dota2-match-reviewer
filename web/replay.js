@@ -411,7 +411,7 @@ function exactMaledictStates(b,deaths){
 // Preserve independent exact intervals for the native silence and own
 // Darkness buff. The 7.42 parser exports selected hero handles only, not
 // ambiguous combat-log names, and does not backdate removal or grant vision.
-function recordedDebuffImmunity(b){
+function recordedDebuffImmunity(b,states=statuses){
  const immunity=new Map([
   ['modifier_black_king_bar_immune','item_black_king_bar'],
   ['modifier_item_black_king_bar_immune','item_black_king_bar'],
@@ -419,7 +419,7 @@ function recordedDebuffImmunity(b){
   ['modifier_life_stealer_rage','life_stealer_rage'],
   ['modifier_lion_mana_drain_immunity','lion_mana_drain']
  ]);
- const immune=statuses.map(()=>[]);
+ const immune=states.map(()=>[]);
  for(const l of b.links||[]){
   const [at,target,mod,,,,recipient,,ability,end]=l;
   if(immune[target]&&entityHandle(recipient)&&end>at&&immunity.get(b.names[mod])===b.names[ability]&&
@@ -427,7 +427,7 @@ function recordedDebuffImmunity(b){
  }
  // Some older exports store a supported immunity only in the log.
  // Prefer exact entity intervals when there is a matching activation.
- for(const [j,list] of statuses.entries())for(const s of list){
+ for(const [j,list] of states.entries())for(const s of list){
   if(!immunity.has(s.kind)||immunity.get(s.kind)!==s.skill||!valid(s.end)||s.end<=s.from)continue;
   const at=Math.round(s.from*1000);
   if(!immune[j].some(([start])=>Math.abs(start-at)<=70))immune[j].push([at,Math.round(s.end*1000)]);
@@ -940,7 +940,7 @@ function exactDazzleStates(b,deaths){
 function timedHeroStates(b,deaths){
  if(typeof BattleIndex==='undefined')return;
  if(b?.version!==1||!b.names)return;
- const immunity=b.names.includes('lina_light_strike_array')||b.names.includes('modifier_terrorblade_reflection_slow')||b.names.includes('modifier_terrorblade_fear')?
+ const immunity=b.names.includes('luna_lucent_beam')||b.names.includes('lina_light_strike_array')||b.names.includes('modifier_terrorblade_reflection_slow')||b.names.includes('modifier_terrorblade_fear')?
   recordedDebuffImmunity(b):null;
  const replaced=new Set();
  for(const [start,target,id,actor,,serial,parent,source,button,stop,duration,ability,mask] of b.links||[]){
@@ -953,10 +953,26 @@ function timedHeroStates(b,deaths){
   if(!replaced.has(family)){
    statuses[target]=statuses[target].filter(s=>{
     if(s.kind!==kind||s.skill!==skill||heroIndex(s.actor)!==actor)return true;
-    // A dispel within one packet may leave no entity serial. Retain
-    // that measured log interval only when no matching link survived.
-    return skill==='largo_frogstomp'&&s.purged&&s.removed>s.from&&s.removed-s.from<=.07&&
-     !b.links.some(l=>l[1]===target&&l[3]===actor&&l[8]===button&&l[2]===id&&Math.abs(l[0]-s.from*1000)<=70);
+    // A cleanse or death within one packet can leave a paired log
+    // interval without a serial, even when earlier casts have one.
+    if(!(s.removed>s.from))return false;
+    const beam=skill==='luna_lucent_beam'&&data.heroNames[actor]==='luna'&&!s.stolen&&s.end>0;
+    if(!beam&&!(skill==='largo_frogstomp'&&s.purged&&s.removed-s.from<=.07))return false;
+    const ms=Math.round(s.from*1000);
+    if(b.links.some(l=>l[1]===target&&l[3]===actor&&l[8]===button&&l[2]===id&&Math.abs(l[0]-ms)<=70))return false;
+    // An existing pre-horn stun can cross time zero. In play, require
+    // an independently confirmed active Beam on this real hero.
+    if(!beam||ms<0)return true;
+    const hit=b.hits?.find(h=>{
+     if(h[0]!==ms||h[1]!==button||h[2]!==actor||h[3]!==target||!(h[9]>0)||
+        !entityHandle(h[8])||h[12]&(32|128))return false;
+     const c=b.casts?.[h[13]];
+     return c?.[0]===ms&&c[1]===button&&c[2]===actor&&c[5]===source;
+    });
+    if(!hit)return false;
+    s.mask&=hit[4]&b.casts[hit[13]][4];
+    s.end=Math.min(s.end,deaths[target].find(t=>t>=s.from)??Infinity);
+    return s.end>s.from;
    });
    replaced.add(family);
   }
@@ -965,7 +981,7 @@ function timedHeroStates(b,deaths){
   if(end>from)statuses[target].push({from,end,removed:stop<0?null:end,expectedEnd,actor:data.heroNames[actor],
    target,kind,skill,tag:spec.label,benefit:spec.buff,flags:spec.stun?1:0,stacks:[],mask,serial,
    ...(spec.detail==='venge-stun'?{vengeSource:source}:{}),
-   nonPiercingImmunity:spec.detail?.startsWith('tb-')||spec.detail==='lina-stun'?immunity?.[target]:undefined});
+   nonPiercingImmunity:spec.detail?.startsWith('tb-')||spec.detail==='lina-stun'||spec.detail==='luna-stun'?immunity?.[target]:undefined});
  }
 }
 function windrunnerStatuses(b,deaths){
@@ -1331,11 +1347,12 @@ function packState(){
  exactTidehunterStates(data.battle,deaths);
  exactEarthSpiritStates(data.battle,deaths);
  exactWeaverStates(data.battle,deaths);
- if(data.battle?.phases||data.battle?.version===1&&data.heroNames.some(k=>k==='leshrac'||k==='riki'||k==='lina')){
+ if(data.battle?.phases||data.battle?.version===1&&data.heroNames.some(k=>k==='leshrac'||k==='riki'||k==='lina'||k==='luna')){
   const immunity=recordedDebuffImmunity(data.battle);
   for(const list of statuses)for(const s of list)if(s.kind==='modifier_ember_spirit_searing_chains'||
       s.kind==='modifier_riki_smoke_screen'||s.kind==='modifier_leshrac_decrepify'||s.kind==='modifier_stunned'&&
-      (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'||s.skill==='lina_light_strike_array'))s.nonPiercingImmunity=immunity[s.target];
+      (s.skill==='chaos_knight_chaos_bolt'||s.skill==='leshrac_split_earth'||s.skill==='lina_light_strike_array'||
+       s.skill==='luna_lucent_beam'&&key(s.actor)==='luna'))s.nonPiercingImmunity=immunity[s.target];
  }
  exactBatriderStates(data.battle,deaths);
  timedHeroStates(data.battle,deaths);

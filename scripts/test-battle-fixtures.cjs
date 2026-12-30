@@ -711,10 +711,36 @@ function test(){
  }
  console.log('PASS',cases.length,'saved DEM slices, including same-frame stops, return legs, trap anchors, autocast and passive triggers');
 }
+function checkFlightWidths(){
+ const {fixture}=require('./test-battle-earthshaker.cjs');
+ const {auditMap}=require('./battle-mechanics.cjs');
+ for(const [hero,key,width,field] of [
+  ['kunkka','kunkka_tidal_wave',825,'width'],
+  ['keeper_of_the_light','keeper_of_the_light_illuminate',400,'width'],
+  ['shredder','shredder_chakram',200,'radius']
+ ]){
+  const d=fixture([hero,'axe'],[key]),b=d.battle;
+  b.casts.push([1000,0,0,-1,15,501,600,0,30,2,0,5,0,12000,13000,0,0,0,0,1000]);
+  const [speed,range]=hero==='kunkka'?[700,1800]:[900,900];
+  b.flights.push([1000,2000,0,0,-1,2,0,501,0,91,12000,13000,speed,0,0,0,range,0,width,width,2,0]);
+  const model=load(d),at=model.index.at;
+  assert.equal(model.at(1.5).flights[0][field],width);
+  const rows=auditMap(d,model,'synthetic',[]);
+  if(hero==='kunkka')assert.equal(rows.get(key).counts[14],1);
+  // A dedicated wave or disc must still fail the audit if its size changes.
+  model.index.at=(...args)=>{
+   const scene=at(...args);
+   for(const leg of scene.flights)if(leg.key===key)leg[field]--;
+   return scene;
+  };
+  assert.throws(()=>auditMap(d,model,'synthetic',[]),/wave width|disc radius/);
+ }
+}
 (async()=>{
  if(process.argv[2]==='--extract-areas')return extractAreas(process.argv[3],process.argv.slice(4));
  if(process.argv[2]==='--extract')await extract(process.argv[3]);
  test();
+ checkFlightWidths();
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 // Keep hero-specific boundary cases in the standard offline CI suite.
@@ -743,6 +769,9 @@ require("./test-battle-wyvern.cjs").synthetic();
 require("./test-battle-legion.cjs").synthetic();
 require("./test-battle-kez.cjs").synthetic();
 require("./test-battle-clinkz.cjs").synthetic();
+require("./test-battle-luna.cjs").synthetic();
+require("./test-battle-magnus.cjs").synthetic();
+require("./test-battle-mars.cjs").synthetic();
 require("./test-battle-trio.cjs").checkLedger();
 require("./test-battle-brewmaster.cjs").synthetic();
 require("./test-battle-cinder.cjs").synthetic();

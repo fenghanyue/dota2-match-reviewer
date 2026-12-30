@@ -299,6 +299,7 @@ final class BattleRules {
             case "lina_dragon_slave" -> distance>=1074 ? new Width(275,200) : null;
             case "snapfire_scatterblast" -> distance>=799 ? new Width(250,400) : null;
             case IMPALE -> new Width(140,140);
+            case "mars_spear" -> distance>=899 ? new Width(125,125) : null;
             // Valve Invoker 7.42 hero data sha256 fc1e0b7… (skills-coverage-7.42.json).
             case BLAST -> new Width(175,225);
             case "mirana_arrow" -> Math.abs(distance-3000)<1 ? new Width(115,115) : null;

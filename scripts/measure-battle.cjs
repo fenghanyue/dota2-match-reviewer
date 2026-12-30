@@ -371,7 +371,10 @@ function inspect(file,full){
  const bodies=new Map();
  for(const z of b.regions){
   const s=child(z,'point'),f=facts[z[2]];
-  inc(s,'areas');inc(s,'waves',z[12].length/4);
+  inc(s,'areas');
+  // Orbit records its expanding radius here, Arena its wall contacts.
+  if(!['luna_lunar_orbit','mars_arena_of_blood'].includes(key(b.casts[z[2]])))
+   inc(s,'waves',z[12].length/4);
   if(z[9]&16){
    inc(s,'entities');f.add('summon');
    const name=key(b.casts[z[2]]),type=b.names[z[25]]||'未取到具体单位名',path=name+'/'+type;
@@ -413,7 +416,8 @@ function inspect(file,full){
   const s=child(r,'moved');inc(s,'moves');
   if(r[10]&2)inc(s,'launchCP');
   if(r[3]===-1)inc(s,'otherMoves');
-  if(r[9]>=0){
+  // On these displacements column 9 is the target handle, not a click offset.
+  if(r[9]>=0&&!(r.length===12&&/^(magnataur|mars)_/.test(key(b.casts[r[2]])))){
    inc(s,'orderedMoves');
    if(r[9]>100000)inc(s,'offsetMoves');
   }
@@ -426,15 +430,33 @@ function inspect(file,full){
   if(r[5]!==2&&r[15]===2)inc(s,'dodged');
   if(r[5]===2?r[20]&4096:r[15]===5)inc(s,'clippedFlights');
   if(r[6]<0){inc(s,'unboundFlights');continue}
-  const f=facts[r[6]];
-  assert.equal(key(b.casts[r[6]]),k,'flight key');
+  const f=facts[r[6]],cast=b.casts[r[6]];
+  // Escape Act can launch short Impalement daggers when the box opens.
+  // Require both the native flag and the matching radial launch point.
+  if(r[5]===2&&(r[20]&8192)){
+   const speed=Math.hypot(r[12],r[13]);
+   assert.ok(k==='ringmaster_impalement'&&key(cast)==='ringmaster_the_box'&&
+    r[3]===cast[2]&&r[7]===cast[5]&&r[16]>0&&r[16]<=1320&&speed>=1&&
+    b.regions.some(z=>z[2]===r[6]&&(z[9]&2048)&&Math.abs(z[0]-r[0])<=70&&z[6]>=225&&
+     Math.hypot(r[10]-z[4]-32*r[12]/speed,r[11]-z[5]-32*r[13]/speed)<=2),'box dagger');
+  }else assert.equal(key(cast),k,'flight key');
   f.add('flight');f.add(r[5]===2?'linear':'tracking');
  }
  for(const r of b.hits){
   const k=b.names[r[1]],s=get(k,r[0]/1000,'hits');
   if(r[13]>=0){
    inc(s,'boundHits');
-   assert.equal(key(b.casts[r[13]]),k,'hit key');
+   const cast=b.casts[r[13]];
+   if(k==='luna_lucent_beam'&&key(cast)==='luna_eclipse'){
+    assert.ok(b.diagnostics.lunaEvidence===1&&d.heroNames[r[2]]==='luna'&&
+      r[2]===cast[2]&&r[3]>=0&&r[0]>=cast[0]&&r[9]>0&&!(r[12]&(32|128)),'Eclipse beam');
+   }else if(k==='enchantress_impetus'&&key(cast)==='enchantress_bunny_hop'){
+    // Sproink attacks carry Impetus damage. Require the recorded arrival
+    // of the same attack at the same target and millisecond.
+    assert.ok(d.heroNames[r[2]]==='enchantress'&&r[2]===cast[2]&&r[3]>=0&&r[9]>0&&
+     b.flights.some(f=>f[5]===0&&f[6]===r[13]&&f[3]===r[2]&&f[7]===cast[5]&&f[8]===r[8]&&
+      f[4]===r[3]&&f[1]===r[0]&&f[15]===4&&b.names[f[2]]===k),'Sproink attack');
+   }else assert.equal(key(cast),k,'hit key');
    if(r[3]>=0)victims[r[13]].add(r[3]);
   }
   if(r[3]>=0)inc(s,'heroHits');else inc(s,'relayHits');

@@ -194,6 +194,8 @@
 .fireClock{position:absolute;background:#311911ed;border:1px solid #f99757;border-radius:5px;color:#ffe1ac;font-size:10px;font-weight:700;line-height:15px;text-align:center;min-width:39px}
 .mapState.mapStateDetail-lina-stun{background:#773210;border-color:#ffbf57;color:white;z-index:2}
 .mapStateDetail-lina-stun small{right:13px;background:#57250a;color:white;font-weight:bold}
+.mapState.mapStateDetail-luna-stun{background:#343771;border-color:#b9dcff;color:white;z-index:2}
+.mapStateDetail-luna-stun small{right:13px;background:#242858;color:white;font-weight:bold}
 .mapState.mapStateDetail-earth-stun{background:#184e68;border-color:#87edff;color:white;z-index:2}
 .mapStateDetail-earth-stun small{right:13px;background:#173647;color:white;font-weight:bold}
 .mapState.mapStateDetail-tb-copy{width:12px;height:12px;left:-4px;top:-5px}

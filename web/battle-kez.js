@@ -177,7 +177,7 @@ const BattleKez=(()=>{
      const distance=Math.hypot(anchor[0]-s.origin[0],anchor[1]-s.origin[1]);
      const progress=latched?1:Math.min(1,(t-from)*z[20]/1000/Math.max(1,distance));
      const tip=anchor.map((q,j)=>s.origin[j]+(q-s.origin[j])*progress);
-     draw.push({kind,key,actor,where,tip,latched,tree:!z[3],target,
+     draw.push({kind,key,actor,cast:z[2],where,tip,latched,tree:!z[3],target,
       trail:latched?hero(actor,Math.max(grip.from,t-150),side):null});
     }else if(kind==='land'){
      const dest=hero(actor,from,side);

@@ -5,8 +5,9 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {once}=require('node:events'),assert=require('node:assert/strict');
 const [oldWeb,oldJson,newWeb,newJson,rounds='3',start='2476',...coords]=process.argv.slice(2);
+// BATTLE_ALL=1 selects every event group, including all Moon Glaive bounces.
 // Supply a world point to compare both builds in the same 8x fight.
-const focus=coords.map(Number);
+const focus=coords.map(Number),all=process.env.BATTLE_ALL==='1';
 if(focus.length&&(focus.length!==2||focus.some(n=>!Number.isFinite(n)||n<0||n>32768)))
  throw Error('Expected two world coordinates for the 8x camera');
 if(!newJson||!Number.isInteger(+rounds)||+rounds<1||!Number.isFinite(+start))throw Error('node scripts/benchmark-battle.cjs old/web old.json web new.json [rounds] [startSeconds] [worldX worldY]');
@@ -20,9 +21,13 @@ async function measure(browser,url,seconds){
  try{
   await page.goto(url+'/replay.html?t='+seconds,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof data!=='undefined'&&data&&document.querySelector('#roster button'),null,{timeout:120000});
-  const stats=await page.evaluate(async ({base,focus})=>{
+  const stats=await page.evaluate(async ({base,focus,all})=>{
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const ready=performance.now(),drag=[],frames=[];
+   if(all){
+    for(const group of Object.keys(BattleIndex.groupKeys))BattleIndex.select(battle.p,group,'all');
+    battle.p.layers.attacks=true;
+   }
    // Force layout on each step. Exclude the wait between callbacks.
    const run=(cost,at)=>{
     const t=performance.now();
@@ -39,6 +44,9 @@ async function measure(browser,url,seconds){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    }
    for(let i=0;i<180;i++)run(frames,t+i/30);
+   const bounces=all?data.battle.flights.filter(f=>data.battle.names[f[2]]==='luna_moon_glaive'&&
+    f[0]>=Math.round(t*1000)&&f[0]<Math.round(t*1000)+6000).length:0;
+   if(bounces&&!BattleIndex.chosen(battle.p,'skill','luna_moon_glaive'))throw Error('Bounces disabled');
    // The real loop skips updates when a frame falls behind and also
    // checks for crossed events. Time its work separately from fixed seeks.
    const playback=[],draw=seek;
@@ -58,9 +66,23 @@ async function measure(browser,url,seconds){
    }finally{cancelAnimationFrame(raf);stop();seek=draw}
    const elapsed=(performance.now()-began)/1000;
    if(!playback.length)throw Error('Playback did not advance');
-   return {id:data.id,ready,drag,frames,playback,base:t,updatesPerSecond:playback.length/elapsed,rafPerSecond:framesDrawn/elapsed,heap:performance.memory.usedJSHeapSize,
+   return {id:data.id,ready,drag,frames,playback,base:t,bounces,updatesPerSecond:playback.length/elapsed,rafPerSecond:framesDrawn/elapsed,heap:performance.memory.usedJSHeapSize,
     roster:document.querySelectorAll('#roster button').length};
-  },{base:seconds,focus});
+  },{base:seconds,focus,all});
+  if(all){
+   // Measure retained heap after collection outside the timed loop. Repeat
+   // a full match scan to detect accidental growth on successive seeks.
+   stats.retained=[];
+   for(let i=0;i<3;i++){
+    await page.evaluate(async ([scan,t])=>{
+     if(scan)for(let j=0;j<100;j++)seek(endTime()*j/100);
+     seek(t);
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    },[i,stats.base]);
+    await page.requestGC();
+    stats.retained.push(await page.evaluate(()=>performance.memory.usedJSHeapSize));
+   }
+  }
   assert.deepEqual(errors,[]);assert.equal(stats.roster,10);
   return stats;
  }finally{await page.close()}
@@ -99,7 +121,9 @@ async function main(){
    return {id:list[0].id,base:list[0].base,...(focus.length?{zoom:8,focus}:{}),build:i?'new':'baseline',rounds:list.length,chromium:browser.version(),
     bytes:fs.statSync(builds[i].file).size,readyMs:q('ready',.5),seekMs:cost('drag'),stepMs:cost('frames'),
     playbackMs:cost('playback'),updates:list.map(x=>x.playback.length),
-    ...(focus.length?{updatesPerSecond:q('updatesPerSecond',.5),rafPerSecond:q('rafPerSecond',.5)}:{}),
+    ...(focus.length||all?{updatesPerSecond:q('updatesPerSecond',.5),rafPerSecond:q('rafPerSecond',.5)}:{}),
+    ...(all?{all:true,bounces:list[0].bounces,retainedMiB:[0,1,2].map(j=>
+     +(percentile(list.map(x=>x.retained[j]),.5)/1048576).toFixed(1))}:{}),
     maxHeapMiB:+(Math.max(...list.map(x=>x.heap))/1048576).toFixed(1)};
   };
   console.log(JSON.stringify(trials.map(summarise),null,2));

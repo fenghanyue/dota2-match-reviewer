@@ -84,8 +84,8 @@ async function observe(page,time,side,z,focus){
 }
 // For an active effect, exercise the actual timeline and skill buttons.
 // Compare the complete scene after restoring preferences and seeking back.
-async function controls(page,time,key){
- await page.evaluate(({time,key})=>{
+async function controls(page,time,key,recommended=true){
+ await page.evaluate(({time,key,recommended})=>{
   const check=(ok,what)=>{if(!ok)throw Error(data.id+' '+time+' '+key+' '+what)};
   const click=selector=>{
    const button=document.querySelector(selector);
@@ -115,14 +115,14 @@ async function controls(page,time,key){
   const mode=m=>click('.mapModes [data-mode="'+m+'"]');
   const choice='.mapChoices [data-choice="'+key+'"]';
   const selected=()=>document.querySelector(choice)?.getAttribute('aria-pressed')==='true';
-  check(selected(),'recommended');
+  check(selected()===recommended,'recommended');
   mode('none');const empty=snapshot();
   click(choice);check(selected()&&empty!==snapshot(),'single skill');
   click(choice);check(!selected()&&empty===snapshot(),'disabled');
   mode('all');check(selected()&&empty!==snapshot(),'all');
   mode('default');review.closeSheet();
   check(initial===snapshot(),'restore recommended');
- },{time,key});
+ },{time,key,recommended});
 }
 module.exports=async function capture(cases){
  if(!out)throw Error('Pass the output directory for screenshots');
@@ -130,7 +130,7 @@ module.exports=async function capture(cases){
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
   let page,id,clocks=0,views=0,switches=0;
-  for(const [match,t,stem,z,focus,option] of cases){
+  for(const [match,t,stem,z,focus,option,mode] of cases){
    const perspective=['all','rad','dire'].includes(option)?option:null;
    const key=perspective?null:option;
    if(id!==match){
@@ -139,9 +139,11 @@ module.exports=async function capture(cases){
    }
    await observe(page,t,'all',z,focus);
    if(perspective)await page.evaluate(side=>setView(side),perspective);
+   if(mode==='all')await page.evaluate(()=>{BattleIndex.select(battle.p,'skill','all');renderMap()});
    await artReady(page);
    await page.screenshot({path:path.join(out,stem+'.jpg'),quality:90,animations:'disabled'});
-   if(key){await controls(page,t,key);switches++}
+   if(mode==='all')await page.evaluate(()=>{BattleIndex.select(battle.p,'skill','default');renderMap()});
+   if(key){await controls(page,t,key,mode!=='all');switches++}
    clocks+=await clock(page,[t]);
    for(const side of ['rad','dire','all'])for(const level of [2,4,8]){
     await observe(page,t,side,level,focus);views++;

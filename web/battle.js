@@ -112,6 +112,7 @@ const BattleIndex=(()=>{
   [dkTail,{kind:'modifier_stunned',detail:'dragon-tail',label:'神龙摆尾 · 眩晕',stun:true}],
   [alchThrow,{kind:'modifier_stunned',detail:'alchemist-stun',label:'不稳定化合物 · 眩晕',stun:true}],
   [alchMix,{kind:'modifier_stunned',detail:'alchemist-stun',label:'不稳定化合物 · 眩晕',stun:true}],
+  ['luna_lucent_beam',{kind:'modifier_stunned',detail:'luna-stun',label:'月光 · 眩晕',stun:true}],
   [strikeArray,{kind:'modifier_stunned',detail:'lina-stun',label:'光击阵 · 眩晕',stun:true}],
   [tbReflect,{kind:tbSlow,detail:'tb-slow',label:'倒影'}],
   [tbWave,{kind:tbFear,detail:'tb-fear',label:'恐惧',stun:true}],
@@ -257,7 +258,10 @@ const BattleIndex=(()=>{
   typeof BattleMarciEnchantressEnigma!=='undefined'&&BattleMarciEnchantressEnigma,
   typeof BattleLegion!=='undefined'&&BattleLegion,
   typeof BattlePhoenix!=='undefined'&&BattlePhoenix,
-  typeof BattleKez!=='undefined'&&BattleKez
+  typeof BattleKez!=='undefined'&&BattleKez,
+  typeof BattleLuna!=='undefined'&&BattleLuna,
+  typeof BattleMagnus!=='undefined'&&BattleMagnus,
+  typeof BattleMars!=='undefined'&&BattleMars
  ].filter(Boolean);
  const breath='jakiro_dual_breath',icePath='jakiro_ice_path',pyre='jakiro_macropyre',
   iceStun='modifier_jakiro_ice_path_stun',pyreBurn='modifier_jakiro_macropyre_burn',iceSlow='modifier_jakiro_macropyre_ice_edge_slow';
@@ -314,7 +318,7 @@ const BattleIndex=(()=>{
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
   if(k==='modifier_marci_unleash')return 'buff';
-  if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||
+  if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||k==='modifier_mars_bulwark_active'||
      k==='modifier_kez_falcon_rush'||k==='modifier_kez_ravens_veil_buff')return 'buff';
   if(k==='modifier_kez_katana_shard_debuff')return 'stun';
   if(k==='modifier_'+vsMissile)return 'stun';
@@ -1131,7 +1135,18 @@ const BattleIndex=(()=>{
      return step.kind==='landing'?r.slice(8,10):r.slice(6,8);
     }
    }
-   return sample(paths?.[j],t)??(row&&finite(row[0])&&finite(row[1])?row.slice(0,2):null);
+   const path=paths?.[j];
+   // The portrait and attached effects must stop together at fog. Never
+   // blend with a concealed landing or resume from a hidden departure.
+   if(path?.length&&!own(j,side)){
+    const i=last(path,t,4);
+    if(i>=0&&path[i]<t){
+     if(!known(j,path[i],side))return row&&worldPoint(row.slice(0,2))?row.slice(0,2):null;
+     if(i+4<path.length&&!path[i+7]&&!knownDuring(j,t,path[i+4],side))
+      return [path[i+1],path[i+2]];
+    }
+   }
+   return sample(path,t)??(row&&finite(row[0])&&finite(row[1])?row.slice(0,2):null);
   }
   // Reuse the summon region's samples when there is a successful cast.
   // Opening bears have no cast and carry their own path. Never let a
@@ -2623,13 +2638,7 @@ const BattleIndex=(()=>{
   for(const r of b?.regions||[])if(castKey(b.casts[r[2]])===lift&&(r[9]&8)&&!(r[9]&2048))
    liftRegions.set(r[2],r);
   function rubickTarget(j,handle,mask,from,t,side,hop=false,kind=null){
-   if(slot(j)){
-    if(own(j,side))return true;
-    if(!visible(mask,side)||!known(j,from,side)||!known(j,t,side))return false;
-    for(let i=Replay.frameIndex(frames,from/1000)+1;i<frames.length&&frames[i][1]*1000<=t;i++)
-     if(!known(j,millis(frames[i][1]),side))return false;
-    return true;
-   }
+   if(slot(j))return own(j,side)||visible(mask,side)&&knownDuring(j,from,t,side);
    if(hop)return kind==null?side==='all':(kind<4?p.layers.lanes:p.layers.neutrals)&&(side==='all'||visible(mask,side));
    const unit=creepAt(handle,from);
    if(!unit)return side==='all'; // no team inference for unseen summons or illusions
@@ -2978,9 +2987,14 @@ const BattleIndex=(()=>{
    if(trails.length&&path[last(path,now,4)]<now)trails.at(-1).push(sample(path,now));
    return trails;
   }
+  let immunity;
+  function immune(j,t){
+   immunity??=typeof recordedDebuffImmunity==='function'?recordedDebuffImmunity(b,statuses):[];
+   return !!immunity[j]?.some(([from,end])=>from<=t&&t<end);
+  }
   const scenes=b?heroRules.map(rule=>rule.create({
    data,b,statuses,cfg,castKey,Intervals,hero,known,own,visible,showCast,allowedKey,allowed,p,
-   millis,alive,effects,last,worldPoint,stateAllowed,sourceKnown
+   millis,alive,effects,last,worldPoint,stateAllowed,sourceKnown,paths,sample,priority,category,visibleDuring:knownDuring,immune
   })).filter(Boolean):[];
   function at(seconds,side){
    const t=millis(seconds),out={badges:new Map(),purges:new Set(),casts:[],toggles:[],actions:[],areas:[],flights:[],moves:[],connections:[],hits:[],channels:[],globals:[],cards:[],ground:[],itemControls:[],trollStates:new Map(),medusaStates:new Map(),heroMarks:new Map(),missiles:[],deathWards:[],wardForms:new Map(),relocates:[],swaps:[]};
@@ -3504,7 +3518,7 @@ const BattleIndex=(()=>{
       if(!current||!first&&(!seenTrackingFlight(r,side,Math.min(t,r[1]-1))||!known(target,t,side)))continue;
      }
      if(kind==='burst'){
-      if(p.layers.areas)out.iceRings.push({key:splinter,actor,point,phase:(t-from)/(end-from),
+      if(p.layers.areas)out.iceRings.push({key:splinter,actor,cast:ball[6],handle:ball[9],point,phase:(t-from)/(end-from),
        radius:ball[17]>=500&&ball[17]<=2000?ball[17]:500});
       continue;
      }
@@ -4245,7 +4259,10 @@ const BattleIndex=(()=>{
      const mark={key:reveal?r.kind:null,skill:reveal?r.skill:null,rank:pr,benefit:r.benefit};
      // A single affected target has one badge for a particular control
      // family. Keep overlapping/refreshed intervals without counting twice.
-     const timed=timedState(r.skill,r.kind);
+     // A reflected Beam has a matched serial. A copied spell on an older
+     // recording retains its normal status, as does an unseen source.
+     const timed=r.skill==='luna_lucent_beam'&&(!reveal||!r.serial&&Replay.key(r.actor)!=='luna')?
+      null:timedState(r.skill,r.kind);
      if((r.kind===chainsMod&&r.skill===chains||r.kind==='modifier_stunned'&&r.skill===bolt)&&reveal){
       if(!allowedKey(r.skill))continue;
       mark.detail=r.skill===chains?'searing-chains':'chaos-stun';
@@ -4256,7 +4273,8 @@ const BattleIndex=(()=>{
      }else if(timed){
       if(!allowedKey(r.skill)||!reveal&&!timed.stun)continue;
       mark.label=!reveal?'眩晕':timed.label;mark.detail=timed.detail;
-      if(timed.detail!=='totem'&&timed.detail!=='shell'&&finite(r.expectedEnd)&&millis(r.expectedEnd)>t)
+      if(timed.detail!=='totem'&&timed.detail!=='shell'&&finite(r.expectedEnd)&&
+         (millis(r.expectedEnd)>t||timed.detail==='luna-stun'))
        mark.remaining=Math.max(.1,(millis(r.expectedEnd)-t)/1000).toFixed(1);
       const old=holder.findIndex(m=>m.detail===mark.detail);
       if(old<0)holder.push(mark);
@@ -4739,7 +4757,9 @@ const BattleIndex=(()=>{
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
        k===cookie&&r[5]===1&&launch[7]===r[8]&&same(r[4],side)&&r[4]===launch[3]);
-     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k==='clinkz_burning_barrage'||k===iceShards||k===venomGale||k===grenade)&&r[5]===2&&castKey(b.casts[r[6]])===k&&
+     const clockShot=(k===cgHook||k===cgFlare||k===illuminate||k==='clinkz_burning_barrage'||k===iceShards||k===venomGale||k===grenade||
+      k==='mars_spear'&&data.heroNames[r[3]]==='mars'||k==='magnataur_shockwave'&&data.heroNames[r[3]]==='magnataur')&&
+      r[5]===2&&castKey(b.casts[r[6]])===k&&
       r[7]===b.casts[r[6]][5]&&r[3]===b.casts[r[6]][2]&&own(r[3],side)&&showCast(b.casts[r[6]],side,t);
      if((k===cgHook||k===cgFlare)&&!clockShot)continue;
      if((k===dragon||k===dkBreath)&&r[6]>=0&&t<b.casts[r[6]][0])continue;
@@ -5189,7 +5209,8 @@ const BattleIndex=(()=>{
        shape:r[13],trail,remaining:Math.max(0,r[7]-(t-from))});
       continue;
      }
-     const wave=last(r[12],t,4);
+     // Arena stores wall impacts here. The circle itself stays put.
+     const wave=k==='mars_arena_of_blood'?-1:last(r[12],t,4);
      const freshWave=wave>=0&&(change<0||r[12][wave]>=r[11][change]);
      const point=k===trollAxes||k===nightFear||k===stomp?hero(actor,t,side):k===rmWheel||k===tideRavage?r.slice(4,6):freshWave?r[12].slice(wave+1,wave+3):change>=0?r[11].slice(change+1,change+3):r.slice(4,6);
      if((r[9]&1024)&&t>=r[18])continue;
