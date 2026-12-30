@@ -41,7 +41,7 @@ final class ReplayLibrary {
     }
     // Only app-produced exports receive a revision. Bump when a future native
     // exporter delivers additional capabilities not represented in this index.
-    private static final int NATIVE_REVISION=11;
+    private static final int NATIVE_REVISION=12;
     private static final int INDEX_VERSION=4;
     ReplayLibrary(File files,SharedPreferences prefs) {
         this.folder=new File(files,"replay-library");

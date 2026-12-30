@@ -328,3 +328,18 @@
 [战斗姿态、分裂箭和巫毒疗法](stances.md)从 `links` 读取主英雄自身的开关状态。要求受影响实体与施法者相同、技能实体和状态序号有效、光环来源为空。开局已有的状态从 0 毫秒开始，保留空的施放引用。局中开启按同一英雄、技能及两者的实体编号与 `casts` 唯一配对，时差至多 70 毫秒。结束取实际移除或下一次切换，移除与关闭相差至多 70 毫秒时对齐关闭。战斗姿态的持续图标只在全图与己方显示。分裂箭和巫毒疗法在地图上只在开关时短暂提示，持续状态仍可在英雄详情查看；巫毒疗法的受益者另查各自的光环时段。旧导出可继续显示原有动作。
 
 `diagnostics` 记录无法完成的关联。`unassigned` 按诊断、资源或技能名、来源单位、首次毫秒和次数列出。导出保留 25 万条原事件限制，另限 35 万条战斗记录、190 万个运动采样点和 16384 个字典名。手机原始与解压文件分别限 512 MiB，导出文件限 64 MiB。导入先校验再原子替换。
+
+### Phoenix recorded cues (optional, 7.42)
+
+`battle.phoenixCues` entries are `[from,end,kind,cast,actor,handle,normal,radius,other,result,samples]`.
+Times use integer match milliseconds and `end` is exclusive. Kinds 0–5 are Icarus Dive,
+Sun Ray, live Supernova, Fire Spirits ground impact, successful Supernova, and broken egg.
+`cast` references the battle cast table (`-1` only for an independently recorded beam);
+`other` is the confirmed allied slot for a Scepter egg or `-1`. Dive result 0 is natural
+return, 1 is explicit stop, 2 is Supernova and 3 is a different termination.
+Flat samples are `t,x,y,visibilityMask,a,b`: Sun Ray records the actual ray tip in a/b;
+live Supernova records current and maximum health in quarter-attack units in a/b;
+other kinds write zero. Fire Spirits ground effects have no independent location
+visibility bit and are eligible only in all-map or allied views. Older exports
+without the field retain their previous generic observations; reparse the DEM
+to obtain the recorded geometry, egg health and outcomes.

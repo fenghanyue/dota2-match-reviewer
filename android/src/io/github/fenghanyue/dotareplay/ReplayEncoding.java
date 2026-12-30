@@ -19,7 +19,7 @@ final class ReplayEncoding {
     private int latestBaneEnd;
     private int latestBattleUnitEnd,latestUnitEnd, latestMedusaEnd, latestWardEnd,latestTombEnd,latestIoOrbitEnd;
     private int latestRelocateEnd, latestIoTetherEnd, latestSilencerEnd, latestEarthSpiritEnd, latestBrewStateEnd, latestDazzleEnd, latestBearEnd, latestWindEnd, latestSeerEnd, latestTideAnchorEnd;
-    private int latestVenomEnd, latestPlagueWardEnd;
+    private int latestVenomEnd, latestPlagueWardEnd, latestPhoenixEnd;
     private boolean hasDeltas, fullShape=true;
 
     private static IOException invalid(String field) {
@@ -48,6 +48,7 @@ final class ReplayEncoding {
         if(latestBrewStateEnd>Math.round(duration*1000)+1)throw invalid("brewStates duration");
         if(latestSilencerEnd>Math.round(duration*1000)+1)throw invalid("silencerStates duration");
         if(latestEarthSpiritEnd>Math.round(duration*1000)+1)throw invalid("earthSpirit duration");
+        if(latestPhoenixEnd>Math.round(duration*1000)+1)throw invalid("phoenixCues duration");
         if(latestUnitEnd>Math.round(duration*1000)+1)throw invalid("creeps duration");
         if(latestMedusaEnd>Math.round(duration*1000)+1)throw invalid("medusaGaze duration");
         if(latestWardEnd>Math.round(duration*1000)+1)throw invalid("deathWards duration");
@@ -749,6 +750,42 @@ final class ReplayEncoding {
         j.endArray();
     }
 
+    private void phoenixCues(JsonReader j)throws IOException {
+        final String field="phoenixCues";
+        j.beginArray();
+        int rows=0;
+        while(j.hasNext()){
+            if(++facts>350000||++rows>20000)throw invalid(field);
+            j.beginArray();
+            int from=number(j,field),end=number(j,field),kind=number(j,field),cast=number(j,field);
+            int actor=number(j,field),handle=number(j,field),normal=number(j,field),radius=number(j,field);
+            int other=number(j,field),result=number(j,field);
+            if(from<0||end<=from||end>86500000||kind<0||kind>5||cast< -1||cast<0&&kind!=1
+                    ||actor<0||actor>=32||handle<=0||handle>=16777215||normal<0||normal>15000
+                    ||radius<0||radius>4000||other< -1||other>=32||other==actor
+                    ||other>=0&&(kind<2||kind==3)||result<0||result>3||kind!=0&&result!=0
+                    ||((kind==0||kind==2)!=(normal>0))||radius==0&&(kind==2||kind==3||kind==4))
+                throw invalid(field);
+            maxPlayer=Math.max(maxPlayer,Math.max(actor,other));maxCast=Math.max(maxCast,cast);
+            latestPhoenixEnd=Math.max(latestPhoenixEnd,end);
+            j.beginArray();
+            int previous=from-1,observations=0;
+            while(j.hasNext()){
+                if(++points>2600000)throw invalid(field);
+                int time=number(j,field),x=number(j,field),y=number(j,field),vis=number(j,field);
+                int a=number(j,field),b=number(j,field);
+                if(time<=previous||time>=end||!relocatePoint(x,y)||vis<0||vis>15
+                        ||!(kind==1?relocatePoint(a,b):kind==2?a>0&&b>=a&&b<=1000:a==0&&b==0))
+                    throw invalid(field);
+                previous=time;observations++;
+            }
+            j.endArray();
+            if(observations==0||j.hasNext())throw invalid(field);
+            j.endArray();
+        }
+        j.endArray();
+    }
+
     private void medusaGaze(JsonReader j)throws IOException{
         final String field="medusaGaze";
         j.beginArray();
@@ -928,6 +965,7 @@ final class ReplayEncoding {
                 case "silencerStates": case "venomancerStates": trackedDebuffs(j,field,3);break;
                 case "earthSpiritStates": earthSpiritStates(j);break;
                 case "earthSpiritFlows": earthSpiritFlows(j);break;
+                case "phoenixCues": phoenixCues(j);break;
                 case "brewStates": trackedDebuffs(j,field,2);break;
                 case "baneStates": baneStates(j);break;
                 case "spellSteals": case "fadeBolts": rubickEvents(j,field);break;

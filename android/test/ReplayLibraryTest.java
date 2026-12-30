@@ -497,6 +497,21 @@ public final class ReplayLibraryTest {
                 try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Earth Spirit payload");}
                 catch(IOException expected){}
             }
+            String phxEgg="[100,900,2,0,0,21,6000,1200,1,0,[100,12000,13000,15,10,10,200,12000,13000,15,8,10]]";
+            String phxBattle=silencerBattle.replace("\"names\":[]","\"names\":[\"phoenix_supernova\"]")
+                .replace("\"casts\":[]","\"casts\":[[100,0,0,1,15,21,31,22,10,1,0,6,0,12000,13000,0]]")
+                .replace("\"hits\":[]","\"hits\":[],\"phoenixCues\":["+phxEgg+"]");
+            playerFixture(file,phxBattle);
+            ReplayLibrary.validate(file);
+            for(String bad:List.of(phxEgg.replace("100,900","100,100"),phxEgg.replace("100,900","100,125502"),
+                    phxEgg.replace("0,0,21","0,2,21"),phxEgg.replace("1200,1","1200,0"),
+                    phxEgg.replace("13000,15","13000,16"),phxEgg.replace(",8,10",",12,10"),
+                    phxEgg.replace("200,12000","100,12000"),phxEgg.replace("200,12000","900,12000"),
+                    phxEgg.replace("8,10","8"))){
+                playerFixture(file,phxBattle.replace(phxEgg,bad));
+                try{ReplayLibrary.validate(file);throw new AssertionError("accepted invalid Phoenix cue "+bad);}
+                catch(IOException expected){}
+            }
             String tomb="[100,500,41,0,22,12000,13000,30000,15,777,[100,12000,13000,15]]";
             String undead=medusa.replace("\"hits\":[]","\"deathTombs\":["+tomb+"],\"hits\":[]");
             Files.writeString(file.toPath(),undead);
@@ -658,10 +673,10 @@ public final class ReplayLibraryTest {
         // reimport must be able to upgrade those rows with the same index.
         JSONObject prior=new JSONObject((String)preferences.get("meta:"+A));
         lib.savePosition(A,42.5);
-        preferences.put("meta:"+A,prior.put("nativeRevision",10).toString());
+        preferences.put("meta:"+A,prior.put("nativeRevision",11).toString());
         lib=new ReplayLibrary(dir,prefs());
         publish(lib,fixture(stage,A,true,11),true,null);
-        check(score(lib,A)==11,"reimport upgrades pre-Marci battle rows");
+        check(score(lib,A)==11,"reimport upgrades pre-58 battle rows");
         check(card(lib,A).getDouble("resume")==42.5,"upgrading battle rows keeps the saved position");
         publish(lib,fixture(stage,A,true,12),true,null);
         check(score(lib,A)==11,"same exporter still deduplicates");

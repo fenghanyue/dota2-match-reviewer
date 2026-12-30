@@ -246,3 +246,5 @@
 .battleEsPrep img{width:13px;height:13px;border-radius:2px}
 .battleEsPrep b{font-variant-numeric:tabular-nums}
 .battleEsPrep i{position:absolute;left:2px;bottom:1px;height:2px;width:var(--channel-progress);max-width:calc(100% - 4px);background:var(--mark-color);border-radius:1px}
+
+.phoenixPassenger img{width:14px;height:14px;vertical-align:middle;border-radius:50%;margin-left:3px}

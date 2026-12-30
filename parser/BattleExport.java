@@ -43,6 +43,93 @@ public final class BattleExport {
     private final Point[] previous = new Point[10];
     private final int[] previousHeroHandle=new int[10], previousHeroMask=new int[10];
     private final boolean[] previousHeroAlive=new boolean[10];
+    private static final String VS="vengefulspirit", VS_MISSILE=VS+"_magic_missile",
+        VS_WAVE=VS+"_wave_of_terror", VS_SWAP=VS+"_nether_swap", VS_SHADOW=VS+"_command_aura",
+        VS_UNIT="CDOTA_Unit_Hero_VengefulSpirit", VS_SHADOW_MOD="modifier_vengefulspirit_hybrid_special";
+    private int vsSlot=-1;
+    private record VengePosition(Point point,int mask) {}
+    private final Map<Integer,VengePosition> vsPrevious=new HashMap<>();
+    private final List<VengeSwap> vsSwaps=new ArrayList<>();
+    private record VengeSwap(Cast cast,int target,VengePosition source,VengePosition dest) {}
+
+    private boolean vsSpell(String k) {
+        return VS_MISSILE.equals(k) || VS_WAVE.equals(k) || VS_SWAP.equals(k);
+    }
+    private boolean vsBody(int j) {
+        return j>=0 && j<game.heroNames.length && VS.equals(game.heroNames[j]);
+    }
+    private Replica vsCopy(int handle) {
+        Replica r=copies.get(handle);
+        return r!=null && VS_SHADOW.equals(r.skill)?r:null;
+    }
+    private boolean vsExchange(Point from,Point to,Point a,Point b) {
+        return from!=null&&to!=null&&a!=null&&b!=null&&from.distance(to)>=24&&
+            from.distance(b)<=72&&to.distance(a)<=72;
+    }
+    private int vsSource(Log l,int victim) {
+        if (!VS.equals(l.actor)||!vsSpell(l.name)||(l.flags&(1|32|256))!=32) return 0;
+        int found=0;
+        for (Replica r:copies.values()) {
+            int h=r.birth.parent;
+            Entity u=entity(h);
+            if (!VS_SHADOW.equals(r.skill)||!awake(u)) continue;
+            int ability=handle(findButton(u,l.name));
+            if (!good(ability)) continue;
+            boolean nativeCast=false;
+            for (Launch m:launches) if (m.source==h && m.ability==ability) nativeCast=true;
+            for (Linear m:starts) if (m.source==h && VS_WAVE.equals(l.name) &&
+                    VS_WAVE.equals(rules.linear(m.resource))) nativeCast=true;
+            VengePosition old=vsPrevious.get(h),other=vsPrevious.get(victim);
+            if (VS_SWAP.equals(l.name)&&old!=null&&other!=null&&
+                vsExchange(old.point,other.point,position(u),position(entity(victim)))) nativeCast=true;
+            if (!nativeCast) continue;
+            if (found!=0&&found!=h) return 0;
+            found=h;
+        }
+        return found;
+    }
+    private boolean vsMissileStun(Modifier m,int tick) throws IOException {
+        if (vsSlot<0 || m.isAura || m.duration<=0 ||
+                !("modifier_stunned".equals(m.name)||("modifier_"+VS_MISSILE).equals(m.name)) ||
+                !VS_MISSILE.equals(spell(entity(m.ability))) || !rules.enabled(VS_MISSILE)) return false;
+        int target=slot(m.parent),actor=slot(m.caster);
+        if (target<0 || (!vsBody(actor)&&vsCopy(m.caster)==null)) return false;
+        timedLink(m,target,vsSlot,VS_MISSILE,tick);
+        return true;
+    }
+    private void queueVengeSwap(Cast c,int j) {
+        if (j<0||!rules.enabled(c.key)||c.source==c.target||!good(c.ability)||
+            (c.flags&(1|128|256))!=0||!vsBody(c.slot)&&vsCopy(c.source)==null) return;
+        VengePosition a=vsPrevious.get(c.source),b=vsPrevious.get(c.target);
+        if (a!=null&&b!=null&&a.point.distance(b.point)>=24)
+            vsSwaps.add(new VengeSwap(c,j,a,b));
+    }
+    private void updateVengeSwaps(int tick) throws IOException {
+        if (vsSlot<0) return;
+        for (var it=vsSwaps.iterator();it.hasNext();) {
+            VengeSwap s=it.next();
+            Cast c=s.cast;
+            if (tick-c.tick>2||now-c.time>100||slot(c.target)!=s.target||
+                !vsBody(c.slot)&&vsCopy(c.source)==null) {it.remove();continue;}
+            Entity src=entity(c.source),dest=entity(c.target);
+            Point a=position(src),b=position(dest);
+            if (!vsExchange(s.source.point,s.dest.point,a,b)) continue;
+            int at=Math.max(now,c.time),vis=s.source.mask&s.dest.mask&mask(src)&mask(dest);
+            add(moves,at,at,c.id,c.slot,x(s.source.point),y(s.source.point),x(a),y(a),vis,c.source);
+            add(moves,at,at,c.id,s.target,x(s.dest.point),y(s.dest.point),x(b),y(b),vis,c.target);
+            if (c.slot>=0) instantCuts.add(c.slot);
+            instantCuts.add(s.target);
+            it.remove();
+        }
+        vsPrevious.clear();
+        for (int j=0;j<game.heroes.length;j++) rememberVenge(game.heroes[j]);
+        for (Replica r:copies.values()) if (VS_SHADOW.equals(r.skill)) rememberVenge(entity(r.birth.parent));
+    }
+    private void rememberVenge(Entity e) {
+        if (!awake(e)||integer(n(e,"m_iHealth"),0)<=0) return;
+        Point p=position(e);
+        if (p!=null) vsPrevious.put(handle(e),new VengePosition(p,mask(e)));
+    }
     private static final String AM_BLINK="antimage_blink", MANA_VOID="antimage_mana_void";
     private static final String WEAVER_LAPSE="weaver_time_lapse", WEAVER_ALLY="weaver_time_lapse_ally",
         WEAVER_SHUKUCHI="weaver_shukuchi", WEAVER_SWARM="weaver_the_swarm",
@@ -483,7 +570,9 @@ public final class BattleExport {
             && e.hasValue() && e.getValue()>0;
         boolean poisonBoundary=realActor && realTarget && SD_POISON_MOD.equals(k)
             && (type.equals("modifier_add") || type.equals("modifier_remove") || type.equals("modifier_stack_event"));
-        if (!death && !damage && !barrageUnit && !measuredHeal && !poisonBoundary && !expiry && !relay && !(cast && k!=null)) return;
+        boolean axeReward=realActor&&realTarget&&"axe".equals(actor)&&actor.equals(target)&&
+            type.equals("modifier_stack_event")&&AXE_REWARD.equals(k)&&rules.enabled(AXE_CULL);
+        if (!death && !damage && !barrageUnit && !measuredHeal && !poisonBoundary && !axeReward && !expiry && !relay && !(cast && k!=null)) return;
         int time=game.active||closing?logTime(e):0;
         if (time<0) return;
         int vis=(e.hasVisibleRadiant()?4+(e.isVisibleRadiant()?1:0):0)
@@ -700,6 +789,79 @@ public final class BattleExport {
             p.used=true;
         }
     }
+    private static final String AXE_CALL="axe_berserkers_call", AXE_TAUNT="modifier_"+AXE_CALL,
+        AXE_CULL="axe_culling_blade", AXE_CALL_RING="axe_beserkers_call_owner",
+        AXE_REWARD="modifier_axe_culling_blade_permanent";
+    private static final int AXE_EXECUTE=65536;
+
+    private Cast axeCullCast(Log hit,int actor,int target) {
+        if(actor<0||target<=0||!"axe".equals(hit.actor)||!AXE_CULL.equals(hit.name)||
+                (hit.flags&(1|32|128|256))!=0||!rules.enabled(AXE_CULL)) return null;
+        int source=handle(game.heroes[actor]);
+        Cast match=null;
+        for(Cast c:recent) if(c.tick==hit.tick&&c.time==hit.time&&AXE_CULL.equals(c.key)&&
+                c.source==source&&c.target==target&&(c.flags&(1|32|128|256))==0) {
+            if(match!=null) return null;
+            match=c;
+        }
+        return match;
+    }
+    private boolean axeExecuted(Log hit,Cast cast) {
+        // A regular chop also carries the ability name and may occur in
+        // the same packet as an unrelated death. Require the target's own
+        // inflictor-attributed death plus the source-bound success effect
+        // or a same-packet increment of Axe's permanent kill reward. The
+        // visual effect can be dispatched ahead of the combat log.
+        int deaths=0, successful=0, competing=0, rewards=0;
+        for(Log l:logs) {
+            if(l.tick!=hit.tick||l.time!=hit.time||!Objects.equals(l.actor,hit.actor)) continue;
+            if(l.type.equals("ability")&&AXE_CULL.equals(l.name)) competing++;
+            if(l.type.equals("modifier_stack_event")&&AXE_REWARD.equals(l.name)&&
+                    l.realTarget&&Objects.equals(l.target,hit.actor)) rewards++;
+            if(l.type.equals("death")&&l.realTarget&&(l.flags&128)==0&&AXE_CULL.equals(l.name)&&
+                    Objects.equals(l.target,hit.target)) deaths++;
+        }
+        if(deaths!=1||competing!=1) return false;
+        for(Particle p:particles.values()) if(p.age==0&&Math.abs(p.created-hit.time)<=34&&
+                p.caster==cast.source&&p.owner==cast.source&&p.binding==cast.source&&
+                "axe_culling_blade_kill".equals(p.name)) successful++;
+        return successful==1||rewards==1;
+    }
+    private void axeCall(Cast c,Entity unit) throws IOException {
+        if(c.origin==null || c.radius<=0) return;
+        int expected=radius(c);
+        // The ring particle is attached to Axe; its CP2 carries the radius.
+        // Use the cast packet's entity coordinates, not the blink click or an
+        // interpolated frame before the blink.
+        float measured=0;
+        for(Particle p:particles.values()) if(p.age==0&&p.caster==c.source&&p.owner==c.source&&
+                AXE_CALL_RING.equals(p.name)&&p.width>0&&p.width<=1000) {
+            if(measured>0&&measured!=p.width) {measured=0;break;}
+            measured=p.width;
+        }
+        int size=measured>0?Math.round(measured):expected;
+        int flags=BattleRules.ENTITY|BattleRules.INSTANT|BattleRules.SPECIAL|BattleRules.SIZE;
+        if(measured>0) flags|=BattleRules.PARTICLE;
+        add(regions,c.time,c.time,c.id,c.source,c.origin.x,c.origin.y,size,0,mask(unit),flags,
+            c.time,List.of(),List.of(),0,c.time,0,0,0,c.time,-1,measured,expected,now,now,-1);
+    }
+    private boolean axeTaunt(Modifier m,int tick) throws IOException {
+        if(m.isAura||m.duration<=0||!AXE_TAUNT.equals(m.name)||
+                !AXE_CALL.equals(spell(entity(m.ability)))||!rules.enabled(AXE_CALL)) return false;
+        int actor=slot(m.caster),target=slot(m.parent);
+        if(actor<0||!"axe".equals(game.heroNames[actor])||actor==target||
+                target<0&&!bears.contains(m.parent)) return false;
+        Cast cast=closest(AXE_CALL,m.caster,m.ability,120);
+        if(cast==null||cast.tick!=tick||cast.ability!=m.ability||(cast.flags&(1|32|256))!=0) return false;
+        int from=statusTime(tick,target,actor,m.name,true,cast.time);
+        Object[] previous=heroEffects.get(m.serial);
+        if(previous!=null) previous[9]=from;
+        Object[] row=a(from,target,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
+            key(AXE_CALL),-1,m.duration,m.ability,mask(entity(m.parent)),cast.id);
+        add(links,row);heroEffects.put(m.serial,row);timedMods.put(m.serial,m);
+        return true;
+    }
+
     private void cast(Log l,int time) throws IOException {
         int actor=l.realActor ? slot(l.actor) : -1;
         Entity unit=actor<0 ? null : game.heroes[actor];
@@ -745,6 +907,11 @@ public final class BattleExport {
             }
             if (confirmed&&good(button)) {unit=spirit;source=dz.soul;}
             else if (dz.phase==0) dazzleUnbound=true;
+        }
+        if (source==0 && !l.realActor && vsSlot>=0 && vsSpell(l.name)) {
+            int j=l.realTarget?slot(l.target):-1;
+            source=vsSource(l,j>=0?handle(game.heroes[j]):0);
+            unit=entity(source);
         }
         Modifier auto=source==0&&!l.realActor?automatic(l):null;
         if (auto!=null) {source=auto.caster;unit=entity(source);}
@@ -800,6 +967,8 @@ public final class BattleExport {
             l.level,l.mask,flags,start,normal,order!=null && order.type==5?order.point:null,l.target);
         recent.addLast(c);
         if (good(ability)) byAbility.put(ability,c);
+        if (AXE_CALL.equals(c.key) && actor>=0 && "axe".equals(l.actor) &&
+                (flags&(1|32|256))==0 && rules.enabled(AXE_CALL)) axeCall(c,unit);
         if (ODDS.equals(c.key) && actor>=0 && start!=null && rules.enabled(ODDS)) {
             int size=radius(c)+((flags&4)!=0?100:0);
             int evidence=BattleRules.ENTITY|BattleRules.INSTANT|BattleRules.SPECIAL;
@@ -854,6 +1023,7 @@ public final class BattleExport {
             int bonus=areaBonus(c)+(talents.getOrDefault(source,Set.of()).contains("special_bonus_unique_alchemist")?150:0);
             phase(time,time+1,actor,c.key,source,-1,null,null,l.mask,c.id,250+bonus);
         }
+        if (VS_SWAP.equals(c.key)) queueVengeSwap(c,target);
         if (TB_SUNDER.equals(c.key)) sunder(c);
         if (TB_REFLECT.equals(c.key)) reflection(c);
         if (UD_RIP.equals(c.key)&&actor>=0&&target<0&&at!=null) {
@@ -1303,6 +1473,8 @@ public final class BattleExport {
             modifiers.remove(id);
         }
         if (entry==null || k==null || !good(entry.getParent())) return;
+        if (vsSlot>=0 && k.equals(VS_SHADOW_MOD) && entry.getCaster()==handle(game.heroes[vsSlot]))
+            vsBirths.put(entry.getParent(),new Birth(entry.getParent(),entry.getCaster(),entry.getSerialNum()));
         if (lancer>=0||knight>=0||terrorRoster) {
             if ("modifier_illusion".equals(k)) births.put(entry.getParent(),new Birth(entry.getParent(),entry.getCaster(),entry.getSerialNum()));
             if ("modifier_phantom_lancer_juxtapose_illusion".equals(k)) variants.put(entry.getParent(),entry.getStackCount());
@@ -1327,6 +1499,7 @@ public final class BattleExport {
         shredTargets.clear();barrageDamage.clear();
         kezHooks.clear();kezTrees.clear();kezAttack=0;kezSlot=-1;kezRush=kezDash=null;
         terrorRoster=false;reflectionStart.clear();mirrors.clear();otherHealthChanges.clear();sunderHealth.clear();healthTick=-1;
+        vsSlot=-1;vsBirths.clear();vsPrevious.clear();vsSwaps.clear();vsArrivals.clear();
         lifts.clear();boltHeads.clear();returningSpells.clear();
         baneTimes.clear();baneLive.clear();nightmareAttacks.clear();
         stormMoves.clear();
@@ -4146,7 +4319,8 @@ public final class BattleExport {
     }
 
     private void modifierStart(Modifier m,int tick) throws IOException {
-        if (arcOrTimedEffect(m,tick)) return;
+        if (axeTaunt(m,tick) || phoenixModifier(m,tick) || arcOrTimedEffect(m,tick)) return;
+        if (vsMissileStun(m,tick)) return;
         if (alchemistModifier(m,tick) || breakerModifier(m,tick) || dragonModifier(m,tick)) return;
         if (WOLF_PREP.equals(m.name) || WOLF_FORM.equals(m.name)) {
             wolfShift(m,tick);
@@ -4665,6 +4839,218 @@ public final class BattleExport {
     }
 
     private static final String GORGON="medusa_gorgon_grasp", GORGON_TELL=GORGON+"_tell";
+    private static final String PH_DIVE="phoenix_icarus_dive", PH_RAY="phoenix_sun_ray",
+        PH_RAY_FX="phoenix_sunray", PH_NOVA="phoenix_supernova", PH_FIRE="phoenix_launch_fire_spirit",
+        PH_FIRE_LAUNCH="phoenix_fire_spirit_launch", PH_FIRE_GROUND="phoenix_fire_spirit_ground",
+        PH_REBORN="phoenix_supernova_reborn", PH_BROKEN="phoenix_supernova_death";
+    private final List<Object[]> phoenixCues=new ArrayList<>();
+    private final Map<Integer,PhoenixCue> phoenixDives=new HashMap<>(),phoenixEggs=new HashMap<>();
+    private final Map<Integer,PhoenixRay> phoenixRays=new HashMap<>();
+    private final ArrayDeque<PhoenixSpirit> phoenixSpirits=new ArrayDeque<>();
+    private int phoenixSlot=-1;
+    private record PhoenixSpirit(Cast cast,Point point) {}
+    private final class PhoenixCue {
+        final int from,kind,actor,cast,handle,serial,normal,radius,other;
+        final List<Integer> track=new ArrayList<>();
+        PhoenixCue(int from,int kind,int actor,int cast,int handle,int serial,int normal,int radius,int other) {
+            this.from=from; this.kind=kind; this.actor=actor; this.cast=cast; this.handle=handle;
+            this.serial=serial; this.normal=normal; this.radius=radius; this.other=other;
+        }
+        int maxEggHits;
+        int last(int offset) {return track.isEmpty()?0:track.get(track.size()-6+offset);}
+        Point point() {return position(last(1),last(2));}
+        void sample(int time,Point pt,int vis,int a,int b) throws IOException {
+            if (pt==null||time<from||!track.isEmpty()&&time<last(0)) return;
+            int x=pt.ix(),y=pt.iy();
+            if (!track.isEmpty()&&time==last(0)) {
+                int j=track.size()-6;
+                track.set(j+1,x);track.set(j+2,y);track.set(j+3,vis);
+                track.set(j+4,a);track.set(j+5,b);return;
+            }
+            if (!track.isEmpty()&&last(1)==x&&last(2)==y&&last(3)==vis&&last(4)==a&&last(5)==b) return;
+            if (++points>1900000) throw new SizeLimit();
+            track.add(time);track.add(x);track.add(y);track.add(vis);track.add(a);track.add(b);
+        }
+        void close(int end,int result) throws IOException {
+            trimAfter(track,6,end-1);
+            if (!track.isEmpty() && end>from) add(phoenixCues,from,end,kind,cast,actor,handle,normal,radius,other,result,track);
+        }
+    }
+    private static final class PhoenixRay {
+        final int source,from;
+        int originUnit,tipUnit,visRadius;
+        Point origin,tip;
+        PhoenixCue cue;
+        PhoenixRay(int source,int from) {this.source=source;this.from=from;}
+    }
+    private void phoenixRayParticle(int id,CUserMsg_ParticleManager m) {
+        // Unlike a nominal ray reconstructed from the cast cursor, these control
+        // points move with the head and with the invisible endpoint thinker.
+        PhoenixRay r=phoenixRays.get(id);
+        if (r==null) return;
+        if (m.hasUpdateParticleEnt()) {
+            var p=m.getUpdateParticleEnt();
+            if (p.getControlPoint()==0) r.originUnit=p.getEntityHandle();
+            else if (p.getControlPoint()==1) r.tipUnit=p.getEntityHandle();
+        } else if (m.hasUpdateParticleFallback()) {
+            var p=m.getUpdateParticleFallback();
+            if (!p.hasPosition()) return;
+            Point pt=world(p.getPosition().getX(),p.getPosition().getY());
+            if (p.getControlPoint()==0) r.origin=pt;
+            else if (p.getControlPoint()==1) r.tip=pt;
+        } else if (m.hasSetParticleFowProperties()) {
+            var p=m.getSetParticleFowProperties();
+            if (p.getFowControlPoint()==0&&p.getFowControlPoint2()==1&&p.getFowRadius()>0&&p.getFowRadius()<800)
+                r.visRadius=Math.round(p.getFowRadius());
+        }
+    }
+    private Cast phoenixCast(String key,int source,int ability,int window) {
+        Cast c=closest(key,source,ability,window);
+        return c!=null&&c.slot==phoenixSlot&&c.source==source&&(c.flags&33)==0?c:null;
+    }
+    private boolean phoenixModifier(Modifier m,int tick) throws IOException {
+        if (phoenixSlot<0||m.caster!=handle(game.heroes[phoenixSlot])||m.isAura) return false;
+        if (m.name.equals("modifier_"+PH_DIVE)&&m.parent==m.caster&&rules.enabled(PH_DIVE)) {
+            Cast c=phoenixCast(PH_DIVE,m.caster,m.ability,160);
+            if (c!=null&&m.duration>0&&m.duration<=10000) {
+                PhoenixCue z=new PhoenixCue(c.time,0,c.slot,c.id,m.parent,m.serial,m.duration,0,-1);
+                // The previous packet is the release point only when we still have
+                // the same entity and the first displacement was not a teleport.
+                Point first=position(entity(m.parent)),prior=previous[c.slot];
+                if (first!=null&&prior!=null&&previousHeroHandle[c.slot]==m.parent&&prior.distance(first)<150)
+                    z.sample(c.time,prior,previousHeroMask[c.slot],0,0);
+                else z.sample(c.time,first,mask(entity(m.parent)),0,0);
+                phoenixDives.put(m.serial,z);
+            }
+            return true;
+        }
+        if (m.name.equals("modifier_phoenix_sun")&&rules.enabled(PH_NOVA)
+                &&"npc_dota_phoenix_sun".equals(definition(entity(m.parent)))&&m.duration>0&&m.duration<=15000) {
+            Cast c=phoenixCast(PH_NOVA,m.caster,m.ability,160);
+            if (c!=null) {
+                int other=-1;
+                for (Modifier p:pendingMods) if (p.parent!=m.caster&&p.caster==m.caster&&
+                        p.ability==m.ability&&p.name.equals("modifier_phoenix_supernova_hiding")&&slot(p.parent)>=0) {
+                    if (other>=0&&other!=slot(p.parent)) {other=-1;break;}
+                    other=slot(p.parent);
+                }
+                PhoenixCue z=new PhoenixCue(c.time,2,c.slot,c.id,m.parent,m.serial,m.duration,
+                    1200+areaBonus(c.source),other);
+                int rank=Math.min(3,Math.max(1,c.level))-1;
+                z.maxEggHits=((c.flags&2)!=0?new int[]{7,10,13}:new int[]{6,8,10})[rank];
+                if (talents.getOrDefault(c.source,Set.of()).contains("special_bonus_unique_phoenix_1")) z.maxEggHits+=2;
+                phoenixEggs.put(m.parent,z);
+            }
+            return true;
+        }
+        if (m.name.equals("modifier_stunned")&&m.duration>0&&PH_NOVA.equals(spell(entity(m.ability)))&&
+                rules.enabled(PH_NOVA)&&slot(m.parent)>=0) {
+            timedLink(m,slot(m.parent),phoenixSlot,PH_NOVA,tick);
+            return true;
+        }
+        return false;
+    }
+    private void updatePhoenix(int tick) throws IOException {
+        if (phoenixSlot<0) return;
+        int source=handle(game.heroes[phoenixSlot]);
+        for (var it=phoenixDives.values().iterator();it.hasNext();) {
+            PhoenixCue z=it.next();
+            Entity hero=entity(z.handle);
+            Point at=position(hero);
+            Cast stop=phoenixCast(PH_DIVE+"_stop",source,0,100),egg=phoenixCast(PH_NOVA,source,0,100);
+            boolean transformed=egg!=null&&egg.tick==tick,halted=stop!=null&&stop.tick==tick;
+            boolean end=endedMods.contains(z.serial)||deleted.contains(z.handle)||transformed||halted||
+                integer(n(hero,"m_iHealth"),0)<=0||now-z.from>z.normal+200;
+            if (end) {
+                if (!transformed&&at!=null&&z.point()!=null&&at.distance(z.point())<190)
+                    z.sample(Math.max(z.from,now-1),at,mask(hero),0,0);
+                z.close(now,transformed?2:halted?1:Math.abs(now-z.from-z.normal)<=100?0:3);
+                it.remove();
+            } else z.sample(now,at,mask(hero),0,0);
+        }
+        phoenixSpirits.removeIf(x->now-x.cast.time>4500);
+        List<Particle> events=null;
+        for (Particle p:particles.values()) if (!p.used&&
+                (p.name.equals(PH_FIRE_LAUNCH)||p.name.equals(PH_FIRE_GROUND)||p.name.equals(PH_REBORN)||p.name.equals(PH_BROKEN))) {
+            if (events==null) events=new ArrayList<>();
+            events.add(p);
+        }
+        if (events!=null) for (Particle p:events) {
+            if (p.name.equals(PH_FIRE_LAUNCH)&&p.caster==source&&p.axis!=null&&rules.enabled(PH_FIRE)) {
+                Cast c=phoenixCast(PH_FIRE,source,0,150);
+                if (c!=null&&phoenixSpirits.stream().noneMatch(x->x.cast.id==c.id))
+                    phoenixSpirits.add(new PhoenixSpirit(c,p.axis));
+                p.used=true;
+            }
+            if (p.name.equals(PH_FIRE_GROUND)&&p.caster==source&&p.origin!=null&&p.end!=null&&rules.enabled(PH_FIRE)) {
+                int radius=p.end.ix()-16384;
+                if (radius<=0||radius>900) continue;
+                PhoenixSpirit match=null;
+                // Ground particle is the impact proof; launch point only identifies
+                // which concurrent spirit arrived. Identical endpoints consume FIFO.
+                for (PhoenixSpirit q:phoenixSpirits)
+                    if (q.point.distance(p.origin)<2f) {match=q;break;}
+                if (match==null) continue;
+                phoenixSpirits.remove(match);
+                int at=Math.max(match.cast.time,now);
+                PhoenixCue impact=new PhoenixCue(at,3,phoenixSlot,match.cast.id,source,0,0,radius,-1);
+                impact.sample(at,p.origin,0,0,0);
+                impact.close(at+1,0);
+                p.used=true;
+            }
+        }
+        for (var it=phoenixEggs.values().iterator();it.hasNext();) {
+            PhoenixCue z=it.next();
+            Entity egg=entity(z.handle);
+            Point pos=position(egg);
+            int hp=integer(n(egg,"m_iHealth"),0),max=integer(n(egg,"m_iMaxHealth"),0),vis=mask(egg);
+            Particle outcome=null;
+            if (events!=null) for (Particle p:events) if (!p.used&&p.origin!=null&&(
+                p.name.equals(PH_BROKEN)&&p.caster==z.handle||
+                p.name.equals(PH_REBORN)&&p.caster==source&&z.point()!=null&&p.origin.distance(z.point())<4)) {
+                outcome=p;break;
+            }
+            if (outcome!=null||endedMods.contains(z.serial)||deleted.contains(z.handle)||hp<=0||now-z.from>z.normal+200) {
+                if (outcome!=null) {
+                    boolean success=PH_REBORN.equals(outcome.name);
+                    PhoenixCue impact=new PhoenixCue(now,success?4:5,phoenixSlot,z.cast,z.handle,0,0,
+                        success?z.radius:0,z.other);
+                    impact.sample(now,outcome.origin,z.last(3),0,0);
+                    impact.close(now+1,0);
+                    outcome.used=true;
+                }
+                z.close(now,0);
+                it.remove();
+            } else if (max>0&&hp<=max) {
+                // Replay exposes integer percent HP; invert the published attack
+                // count (including Scepter/talent) into quarter-attack units.
+                int quanta=z.maxEggHits*4;
+                z.sample(now,pos,vis,Math.max(1,Math.round((float)hp*quanta/max)),quanta);
+            }
+        }
+        for (var it=phoenixRays.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            PhoenixRay r=entry.getValue();
+            if (r.source!=source) {it.remove();continue;}
+            if (endedParticles.contains(entry.getKey())||now-r.from>12000) {
+                if (r.cue!=null) r.cue.close(now,0);
+                it.remove();continue;
+            }
+            Point origin=r.origin!=null?r.origin:position(entity(r.originUnit));
+            Point tip=r.tip!=null?r.tip:position(entity(r.tipUnit));
+            if (origin==null||tip==null||origin.distance(tip)<150||origin.distance(tip)>2300) continue;
+            PhoenixCue egg=phoenixEggs.values().stream().filter(e->e.point()!=null&&e.point().distance(origin)<100).findFirst().orElse(null);
+            int vis=egg==null?mask(entity(r.originUnit)):egg.last(3);
+            if (r.cue==null) {
+                Cast c=phoenixCast(PH_RAY,source,0,350);
+                r.cue=new PhoenixCue(now,1,phoenixSlot,c==null?-1:c.id,source,0,0,r.visRadius,-1);
+            }
+            // Endpoint is routinely a non-public thinker. Only show the beam
+            // to enemies when both its origin and endpoint are actually visible.
+            r.cue.sample(now,origin,vis&mask(entity(r.tipUnit)),tip.ix(),tip.iy());
+        }
+    }
+
     private record GraspRing(Area area,int launch,int expected) {}
     private final Map<Integer,GraspRing> graspRings=new HashMap<>();
 
@@ -5010,6 +5396,10 @@ public final class BattleExport {
             var cr=m.getCreateParticle();
             String res=resource(cr.getParticleNameIndex());
             if (res.isEmpty() || particles.size()>=4096) return;
+            if (PH_RAY_FX.equals(res)&&phoenixSlot>=0&&rules.enabled(PH_RAY)&&phoenixRays.size()<32) {
+                int src=good(cr.getEntityHandleForModifiers())?cr.getEntityHandleForModifiers():cr.getEntityHandle();
+                phoenixRays.put(id,new PhoenixRay(src,now));
+            }
             if (res.equals("pudge_meathook") && rules.enabled(BattleRules.HOOK)) {
                 int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
                 hooks.put(id,new Hook(id,good(source)?source:owner));
@@ -5023,6 +5413,7 @@ public final class BattleExport {
             created.created=now;
             particles.put(id,created);
         }
+        if (!phoenixRays.isEmpty()) phoenixRayParticle(id,m);
         Particle p=particles.get(id);
         if (p==null || p.used) return;
         p.dirty=true;
@@ -5062,6 +5453,10 @@ public final class BattleExport {
                 return;
             }
             if (SONG_RING.equals(p.name) && i==1) p.width=v.getX();
+            if (PH_FIRE_LAUNCH.equals(p.name)) {
+                if (i==2) p.axis=world(v.getX(),v.getY());
+                return;
+            }
             if (i==2 && FROG_THROW.equals(p.name)) p.width=v.getY();
             if (i==2 && lickParticle(p.name)) p.speed=v.getX();
             if (i==2 && KEZ_STRIKE.equals(p.name)) p.width=v.getY();
@@ -6737,6 +7132,7 @@ public final class BattleExport {
             else emitted=a(from,end,name,actor,target,launch.attack?0:1,castId,launch.source,launch.target,
                 launch.id,origin.ix(),origin.iy(),launch.speed,path.data,visibility,reason,launch.ability);
             add(flights,emitted);
+            if (reason==1&&vengeBolt(this)&&vsArrivals.size()<64) vsArrivals.addLast(this);
             if (reason==1 && target>=0 && actor>=0 && impetusShot(launch) &&
                     "enchantress".equals(game.heroNames[actor]) && rules.enabled(HOP)) enchArrivals.addLast(this);
         }
@@ -8242,6 +8638,30 @@ public final class BattleExport {
         else only.path.at(l.time,point,mask(entity(victim)),false);
         hit[13]=only.castId;
     }
+    private final Deque<Tracking> vsArrivals=new ArrayDeque<>();
+    private boolean vengeBolt(Tracking r) {
+        return r.castId>=0&&!r.launch.attack&&Objects.equals(names.get(VS_MISSILE),r.name);
+    }
+    private Tracking vengePivot(Launch l,Point p) {
+        Tracking result=null;
+        for (Tracking r:tracking.values()) {
+            if (!vengeBolt(r)||r.launch.target!=l.source||r.launch.source==l.source||
+                    r.launch.ability!=l.ability||now-r.last>100||r.pos.distance(p)>r.launch.speed*.12) continue;
+            Object[] c=casts.get(r.castId);
+            if ((int)c[5]!=r.launch.source||(int)c[6]!=l.ability || (int)c[7]!=l.source) continue;
+            if (result!=null) return null;
+            result=r;
+        }
+        for (Tracking r:vsArrivals) {
+            if (r.launch.target!=l.source||r.launch.source==l.source||r.launch.ability!=l.ability||
+                    now-(int)r.emitted[1]>100||r.pos.distance(p)>r.launch.speed*.12) continue;
+            Object[] c=casts.get(r.castId);
+            if ((int)c[5]!=r.launch.source||(int)c[6]!=l.ability || (int)c[7]!=l.source) continue;
+            if (result!=null) return null;
+            result=r;
+        }
+        return result;
+    }
     private void startTracking(Launch l) throws IOException {
         Entity source=entity(l.source), dest=entity(l.target);
         Point p=l.origin!=null ? l.origin : position(source);
@@ -8258,6 +8678,7 @@ public final class BattleExport {
             if (projection.phase==0) actor=projection.actor;
         }
         Cast c=null;
+        Tracking vengePivot=VS_MISSILE.equals(k)&&rules.enabled(k)?vengePivot(l,p):null;
         SnakeArrival snake=null;
         WardFlight ward=wardShot(l);
         Tracking previousWard=wardPredecessor(l);
@@ -8269,6 +8690,9 @@ public final class BattleExport {
             // still describe a real projectile; do not attach it to a
             // guessed caster, ward, or earlier cast.
             k=WD_DEATH_WARD;
+        } else if (vengePivot!=null) {
+            c=recent.stream().filter(r->r.id==vengePivot.castId).findFirst().orElse(null);
+            if (c!=null) actor=c.slot;
         } else if (!l.attack) {
             String bounce=l.origin!=null && l.source==0 && l.ability==0
                 ? rules.talentFlight(l.resource,l.speed,talents.values()) : null;
@@ -8349,6 +8773,11 @@ public final class BattleExport {
             .contains("special_bonus_unique_winter_wyvern_2")?175:0);
         track.ward=ward;
         tracking.put(l.id,track);
+        if (vengePivot!=null&&c!=null) {
+            tracking.remove(vengePivot.launch.id,vengePivot);
+            vengePivot.nativeArrival(p,mask(source));
+            vsArrivals.remove(vengePivot);
+        }
         if (previousWard!=null) {
             tracking.remove(previousWard.launch.id,previousWard);
             previousWard.nativeArrival(p,mask(entity(previousWard.launch.target)));
@@ -8515,6 +8944,7 @@ public final class BattleExport {
     }
     private void updateFlights() throws IOException {
         while (!enchArrivals.isEmpty() && now-(int)enchArrivals.peekFirst().emitted[1]>80) enchArrivals.removeFirst();
+        while (!vsArrivals.isEmpty() && now-(int)vsArrivals.peekFirst().emitted[1]>100) vsArrivals.removeFirst();
         for (Iterator<Tracking> it=tracking.values().iterator();it.hasNext();) if (it.next().update()) it.remove();
         wardTrail.removeIf(f->now-f.from>3000 || f.emitted!=null&&now-(int)f.emitted[1]>170);
         snakeHops.removeIf(h->now-h.track.from>3500);
@@ -9264,9 +9694,12 @@ public final class BattleExport {
                         boolean poisonBurst=target>=0 && poisonPair!=null
                             && Objects.equals(l.tick,poisonRemovals.remove(poisonPair))
                             && Objects.equals(l.tick,shadowBurstSounds.get(victim));
+                        Cast cull=axeCullCast(l,actor,victim);
+                        boolean execute=cull!=null&&axeExecuted(l,cull);
                         add(hits,l.time,id,actor,target,l.mask,p.ix(),p.iy(),l.tick,victim,
                             l.amount,l.category,slot(l.owner),l.flags|hookContact(l,actor)|(rip&&l.type.equals("heal")?UD_RIP_HEAL:0)|(l.type.equals("heal")&&(DZ_GRAVE.equals(l.name)||DZ_WAVE.equals(l.name)||BattleRules.COOKIE.equals(l.name))?DZ_HEAL:0)
-                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0),linaCast);
+                            |(poisonBurst?SD_POISON_BURST_HIT:0)|(target>=0&&shamanPulse(l,actor)?SS_SHOCK_PULSE:0)|(ringmasterDamage(l,actor,target,victim)?RM_HIT:0)|(execute?AXE_EXECUTE:0),
+                            cull==null?linaCast:cull.id);
                         if (IMPETUS.equals(l.name) && l.amount>0 && target>=0 && actor>=0 &&
                                 "enchantress".equals(game.heroNames[actor]) && rules.enabled(HOP))
                             hopHit(l,actor,victim,p,hits.get(hits.size()-1));
@@ -9373,7 +9806,7 @@ public final class BattleExport {
         JUXTA=PL+"_juxtapose", PHANTASM=CK+"_phantasm", BOLT=CK+"_chaos_bolt",
         RIFT=CK+"_reality_rift", CHARGE=CK+"_armageddon";
     private record Birth(int parent,int creator,int serial) {}
-    private final Map<Integer,Birth> births=new LinkedHashMap<>();
+    private final Map<Integer,Birth> births=new LinkedHashMap<>(),vsBirths=new LinkedHashMap<>();
     private final Map<Integer,Integer> variants=new HashMap<>();
     private final Map<Integer,Replica> copies=new LinkedHashMap<>();
     private final List<Object[]> replicas=new ArrayList<>(),phases=new ArrayList<>();
@@ -9484,11 +9917,29 @@ public final class BattleExport {
                         (n(entity(m.parent),"m_nUnitState64").longValue()&UNIT_INVISIBLE)!=0) beginPhase(m,lancer,JUXTA,0);
             }
         }
+        // The special Scepter modifier is authoritative for Venge; an
+        // accompanying generic modifier_illusion must not replace its serial.
+        births.putAll(vsBirths);vsBirths.clear();
         for (Birth b:births.values()) {
             Entity unit=entity(b.parent);
             if (mirrors.containsKey(b.parent)) continue;
             if (unit==null || slot(b.parent)>=0 || !awake(unit)) continue;
             int model=slot(integer(n(unit,"m_hReplicatingOtherHeroModel"),0));
+            if (vsSlot>=0 && name(unit).equals(VS_UNIT) && ownerSlot(unit)==vsSlot &&
+                    !awake(game.heroes[vsSlot]) && rules.enabled(VS_SHADOW)) {
+                Modifier source=null;
+                for (Modifier m:pendingMods) if (m.parent==b.parent && m.serial==b.serial && m.name.equals(VS_SHADOW_MOD)) {source=m;break;}
+                if (source!=null && source.caster==handle(game.heroes[vsSlot]) &&
+                        VS_SHADOW.equals(spell(entity(source.ability)))) {
+                    Replica old=copies.get(b.parent);
+                    if (old!=null&&old.birth.serial==b.serial) continue;
+                    if (old!=null) old.close(now);
+                    Replica r=new Replica(b,vsSlot,vsSlot,unit,VS_SHADOW,now);
+                    copies.put(b.parent,r);
+                    r.sample(unit,now);
+                    continue;
+                }
+            }
             if (model<0) continue;
             int owner=ownerSlot(unit);
             Replica creator=copies.get(b.creator);
@@ -9540,7 +9991,8 @@ public final class BattleExport {
             Entity unit=entity(r.birth.parent);
             if (unit==null || deleted.contains(r.birth.parent) || endedMods.contains(r.birth.serial) ||
                     integer(n(unit,"m_iHealth"),1)<=0 || integer(n(unit,"m_lifeState"),0)!=0 ||
-                    slot(integer(n(unit,"m_hReplicatingOtherHeroModel"),0))!=r.model) {
+                    (VS_SHADOW.equals(r.skill)?awake(game.heroes[r.owner]):
+                        slot(integer(n(unit,"m_hReplicatingOtherHeroModel"),0))!=r.model)) {
                 r.close(now);it.remove();
             } else r.sample(unit,now);
         }
@@ -9925,6 +10377,7 @@ public final class BattleExport {
         }
         if (dkSlot>=0) dragonFireballs(tick);
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
+        updatePhoenix(tick);
         if (!arcs.isEmpty() || !arcOrigins.isEmpty() || unleash!=null) updateArcs();
         for (Linear l:starts) {
             ships.remove(l.id);
@@ -10107,7 +10560,7 @@ public final class BattleExport {
         Arrays.fill(monkeyCuts,false);
         slots.clear();
         for (int j=0;j<10;j++) if (game.heroes[j]!=null) slots.put(handle(game.heroes[j]),j);
-        if (t==game.startTick) kezSlot=slot("kez");
+        if (t==game.startTick) {kezSlot=slot("kez");phoenixSlot=slot("phoenix");}
         if (t==game.startTick) pendingMods.addAll(modifiers.values());
         innates.tick(game,entities,slots,deleted,now);
         while (!orders.isEmpty() && t-orders.peekFirst().tick>200) orders.removeFirst();
@@ -10133,12 +10586,13 @@ public final class BattleExport {
         if (!clockRoster && t==game.startTick) clockRoster=Arrays.asList(game.heroNames).contains("rattletrap");
         if (t==game.startTick) {
             lancer=slot(PL);knight=slot(CK);ember=slot(EMBER);terrorRoster=slot("terrorblade")>=0;
-            leshrac=slot("leshrac");sbSlot=slot("spirit_breaker");dkSlot=slot("dragon_knight");
+            leshrac=slot("leshrac");sbSlot=slot("spirit_breaker");dkSlot=slot("dragon_knight");vsSlot=slot(VS);
         }
         recordLogs();
         if (!livePhases.isEmpty()) finishPhases(now,false);
         if (terrorRoster) terrorPacket(t);
-        if (lancer>=0||knight>=0||terrorRoster) replicaTick(t);
+        if (lancer>=0||knight>=0||terrorRoster||vsSlot>=0) replicaTick(t);
+        if (!synthetic && vsSlot>=0) updateVengeSwaps(t);
         if (ember>=0) {
             emberTick(t);
             if (dash!=null) paths[ember].at(now,position(game.heroes[ember]),mask(game.heroes[ember]),false);
@@ -10267,6 +10721,9 @@ public final class BattleExport {
     }
     Map<String,Object> finish(List<Object> events) throws IOException {
         statusChannels(events);
+        for (PhoenixCue z:phoenixDives.values()) z.close(now+1,3);
+        for (PhoenixCue z:phoenixEggs.values()) z.close(now+1,0);
+        for (PhoenixRay r:phoenixRays.values()) if (r.cue!=null) r.cue.close(now+1,0);
         for (Tongue tongue:tongues) tongue.finish(now+1);
         terminalTeleports();
         for (Channel ch:openChannels.values()) if (TRICKS.equals(ch.cast.key) && riki(ch.cast) && now>=ch.start) {
@@ -10379,6 +10836,7 @@ public final class BattleExport {
         if (!relocateRows.isEmpty()) out.put("relocates",relocateRows);
         if (!deathWardRows.isEmpty()) out.put("deathWards",deathWardRows);
         if (!spiritBears.isEmpty()) out.put("spiritBears",spiritBears);
+        if (phoenixSlot>=0) out.put("phoenixCues",phoenixCues);
         for (FirePull pull:firePulls.values()) pull.finish(now+1,null,0);
         if (!brewSpirits.isEmpty()) out.put("brewSpirits",brewSpirits);
         if (!brewPulls.isEmpty()) out.put("brewPulls",brewPulls);
