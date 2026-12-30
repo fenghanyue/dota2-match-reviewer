@@ -155,9 +155,11 @@ public class BattleDevice extends Instrumentation {
             if(id.equals("9169526277")||id.equals("9167647966")||id.equals("9169723650"))checkSplitWolvesSongs();
             if(id.equals("9169469888")||id.equals("9166249957")||id.equals("9170099995")||id.equals("9169039960"))checkHeroCues();
             if(java.util.Arrays.asList("9165034472","9166999913","9169591966","9169499895",
-                    "9166249949","9167099869","9166249993").contains(id))checkBattleHeroes();
+                    "9166249949","9167099869","9166249993","9165559999","9166639742",
+                    "9167618065","9166828402","9166189874","9167119976","9166522960").contains(id))checkBattleHeroes();
         }
         checkPlayback(window);
+        if(!legacy&&id.equals("9169723650"))checkGlaives();
         if(!legacy){checkConnections();checkBlocks();checkAim();}
         if(!legacy&&id.equals("9165034472")){checkInvoker();checkAuras();checkStances();}
         runOnMainSync(activity::finish);
@@ -364,6 +366,51 @@ public class BattleDevice extends Instrumentation {
                   return 'FAIL Assassinate';
                 setView('rad');
                 if(at(418.933).crosshairs.length||at(418.933).aimBars.length!==1)return 'FAIL enemy crosshair';
+              }
+              if(data.id=='9165559999'){
+                const bounce=()=>at(91.233).flights.filter(f=>f.key==='luna_moon_glaive').length;
+                if(bounce())return 'FAIL passive filter';
+                BattleIndex.select(battle.p,'skill','all');
+                if(!bounce())return 'FAIL passive playback';
+                BattleIndex.select(battle.p,'skill','default');
+                const stun=t=>[...at(t).badges.values()].flat().filter(m=>m.detail==='luna-stun').length;
+                const beam=t=>at(t).hits.filter(h=>h.luna).map(h=>h.key).join();
+                if(beam(519.1)!=='luna_eclipse'||stun(519.1)||beam(519.9)!=='luna_lucent_beam'||
+                   stun(519.9)!==1||stun(520.467)||beam(521.6)!=='luna_eclipse')return 'FAIL Lucent Beam';
+                const shield=t=>at(t).mars.filter(m=>m.kind==='shield').length;
+                if(shield(2145.1)||shield(2145.2)!==1||shield(2149.833)||shield(2148)!==1)return 'FAIL Bulwark';
+              }
+              if(data.id=='9166639742'){
+                const circles=t=>at(t).areas.filter(a=>a.luna).map(a=>a.key).sort().join();
+                if(circles(1431.6)!=='luna_eclipse'||circles(1433)!=='luna_eclipse,luna_lunar_orbit'||
+                   circles(1436.967)!=='luna_lunar_orbit')return 'FAIL lunar circles';
+              }
+              if(data.id=='9167618065'){
+                const marks=(t,k)=>at(t).magnus.filter(m=>m.kind===k&&!m.ended);
+                if(marks(2175.1,'ring')[0]?.count!==4||marks(2176.5,'carry').length!==3||
+                   marks(2177.5,'carry').length||marks(2176.5,'carry').length!==3)return 'FAIL Skewer';
+              }
+              if(data.id=='9166828402'){
+                const wave=t=>at(t).flights.find(f=>f.magnusWave);
+                if(wave(2865.3)?.returning!==false||!wave(2866.4)?.returning||wave(2866.8))
+                  return 'FAIL Shockwave';
+              }
+              if(data.id=='9167119976'){
+                const axe=(t,key)=>at(t).magnus.some(m=>m.kind===key&&!m.ended&&data.heroNames[m.target]==='axe');
+                if(!axe(1427.967,'toss')||axe(1428.133,'toss')||!axe(1428.133,'carry')||
+                   !axe(1428.2,'stun')||axe(1428.9,'stun')||!axe(1428.9,'carry')||axe(1429.367,'carry'))
+                  return 'FAIL Horn Toss to Skewer';
+              }
+              if(data.id=='9166522960'){
+                const carried=t=>at(t).magnus.filter(m=>m.kind==='carry'&&!m.ended);
+                if(carried(1425.034).length!==1||carried(1426.4).length!==1||carried(1426.733).length||
+                   carried(1523.267).length||!at(1523.267).magnus.some(m=>m.kind==='touch'))
+                  return 'FAIL Shard Skewer';
+              }
+              if(data.id=='9166189874'){
+                const pins=t=>at(t).mars.filter(m=>m.kind==='pin').length;
+                if(at(3106.2).flights.filter(f=>f.mars).length!==1||pins(3106.4)!==2||
+                   pins(3106.6)!==1||pins(3107.067)||pins(3106.4)!==2)return 'FAIL Spear of Mars';
               }
               if(data.id=='9166249949'){
                 const link=t=>at(t).connections.some(m=>m.key==='razor_static_link');
@@ -583,17 +630,59 @@ public class BattleDevice extends Instrumentation {
         report(result);
         if(!result.startsWith("\"PASS"))throw new IOException(result);
     }
+    // This six-second window has the highest bounce count in the 12 Luna
+    // matches. Sample app PSS outside playback and after each seek pass.
+    private void checkGlaives()throws Exception{
+        String result=js("""
+            (()=>{
+              stop();setView('all');seek(2360.334);setZoom(8);
+              const [x,y]=pos(21664,20816);
+              manualCamera=true;follow=false;panX=.5-x/100*zoom;panY=.5-y/100*zoom;
+              window.glaivePrefs=JSON.stringify(battle.p);
+              for(const g of Object.keys(BattleIndex.groupKeys))BattleIndex.select(battle.p,g,'all');
+              battle.p.layers.attacks=true;
+              renderMap();
+              const key='luna_moon_glaive',n=data.battle.flights.filter(f=>
+                data.battle.names[f[2]]===key&&f[0]>=2360334&&f[0]<2366334).length;
+              if(n!==313||zoom!==8||!battle.p.layers.flights||!BattleIndex.chosen(battle.p,'skill',key))
+                return 'FAIL Glaives '+n;
+              window.glaiveSegments=()=>battle.at(seekTime,view).flights.filter(f=>f.key===key)
+                .map(f=>[f.from,f.handle,f.target,f.targetHandle].join('/')).sort();
+              const segments=window.glaiveSegments();
+              if(segments.length!==28||new Set(segments).size!==28)return 'FAIL Glaives '+segments;
+              window.initialGlaives=JSON.stringify(segments);
+              return 'PASS Glaives 8x all '+n+' bounces visible='+segments.length;
+            })()
+            """);
+        report(result);
+        if(!result.startsWith("\"PASS Glaives"))throw new IOException(result);
+        checkPlayback(2360.334);
+        for(int pass=1;pass<=2;pass++){
+            String count=js("""
+                (()=>{
+                  for(let i=0;i<100;i++)seek(endTime()*i/100);
+                  seek(2360.334);
+                  const segments=window.glaiveSegments();
+                  return JSON.stringify(segments)===window.initialGlaives?segments.length:-1;
+                })()
+                """);
+            if(Integer.parseInt(count)!=28)throw new IOException("Glaive segments changed after seek pass "+pass);
+            report("Glaives 100 seeks pass "+pass+" visible="+count);
+        }
+        js("Object.assign(battle.p,JSON.parse(window.glaivePrefs));delete window.glaivePrefs;delete window.glaiveSegments;delete window.initialGlaives;setZoom(1);");
+    }
     // Count updates of the real play loop separately from fixed 30 Hz steps.
     // Only time player work plus layout within each update, excluding waits.
     private void checkPlayback(double window)throws Exception{
         String started=js("(()=>{stop();seek(Math.max(0,Math.min("+window+",endTime()-6)));"+
                 "const draw=seek,start=seekTime,cost=[];window.testRun=null;"+
                 "seek=(...args)=>{const t=performance.now();draw(...args);void document.body.offsetWidth;"+
-                "cost.push(performance.now()-t)};play();"+
+                "cost.push(performance.now()-t)};const began=performance.now();play();"+
                 "setTimeout(()=>{stop();seek=draw;cost.sort((a,b)=>a-b);"+
                 "const q=p=>cost[Math.floor((cost.length-1)*p)]?.toFixed(2);"+
+                "const rate=cost.length*1000/(performance.now()-began);"+
                 "window.testRun=cost.length&&seekTime>start?"+
-                "'PASS updates='+cost.length+' median(ms)='+q(.5)+' p95(ms)='+q(.95):'FAIL playback';"+
+                "'PASS updates='+cost.length+' median(ms)='+q(.5)+' p95(ms)='+q(.95)+' updates/s='+rate.toFixed(2):'FAIL playback';" +
                 "},6000);return true})()");
         if(!"true".equals(started))throw new IOException("Could not start playback");
         long deadline=SystemClock.elapsedRealtime()+120000;

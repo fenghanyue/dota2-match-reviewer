@@ -202,6 +202,31 @@ public final class ReplayReportTest {
     assert rules.size(nova,"maiden_crystal_nova",425,425,1,1000)==0;
     assert rules.size(nova,"maiden_crystal_nova",425,425,2,999)==0;
     assert new BattleRules("unknown").size(nova,"maiden_crystal_nova",425,425,2,1000)==0;
+    for (int range:new int[]{900,1000,1100,1200})
+      assert new BattleRules.Width(125,125).equals(rules.width("mars_spear",range));
+    assert rules.width("mars_spear",700)==null;
+    assert new BattleRules("unknown").width("mars_spear",1200)==null;
+    assert BattleExport.marsSweep(560,0,1400,0,334,1200,1);
+    assert BattleExport.marsSweep(560,149,1400,0,400,1200,150);
+    assert !BattleExport.marsSweep(560,152,1400,0,400,1200,150);
+    assert !BattleExport.marsSweep(560,0,-1400,0,400,1200,1);
+    assert !BattleExport.marsSweep(560,0,1400,0,800,1200,1);
+    assert !BattleExport.marsSweep(1300,0,1400,0,930,1200,1);
+    assert !BattleExport.marsSweep(0,0,0,0,0,1200,1);
+    // 9167749591, 43:34.000. One impact, with an older Pendulum tick
+    // logged against the same hero and spell in the same millisecond.
+    String pendulum="modifier_item_prophets_pendulum",victim="dawnbreaker";
+    var release=Arrays.asList(
+        new Object[]{10,0,"modifier_stack_event",victim,victim,pendulum,298},
+        new Object[]{12,1,"damage","luna",victim,"luna_lucent_beam",3},
+        new Object[]{12,1,"modifier_stack_event",victim,victim,pendulum,244},
+        new Object[]{12,1,"modifier_stack_event",victim,victim,pendulum,267},
+        new Object[]{12,1,"damage","luna",victim,"luna_lucent_beam",54});
+    assert BattleExport.releasedBeams(release,12,victim)==1;
+    assert BattleExport.releasedBeams(release,12,"axe")==0;
+    assert BattleExport.releasedBeams(release.subList(1,5),12,victim)==0;
+    assert BattleExport.releasedBeams(release.subList(0,4),12,victim)==0;
+    assert BattleExport.releasedBeams(Arrays.asList(release.get(1),release.get(4)),12,victim)==0;
     assert new BattleRules.Width(140,140).equals(rules.width("lion_impale",925));
     assert new BattleRules.Width(140,140).equals(rules.width("lion_impale",1525));
     assert new BattleRules("unknown").width("lion_impale",925)==null;

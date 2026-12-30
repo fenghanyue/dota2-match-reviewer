@@ -171,6 +171,17 @@ function auditMap(d,model,group,out,tested){
   if(Object.hasOwn(buffs,s.skill)&&buffs[s.skill]===s.kind)add(status,s.skill+'/'+s.target,s);
   if(s.switchCast!=null)starts.set(s.switchCast,s);
  }
+ // Native drawings replace the generic icon and movement arrow. Check
+ // the same cast and victim, including an instant handover to a pin.
+ const bulwark='mars_bulwark',spear='mars_spear',fan='mars_gods_rebuke',rp='magnataur_reverse_polarity';
+ const shieldEdges=new Set(),pinCasts=new Set();
+ for(const l of b.links){
+  if(b.names[l[2]]==='modifier_mars_spear_stun')pinCasts.add(l[13]);
+  if(b.names[l[2]]!=='modifier_mars_bulwark_active')continue;
+  const up=ms=>scene(ms).mars?.some(m=>m.kind==='shield'&&m.actor===l[1]);
+  if(up(l[0])&&!up(l[0]-1))shieldEdges.add(l[0]);
+  if(l[9]>l[0]&&up(l[9]-1)&&!up(l[9]))shieldEdges.add(l[9]);
+ }
  for(const [i,c] of b.casts.entries()){
   const k=name(c),r=row(k);
   r.counts[0]++;
@@ -185,6 +196,12 @@ function auditMap(d,model,group,out,tested){
    continue;
   }
   if(start.casts.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
+     start.phoenixCues?.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
+     start.magnus?.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
+     start.mars?.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
+     start.flights.some(x=>x.cast===i&&x.key===k&&(x.mars||x.magnusWave))||
+     start.areas.some(x=>x.cast===i&&x.key===k&&x.mars)||
+     k===bulwark&&d.heroNames[c[2]]==='mars'&&shieldEdges.has(c[0])||
      k==='antimage_blink'&&start.moves.some(x=>x.cast===i&&x.actor===c[2])||
      k==='antimage_counterspell'&&(c[10]&256?start.reflections.some(x=>x.cast===i):start.shields.get(c[2])?.since===c[0])||
      k==='lone_druid_spirit_bear_return'&&start.channels.some(x=>x.cast===i&&x.key===k)||
@@ -210,8 +227,18 @@ function auditMap(d,model,group,out,tested){
   }
   if(z[9]&(1024|2048)){
    const ms=z[9]&2048?a:z[18];
+   // Collisions with non-heroes also have a tip particle. Only a
+   // confirmed hero pin may put an impact marker on the hero map.
+   if(k===spear&&!pinCasts.has(i)){
+    assert.ok(!scene(ms).mars?.some(x=>x.cast===i&&x.kind==='impact'),d.id+' false spear pin '+i);
+    continue;
+   }
    r.counts[11]++;
-   if(scene(ms).areas.some(x=>x.cast===i&&x.impact&&point(x.point,z[4],z[5])))r.counts[12]++;
+   const shown=x=>x.cast===i&&x.key===k&&point(x.point,z[4],z[5]);
+   if(scene(ms).areas.some(x=>x.impact&&shown(x))||
+      k===rp&&scene(ms).magnus?.some(x=>x.kind==='ring'&&shown(x)&&x.radius===z[6])||
+      k===fan&&scene(ms).mars?.some(x=>x.kind==='fan'&&shown(x)&&x.radius===z[6]&&point(x.axis,z[16],z[17]))||
+      k===spear&&scene(ms).mars?.some(x=>x.kind==='impact'&&shown(x)))r.counts[12]++;
    else fail(r,ms,'瞬发落点');
   }
   if(z[9]&2048)continue;
@@ -224,12 +251,17 @@ function auditMap(d,model,group,out,tested){
    assert.ok(!live(end),d.id+' Spirit Bear survives its interval');
    continue;
   }
-  // Simultaneous slashes share their start and cast. Match the other
-  // endpoint too, so one direction cannot stand in for all four.
+  // Simultaneous slashes can share their start and cast. Gorgon's three
+  // circles share both too, but have distinct centres and end times.
   const same=v=>v.cast===i&&v.owner===z[3]&&!v.impact&&v.from===a&&
+   (k!=='medusa_gorgon_grasp'||point(v.point,z[4],z[5]))&&
    (!(z[9]&512)||point(v.axis,z[16],z[17])&&point(v.point,z[4],z[5]));
   const x=scene(t).areas.find(same);
-  if(x&&t<end&&x.shape===z[13])r.counts[3]++;
+  if(k==='medusa_gorgon_grasp')assert.equal(x?.radius,z[6],d.id+' Gorgon circle '+i);
+  // An Orbit blade can already have moved on the first visible tick.
+  let radius=z[6];
+  if(k==='luna_lunar_orbit')for(let j=0;j<z[12].length&&z[12][j]<=t;j+=4)radius=z[12][j+3];
+  if(x&&t<end&&(x.luna?x.shape===1&&x.radius===radius&&x.remaining===z[7]-(t-a):x.shape===z[13]))r.counts[3]++;
   else{fail(r,t,'区域起点');cell.errors.push('区域起点')}
   if(scene(end).areas.some(same))
    throw Error(d.id+' '+k+' region survives its end '+end);
@@ -265,7 +297,18 @@ function auditMap(d,model,group,out,tested){
   const arrival=Math.max(m[0],m[1],b.casts[i][0]);
   const actor=k==='lone_druid_spirit_bear_return'&&m[3]===-1?b.casts[i][24]:m[3];
   const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===actor&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
-  if(x)r.counts[8]++;
+  const stop=scene(arrival),ends=v=>v.cast===i&&v.target===actor&&v.ended&&point(v.dest,m[6],m[7]);
+  // Death ends a carry or push at once. Check the actual destination
+  // before death and that no movement survives it.
+  const layer=k===fan?'mars':k==='magnataur_skewer'?'magnus':null;
+  const same=v=>v.cast===i&&v.target===actor&&v.key===k;
+  const killed=layer&&arrival>m[0]&&index.alive(actor,arrival-1)&&!index.alive(actor,arrival)&&
+   scene(arrival-1)[layer]?.some(v=>same(v)&&!v.ended&&point(v.dest,m[6],m[7]))&&
+   !stop[layer]?.some(same);
+  if(x||killed||stop.magnus?.some(ends)||stop.mars?.some(ends)||
+     k==='magnataur_horn_toss'&&stop.magnus?.some(v=>v.kind==='carry'&&v.target===actor&&point(v.landing,m[6],m[7]))||
+     k===spear&&stop.mars?.some(v=>v.kind==='pin'&&v.cast===i&&v.target===actor)&&
+      scene(arrival-1).mars?.some(v=>v.kind==='drag'&&v.cast===i&&v.target===actor))r.counts[8]++;
   else{fail(r,arrival,'位移终点');cells[i].errors.push('位移终点')}
  }
  for(const h of b.channels){
@@ -413,7 +456,13 @@ function auditMap(d,model,group,out,tested){
      if(f[5]!==1||!f[8]||!f[13]?.length)return '追踪目标或路径';
      if(f[12]!==tracking[k])return '追踪速度';
      if(![1,2,4].includes(f[15]))return '追踪终点待查';
-     if(f[7]&&f[7]!==c[5]&&k!=='naga_siren_ensnare')return '弹道来自其他单位';
+     if(f[7]&&f[7]!==c[5]&&k!=='naga_siren_ensnare'){
+      // A shard missile launches its second leg from the first victim.
+      // Require one matching arrival on this cast, not just a shared name.
+      const bounce=k==='vengefulspirit_magic_missile'&&f[7]===c[7]&&f[8]!==f[7]&&f[16]===c[6]&&
+       flights.filter(a=>a[7]===c[5]&&a[8]===f[7]&&a[16]===c[6]&&a[1]===f[0]&&a[9]!==f[9]).length===1;
+      if(!bounce)return '弹道来自其他单位';
+     }
      if(k==='naga_siren_ensnare'&&f[7]!==c[5]&&f[8]!==c[7])return '幻象网目标';
      continue;
     }
@@ -589,9 +638,50 @@ function auditMap(d,model,group,out,tested){
    fail(r,c[0],'首发与候选不同');
   }
   if(c[16]!==3||c[3]>=0||c[2]<0||!c[17]||!c[18])return;
-  const aim=ms=>scene(ms).casts.find(v=>v.cast===i).aim;
-  if(t>c[0])assert.equal(aim(t-1),null,d.id+' premature aim '+i);
-  const arrow=aim(Math.max(t,c[0]));
+  const cue=ms=>scene(ms).casts.find(v=>v.cast===i);
+  if(t>c[0])assert.equal(cue(t-1)?.aim??null,null,d.id+' premature aim '+i);
+  const ms=Math.max(t,c[0]),icon=cue(ms),arrow=icon?.aim??null,k=name(c);
+  // For a non-hero target the first shot can be the movement controller
+  // itself. Check the same actor and cast on the map at launch.
+  if(k==='tusk_snowball'||k==='marci_companion_run'){
+   const frame=scene(ms);
+   const motion=k==='tusk_snowball'?
+    frame.snowballs.some(x=>x.cast===i&&x.actor===c[2]&&x.passengers[0]?.handle===c[5]):
+    frame.moves.some(x=>x.cast===i&&x.actor===c[2]&&x.handle===c[5]&&[2,3].includes(x.arc));
+   if(motion){
+    assert.equal(arrow,null,d.id+' duplicate motion aim '+i);
+    assert.ok(!frame.flights.some(x=>x.cast===i),d.id+' duplicate motion shot '+i);
+    if(!agrees)add('已隐去存疑指向');
+    return;
+   }
+  }
+  // A dedicated projectile or hook can replace the cast icon. A plague
+  // retains its icon but uses only the tracking projectile for direction.
+  // Match the first volley by its own handles, never a secondary bounce.
+  if(k==='venomancer_noxious_plague'||k==='phantom_assassin_stifling_dagger'||
+     k==='winter_wyvern_splinter_blast'||k==='kez_grappling_claw'){
+   assert.equal(arrow,null,d.id+' duplicate aim '+i);
+   const frame=scene(ms);
+   const same=x=>x.cast===i&&x.key===k&&x.actor===c[2];
+   const first=direct.filter(f=>f[0]===t&&(!agrees||f[8]===c[7]));
+   // Native infection can cut a point-blank projectile short before
+   // the cast log arrives. Require its actual victim and impact time.
+   const plague=k==='venomancer_noxious_plague';
+   if(plague)assert.ok(icon,d.id+' missing plague cast '+i);
+   const infected=f=>plague&&(b.venomancerStates||[]).some(s=>s[4]===c[2]&&s[5]===f[8]&&
+    s[12]===c[6]&&t<=s[0]&&s[0]<=ms&&ms<s[1]&&s[0]>=f[1]-135&&s[0]<=f[1]+70&&
+    frame.hits.some(h=>h.key===k&&h.actor===c[2]&&h.handle===s[5]&&h.at===s[0]));
+   // An immediate split can have only a burst, and a grappling hook
+   // follows its measured tether instead of drawing the generic shot.
+   const found=first.some(f=>frame.flights.some(x=>same(x)&&x.handle===f[9]&&x.from===t&&
+    (f[4]<0?x.targetHandle===f[8]:x.target===f[4]))||
+    infected(f)||k==='winter_wyvern_splinter_blast'&&frame.iceRings.some(x=>same(x)&&x.handle===f[9]))||
+    k==='kez_grappling_claw'&&frame.kez?.some(x=>same(x)&&x.kind==='hook');
+   assert.ok(found,d.id+' missing first shot '+i+' '+k);
+   if(!agrees)add('已隐去存疑指向');
+   return;
+  }
+  assert.ok(icon,d.id+' missing cast at launch '+i+' '+k);
   if(agrees)assert.ok(point(arrow,c[17],c[18]),d.id+' missing aim '+i);
   else{
    assert.equal(arrow,null,d.id+' disputed aim '+i);

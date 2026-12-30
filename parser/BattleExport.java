@@ -508,6 +508,13 @@ public final class BattleExport {
             if ("modifier_add".equals(type)) kezPullStart=logTime(e);
             if ("modifier_remove".equals(type)) kezPullEnd=logTime(e);
         }
+        // The public event list intentionally omits private motion controllers.
+        // Recover only their clocks, never a unit identity from a display name.
+        if (game.active && realTarget && ("mars".equals(actor)||"magnataur".equals(actor)) &&
+                k!=null && (k.startsWith("modifier_mars_")||k.startsWith("modifier_magnataur_")||
+                "modifier_knockback".equals(k)) && (type.equals("modifier_add")||type.equals("modifier_remove")))
+            motionTimes.merge(new MotionStamp(actor,target,k,type.equals("modifier_add")),logTime(e),
+                (a,b)->a.equals(b)?a:-1);
         if (game.active && (type.equals("modifier_add")||type.equals("modifier_remove")) &&
                 baneKind(k)>=0 && baneTimes.size()<4096)
             baneTimes.put(new BaneStamp(baneKind(k),actor,target,type.equals("modifier_add")),logTime(e));
@@ -982,6 +989,8 @@ public final class BattleExport {
         }
         if (STRIKE.equals(c.key) || FAN.equals(c.key)) assassinCast(c,unit);
         if (RIKI_BLINK.equals(c.key) && riki(c)) rikiBlink(c,unit);
+        if (POLARITY.equals(c.key)) polarity(c,unit);
+        if (REBUKE.equals(c.key)) rebuke(c,unit);
         if (ECHO.equals(c.key) && actor>=0 && start!=null && rules.enabled(ECHO)) {
             int radius=700+areaBonus(c);
             add(regions,time,time,c.id,source,start.x,start.y,radius,0,mask(unit),
@@ -1455,6 +1464,7 @@ public final class BattleExport {
             tpEnds.put(entry.getAbility(),new Teleport(world(v.getX(),v.getY()),millis(entry.getDuration()),entry.getSerialNum()));
         }
         if (old!=null) {
+            if (MARS_BURN.equals(old.name)) endedBurns.add(old.parent);
             if (CALL_DOWN_THINKER.equals(old.name) && rules.enabled(CALL_DOWN)) callDownEnds.add(old);
             endedMods.add(old.serial);
             if (entry==null || old.serial!=entry.getSerialNum()) {
@@ -1480,6 +1490,8 @@ public final class BattleExport {
             if ("modifier_phantom_lancer_juxtapose_illusion".equals(k)) variants.put(entry.getParent(),entry.getStackCount());
         }
         if (!entry.hasAbility() && !((lancer>=0||knight>=0||terrorRoster)&&"modifier_illusion".equals(k)) && !BattleRules.control(k) && !k.equals("modifier_teleporting") && !bunkerModifier(k)) return;
+        if (ARENA_MOD.equals(k) && entry.hasCreationTime() && game.active)
+            formArena(entry.getParent(),entry.getCaster(),entry.getAbility(),entry.getCreationTime());
         Modifier mod=new Modifier(entry.getSerialNum(),entry.getParent(),entry.getCaster(),entry.getAbility(),
             entry.getAuraOwner(),k,entry.getAbilityLevel(),millis(entry.getDuration()),entry.getAura());
         modifiers.put(id,mod);
@@ -1494,6 +1506,8 @@ public final class BattleExport {
     void reset() {
         arcOrigins.clear();arcs.clear();unleash=null;
         lastEnchAttack=null;lastEnchSource=0;enchArrivals.clear();
+        marsImpacts.clear();endedBurns.clear();shieldsUp.clear();
+        lunaAreas.clear();orbitBlades.clear();heldLuna=-1;heldLunaPoint=null;
         staticLinks.clear();tricksAreas.clear();
         tuskMotions.clear();snowballs.clear();
         shredTargets.clear();barrageDamage.clear();
@@ -1507,6 +1521,7 @@ public final class BattleExport {
         leshrac=-1;earthStart=talentBoltAt=-1;boltEnds.clear();leshracAuras.clear();earlyEdicts.clear();
         ships.clear();xMarks.clear();
         timedMods.clear();ridges.clear();leaps.clear();lastShock.clear();
+        motionTimes.clear();displacements.clear();
         clearStormPacket();
         snapArcs.clear();snapPassengers.clear();
         innates.reset();
@@ -1889,7 +1904,7 @@ public final class BattleExport {
             if (UD_TOMB.equals(cast.key)) tombHealth=integer(n(parentEntity,"m_iHealth"),-1);
             // For Wukong keep the ring's measured centre stationary;
             // only the thinker's observed team mask can change.
-            Point p=fixedArmy?center:(evidence & BattleRules.FOLLOW)!=0 ?
+            Point p=fixedArmy?center:(evidence & BattleRules.FOLLOW)!=0 && !ECLIPSE.equals(cast.key) ?
                 position(entity(cast.target)) : position(parentEntity);
             int vis=mask(parentEntity);
             if (p==null) return;
@@ -3103,6 +3118,10 @@ public final class BattleExport {
     // event in this packet agrees with the source, victim and modifier.
     private int statusTime(int tick,int target,int actor,String kind,boolean start,int fallback) {
         if (target<0 || actor<0) return fallback;
+        if (!motionTimes.isEmpty()) {
+            Integer t=motionTimes.get(new MotionStamp(game.heroNames[actor],game.heroNames[target],kind,start));
+            if (t!=null && t>=0 && Math.abs(t-now)<=80) return t;
+        }
         // This private motion controller is omitted from the visible event log.
         if (actor==kezSlot && target==actor && KEZ_PULL.equals(kind)) {
             int at=start?kezPullStart:kezPullEnd;
@@ -3122,14 +3141,137 @@ public final class BattleExport {
     }
     private final Map<Integer,Modifier> timedMods=new HashMap<>();
     private void timedLink(Modifier m,int j,int actor,String skill,int tick) throws IOException {
+        timedLink(m,j,actor,skill,tick,-1);
+    }
+    private Object[] timedLink(Modifier m,int j,int actor,String skill,int tick,int cast) throws IOException {
         int from=statusTime(tick,j,actor,m.name,true,now);
+        if (cast>=0) from=Math.max(from,(int)casts.get(cast)[0]);
         Object[] prior=heroEffects.get(m.serial);
         if (prior!=null) prior[9]=from;
         Object[] row=a(from,j,key(m.name),actor,m.aura,m.serial,m.parent,m.caster,
             key(skill),-1,m.duration,m.ability,mask(entity(m.parent)));
+        if (cast>=0) {
+            row=Arrays.copyOf(row,14);
+            row[13]=cast;
+        }
         add(links,row);
         heroEffects.put(m.serial,row);
         timedMods.put(m.serial,m);
+        return row;
+    }
+
+    private static final String MAG_WAVE="magnataur_shockwave", SKEWER="magnataur_skewer",
+        HORN="magnataur_horn_toss", POLARITY="magnataur_reverse_polarity";
+    private boolean nativeMagnus(Cast c) {
+        return c!=null && c.slot>=0 && (c.flags&33)==0 && good(c.ability) && c.slot==slot(c.source) &&
+            "magnataur".equals(game.heroNames[c.slot]) && rules.enabled(c.key);
+    }
+
+    // CP1 carries the radius during the wind-up. Only use the instance
+    // attached to this caster and destroyed in the successful cast packet.
+    private void polarity(Cast c,Entity unit) throws IOException {
+        if (!nativeMagnus(c) || c.origin==null) return;
+        // A purge (e.g. Dark Pact) can finish in the same packet. In that
+        // case there is a real pull but no surviving stun serial or timer.
+        String stun="modifier_"+POLARITY+"_stun";
+        Set<Integer> pulled=new HashSet<>();
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || !(POLARITY+"_pull").equals(p.name) || p.caster!=c.source || p.end==null) continue;
+            int j=slot(p.owner);
+            if (j<0 || Objects.equals(game.teams[j],game.teams[c.slot]) || !pulled.add(j)) continue;
+            int from=statusTime(c.tick,j,c.slot,stun,true,-1);
+            if (from<0 || from!=statusTime(c.tick,j,c.slot,stun,false,-1)) continue;
+            if (pendingMods.stream().noneMatch(m->m.parent==p.owner && m.caster==c.source &&
+                    m.ability==c.ability && stun.equals(m.name) && !endedMods.contains(m.serial)))
+                instantPull(c,j,p.end,0);
+        }
+        int radius=430+areaBonus(c);
+        int proof=BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.INSTANT;
+        for (int id:endedParticles) {
+            Particle p=particles.get(id);
+            if (p==null || !POLARITY.equals(p.name) || p.caster!=c.source || p.chain!=c.source ||
+                    p.ry!=0 || p.rz!=0 || !(p.rx>0)) continue;
+            if (p.rx!=radius) return;
+            proof|=BattleRules.PARTICLE|BattleRules.SIZE;
+            break;
+        }
+        add(regions,c.time,c.time,c.id,c.source,c.origin.x,c.origin.y,radius,0,c.mask&mask(unit),
+            proof,c.time,List.of(),List.of(),BattleRules.RING,c.time,0);
+    }
+
+    // At the hand-off the entity may already be in front of Skewer.
+    // The landing attachment still reports the previous controller's end.
+    private Point magnusLanding(Cast c,int j) {
+        if (j==c.slot || !(HORN.equals(c.key) || SKEWER.equals(c.key)) || !nativeMagnus(c)) return null;
+        int h=handle(game.heroes[j]);
+        for (Modifier m:pendingMods) if (m.parent==h && m.caster==c.source &&
+                "modifier_stunned".equals(m.name) && HORN.equals(spell(entity(m.ability))) &&
+                (!HORN.equals(c.key) || c.ability==m.ability)) {
+            for (Particle p:particles.values()) if (p.age==0 && (HORN+"_land").equals(p.name) &&
+                    p.owner==h && p.victim==h) return p.end;
+        }
+        return null;
+    }
+
+    private boolean magnusWaveActive(Cast c) {
+        for (Object[] line:linear.values()) if ((int)line[6]==c.id && (int)line[7]==c.source) return true;
+        for (Linear l:starts) if (l.source==c.source && MAG_WAVE.equals(l.resource)) return true;
+        return false;
+    }
+
+    private boolean magnusModifier(Modifier m,int tick) throws IOException {
+        String skill=switch (m.name) {
+            case "modifier_magnataur_shockwave_pull" -> MAG_WAVE;
+            case "modifier_magnataur_skewer_movement","modifier_magnataur_skewer_impact" -> SKEWER;
+            case "modifier_magnataur_horn_toss","modifier_stunned" -> HORN;
+            case "modifier_magnataur_reverse_polarity_stun" -> POLARITY;
+            default -> null;
+        };
+        if (skill==null || m.isAura || m.serial<=0) return false;
+        Cast c=byAbility.get(m.ability);
+        int j=slot(m.parent);
+        if (j<0 || !nativeMagnus(c) || c.source!=m.caster || !skill.equals(c.key) ||
+                !skill.equals(spell(entity(m.ability)))) return false;
+        boolean dash=m.name.endsWith("_movement");
+        if (dash ? c.slot!=j : Objects.equals(game.teams[j],game.teams[c.slot])) return false;
+        if ("modifier_stunned".equals(m.name)) {
+            if (m.duration<=0 || now-c.time>1200) return false;
+            timedLink(m,j,c.slot,skill,tick,c.id);
+            return true;
+        }
+        if (MAG_WAVE.equals(skill)) {
+            if (!magnusWaveActive(c)) return false;
+        } else if (SKEWER.equals(skill) && !dash) {
+            // The impact controller is distinct from both damage and slow.
+            if (now-c.time>3000) return false;
+        } else if (c.tick!=tick) return false;
+        // Debuff immunity can leave an ActiveModifiers entry one update
+        // after ADD and REMOVE in the same packet. Never tag the next step
+        // as a pull or carry. Keep the serial and its true zero interval.
+        if (MAG_WAVE.equals(skill) || SKEWER.equals(skill) && !dash) {
+            int removed=statusTime(tick,j,c.slot,m.name,false,-1);
+            if (removed>=0 && removed==statusTime(tick,j,c.slot,m.name,true,-1)) {
+                Object[] link=timedLink(m,j,c.slot,skill,tick,c.id);
+                link[9]=link[0];
+                heroEffects.remove(m.serial,link);
+                timedMods.remove(m.serial);
+                return true;
+            }
+        }
+        boolean instant=POLARITY.equals(skill);
+        // A same-packet blink finishes before the new Skewer controller.
+        Point origin=MAG_WAVE.equals(skill) || SKEWER.equals(skill) && instantCuts.contains(j)
+            ?position(game.heroes[j]):null;
+        if (instant || HORN.equals(skill)) for (Particle p:particles.values()) {
+            if (p.age!=0 || p.owner!=m.parent || p.end==null) continue;
+            if (instant ? (POLARITY+"_pull").equals(p.name) && p.caster==c.source :
+                    (HORN+"_debuff").equals(p.name) && p.victim==m.parent) {
+                origin=p.end;
+                break;
+            }
+        }
+        displacement(m,c,j,tick,origin,instant);
+        return true;
     }
 
     private boolean shakerModifier(Modifier m,int j,int tick) throws IOException {
@@ -4318,12 +4460,566 @@ public final class BattleExport {
         return true;
     }
 
+    private static final String REBUKE="mars_gods_rebuke", BASH="mars_shield_bash",
+        ARENA="mars_arena_of_blood", ARENA_MOD="modifier_"+ARENA, ARENA_PUSH=ARENA_MOD+"_spear",
+        BULWARK="mars_bulwark", SHIELD_UP="modifier_"+BULWARK+"_active";
+    private boolean nativeMars(Cast c) {
+        return c!=null && c.slot>=0 && (c.flags&33)==0 && good(c.ability) && slot(c.source)==c.slot &&
+            "mars".equals(game.heroNames[c.slot]) && rules.enabled(c.key);
+    }
+
+    // CP0 is the original swing, including its rotation. Body rotation after
+    // the packet may already reflect the next order. CP1 includes AoE bonuses.
+    private void rebuke(Cast c,Entity unit) throws IOException {
+        if (!nativeMars(c) || c.level<1 || c.level>4) return;
+        int expected=475+25*c.level+areaBonus(c);
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || !BASH.equals(p.name) || p.owner!=c.source || p.origin==null ||
+                    !(Math.abs(Math.hypot(p.ux,p.uy)-1)<.01) || p.width!=expected) continue;
+            Point end=position(p.origin.x+p.width*p.ux,p.origin.y+p.width*p.uy);
+            if (end==null) return;
+            int proof=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL|
+                BattleRules.INSTANT|BattleRules.VECTOR;
+            add(regions,c.time,c.time,c.id,c.source,p.origin.x,p.origin.y,expected,0,c.mask&mask(unit),
+                proof,c.time,List.of(),List.of(),BattleRules.CONE,c.time,0,x(end),y(end),c.time,
+                -1,p.width,expected,now,now,c.clickError(end));
+            return;
+        }
+    }
+
+    // Arena's initial thinker also covers the formation period. The second
+    // modifier on that same handle starts the wall, even for overlapping casts.
+    private void formArena(int parent,int source,int ability,float created) {
+        Area z=active.get(parent);
+        if (z==null || !ARENA.equals(z.cast.key) || z.cast.source!=source ||
+                z.cast.ability!=ability || !nativeMars(z.cast)) return;
+        int at=millis(created-game.startTime);
+        if (at<z.from || at>z.from+z.normal) return;
+        z.activated=at;
+        z.evidence|=BattleRules.SPECIAL|BattleRules.WARNING;
+    }
+
+    // CP0 of the wall attack lies on the actual ring. In a packet with
+    // several victims use each hero's closest matching contact. A tied
+    // angle cannot establish the point. Never choose the latest arena.
+    private record WallStrike(Area area,Point point) {}
+    // A damage barrier can absorb the entire strike. The real push
+    // controller and its particle still identify the point on the ring.
+    // A damage record for the same contact must not add a second point.
+    private void wallContact(WallStrike wall,int at,int target) throws IOException {
+        if (wall.point==null) return;
+        List<Integer> contacts=wall.area.waves;
+        int offset=contacts.size();
+        while (offset>=4 && contacts.get(offset-4)>at) offset-=4;
+        for (int i=offset-4;i>=0 && contacts.get(i)==at;i-=4)
+            if (contacts.get(i+3)==target) return;
+        if (++points>1900000) throw new SizeLimit();
+        contacts.addAll(offset,List.of(at,x(wall.point),y(wall.point),target));
+    }
+
+    private WallStrike wallStrike(int source,int ability,int aura,Point target) {
+        if (target==null) return null;
+        WallStrike match=null;
+        for (Area z:active.values()) {
+            Cast c=z.cast;
+            if (!ARENA.equals(c.key) || c.source!=source || good(ability) && c.ability!=ability ||
+                    z.activated>now || !nativeMars(c) || z.center==null || z.radius<=0) continue;
+            Point tip=null;
+            float best=Float.POSITIVE_INFINITY;
+            for (Particle p:particles.values()) {
+                if (p.age!=0 || !(ARENA+"_spear").equals(p.name) || p.origin==null ||
+                        Math.abs(p.origin.distance(z.center)-z.radius)>1) continue;
+                float d=target.distance(p.origin);
+                if (d<best) {tip=p.origin;best=d;}
+                else if (d==best && tip!=null && !tip.near(p.origin)) tip=null;
+            }
+            if (good(aura) && aura==z.parent) return new WallStrike(z,tip);
+            if (!Float.isFinite(best)) continue;
+            if (match!=null) return null;
+            match=new WallStrike(z,tip);
+        }
+        return match;
+    }
+
+    private boolean marsControl(Modifier m,int j,int tick) throws IOException {
+        if (m.isAura || !(SHIELD_UP.equals(m.name) || ARENA_PUSH.equals(m.name) || "modifier_knockback".equals(m.name)))
+            return false;
+        if (SHIELD_UP.equals(m.name)) {
+            if (m.parent!=m.caster || !"mars".equals(game.heroNames[j]) ||
+                    !BULWARK.equals(spell(entity(m.ability))) || !rules.enabled(BULWARK)) return false;
+            Cast c=byAbility.get(m.ability);
+            int id=nativeMars(c) && c.tick==tick && c.source==m.caster && BULWARK.equals(c.key)?c.id:-1;
+            Object[] row=timedLink(m,j,j,BULWARK,tick,id);
+            shieldsUp.add(new RaisedShield(row));
+            return true;
+        }
+        Point start=null;
+        Cast c;
+        WallStrike wall=null;
+        if (ARENA_PUSH.equals(m.name)) {
+            wall=wallStrike(m.caster,m.ability,m.aura,position(game.heroes[j]));
+            if (wall==null) return false;
+            c=wall.area.cast;
+        } else {
+            c=byAbility.get(m.ability);
+            if (!nativeMars(c) || !REBUKE.equals(c.key) || c.source!=m.caster || c.tick!=tick) return false;
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source && p.binding==m.parent &&
+                    (BASH+"_crit").equals(p.name) && p.end!=null) {start=p.end;break;}
+        }
+        if (Objects.equals(game.teams[j],game.teams[c.slot]) || !c.key.equals(spell(entity(m.ability)))) return false;
+        displacement(m,c,j,tick,start,false);
+        if (wall!=null && timedMods.get(m.serial)==m)
+            wallContact(wall,(int)heroEffects.get(m.serial)[0],j);
+        return true;
+    }
+
+    // Encode the actual yaw in thousandths of a degree. A single segment
+    // covers movement in any direction while the hero keeps facing forward.
+    private final List<RaisedShield> shieldsUp=new ArrayList<>();
+    private final class RaisedShield {
+        final Object[] link;
+        int from,yaw=-1,vision;
+        boolean sampled;
+        Point origin;
+        RaisedShield(Object[] link){this.link=link;from=(int)link[0];}
+        void close(int end) throws IOException {
+            if (origin==null || yaw<0 || from>=end) return;
+            double rad=Math.toRadians(yaw/1000.);
+            Point axis=position(origin.x+1000*(float)Math.cos(rad),origin.y+1000*(float)Math.sin(rad));
+            int j=(int)link[1];
+            if (axis!=null) phase(from,end,j,BULWARK,(int)link[6],j,origin,axis,vision,(int)link[5],yaw);
+        }
+        boolean sample(int tick) throws IOException {
+            Entity hero=entity((int)link[6]);
+            int end=(int)link[9];
+            if (end<0 && (!awake(hero) || deleted.contains((int)link[6]))) {
+                // Death and removal can share a log time one tick past
+                // the packet clock. A later serial deletion must not move it.
+                int j=(int)link[1],serial=(int)link[5];
+                link[9]=end=Math.max(from,statusTime(tick,j,j,SHIELD_UP,false,now));
+                if (heroEffects.remove(serial,link)) timedMods.remove(serial);
+            }
+            if (end>=0 && origin!=null) {close(end);return true;}
+            Object value=hero==null?null:ReplayExport.p(hero,"CBodyComponent.m_angRotation");
+            int angle=-1;
+            if (value instanceof skadistats.clarity.model.Vector v && v.getDimension()>=2 &&
+                    Float.isFinite(v.getElement(1))) angle=Math.floorMod(Math.round(v.getElement(1)*1000),360000);
+            if (yaw!=angle || origin==null) {
+                if (sampled) {close(now);from=Math.max(from,now);}
+                yaw=angle;origin=position(hero);vision=mask(hero);
+            }
+            sampled=true;
+            if (end<0) return false;
+            close(end);
+            return true;
+        }
+    }
+
+    private void marsPacket(int tick) throws IOException {
+        // A toggle can begin and end inside a single packet, leaving no
+        // ActiveModifiers entry. Require BOTH clocks and the actual cast.
+        if (shieldsUp.isEmpty() && !motionTimes.isEmpty() && rules.enabled(BULWARK)) {
+            Integer on=motionTimes.get(new MotionStamp("mars","mars",SHIELD_UP,true));
+            Integer off=motionTimes.get(new MotionStamp("mars","mars",SHIELD_UP,false));
+            if (on!=null && off!=null && on>=0 && off>on && Math.abs(off-now)<=80) {
+                for (var it=recent.descendingIterator();it.hasNext();) {
+                    Cast c=it.next();
+                    if (c.tick!=tick) break;
+                    if (BULWARK.equals(c.key) && nativeMars(c) && c.time==on && BULWARK.equals(spell(entity(c.ability)))) {
+                        Object[] row=a(on,c.slot,key(SHIELD_UP),c.slot,0,0,c.source,c.source,key(BULWARK),off,
+                            off-on,c.ability,c.mask&mask(entity(c.source)),c.id);
+                        add(links,row);
+                        shieldsUp.add(new RaisedShield(row));
+                        break;
+                    }
+                }
+            }
+        }
+        for (var it=shieldsUp.iterator();it.hasNext();) if (it.next().sample(tick)) it.remove();
+        for (int i=hits.size()-1;i>=0;i--) {
+            Object[] h=hits.get(i);
+            if ((int)h[7]!=tick) break;
+            boolean bash=h[1].equals(names.get(REBUKE));
+            if (!bash && !h[1].equals(names.get(ARENA))) continue;
+            int actor=(int)h[2],target=(int)h[3];
+            if (actor<0 || target<0 || Objects.equals(game.teams[actor],game.teams[target]) || (int)h[9]<=0 ||
+                    !"mars".equals(game.heroNames[actor]) || slot((int)h[8])!=target) continue;
+            int source=handle(game.heroes[actor]);
+            if (bash) {
+                for (var it=recent.descendingIterator();it.hasNext();) {
+                    Cast c=it.next();
+                    if (c.tick!=tick) break;
+                    if (REBUKE.equals(c.key) && c.source==source && nativeMars(c)) {h[13]=c.id;break;}
+                }
+            } else {
+                WallStrike wall=wallStrike(source,0,0,position(game.heroes[target]));
+                if (wall==null) continue;
+                h[13]=wall.area.cast.id;
+                wallContact(wall,(int)h[0],target);
+            }
+        }
+    }
+
+    private static final String MARS_SPEAR="mars_spear", MARS_IMPALE="modifier_mars_spear_impale",
+        MARS_PIN="modifier_mars_spear_stun", MARS_IMPACT="mars_spear_impact",
+        MARS_BURN="modifier_special_mars_spear_burning_trail_burn";
+    private final List<Particle> marsImpacts=new ArrayList<>();
+    private final Set<Integer> endedBurns=new HashSet<>();
+
+    private boolean marsSpearModifier(Modifier m,int j,int tick) throws IOException {
+        if (m.isAura || !(MARS_PIN.equals(m.name)||MARS_IMPALE.equals(m.name)||"modifier_knockback".equals(m.name))) return false;
+        Cast c=byAbility.get(m.ability);
+        if (c==null || !MARS_SPEAR.equals(c.key) || c.source!=m.caster || c.slot<0 || Objects.equals(game.teams[j],game.teams[c.slot]) ||
+                !"mars".equals(game.heroNames[c.slot]) || !rules.enabled(c.key) || now-c.time>1500 ||
+                !MARS_SPEAR.equals(spell(entity(m.ability)))) return false;
+        if (MARS_PIN.equals(m.name)) timedLink(m,j,c.slot,c.key,tick,c.id);
+        else displacement(m,c,j,tick,null,false);
+        return true;
+    }
+
+    // Two simulation ticks can share one packet. Test the measured segment
+    // within that interval, clamped to the launch and to the reported range.
+    static boolean marsSweep(double x,double y,double vx,double vy,int elapsed,double distance,double tolerance) {
+        double speed=Math.hypot(vx,vy);
+        if (!(speed>0 && distance>0 && elapsed>=0)) return false;
+        double lo=Math.max(0,(elapsed-70)*speed/1000),hi=Math.min(distance,(elapsed+70)*speed/1000);
+        double along=Math.max(lo,Math.min(hi,(x*vx+y*vy)/speed));
+        return lo<=hi && Math.hypot(x-vx*along/speed,y-vy*along/speed)<=tolerance;
+    }
+    private boolean marsSweep(Object[] f,double x,double y,int tolerance) {
+        return marsSweep(x-(float)f[10],y-(float)f[11],(float)f[12],(float)f[13],now-(int)f[0],(float)f[16],tolerance);
+    }
+
+    // The Shard's periodic damage shares the inflictor. A contact needs
+    // a unique hit and a live flight. For damage without a controller
+    // (e.g. a lethal hit), also require a measured sweep and no burn.
+    private void marsSpearHits() {
+        for (int i=hits.size()-1;i>=0;i--) {
+            Object[] h=hits.get(i);
+            if ((int)h[7]!=packetTick) break;
+            int actor=(int)h[2],j=(int)h[3],victim=(int)h[8];
+            if (!h[1].equals(names.get(MARS_SPEAR)) || actor<0 || j<0 || Objects.equals(game.teams[actor],game.teams[j]) || (int)h[9]<=0 ||
+                    !"mars".equals(game.heroNames[actor]) || slot(victim)!=j) continue;
+            Object[] flight=null;
+            for (Object[] f:linear.values()) if (f[2].equals(h[1]) && f[3].equals(actor) && (int)f[6]>=0 &&
+                    f[7].equals(handle(game.heroes[actor]))) {
+                if (flight!=null) {flight=null;break;}
+                flight=f;
+            }
+            if (flight==null) continue;
+            boolean unique=true;
+            for (int q=hits.size()-1;q>=0;q--) {
+                Object[] other=hits.get(q);
+                if ((int)other[7]!=packetTick) break;
+                if (q!=i && h[1].equals(other[1]) && h[2].equals(other[2]) && h[8].equals(other[8]) &&
+                        (int)other[9]>0) {unique=false;break;}
+            }
+            if (!unique) continue;
+            Object[] c=casts.get((int)flight[6]);
+            boolean carried=false;
+            for (Modifier m:pendingMods) if (m.parent==victim && c[5].equals(m.caster) && c[6].equals(m.ability) &&
+                    (MARS_IMPALE.equals(m.name) || "modifier_knockback".equals(m.name))) {carried=true;break;}
+            if (!carried) {
+                // The hero hull adds 24 units, integer rounding at most one.
+                int width=(int)flight[18];
+                if (width<=0 || !marsSweep(flight,(int)h[5],(int)h[6],width+25) || endedBurns.contains(victim) ||
+                        modifiers.values().stream().anyMatch(m->m.parent==victim && MARS_BURN.equals(m.name))) continue;
+            }
+            h[13]=flight[6];
+        }
+    }
+
+    // The combat log can be a tick on either side of the packet clock.
+    // Use this same contact for the projectile and all its passengers.
+    private int marsPinTime(int actor,int source,int ability) {
+        int at=-1;
+        for (Modifier pin:pendingMods) if (MARS_PIN.equals(pin.name) && pin.caster==source &&
+                pin.ability==ability && slot(pin.parent)>=0) {
+            int t=statusTime(packetTick,slot(pin.parent),actor,MARS_PIN,true,now);
+            if (at<0 || t<at) at=t;
+        }
+        return at;
+    }
+
+    // CP0 is the spear tip (not a passenger's body), CP1 the velocity.
+    // A double pin sends two copies of the very same collision particle.
+    private void marsSpearImpact(Object[] f) throws IOException {
+        int cast=(int)f[6],actor=(int)f[3];
+        if (cast<0 || actor<0 || !"mars".equals(game.heroNames[actor]) || !f[2].equals(names.get(MARS_SPEAR))) return;
+        int pin=marsPinTime(actor,(int)f[7],(int)casts.get(cast)[6]);
+        int at=Math.max((int)f[0],pin<0?now:pin);
+        f[1]=at;
+        Point point=null;
+        for (Particle p:marsImpacts) if (p.origin!=null && f[7].equals(p.caster) &&
+                Math.hypot(p.ux-(float)f[12],p.uy-(float)f[13])<1 && marsSweep(f,p.origin.x,p.origin.y,1)) {
+            if (point!=null && !point.near(p.origin)) return;
+            point=p.origin;
+        }
+        if (point==null) return;
+        int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.INSTANT|BattleRules.TERMINAL;
+        add(regions,at,at,cast,f[9],point.x,point.y,0,0,0,proof,at,List.of(),List.of(),0,at,0,0,0,at,-1,0,0,f[0],now,-1);
+    }
+
+    // Lucent Beam and Eclipse both log damage as luna_lucent_beam.
+    // Keep the original key, distinguish the two with the particle's two
+    // full handles and link the result to the real cast via hits[13].
+    private static final String LUCENT="luna_lucent_beam", LUNAR_ORBIT="luna_lunar_orbit",
+        ORBIT_FX="luna_moon_glaive_shield", ECLIPSE="luna_eclipse";
+    private static final int ECLIPSE_OVERLAP=1<<27;
+    private final Map<Integer,Area> lunaAreas=new LinkedHashMap<>();
+
+    // During Pulverize CBodyComponent stores a local offset. The orbit
+    // blades remain in world space. Fit a circle (an incomplete set need
+    // not have its centroid on the caster) and check every blade against
+    // the radius already measured before pickup.
+    private final Map<Integer,int[]> orbitBlades=new HashMap<>();
+    private int heldLuna=-1;
+    private Point heldLunaPoint;
+    private void rememberOrbit(Area z,Particle first) {
+        if (slot("primal_beast")<0) return;
+        int[] blades=new int[5];
+        int count=0;
+        for (Particle p:particles.values()) if (p.age==0 && p.caster==first.caster &&
+                p.owner==p.binding && good(p.owner) && ORBIT_FX.equals(p.name) &&
+                p.ry==first.ry && p.rz==first.rz) {
+            if (count==blades.length) return;
+            for (int i=0;i<count;i++) if (blades[i]==p.owner) return;
+            blades[count++]=p.owner;
+        }
+        if (count>=4) orbitBlades.put(z.serial,Arrays.copyOf(blades,count));
+    }
+    private void heldOrbit(Area z,int[] blades) {
+        Entity unit=entity(z.parent);
+        int parent=integer(n(unit,"CBodyComponent.m_hParent"),0),actor=slot(parent);
+        if (actor<0 || !"primal_beast".equals(game.heroNames[actor]) || z.waves.isEmpty()) return;
+        Entity beast=entity(parent);
+        if (mask(unit)!=15 || mask(beast)!=15) return;
+        Point host=position(beast);
+        if (host==null) return;
+        Point[] pts=new Point[blades.length];
+        for (int i=0;i<pts.length;i++) if ((pts[i]=position(entity(blades[i])))==null) return;
+        Point a=pts[0],b=pts[1],c=pts[2];
+        double u=b.x-a.x,v=b.y-a.y,x=c.x-a.x,y=c.y-a.y,d=2*(u*y-v*x);
+        if (Math.abs(d)<1) return;
+        double ab=u*u+v*v,ac=x*x+y*y;
+        Point center=position((float)(a.x+(ab*y-ac*v)/d),(float)(a.y+(ac*u-ab*x)/d));
+        if (center==null || center.distance(host)>512) return;
+        int radius=z.waves.get(z.waves.size()-1)-z.radius;
+        for (Point p:pts) if (Math.abs(p.distance(center)-radius)>1) return;
+        heldLuna=z.cast.slot;
+        heldLunaPoint=center;
+    }
+
+    private boolean nativeLuna(Cast c) {
+        return c!=null && c.slot>=0 && "luna".equals(game.heroNames[c.slot])
+            && (c.flags&(1|32))==0 && rules.enabled(c.key);
+    }
+    private void lunaArea(Modifier m,int tick) {
+        boolean orbit=m.name.equals("modifier_"+ORBIT_FX);
+        Cast c=byAbility.get(m.ability);
+        if (!nativeLuna(c) || m.isAura || m.serial<=0 || c.tick!=tick || c.source!=m.caster
+                || !(orbit?LUNAR_ORBIT:ECLIPSE).equals(c.key)) return;
+        boolean scepter=(c.flags&2)!=0;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || p.caster!=c.source) continue;
+            int flags=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE;
+            Area z;
+            if (orbit) {
+                if (!ORBIT_FX.equals(p.name) || m.parent!=c.source || c.origin==null ||
+                        !good(p.binding) || p.owner!=p.binding || !(p.ry>0 && p.ry<=500) ||
+                        m.duration<=0 || millis(p.rz)!=m.duration) continue;
+                z=new Area(c,m.parent,m.serial,c.time,m.duration,c.origin,flags|BattleRules.FOLLOW);
+                z.peer=p.binding;
+                rememberOrbit(z,p);
+                z.measured=p.ry;
+            } else {
+                if (!(ECLIPSE+"_cast").equals(p.name) || p.origin==null ||
+                        !(p.rx>0 && p.rx<=2000) || c.level<1 || c.level>3) continue;
+                if (good(p.binding)) {
+                    if (m.parent!=p.binding || !scepter && m.parent!=c.source) continue;
+                    flags|=BattleRules.FOLLOW;
+                } else if (p.binding!=0 || !scepter || m.parent!=c.source) continue;
+                // This modifier has no announced duration. Estimate with
+                // the 7.42 pulse count and the sampled packet cadence
+                // (0.625/0.3125 s). Actual removal only clips the window.
+                int normal=1875*(scepter?c.level:c.level+1);
+                z=new Area(c,m.parent,m.serial,c.time,normal,p.origin,flags);
+                z.measured=p.rx;
+            }
+            z.radius=Math.round(z.measured);
+            if ((z.evidence&BattleRules.FOLLOW)!=0) z.firstMask=mask(entity(z.parent));
+            lunaAreas.put(m.serial,z);
+            p.used=true;
+            return;
+        }
+    }
+    private boolean lunaStun(Modifier m,int tick) {
+        int actor=slot(m.caster),target=slot(m.parent);
+        if (m.isAura || m.duration<=0 || actor<0 || target<0 || !good(m.ability) || !rules.enabled(LUCENT)) return false;
+        if ("luna".equals(game.heroNames[actor])) return LUCENT.equals(spell(entity(m.ability)));
+        if (!"luna".equals(game.heroNames[target])) return false;
+        // Counterspell can remove its temporary button before the packet
+        // ends. Require the original cast and a beam with reversed handles.
+        String skill=spell(entity(m.ability));
+        if (skill!=null && !LUCENT.equals(skill)) return false;
+        for (var it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick!=tick) break;
+            if (!LUCENT.equals(c.key) || !nativeLuna(c) || c.source!=m.parent || c.target!=m.caster) continue;
+            for (Particle p:particles.values()) if (p.age==0 && LUCENT.equals(p.name) &&
+                    p.caster==m.caster && p.binding==m.caster && p.victim==m.parent) return true;
+        }
+        return false;
+    }
+    private void lunaHit(Object[] hit,int tick) {
+        int actor=(int)hit[2],target=(int)hit[3],victim=(int)hit[8],time=(int)hit[0];
+        if (actor<0 || target<0 || (int)hit[9]<=0 || ((int)hit[12]&(32|128))!=0 || slot(victim)!=target) return;
+        int source=handle(game.heroes[actor]);
+        Particle beam=null,impact=null;
+        boolean firstImpact=false;
+        for (Particle p:particles.values()) {
+            if (p.age!=0 || p.used || p.caster!=source || p.binding!=source || p.victim!=victim) continue;
+            if (LUCENT.equals(p.name) && beam==null) beam=p;
+            if ((ECLIPSE+"_impact").equals(p.name) && impact==null) {
+                impact=p;
+                firstImpact=beam==null;
+            }
+        }
+        if (beam!=null && !firstImpact) for (var it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick!=tick) break;
+            if (!LUCENT.equals(c.key) || c.time!=time || !nativeLuna(c)) continue;
+            // CP1 identifies each additional target of the level 25
+            // talent. Reflections have the two original handles reversed.
+            if (c.source!=source && !(c.source==victim && c.target==source)) continue;
+            hit[13]=c.id;beam.used=true;
+            return;
+        }
+        if (impact==null) return;
+        Area match=null;
+        for (Area z:lunaAreas.values()) {
+            if (!ECLIPSE.equals(z.cast.key) || z.cast.source!=source || z.from>time) continue;
+            if (match!=null) {
+                // Refresher can leave two Eclipses in progress. The impact
+                // particle identifies the victim and spell, but carries no
+                // modifier serial. Preserve the unassigned cast reference.
+                hit[12]=(int)hit[12]|ECLIPSE_OVERLAP;
+                impact.used=true;
+                return;
+            }
+            match=z;
+        }
+        if (match!=null) {hit[13]=match.cast.id;impact.used=true;return;}
+        // A same-packet death can leave no live modifier serial. The
+        // launch and the first impact still prove that single hit.
+        for (var it=recent.descendingIterator();it.hasNext();) {
+            Cast c=it.next();
+            if (c.tick!=tick) break;
+            if (!ECLIPSE.equals(c.key) || c.source!=source || c.time!=time || !nativeLuna(c)) continue;
+            for (Particle p:particles.values()) if (p.age==0 && p.caster==source &&
+                    (ECLIPSE+"_cast").equals(p.name) && p.origin!=null && p.rx>0) {
+                hit[13]=c.id;impact.used=true;
+                return;
+            }
+        }
+    }
+    // Prophet's Pendulum pays old damage before reducing its balance,
+    // then banks part of the incoming hit before that damage is logged.
+    // Require the full drop/rise sequence on the same hero. A damage
+    // threshold would discard real hits on a nearly dead target.
+    static int releasedBeams(List<?> events,int tick,String target) {
+        int bank=-1,low=-1,paid=0;
+        boolean incoming=false;
+        for (int i=events.size()-1;i>=0;i--) {
+            Object[] e=(Object[])events.get(i);
+            boolean current=(int)e[0]==tick;
+            if (!current && (low<0 || paid==0)) break;
+            if (!target.equals(e[4])) continue;
+            if ("modifier_item_prophets_pendulum".equals(e[5])) {
+                if (!"modifier_stack_event".equals(e[2]) || !(e[6] instanceof Number value)) break;
+                int balance=value.intValue();
+                if (low>=0) return balance>low?paid:0;
+                if (incoming && bank>balance) low=balance;
+                bank=balance;
+            } else if (current && "damage".equals(e[2]) && LUCENT.equals(e[5]) && "luna".equals(e[3]) &&
+                    e[6] instanceof Number amount && amount.intValue()>0) {
+                if (low>=0) paid++;
+                else {incoming=true;bank=-1;}
+            }
+        }
+        return 0;
+    }
+    private boolean deferredBeam(int first,int i,int tick) {
+        Object[] h=hits.get(i);
+        int source=(int)h[2],target=(int)h[3],prior=0;
+        if (source<0 || target<0 || !"luna".equals(game.heroNames[source])) return false;
+        for (int j=first;j<hits.size();j++) {
+            Object[] other=hits.get(j);
+            if (j==i || !h[1].equals(other[1]) || !h[2].equals(other[2]) || !h[8].equals(other[8]) ||
+                    ((int)other[12]&(32|128))!=0) continue;
+            if (j>i) return releasedBeams(game.events,tick,game.heroNames[target])>prior;
+            prior++;
+        }
+        return false;
+    }
+    private void lunaPacket(int tick) throws IOException {
+        Integer key=names.get(LUCENT);
+        if (key!=null) {
+            // Both beams can strike one target in the same millisecond.
+            // Consume matching particles in combat-log order: the lethal
+            // second hit may have a different amount.
+            int first=hits.size();
+            while (first>0 && (int)hits.get(first-1)[7]==tick) first--;
+            for (int i=first;i<hits.size();i++) {
+                Object[] h=hits.get(i);
+                if (key.equals(h[1]) && !deferredBeam(first,i,tick)) lunaHit(h,tick);
+            }
+        }
+        for (var it=lunaAreas.values().iterator();it.hasNext();) {
+            Area z=it.next();
+            boolean orbit=LUNAR_ORBIT.equals(z.cast.key);
+            if (endedMods.contains(z.serial) || deleted.contains(z.parent)) {
+                int end=statusTime(tick,slot(z.parent),z.cast.slot,
+                    "modifier_"+(orbit?ORBIT_FX:ECLIPSE),false,now);
+                trimAfter(z.waves,4,end-1);
+                trimAfter(z.changes,4,end-1);
+                orbitBlades.remove(z.serial);
+                z.finish(end);
+                it.remove();
+            } else if (orbit) {
+                int[] blades=orbitBlades.get(z.serial);
+                if (blades!=null) heldOrbit(z,blades);
+                // Sample one expanding blade up to its plateau. CP1.y is
+                // collision size. Never duplicate the hero's full path.
+                if (now-z.from>1000) continue;
+                Point hero=position(entity(z.parent)),blade=position(entity(z.peer));
+                if (hero==null || blade==null) continue;
+                int distance=Math.round(hero.distance(blade)),i=z.waves.size();
+                int outer=z.radius+distance;
+                if (distance<=0 || distance>350 || i>0 && outer<=z.waves.get(i-1)) continue;
+                int t=Math.max(now,z.from);
+                if (i>0 && z.waves.get(i-4)==t) z.waves.subList(i-4,i).clear();
+                else if (++points>1900000) throw new SizeLimit();
+                z.waves.add(t);z.waves.add(blade.ix());z.waves.add(blade.iy());z.waves.add(outer);
+            } else if ((z.evidence&BattleRules.FOLLOW)!=0 && slot(z.parent)<0) {
+                z.sample();
+            }
+        }
+    }
+
     private void modifierStart(Modifier m,int tick) throws IOException {
         if (axeTaunt(m,tick) || phoenixModifier(m,tick) || arcOrTimedEffect(m,tick)) return;
         if (vsMissileStun(m,tick)) return;
         if (alchemistModifier(m,tick) || breakerModifier(m,tick) || dragonModifier(m,tick)) return;
         if (WOLF_PREP.equals(m.name) || WOLF_FORM.equals(m.name)) {
             wolfShift(m,tick);
+            return;
+        }
+        if (magnusModifier(m,tick)) return;
+        if (m.name.equals("modifier_"+ORBIT_FX) || m.name.equals("modifier_"+ECLIPSE))
+            lunaArea(m,tick);
+        if ("modifier_stunned".equals(m.name) && lunaStun(m,tick)) {
+            timedLink(m,slot(m.parent),slot(m.caster),LUCENT,tick);
             return;
         }
         if (kezSlot>=0 && kezModifier(m,tick)) return;
@@ -4397,6 +5093,7 @@ public final class BattleExport {
             if (graspRoot) note("gorgonRootEvidence");
         }
         int j=slot(m.parent);
+        if (j>=0 && (marsSpearModifier(m,j,tick) || marsControl(m,j,tick))) return;
         if (j>=0 && m.parent==m.caster && ("modifier_"+RAZOR_EYE).equals(m.name) &&
                 RAZOR_EYE.equals(spell(entity(m.ability))) && rules.enabled(RAZOR_EYE)) {
             // Refresher can leave two independent serials on the same hero.
@@ -5452,6 +6149,8 @@ public final class BattleExport {
                 if (i==21 && v.getX()==v.getY() && v.getX()==v.getZ()) p.waveDuration=v.getX();
                 return;
             }
+            if (i==1 && BASH.equals(p.name) && v.getX()==v.getY() && v.getY()==v.getZ()) p.width=v.getX();
+            if (MARS_IMPACT.equals(p.name) && i==1) {p.ux=v.getX();p.uy=v.getY();}
             if (SONG_RING.equals(p.name) && i==1) p.width=v.getX();
             if (PH_FIRE_LAUNCH.equals(p.name)) {
                 if (i==2) p.axis=world(v.getX(),v.getY());
@@ -5483,7 +6182,7 @@ public final class BattleExport {
             // supply a missing value nor overwrite either one.
             if (i==0 && !BattleRules.AFTERIMAGE.equals(p.name)) {
                 p.origin=world(v.getX(),v.getY());p.startZ=v.getZ();
-                if (cp.hasOrientation() && p.name.startsWith("invoker_glacierwall")) {
+                if (cp.hasOrientation() && (p.name.startsWith("invoker_glacierwall") || BASH.equals(p.name))) {
                     var q=cp.getOrientation();
                     p.ux=1-2*q.getZ()*q.getZ();
                     p.uy=2*q.getZ()*q.getW();
@@ -5540,6 +6239,7 @@ public final class BattleExport {
             if (cp.getControlPoint()==1) {
                 p.victim=cp.getEntityHandle();
                 if ((LAGUNA_FX.equals(p.name) || ROAR.equals(p.name) || BOLT_FX.equals(p.name) || RIKI_BLINK.equals(p.name) || lickParticle(p.name) ||
+                        (HORN+"_debuff").equals(p.name) || (HORN+"_land").equals(p.name) ||
                         FADE_BOLT.equals(p.name) || (FADE_BOLT+"_head").equals(p.name)) && cp.hasFallbackPosition()) {
                     var v=cp.getFallbackPosition();
                     p.end=world(v.getX(),v.getY());
@@ -8889,7 +9589,10 @@ public final class BattleExport {
                     !(Math.abs(Math.hypot(l.vx,l.vy)-1100)<=1) ||
                     !(Math.hypot(l.ax,l.ay)<=1)) width=null;
         }
-        if (width!=null && (BattleRules.IMPALE.equals(k) || GALE.equals(k))
+        boolean mars=MARS_SPEAR.equals(k) && actor>=0 && "mars".equals(game.heroNames[actor]) && cast!=null &&
+            cast.source==l.source && cast.tick==packetTick && rules.enabled(k) && k.equals(l.resource);
+        if (MARS_SPEAR.equals(k) && !mars) width=null;
+        if (width!=null && (BattleRules.IMPALE.equals(k) || GALE.equals(k) || mars)
                 && !(l.fowRadius>0 && Math.abs(l.fowRadius-(width.near()+bonus))<=1))
             width=null;
         if (width!=null && TIDE_GUSH.equals(k)
@@ -8922,6 +9625,11 @@ public final class BattleExport {
         Object[] line=a(now,0,key(k),actor,-1,2,cast==null?-1:cast.id,l.source,0,l.id,
                 l.origin.x,l.origin.y,l.vx,l.vy,l.ax,l.ay,l.distance,l.maxSpeed,
                 width==null?meteorSize:width.near()+bonus,width==null?meteorSize:width.far()+bonus);
+        if (MAG_WAVE.equals(k) && MAG_WAVE.equals(l.resource) && nativeMagnus(cast) && cast.source==l.source) {
+            int radius=200+areaBonus(cast);
+            if (Math.abs(radius-l.fowRadius)<1) line[18]=line[19]=radius;
+        }
+        if (mars && Math.abs(cast.time-now)<=70) line[0]=cast.time;
         if (cast!=null && TIDAL.equals(k) && cast.source==l.source && rules.enabled(k) &&
                 "kunkka_shard_tidal_wave".equals(l.resource) && Math.abs(l.distance-1800)<1 &&
                 Math.abs(Math.hypot(l.vx,l.vy)-700)<1) {
@@ -8953,6 +9661,7 @@ public final class BattleExport {
         movementMarkers.clear();
         meteorDrops.removeIf(q->now-q.from>1500);
         for (Linear l:starts) startLine(l);
+        if (!linear.isEmpty() && names.containsKey(MARS_SPEAR) && rules.enabled(MARS_SPEAR)) marsSpearHits();
         for (int h:stops) {
             Object[] row=linear.remove(h);
             Ship ship=ships.remove(h);
@@ -8979,12 +9688,14 @@ public final class BattleExport {
                 // A same-tick destroy still proves a launch. A zero length
                 // interval must not invent visible travel or a hit.
                 row[1]=chakramTurns.getOrDefault((int)row[6],now);
+                if (row[2].equals(names.get(MARS_SPEAR)) && rules.enabled(MARS_SPEAR)) marsSpearImpact(row);
                 add(flights,row);
                 if (ship!=null && ship.cast.id==(int)row[6]) shipImpact(ship,h);
                 if (landing!=null) flameImpact(landing);
                 tuskWall(row);
             }
         }
+        marsImpacts.clear();endedBurns.clear();
         dodges.clear();launches.clear();starts.clear();stops.clear();flameStarts.clear();
         grenadeLaunches.clear();
     }
@@ -9119,6 +9830,85 @@ public final class BattleExport {
                 BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT|
                 (z.evidence&BattleRules.SECONDARY),at,List.of(),List.of(),0,at,z.serial,
                 0,0,at,-1,0,size,now,now,-1,z.bindingName);
+        }
+    }
+    // One displacement per controller serial, regardless of the number of
+    // damage ticks. A stun can outlast the motion, or replace it on impact.
+    private record MotionStamp(String actor,String target,String name,boolean start) {}
+    private final Map<MotionStamp,Integer> motionTimes=new HashMap<>();
+    private record Displacement(Modifier mod,Cast cast,int target,Point from,int vision,Object[] link) {}
+    private final Map<Integer,Displacement> displacements=new LinkedHashMap<>();
+    private void instantPull(Cast c,int j,Point origin,int serial) throws IOException {
+        Entity hero=game.heroes[j];
+        if (!previousHeroAlive[j] || previousHeroHandle[j]!=handle(hero)) return;
+        Point from=origin==null?previous[j]:origin,to=position(hero);
+        if (from==null || to==null || from.near(to)) return;
+        int vision=previousHeroMask[j]&mask(hero)&mask(game.heroes[c.slot]);
+        add(moves,c.time,c.time,c.id,j,x(from),y(from),x(to),y(to),vision,handle(hero),0,serial);
+        instantCuts.add(j);
+    }
+    private void displacement(Modifier m,Cast c,int j,int tick,Point origin,boolean instant) throws IOException {
+        if (j<0 || c.slot<0 || m.serial<=0 || slot(m.parent)!=j) return;
+        Object[] link=timedLink(m,j,c.slot,c.key,tick,c.id);
+        if (instant) {
+            instantPull(c,j,origin,m.serial);
+            return;
+        }
+        if (c.tick==tick && (m.name.equals("modifier_magnataur_skewer_movement") ||
+                m.name.equals("modifier_magnataur_horn_toss"))) link[0]=c.time;
+        Entity hero=game.heroes[j];
+        if (!previousHeroAlive[j] || previousHeroHandle[j]!=handle(hero)) return;
+        Point start=origin;
+        if (start==null && SKEWER.equals(c.key)) start=magnusLanding(c,j);
+        if (start==null) start=previous[j];
+        if (start==null) return;
+        int vision=previousHeroMask[j]&mask(hero)&mask(game.heroes[c.slot]);
+        displacements.put(m.serial,new Displacement(m,c,j,start,vision,link));
+    }
+
+    private void finishDisplacements() throws IOException {
+        for (var it=displacements.values().iterator();it.hasNext();) {
+            Displacement d=it.next();
+            Modifier m=d.mod;
+            int j=d.target,from=(int)d.link[0],end=(int)d.link[9];
+            Entity hero=game.heroes[j];
+            boolean lost=handle(hero)!=m.parent || !awake(hero) || deleted.contains(m.parent);
+            Point to=null;
+            if (lost) {
+                // Keep the observed prefix of a fatal displacement. A death
+                // position or replacement handle must not become its landing.
+                if (end<0) {
+                    d.link[9]=end=Math.max(from,now);
+                    timedMods.remove(m.serial);
+                    heroEffects.remove(m.serial,d.link);
+                }
+                if (previousHeroAlive[j] && previousHeroHandle[j]==m.parent) to=previous[j];
+            } else if (MAG_WAVE.equals(d.cast.key) && instantCuts.contains(j) &&
+                    previousHeroHandle[j]==m.parent && previousHeroAlive[j]) {
+                // A blink or phase can remove the controller in its launch
+                // packet. Its destination belongs to that next skill.
+                to=previous[j];
+            } else if ("modifier_magnataur_horn_toss".equals(m.name)) {
+                to=magnusLanding(d.cast,j);
+                if (to!=null && end<0) end=now;
+            }
+            if (MARS_IMPALE.equals(m.name)) {
+                // An impale can linger after a pin, including a lethal one.
+                // Keep the raw serial lifetime independent of the motion.
+                int stop=marsPinTime(d.cast.slot,m.caster,m.ability);
+                if (stop<0) for (int id:stops) {
+                    Object[] f=linear.get(id);
+                    if (f!=null && (int)f[6]==d.cast.id) {stop=now;break;}
+                }
+                if (stop>=0 && (end<0 || end>stop)) end=stop;
+            }
+            if (end<0 && game.active) continue;
+            it.remove();
+            if (end<0) end=now;
+            if (to==null && !lost) to=position(hero);
+            if (to==null || end<=from || d.from.near(to)) continue;
+            int vis=d.vision&(lost?previousHeroMask[j]:mask(hero))&mask(game.heroes[d.cast.slot]);
+            add(moves,from,end,d.cast.id,j,x(d.from),y(d.from),x(to),y(to),vis,m.parent,0,m.serial);
         }
     }
     private record Motion(Cast cast,int target,int start,Point from,int visibility,Point requested) {}
@@ -10379,10 +11169,20 @@ public final class BattleExport {
         for (Modifier m:pendingMods) if (!endedMods.contains(m.serial)) modifierStart(m,tick);
         updatePhoenix(tick);
         if (!arcs.isEmpty() || !arcOrigins.isEmpty() || unleash!=null) updateArcs();
+        int previousHeld=heldLuna;
+        heldLuna=-1;
+        if (!lunaAreas.isEmpty() || !hits.isEmpty() && (int)hits.get(hits.size()-1)[7]==tick) lunaPacket(tick);
+        if (previousHeld!=heldLuna) {
+            if (previousHeld>=0) instantCuts.add(previousHeld);
+            if (heldLuna>=0) instantCuts.add(heldLuna);
+        }
         for (Linear l:starts) {
             ships.remove(l.id);
             if (rules.enabled(BattleRules.SHIP)) shipLaunch(l,tick);
         }
+        if (!shieldsUp.isEmpty() || !motionTimes.isEmpty() || !hits.isEmpty() && (int)hits.get(hits.size()-1)[7]==tick)
+            marsPacket(tick);
+        if (!displacements.isEmpty()) finishDisplacements();
         seerPacket(tick);
         largoPacket();
         // A talent remnant can be created in the packet ending its flight.
@@ -10457,6 +11257,17 @@ public final class BattleExport {
             var pair=it.next();
             Particle p=pair.getValue();
             if (p.age==0 && p.name.startsWith("marci_")) marciImpact(pair.getKey(),p,tick);
+            if (POLARITY.equals(p.name) && rules.enabled(POLARITY)) {
+                if (endedParticles.contains(pair.getKey()) || now-p.created>1200) it.remove();
+                else p.age++;
+                continue;
+            }
+            if (MARS_IMPACT.equals(p.name) && rules.enabled(MARS_SPEAR) && slot(p.caster)>=0 &&
+                    "mars".equals(game.heroNames[slot(p.caster)])) {
+                marsImpacts.add(p);
+                it.remove();
+                continue;
+            }
             if (PLASMA_FX.equals(p.name) && rules.enabled(PLASMA)) {
                 boolean ended=endedParticles.contains(pair.getKey());
                 plasmaField(p,ended);
@@ -10516,6 +11327,7 @@ public final class BattleExport {
         // The last wave can be launched in the packet closing its thinker.
         // Keep its full identity through dispatch of all projectile starts.
         updateFlights();
+        motionTimes.clear();
         for (Iterator<Area> it=cloneBuffs.values().iterator();it.hasNext();) {
             Area z=it.next();
             if (endedMods.contains(z.serial) || deleted.contains(z.parent) ||
@@ -10623,7 +11435,7 @@ public final class BattleExport {
             boolean change=log.isEmpty()||log.get(log.size()-1)!=alive;
             if (change) {log.add(now);log.add(alive);}
             if ((alive==1 && ((t&1)==0 || monkeyCuts[j] || instantCuts.contains(j) || paths[j].oldMask!=game.previousMask[j])) || change || !game.active)
-                paths[j].at(now,p,game.previousMask[j],change || monkeyCuts[j] || instantCuts.contains(j) || alive==0);
+                paths[j].at(now,j==heldLuna?heldLunaPoint:p,game.previousMask[j],change || monkeyCuts[j] || instantCuts.contains(j) || alive==0);
             previous[j]=p;
             previousHeroHandle[j]=handle(e);
             previousHeroAlive[j]=alive==1;
@@ -10720,6 +11532,12 @@ public final class BattleExport {
         }
     }
     Map<String,Object> finish(List<Object> events) throws IOException {
+        for (RaisedShield shield:shieldsUp) shield.close(now+1);
+        if (slot("luna")>=0 && rules.enabled(LUCENT)) diagnostics.put("lunaEvidence",1);
+        for (Area z:lunaAreas.values()) {
+            z.evidence|=BattleRules.CLIPPED;
+            z.finish(now+1);
+        }
         statusChannels(events);
         for (PhoenixCue z:phoenixDives.values()) z.close(now+1,3);
         for (PhoenixCue z:phoenixEggs.values()) z.close(now+1,0);
@@ -10886,6 +11704,7 @@ public final class BattleExport {
         if (!swaps.isEmpty()) out.put("swaps",swaps);
         out.put("hits",hits);out.put("globals",globals);out.put("life",life);
         Map<String,Object> audit=new TreeMap<>(diagnostics);
+        if (Arrays.asList(game.heroNames).contains("mars") && rules.enabled(MARS_SPEAR)) audit.put("marsEvidence",1);
         if (Arrays.asList(game.heroNames).contains("lina") && rules.enabled(DRAGON_SLAVE) &&
                 rules.enabled(BattleRules.LAGUNA)) audit.put("linaEvidence",1);
         if (rules.enabled(NIGHT_VOID) && rules.enabled(NIGHT_FEAR) && rules.enabled(NIGHT_DARKNESS) &&

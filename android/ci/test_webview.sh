@@ -79,6 +79,9 @@ extra() {
 }
 extra 447 9168079939_1594545068.dem.bz2
 extra 405 9169499873_389066106.dem.bz2
+# Two shared matches cover native parsing on Android for all three heroes.
+extra 184 9165559999_961408953.dem.bz2
+extra 182 9167618065_958376084.dem.bz2
 # Exercise the new hero cues in the offline Android 14 player. These
 # additional replays need only the current desktop export.
 if [[ $mode == webview ]]; then
@@ -95,14 +98,27 @@ if [[ $mode == webview ]]; then
   extra 187 9166249949_1433039915.dem.bz2
   extra 129 9167099869_777737281.dem.bz2
   extra 436 9166249993_968195464.dem.bz2
+  extra 381 9166639742_1580330664.dem.bz2
+  extra 405 9166828402_1275437947.dem.bz2
+  extra 183 9166189874_59494209.dem.bz2
+  extra 185 9167119976_285910262.dem.bz2
+  extra 186 9166522960_1265477941.dem.bz2
 fi
+# Use one list for both the desktop export and the emulator pass.
+current_only() {
+  case "$1" in
+    9169469888|9169526277|9167647966|9169723650|9166249957|9170099995|9169039960) return 0 ;;
+    9166999913|9169591966|9169499895|9166249949|9167099869|9166249993) return 0 ;;
+    9165559999|9166639742|9167618065|9166828402|9166189874|9167119976|9166522960) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 for demo in "$work/dem/"*.dem.bz2; do
   id=$(basename "$demo"); id=${id%%_*}
   python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
-  case "$id" in
-    9169469888|9169526277|9167647966|9169723650|9166249957|9170099995|9169039960|9166999913|9169591966|9169499895|9166249949|9167099869|9166249993) ;;
-    *) CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json" ;;
-  esac
+  if ! current_only "$id"; then
+    CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/$id.json"
+  fi
   # Compare the APK's native output to the desktop export before indexing.
   # A valid replay can still be missing effects if callbacks run out of order.
   REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/$id.new.json"
@@ -130,6 +146,13 @@ exercise() {
       9166249949) export BATTLE_START_SECONDS=52 ;;
       9167099869) export BATTLE_START_SECONDS=1054 ;;
       9166249993) export BATTLE_START_SECONDS=1671 ;;
+      9165559999) export BATTLE_START_SECONDS=519.8 ;;
+      9166639742) export BATTLE_START_SECONDS=1433 ;;
+      9167618065) export BATTLE_START_SECONDS=2176.5 ;;
+      9166828402) export BATTLE_START_SECONDS=2865 ;;
+      9166189874) export BATTLE_START_SECONDS=3106.2 ;;
+      9167119976) export BATTLE_START_SECONDS=1428 ;;
+      9166522960) export BATTLE_START_SECONDS=1425.4 ;;
       9166999913) export BATTLE_START_SECONDS=9 ;;
       9169591966) export BATTLE_START_SECONDS=2037 ;;
       9169499895) export BATTLE_START_SECONDS=2778 ;;
@@ -144,9 +167,7 @@ exercise() {
       9168079939) export BATTLE_START_SECONDS=1972.1 ;;
       9169499873) export BATTLE_START_SECONDS=2979.5 ;;
     esac
-    case "$variant:$id" in
-      old:9169469888|old:9169526277|old:9167647966|old:9169723650|old:9166249957|old:9170099995|old:9169039960|old:9166999913|old:9169591966|old:9169499895|old:9166249949|old:9167099869|old:9166249993) continue ;;
-    esac
+    if [[ $variant == old ]] && current_only "$id"; then continue; fi
     echo "Testing $mode $variant $id"
     if [[ $mode == import && $variant == old ]]; then
       # v0.6.6's native importer supports 7053 and 7054 only. Keep the

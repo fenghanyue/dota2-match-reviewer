@@ -139,13 +139,13 @@ const BattleView=(()=>{
    const extra=freeze?' state1 mapStateFreeze'+(m?' mapStateFreezeShift':''):' mapStateIcon mapStateDetail mapStateDetail-'+r.detail;
    const label=(r.label|| ((r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'破坏':r.detail==='gorgon-root'?Replay.spell(r.skill)+' · 缠绕':r.detail==='night-silence'?title(r.skill)+' · 沉默':r.detail==='night-darkness'?title(r.skill):Replay.spell(r.skill)))+(freeze?' · 短暂眩晕':r.remaining?' · 剩余 '+r.remaining+' 秒':r.count?' · '+r.count+' 层':'');
    const icon=r.detail==='jakiro-slow'?'❄':r.detail==='morph-str'?'力':r.detail==='morph-agi'?'敏':r.copy?img('hero',r.copy):
-    freeze||r.detail==='venge-stun'&&!r.skill||r.detail==='lina-stun'||r.detail==='earth-stun'||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
+    freeze||r.detail==='venge-stun'&&!r.skill||r.detail==='lina-stun'||r.detail==='luna-stun'||r.detail==='earth-stun'||r.detail==='wr-stun'||r.detail==='shaker-stun'||r.detail==='punch-stun'?symbols[1]:(r.detail==='sd-break'||r.detail==='ss-break'||r.detail==='pa-break')?'⊘':art(r.skill);
    // A short rope can be completely hidden by a timer on the same side.
    const right=!m&&pin&&((r.detail==='wr-focus'||r.detail==='wr-run')&&blocked(-1)&&!blocked(1)||
     r.detail==='wr-shackle'&&scene?.connections.some(c=>c.key===wrShackle&&
      (c.source===pin.i&&c.origin[0]>c.dest[0]||c.target===pin.i&&c.dest[0]>c.origin[0])));
    let placement=right?' wrRight':'';
-   if(pin&&(r.detail==='venge-stun'||r.detail==='lina-stun'||r.detail==='earth-stun'||r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='tb-slow'||r.detail==='jakiro-stun')&&blocked(-1)){
+   if(pin&&(r.detail==='venge-stun'||r.detail==='lina-stun'||r.detail==='luna-stun'||r.detail==='earth-stun'||r.detail==='searing-chains'||r.detail==='chaos-stun'||r.detail==='flame-guard'||r.detail==='shaker-stun'||r.detail==='storm-pull'||r.detail==='storm-immune'||r.detail==='tb-slow'||r.detail==='jakiro-stun')&&blocked(-1)){
     // The portraits can be a single pin-width apart. Try the other
     // corner first, then the spaces above and below the health bar.
     const half=size/2,offset=half+7;
@@ -1316,6 +1316,7 @@ const BattleView=(()=>{
    });
    for(const z of scene.areas){
     if(z.marciImpact||z.key==='enigma_midnight_pulse'&&z.remaining!=null)continue;
+    if(z.luna||z.mars)continue;
     if(z.key===breath||z.key===icePath||z.key===pyre){
      if(z.front)drawJakiro(z);
      continue;
@@ -2701,7 +2702,7 @@ const BattleView=(()=>{
     if(!link.arrived)circle(...b,4,'#e5ff72','#70a925',1.5);
    }
    for(const f of scene.flights){
-    if(f.key==='clinkz_burning_barrage'&&f.barrage)continue;
+    if(f.magnusWave||f.mars||f.key==='clinkz_burning_barrage'&&f.barrage)continue;
     if(f.key===waveform&&scene.moves.some(m=>m.cast===f.cast))continue;
     const a=px(f.tail),b=px(f.head),tint=f.attack?'#f8e5c7':f.stolen&&f.key===ship?'#bdfb79':color(f.key);
     if(f.key===ship||f.key===tidal){
@@ -2969,6 +2970,7 @@ const BattleView=(()=>{
     if(inView(a,8))label(dagger,a,2,-1,art(dagger),d.dodged?'短匕被躲避':'短匕失效','#bce9f9',d.handle);
    }
    for(const hit of scene.hits){
+    if(hit.luna)continue;
     const pin=(hit.kezFlash||hit.key===dragon||hit.key===laguna||hit.key===tricks||hit.key===plasma||hit.key===soulRip||hit.key===cookie&&hit.heal||hit.key===ball||hit.key===remnant||hit.key===powershot||hit.key===venomGale||hit.key===clap||hit.key===timber||hit.key===whirl||hit.key===chakram)&&hit.target>=0?points.find(q=>q.i===hit.target):null;
     const [x,y]=pin&&!hit.axeCut?[pin.u,pin.v]:px(hit.point),tint=color(hit.key);
     if(!inView([x,y],20))continue;

@@ -371,7 +371,10 @@ function inspect(file,full){
  const bodies=new Map();
  for(const z of b.regions){
   const s=child(z,'point'),f=facts[z[2]];
-  inc(s,'areas');inc(s,'waves',z[12].length/4);
+  inc(s,'areas');
+  // Orbit records its expanding radius here, Arena its wall contacts.
+  if(!['luna_lunar_orbit','mars_arena_of_blood'].includes(key(b.casts[z[2]])))
+   inc(s,'waves',z[12].length/4);
   if(z[9]&16){
    inc(s,'entities');f.add('summon');
    const name=key(b.casts[z[2]]),type=b.names[z[25]]||'未取到具体单位名',path=name+'/'+type;
@@ -413,7 +416,8 @@ function inspect(file,full){
   const s=child(r,'moved');inc(s,'moves');
   if(r[10]&2)inc(s,'launchCP');
   if(r[3]===-1)inc(s,'otherMoves');
-  if(r[9]>=0){
+  // On these displacements column 9 is the target handle, not a click offset.
+  if(r[9]>=0&&!(r.length===12&&/^(magnataur|mars)_/.test(key(b.casts[r[2]])))){
    inc(s,'orderedMoves');
    if(r[9]>100000)inc(s,'offsetMoves');
   }
@@ -434,7 +438,11 @@ function inspect(file,full){
   const k=b.names[r[1]],s=get(k,r[0]/1000,'hits');
   if(r[13]>=0){
    inc(s,'boundHits');
-   assert.equal(key(b.casts[r[13]]),k,'hit key');
+   const cast=b.casts[r[13]];
+   if(k==='luna_lucent_beam'&&key(cast)==='luna_eclipse'){
+    assert.ok(b.diagnostics.lunaEvidence===1&&d.heroNames[r[2]]==='luna'&&
+      r[2]===cast[2]&&r[3]>=0&&r[0]>=cast[0]&&r[9]>0&&!(r[12]&(32|128)),'Eclipse beam');
+   }else assert.equal(key(cast),k,'hit key');
    if(r[3]>=0)victims[r[13]].add(r[3]);
   }
   if(r[3]>=0)inc(s,'heroHits');else inc(s,'relayHits');

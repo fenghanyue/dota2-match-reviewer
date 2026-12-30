@@ -678,8 +678,15 @@ public final class ReplayLibraryTest {
         publish(lib,fixture(stage,A,true,11),true,null);
         check(score(lib,A)==11,"reimport upgrades pre-58 battle rows");
         check(card(lib,A).getDouble("resume")==42.5,"upgrading battle rows keeps the saved position");
+        lib.savePosition(A,51.25);
+        prior=new JSONObject((String)preferences.get("meta:"+A));
+        preferences.put("meta:"+A,prior.put("nativeRevision",12).toString());
+        lib=new ReplayLibrary(dir,prefs());
         publish(lib,fixture(stage,A,true,12),true,null);
-        check(score(lib,A)==11,"same exporter still deduplicates");
+        check(score(lib,A)==12&&score(lib,B)==8&&card(lib,A).getDouble("resume")==51.25,
+                "reimport upgrades Luna, Magnus and Mars rows in place and preserves progress");
+        publish(lib,fixture(stage,A,true,13),true,null);
+        check(score(lib,A)==12,"same exporter still deduplicates");
         publish(lib,fixture(stage,A,true,10),true,A);
         check(score(lib,A)==10&&score(lib,B)==8,"explicit comparable reparse only updates requested match");
         try{publish(lib,fixture(stage,B,true,3),true,A);throw new AssertionError("wrong match accepted");}
