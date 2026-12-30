@@ -199,7 +199,8 @@ function auditMap(d,model,group,out,tested){
      start.phoenixCues?.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
      start.magnus?.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
      start.mars?.some(x=>x.cast===i&&x.key===k&&x.actor===c[2])||
-     start.flights.some(x=>x.cast===i&&x.key===k&&(x.mars||x.magnusWave))||
+     start.flights.some(x=>x.cast===i&&x.key===k&&(x.mars||x.magnusWave||
+      k==='kunkka_tidal_wave'&&x.actor===c[2]&&x.origin&&x.dest))||
      start.areas.some(x=>x.cast===i&&x.key===k&&x.mars)||
      k===bulwark&&d.heroNames[c[2]]==='mars'&&shieldEdges.has(c[0])||
      k==='antimage_blink'&&start.moves.some(x=>x.cast===i&&x.actor===c[2])||
@@ -279,15 +280,38 @@ function auditMap(d,model,group,out,tested){
    fail(r,t,'弹道中点');
    if(f[6]>=0)cells[f[6]].errors.push('弹道中点');
   }
-  if(f[5]===2&&f[18]>0&&f[19]>0&&f[16]>0&&leg){
+  if(f[5]===2&&f[16]>0&&leg){
+   // Ships and waves use the launch point and the full sailing line.
+   // Only a wave with a measured constant width draws a crest.
+   if(k==='kunkka_tidal_wave'||k==='kunkka_ghostship'){
+    const speed=Math.hypot(f[12],f[13]);
+    assert.ok(speed>0&&point(leg.origin,f[10],f[11])&&
+     point(leg.dest,f[10]+f[12]*f[16]/speed,f[11]+f[13]*f[16]/speed),k+' sailing line');
+    const crest=k==='kunkka_tidal_wave'&&f[18]===f[19]&&f[18]>=750&&f[18]<2000;
+    assert.equal(leg.width,crest?f[18]:undefined,k+' wave width');
+    assert.equal(leg.cone,undefined,k+' duplicate cone');
+    continue;
+   }
+   if(k==='keeper_of_the_light_illuminate'||k==='shredder_chakram'){
+    if(k==='keeper_of_the_light_illuminate')assert.equal(leg.width,f[18],k+' wave width');
+    else{
+     const radius=f[18]||200;
+     assert.equal(leg.radius,radius>0&&radius<=4000?radius:undefined,k+' disc radius');
+    }
+    assert.equal(leg.cone,undefined,k+' duplicate cone');
+    continue;
+   }
+   if(!(f[18]>0&&f[19]>0))continue;
    // A rolling meteor is a circle at the head, not a cone along the path.
    if(k==='invoker_chaos_meteor'&&f[18]===f[19]){
     assert.equal(leg.meteorRadius,f[18],k+' rolling radius');
+    assert.equal(leg.cone,undefined,k+' duplicate cone');
     continue;
    }
    const progress=Math.min(1,Math.hypot(leg.head[0]-f[10],leg.head[1]-f[11])/f[16]);
    assert.ok(point(leg.cone,f[10],f[11])&&leg.cone[2]===f[18]&&
     Math.abs(leg.cone[3]-((1-progress)*f[18]+progress*f[19]))<.01,k+' projected half-width');
+   if(leg.mars||k==='venomancer_venomous_gale')assert.equal(leg.width,f[18],k+' drawn half-width');
   }
  }
  for(const m of b.moves){
