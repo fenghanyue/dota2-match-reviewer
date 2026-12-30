@@ -14,7 +14,9 @@ const BattleLuna=(()=>{
   const direct=b.diagnostics?.lunaEvidence===1;
   const spells=new Map(),active=new Map(),areas=new Map(),flashes=new Map(),returns=new Set();
   const index=new Intervals(),valid=j=>!!data.heroNames[j];
-  const carried=statuses[actor].filter(s=>s.kind==='modifier_primal_beast_pulverize'&&
+  // A short replay extract can omit status rows for heroes on the roster.
+  const actorStates=statuses[actor]??[];
+  const carried=actorStates.filter(s=>s.kind==='modifier_primal_beast_pulverize'&&
    s.skill==='primal_beast_pulverize'&&s.end>s.from).map(s=>({
     host:data.heroNames.indexOf(Replay.key(s.actor)),from:millis(s.from),end:millis(s.end),mask:s.mask
    }));
@@ -61,7 +63,7 @@ const BattleLuna=(()=>{
     delayed.add(e[0]+':'+data.heroNames.indexOf(Replay.key(e[4])));
    // Older exports retained the combat-log windows. A Scepter ground
    // point cannot be established from an order or a self modifier.
-   const self=new Map(statuses[actor].filter(s=>specialState(s)&&s.end>s.from)
+   const self=new Map(actorStates.filter(s=>specialState(s)&&s.end>s.from)
     .map(s=>[s.kind+':'+millis(s.from),s]));
    for(const [i,c] of spells){
     const key=castKey(c);

@@ -45,7 +45,18 @@ function fixture(){
    moves:[],channels:[],globals:[],shields:[]}};
 }
 function synthetic(){
- const d=fixture(),{at,index}=load(d),p=index.p;
+ const d=fixture(),{at,index,run}=load(d),p=index.p;
+ // Android opens these short extracts without calling packState first.
+ // Luna is on the roster even though the only cast is Io's Tether.
+ const sample=require('./fixtures/battle/connections.json').find(({replay})=>
+  replay.heroNames.includes('luna')&&replay.battle.names[replay.battle.casts[0][1]]==='wisp_tether');
+ assert.ok(sample);
+ const api=run('BattleIndex'),extract=api.create(structuredClone(sample.replay),[],[],[]);
+ api.select(extract.p,'skill','all');
+ const tether=extract.at(1312.72,'all');
+ assert.deepEqual(Array.from(tether.connections,c=>c.handle),[6261393]);
+ assert(!tether.areas.some(z=>z.luna));
+ assert.equal(extract.at(1319.467,'all').connections.length,0);
  assert.equal(hits(at(.999)).length,0);
  assert.equal(hits(at(1),eclipse).length,1);
  assert.equal(hits(at(1.26)).length,0);
