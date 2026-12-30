@@ -679,19 +679,20 @@ function auditMap(d,model,group,out,tested){
     return;
    }
   }
-  // A dedicated projectile or hook can replace the cast icon. A plague
-  // retains its icon but uses only the tracking projectile for direction.
+  // Plague and Assassinate keep the icon, with the tracking shot alone
+  // showing direction. Other dedicated shots can replace the icon too.
   // Match the first volley by its own handles, never a secondary bounce.
-  if(k==='venomancer_noxious_plague'||k==='phantom_assassin_stifling_dagger'||
+  const plague=k==='venomancer_noxious_plague';
+  const keepIcon=plague||k==='sniper_assassinate';
+  if(keepIcon||k==='phantom_assassin_stifling_dagger'||
      k==='winter_wyvern_splinter_blast'||k==='kez_grappling_claw'){
+   if(keepIcon)assert.ok(icon,d.id+' missing cast at launch '+i+' '+k);
    assert.equal(arrow,null,d.id+' duplicate aim '+i);
    const frame=scene(ms);
    const same=x=>x.cast===i&&x.key===k&&x.actor===c[2];
    const first=direct.filter(f=>f[0]===t&&(!agrees||f[8]===c[7]));
    // Native infection can cut a point-blank projectile short before
    // the cast log arrives. Require its actual victim and impact time.
-   const plague=k==='venomancer_noxious_plague';
-   if(plague)assert.ok(icon,d.id+' missing plague cast '+i);
    const infected=f=>plague&&(b.venomancerStates||[]).some(s=>s[4]===c[2]&&s[5]===f[8]&&
     s[12]===c[6]&&t<=s[0]&&s[0]<=ms&&ms<s[1]&&s[0]>=f[1]-135&&s[0]<=f[1]+70&&
     frame.hits.some(h=>h.key===k&&h.actor===c[2]&&h.handle===s[5]&&h.at===s[0]));
