@@ -6,6 +6,9 @@ const BattleIndex=(()=>{
  const validKey=k=>typeof k==='string'&&/^[a-z0-9_]{1,96}$/.test(k);
  const perch='monkey_king_tree_dance',spring='monkey_king_primal_spring',army='monkey_king_wukongs_command',swap='monkey_king_transfiguration';
  const springEnds=['','complete','early','interrupted'];
+ const axeCall='axe_berserkers_call',axeTaunt='modifier_'+axeCall,axeCull='axe_culling_blade',
+  axeExecute=65536;
+
  const wrShackle='windrunner_shackleshot',powershot='windrunner_powershot',windrun='windrunner_windrun',
   gale='windrunner_gale_force',focus='windrunner_focusfire',wrShackleMod='modifier_windrunner_shackle_shot',
   windrunMod='modifier_'+windrun,focusMod='modifier_'+focus;
@@ -85,6 +88,9 @@ const BattleIndex=(()=>{
   dirgeState='modifier_'+dirge+'_buff',bunkerState='modifier_'+tombstone+'_bunker',ripHeal=32768;
  const undyingSkills=new Set([decay,soulRip,tombstone,fleshGolem,bite,dirge]);
  const hiddenUndyingState=k=>/^modifier_undying_(?:tombstone_zombie|decay_|flesh_golem_)/.test(k);
+ const vsMissile='vengefulspirit_magic_missile',vsWave='vengefulspirit_wave_of_terror',
+  vsSwap='vengefulspirit_nether_swap',vsShade='vengefulspirit_command_aura';
+ const vsControl=k=>k==='modifier_stunned'||k==='modifier_'+vsMissile;
  const swarm='weaver_the_swarm',shukuchi='weaver_shukuchi',lapse='weaver_time_lapse',allyLapse=lapse+'_ally',
   swarmState='modifier_weaver_swarm_debuff',shukuchiState='modifier_weaver_shukuchi';
  const isLapse=k=>k===lapse||k===allyLapse;
@@ -123,6 +129,7 @@ const BattleIndex=(()=>{
   [totem,{kind:'modifier_'+totem,detail:'totem',label:'强化图腾',buff:true}],
  ]);
  function timedState(skill,kind){
+  if(skill===vsMissile&&vsControl(kind))return {detail:'venge-stun',label:'魔法箭 · 眩晕',stun:true};
   const spec=timedStates.get(skill);
   return spec?.kind===kind?spec:null;
  }
@@ -249,6 +256,7 @@ const BattleIndex=(()=>{
   typeof BattleClinkz!=='undefined'&&BattleClinkz,
   typeof BattleMarciEnchantressEnigma!=='undefined'&&BattleMarciEnchantressEnigma,
   typeof BattleLegion!=='undefined'&&BattleLegion,
+  typeof BattlePhoenix!=='undefined'&&BattlePhoenix,
   typeof BattleKez!=='undefined'&&BattleKez
  ].filter(Boolean);
  const breath='jakiro_dual_breath',icePath='jakiro_ice_path',pyre='jakiro_macropyre',
@@ -282,6 +290,7 @@ const BattleIndex=(()=>{
  for(const k of [iceShards,snow,walrusPunch,kick,buddies])importantSkills.add(k);
  for(const k of [venomGale,plague,plagueWard])importantSkills.add(k);
  for(const k of [ball,remnant,vortex,overload])importantSkills.add(k);
+ for(const k of [vsMissile,vsWave,vsSwap,vsShade])importantSkills.add(k);
  for(const k of [earth,edict,lightning,nihil,nova])importantSkills.add(k);
  for(const k of [lick,frog,rhapsody,...songs])importantSkills.add(k);
  for(const rule of heroRules)for(const k of rule.skills)importantSkills.add(k);
@@ -308,6 +317,7 @@ const BattleIndex=(()=>{
   if(k==='modifier_legion_commander_press_the_attack'||k==='modifier_clinkz_wind_walk'||
      k==='modifier_kez_falcon_rush'||k==='modifier_kez_ravens_veil_buff')return 'buff';
   if(k==='modifier_kez_katana_shard_debuff')return 'stun';
+  if(k==='modifier_'+vsMissile)return 'stun';
   if(k===rikiFade||k===sbRun||k===sbGuard||k===dkDragon)return 'buff';
   if(k===sbKnock)return 'stun';
   if(k==='modifier_'+smoke)return 'silence';
@@ -842,6 +852,7 @@ const BattleIndex=(()=>{
     }
    }
   }
+  if(typeof BattlePhoenix!=='undefined')BattlePhoenix.validate(raw,players,duration,fail,track);
   if(raw.earthSpiritStates!==undefined){
    const field='earthSpiritStates',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
@@ -964,9 +975,13 @@ const BattleIndex=(()=>{
    }
    return rowAt(j,t)?.[2]>0;
   }
-  const replicaLives=new Intervals(),hiddenBodies=new Intervals(),twinModels=new Set();
+  const replicaLives=new Intervals(),hiddenBodies=new Intervals(),twinModels=new Set(),vengeReplicas=new Map();
   for(const r of b?.replicas||[]){
    replicaLives.add('replica',r,r[0],r[1]);
+   if(cfg(r[7])===vsShade&&r[2]===r[3]&&data.heroNames[r[3]]==='vengefulspirit'){
+    if(!vengeReplicas.has(r[5]))vengeReplicas.set(r[5],new Intervals());
+    vengeReplicas.get(r[5]).add('shade',r,r[0],r[1]);
+   }
    twinModels.add(r[2]);
   }
   const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
@@ -1305,7 +1320,19 @@ const BattleIndex=(()=>{
    return unit&&unit.from<=c[0]&&unit.owner===c[24]&&(own(unit.owner,side)||
     visible(c[4],side)&&bearAt(c[0],side,c[5]))?unit:null;
   }
-  const showCast=(c,side,t)=>c&&c[0]<=t&&(bearCast(c)&&b.spiritBears?!!observedBear(c,t,side):
+  const vengeShadeAt=(handle,t)=>vengeReplicas.get(handle)?.at(t)[0]?.row;
+  const vengeShadeCast=c=>{
+   const k=castKey(c);
+   if(c?.[2]!==-1||!(c[10]&32)||![vsMissile,vsWave,vsSwap].includes(k))return null;
+   const row=vengeShadeAt(c[5],c[0]);
+   return row?.[3]===c[24]?row:null;
+  };
+  const shadeVisible=(c,side,t)=>{
+   const row=vengeShadeCast(c);
+   return !!row&&(own(row[3],side)||visible(c[4],side)&&
+    !!replicaPoint(row,c[0],side)&&t<row[1]&&!!replicaPoint(row,t,side));
+  };
+  const showCast=(c,side,t)=>c&&c[0]<=t&&(vengeShadeCast(c)?shadeVisible(c,side,t):bearCast(c)&&b.spiritBears?!!observedBear(c,t,side):
    side==='all'||slot(c[2])&&
    (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side)));
   const dazzle=j=>slot(j)&&Replay.key(data.heroNames[j])==='dazzle';
@@ -1375,6 +1402,11 @@ const BattleIndex=(()=>{
    if(s.bane&&!showCast(b.casts[s.bane[2]],side,t))return false;
    if(s.control&&!showCast(b.casts[s.control.cast],side,t))return false;
    const actor=data.heroNames.indexOf(Replay.key(s.actor));
+   if(s.vengeSource&&side!=='all'&&!own(actor,side)){
+    const shadow=vengeShadeAt(s.vengeSource,millis(s.from));
+    if(shadow)return visible(s.mask,side)&&!!replicaPoint(shadow,millis(s.from),side)&&
+     t<shadow[1]&&!!replicaPoint(shadow,t,side);
+   }
    return side==='all'||slot(actor)&&(same(actor,side)||
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }
@@ -1782,6 +1814,27 @@ const BattleIndex=(()=>{
    out.baneStates.set(group,{key,type,target,unit,point,remaining,role:mode===0?role:'',
     direction:mode===0?sleepwalk(r,t,side):null});
   }
+  const axe=j=>slot(j)&&Replay.key(data.heroNames[j])==='axe';
+  const axeTaunts=new Map(),nativeAxeTaunts=new Map();
+  for(const r of b?.links||[]){
+   const [from,target,kind,actor,,serial,parent,source,key,end,duration,ability,mask,id]=r;
+   const c=b.casts[id];
+   if(castKey(c)!==axeCall||cfg(kind)!==axeTaunt||cfg(key)!==axeCall||!axe(actor)||c[2]!==actor||
+      c[5]!==source||c[6]!==ability||!parent||!serial||duration<=0||Math.abs(c[0]-from)>80||
+      (slot(target)?target===actor||data.teams[target]===data.teams[actor]:target!==-1))continue;
+   const stop=Math.min(end<0?Infinity:end,from+duration);
+   if(stop<=from)continue;
+   const taunt={c,from,target,parent,mask,duration};
+   index.add('axeTaunt',taunt,from,stop);
+   if(!axeTaunts.has(id))axeTaunts.set(id,[]);
+   axeTaunts.get(id).push(taunt);
+   if(target>=0){
+    if(!nativeAxeTaunts.has(target))nativeAxeTaunts.set(target,[]);
+    nativeAxeTaunts.get(target).push(taunt);
+   }
+  }
+  const seenAxeTaunt=(m,t,side)=>m.from<=t&&showCast(m.c,side,t)&&
+   (own(m.target,side)||visible(m.mask,side)&&known(m.target,m.from,side)&&known(m.target,t,side));
   const silNative=Array.isArray(b?.silencerStates);
   const silencer=j=>slot(j)&&Replay.key(data.heroNames[j])==='silencer';
   const esNative=Array.isArray(b?.earthSpiritStates)&&Array.isArray(b?.earthSpiritFlows);
@@ -2388,6 +2441,33 @@ const BattleIndex=(()=>{
   const validRewind=(r,c,k)=>weaver(c?.[2])&&slot(r[3])&&r[0]===r[1]&&
    r[0]>=c[0]&&r[0]-c[0]<=70&&worldPoint(r.slice(4,6))&&worldPoint(r.slice(6,8))&&
    (k===lapse?r[3]===c[2]:r[3]===c[3]&&r[3]!==c[2]&&data.teams[r[3]]===data.teams[c[2]]);
+  const vengePrimary=new Map();
+  for(const r of b?.flights||[]){
+   const c=b.casts[r[6]];
+   if(r[5]===1&&castKey(c)===vsMissile&&r[7]===c[5]&&r[8]===c[7]&&r[16]===c[6])
+    vengePrimary.set(r[6],r);
+  }
+  const vengeSwaps=new Map(),pendingVenge=new Map();
+  for(const r of b?.moves||[]){
+   const c=b.casts[r[2]];
+   if(castKey(c)!==vsSwap)continue;
+   if(!pendingVenge.has(r[2]))pendingVenge.set(r[2],[]);
+   pendingVenge.get(r[2]).push(r);
+  }
+  for(const [id,pair] of pendingVenge){
+   const c=b.casts[id],shade=vengeShadeCast(c),owner=shade?.[3]??c[2];
+   if(pair.length!==2||data.heroNames[owner]!=='vengefulspirit'||!slot(c[3])||
+      c[5]===c[7]||c[10]&(1|128|256))continue;
+   const a=pair.find(r=>r[9]===c[5]&&r[3]===c[2]),q=pair.find(r=>r[9]===c[7]&&r[3]===c[3]);
+   const distance=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]);
+   if(!a||!q||a[0]!==q[0]||a[0]!==a[1]||q[0]!==q[1]||a[0]<c[0]||a[0]-c[0]>100||
+      a[8]!==q[8]||a[8]<0||a[8]>15||
+      ![a,q].every(r=>worldPoint(r.slice(4,8)))||
+      distance(a.slice(4,6),q.slice(4,6))<24||
+      distance(a.slice(4,6),q.slice(6,8))>72||distance(q.slice(4,6),a.slice(6,8))>72)continue;
+   vengeSwaps.set(id,[a,q]);
+   index.add('vengeSwap',a,a[0],a[0]+650,q);
+  }
   const strikes=new Set((b?.moves||[]).filter(r=>castKey(b.casts[r[2]])===strike).map(r=>r[2]));
   const vacuumEnds=new Map();
   for(const r of b?.moves||[])if(castKey(b.casts[r[2]])===vacuum)
@@ -2727,7 +2807,7 @@ const BattleIndex=(()=>{
     // These rows carry a motion serial. Resolve the leg and its actor
     // together in the hero rule, never through the generic endpoint.
     if(r.length===12&&['marci_grapple','marci_companion_run','enchantress_bunny_hop'].includes(key))continue;
-    if(key===kick||key===buddies)continue;
+    if(key===kick||key===buddies||key===vsSwap)continue;
     if(key===timber){
      if(r.length!==12||r[0]<c[0]||r[1]<r[0]||r[3]!==c[2]||!worldPoint(r.slice(9,11)))continue;
      hold=r[11]<0?390:0;
@@ -2774,7 +2854,7 @@ const BattleIndex=(()=>{
      rewinds.set(r[2],r);
     }
    }
-   const end=kind==='hits'?r[0]+360:kind==='moves'?Math.min(Math.max(r[0],r[1])+hold,untilNextWalk.get(r)??Infinity):r[1];
+   const end=kind==='hits'?r[0]+(cfg(r[1])===axeCull&&(r[12]&axeExecute)?760:360):kind==='moves'?Math.min(Math.max(r[0],r[1])+hold,untilNextWalk.get(r)??Infinity):r[1];
    if(kind==='moves'&&castKey(b.casts[r[2]])===inner){
     // Motion packets may lead the combat clock by one simulation step.
     const state=statuses[r[3]]?.find(s=>s.kind==='modifier_'+inner+'_knockback'&&s.skill===inner&&
@@ -2817,7 +2897,7 @@ const BattleIndex=(()=>{
      index.add('impact',r,r[0],vacuumEnds.get(r[2]));continue;
     }
     const latch=rk===cgHook&&r[6]===0;
-    index.add('impact',r,r[0],Math.max(r[0]+(rk===esMag||rk===esPetrify?420:275),latch?pullEnds.get(r[2])||0:0));
+    index.add('impact',r,r[0],Math.max(r[0]+(rk===axeCall?575:rk===esMag||rk===esPetrify?420:275),latch?pullEnds.get(r[2])||0:0));
    }
    else if(kind==='regions'&&(r[9]&1024)&&r[6]>0&&r[18]>=r[0])index.add('impact',r,r[18],r[18]+275);
    if(kind==='channels'&&[illuminate,kisses,tricks].includes(castKey(b.casts[r[2]]))){
@@ -2927,6 +3007,7 @@ const BattleIndex=(()=>{
    out.iceRings=[];out.curseLines=[];
    out.splitEarth=[];out.leshAuras=[];out.stormBolts=[];
    out.earthSpiritStates=new Map();out.earthSpiritFlows=[];
+   out.axeBearTaunt=null;
    const primaries=new Map(),attackers=[];
    const items=new Set(),controls=new Map();
    let shownSwitches,baneEvents;
@@ -3986,6 +4067,22 @@ const BattleIndex=(()=>{
        remaining:finite(r.expectedEnd)?Math.max(0,millis(r.expectedEnd)-t):0});
      continue;
     }
+    if(kind==='axeTaunt'){
+     if(!p.layers.states||!allowedKey(axeCall)||!allowed(p,'state',axeTaunt)||!showCast(r.c,side,t))continue;
+     const remaining=Math.max(1,from+r.duration-t);
+     if(r.target===-1){
+      const unit=bearAt(t,side,r.parent);
+      if(unit&&unit.from<=from&&(own(unit.owner,side)||visible(r.mask,side)&&bearAt(from,side,r.parent)))
+       out.axeBearTaunt={handle:r.parent,remaining};
+     }else if(alive(r.target,t)&&seenAxeTaunt(r,t,side)){
+      const id=r.target+':'+axeTaunt;
+      if((out.skillTimers.get(id)?.from??-1)<from)
+       out.skillTimers.set(id,{key:axeCall,label:'嘲讽',target:r.target,from,remaining,caption:true});
+     }
+     continue;
+    }
+    if(kind==='state'&&r.kind===axeTaunt&&r.skill===axeCall&&!r.stolen&&
+       nativeAxeTaunts.get(r.target)?.some(m=>Math.abs(m.from-from)<=80&&seenAxeTaunt(m,t,side)))continue;
     if(kind==='state'&&statusClocks.has(r.kind)){
      const [key,label]=statusClocks.get(r.kind);
      if(key!==r.skill||key===inner&&!(r.flags&4)||!p.layers.states||!allowedKey(key)||
@@ -4103,6 +4200,7 @@ const BattleIndex=(()=>{
      if(sawState(r)||r.skill===breath||r.skill===punch&&r.kind==='modifier_knockback')continue;
      if(r.skill===smoke&&(r.kind!=='modifier_'+smoke||!allowedKey(smoke))||
         r.skill===blinkStrike||r.skill===tricks||r.skill===cloak)continue;
+     if(r.skill===vsWave||r.skill===vsSwap&&r.kind.startsWith('modifier_'+vsSwap))continue;
      if(esHidden(r)||razorAux(r.kind)||wrHidden(r)||snapHidden(r.kind)||morphHidden(r)||batHidden(r)||hiddenUndyingState(r.kind)||r.kind===dirgeState||r.kind===bunkerState||r.kind===bunkerState+'_friendly'||hiddenWeaverState(r.kind)||rmMapHidden(r)||centaurHidden(r)||tideHidden(r)||r.kind===ssFriend||r.skill===ssFowl&&!ssDetailed.has(r.kind)||sdHidden(r)||nightMapHiddenState(r)||r.kind===splitShotState||r.kind===restorationOn||gyroHiddenState(r.kind)||gyroMapHidden.has(r.skill)||gyroPulseOnly.has(r.skill)||r.skill===callDown||!p.layers.states||!stateAllowed(r,side,t)||!allowed(p,'state',r.kind,r.flags))continue;
      if(kind==='purge'){
       if(side==='all'||same(r.target,side))out.purges.add(r.target);
@@ -4393,6 +4491,17 @@ const BattleIndex=(()=>{
     }
     if(kind==='hits'){
      const named=cfg(r[1]),pulse=named===ssShackles&&!!(r[12]&8192),k=named===sdPoison&&(r[12]&4096)?sdRelease:pulse?ssShock:named;
+     if(k===axeCull&&axe(r[2])&&r[13]>=0){
+      const c=b.casts[r[13]],target=r[3],actor=r[2];
+      if(!p.layers.areas||!allowedKey(k,actor)||castKey(c)!==k||c[2]!==actor||
+         c[3]!==target||c[7]!==r[8]||c[0]!==from||c[8]!==r[7]||r[9]<=0||
+         r[12]&(1|32|128|256)||!showCast(c,side,t)||!worldPoint(r.slice(5,7))||
+         side!=='all'&&(!own(target,side)&&!visible(r[4],side)||!known(target,from,side)||!known(target,t,side))||
+         out.hits.some(h=>h.key===k&&h.cast===r[13]))continue;
+      out.hits.push({key:k,actor,target,cast:r[13],axeCut:true,executed:!!(r[12]&axeExecute),
+       point:r.slice(5,7),at:from,amount:r[9],phase:(t-from)/(end-from)});
+      continue;
+     }
      if(k===blinkStrike||k===cloak||k===backstab&&inTricks(r[2],from))continue;
      if(k===tricks&&(!p.layers.areas||!slot(r[2])||!slot(r[3])||!(r[9]>0)||r[12]&(32|128)||
         out.hits.some(h=>h.key===k&&h.at===from&&h.actor===r[2]&&h.target===r[3])))continue;
@@ -4561,6 +4670,17 @@ const BattleIndex=(()=>{
      out.hits.push({key:k,actor:r[2],at:from,target:r[3],...(k===assassinate?{cast:r[13]}:{}),...(k===silLast||k===dagger?{handle:r[8]}:{}),point:r.slice(5,7),phase:(t-from)/(end-from),...(burst?{burst:true}:flash?{flash:true}:{}),...(pulse?{pulse:true}:{})});
      continue;
     }
+    if(kind==='vengeSwap'){
+     const c=b.casts[r[2]],shade=vengeShadeCast(c),owner=shade?.[3]??c[2],target=c[3];
+     // A paired arrow encodes four points, not just the currently visible
+     // endpoint. Require the combined pre/post packet mask for both sides.
+     if(!p.layers.flights||!allowedKey(vsSwap,owner,c)||!visible(r[8],side)||
+        !knownDuring(target,Math.max(0,from-1),t,side)||
+        !(shade?shadeVisible(c,side,t):knownDuring(owner,Math.max(0,from-1),t,side)))continue;
+     for(const leg of [r,extra])out.moves.push({key:vsSwap,actor:leg[3],cast:r[2],origin:leg.slice(4,6),dest:leg.slice(6,8),
+      from,ended:true,ally:data.teams[owner]===data.teams[target],phase:(t-from)/(end-from)});
+     continue;
+    }
     if(kind==='flights'){
      const k=cfg(r[2]),attack=r[5]===0;
      if(k===steal&&r[6]>=0&&(t<b.casts[r[6]][0]||t>=acquisitions.get(r[6])))continue;
@@ -4604,8 +4724,17 @@ const BattleIndex=(()=>{
      const rock=k===brewRock&&r[5]===1&&brewCast.has(r[6])?b.casts[r[6]]:null;
      if(k===brewRock&&t>=brewStops.get(r))continue;
      if(rock&&(t>=brewStops.get(r[6])||t<rock[0]||rock[5]!==r[7]||rock[7]!==r[8]||rock[6]!==r[16]))continue;
-     const ownTracked=side!=='all'&&r[5]===1&&(rock?same(rock[24],side)&&r[4]===rock[3]:
-      (k===alchThrow||k===dkTail||k===lance||k===bolt||reflected||k===plague&&primaryEnd.has(r)||k===assassinate||k===dagger||k===dzPoison&&dazzle(r[3]))&&same(r[3],side))&&seenTrackingFlight(r,side,t);
+     const vengeCast=b.casts[r[6]],vengeOwner=vengeShadeCast(vengeCast)?.[3]??vengeCast?.[2];
+     const ourVenge=(k===vsWave&&r[5]===2||k===vsMissile&&r[5]===1)&&
+      data.heroNames[vengeOwner]==='vengefulspirit'&&same(vengeOwner,side)&&castKey(vengeCast)===k&&
+      vengeCast[0]<=t&&showCast(vengeCast,side,t)&&
+      (k===vsWave?r[7]===vengeCast[5]:seenTrackingFlight(r,side,t)&&
+       (r[7]===vengeCast[5]||(()=>{
+        const pivot=vengePrimary.get(r[6]);
+        return pivot?.[8]===r[7]&&pivot[1]===from&&slot(pivot[4])&&known(pivot[4],from,side);
+       })()));
+     const ownTracked=side!=='all'&&r[5]===1&&(k===vsMissile&&ourVenge||((rock?same(rock[24],side)&&r[4]===rock[3]:
+      (k===alchThrow||k===dkTail||k===lance||k===bolt||reflected||k===plague&&primaryEnd.has(r)||k===assassinate||k===dagger||k===dzPoison&&dazzle(r[3]))&&same(r[3],side))&&seenTrackingFlight(r,side,t)));
      const launch=(k===kisses||k===cookie||k===scatter)?b.casts[r[6]]:null;
      const ownSnap=launch&&launch[1]===r[2]&&same(r[3],side)&&launch[2]===r[3]&&launch[5]===r[7]&&
       showCast(launch,side,t)&&(r[5]===2&&r[4]===-1||
@@ -4621,7 +4750,7 @@ const BattleIndex=(()=>{
      const ownTideTrack=tideTrackCast&&castKey(tideTrackCast)===k&&r[3]===tideTrackCast[2]&&
       same(r[3],side)&&slot(r[4])&&visible(r[14],side)&&known(r[4],from,side)&&known(r[4],t,side)&&
       alive(r[4],t)&&showCast(tideTrackCast,side,t);
-     if(side!=='all'&&!naval&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownThrown&&!ownGush&&!ownTideTrack)continue;
+     if(side!=='all'&&!ourVenge&&!naval&&!saw&&!clockShot&&!ownSnap&&!ownTracked&&!ownMeteor&&!ownBlast&&!ownRing&&!ownJar&&!ownSwarm&&!ownThrown&&!ownGush&&!ownTideTrack)continue;
      // Projectiles towards a unit have no mask per path sample. A friendly
      // tonic never exposes an opponent's target or an unverified unit.
      if(k===rmTonic&&side!=='all'&&(!slot(r[4])||!own(r[4],side)))continue;
@@ -4918,6 +5047,15 @@ const BattleIndex=(()=>{
        dest:p.layers.flights?dest:null,from});
      continue;
     }
+    if(kind==='impact'&&k===axeCall&&axe(actor)){
+     if(!p.layers.areas||!showCast(c,side,t)||(r[9]&2057)!==2057||r[3]!==c[5]||
+        !worldPoint(r.slice(4,6))||r[6]<=0||r[6]>1000||
+        !own(actor,side)&&!visible(r[8],side))continue;
+     const hits=new Set((axeTaunts.get(r[2])??[]).filter(m=>m.target>=0&&seenAxeTaunt(m,t,side)).map(m=>m.target));
+     out.areas.push({key:k,actor,cast:r[2],point:r.slice(4,6),radius:r[6],impact:true,from,
+      axeCount:hits.size,phase:(t-from)/(end-from)});
+     continue;
+    }
     if(kind==='impact'&&k===manaVoid){
      if(p.layers.areas&&(r[9]&2056)===2056&&worldPoint(r.slice(4,6))&&r[6]>=400&&r[6]<=1200&&
         (side==='all'||visible(r[8],side)&&known(target,from,side)&&known(target,t,side)))
@@ -5091,7 +5229,9 @@ const BattleIndex=(()=>{
      const inFlight=(storm(actor)||data.heroNames[actor]==='rubick')&&worldPoint(c.slice(13,15))&&ballFlights.at(from).some(({row:r})=>
       r[3]===actor&&(own(actor,side)||visible(r[8],side)&&showCast(b.casts[r[2]],side,t)));
      const duringFist=data.heroNames[actor]==='ember_spirit'&&steps.at(from).some(e=>e.kind==='step');
-     const point=carrier?.point??projectionPoint??(duringFist&&own(actor,side)&&worldPoint(c.slice(13,15))?c.slice(13,15):null)??(inFlight?c.slice(13,15):hero(actor,t,side))??(side==='all'&&c[13]>0?c.slice(13,15):null);
+     const shade=kind==='cast'?vengeShadeCast(c):null;
+     const shadeOrigin=shade&&shadeVisible(c,side,t)&&worldPoint(c.slice(13,15))?c.slice(13,15):null;
+     const point=carrier?.point??projectionPoint??shadeOrigin??(duringFist&&own(actor,side)&&worldPoint(c.slice(13,15))?c.slice(13,15):null)??(inFlight?c.slice(13,15):hero(actor,t,side))??(side==='all'&&c[13]>0?c.slice(13,15):null);
      if(!point)continue;
      if(item)items.add(actor+':'+k);
      const aimAt=c[19]??from;
@@ -5112,7 +5252,7 @@ const BattleIndex=(()=>{
      if(rewind){
       aim=own(actor,side)&&t>=rewind[0]?rewind.slice(4,6):null;
      }
-     if(k===laguna||k===dragon||k===strikeArray||k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning)aim=null;
+     if(k===laguna||k===dragon||k===strikeArray||k===activate&&b.remnants||k===rift&&out.rifts.length||k===lightning||k===vsSwap&&vengeSwaps.has(extra))aim=null;
      const switchWard=k==='item_ward_dispenser'&&c[11]===9&&(side==='all'||same(actor,side));
      const treads=k==='item_power_treads'&&c[6]>0;
      const stat=treads&&treadPackets.get(treadPacket(c))!==c?-1:c[20];

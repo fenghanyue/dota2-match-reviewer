@@ -146,6 +146,7 @@ final class BattleCatalog {
             case "ancient_apparition_ice_vortex" -> 275;
             case "arc_warden_magnetic_field" -> 300;
             case "arc_warden_spark_wraith" -> 375;
+            case "axe_berserkers_call" -> 315;
             case "batrider_flamebreak" -> 400;
             case BattleRules.TROLL_AXES -> 450;
             case "batrider_sticky_napalm" -> 375;
@@ -280,6 +281,7 @@ final class BattleCatalog {
     static int radiusBonus(String key, java.util.Set<String> learned) {
         if (learned == null) return 0;
         return switch (key) {
+            case "axe_berserkers_call" -> learned.contains("special_bonus_unique_axe_2")?70:0;
             case "death_prophet_silence" -> (learned.contains("special_bonus_unique_death_prophet_silence_aoe") ? 125 : 0);
             case "disruptor_static_storm" -> (learned.contains("special_bonus_unique_disruptor_8") ? 75 : 0);
             case "enigma_midnight_pulse" -> (learned.contains("special_bonus_unique_enigma_9") ? 200 : 0);

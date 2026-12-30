@@ -964,6 +964,7 @@ function timedHeroStates(b,deaths){
   const end=Math.min(stop<0?expectedEnd:stop/1000,deaths[target].find(t=>t>=from)??Infinity,data.duration+.001);
   if(end>from)statuses[target].push({from,end,removed:stop<0?null:end,expectedEnd,actor:data.heroNames[actor],
    target,kind,skill,tag:spec.label,benefit:spec.buff,flags:spec.stun?1:0,stacks:[],mask,serial,
+   ...(spec.detail==='venge-stun'?{vengeSource:source}:{}),
    nonPiercingImmunity:spec.detail?.startsWith('tb-')||spec.detail==='lina-stun'?immunity?.[target]:undefined});
  }
 }
@@ -1747,9 +1748,10 @@ function renderMap(){
  const fixed=towers.map(t=>tower(t,towerRows)).join('');
  const points=[];
  rows.forEach((r,i)=>{
-  const ward=scene?.wardForms?.get(i);
-  if(ward?!ward.enabled:!r||!valid(r[0])||!valid(r[1])||!canDraw(i,r))return;
-  const location=ward?ward.point:battle?.enhanced?battle.hero(i,time,view):r[2]>0?r.slice(0,2):null;
+  const ward=scene?.wardForms?.get(i),egg=scene?.phoenixEggForms?.get(i);
+  if(egg&&!egg.enabled)return;
+  if(ward?!ward.enabled:!egg&&(!r||!valid(r[0])||!valid(r[1])||!canDraw(i,r)))return;
+  const location=egg?egg.point:ward?ward.point:battle?.enhanced?battle.hero(i,time,view):r[2]>0?r.slice(0,2):null;
   if(!location)return;
   const [u,v]=project(...location);
   const x=u*w/100,y=v*h/100;
@@ -1767,7 +1769,7 @@ function renderMap(){
    else if(scene?.rifts.some(c=>c.target===i))dy=(i===scene.rifts[0].actor?1:-1)*size*1.35;
    else if(scene?.remnants.some(r=>{const [a,b]=project(...r.point);return Math.hypot(a*w/100-x,b*h/100-y)<size*.92}))dy=size*1.08;
   }
-  points.push({x,y,u:x,v:y+dy,i,ward});
+  points.push({x,y,u:x,v:y+dy,i,ward,egg});
  });
  const allies=[];
  for(const [n,r] of (scene?.replicas||[]).entries()){
@@ -1800,26 +1802,26 @@ function renderMap(){
   '<g style="color:'+color(p.i)+'"><path d="M'+p.x+' '+p.y+'L'+p.u+' '+p.v+'" stroke="currentColor" stroke-width="1.4"/><circle cx="'+p.x+'" cy="'+p.y+'" r="2.3" fill="currentColor"/></g>'
  ).join('');
  const pins=points.map(p=>{
-  const r=rows[p.i],marks=p.ward||p.copy?null:scene?.badges.get(p.i);
+  const r=rows[p.i],marks=p.ward||p.egg||p.copy?null:scene?.badges.get(p.i);
   if(p.copy){
-   const {anonymous,hp}=p.copy;
-   const bar=hp&&(anonymous||zoom>=3||data.heroNames[p.i]==='terrorblade')?'<span class="pinHealth"><i style="width:'+hp+'%"></i></span>':'';
-   return {i:p.i,id:p.id,cls:'marker'+(anonymous?'':' battleReplica'),label:'选择'+name(data.heroNames[p.i])+(anonymous?'':' · 幻象'),
+   const {anonymous,hp}=p.copy,venge=p.copy.key==='vengefulspirit_command_aura';
+   const bar=hp&&(anonymous||venge||zoom>=3||data.heroNames[p.i]==='terrorblade')?'<span class="pinHealth"><i style="width:'+hp+'%"></i></span>':'';
+   return {i:p.i,id:p.id,cls:'marker'+(anonymous?'':' battleReplica'),label:'选择'+name(data.heroNames[p.i])+(anonymous?'':venge?' · 神杖幻象':' · 幻象'),
     layout:'--team:'+color(p.i)+';--size:'+(p.small||size)+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px',
     html:Replay.minimapIcon(data.heroNames[p.i])+bar+
      (p.copy.meta?'<span class="mapState mapStateIcon mapStateDetail mapStateDetail-tb-copy" aria-label="魔化">'+img('spell','terrorblade_metamorphosis')+'</span>':'')};
   }
-  const hp=!p.ward&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
+  const hp=!p.ward&&!p.egg&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
   const mark=marks?.length?BattleView.badge(marks,scene,p,points,size,w,h):'';
   const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
   const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
   const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
   const jumping=scene?.moves.some(m=>m.actor===p.i&&m.key==='earthshaker_enchant_totem');
   const petrified=!!scene?.earthSpiritStates&&[...scene.earthSpiritStates.values()].some(m=>m.mode===2&&!m.stone&&m.target===p.i);
-  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(petrified?'battlePetrified ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
+  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(petrified?'battlePetrified ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.egg?'选择凤凰 · 超新星':p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
   const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
   const rolling=scene?.snowballs?.some(m=>m.actor===p.i);
-  const html=(rolling?img('spell','tusk_snowball'):p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
+  const html=(p.egg?img('spell','phoenix_supernova'):rolling?img('spell','tusk_snowball'):p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
   return {i:p.i,cls,label,layout,html};
  });
  const anchor=scene?.sleight?.point,xy=anchor?project(...anchor):null;
