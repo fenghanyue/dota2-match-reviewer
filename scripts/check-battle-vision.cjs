@@ -1045,7 +1045,9 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
    }
    for(const u of s.seerUnits||[]){
     const typeKey=u.copy?u.key==='dark_seer_wall_of_replica'?1:2:u.radius?4:u.origin?3:0;
-    const r=b.seerUnits.find(r=>r[2]===typeKey&&r[5]===u.handle&&r[0]<=t&&t<r[1]);
+    // A refreshed Ion Shell can overlap the previous track on the same unit.
+    const r=b.seerUnits.find(r=>r[2]===typeKey&&r[5]===u.handle&&r[0]<=t&&t<r[1]&&
+     (typeKey!==0||r[0]===u.from));
     assert.ok(r&&r[2]<=4,d.id+' unverified copy');
     const [from,,type,actor,target,,,,,,path]=r;
     let i=0;while(i+4<path.length&&path[i+4]<=t)i+=4;
