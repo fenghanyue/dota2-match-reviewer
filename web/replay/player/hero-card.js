@@ -6,9 +6,9 @@ function createCard(record, selection, cursor, observations, life, iconsView, pa
     const {shown, missing, own, hist, cooldowns, signal, agh} = observations.observedHero(selection.who, row);
     const dead = life.respawnLabel(selection.who, row);
     let body = `<div class="herohead"><div class="group identity">
-   <span class="facebox">${img('hero', h)}${iconsView.lamp(signal)}</span>
-   <strong>${esc(name(h))}</strong>${shown ? '<span class="lvl num">Lv.' + integer(shown[6]) + '</span>' : ''}</div>
-   <button class="group" id="all" data-a="global">${icon('board')}全局局势</button></div>`;
+  <span class="facebox">${img('hero', h)}${iconsView.lamp(signal)}</span>
+  <strong>${esc(name(h))}</strong>${shown ? '<span class="lvl num">Lv.' + integer(shown[6]) + '</span>' : ''}</div>
+  <button class="group" id="all" data-a="global">${icon('board')}全局局势</button></div>`;
     if (missing || !shown) body += '<p class="lastKnown">' + hist + (dead ? ' · ' + dead : '') + '</p>';
     else body += iconsView.meters(shown[2], shown[3], shown[4], shown[5], dead);
     if (!shown) return body;

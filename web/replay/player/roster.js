@@ -23,8 +23,8 @@ function createRoster(record, match, selection, observations, life, iconsView, p
       .filter(Boolean)
       .join(' · ');
     return `<button class="unit${missing ? ' lastSeen' : ''}" data-pick="${j}" aria-label="${esc(label)}">
-   <span class="heroBrief"><span class="portrait${panel.hero(j)?.portraitClass ?? ''}${dead ? ' dead' : ''}">${img('hero', h)}${dead ? '<em>' + dead + '</em>' : ''}<b>${level}</b>${iconsView.lamp(signal)}</span>
-   ${vitals(state)}${agh}</span><span class="kit">${kit}</span></button>`;
+  <span class="heroBrief"><span class="portrait${panel.hero(j)?.portraitClass ?? ''}${dead ? ' dead' : ''}">${img('hero', h)}${dead ? '<em>' + dead + '</em>' : ''}<b>${level}</b>${iconsView.lamp(signal)}</span>
+  ${vitals(state)}${agh}</span><span class="kit">${kit}</span></button>`;
   }
   function runRenderRoster(rows) {
     // The playhead advances faster than the sampled frames. Public respawn
