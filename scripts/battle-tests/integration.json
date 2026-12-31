@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle.cjs"},
+  {"stage": "offline","script": "scripts/test-battle.cjs","select": "owners"},
   {"stage": "offline","script": "scripts/test-battle-aim.cjs","owners": ["lion","monkey_king","rubick"]},
   {"stage": "offline","script": "scripts/test-battle-auras.cjs","owners": ["pudge","morphling","leshrac","largo","winter_wyvern","doom_bringer","muerta","item_armlet","item_berserkers_sabatons"]},
   {"stage": "offline","script": "scripts/test-battle-connections.cjs","owners": ["spirit_breaker","huskar","wisp"]},

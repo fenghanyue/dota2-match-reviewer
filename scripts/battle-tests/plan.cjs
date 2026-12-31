@@ -41,6 +41,9 @@ function plan(catalog, options) {
     return test.when.keys.some(key => observed.get(id).has(key));
   };
   const register = (test, ids) => {
+    if (test.select === 'owners' && !options.legacySuite && impact.owners.length) {
+      test = {...test, args: impact.owners.flatMap(owner => ['--owner', owner])};
+    }
     const basename = path.basename(test.script, path.extname(test.script));
     const key = [test.stage, basename, test.module, test.variant, test.each ? ids[0] : null].filter(Boolean).join('-');
     assert.match(key, /^[\w.-]+$/);
