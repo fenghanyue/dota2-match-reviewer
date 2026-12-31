@@ -47,6 +47,7 @@ register('morphling', {}, ({validKey, finite}) => {
   const hideButton = k => k === 'morphling_ebb_and_flow';
   const hideOption = s => morphHidden(s);
   function open({
+    policy,
     slot,
     data,
     visible,
@@ -76,6 +77,7 @@ register('morphling', {}, ({validKey, finite}) => {
     last,
     sample
   }) {
+    policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
     const castDuration = () => 760;
     const switchEnds = new Map();
     const firstLaunch = new Map();

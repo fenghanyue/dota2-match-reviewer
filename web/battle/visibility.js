@@ -127,20 +127,21 @@ const BattleVisibility=(()=>{
   function stateAllowed(s,side,t){
    const check=stateRules.get(owner(s.sourceKey))||stateRules.get(owner(s.kind))||stateRules.get(owner(s.skill));
    if(check&&!check(s,side,t))return false;
-   // The supplying mechanism already resolved which intervals must be
-   // masked. Its evidence remains available for later backward seeks.
-   if(s.nonPiercingImmunity?.some(([from,end])=>from<=t&&t<end))return false;
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
   }
   // A visible control may have a hidden source. Only the target badge
   // crosses that boundary, never the owner's direction, loadout or location.
   function sourceKnown(s,side,t){
-   if(s.control&&!showCast(b.casts[s.control.cast],side,t))return false;
    const actor=data.heroNames.indexOf(Replay.key(s.actor));
-   const rule=originRules.get(owner(s.sourceKey))||originRules.get(owner(s.skill))||originRules.get(owner(s.kind))||originRules.get(data.heroNames[actor]);
+   const rule=originRules.get(owner(s.sourceKey))||originRules.get(owner(s.skill))||originRules.get(owner(s.kind));
    const result=rule?.(s,actor,side,t);
    if(result!==undefined)return result;
+   const source=originRules.get(data.heroNames[actor]);
+   if(source&&source!==rule){
+    const override=source(s,actor,side,t);
+    if(override!==undefined)return override;
+   }
    return side==='all'||slot(actor)&&(same(actor,side)||
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }

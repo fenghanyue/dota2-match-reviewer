@@ -32,7 +32,7 @@ const BattleInput=(()=>{
   try{return decodeInput(data,p)}
   finally{profile.leave(token)}
  }
- function collect({data,b,statuses,cfg,slot,alive,same,globals}){
+ function collect({b,statuses,cfg,slot,alive,same,globals,globalRefs}){
   const correspondence=new Map();
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
@@ -43,7 +43,8 @@ const BattleInput=(()=>{
   const where=new Map();
   for(const r of b?.globals||[]){
    if(!Array.isArray(r)||!globals[r[1]])continue;
-   const id=r[5]+':'+globals[r[1]]+':'+(r[1]<=1||r[1]===5?r[2]:cfg(r[6])||'');
+   const {column,type}=globalRefs[r[1]];
+   const id=r[5]+':'+globals[r[1]]+':'+(type==='name'?cfg(r[column])||'':r[column]);
    where.set(id,where.has(id)?null:r);
   }
   // Private detail data. A visible enemy, including a public kill,
@@ -64,12 +65,15 @@ const BattleInput=(()=>{
    }
    return [...seen.values()];
   }
-  let immunity;
-  function immune(j,t){
-   immunity??=typeof recordedDebuffImmunity==='function'?recordedDebuffImmunity(b,statuses):[];
-   return !!immunity[j]?.some(([from,end])=>from<=t&&t<end);
+  // Multiple consumers can query the same published observation. Resolve
+  // it once, only after the status stream has finished publishing.
+  const projections=new Map();
+  function projectFacts(name){
+   if(!projections.has(name))
+    projections.set(name,typeof ReplayPanels==='undefined'?[]:ReplayPanels.projectFacts(name,b,statuses));
+   return projections.get(name);
   }
-  return Object.freeze({where,correspondence,innates,immune});
+  return Object.freeze({where,correspondence,innates,projectFacts});
  }
  function references(inputs){
   if(!profile?.enabled)return collect(inputs);

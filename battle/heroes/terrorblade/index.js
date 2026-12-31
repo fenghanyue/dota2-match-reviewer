@@ -93,6 +93,7 @@ register(
       return spec?.kind === kind ? spec : null;
     }
     function open({
+      policy,
       Intervals,
       rows,
       cfg,
@@ -121,6 +122,7 @@ register(
       last,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const forms = new Intervals();
       for (const r of rows.links)
         if (

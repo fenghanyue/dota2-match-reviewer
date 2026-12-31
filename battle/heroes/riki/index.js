@@ -68,6 +68,7 @@ register(
       cfg,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       // A channel hides the body even with its artwork switched off. Track
       // this separately from player vision, so a visible cast can still show
       // its ground effect. Ground targeting never identifies a host.

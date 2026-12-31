@@ -38,6 +38,7 @@ register(
     }
     const targetChannel = k => k === 'pudge_dismember';
     function open({
+      policy,
       slot,
       visible,
       known,
@@ -68,6 +69,7 @@ register(
       sample,
       bearer
     }) {
+      policy.source((s, actor, side, t) => (s.control && !showCast(b.casts[s.control.cast], side, t) ? false : undefined));
       const hookCatch = new Map();
       const castDuration = () => 760;
       const switchEnds = new Map();
@@ -185,6 +187,28 @@ register(
       }
       function onHits(r) {
         index.add('hits', r, r[0], r[0] + 360);
+      }
+      function onMoves(r) {
+        index.add('moves', r, r[0], Math.max(r[0], r[1]) + 1450);
+      }
+      function paintMoves(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]], key = castKey(c), actor = c[2], victim = r[3];
+        if (!showCast(c, side, t) || !allowedKey(key, actor, c)) return;
+        if (!known(victim, from, side) || !known(victim, t, side)) return;
+        if (side !== 'all' && (!same(victim, side) || !same(actor, side))) return;
+        // Withhold the final landing until the pull actually ends.
+        const dest = t < r[1] ? hero(victim, t, side) : r.slice(6, 8);
+        if (dest) out.moves.push({
+          key,
+          cast: r[2],
+          origin: r.slice(4, 6),
+          dest,
+          actor: victim,
+          ended: t >= r[1],
+          ally: slot(actor) && slot(victim) && data.teams?.[actor] === data.teams?.[victim]
+        });
       }
       function onChannels(r) {
         const end = r[1];
@@ -644,6 +668,7 @@ register(
           regions: onRegions,
           flights: onFlights,
           hits: onHits,
+          moves: onMoves,
           channels: onChannels
         },
         paint: {
@@ -657,6 +682,7 @@ register(
           connections: paintConnections,
           flights: paintFlights,
           hits: paintHits,
+          moves: paintMoves,
           regions: paintRegions,
           impact: paintImpact
         },

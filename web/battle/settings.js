@@ -4,8 +4,8 @@ const BattleSettings=(()=>{
  'use strict';
  const {definition,owner,descriptors,profile,validKey}=BattleSources;
  const {millis}=BattleTimeline;
- const globalNames={death:'阵亡',shield:'破盾',tower:'掉塔',barracks:'掉兵营',roshan:'击杀肉山',aegis:'拿盾',buyback:'买活'};
- const globals=Object.keys(globalNames);
+ // Metadata is kept in wire order without starting the owning module.
+ const globalLabels=[],globals=[],globalRefs=[],globalNames={};
  const layers={areas:'范围',flights:'弹道',items:'物品',states:'受控'};
  const unitLayers={lanes:'兵线',neutrals:'野怪'};
  const categories={control:'群体控制',stun:'眩晕与限制行动',silence:'沉默与缴械',root:'缠绕',buff:'关键增益',other:'其他效果'};
@@ -17,6 +17,7 @@ const BattleSettings=(()=>{
  const targetedChannels=Object.create(null),groupControl=Object.create(null);
  const omitItems=new Set(),omitEffects=new Set(),catalog=[];
  for(const module of descriptors()){
+  for(const label of module.globalLabels||[])globalLabels.push(label);
   if(module.omitItem)omitItems.add(module.id);
   for(const key of module.omitEffects||[])omitEffects.add(key);
   for(const [order,key,value,condition] of module.staticEffects||[])
@@ -24,6 +25,16 @@ const BattleSettings=(()=>{
   Object.assign(targetedChannels,module.targetedChannels);
   Object.assign(groupControl,module.groupControl);
  }
+ for(const [code,key,label,column,type] of globalLabels.sort((a,b)=>a[0]-b[0])){
+  if(!Number.isSafeInteger(code)||code<0||globals[code]||!validKey(key)||Object.hasOwn(globalNames,key)||
+   !Number.isSafeInteger(column)||column<0||!['id','name'].includes(type))throw Error('无效全局事件定义 '+key);
+  globals[code]=key;
+  globalNames[key]=label;
+  globalRefs[code]=Object.freeze({column,type});
+ }
+ Object.freeze(globals);
+ Object.freeze(globalNames);
+ Object.freeze(globalRefs);
  Object.freeze(targetedChannels);
  Object.freeze(groupControl);
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
@@ -140,5 +151,5 @@ const BattleSettings=(()=>{
    finally{profile.leave(token)}
   };
  }
- return Object.freeze({menu,permits,choicesFor,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,groupControl,save,select,chosen,defaults,allowed,preferences});
+ return Object.freeze({menu,permits,choicesFor,timedState,category,priority,generic,globals,globalNames,globalRefs,layers,unitLayers,categories,groupKeys,targetedChannels,groupControl,save,select,chosen,defaults,allowed,preferences});
 })();

@@ -53,6 +53,7 @@ register('night_stalker', {}, ({validKey, finite}) => {
   const hideButton = k => k === nightHunter;
   const hideOption = s => nightMapHiddenState(s);
   function open({
+    policy,
     millis,
     enhanced,
     data,
@@ -78,6 +79,7 @@ register('night_stalker', {}, ({validKey, finite}) => {
     last,
     bearer
   }) {
+    policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
     const castDuration = () => 760;
     const switchEnds = new Map();
     function onStatuses(s) {

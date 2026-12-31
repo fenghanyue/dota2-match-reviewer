@@ -29,6 +29,7 @@ register('jakiro', {}, ({validKey, finite}) => {
   }
   const defaultState = k => ['modifier_jakiro_macropyre_burn', 'modifier_jakiro_macropyre_ice_edge_slow'].includes(k);
   function open({
+    policy,
     slot,
     visible,
     known,
@@ -57,6 +58,7 @@ register('jakiro', {}, ({validKey, finite}) => {
     sample,
     bearer
   }) {
+    policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
     const castDuration = () => 760;
     const switchEnds = new Map();
     const firstLaunch = new Map();

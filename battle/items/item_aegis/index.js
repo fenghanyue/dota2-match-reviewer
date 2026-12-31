@@ -3,6 +3,10 @@ register(
   {
     fields: ['shields'],
     globals: [1, 5],
+    globalLabels: [
+      [1, 'shield', '破盾', 2, 'id'],
+      [5, 'aegis', '拿盾', 2, 'id']
+    ],
     objectives: ['shield', 'aegis'],
     objectiveFlag: 'aegis',
     outputs: [[13, 'ground', 'list']],

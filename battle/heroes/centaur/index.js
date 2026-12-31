@@ -51,6 +51,7 @@ register('centaur', {}, ({validKey, finite}) => {
   }
   const hideOption = s => centaurHidden(s);
   function open({
+    policy,
     millis,
     enhanced,
     data,
@@ -77,6 +78,7 @@ register('centaur', {}, ({validKey, finite}) => {
     last,
     bearer
   }) {
+    policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
     const castDuration = () => 760;
     const switchEnds = new Map();
     const firstConnection = new Map();

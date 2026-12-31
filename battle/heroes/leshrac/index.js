@@ -61,6 +61,7 @@ register(
       ['modifier_leshrac_decrepify', ['leshrac_greater_lightning_storm', '缴械', 'silence']]
     ]);
     function open({
+      policy,
       cfg,
       b,
       slot,
@@ -87,6 +88,7 @@ register(
       last,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const pinnedEdicts = new Map(),
         boltHits = new Set();
       const castDuration = () => 760;

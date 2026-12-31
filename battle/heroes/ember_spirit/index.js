@@ -112,6 +112,7 @@ register(
       decode,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const steps = new Intervals();
       policy.marker((j, t, side) => {
         const step = steps.at(t).find(({row}) => row[2] === j);

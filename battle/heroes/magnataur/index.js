@@ -47,10 +47,14 @@ register(
         last,
         worldPoint,
         visibleDuring,
-        immune
+        projectFacts
       }) {
         const actor = data.heroNames.indexOf(heroKey);
         if (actor < 0) return null;
+        function immune(j, t) {
+          const spans = projectFacts('debuffProtection')[j];
+          return !!spans?.some(([from, end]) => from <= t && t < end);
+        }
         const index = new Intervals(),
           casts = new Map(),
           motions = new Map(),

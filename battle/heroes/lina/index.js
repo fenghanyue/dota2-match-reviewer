@@ -52,6 +52,7 @@ register(
     }
     const timers = new Map([['modifier_lina_flame_cloak', ['lina_flame_cloak', '腾焰斗篷', 'buff']]]);
     function open({
+      policy,
       b,
       data,
       millis,
@@ -82,6 +83,7 @@ register(
       sample,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const linaEffects = new Set(),
         legacyLaguna = new Set(),
         legacyWaves = new Map();

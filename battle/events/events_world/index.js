@@ -1,4 +1,12 @@
-register('events_world', {}, () => {
+register('events_world', {
+  globalLabels: [
+    [0, 'death', '阵亡', 2, 'id'],
+    [2, 'tower', '掉塔', 6, 'name'],
+    [3, 'barracks', '掉兵营', 6, 'name'],
+    [4, 'roshan', '击杀肉山', 6, 'name'],
+    [6, 'buyback', '买活', 6, 'name']
+  ]
+}, () => {
   function open({globalNames, millis, where, data, towers, index, allowed, p}) {
     function onPublicEvents(e) {
       const g = e[2];

@@ -48,12 +48,16 @@ register(
         sample,
         last,
         visibleDuring,
-        immune,
+        projectFacts,
         priority,
         alive
       }) {
         const actor = data.heroNames.indexOf('mars');
         if (actor < 0) return null;
+        function immune(j, t) {
+          const spans = projectFacts('debuffProtection')[j];
+          return !!spans?.some(([from, end]) => from <= t && t < end);
+        }
         const index = new Intervals(),
           casts = new Map(),
           shots = new Map(),

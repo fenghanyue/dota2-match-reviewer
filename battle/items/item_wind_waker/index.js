@@ -21,6 +21,7 @@ register(
       return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
     }
     function open({
+      policy,
       paths,
       same,
       sample,
@@ -48,6 +49,7 @@ register(
       bearer,
       cfg
     }) {
+      policy.source((s, actor, side, t) => (s.control && !showCast(b.casts[s.control.cast], side, t) ? false : undefined));
       const castDuration = () => 1450;
       const switchEnds = new Map();
       function windTrails(j, start, now, side) {

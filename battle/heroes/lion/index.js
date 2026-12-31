@@ -26,6 +26,7 @@ register('lion', {}, ({validKey, finite}) => {
     return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
   }
   function open({
+    policy,
     slot,
     visible,
     known,
@@ -55,6 +56,7 @@ register('lion', {}, ({validKey, finite}) => {
     sample,
     bearer
   }) {
+    policy.source((s, actor, side, t) => (s.control && !showCast(b.casts[s.control.cast], side, t) ? false : undefined));
     const castDuration = () => 760;
     const switchEnds = new Map();
     const firstConnection = new Map();

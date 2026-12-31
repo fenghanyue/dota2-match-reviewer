@@ -132,6 +132,7 @@ register(
     const hideButton = k => k === tideInnate;
     const hideOption = s => tideHidden(s);
     function open({
+      policy,
       b,
       index,
       rows,
@@ -162,6 +163,7 @@ register(
       sample,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       for (const r of b?.tideAnchors || []) index.before('regions', 120, 'tideAnchor', r, r[0], r[1]);
       for (const r of rows.links) {
         const mod = cfg(r[2]),

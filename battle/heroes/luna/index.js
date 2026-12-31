@@ -37,10 +37,14 @@ register(
         last,
         worldPoint,
         alive,
-        immune
+        projectFacts
       }) {
         const actor = data.heroNames.indexOf('luna');
         if (actor < 0) return null;
+        function immune(j, t) {
+          const spans = projectFacts('debuffProtection')[j];
+          return !!spans?.some(([from, end]) => from <= t && t < end);
+        }
         const direct = b.diagnostics?.lunaEvidence === 1;
         const spells = new Map(),
           active = new Map(),
@@ -538,6 +542,7 @@ register(
       return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
     }
     function open({
+      policy,
       slot,
       visible,
       known,
@@ -566,6 +571,7 @@ register(
       sample,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const castDuration = () => 760;
       const switchEnds = new Map();
       const firstLaunch = new Map();

@@ -30,6 +30,7 @@ register(
       const specialState = s =>
         !s.stolen && native(s.skill, Replay.key(s.actor)) && (timer(s.skill, s.kind) || [pulse].includes(s.skill));
       function create({
+        projectFacts,
         rows,
         data,
         b,
@@ -60,7 +61,7 @@ register(
         const owned = c => c && !(c[10] & 33) && native(castKey(c), names[c[2]]);
         for (const [i, c] of rows.castEntries) if (owned(c)) casts.set(i, c);
         for (const [kind, [key, label]] of timers) if (!effects.has(kind)) effects.set(kind, [label, key, false]);
-        const immunity = recordedDebuffImmunity(b);
+        const immunity = projectFacts('debuffProtection');
         const addState = (s, start, stop, normal) => {
           if (stop <= start) return;
           const life = b.life[s.target];
@@ -262,6 +263,7 @@ register(
     }
     const defaultState = k => ['modifier_enigma_black_hole_pull_scepter', 'modifier_enigma_malefice'].includes(k);
     function open({
+      policy,
       b,
       allowedKey,
       castKey,
@@ -289,6 +291,7 @@ register(
       last,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const castDuration = () => 760;
       const switchEnds = new Map();
       function endedEarly([from, end, id, normal, handle, , , source]) {

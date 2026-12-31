@@ -27,6 +27,7 @@ register(
         native(s.skill, Replay.key(s.actor)) &&
         (timer(s.skill, s.kind) || [dispose, rebound, guard, unleash].includes(s.skill));
       function create({
+        projectFacts,
         rows,
         data,
         b,
@@ -59,7 +60,7 @@ register(
         for (const [i, c] of rows.castEntries) if (owned(c)) casts.set(i, c);
         for (const [kind, [key, label]] of timers)
           if (!effects.has(kind)) effects.set(kind, [label, key, kind === 'modifier_marci_unleash']);
-        const immunity = recordedDebuffImmunity(b);
+        const immunity = projectFacts('debuffProtection');
         const addState = (s, start, stop, normal) => {
           if (stop <= start) return;
           const life = b.life[s.target];
@@ -341,6 +342,7 @@ register(
       return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
     }
     function open({
+      policy,
       slot,
       visible,
       known,
@@ -369,6 +371,7 @@ register(
       sample,
       bearer
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const castDuration = () => 760;
       const switchEnds = new Map();
       const firstLaunch = new Map();

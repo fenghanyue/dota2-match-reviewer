@@ -68,6 +68,7 @@ register(
       priority,
       decode
     }) {
+      policy.status((s, side, t) => !s.nonPiercingImmunity?.some(([from, end]) => from <= t && t < end));
       const castDuration = () => 760;
       const switchEnds = new Map();
       const firstLaunch = new Map();

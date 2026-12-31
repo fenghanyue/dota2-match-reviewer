@@ -11,7 +11,7 @@ const BattleIndex=(()=>{
   const input=BattleInput.open(data,p),{b,enhanced,cfg,castKey,stolen,paths,creeps,unitsAt}=input;
   const visibility=BattleVisibility.open({data,b,paths});
   const {hero,alive,known,disguiseStart,stateAllowed,sourceKnown,slot,same,showCast,knownDuring,appendReplicas}=visibility;
-  const lookup=BattleInput.references({data,b,statuses,cfg,slot,alive,same,globals});
+  const lookup=BattleInput.references({b,statuses,cfg,slot,alive,same,globals,globalRefs:BattleSettings.globalRefs});
   const dispatch=BattleDispatch.open({data,b,publicEvents,statuses,cfg,castKey,timeline});
   const {active,modules,facts}=dispatch;
   const effects=new Map(),contributions=[];
