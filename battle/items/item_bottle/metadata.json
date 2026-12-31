@@ -1,0 +1,4 @@
+{
+  "items": {"bottle":"魔瓶"},
+  "effects": {"modifier_bottle_regeneration":{"order":92,"label":"魔瓶恢复","source":"item_bottle","beneficial":true}}
+}

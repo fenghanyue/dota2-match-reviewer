@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_kobold_taskmaster_speed_aura_bonus": {"order":97,"label":null,"source":"kobold_taskmaster_speed_aura","beneficial":true}
+  }
+}

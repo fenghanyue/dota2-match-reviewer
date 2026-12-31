@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "modifier_item_consecrated_wraps_auto_barrier": {"order":131,"label":null,"source":"item_consecrated_wraps","beneficial":true},
+    "modifier_item_consecrated_wraps_speed_buff": {"order":132,"label":null,"source":"item_consecrated_wraps","beneficial":true}
+  }
+}

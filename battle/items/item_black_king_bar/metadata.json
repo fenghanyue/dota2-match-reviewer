@@ -1,0 +1,7 @@
+{
+  "items": {"black_king_bar":"黑皇杖"},
+  "effects": {
+    "modifier_item_black_king_bar_immune": {"order":42,"label":"减益免疫","source":"item_black_king_bar","beneficial":true},
+    "modifier_black_king_bar_immune": {"order":110,"label":"减益免疫","source":"item_black_king_bar","beneficial":true}
+  }
+}

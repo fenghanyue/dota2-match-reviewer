@@ -1,0 +1,9 @@
+{
+  "heroes": {"npc_dota_roshan":"肉山"},
+  "unitLabels": {
+    "npc_dota_roshan": {"order":0,"test":"equals","text":"肉山"},
+    "npc_dota_neutral_": {"order":1,"test":"startsWith","text":"中立生物"},
+    "npc_dota_creep_": {"order":2,"test":"startsWith","text":"小兵"},
+    "_siege": {"order":3,"test":"endsWith","text":"攻城车"}
+  }
+}

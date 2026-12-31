@@ -1,0 +1,7 @@
+{
+  "effects": {
+    "modifier_night_stalker_darkness": {"order":143,"label":null,"source":"night_stalker_darkness","beneficial":true},
+    "modifier_night_stalker_crippling_fear": {"order":202,"label":null,"source":"night_stalker_crippling_fear","beneficial":false},
+    "modifier_night_stalker_void": {"order":203,"label":null,"source":"night_stalker_void","beneficial":false}
+  }
+}

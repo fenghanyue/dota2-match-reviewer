@@ -346,5 +346,5 @@ register('invoker',{
   if(!meta.combo)return;
   return {title:'上次祈唤',jump:'定位到这次祈唤',fields:[['祈唤时的元素',meta.combo],['祈唤时间',prettyTime(meta.from)]]};
  }
- return {track,sheet,statusRemaining,innate,lastInvoke,invokedSkills,specialUpgrades:true,visible,priority,customButton};
+ return {track,sheet,statusRemaining,innate,lastInvoke,invokedSkills,visible,priority,customButton};
 });

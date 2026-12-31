@@ -12,7 +12,7 @@ function heroInformation(record, vision, panel) {
     // A pause can give distinct ticks the same game clock.
     const signal = own && shown ? lastChangeAt(record.data.ultChanges?.[j], tick)?.[1] : null;
     const upgrades = shown ? lastChangeAt(record.data.aghChanges?.[j], tick) : null;
-    const agh = Replay.aghPair(upgrades?.[1], upgrades?.[2], !!panel.state?.hero(j)?.specialUpgrades);
+    const agh = Replay.aghPair(upgrades?.[1], upgrades?.[2], panel.state?.hero(j)?.id);
     return {shown, missing, own, at, hist, cooldowns, signal, agh};
   }
   return {observedHero};

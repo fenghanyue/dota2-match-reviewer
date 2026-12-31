@@ -1,0 +1,8 @@
+{
+  "aliases": {"crystalmaiden":"crystal_maiden"},
+  "heroes": {"crystal_maiden":"水晶室女"},
+  "search": {"crystal_maiden":"冰女"},
+  "effects": {
+    "modifier_crystal_maiden_frostbite": {"order":37,"label":"冰封禁制","source":"crystal_maiden_frostbite","beneficial":false}
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "effects": {
+    "modifier_bounty_hunter_wind_walk": {"order":93,"label":null,"source":"bounty_hunter_wind_walk","beneficial":true},
+    "modifier_bounty_hunter_track": {"order":214,"label":null,"source":"bounty_hunter_track","beneficial":false},
+    "modifier_bounty_hunter_wind_walk_slow": {"order":215,"label":null,"source":"bounty_hunter_wind_walk","beneficial":false}
+  },
+  "status": {
+    "modifier_bounty_hunter_big_game_hunter_tracks": {
+      "symbol": "hunterTracks",
+      "path": "M9 7a3 4 0 1 1-6 0 3 4 0 0 1 6 0M4 14h4v2H4zM21 13a3 4 0 1 1-6 0 3 4 0 0 1 6 0M16 20h4v2h-4z"
+    }
+  }
+}

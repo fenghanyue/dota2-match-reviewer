@@ -1,0 +1,12 @@
+{
+  "heroes": {"shadow_shaman":"暗影萨满"},
+  "search": {"shadow_shaman":"小歪"},
+  "effects": {
+    "modifier_shadow_shaman_voodoo": {"order":15,"label":"妖术","source":"shadow_shaman_voodoo","beneficial":false},
+    "modifier_shadow_shaman_shackles": {"order":16,"label":"枷锁","source":"shadow_shaman_shackles","beneficial":false},
+    "modifier_shadow_shaman_shackles_ally": {"order":17,"label":"枷锁 · 友军连接","source":"shadow_shaman_shackles","beneficial":true},
+    "modifier_shadow_shaman_self_hex": {"order":18,"label":"禽戏","source":"shadow_shaman_fowl_play","beneficial":true},
+    "modifier_shadow_shaman_chicken_speed": {"order":19,"label":"禽戏","source":"shadow_shaman_fowl_play","beneficial":true},
+    "modifier_shadow_shaman_voodoo_break": {"order":20,"label":"破坏","source":"shadow_shaman_voodoo","beneficial":false}
+  }
+}

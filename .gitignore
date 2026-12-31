@@ -26,3 +26,4 @@ web/battle-draw.js
 web/battle-catalog.js
 web/player-controls.js
 web/common.js
+web/data.js

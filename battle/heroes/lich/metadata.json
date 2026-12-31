@@ -1,0 +1,12 @@
+{
+  "heroes": {"lich":"巫妖"},
+  "effects": {
+    "modifier_lich_frost_shield": {"order":114,"label":null,"source":"lich_frost_shield","beneficial":true},
+    "modifier_lich_frost_shield_slow": {"order":149,"label":"冰霜魔盾减速","source":"lich_frost_shield","beneficial":false},
+    "modifier_lich_frostnova_slow": {"order":191,"label":null,"source":"lich_frost_nova","beneficial":false},
+    "modifier_lich_chainfrost_slow": {"order":192,"label":null,"source":"lich_chain_frost","beneficial":false},
+    "modifier_lich_sinister_gaze": {"order":193,"label":null,"source":"lich_sinister_gaze","beneficial":false},
+    "modifier_lich_ice_spire_debuff": {"order":194,"label":null,"source":"lich_ice_spire","beneficial":false},
+    "modifier_lich_chainfrost_frostbound": {"order":253,"label":null,"source":"lich_chain_frost","beneficial":false}
+  }
+}

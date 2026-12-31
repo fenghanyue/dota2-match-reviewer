@@ -1,0 +1,6 @@
+{
+  "aliases": {"zeus":"zuus"},
+  "heroes": {"zuus":"宙斯"},
+  "spells": {"zuus_lightning_bolt":"雷击","zuus_arc_lightning":"弧形闪电"},
+  "effects": {"modifier_zuus_static_field_slow":{"order":230,"label":null,"source":"zuus_static_field","beneficial":false}}
+}

@@ -1,0 +1,45 @@
+{
+  "effects": {
+    "modifier_stunned": {"order":10,"label":"眩晕","source":null,"beneficial":false},
+    "modifier_silence": {"order":41,"label":"沉默","source":null,"beneficial":false},
+    "modifier_bashed": {"order":48,"label":"击晕","source":null,"beneficial":false},
+    "modifier_rooted": {"order":49,"label":"定身","source":null,"beneficial":false},
+    "modifier_teleporting": {"order":258,"label":"传送引导","source":null,"beneficial":true},
+    "modifier_invisible": {"order":259,"label":"隐身","source":null,"beneficial":true},
+    "modifier_knockback": {"order":260,"label":"击退","source":null,"beneficial":false},
+    "modifier_break": {"order":261,"label":"破坏","source":null,"beneficial":false},
+    "modifier_eul_cyclone": {"order":262,"label":"旋风","source":null,"beneficial":null},
+    "modifier_ghost_state": {"order":263,"label":"虚无","source":null,"beneficial":null}
+  },
+  "status": {
+    "modifier_stunned": {
+      "symbol": "stun",
+      "path": "M7 7l2 3 3 .1-2.5 2 1 3-3.5-1.7L4 15l.9-3L2 10.1l3-.1zm11 2 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM6 19c4 1.5 8 1.5 12-1"
+    },
+    "modifier_bashed": {"symbol":"bash","path":"M3 19l6-6m3-8 3-3 6 6-3 3zM9 13l4-4 2 2-4 4zM18 17l1 2m1-4 2 1m-6 2v3"},
+    "modifier_silence": {"symbol":"silence","path":"M4 4l16 16M5 10h4l4-4v4m0 4v4l-4-4H5z"},
+    "modifier_rooted": {"symbol":"root","path":"M12 3v16m-7-8 7 4 7-4m-9 5-3 5m10-5 3 5"},
+    "modifier_teleporting": {
+      "symbol": "teleport",
+      "path": "M4 3h10M4 21h10M6 3v2c0 3 2 4 3 7-1 3-3 4-3 7v2m6-18v2c0 3-2 4-3 7 1 3 3 4 3 7v2m5-14 4 5-4 5m-2-5h6"
+    },
+    "modifier_invisible": {"symbol":"cloak","path":"M3 12s3-5 9-5 9 5 9 5-3 5-9 5-9-5-9-5m2-7 14 14"},
+    "modifier_knockback": {"symbol":"knockback","path":"M4 12h14m-6-5 6 5-6 5M4 7v10"},
+    "modifier_eul_cyclone": {"symbol":"cyclone","path":"M7 5c11-5 16 4 9 7-5 2-10-2-6-4 3-1 7 0 7 4 0 6-9 5-8 9"},
+    "modifier_break": {"symbol":"break","path":"M13 2 5 13h7l-1 9 8-12h-7zM4 6l2 2m12 9 2 2"},
+    "modifier_ghost_state": {"symbol":"ethereal","path":"M5 19V11a7 7 0 0 1 14 0v8l-3-2-4 2-4-2zM9 11h.1m5.9 0h.1"}
+  },
+  "paths": {
+    "positive": "M12 5v14M5 12h14M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z",
+    "negative": "M5 12h14M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z",
+    "unknown": "M12 3l8 9-8 9-8-9zM12 8v5m0 3h.1"
+  },
+  "recapDebuffs": {
+    "modifier_stunned": "减益",
+    "modifier_silence": "减益",
+    "modifier_bashed": "重击",
+    "modifier_rooted": "减益",
+    "modifier_knockback": "减益",
+    "modifier_eul_cyclone": "减益"
+  }
+}

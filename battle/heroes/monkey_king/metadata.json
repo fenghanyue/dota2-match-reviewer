@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "modifier_monkey_king_quadruple_tap_counter": {"order":6,"label":"如意棒法 · 命中层数","source":"monkey_king_jingu_mastery","beneficial":false,"stack":true},
+    "modifier_monkey_king_quadruple_tap_bonuses": {"order":7,"label":"如意棒法 · 剩余攻击","source":"monkey_king_jingu_mastery","beneficial":true}
+  }
+}

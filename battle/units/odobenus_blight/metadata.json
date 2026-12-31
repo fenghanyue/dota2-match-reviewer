@@ -1,0 +1,6 @@
+{
+  "effects": {"modifier_odobenus_blight_debuff":{"order":189,"label":null,"source":"odobenus_blight","beneficial":false}},
+  "status": {
+    "modifier_odobenus_blight_debuff": {"symbol":"blight","path":"M12 3s-7 7-7 12a7 7 0 0 0 14 0c0-5-7-12-7-12zM9 14l6 6m0-6-6 6"}
+  }
+}

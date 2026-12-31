@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "modifier_huskar_burning_spear_debuff": {"order":68,"label":"沸血之矛","source":"huskar_burning_spear","beneficial":false,"stack":true},
+    "modifier_huskar_inner_fire_disarm": {"order":69,"label":"心炎沉默","source":"huskar_inner_fire","beneficial":false},
+    "modifier_huskar_life_break_taunt": {"order":70,"label":"嘲讽","source":"huskar_life_break","beneficial":false},
+    "modifier_huskar_life_break_slow": {"order":71,"label":"减速","source":"huskar_life_break","beneficial":false}
+  }
+}

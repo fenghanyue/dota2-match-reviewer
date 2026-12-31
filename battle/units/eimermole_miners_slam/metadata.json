@@ -1,0 +1,6 @@
+{
+  "effects": {"modifier_eimermole_miners_slam_slow":{"order":249,"label":null,"source":"eimermole_miners_slam","beneficial":false}},
+  "status": {
+    "modifier_eimermole_miners_slam_slow": {"symbol":"miners","path":"M4 3c7-1 12 4 12 9-5-5-9-7-12-6zm9 6-8 12m10-4 3 3 3-3"}
+  }
+}

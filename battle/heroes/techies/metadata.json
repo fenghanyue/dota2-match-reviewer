@@ -1,0 +1,10 @@
+{
+  "heroes": {"techies":"炸弹人"},
+  "effects": {
+    "modifier_techies_land_mine_burn": {"order":79,"label":"感应地雷","source":"techies_land_mines","beneficial":false},
+    "modifier_techies_reactive_tazer": {"order":98,"label":null,"source":"techies_reactive_tazer","beneficial":true},
+    "modifier_techies_reactive_tazer_disarmed": {"order":159,"label":"活性电击缴械","source":"techies_reactive_tazer","beneficial":false},
+    "modifier_techies_sticky_bomb_slow": {"order":160,"label":null,"source":"techies_sticky_bomb","beneficial":false},
+    "modifier_techies_sticky_bomb_slow_secondary": {"order":161,"label":null,"source":"techies_sticky_bomb","beneficial":false}
+  }
+}

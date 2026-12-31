@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "modifier_silencer_global_silence": {"order":172,"label":null,"source":"silencer_global_silence","beneficial":false},
+    "modifier_silencer_curse_of_the_silent": {"order":173,"label":null,"source":"silencer_curse_of_the_silent","beneficial":false},
+    "modifier_silencer_last_word": {"order":174,"label":null,"source":"silencer_last_word","beneficial":false},
+    "modifier_silencer_last_word_disarm": {"order":175,"label":"遗言沉默","source":"silencer_last_word","beneficial":false}
+  }
+}

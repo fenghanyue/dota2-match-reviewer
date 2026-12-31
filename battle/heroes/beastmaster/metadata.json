@@ -1,0 +1,9 @@
+{
+  "effects": {
+    "modifier_beastmaster_inner_beast": {"order":108,"label":null,"source":"beastmaster_inner_beast","beneficial":true},
+    "modifier_beastmaster_primal_roar_speed": {"order":124,"label":"原始咆哮加速","source":"beastmaster_primal_roar","beneficial":true},
+    "modifier_beastmaster_axe_stack_counter": {"order":187,"label":null,"source":"beastmaster_wild_axes","beneficial":false},
+    "modifier_beastmaster_boar_poison_effect": {"order":188,"label":null,"source":"beastmaster_boar_poison","beneficial":false},
+    "modifier_beastmaster_primal_roar_slow": {"order":240,"label":"原始咆哮减速","source":"beastmaster_primal_roar","beneficial":false}
+  }
+}

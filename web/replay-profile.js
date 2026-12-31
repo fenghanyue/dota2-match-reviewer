@@ -4,7 +4,7 @@
 const ReplayProfile=(()=>{
  'use strict';
  const clock=()=>typeof performance!=='undefined'?performance.now():Date.now();
- const metrics=new Map(),active=new Set(),known=new Set();
+ const metrics=new Map(),active=new Set(),known=new Set(),registeredHeroes=new Set();
  let enabled=false,head=null,began=0,ended=0;
  function start(){
   if(head)throw Error('Cannot reset a running profile scope');
@@ -37,7 +37,7 @@ const ReplayProfile=(()=>{
   active.add(id);
   const heroes=typeof BattleCatalog!=='undefined'&&BattleCatalog.heroes;
   const kind=id.startsWith('item_')?'item':id.startsWith('events_')?'event':
-   heroes&&Object.hasOwn(heroes,id)?'hero':'unit';
+   registeredHeroes.has(id)||heroes&&Object.hasOwn(heroes,id)?'hero':'unit';
   return enter(kind+'.'+id+'.'+stage,events);
  }
  function snapshot(){
@@ -59,6 +59,11 @@ const ReplayProfile=(()=>{
  if(typeof location!=='undefined'&&typeof URLSearchParams!=='undefined'&&
   new URLSearchParams(location.search).get('profile')==='1')start();
  return {get enabled(){return enabled},start,enter,leave,owner,snapshot,stop,
-  register(ids){for(const id of ids)known.add(id)},
+  // Report and library documents don't load the combat index. Each bundle
+  // can still identify the heroes that own its display rules.
+  register(ids,heroes){
+   for(const id of ids)known.add(id);
+   if(heroes)for(const id of heroes)registeredHeroes.add(id);
+  },
   activate(id){if(enabled)active.add(id)}};
 })();

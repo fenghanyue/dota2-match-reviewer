@@ -1,3 +1,4 @@
+const player=require('./player-source.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -11,7 +12,7 @@ const ctx=vm.createContext({location:{search:''},URLSearchParams,fetch:async tar
   : {frames:[[0,0,[]]],heroNames:['juggernaut']}
 })});
 vm.runInContext(fs.readFileSync(path.join(web,'data.js'),'utf8'),ctx);
-const replay=require('./player-source.cjs').replay(false);
+const replay=player.replay(false);
 vm.runInContext(replay,ctx);
 (async()=>{
  await vm.runInContext('Replay.get()',ctx);

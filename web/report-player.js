@@ -5,7 +5,7 @@ const {I,teamIcon,seg,btn,kv,show}=Review;
 const list=a=>Array.isArray(a)?a:[];
 const valid=Number.isFinite;
 const itemKey=x=>Replay.safe(Array.isArray(x)?x[0]:x).replace(/^item_/,'');
-const supplies=['ward_observer','ward_sentry','smoke_of_deceit','dust'];
+const supplies=Replay.labels.purchaseCounters;
 const labels=['装备','经济','战斗','辅助','加点','天赋'];
 const panels=['概况','出装','加点','交手'];
 const metrics=[[],[['net','净资产'],['gpm','GPM'],['xpm','XPM'],['lh','正补']],
@@ -42,18 +42,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
   let profile=null;
   const hits=p=>num(p.lh)+' / '+num(p.dn);
   function aghanim(i,shard,expanded){
-    const p=players[i],invoker=key(p.hero)==='invoker';
-    const buffs=data.permanentBuffs?.[i];
-    const consumed=list(buffs).some(e=>Array.isArray(e)&&e[0]===(shard?'aghanims_shard':'ultimate_scepter_2')&&e[1]===1);
-    let state=list(data.aghanimUpgrades?.[i])[shard?1:0];
-    // Old exports can establish consumption or an ordinary main-slot
-    // Scepter. Invoker must activate his upgrade separately.
-    if(state==null){
-      if(consumed)state='active';
-      else if(!shard&&p.items.slice(0,6).includes('ultimate_scepter'))state=invoker?null:'active';
-      else if(Array.isArray(buffs)&&(shard||p.items.length>=6))state='none';
-    }
-    return Replay.aghLight(shard,state,invoker,consumed,expanded);
+    return Replay.hud.upgradeResult(data,players[i],i,shard,expanded);
   }
   const gear=(i,interactive=false)=>{
     const {items,neutral}=players[i];
@@ -79,22 +68,9 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       if(!Array.isArray(pair))continue;
       const [k,v]=pair;
       if(!Number.isInteger(v)||v<=0)continue;
-      let icon,label;
-      if(k==='moon_shard'){icon=img('item',k);label='已消耗银月之晶'}
-      else if(k==='duel_damage'){
-        icon=img('spell','legion_commander_duel');label='决斗攻击力 +'+v;
-      }else if(k==='int_stolen'){
-        icon=Replay.asset('spell','silencer_brain_drain')?img('spell','silencer_brain_drain'):img('hero',players[i].hero);
-        label='窃取智力 +'+v;
-      }else if(k==='flesh_heap'){
-        icon=img('spell','pudge_innate_graft_flesh');label='腐肉堆积 '+v+' 层';
-        // The 7.42 feed gives 2 strength per stack and a ×1.5 talent.
-        if(key(players[i].hero)==='pudge'&&/^dota_v705[3-7]$/.test(data.mapBuild)&&
-           list(data.skillUpgrades).some(e=>e?.[2]===i)){
-          const bonus=upgrades(i).some(([,id])=>id==='special_bonus_unique_pudge_1');
-          label+=' · 力量 +'+v*(bonus?3:2);
-        }
-      }else continue;
+      const display=Replay.hud.permanent(k,v,data,players[i],i,upgrades);
+      if(!display)continue;
+      const {icon,label}=display;
       chips.push('<span class="permanent">'+icon+label+'</span>');
     }
     return chips.length?'<div class="permanentList">'+(expanded?'<small>永久增益</small>':'')+chips.join('')+'</div>':'';
@@ -139,8 +115,8 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     let tips='';
     if(board===0&&(!Array.isArray(data.permanentBuffs)||!Array.isArray(data.playerNames)))
       tips='旧录像缺少昵称或永久增益，可在录像库选择「…」重新解析。';
-    else if(board===0&&!Array.isArray(data.aghanimUpgrades)&&players.some(p=>key(p.hero)==='invoker'))
-      tips='旧录像缺少祈求者的神杖、魔晶分系，可在录像库选择「…」重新解析。';
+    else if(board===0)
+      tips=players.map(p=>Replay.hud.upgradeTip(p.hero,data)).find(Boolean)||'';
     if(board===1&&players.some(p=>p.derived))tips='GPM / XPM 由录像累计金币和经验按比赛时长估算。';
     if(board===3)tips=Array.isArray(data.purchases)?'图标为假眼、真眼、雾、粉的购买次数，开雾按实际使用统计。':'旧录像缺少购买记录，重新解析原始录像可补齐。';
     return nav+(board>0?`<div class="statChoices">
@@ -160,7 +136,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
       <div class="detailsline">${btn('个人走势','personal:'+i,'curve')+btn('伤害明细','damage:'+i,'board')}</div>`;
   }
   function matchups(i){
-    const all=Review.filterEvents(data,{focus:i,filter:'all'}).filter(e=>e[2]==='death'&&!e.aegis);
+    const all=Review.filterEvents(data,{focus:i,filter:'all'}).filter(Review.isDeath);
     const recorded=(a,b)=>all.filter(e=>e.credit===a&&e.target===b).length;
     const matrix=data.killsByOpponent;
     const complete=Array.isArray(matrix)&&matrix.length===players.length&&matrix.every((row,k)=>
@@ -355,7 +331,7 @@ function create({data,players,scores,mine,person,heroName,face,kda,money,num,sid
     if(buy){
       if(!purchases)return '<p class="footnote">此录像没有购买记录。请重新解析原始录像，或查看首次进主栏的时间。</p>';
       return '<p class="footnote">记录包含合成和配方。赛前记录从开局回看。</p>'+
-        (purchases.map(([t,k])=>point(i,t,img('item',k),item(k),k.startsWith('recipe_')?'配方':k==='ward_dispenser'?'合并':'')).join('')||'<p class="empty">未记录购买</p>');
+        (purchases.map(([t,k])=>point(i,t,img('item',k),item(k),Replay.labels.purchaseNote(k))).join('')||'<p class="empty">未记录购买</p>');
     }
     const first=list(data.frames[0]?.[2]?.[i]?.[8]).slice(0,6).map(itemKey).filter(Boolean);
     const gear=Review.filterEvents(data,{filter:'gear',focus:i});

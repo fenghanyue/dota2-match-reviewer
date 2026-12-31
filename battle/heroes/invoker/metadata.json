@@ -1,0 +1,21 @@
+{
+  "heroes": {"invoker":"祈求者"},
+  "spells": {"invoker_cold_snap":"急速冷却","invoker_ghost_walk":"幽灵漫步"},
+  "search": {"invoker":"卡尔"},
+  "effects": {
+    "modifier_invoker_ice_wall_slow_debuff": {"order":80,"label":"寒冰之墙","source":"invoker_ice_wall","beneficial":false},
+    "modifier_invoker_ghost_walk_self": {"order":118,"label":null,"source":"invoker_ghost_walk","beneficial":true},
+    "modifier_invoker_alacrity": {"order":119,"label":null,"source":"invoker_alacrity","beneficial":true},
+    "modifier_invoker_chaos_meteor_burn": {"order":219,"label":null,"source":"invoker_chaos_meteor","beneficial":false},
+    "modifier_invoker_cold_snap": {"order":220,"label":"持续减益","source":"invoker_cold_snap","beneficial":false},
+    "modifier_invoker_cold_snap_freeze": {"order":221,"label":"短暂眩晕","source":"invoker_cold_snap","beneficial":false},
+    "modifier_invoker_tornado": {"order":222,"label":null,"source":"invoker_tornado","beneficial":false},
+    "modifier_invoker_ghost_walk_enemy": {"order":223,"label":null,"source":"invoker_ghost_walk","beneficial":false},
+    "modifier_invoker_deafening_blast_disarm": {"order":224,"label":"超震声波缴械","source":"invoker_deafening_blast","beneficial":false},
+    "modifier_invoker_deafening_blast_knockback": {"order":225,"label":"超震声波击退","source":"invoker_deafening_blast","beneficial":false},
+    "modifier_forged_spirit_melting_strike_debuff": {"order":233,"label":null,"source":"forged_spirit_melting_strike","beneficial":false},
+    "modifier_invoker_emp_pull": {"order":252,"label":null,"source":"invoker_emp","beneficial":false}
+  },
+  "placeholders": {"invoker_empty1":true,"invoker_empty2":true},
+  "unitLabels": {"npc_dota_invoker_forged_spirit":{"order":7,"test":"startsWith","text":"熔炉精灵"}}
+}

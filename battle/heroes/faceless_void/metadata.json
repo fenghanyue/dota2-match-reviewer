@@ -1,0 +1,10 @@
+{
+  "heroes": {"faceless_void":"虚空假面"},
+  "search": {"faceless_void":"虚空 fv"},
+  "effects": {
+    "modifier_faceless_void_time_dilation_slow": {"order":47,"label":"时间膨胀","source":"faceless_void_time_dilation","beneficial":false},
+    "modifier_faceless_void_chronosphere_freeze": {"order":83,"label":"时间结界","source":"faceless_void_chronosphere","beneficial":false},
+    "modifier_faceless_void_time_dilation_selfbuff": {"order":128,"label":null,"source":"faceless_void_time_dilation","beneficial":true},
+    "modifier_faceless_void_timelock_freeze": {"order":157,"label":"时间锁定","source":"faceless_void_time_lock","beneficial":false}
+  }
+}

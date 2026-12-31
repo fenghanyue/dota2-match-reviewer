@@ -1,0 +1,13 @@
+{
+  "heroes": {"lion":"莱恩"},
+  "effects": {
+    "modifier_lion_impale": {"order":21,"label":"裂地尖刺","source":"lion_impale","beneficial":false},
+    "modifier_lion_voodoo": {"order":22,"label":"妖术","source":"lion_voodoo","beneficial":false},
+    "modifier_lion_mana_drain": {"order":23,"label":"法力吸取","source":"lion_mana_drain","beneficial":null},
+    "modifier_lion_mana_drain_immunity": {"order":24,"label":"法力吸取 · 减益免疫","source":"lion_mana_drain","beneficial":true},
+    "modifier_lion_finger_of_death": {"order":25,"label":"死亡之指","source":"lion_finger_of_death","beneficial":false},
+    "modifier_lion_finger_of_death_delay": {"order":26,"label":"死亡之指 · 击杀窗口","source":"lion_finger_of_death","beneficial":false},
+    "modifier_lion_finger_punch": {"order":27,"label":"死亡之指 · 重拳","source":"lion_finger_of_death","beneficial":true},
+    "modifier_lion_finger_of_death_kill_counter": {"order":28,"label":"死亡之指层数","source":"lion_finger_of_death","beneficial":true}
+  }
+}

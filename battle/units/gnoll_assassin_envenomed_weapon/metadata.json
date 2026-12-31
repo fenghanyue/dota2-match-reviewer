@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_gnoll_assassin_envenomed_weapon_poison": {"order":235,"label":null,"source":"gnoll_assassin_envenomed_weapon","beneficial":false}
+  }
+}

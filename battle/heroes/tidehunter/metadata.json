@@ -1,0 +1,9 @@
+{
+  "effects": {
+    "modifier_tidehunter_kraken_shell_boost": {"order":139,"label":"海妖外壳","source":"tidehunter_kraken_shell","beneficial":true},
+    "modifier_tidehunter_anchor_smash": {"order":183,"label":null,"source":"tidehunter_anchor_smash","beneficial":false},
+    "modifier_tidehunter_gush": {"order":184,"label":null,"source":"tidehunter_gush","beneficial":false},
+    "modifier_tidehunter_ravage": {"order":185,"label":null,"source":"tidehunter_ravage","beneficial":false},
+    "modifier_tidehunter_dead_in_the_water": {"order":186,"label":"重如铁锚","source":"tidehunter_dead_in_the_water","beneficial":false}
+  }
+}

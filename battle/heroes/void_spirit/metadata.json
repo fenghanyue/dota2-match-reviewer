@@ -1,0 +1,7 @@
+{
+  "effects": {
+    "modifier_void_spirit_resonant_pulse_physical_buff": {"order":102,"label":"共鸣脉冲护盾","source":"void_spirit_resonant_pulse","beneficial":true},
+    "modifier_void_spirit_aether_remnant_pull": {"order":217,"label":null,"source":"void_spirit_aether_remnant","beneficial":false},
+    "modifier_void_spirit_astral_step_debuff": {"order":218,"label":null,"source":"void_spirit_astral_step","beneficial":false}
+  }
+}

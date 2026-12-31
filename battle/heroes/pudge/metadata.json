@@ -1,0 +1,12 @@
+{
+  "heroes": {"pudge":"帕吉"},
+  "search": {"pudge":"屠夫"},
+  "effects": {
+    "modifier_pudge_meat_hook": {"order":29,"label":"肉钩拉回","source":"pudge_meat_hook","beneficial":null},
+    "modifier_pudge_meat_hook_followthrough": {"order":30,"label":"肉钩出钩","source":"pudge_meat_hook","beneficial":true},
+    "modifier_pudge_dismember_pull": {"order":31,"label":"肢解拉近","source":"pudge_dismember","beneficial":false},
+    "modifier_pudge_flesh_heap_block": {"order":104,"label":null,"source":"pudge_flesh_heap","beneficial":true},
+    "modifier_pudge_rot": {"order":162,"label":null,"source":"pudge_rot","beneficial":false},
+    "modifier_pudge_dismember": {"order":163,"label":null,"source":"pudge_dismember","beneficial":false}
+  }
+}

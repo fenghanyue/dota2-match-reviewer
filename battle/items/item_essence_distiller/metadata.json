@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_item_essence_distiller_damage": {"order":210,"label":null,"source":"item_essence_distiller","beneficial":false}
+  }
+}

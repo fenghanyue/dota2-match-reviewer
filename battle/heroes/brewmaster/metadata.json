@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "modifier_brewmaster_cinder_brew": {"order":170,"label":"浸酒","source":"brewmaster_cinder_brew","beneficial":false},
+    "modifier_brewmaster_thunder_clap": {"order":171,"label":"雷霆一击减速","source":"brewmaster_thunder_clap","beneficial":false}
+  }
+}

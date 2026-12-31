@@ -1,0 +1,6 @@
+{
+  "effects": {"modifier_radigull_eggstremism_slow":{"order":236,"label":null,"source":"radigull_eggstremism","beneficial":false}},
+  "status": {
+    "modifier_radigull_eggstremism_slow": {"symbol":"egg","path":"M12 3c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11zM9 10l4 3-3 2 4 2"}
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "effects": {
+    "modifier_troll_warlord_whirling_axes_blind": {"order":3,"label":"致盲","source":"troll_warlord_whirling_axes_melee","beneficial":false},
+    "modifier_troll_warlord_battle_trance": {"order":4,"label":"战斗专注","source":"troll_warlord_battle_trance","beneficial":true},
+    "modifier_troll_warlord_berserkers_rage_ensnare": {"order":5,"label":"缠绕","source":"troll_warlord_berserkers_rage","beneficial":false}
+  }
+}

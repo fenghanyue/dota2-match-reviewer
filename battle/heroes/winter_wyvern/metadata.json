@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "modifier_winter_wyvern_arctic_burn_flight": {"order":64,"label":"飞行","source":"winter_wyvern_arctic_burn","beneficial":true},
+    "modifier_winter_wyvern_cold_embrace": {"order":65,"label":"极寒之拥 · 物免","source":"winter_wyvern_cold_embrace","beneficial":true},
+    "modifier_winter_wyvern_winters_curse_aura": {"order":66,"label":"寒冬诅咒 · 冰冻","source":"winter_wyvern_winters_curse","beneficial":false},
+    "modifier_winter_wyvern_winters_curse": {"order":67,"label":"寒冬诅咒 · 强制攻击","source":"winter_wyvern_winters_curse","beneficial":false}
+  }
+}

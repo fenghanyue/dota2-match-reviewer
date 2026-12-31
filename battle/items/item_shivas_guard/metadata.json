@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "modifier_item_shivas_guard_aura": {"order":154,"label":"希瓦光环","source":"item_shivas_guard","beneficial":false},
+    "modifier_item_shivas_guard_blast": {"order":155,"label":"极寒冲击","source":"item_shivas_guard","beneficial":false}
+  }
+}

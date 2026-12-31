@@ -1,10 +1,11 @@
+const player=require('./player-source.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const ctx=vm.createContext({URLSearchParams,location:{search:""}});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/data.js'),'utf8'),ctx);
-const script=require('./player-source.cjs').replay(false);
+const script=player.replay(false);
 vm.runInContext(script,ctx);
 const evalWith=(code,bindings)=>vm.runInContext(code,Object.assign(ctx,bindings));
 const sites=[[7,21000,18000,3,null],[8,18000,18000,3,null],[12,12000,13000,2,null]];

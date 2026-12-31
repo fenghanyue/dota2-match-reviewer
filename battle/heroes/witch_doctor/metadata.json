@@ -1,0 +1,4 @@
+{
+  "aliases": {"witchdoctor":"witch_doctor"},
+  "effects": {"modifier_maledict":{"order":1,"label":"巫蛊咒术","source":"witch_doctor_maledict","beneficial":false}}
+}

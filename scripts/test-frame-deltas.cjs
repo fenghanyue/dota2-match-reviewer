@@ -1,5 +1,6 @@
 // node scripts/test-frame-deltas.cjs [compact.json desktop.json [--legacy]]
 'use strict';
+require('./build-player.cjs').ensure();
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 const {expandFrames}=vm.runInNewContext(fs.readFileSync(__dirname+'/../web/data.js','utf8')+';Replay',
  {URLSearchParams,location:{search:''}});

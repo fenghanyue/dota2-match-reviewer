@@ -1,0 +1,5 @@
+{
+  "effects": {"modifier_smoke_of_deceit":{"order":54,"label":"诡计之雾","source":"item_smoke_of_deceit","beneficial":true}},
+  "equipment": {"smoke_of_deceit":0},
+  "purchaseCounters": {"smoke_of_deceit":2}
+}

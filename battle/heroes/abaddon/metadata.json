@@ -1,0 +1,5 @@
+{
+  "heroes": {"abaddon":"亚巴顿"},
+  "search": {"abaddon":"巴顿"},
+  "effects": {"modifier_abaddon_borrowed_time":{"order":40,"label":"回光返照","source":"abaddon_borrowed_time","beneficial":true}}
+}

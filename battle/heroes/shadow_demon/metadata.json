@@ -1,0 +1,11 @@
+{
+  "heroes": {"shadow_demon":"暗影恶魔"},
+  "effects": {
+    "modifier_shadow_demon_shadow_poison": {"order":74,"label":"暗影剧毒","source":"shadow_demon_shadow_poison","beneficial":false,"stack":true},
+    "modifier_shadow_demon_disruption": {"order":75,"label":null,"source":"shadow_demon_disruption","beneficial":false},
+    "modifier_shadow_demon_purge_slow": {"order":76,"label":"邪恶净化","source":"shadow_demon_demonic_purge","beneficial":false},
+    "modifier_shadow_demon_cleanse": {"order":77,"label":"邪恶净愈","source":"shadow_demon_demonic_cleanse","beneficial":true},
+    "modifier_shadow_demon_purge_break": {"order":78,"label":"破坏","source":"shadow_demon_demonic_purge","beneficial":false},
+    "modifier_shadow_demon_menace_crushed": {"order":190,"label":null,"source":"shadow_demon_menace","beneficial":false}
+  }
+}

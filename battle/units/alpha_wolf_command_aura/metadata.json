@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_alpha_wolf_command_aura_bonus": {"order":122,"label":null,"source":"alpha_wolf_command_aura","beneficial":true}
+  }
+}

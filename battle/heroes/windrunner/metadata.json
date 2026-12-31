@@ -1,0 +1,16 @@
+{
+  "aliases": {"windranger":"windrunner","windrunner":"windrunner"},
+  "heroes": {"windrunner":"风行者"},
+  "spells": {"windrunner_shackleshot":"束缚击","windrunner_powershot":"强力击","windrunner_windrun":"风行","windrunner_focusfire":"集中火力"},
+  "effects": {
+    "modifier_windrunner_windrun": {"order":9,"label":"风行","source":"windrunner_windrun"},
+    "modifier_windrunner_shackle_shot": {"order":44,"label":"束缚","source":"windrunner_shackleshot"},
+    "modifier_windrunner_tailwind_counter": {"order":61,"label":"顺风","source":null,"beneficial":true},
+    "modifier_windrunner_focusfire": {"order":111,"label":null,"source":"windrunner_focusfire","beneficial":true},
+    "modifier_windrunner_powershot_slow": {"order":201,"label":null,"source":"windrunner_powershot","beneficial":false}
+  },
+  "status": {
+    "modifier_windrunner_tailwind_counter": {"symbol":"tailwind","path":"M3 9h14c4 0 3-5 0-5-2 0-2 2-2 2M3 13h17m-17 4h11c4 0 3 4 1 4-1 0-2-1-2-2"}
+  },
+  "recapDebuffs": {"modifier_windrunner_shackle_shot":"减益"}
+}

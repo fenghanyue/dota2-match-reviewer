@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_spawnlord_master_freeze_root": {"order":234,"label":null,"source":"spawnlord_master_freeze","beneficial":false}
+  }
+}

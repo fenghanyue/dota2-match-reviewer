@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "modifier_bane_nightmare": {"order":32,"label":"噩梦","source":"bane_nightmare"},
+    "modifier_bane_nightmare_invulnerable": {"order":33,"label":"噩梦 · 无敌","source":"bane_nightmare","beneficial":true},
+    "modifier_bane_fiends_grip_cast_illusion": {"order":34,"label":"魔爪 · 幻象引导","source":"bane_fiends_grip","beneficial":true},
+    "modifier_bane_fiends_grip": {"order":35,"label":"魔爪","source":"bane_fiends_grip","beneficial":false}
+  }
+}

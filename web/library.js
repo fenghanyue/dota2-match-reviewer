@@ -3,9 +3,6 @@
  const $=id=>document.getElementById(id),D=globalThis.DotaAndroid,R=Replay;
  const {esc,fmt}=R,{I,ico,btn,row,show,closeSheet,toast,logo,teamIcon}=Review;
  const sides=['天辉','夜魇'],sorts=['最近导入','最近复盘','比赛时长'],clipSorts=['最近收藏','最早收藏'],filters=['全部','我的比赛','赛事录像'];
- const aliases={juggernaut:'剑圣 jugg',invoker:'卡尔',sniper:'火枪',crystal_maiden:'冰女',faceless_void:'虚空 fv',
-  nevermore:'影魔 sf',phantom_assassin:'幻刺 pa',shadow_fiend:'影魔',furion:'先知',pudge:'屠夫',drow_ranger:'小黑',
-  skeleton_king:'骷髅王',earthshaker:'牛头 撼地牛',magnataur:'猛犸',shadow_shaman:'小歪',abaddon:'巴顿',life_stealer:'小狗'};
  let matches=[],bookmarks=[],total=0,query='',tab=0,sort=0,clipSort=0,filter=0,initialScroll=0,error='';
  function remember(){
   try{sessionStorage.setItem('review.library',JSON.stringify({query,tab,sort,clipSort,filter,y:$('lib').scrollTop}))}catch{}
@@ -36,7 +33,7 @@
   card.league=Number.isInteger(card.leagueId)&&card.leagueId>0;
   card.category=card.mine>=0?'我的比赛':card.league?(card.tagged?'职业比赛':'赛事录像'):'观战录像';
   card.search=[card.id,card.category,card.leagueId,...(card.teamTags||[]),...card.heroNames.flatMap(h=>{
-   const k=R.key(h);return [k,k.replaceAll('_',''),R.name(h),aliases[k]];
+   const k=R.key(h);return [k,k.replaceAll('_',''),R.name(h),R.labels.searchNames(k)];
   })].join(' ').toLowerCase();
   card.last=Review.progress(card);
   return card;

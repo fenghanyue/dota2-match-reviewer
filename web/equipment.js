@@ -4,16 +4,8 @@ const EquipmentTimeline = (()=>{
  'use strict';
  const {esc,fmt,item,img,safe}=Replay;
  const {I,btn,show}=Review;
- const supplies=new Set(('ward_dispenser ward_observer ward_sentry dust smoke_of_deceit tpscroll '+
-  'blood_grenade tango tango_single enchanted_mango clarity flask faerie_fire greater_faerie_fire '+
-  'famango great_famango greater_famango cheese royal_jelly infused_raindrop courier flying_courier tome_of_knowledge').split(' '));
- const component=new Set(('branches gauntlets slippers mantle circlet gloves quelling_blade ring_of_protection '+
-  'ring_of_health sobi_mask robe boots_of_elves belt_of_strength blade_of_alacrity ogre_axe staff_of_wizardry '+
-  'mithril_hammer broadsword blitz_knuckles hyperstone wind_lace blades_of_attack chainmail magic_stick pers '+
-  'cloak point_booster vitality_booster energy_booster demon_edge void_stone talisman_of_evasion claymore '+
-  'eagle reaver mystic_staff helm_of_iron_will ultimate_orb quarterstaff javelin fluffy_hat crown').split(' '));
- const hidden=k=>k.startsWith('recipe_')||supplies.has(k);
- const priority=k=>hidden(k)?0:component.has(k)?1:2;
+ const priority=Replay.labels.equipmentPriority;
+ const hidden=k=>priority(k)===0;
  const time=t=>t<0?'赛前':fmt(t);
  function collect(data,players){
   const first=players.map(()=>new Map());

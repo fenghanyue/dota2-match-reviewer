@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "modifier_batrider_sticky_napalm": {"order":72,"label":"粘性燃油","source":"batrider_sticky_napalm","beneficial":false,"stack":true},
+    "modifier_batrider_flaming_lasso": {"order":73,"label":"燃烧枷锁","source":"batrider_flaming_lasso","beneficial":false}
+  }
+}

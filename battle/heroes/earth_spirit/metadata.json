@@ -1,0 +1,11 @@
+{
+  "effects": {
+    "modifier_earth_spirit_magnetize": {"order":176,"label":"磁化","source":"earth_spirit_magnetize","beneficial":false},
+    "modifier_earthspirit_petrify": {"order":177,"label":"残岩魔咒","source":"earth_spirit_petrify","beneficial":false},
+    "modifier_earth_spirit_geomagnetic_grip_debuff": {"order":178,"label":"地磁沉默","source":"earth_spirit_geomagnetic_grip","beneficial":false},
+    "modifier_earth_spirit_boulder_smash_debuff": {"order":179,"label":"巨石减速","source":"earth_spirit_boulder_smash","beneficial":false},
+    "modifier_earth_spirit_rolling_boulder_caster": {"order":180,"label":"巨石翻滚","source":"earth_spirit_rolling_boulder","beneficial":false},
+    "modifier_earth_spirit_boulder_smash": {"order":181,"label":"巨石冲击","source":"earth_spirit_boulder_smash","beneficial":false},
+    "modifier_earth_spirit_geomagnetic_grip": {"order":182,"label":"地磁之握","source":"earth_spirit_geomagnetic_grip","beneficial":false}
+  }
+}

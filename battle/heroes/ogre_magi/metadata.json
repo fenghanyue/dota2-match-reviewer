@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "modifier_ogre_magi_bloodlust": {"order":105,"label":null,"source":"ogre_magi_bloodlust","beneficial":true},
+    "modifier_ogre_magi_ignite": {"order":164,"label":null,"source":"ogre_magi_ignite","beneficial":false}
+  }
+}

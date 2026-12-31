@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_item_ring_of_basilius_effect": {"order":52,"label":"王者之戒光环","source":"item_ring_of_basilius","beneficial":true}
+  }
+}

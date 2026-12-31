@@ -1,0 +1,4 @@
+{
+  "effects": {"modifier_flask_healing":{"order":129,"label":null,"source":"item_flask","beneficial":true}},
+  "equipment": {"flask":0}
+}

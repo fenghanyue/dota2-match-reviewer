@@ -1,0 +1,6 @@
+{
+  "effects": {"modifier_ogre_seal_flop_slow":{"order":254,"label":null,"source":"ogre_seal_flop","beneficial":false}},
+  "status": {
+    "modifier_ogre_seal_flop_slow": {"symbol":"sealFlop","path":"M3 17c4-1 4-4 8-4s5 5 10 5M4 21h16M7 9l-1-3m6 3V4m5 6 2-3"}
+  }
+}

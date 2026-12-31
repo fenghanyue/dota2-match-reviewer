@@ -1,0 +1,8 @@
+{
+  "heroes": {"storm_spirit":"风暴之灵"},
+  "effects": {
+    "modifier_storm_spirit_overload": {"order":146,"label":null,"source":"storm_spirit_overload","beneficial":true},
+    "modifier_storm_spirit_overload_debuff": {"order":148,"label":null,"source":"storm_spirit_overload","beneficial":false},
+    "modifier_storm_spirit_electric_vortex_pull": {"order":227,"label":null,"source":"storm_spirit_electric_vortex","beneficial":false}
+  }
+}

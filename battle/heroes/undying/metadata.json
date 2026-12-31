@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "modifier_undying_flesh_golem": {"order":140,"label":"血肉傀儡","source":"undying_flesh_golem","beneficial":true},
+    "modifier_undying_tombstone_bunker": {"order":141,"label":"躲入墓碑","source":"undying_tombstone","beneficial":true},
+    "modifier_undying_ceaseless_dirge_buff": {"order":142,"label":"先天复活","source":"undying_ceaseless_dirge","beneficial":true},
+    "modifier_undying_bite_zombie": {"order":147,"label":"僵尸撕咬","source":"undying_bite","beneficial":false}
+  }
+}

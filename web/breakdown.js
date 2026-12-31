@@ -24,15 +24,7 @@ const Breakdown = (() => {
   }
 
   function unitLabel(unit, fallback='未归属单位') {
-    if (unit === 'npc_dota_roshan') return '肉山';
-    if (unit.startsWith('npc_dota_neutral_')) return '中立生物';
-    if (unit.startsWith('npc_dota_creep_')) return '小兵';
-    if (unit.endsWith('_siege')) return '攻城车';
-    if (unit === 'npc_dota_dark_troll_warlord_skeleton_warrior') return '骷髅战士';
-    if (unit.includes('_tower')) return '防御塔';
-    if (unit === 'dota_fountain') return '泉水';
-    if (unit.startsWith('npc_dota_invoker_forged_spirit')) return '熔炉精灵';
-    return fallback;
+    return Replay.labels.unitLabel(unit,fallback);
   }
 
   function cause(hit) {
@@ -183,9 +175,9 @@ const Breakdown = (() => {
         if (e?.[2]!=='modifier_add' || !inside(e[1],e[0]) || resolve(e[4])!==victim || e[8]===true) continue;
         const info=Object.hasOwn(effect,e[5]) ? effect[e[5]] : null;
         const skill=safe(e[9] || info?.[1]);
-        if (e[8]!==false && info?.[2]!==false && !['modifier_stunned','modifier_silence','modifier_bashed',
-          'modifier_rooted','modifier_knockback','modifier_eul_cyclone','modifier_windrunner_shackle_shot'].includes(e[5])) continue;
-        const status = info?.[0] || (e[5]==='modifier_bashed'?'重击':'减益');
+        const label=Replay.labels.recapDebuff(e[5]);
+        if (e[8]!==false && info?.[2]!==false && !label) continue;
+        const status = info?.[0] || label || '减益';
         const title = skill ? cause({skill}).title : '';
         out.push({tick:e[0],t:e[1],from:resolve(e[3]),unit:safe(e[3]),skill,
           control:esc(status)+(title && title!==esc(status)?' · '+title:'')});
@@ -194,7 +186,7 @@ const Breakdown = (() => {
     }
 
     function death(e) {
-      if (!e || e.aegis || !validSlot(e.target) || !validTime(e[1])) return;
+      if (!e || !Review.isDeath(e) || !validSlot(e.target) || !validTime(e[1])) return;
       selectedDeath=e;
       const victim=e.target, end=e[1], start=Math.max(0,end-10);
       // A buyback or Aegis may put the preceding life into the same window.

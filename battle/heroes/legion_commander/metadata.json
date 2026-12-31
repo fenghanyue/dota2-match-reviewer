@@ -1,0 +1,13 @@
+{
+  "aliases": {"legioncommander":"legion_commander"},
+  "heroes": {"legion_commander":"军团指挥官"},
+  "spells": {"legion_commander_overwhelming_odds":"压倒性优势","legion_commander_press_the_attack":"强攻","legion_commander_duel":"决斗"},
+  "effects": {
+    "modifier_legion_commander_intimidate_slow": {"order":8,"label":"减速","source":"legion_commander_overwhelming_odds"},
+    "modifier_legion_commander_duel": {"order":45,"label":"决斗","source":"legion_commander_duel","beneficial":false},
+    "modifier_legion_commander_press_the_attack": {"order":62,"label":"强攻","source":"legion_commander_press_the_attack","beneficial":true},
+    "modifier_legion_commander_overwhelming_odds": {"order":63,"label":"压倒性优势","source":"legion_commander_overwhelming_odds","beneficial":true},
+    "modifier_legion_commander_moment_of_courage_lifesteal": {"order":86,"label":null,"source":"legion_commander_moment_of_courage","beneficial":true},
+    "modifier_legion_commander_outfight_them_buff": {"order":87,"label":null,"source":"legion_commander_outfight_them","beneficial":true}
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "effects": {"modifier_giant_wolf_intimidate":{"order":232,"label":null,"source":"giant_wolf_intimidate","beneficial":false}},
+  "status": {"modifier_giant_wolf_intimidate":{"symbol":"intimidate","path":"M3 17l3-9 3 2 3-6 3 6 3-2 3 9-5 3-4-3-4 3zM10 14h4"}}
+}

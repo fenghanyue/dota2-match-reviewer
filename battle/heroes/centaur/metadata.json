@@ -1,0 +1,7 @@
+{
+  "effects": {
+    "modifier_centaur_stampede": {"order":136,"label":"奔袭冲撞","source":"centaur_stampede","beneficial":true},
+    "modifier_centaur_hitched_into_cart": {"order":137,"label":"马到成功","source":"centaur_work_horse","beneficial":true},
+    "modifier_centaur_mounted": {"order":138,"label":"便车","source":"centaur_mount","beneficial":true}
+  }
+}

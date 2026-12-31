@@ -1,0 +1,10 @@
+{
+  "effects": {
+    "modifier_jakiro_liquid_fire_burn": {"order":195,"label":null,"source":"jakiro_liquid_fire","beneficial":false},
+    "modifier_jakiro_dual_breath_slow": {"order":196,"label":null,"source":"jakiro_dual_breath","beneficial":false},
+    "modifier_jakiro_dual_breath_burn": {"order":197,"label":null,"source":"jakiro_dual_breath","beneficial":false},
+    "modifier_jakiro_ice_path_stun": {"order":198,"label":null,"source":"jakiro_ice_path","beneficial":false},
+    "modifier_jakiro_macropyre_burn": {"order":199,"label":null,"source":"jakiro_macropyre","beneficial":false},
+    "modifier_jakiro_macropyre_ice_edge_slow": {"order":200,"label":"冰墙减速","source":"jakiro_macropyre","beneficial":false}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "effects": {
+    "modifier_tower_aura_bonus": {"order":50,"label":"防御塔光环","source":null,"beneficial":true},
+    "modifier_fountain_aura_buff": {"order":51,"label":"泉水光环","source":null,"beneficial":true}
+  },
+  "status": {
+    "modifier_fountain_aura_buff": {"symbol":"fountain","path":"M5 19h14M7 17h10l2-4H5zm5-5V5m0 0C8 3 6 6 7 9m5-4c4-2 6 1 5 4M4 10l1-2m15 2-1-2"},
+    "modifier_tower_aura_bonus": {"symbol":"fortress","path":"M4 21h16M6 21V8l2-2V3h2v3h4V3h2v3l2 2v13m-8-3v-4h4v4"}
+  },
+  "unitLabels": {"_tower":{"order":5,"test":"includes","text":"防御塔"},"dota_fountain":{"order":6,"test":"equals","text":"泉水"}}
+}

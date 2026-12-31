@@ -1,0 +1,5 @@
+{
+  "effects": {
+    "modifier_satyr_hellcaller_unholy_aura_bonus": {"order":145,"label":null,"source":"satyr_hellcaller_unholy_aura","beneficial":true}
+  }
+}

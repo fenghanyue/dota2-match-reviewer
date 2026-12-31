@@ -1,0 +1,13 @@
+{
+  "effects": {
+    "modifier_bex_engorge": {"order":125,"label":null,"source":"bex_engorge","beneficial":true},
+    "modifier_bex_howling_mass": {"order":126,"label":null,"source":"bex_howling_mass","beneficial":true},
+    "modifier_bex_shriek": {"order":167,"label":null,"source":"bex_shriek","beneficial":false},
+    "modifier_bex_cosmic_horrors_rooted": {"order":168,"label":"寰宇魔物缠绕","source":"bex_cosmic_horrors","beneficial":false},
+    "modifier_bex_eldritch_grasp": {"order":169,"label":null,"source":"bex_eldritch_grasp","beneficial":false},
+    "modifier_bex_eldritch_grasp_latch": {"order":241,"label":null,"source":"bex_eldritch_grasp","beneficial":false},
+    "modifier_bex_eldritch_grasp_pull": {"order":242,"label":null,"source":"bex_eldritch_grasp","beneficial":false},
+    "modifier_bex_engorge_victim": {"order":243,"label":"囫囵吞食禁锢","source":"bex_engorge","beneficial":false},
+    "modifier_bex_madness_debuff": {"order":244,"label":null,"source":"bex_madness","beneficial":false}
+  }
+}

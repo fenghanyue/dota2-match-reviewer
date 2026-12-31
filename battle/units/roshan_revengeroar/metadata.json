@@ -1,0 +1,10 @@
+{
+  "effects": {
+    "modifier_roshan_revengeroar": {"order":238,"label":null,"source":"roshan_revengeroar","beneficial":false},
+    "modifier_roshan_revengeroar_disarm": {"order":239,"label":"复仇咆哮缴械","source":"roshan_revengeroar","beneficial":false}
+  },
+  "status": {
+    "modifier_roshan_revengeroar": {"symbol":"roshanRoar","path":"M3 10h4l5-4v12l-5-4H3zm12-2c3 2 3 6 0 8m3-11c5 4 5 10 0 14"},
+    "modifier_roshan_revengeroar_disarm": {"symbol":"roshanDisarm","path":"M5 19 17 7m-3-2 6-1-1 6m-9 2-3-3M4 4l16 16"}
+  }
+}

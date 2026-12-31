@@ -1,0 +1,14 @@
+{
+  "heroes": {"juggernaut":"剑圣"},
+  "search": {"juggernaut":"剑圣 jugg"},
+  "effects": {
+    "modifier_juggernaut_bladeform_linger": {"order":46,"label":"剑心犹在（残留）","source":"juggernaut_bladeform","beneficial":true},
+    "modifier_juggernaut_healing_ward_heal": {"order":99,"label":null,"source":"juggernaut_healing_ward","beneficial":true},
+    "modifier_juggernaut_blade_fury": {"order":100,"label":null,"source":"juggernaut_blade_fury","beneficial":true},
+    "modifier_juggernaut_omnislash": {"order":101,"label":null,"source":"juggernaut_omni_slash","beneficial":true}
+  },
+  "status": {
+    "modifier_juggernaut_bladeform": {"symbol":"blade","path":"M5 19 17 7m-3-2 6-1-1 6m-9 2-3-3m1 7 3 3M4 20l3-3"},
+    "modifier_juggernaut_bladeform_linger": {"symbol":"bladeLinger","path":"M5 19 17 7m-3-2 6-1-1 6m-9 2-3-3m1 7 3 3M4 20l3-3m5 4h2m2 0h2m2 0h2"}
+  }
+}

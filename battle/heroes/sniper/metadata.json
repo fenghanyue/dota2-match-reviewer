@@ -1,0 +1,10 @@
+{
+  "heroes": {"sniper":"狙击手"},
+  "search": {"sniper":"火枪"},
+  "effects": {
+    "modifier_sniper_shrapnel_slow": {"order":81,"label":"榴霰弹","source":"sniper_shrapnel","beneficial":false},
+    "modifier_sniper_headshot_slow": {"order":82,"label":"爆头","source":"sniper_headshot","beneficial":false},
+    "modifier_sniper_take_aim_bonus": {"order":109,"label":null,"source":"sniper_take_aim","beneficial":true},
+    "modifier_sniper_assassinate": {"order":158,"label":null,"source":"sniper_assassinate","beneficial":false}
+  }
+}

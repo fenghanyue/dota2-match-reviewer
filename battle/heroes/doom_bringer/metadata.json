@@ -1,0 +1,10 @@
+{
+  "effects": {
+    "modifier_doom_bringer_scorched_earth_effect": {"order":56,"label":"焦土","source":"doom_bringer_scorched_earth","beneficial":true},
+    "modifier_doom_bringer_doom": {"order":85,"label":"末日","source":"doom_bringer_doom","beneficial":false},
+    "modifier_doom_bringer_lvl_pain_debuff": {"order":165,"label":null,"source":"doom_bringer_lvl_pain","beneficial":false},
+    "modifier_doom_bringer_infernal_blade_burn": {"order":166,"label":null,"source":"doom_bringer_infernal_blade","beneficial":false},
+    "modifier_doom_bringer_doom_aura_enemy": {"order":247,"label":null,"source":"doom_bringer_doom","beneficial":false}
+  },
+  "placeholders": {"doom_bringer_empty1":true,"doom_bringer_empty2":true}
+}

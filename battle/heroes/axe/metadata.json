@@ -1,0 +1,4 @@
+{
+  "heroes": {"axe":"斧王"},
+  "effects": {"modifier_axe_berserkers_call":{"order":84,"label":"狂战士之吼","source":"axe_berserkers_call","beneficial":false}}
+}

@@ -1,0 +1,3 @@
+{
+  "effects": {"modifier_blight_stone_buff":{"order":156,"label":"枯萎之石减甲","source":"item_blight_stone","beneficial":false}}
+}

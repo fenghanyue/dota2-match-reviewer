@@ -1,0 +1,9 @@
+{
+  "effects": {
+    "modifier_dark_seer_surge": {"order":94,"label":null,"source":"dark_seer_surge","beneficial":true},
+    "modifier_dark_seer_surge_trail": {"order":95,"label":"奔腾路径","source":"dark_seer_surge","beneficial":true},
+    "modifier_dark_seer_ion_shell": {"order":96,"label":null,"source":"dark_seer_ion_shell","beneficial":true},
+    "modifier_dark_seer_vacuum": {"order":228,"label":null,"source":"dark_seer_vacuum","beneficial":false},
+    "modifier_dark_seer_wall_slow": {"order":229,"label":null,"source":"dark_seer_wall_of_replica","beneficial":false}
+  }
+}

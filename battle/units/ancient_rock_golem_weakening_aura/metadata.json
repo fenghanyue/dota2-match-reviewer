@@ -1,0 +1,5 @@
+{
+  "status": {
+    "modifier_ancient_rock_golem_weakening": {"symbol":"golemAura","path":"M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM12 2l-2 7h4l-3 5h4l-3 8"}
+  }
+}

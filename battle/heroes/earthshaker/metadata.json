@@ -1,0 +1,8 @@
+{
+  "heroes": {"earthshaker":"撼地者"},
+  "search": {"earthshaker":"牛头 撼地牛"},
+  "effects": {
+    "modifier_earthshaker_enchant_totem": {"order":89,"label":null,"source":"earthshaker_enchant_totem","beneficial":true},
+    "modifier_earthshaker_fissure_stun": {"order":226,"label":null,"source":"earthshaker_fissure","beneficial":false}
+  }
+}

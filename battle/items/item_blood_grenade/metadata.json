@@ -1,0 +1,4 @@
+{
+  "effects": {"modifier_item_blood_grenade_debuff":{"order":206,"label":null,"source":"item_blood_grenade","beneficial":false}},
+  "equipment": {"blood_grenade":0}
+}

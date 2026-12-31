@@ -1,0 +1,11 @@
+{
+  "aliases": {"dragonknight":"dragon_knight"},
+  "heroes": {"dragon_knight":"龙骑士"},
+  "effects": {
+    "modifier_dragon_knight_dragon_form": {"order":106,"label":null,"source":"dragon_knight_elder_dragon_form","beneficial":true},
+    "modifier_dragonknight_breathefire_reduction": {"order":150,"label":null,"source":"dragon_knight_breathe_fire","beneficial":false},
+    "modifier_dragon_knight_corrosive_breath_dot": {"order":151,"label":"腐蚀吐息","source":"dragon_knight_wyrms_wrath","beneficial":false},
+    "modifier_dragon_knight_frost_breath_slow": {"order":152,"label":"冰霜吐息","source":"dragon_knight_wyrms_wrath","beneficial":false},
+    "modifier_dragon_knight_fireball_burn": {"order":153,"label":null,"source":"dragon_knight_fireball","beneficial":false}
+  }
+}
