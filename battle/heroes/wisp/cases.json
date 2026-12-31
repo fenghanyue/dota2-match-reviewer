@@ -4,6 +4,6 @@
   {"stage": "real","script": "scripts/test-battle-io-spirits.cjs","samples": ["9167749591","9168079887","9168299964","9168919860","9169789860","9169799865"],"args": ["{dir}"]},
   {"stage": "real","script": "scripts/test-battle-io-tether.cjs","samples": ["9167749591","9168079887","9168299964","9168919860","9169789860","9169799865"],"args": ["{dir}","{old}"],"legacy": "io-tether"},
   {"stage": "real","script": "scripts/test-battle-relocate.cjs","samples": ["9168079887","9168919860"],"args": ["{dir}"]},
-  {"stage": "page","script": "scripts/capture-battle-io-relocate.cjs","samples": ["9168079887","9168919860"],"args": ["{root}","{dir}","{out}","verify"]},
+  {"stage": "page","script": "scripts/capture-battle-io-relocate.cjs","realtime": {"kind":"play-pause","rate":0.25,"estimatedWallSeconds":[60,120]},"samples": ["9168079887","9168919860"],"args": ["{root}","{dir}","{out}","verify"]},
   {"stage": "page","script": "scripts/capture-io-tether.cjs","samples": ["9167749591","9168079887"],"args": ["{dir}","{out}"]}
 ]

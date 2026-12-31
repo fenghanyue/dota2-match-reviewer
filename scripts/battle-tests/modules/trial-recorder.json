@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "scripts/battle-tests/trials/",
+    "scripts/battle-tests/cpu.cjs",
+    "scripts/battle-tests/execute.cjs"
+  ],
+  "tests": [
+    {"script": "scripts/battle-tests/trials/test-reuse.cjs"}
+  ]
+}

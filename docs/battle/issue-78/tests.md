@@ -194,6 +194,8 @@ node scripts/run-battle-tests.cjs --stage library --full --replays exports --out
 
 依赖表保留原始名称匹配和 `diagnostic_only`，便于追查飞行诊断。9166249949 的裂魂人和 9165190982 的宙斯各有一条 `ringmaster_pie_consumable_projectile`，只出现在未分配飞行记录里。仅凭名称前缀不会触发百戏大王专项。若同一局实际出现该英雄、登记技能、别名、其他有效事件或对应的显式反例，依赖仍然成立。独立测试见 [百戏大王](../../../battle/heroes/ringmaster/dependencies.cjs)和[增量选择反例](../../../scripts/battle-tests/test-participation.cjs)。
 
+真实录像、原始证据及页面的三轮作业可[分批记录和验证](trials.md)。每个序号都对应完整的原验收作业。支持检查未到齐的输入、单独运行实时时钟测试、保留中断记录、按原顺序归并以及只在同轮核对一致后共享凭据。
+
 逐作业和整次执行均记录 `cpu`。原来的 `seconds` 是墙钟时间，`cpu.seconds` 是启动器及其已回收进程的用户态与系统态用时之和。启动器的 `runnerUserUs` 和 `runnerSystemUs` 以微秒计。Linux 用 `getconf CLK_TCK` 得到每秒计时单位数，再从 `/proc/self/stat` 第 16、17 项取差值。这样能计入子进程及其等待回收的下级进程。脱离进程树的后台任务超出统计范围。平台缺少该计数器时记录 `complete: false`，进程树合计值为空。独立运行 `node scripts/battle-tests/test-cpu.cjs` 可以核对两层子进程、空任务及计数器缺失情形。
 
 完整统计可用 `node scripts/run-battle-tests.cjs --full --stage measure --replays exports --out results/measure`，也可按局保存中间结果。前 133 局沿用 `--full`，后两组沿用 `REPLAY_BOUNDARY_VISION=1`。下面按奇偶分两份，归并时恢复原文件名顺序并执行全部跨局条件。

@@ -1,0 +1,72 @@
+# 怎样复跑、分批计时和核对每一轮
+
+入口 [record.cjs](../../../scripts/battle-tests/trials/record.cjs) 沿用 [原始运行器](../../../scripts/run-battle-tests.cjs) 的来源、阶段、录像目录和脚本参数。它为 `real`、`raw`、`page` 额外记录每轮输入、源码、命令和输出的摘要。离线三轮仍可使用 [profile-suite.py](../../../scripts/battle-tests/profile-suite.py)。
+
+## 单次完整执行
+
+先在两个检出准备相同测试资源。以下例子假定 Linux 已安装 Chromium、Playwright、FFmpeg、Python 和 Node，`before` 是 13d3fb0 的 JSON 目录，`legacy` 按旧专项子目录放置历史 JSON，`raw` 为带 SHA-256 的观察流目录。第 4 号 CPU 只是本次运行的选择，可以按本机核数调整。每轮保持相同的资源和并发口径。
+
+```bash
+export CHROME_BIN=/usr/bin/chromium
+export CHROMIUM_PATH="$CHROME_BIN"
+export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$CHROME_BIN"
+export NODE_OPTIONS='--max-old-space-size=1900 --max-semi-space-size=24'
+unset REPLAY_BOUNDARY_VISION PLAYER_TEST_OWNERS MATCH58 BASELINE58 STILL_ONLY
+unset IO_SHOTS IO_SPIRIT_DIR UNIT_VIDEO CENTAUR_RIDE_ID CENTAUR_RIDE_TIME
+record=(taskset -c 4 node scripts/battle-tests/trials/record.cjs)
+"${record[@]}" --stage real --full --round 1 --root old-checkout --legacy-suite \
+  --replays before --legacy legacy --out results/previous-real
+```
+
+对本分支用 `--replays exported`，去掉 `--root old-checkout --legacy-suite`。原始证据阶段另传 `--raw raw`。每个输出目录只属于一个计划。准备计划时，`raw` 某些条件取决于原 JSON 是否含字面量键，需先备齐这些 JSON。固定的 `real` 和 `page` 计划可以提前准备，输入就绪后再执行。
+
+## 分批执行
+
+```bash
+dir=results/current-page
+"${record[@]}" --prepare --stage page --full --round 1 --replays exported --out "$dir"
+"${record[@]}" --plan-dir "$dir" --pending
+"${record[@]}" --plan-dir "$dir" --realtime
+"${record[@]}" --plan-dir "$dir" --ready --limit 20 --exclude-realtime
+```
+
+`--pending` 输出就绪、等待输入、已占用三组序号。序号从 1 开始，指向 `plan.json` 中固定的位置。可以使用 `--jobs 1-7,10` 这样的闭区间显式指定完整作业。重复序号、范围越界以及重复占用都会报错。`--ready` 只启动全部输入已到齐的作业。它保留每个作业的所有跨局计数条件。
+
+`--realtime` 从本次计划读取实时时钟测试的序号、样本、就绪状态和预留时间。以当前全量页面为例，精灵点击播放后检查实际推进与暂停，原型与单位视频均按墙钟录制 20 秒，要求超过 100 个合成帧并覆盖首末窗口。请为这些作业保留独占核。其余作业可先分批完成，实际序号以当前计划为准。
+
+```bash
+"${record[@]}" --plan-dir "$dir" --jobs 59,65,69
+"${record[@]}" --plan-dir "$dir" --ready
+"${record[@]}" --plan-dir "$dir" --merge
+"${record[@]}" --plan-dir "$dir" --verify
+```
+
+批次退出码保留原含义。断言失败和缺少输入分开计数。已结束的批次即使失败也保留完整记录。单独复查时请建新的输出目录。工作进程异常终止时，先确认该进程及其子进程均已退出。同一主机上的 `--interrupted 4` 可把包含第 4 项的未封存批次整体移到 `trial/interrupted/`，再用 `--ready` 补跑。已封存的作业和正在执行的批次受保护。
+
+归并将逐份核对原始计划、批次归属、每个输入、命令、CPU、日志与截图摘要。所有序号恰好出现一次才会按计划原序生成 `results.ndjson`、`summary.json` 和各作业目录。多批并行时的总时间用作业时长求和，实际批次的测量仍保存在 `trial/parts/`。缺少任意一项时，完整报告保持待归并。
+
+## 同轮共享的条件
+
+```bash
+dir=results/round-1-sniper
+"${record[@]}" --prepare --owner sniper --stage real --round 1 \
+  --replays exported --legacy legacy --out "$dir"
+"${record[@]}" --plan-dir "$dir" --reuse results/current-real
+"${record[@]}" --plan-dir "$dir" --ready
+"${record[@]}" --plan-dir "$dir" --merge
+```
+
+`--reuse` 的来源必须是已归并的完整执行。只接收当轮直接执行且通过的作业，并核对以下项目。
+
+- 检出根目录、历史套件开关、源码树和测试驱动摘要。
+- 运行环境、单核预算、浏览器、依赖库与验收开关。实际 CPU 编号另记。
+- 同一作业描述、参数顺序、环境变量、全部录像与历史数据、原始观察流的逐文件 SHA-256。只有本次分配的临时工作目录和输出目录可以改名。
+- 原始结果、用户态和系统态 CPU、命令、输出和两份日志。每次引用都有独立日志。相同内容的画面允许使用硬链接。
+
+拒绝跨轮复用。第二、第三轮需重新执行。复用结果保留原始时间与出处，`summary.execution` 只统计本目录实际另跑的作业，`summary.shared` 只统计同轮直接凭据。合计显示该来源本轮覆盖的全部作业时间。计算多个来源共同成本时按直接执行去重。源文件或环境在批间变化，归并和复用会严格报错。
+
+```bash
+node scripts/run-battle-tests.cjs --module trial-recorder --out results/check-recorder
+```
+
+自检在独立临时目录构造三项任务，验证乱序批次、重复占用、未完成归并、缺少输入、修改命令和输出、进程中断、跨轮拒绝，以及共享后的时间统计。
