@@ -1,5 +1,6 @@
 // Production replay viewport screenshots; requires actual original DEM exports.
 'use strict';
+require('../../../scripts/build-player.cjs').ensure();
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),http=require('node:http');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [repo='/tmp/io',dir='/tmp/io-release',out='/tmp/io-relocate-images',mode='verify']=process.argv.slice(2);

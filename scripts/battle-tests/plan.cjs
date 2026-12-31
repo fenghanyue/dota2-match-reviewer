@@ -91,6 +91,10 @@ function plan(catalog, options) {
       continue;
     }
     let ids = Array.isArray(test.samples) ? test.samples : groups[test.samples];
+    if (test.samples === 'traces') {
+      ids = [...require('./trace.cjs').byReplay(impact.owners).keys()].sort();
+      if (!ids.length) continue;
+    }
     assert(ids?.length && ids.every(id => byId.has(id)), 'unknown samples for ' + test.script);
     assert.equal(new Set(ids).size, ids.length, 'duplicate samples for ' + test.script);
     if (options.ids.length && !ids.some(id => options.ids.includes(id))) continue;

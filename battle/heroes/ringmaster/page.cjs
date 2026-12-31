@@ -1,5 +1,6 @@
 // Capture the actual production replay page, not a presentation mock-up.
 'use strict';
+require('../../../scripts/build-player.cjs').ensure();
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const web=path.resolve(__dirname,'../../../web'),[src,dest]=process.argv.slice(2);

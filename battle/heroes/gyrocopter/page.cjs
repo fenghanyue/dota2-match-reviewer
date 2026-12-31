@@ -1,5 +1,6 @@
 // Playwright screenshots of the production replay page; screenshots omit personal handles.
 'use strict';
+require('../../../scripts/build-player.cjs').ensure();
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../../../web'),dest=process.argv[3],dir=process.argv[2];

@@ -1,4 +1,5 @@
 'use strict';
+require('./build-player.cjs').ensure();
 // The same imported replay route used by the Android WebView.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');

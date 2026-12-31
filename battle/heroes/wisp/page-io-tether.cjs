@@ -1,4 +1,5 @@
 'use strict';
+require('../../../scripts/build-player.cjs').ensure();
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),http=require('node:http');
 const {once}=require('node:events');
 const {chromium}=require('playwright');

@@ -1,6 +1,7 @@
 // Optional acceptance capture. Requires Playwright, Chromium and ffmpeg.
 // Only this fixture driver knows the sample camera and clock.
 'use strict';
+require('./build-player.cjs').ensure();
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const [file='data/replay.json',dir='artifacts',samples]=process.argv.slice(2);

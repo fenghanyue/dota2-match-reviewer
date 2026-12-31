@@ -11,10 +11,22 @@ const replays = byReplay([]);
 let count = 0, first;
 for (const [sample, rows] of replays) {
   assert.ok(byId.has(sample), 'undeclared replay ' + sample);
-  for (const {id, key, layer, check} of rows) {
+  for (const {id, key, layer, probe, check} of rows) {
     first ??= id;
     assert.ok(id && key && layer);
     assert.equal(typeof check, 'function');
+    assert.ok(Number.isSafeInteger(probe.at));
+    if (probe.steps) {
+      assert.ok(probe.steps.every(([ms]) => Number.isSafeInteger(ms)));
+    } else {
+      let previous = -1;
+      for (const view of probe.views) {
+        assert.equal(view.length, 4);
+        assert.ok(view.every(cell => Number.isSafeInteger(cell) && cell >= 0));
+        assert.ok(view[0] > previous);
+        previous = view[0];
+      }
+    }
     count++;
   }
 }

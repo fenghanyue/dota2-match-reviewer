@@ -1,6 +1,7 @@
 // Production replay page, offline icons, pinned real matches. Screenshots use
 // a fresh storage context per match. Every frame goes through the time slider.
 'use strict';
+require('./build-player.cjs').ensure();
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out,only]=process.argv.slice(2);

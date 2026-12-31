@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {fields}=require('../../../scripts/battle-tests/trace.cjs');
 module.exports={
  '9165034472':[
-  ['eimermole_miners_aura','badges',({at,statuses})=>{
+  ['eimermole_miners_aura','badges',{"at":480500,"views":[[480499,0,0,0],[480500,1,0,0],[483399,1,0,0],[483400,0,0,0]],"slot":0},({at,statuses},{at:probe,views})=>{
    const rows=(ms,side='all')=>(at(ms/1000,side).badges.get(0)||[]).filter(r=>r.key==="modifier_eimermole_miners");
    const status=statuses[0].find(s=>s.skill==="eimermole_miners_aura" && s.kind==="modifier_eimermole_miners" && s.from===480.5 && s.auraSerial===36461);
    assert.ok(status);
@@ -12,11 +12,10 @@ module.exports={
    assert.deepEqual(fields(status,interval),interval);
    const expected={"key":"modifier_eimermole_miners","skill":"eimermole_miners_aura","rank":5,"benefit":null};
    const verify=row=>assert.deepEqual(fields(row,expected),expected);
-   const [badge]=rows(480500);
+   const [badge]=rows(probe);
    assert.ok(badge);
    verify(badge);
    assert.throws(()=>verify({...badge,skill:"missing_source"}),assert.AssertionError);
-   const views=[[480499,0,0,0],[480500,1,0,0],[483399,1,0,0],[483400,0,0,0]];
    for(const [ms,...counts] of [...views,...views.slice().reverse()]){
     assert.deepEqual(['all','rad','dire'].map(side=>rows(ms,side).length),counts,String(ms));
    }

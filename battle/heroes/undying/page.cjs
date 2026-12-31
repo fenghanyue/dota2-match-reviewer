@@ -1,5 +1,6 @@
 // Production replay path, local-only server, real DEM exports.
 'use strict';
+require('../../../scripts/build-player.cjs').ensure();
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out]=process.argv.slice(2);

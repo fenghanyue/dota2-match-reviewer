@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {fields}=require('../../../scripts/battle-tests/trace.cjs');
 module.exports={
  '9169499873':[
-  ['item_ristuls_devotion','badges',({at,statuses})=>{
+  ['item_ristuls_devotion','badges',{"at":1369733,"views":[[1369732,0,0,0],[1369733,1,1,0],[1415132,1,1,0],[1415133,0,0,0]],"slot":0},({at,statuses},{at:probe,views})=>{
    const rows=(ms,side='all')=>(at(ms/1000,side).badges.get(0)||[]).filter(r=>r.key==="modifier_item_ristuls_devotion_aura");
    const status=statuses[0].find(s=>s.skill==="item_ristuls_devotion" && s.kind==="modifier_item_ristuls_devotion_aura" && s.from===1369.733 && s.auraSerial===51595);
    assert.ok(status);
@@ -12,11 +12,10 @@ module.exports={
    assert.deepEqual(fields(status,interval),interval);
    const expected={"key":"modifier_item_ristuls_devotion_aura","skill":"item_ristuls_devotion","rank":5,"benefit":null};
    const verify=row=>assert.deepEqual(fields(row,expected),expected);
-   const [badge]=rows(1369733);
+   const [badge]=rows(probe);
    assert.ok(badge);
    verify(badge);
    assert.throws(()=>verify({...badge,skill:"missing_source"}),assert.AssertionError);
-   const views=[[1369732,0,0,0],[1369733,1,1,0],[1415132,1,1,0],[1415133,0,0,0]];
    for(const [ms,...counts] of [...views,...views.slice().reverse()]){
     assert.deepEqual(['all','rad','dire'].map(side=>rows(ms,side).length),counts,String(ms));
    }

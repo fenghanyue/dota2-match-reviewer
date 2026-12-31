@@ -1,5 +1,6 @@
 // Exercise #58 through the production portrait replay page, with local assets.
 'use strict';
+require('./build-player.cjs').ensure();
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [input,out]=process.argv.slice(2);

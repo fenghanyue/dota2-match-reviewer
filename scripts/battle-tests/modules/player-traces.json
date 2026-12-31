@@ -1,0 +1,26 @@
+{
+  "paths": [
+    "scripts/capture-battle-scenes.cjs",
+    "scripts/test-battle-live.cjs",
+    "scripts/battle-tests/page/player.cjs",
+    "scripts/battle-tests/page/trace.cjs",
+    "scripts/battle-tests/trace.cjs",
+    "scripts/battle-tests/test-page-traces.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/battle-tests/test-page-traces.cjs"
+    },
+    {
+      "stage": "page",
+      "script": "scripts/test-battle-live.cjs",
+      "ownerFile": "trace.cjs",
+      "select": "owners",
+      "samples": "traces",
+      "each": true,
+      "args": [
+        "{file}"
+      ]
+    }
+  ]
+}

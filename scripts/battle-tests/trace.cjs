@@ -13,9 +13,9 @@ function byReplay(only) {
     for (const [sample, checks] of Object.entries(samples)) {
       assert.match(sample, /^\d{10}$/);
       if (!replays.has(sample)) replays.set(sample, []);
-      for (const [key, layer, check] of checks) {
+      for (const [key, layer, probe, check] of checks) {
         assert.equal(registry.byKey.get(key), id, 'unregistered trace ' + id + '/' + key);
-        replays.get(sample).push({id, key, layer, check});
+        replays.get(sample).push({id, key, layer, probe, check});
       }
     }
   }
@@ -35,9 +35,9 @@ function checkTrace(data, {at, index, run}, only = []) {
       at, statuses: run('statuses'),
       innates: (slot, seconds, side) => index.innates(slot, seconds, side)
     };
-    for (const {id, key, layer, check} of checks) {
+    for (const {id, key, layer, probe, check} of checks) {
       try {
-        check(context);
+        check(context, probe);
       } catch (error) {
         throw Error([data.id, id, key, layer, error.message].join(' '), {cause: error});
       }

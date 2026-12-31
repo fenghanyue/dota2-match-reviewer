@@ -1,5 +1,6 @@
 // Playwright screenshots of the production replay page from fresh DEM exports.
 'use strict';
+require('../../../scripts/build-player.cjs').ensure();
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../../../web'),dir=process.argv[2],dest=process.argv[3];

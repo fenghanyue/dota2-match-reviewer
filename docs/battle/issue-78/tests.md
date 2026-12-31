@@ -64,6 +64,20 @@ flowchart LR
 
 共享测试读取原始字段、维护时间顺序、核对视野遮蔽、数据格式和重复记录。具体显示时间、技能归属、状态解除、范围、轨迹和断言放在来源目录。一个例子是 [暗杀的实录](../../../battle/heroes/sniper/trace.cjs)与[飞行及目标可见性](../../../battle/heroes/sniper/vision.cjs)。改动单个来源时可在其目录中继续增加独立条件。
 
+## 正式页面的专项验收
+
+[页面运行器](../../../scripts/test-battle-live.cjs)按比赛加载正式的 `replay.html`、本地资源和原始导出，使用 Playwright 与 Chromium。下方先直接运行火枪的单局断言，再列出整个页面专项的计划。
+
+```bash
+export CHROME_BIN=/usr/bin/chromium
+node scripts/test-battle-live.cjs --owner sniper exports/9165034472.json
+node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --replays exports
+```
+
+每个来源的 `trace*.cjs` 自己提供比赛编号、事件键、图层、时刻、预期字段和反例。测试先打开全部筛选层，对同一组时刻按顺序和逆序切换全图、天辉与夜魇。浏览器中的 [page/trace.cjs](../../../scripts/battle-tests/page/trace.cjs) 调用原始跳转和绘制函数，记录被绘制的场景及当时的视角。天生技能还核对选中槽位的实际记录。页面只收到读取请求，预期内容保留在各自的 Node.js 断言中。缺帧、重复绘制、旧时刻、旧视角以及返回错位均触发失败。
+
+旧版精简片段、原有页面截图和逐时刻视野回归继续各自运行。`test-page-traces.cjs` 构造错误返回值验证读取过程。`test-traces.cjs` 复核单一归属、比赛编号和回放边界。
+
 ## 选局与失效
 
 固定样本由 [133 局](../../../scripts/fixtures/battle/samples.csv)、[14 局](../../../scripts/fixtures/battle/units.csv)和[18 局补充样本](../../../scripts/fixtures/battle/extra.csv)组成。目录 `exports` 中每局为 `比赛编号.json`。用已验证的原样本构造依赖表。
@@ -100,6 +114,8 @@ python3 scripts/collect-battle-evidence.py "$DEMS" raw \
 
 同一场的所有观察器订阅同一遍 Clarity 包流。来源的 `audit/observer.json` 声明接收的原始实体、状态、日志名和可选样本表。`BattleAuditRun` 读一次匹配信息、分发包、收尾、检查输出完整性。单局目录中保留每路压缩输出及 `evidence.json`，其中含归档和各输出流摘要。续跑时重复 `--id` 传入缺失的比赛编号。收集器拒绝覆盖已有场次。
 
+[构建脚本](../../../scripts/build-battle-audits.py)只在测试专用参数文件中加入各自的观察类，编译时校验它们与正式解析器输入的隔离。用 `node scripts/run-battle-tests.cjs --module audit-observers --out results/audits` 检查 14 个观察器、147 局登记、39 份追加记录和台账表头。三局取证复核使用同一份归档，9165034472、9166189909、9166599927 分别为 12、12、13 路，重组前后 37 份 gzip 文件的 SHA-256 全部一致。
+
 真实回放的旧版对照按 [legacy.csv](../../../scripts/fixtures/battle/legacy.csv) 列出的提交生成，放到 `legacy/脚本名/比赛编号.json`。35 个脚本与比赛的配对保留各自的原始输入。地图升级另用 v0.7.0 对前 133 局生成 `legacy/map-upgrade/比赛编号.json`。
 
 ## 完整回归与恢复
@@ -115,6 +131,8 @@ node scripts/run-battle-tests.cjs --full --root ../baseline --legacy-suite \
 node scripts/run-battle-tests.cjs --stage bytes --baseline before --replays exports \
   --out results/bytes
 ```
+
+`bytes` 对每局执行严格的 SHA-256 比较。即使某个来源已经解释差异，原始比较仍保留 `failed` 和两个摘要，命令返回非零。9165190982 另有[凤凰专项核对](../../../battle/heroes/phoenix/verify_sun_ray.py)。它先锁定原始导出，核对 7 个光束与施法时间的关系，逐字节验证唯一变化为 7 个晚到的引用改成 `-1`。两条结果独立，记录在各自的日志与 `results.ndjson` 中。用 `--id 9165190982` 可以单独复现。
 
 `--root` 指向独立的旧检出。两个版本都需要同一组离线资源和各自对应的页面脚本。正式页面沿用原来的截图条件、筛选、缩放和移动端检查。额外使用 Android 运行时的复测可独立进行。
 
