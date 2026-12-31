@@ -1,0 +1,4 @@
+{
+  "paths": ["scripts/export-battle-samples.py","scripts/battle-tests/export_batch.py","scripts/battle-tests/test_export_batch.py"],
+  "tests": [{"command":"python3","script":"scripts/battle-tests/test_export_batch.py","args":[]}]
+}
