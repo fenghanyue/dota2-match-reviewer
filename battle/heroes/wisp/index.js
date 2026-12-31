@@ -1,5 +1,6 @@
 register('wisp',{"fields":["ioTethers"]},()=>{
  const ioTether='wisp_tether';
+ const ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
  function validateEvidence({raw,fail,records,stamp,track}){
   if(raw.ioTethers!==undefined){
    if(!records(raw.ioTethers))fail('ioTethers');
@@ -29,5 +30,9 @@ register('wisp',{"fields":["ioTethers"]},()=>{
   if(stolen===true)return true;
   return recommended.has(k)||BattleCatalog.recommended.has(k);
  }
- return {validateEvidence, validConnection, defaultSkill};
+ function panel(keys){
+  for(const k of keys)if(ioRadiusButtons.has(k))keys.delete(k);
+ }
+ const hideButton=k=>ioRadiusButtons.has(k);
+ return {validateEvidence, validConnection, defaultSkill, panel, hideButton};
 });

@@ -1,6 +1,6 @@
 register('monkey_king',{"fields":["heroMarks","swaps"]},({finite})=>{
- const swap='monkey_king_transfiguration';
  const spring='monkey_king_primal_spring';
+ const swap='monkey_king_transfiguration';
  function validateEvidence({raw,fail,records,ref,stamp}){
   if(raw.heroMarks!==undefined){
    const field='heroMarks',rows=raw[field];
@@ -38,5 +38,8 @@ register('monkey_king',{"fields":["heroMarks","swaps"]},({finite})=>{
   if(flags&4)return 'silence';
   if(k==="modifier_monkey_king_unperched_stunned")return 'stun';
  }
- return {validateEvidence, validateChannel, defaultSkill, stateCategory};
+ function panel(keys,b){
+  if(Array.isArray(b?.heroMarks))keys.add(spring);
+ }
+ return {validateEvidence, validateChannel, defaultSkill, stateCategory, panel};
 });

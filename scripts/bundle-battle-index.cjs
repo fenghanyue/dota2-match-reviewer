@@ -41,7 +41,7 @@ for(const family of ['heroes','items','units','events']){
 }
 if(!seen.size)throw Error('No battle modules found');
 lines.push(' return buildBattleSources(modules,BattleOwnership);', '})();', '');
-for(const role of ['registry','settings','timeline','visibility','units','validation']){
+for(const role of ['registry','timeline','settings','visibility','units','validation']){
  const name='web/battle/'+role+'.js';
  lines.push('// '+name,fs.readFileSync(path.join(root,name),'utf8').trimEnd(),'');
 }

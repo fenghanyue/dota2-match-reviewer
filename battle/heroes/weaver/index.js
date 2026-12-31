@@ -2,6 +2,8 @@ register('weaver',{"aliases":["modifier_shukuchi_geminate_attack_mark","modifier
  const lapse='weaver_time_lapse';
  const allyLapse=lapse+'_ally';
  const isLapse=k=>k===lapse||k===allyLapse;
+ const hiddenWeaverState=k=>k==='modifier_shukuchi_geminate_attack_mark'||k==='modifier_shukuchi_slow'||
+  /^modifier_weaver_(?:threads_of_fate|geminate_attack)(?:_|$)/.test(k);
  const recommended=new Set(["weaver_shukuchi","weaver_the_swarm","weaver_time_lapse","weaver_time_lapse_ally"]);
  function defaultSkill(k,mode,stolen){
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
@@ -12,5 +14,7 @@ register('weaver',{"aliases":["modifier_shukuchi_geminate_attack_mark","modifier
   if(k==="modifier_weaver_shukuchi")return 'buff';
  }
  const defaultState=k=>k==="modifier_weaver_swarm_debuff";
- return {defaultSkill, stateCategory, defaultState};
+ const permit=k=>!(k==='weaver_threads_of_fate');
+ const hideOption=s=>hiddenWeaverState(s.kind);
+ return {defaultSkill, stateCategory, defaultState, permit, hideOption};
 });

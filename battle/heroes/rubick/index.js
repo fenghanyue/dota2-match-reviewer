@@ -1,6 +1,10 @@
-register('rubick',{"fields":["fadeBolts","spellSteals"]},()=>{
+register('rubick',{"fields":["fadeBolts","spellSteals"],"initialEffects":{"modifier_rubick_telekinesis":["升空","rubick_telekinesis",false]}},()=>{
+ const lift='rubick_telekinesis';
+ const land=lift+'_land';
  const fadeBolt='rubick_fade_bolt';
  const steal='rubick_spell_steal';
+ const landButton=k=>k===land||k===land+'_self';
+ const rubickAux=k=>/^modifier_rubick_(?:curiosity|fade_bolt|spell_steal|arcane_supremacy|telekinesis_stun)/.test(k);
  function validateEvidence({raw,fail,records,ref,stamp}){
   for(const [field,width,ability] of [['fadeBolts',12,fadeBolt],['spellSteals',6,steal]]){
    const rows=raw[field];
@@ -31,5 +35,7 @@ register('rubick',{"fields":["fadeBolts","spellSteals"]},()=>{
   if(flags&4)return 'silence';
   if(k==="modifier_rubick_telekinesis_stun")return 'stun';
  }
- return {validateEvidence, defaultSkill, stateCategory};
+ const hideButton=k=>landButton(k);
+ const hideOption=s=>rubickAux(s.kind);
+ return {validateEvidence, defaultSkill, stateCategory, hideButton, hideOption};
 });

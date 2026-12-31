@@ -1,5 +1,6 @@
 register('alchemist',{},()=>{
-
+ const alchMix='alchemist_unstable_concoction';
+ const alchThrow=alchMix+'_throw';
  const recommended=new Set(["alchemist_acid_spray","alchemist_chemical_rage","alchemist_unstable_concoction","alchemist_unstable_concoction_throw"]);
  function defaultSkill(k,mode,stolen){
   if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
@@ -17,5 +18,8 @@ register('alchemist',{},()=>{
   const spec=timersBySkill.get(skill);
   return spec?.kind===kind?spec:null;
  }
- return {defaultSkill, stateCategory, timedState};
+ function panel(keys){
+  keys.add(alchThrow);
+ }
+ return {defaultSkill, stateCategory, timedState, panel};
 });

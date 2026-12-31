@@ -1,5 +1,5 @@
 register('undying',{"fields":["deathTombs"]},()=>{
-
+ const hiddenUndyingState=k=>/^modifier_undying_(?:tombstone_zombie|decay_|flesh_golem_)/.test(k);
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
   if(raw.deathTombs!==undefined){
    if(!records(raw.deathTombs))fail('deathTombs');
@@ -24,5 +24,6 @@ register('undying',{"fields":["deathTombs"]},()=>{
   if(k==="modifier_undying_bite_zombie")return 'silence';
   if(["modifier_undying_ceaseless_dirge_buff","modifier_undying_flesh_golem","modifier_undying_tombstone_bunker"].includes(k))return 'buff';
  }
- return {validateEvidence, defaultSkill, stateCategory};
+ const hideOption=s=>hiddenUndyingState(s.kind);
+ return {validateEvidence, defaultSkill, stateCategory, hideOption};
 });

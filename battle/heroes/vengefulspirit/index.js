@@ -12,7 +12,7 @@ register('vengefulspirit',{},()=>{
  }
  function timedState(skill,kind){
   if(skill===vsMissile&&vsControl(kind))return {detail:'venge-stun',label:'魔法箭 · 眩晕',stun:true};
-  return null;
+  return kind===undefined?undefined:null;
  }
  return {defaultSkill, stateCategory, timedState};
 });

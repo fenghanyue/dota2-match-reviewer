@@ -1,6 +1,10 @@
 register('windrunner',{"fields":["windTargets"]},()=>{
  const wrShackle='windrunner_shackleshot';
+ const powershot='windrunner_powershot';
+ const gale='windrunner_gale_force';
  const focus='windrunner_focusfire';
+ const wrHidden=s=>s.skill==='windrunner_tailwind'||s.skill===powershot||s.skill===gale||
+  s.kind==='modifier_windrunner_tailwind_counter'||s.kind==='modifier_windrunner_powershot_slow';
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
   if(raw.windTargets!==undefined){
    const rows=raw.windTargets,field='windTargets',handle=h=>h>0&&h<16777215;
@@ -33,5 +37,6 @@ register('windrunner',{"fields":["windTargets"]},()=>{
   if(flags&4)return 'silence';
   if(["modifier_windrunner_shackle_shot","modifier_windrunner_shackleshot","windrunner_shackleshot"].includes(k))return 'stun';
  }
- return {validateEvidence, defaultSkill, stateCategory};
+ const hideOption=s=>wrHidden(s);
+ return {validateEvidence, defaultSkill, stateCategory, hideOption};
 });

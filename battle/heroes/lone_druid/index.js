@@ -1,5 +1,10 @@
 register('lone_druid',{"fields":["spiritBears"]},()=>{
-
+ const bear='lone_druid_spirit_bear';
+ const bearReturn=bear+'_return';
+ const roar='lone_druid_savage_roar';
+ const bearRoar=roar+'_bear';
+ const druidAux=k=>k==='modifier_lone_druid_entangle_counter'||k==='modifier_'+bear+'_entangle'||
+  k==='modifier_lone_druid_spirit_link'||k==='modifier_lone_druid_rabid';
  function validateEvidence({raw,duration,fail,records,reserve,ref,stamp,track}){
   if(raw.spiritBears!==undefined){
    const field='spiritBears',rows=raw[field],ends=new Map();
@@ -33,5 +38,9 @@ register('lone_druid',{"fields":["spiritBears"]},()=>{
   if(flags&4)return 'silence';
   if(["modifier_lone_druid_entangle","modifier_lone_druid_spirit_bear_entangle_effect","lone_druid_entangle","lone_druid_spirit_bear_entangle"].includes(k))return 'root';
  }
- return {validateEvidence, defaultSkill, stateCategory};
+ function panel(keys){
+  keys.add(bearReturn);keys.add(bearRoar);
+ }
+ const hideOption=s=>druidAux(s.kind);
+ return {validateEvidence, defaultSkill, stateCategory, panel, hideOption};
 });

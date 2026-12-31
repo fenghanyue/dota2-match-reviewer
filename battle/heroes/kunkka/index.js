@@ -15,5 +15,6 @@ register('kunkka',{},()=>{
   const spec=timersBySkill.get(skill);
   return spec?.kind===kind?spec:null;
  }
- return {defaultSkill, stateCategory, timedState};
+ const hideButton=k=>k==='kunkka_return';
+ return {defaultSkill, stateCategory, timedState, hideButton};
 });

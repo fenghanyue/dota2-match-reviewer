@@ -236,7 +236,7 @@ const BattleIndex=(()=>{
   if(raw!=null&&!enhanced)throw Error('战斗数据版本暂不支持，请更新播放器');
   if(enhanced)validate(raw,data.heroNames.length,data.duration);
   const b=enhanced?raw:null, hasMonkeyKing=Array.isArray(b?.heroMarks), frames=data.frames,index=new Intervals();
-  const skills=new Map(),effects=new Map(),correspondence=new Map(),trackCache=new WeakMap();
+  const effects=new Map(),correspondence=new Map(),trackCache=new WeakMap();
   const p=preferences(), paths=b?.paths.map(decode);
   const creeps=data.creeps==null?null:creepIndex(data.creeps,data.duration);
   const unitsAt=(ms,flights)=>creeps?creeps(ms,p.layers,flights):[];
@@ -709,9 +709,7 @@ const BattleIndex=(()=>{
     .find(e=>e.row[5]!==1)?.row??null;
   const spiritSeen=(row,t,side)=>own(row[2],side)||visible(dzSample(row,t,4,false)?.mask,side);
   const faceless=j=>slot(j)&&Replay.key(data.heroNames[j])==='faceless_void';
-  const allowedKey=(k,j,c)=>validKey(k)&&k!==boomstick&&k!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(k)&&k!==nightHunter&&k!==resin&&k!=='weaver_threads_of_fate'&&!centaurPassive.has(k)&&k!==tideInnate&&k!==tideFish&&(k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):
-   allowed(p,'skill',k,stolen(c))&&((k!==walk&&k!==reverse)||faceless(j)||p.skillMode!=='default'||
-    Object.hasOwn(p.overrides,'skill:'+k)));
+  const allowedKey=BattleSettings.permits({data,p,stolen});
   // Private detail data. A visible enemy, including a public kill,
   // never grants access to the hero's hidden counters or future values.
   const innateByHero=new Map();
@@ -755,20 +753,7 @@ const BattleIndex=(()=>{
    return side==='all'||slot(actor)&&(same(actor,side)||
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }
-  if(data.heroNames.includes('rubick'))effects.set(liftMod,['升空',lift,false]);
-  for(const [i,heroName] of data.heroNames.entries()){
-   const k=Replay.key(heroName);
-   skills.set(i,new Set((BattleCatalog.heroes[k]||[]).filter(sk=>sk!==boomstick&&sk!=='morphling_ebb_and_flow'&&!gyroMapHidden.has(sk)&&!ioRadiusButtons.has(sk)&&!centaurPassive.has(sk)&&sk!==nightHunter&&sk!==resin&&sk!==tideInnate)));
-   if(hasMonkeyKing&&k==='monkey_king')skills.get(i).add(spring);
-   if(k==='brewmaster')for(const sk of brewActions.keys())skills.get(i).add(sk);
-   if(k==='lone_druid'){skills.get(i).add(bearReturn);skills.get(i).add(bearRoar)}
-   if(k==='faceless_void')skills.get(i).add(reverse);
-   if(k==='alchemist')skills.get(i).add(alchThrow);
-   if(k==='centaur')skills.get(i).add(mount);
-   if(k==='earth_spirit')for(const sk of [esStone,esSmash,esRoll,esGrip,esMag,esPetrify])skills.get(i).add(sk);
-  }
-  for(const [k,v] of Object.entries(Replay.effect))if(!gyroHiddenState(k)&&!snapHidden(k)&&!razorAux(k)&&!tideHidden({kind:k,skill:v[1]})&&!esHiddenMods.has(k))effects.set(k,v);
-  if(data.heroNames.includes('brewmaster'))effects.set('modifier_'+brewCyclone,['龙卷风 · 滞空',brewCyclone,false]);
+  const skills=BattleSettings.menu(data,b,effects);
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
    const k=r[1]+':'+cfg(r[2]);
@@ -1261,38 +1246,8 @@ const BattleIndex=(()=>{
     if(s.purged&&!s.quietPurge&&finite(s.removed))index.add('purge',s,millis(s.removed),millis(s.removed)+450);
    }
   }
-  // Defaults are entirely versioned. Extra names (e.g. stolen abilities or
-  // sub-skills absent from the hero page) require past, visible evidence.
-  // Rebuild the list on opening settings, including after a backwards seek.
-  function choices(seconds,side){
-   const time=millis(seconds);
-   const groups=new Map([...skills].map(([slot,keys])=>[slot,new Set(keys)]));
-   const states=new Map(effects),items=new Set(BattleCatalog.items),flags=new Map();
-   items.delete(tideFish);
-   for(const c of b?.casts||[]){
-    if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
-    const k=castKey(c);
-    if(k===launchSnow&&snowLaunches.has(c)||landButton(k)||k===cgJet+'_toggle'||k===cg+'junk_mail'||k==='kunkka_return')continue;
-    if(!validKey(k)||k===returnChakram||k===boomstick||k==='morphling_ebb_and_flow'||gyroMapHidden.has(k)||ioRadiusButtons.has(k)||k===nightHunter||k===resin||k===tideInnate||k===tideFish)continue;
-    if(k.startsWith('item_'))items.add(k);
-    else{
-     // A clone can share the selected hero's name but never its handle.
-     // Keep spells without a confirmed roster owner in their own group.
-     const owner=slot(c[2])?c[2]:slot(c[24])?c[24]:slot(c[22])?c[22]:-1;
-     if(!groups.has(owner))groups.set(owner,new Set());
-     groups.get(owner).add(k);
-     if(stolen(c))flags.set(owner+':'+k,true);
-    }
-   }
-   for(const list of statuses)for(const s of list){
-    if(!validKey(s.kind)||esHidden(s)||lycanAux(s.kind)||rubickAux(s.kind)||sawState(s)||wrHidden(s)||druidAux(s.kind)||snapHidden(s.kind)||morphHidden(s)||batHidden(s)||hiddenUndyingState(s.kind)||hiddenWeaverState(s.kind)||rmMapHidden(s)||centaurHidden(s)||razorAux(s.kind)||tideHidden(s)||nightMapHiddenState(s)||sdHidden(s)||gyroHiddenState(s.kind)||gyroMapHidden.has(s.skill)||gyroPulseOnly.has(s.skill)||s.skill===callDown||s.end<=s.from)continue;
-    const t=millis(s.from);
-    if(t>time||!stateAllowed(s,side,t)||!sourceKnown(s,side,t))continue;
-    if(s.flags)flags.set(s.kind,s.flags);
-    if(!states.has(s.kind)&&validKey(s.skill))states.set(s.kind,[s.tag,s.skill,s.benefit]);
-   }
-   return {groups,states,items,flags};
-  }
+  const choices=BattleSettings.choicesFor({b,statuses,skills,effects,castKey,showCast,slot,stolen,stateAllowed,
+   sourceKnown,hasEvidence:c=>snowLaunches.has(c)});
   const where=new Map();
   for(const r of b?.globals||[]){
    if(!Array.isArray(r)||!globals[r[1]])continue;

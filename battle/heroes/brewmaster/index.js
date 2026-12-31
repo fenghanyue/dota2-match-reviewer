@@ -1,6 +1,9 @@
-register('brewmaster',{"fields":["brewSpirits","brewPulls","brewStates"]},()=>{
+register('brewmaster',{"fields":["brewSpirits","brewPulls","brewStates"],"extraEffects":{"modifier_brewmaster_storm_cyclone":["龙卷风 · 滞空","brewmaster_storm_cyclone",false]}},()=>{
  const brewSplit='brewmaster_primal_split';
+ const brewRock='brewmaster_earth_hurl_boulder';
+ const brewCyclone='brewmaster_storm_cyclone';
  const brewPull='brewmaster_fire_pull';
+ const brewActions=new Map([[brewRock,'earth'],[brewCyclone,'storm'],[brewPull,'fire']]);
  function validateEvidence({raw,duration,fail,records,reserve,ref,stamp,track}){
   for(const field of ['brewSpirits','brewPulls'])if(raw[field]!==undefined){
    const rows=raw[field],pull=field==='brewPulls',seen=new Set();
@@ -57,5 +60,8 @@ register('brewmaster',{"fields":["brewSpirits","brewPulls","brewStates"]},()=>{
   if(k==="brewmaster_storm_cyclone")return 'stun';
  }
  const defaultState=k=>k==="modifier_brewmaster_cinder_brew";
- return {validateEvidence, defaultSkill, stateCategory, defaultState};
+ function panel(keys){
+  for(const key of brewActions.keys())keys.add(key);
+ }
+ return {validateEvidence, defaultSkill, stateCategory, defaultState, panel};
 });

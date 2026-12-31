@@ -1,5 +1,13 @@
-register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"],"aliases":["modifier_earthspirit_petrify"]},()=>{
-
+register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"],"omitEffects":["modifier_earth_spirit_boulder_smash_debuff","modifier_earth_spirit_rolling_boulder_caster","modifier_earth_spirit_boulder_smash","modifier_earth_spirit_geomagnetic_grip"],"aliases":["modifier_earthspirit_petrify"]},()=>{
+ const esStone='earth_spirit_stone_caller';
+ const esSmash='earth_spirit_boulder_smash';
+ const esRoll='earth_spirit_rolling_boulder';
+ const esGrip='earth_spirit_geomagnetic_grip';
+ const esMag='earth_spirit_magnetize';
+ const esPetrify='earth_spirit_petrify';
+ const esHiddenMods=new Set(['modifier_earth_spirit_stone_caller_innate','modifier_earth_spirit_stone_caller_charge_counter','modifier_earth_spirit_stone_thinker',
+  'modifier_'+esSmash+'_debuff','modifier_'+esSmash,'modifier_'+esRoll+'_caster','modifier_'+esGrip]);
+ const esHidden=s=>esHiddenMods.has(s.kind);
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
   if(raw.earthSpiritStates!==undefined){
    const field='earthSpiritStates',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
@@ -64,5 +72,9 @@ register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"],"alia
   if(k==="modifier_earthspirit_petrify")return 'stun';
  }
  const defaultState=k=>k==="modifier_earth_spirit_magnetize";
- return {validateEvidence, defaultSkill, stateCategory, defaultState};
+ function panel(keys){
+  for(const key of [esStone,esSmash,esRoll,esGrip,esMag,esPetrify])keys.add(key);
+ }
+ const hideOption=s=>esHidden(s);
+ return {validateEvidence, defaultSkill, stateCategory, defaultState, panel, hideOption};
 });

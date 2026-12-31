@@ -1,5 +1,17 @@
-register('tidehunter',{"fields":["tideAnchors"]},()=>{
-
+register('tidehunter',{"fields":["tideAnchors"],"omitEffects":["modifier_tidehunter_anchor_smash","modifier_tidehunter_gush","modifier_tidehunter_dead_in_the_water"]},()=>{
+ const tide='tidehunter_';
+ const tideGush=tide+'gush';
+ const tideKraken=tide+'kraken_shell';
+ const tideAnchor=tide+'anchor_smash';
+ const tideDead=tide+'dead_in_the_water';
+ const tideInnate=tide+'leviathans_catch';
+ const tideFish='item_tidehunter_fish';
+ const tideDeadMod='modifier_'+tideDead;
+ const tideHidden=s=>s.skill===tideInnate||s.skill===tideFish||
+  s.kind==='modifier_'+tideGush||s.kind==='modifier_'+tideAnchor||s.kind==='modifier_'+tideAnchor+'_caster'||
+  s.kind==='modifier_tidehunter_smash_attack'||s.kind==='modifier_'+tideKraken||
+  s.kind==='modifier_'+tideKraken+'_damage_reduction'||s.kind===tideDeadMod||
+  s.kind==='modifier_tidehunter_anchor_unit'||/^modifier_tidehunter_leviathans_catch(?:_|$)/.test(s.kind);
  function validateEvidence({raw,duration,fail,records,reserve,ref,stamp}){
   if(raw.tideAnchors!==undefined){
    if(!records(raw.tideAnchors))fail('tideAnchors');
@@ -34,5 +46,11 @@ register('tidehunter',{"fields":["tideAnchors"]},()=>{
   if(flags&4)return 'silence';
   if(k==="tidehunter_ravage")return 'stun';
  }
- return {validateEvidence, defaultSkill, stateCategory};
+ const permit=k=>!(k===tideInnate);
+ function panel(keys){
+  for(const k of keys)if(k===tideInnate)keys.delete(k);
+ }
+ const hideButton=k=>k===tideInnate;
+ const hideOption=s=>tideHidden(s);
+ return {validateEvidence, defaultSkill, stateCategory, permit, panel, hideButton, hideOption};
 });
