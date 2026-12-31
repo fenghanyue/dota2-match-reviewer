@@ -75,6 +75,12 @@ function buildBattleSources(registrations,ownership){
   for(const name of data.heroNames||[])use(Replay.key(name));
   for(const name of data.itemKeys||[])gear(name);
   for(const name of data.skillKeys||[])use(name);
+  // A purchase can be combined or consumed between two inventory frames.
+  // These rows establish participation only. They never presume a cast,
+  // holder, target or permission to draw a hidden effect.
+  if(Array.isArray(data.purchases))for(const row of data.purchases)gear(row?.[3]);
+  if(Array.isArray(data.skillUpgrades))for(const row of data.skillUpgrades)use(row?.[3]);
+  if(Array.isArray(data.extraDamage))for(const row of data.extraDamage)use(row?.[4]);
   if(Array.isArray(raw?.names))for(const key of raw.names)use(key);
   if(raw)for(const field of Object.keys(raw)){
    const id=streamOwners.get(field);
@@ -91,14 +97,23 @@ function buildBattleSources(registrations,ownership){
   for(const e of data.events||[]){use(e[5]);use(e[9]);use(e[13])}
   // Some older replays have no dictionaries. Include gear held at frame 0,
   // temporary gear, neutral slots and ability replacements between casts.
-  if(!Array.isArray(data.itemKeys)||!Array.isArray(data.skillKeys)){
+  if(!Array.isArray(data.itemKeys)||!data.itemKeys.length||!Array.isArray(data.skillKeys)||!data.skillKeys.length){
    const visited=new WeakSet();
+   const inventory=keys=>{
+    if(Array.isArray(keys))for(const key of keys)gear(Array.isArray(key)?key[0]:key);
+   };
    for(const f of data.frames||[])for(const row of f[2]||[]){
     if(!Array.isArray(row)||visited.has(row))continue;
     visited.add(row);
-    for(const k of Array.isArray(row[8])?row[8]:[])gear(Array.isArray(k)?k[0]:k);
+    inventory(row[8]);
     for(const s of Array.isArray(row[9])?row[9]:[])use(Array.isArray(s)?s[0]:s);
-    for(const i of [18,19,20])gear(row[i]?.[0]);
+    if(Array.isArray(row[18]))for(const lastSeen of row[18]){
+     if(!Array.isArray(lastSeen))continue;
+     inventory(lastSeen[2]);
+     inventory(lastSeen[3]);
+    }
+    inventory(row[19]);
+    gear(row[20]?.[0]);
    }
   }
   return result;

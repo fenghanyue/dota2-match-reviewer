@@ -131,7 +131,10 @@ function archiveLookup(){
  const {catalog}=require('./battle-tests/catalog.cjs');
  const {resolver,dependencies}=require('./battle-tests/dependencies.cjs');
  const sources=catalog(),lookup=resolver(sources);
- return {owners:sources.owners,read:data=>dependencies(data,sources,lookup)};
+ const installed=new Set();
+ for(const [id,source] of sources.owners)
+  if(fs.existsSync(path.join(source.owner,'index.js')))installed.add(id);
+ return {owners:sources.owners,installed,read:data=>dependencies(data,sources,lookup)};
 }
 function requireProfile(trace,groups,result){
  // A disabled or partial profiler cannot establish absence of unrelated calls.
@@ -208,6 +211,12 @@ function verify(before,after,result,archive){
   result.activeEvents=groups.events.length;
   result.outsideRosterHeroes=groups.heroes.filter(id=>!d.heroNames.includes(id)).sort().join(',');
   requireProfile(trace,groups,result);
+  // The regression ledger also lists diagnostic-only unresolved sources.
+  // They warrant tests but supply no playable row to this index.
+  for(const [id,reason] of evidence){
+   if(archive.installed.has(id)&&!b.modules.has(id)&&!reason.startsWith('unassigned:'))
+    throw Error('Missing index source '+id+' from '+reason);
+  }
   const possible=after.participants;
   for(const list of after.statuses)for(const state of list){
    possible.add(after.api.owner(state.sourceKey));

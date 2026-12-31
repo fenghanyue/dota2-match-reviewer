@@ -109,7 +109,9 @@ function scenario(includeUnrelated,tracing){
  declare('alpha');
  declare('foreign',{aliases:['modifier_alias']});
  declare('item_tool',{objectiveFlag:'attached'});
- declare('item_start');
+ const observations=['item_start','item_paid','item_artifact','item_enchant','item_scroll',
+  'item_frozen','item_seen','learnt','pulse'];
+ for(const id of observations)declare(id);
  if(includeUnrelated)declare('unused',{fields:['unobserved']});
  const ctx=vm.createContext({
   modules,bindings,Replay:{key:k=>k},performance,
@@ -139,7 +141,14 @@ function scenario(includeUnrelated,tracing){
    casts:[[100,1,0],[100,0,0],[100,1,1],[100,2,-1]],hits:[[101,1]],
    links:[[100,0,-1,0,0,0,0,0,1]],channels:[[200,206,1]],unobserved:[]
   };
-  const data={heroNames:['alpha','other'],frames:[[0,0,[[0,0,0,0,0,0,0,0,['start']]]]],battle:b};
+  b.diagnostics={unassigned:[['unresolvedCaster','unused']]};
+  const first=[0,0,0,0,0,0,0,0,['start']];
+  first[18]=[null,[1,2,['seen'],[null,'frozen']]];
+  first[19]=['artifact','enchant'];
+  first[20]=['scroll',1];
+  const data={heroNames:['alpha','other'],frames:[[0,0,[first]]],battle:b,
+   purchases:[[1,0,0,'paid'],[1,0,1,'item_paid']],skillUpgrades:[[2,0,0,'learnt']],
+   extraDamage:[[3,0,0,1,'pulse']]};
   const cfg=n=>b.names[n],castKey=c=>cfg(c?.[1]);
   const statuses=[[{sourceKey:'foreign_action',skill:'alpha_key'},{kind:'modifier_alias'}]];
   const timeline=new BattleTimeline.Intervals();
@@ -153,7 +162,7 @@ function scenario(includeUnrelated,tracing){
   assert.equal(timeline.missed(199,208,'all'),200);
   assert.equal(timeline.missed(210,199,'all'),null);
   assert.ok(!dispatch.modules.has('unused'));
-  assert.ok(dispatch.modules.has('item_start'));
+  for(const id of observations)assert.ok(dispatch.modules.has(id),id);
   return t=>{
    const out={events:[],areas:[{key:'alpha_key'},{key:'foreign_action'}]};
    const frame={t,out,side:'all',used:[]};
@@ -185,11 +194,13 @@ function scenario(includeUnrelated,tracing){
  assert.ok(calls.every(s=>!s.endsWith('.unused')));
  assert.equal(calls.filter(s=>s==='load.foreign').length,1);
  assert.equal(calls.filter(s=>s==='open.foreign').length,2);
+ for(const id of observations)assert.equal(calls.filter(s=>s==='open.'+id).length,2);
  const profile=ReplayProfile.stop();
  if(tracing){
   assert.ok(profile.modules.some(m=>m.name==='index.timeline'&&m.calls>0));
   assert.ok(profile.modules.some(m=>m.name==='item.item_tool.scene'&&m.calls===4));
   assert.ok(profile.modules.every(m=>!m.name.includes('.unused.')));
+  for(const id of observations)assert.ok(profile.modules.every(m=>!m.name.endsWith('.'+id+'.scene')));
  }else assert.equal(profile.modules.length,0);
  return frames;
 }

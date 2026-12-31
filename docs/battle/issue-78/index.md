@@ -55,7 +55,7 @@ flowchart LR
 ### 一局录像如何运行
 
 1. 构建时收集每个目录的 `manifest.json` 和手写 `index.js`。清单提供技能键和专属天赋键，注册声明可补充 `aliases`、`fields`、`globals`、`objectives`、`outputs` 等。构建脚本实际运行注册表，逐个核对完整键、来源及字段冲突，再原子替换离线脚本。播放器加载脚本时只登记元数据与工厂。构建产物由开发、测试和打包入口生成，分支提交包含源码。
-2. `BattleIndex.owner(key)` 优先使用完整键。导入的旧修饰器名可按别名和已有前缀回溯。`BattleIndex.involved(data, publicEvents)` 纳入阵容、已记录技能与物品、原始表、状态日志和事件，缺字典的旧数据还读取开局及后续帧槽位。`model.active` 记录相关来源，`model.modules` 只列出实际开启的索引实例。某件装备落地、转手、消耗后，其先前记录仍要能回拖查看。
+2. `BattleIndex.owner(key)` 优先使用完整键。导入的旧修饰器名可按别名和已有前缀回溯。`BattleIndex.involved(data, publicEvents)` 纳入阵容、技能与物品字典、购买、技能学习、伤害、原始表和状态事件。缺字典的旧数据还读取开局及后续帧装备、最后所见、两格中立装备和传送卷轴槽位。`model.active` 记录相关来源，`model.modules` 只列出实际开启的索引实例。两帧之间合成或消耗的物品也能参与索引，单凭购买记录不会产生施法或显示效果。`diagnostics.unassigned` 中未归属的记录保留作测试线索。
 3. 同一条施法记录 `c` 用 `names[c[1]]` 决定机制来源。施法者与目标槽位分别是 `c[2]`、`c[3]`。施法实体、能力、目标的完整句柄保留在 `c[5..7]`，控制玩家在 `c[12]`。非选中单位还可有日志对应槽位 `c[22]`、单位名引用 `c[23]` 和所有者槽位 `c[24]`。这些字段保持独立。拉比克偷取、变体精灵复制、反弹、幻象和召唤物都可能使机制来源与实际单位不同。
 4. `open()` 每局只为相关来源调用一次。每个来源拿到独立的只读记录列表，`rows.castEntries` 保留原始施法行号。原始记录作为公共事实读取。需要关联其他技能时使用 `queries` 发布读取函数。调度器拒绝重名，并在分发前冻结 `facts`。状态修正入口 `refine` 和菜单注册限制在所属来源。显示旧图标与真实来源不一致时保留状态的 `sourceKey` 路由。筛选面板逐条调用本局对应实例的 `hideButton(key, cast)`，例如海民滚雪球的二次按钮配对集合只留在海民实例里。
 5. 分发顺序沿用旧版的准备阶段、状态、公告、施放、动作、连接、区域、引导、飞行、位移和命中。`index.before()` 指定原生扩展表与这些记录的先后关系。`index.add()` 只登记区间、原始行和所属来源的回调。区间左闭右开，查询依据目标时刻，倒放和重复跳转保持同一结果。
@@ -103,7 +103,7 @@ node --max-old-space-size=2304 scripts/compare-battle-index.cjs \
 
 ### 独立移除演练
 
-在隔离副本移出痛苦女王整个目录并重建播放器，使用阵容和关联记录均无痛苦女王的录像 `9165249190`，与同版本完整播放器逐项比较。两边的 2,994 个场景、2,994 次补帧查询、74,850 次人物查询和 9 次筛选结果完全相同。移除后的模型实际启用 10 个英雄、50 个物品、22 个其他来源、5 个独立事件模块，无关英雄索引调用为 0。该演练验证前端场景、播放查询和筛选。带专属输出字段的来源连同字段声明一起移除时，已删除来源的静态空字段和菜单也会消失。
+在隔离副本同时移出痛苦女王和马格纳斯的完整目录，再重建播放器。潮汐猎人、裂魂人和祈求者的专项测试均通过。录像 `9165249190` 的阵容和关联记录均无这两位英雄。与同版本完整播放器逐项比较，2,994 个场景、2,994 次补帧查询、74,850 次人物查询和 9 次筛选结果完全相同。移除后的模型实际启用 10 个英雄、51 个物品、22 个其他来源、5 个独立事件模块，无关英雄索引调用为 0。该演练验证前端场景、播放查询和筛选。带专属输出字段的来源连同字段声明一起移除时，已删除来源的静态空字段和菜单也会消失。
 
 以下命令只在新建的临时副本中移出目录，`$EXPORTS` 使用绝对路径。
 
@@ -113,9 +113,13 @@ complete="$PWD"
 sample=$(mktemp -d)
 cp -R web battle scripts "$sample/"
 mv "$sample/battle/heroes/queenofpain" "$sample/removed-queenofpain"
+mv "$sample/battle/heroes/magnataur" "$sample/removed-magnataur"
 (
   cd "$sample" &&
   node scripts/build-player.cjs --if-needed &&
+  node scripts/test-battle-tidehunter.cjs &&
+  node scripts/test-battle-spirit-breaker.cjs &&
+  node scripts/test-battle-invoker.cjs &&
   node scripts/compare-battle-index.cjs --baseline "$complete" --input "$EXPORTS" \
     --profile --count 1 --out "$sample/omitted.tsv" 9165249190
 )
