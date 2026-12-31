@@ -50,4 +50,5 @@ python3 scripts/battle-tests/regression/report.py "$DEMS" "$WORK" "$WORK/receipt
 - `--control units` 只用于已按[凤凰的逐项核验](phoenix.md)建立独立对照的地图组。旧版在 `before-control` 下读取等价输入，分片与汇总分别为 `measure-before-control-parts` 和 `measure-before-control-units`。只允许存在差异的组使用此选项。两版对照输入需逐字节相同。原始输出大小、摘要和严格比较状态始终保留。
 - 使用 `--repeat 阶段` 附加 `before-control-<阶段>` 的整组重测，`--directory 名称=目录` 指向独立的归档位置。各版计划须包含完整范围。报告逐行核对顺序、输入、进程返回值、CPU 时间、总数和问题清单。
 - `regression-games.tsv` 对应每个原件的摘要、导出及三视角观测时刻。两个 CPU 字段仅记录逐局验收所用的处理器秒数。实际播放与导入的配对测量在独立试验中进行。`regression-tables.tsv` 对应三组各 22 份表格。`regression-suites.tsv` 和 `regression-jobs.jsonl.gz` 保留阶段和单项原始结果。日志只登记摘要，避免将本地路径或大份实录打入仓库。
+- `regression-checkpoints.json` 在按组汇总前对每场完整比较 20 类中间数据，包括逐键计数、样本归属、最早时间和证据。保留新旧压缩分片的摘要，两边分别反序列化后做深度相等检查。这样即使两处归属错误使总数刚好相同也能定位到具体场次和类别。
 - 同一命令增加 `--check` 可以复核已生成的文件。失败和缺样会保留原始状态并使报告命令返回非零，即使额外专项反例或对照轮通过也一样。

@@ -1,4 +1,7 @@
 {
   "paths": ["scripts/battle-tests/regression/"],
-  "tests": [{"command":"python3","script":"scripts/battle-tests/regression/test_receipts.py","args":[]}]
+  "tests": [
+    {"script":"scripts/battle-tests/regression/test-checkpoints.cjs","args":[]},
+    {"command":"python3","script":"scripts/battle-tests/regression/test_receipts.py","args":[]}
+  ]
 }

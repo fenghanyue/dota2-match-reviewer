@@ -5,6 +5,7 @@ import csv
 import gzip
 import io
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,14 +29,37 @@ def tsv(headers, rows):
     return result.getvalue().encode()
 
 
+def checkpoints(work, old, new, games):
+    pairs = []
+    for row in games:
+        group, match = row[:2]
+        base = work / 'measure-before-control-parts' if row[8] == 'before-control' else old
+        pairs.append(dict(id=match, group=group, hash=row[6],
+                          left=dict(path=str(base / group), source=row[9]),
+                          right=dict(path=str(new / group), source=row[10])))
+    script = Path(__file__).with_name('checkpoints.cjs')
+    result = subprocess.run(['node', script], input=json.dumps(pairs), text=True, stdout=subprocess.PIPE)
+    if result.returncode not in (0, 1) or not result.stdout:
+        raise RuntimeError('checkpoint verification failed')
+    report = json.loads(result.stdout)
+    require([r['id'] for r in report['matches']] == [r['id'] for r in pairs], 'missing checkpoint')
+    require(bool(result.returncode) == any(r['differences'] for r in report['matches']),
+            'invalid checkpoint status')
+    return report
+
+
 def run(args):
     results = args.output
     if not args.check:
         results.mkdir(parents=True, exist_ok=True)
     problems = []
-    games, tables = evidence(args.work, args.dems,
-                             args.old_parts or args.work / 'measure-before-parts',
-                             args.new_parts or args.work / 'measure-exported-parts', args.control)
+    old = args.old_parts or args.work / 'measure-before-parts'
+    new = args.new_parts or args.work / 'measure-exported-parts'
+    games, tables = evidence(args.work, args.dems, old, new, args.control)
+    checked = checkpoints(args.work, old, new, games)
+    for record in checked['matches']:
+        for field in record['differences']:
+            problems.append((record['id'], field, 'checkpoint mismatch'))
     summaries, proofs = collect(args.work, dict(a.split('=', 1) for a in args.directory),
                                args.repeat)
     observed = {row[1]: row[5:7] for row in games}
@@ -51,6 +75,7 @@ def run(args):
         if row[11] != row[12]:
             problems.append((row[0], row[1], 'vision count mismatch'))
     outputs = {
+        'checkpoints.json': (json.dumps(checked, indent=2) + '\n').encode(),
         'games.tsv': tsv(GAMES, games), 'tables.tsv': tsv(TABLES, tables),
         'suites.tsv': tsv(SUITES, summaries),
         'jobs.jsonl.gz': gzip.compress(b''.join((json.dumps(p, separators=(',', ':')) + '\n').encode()
