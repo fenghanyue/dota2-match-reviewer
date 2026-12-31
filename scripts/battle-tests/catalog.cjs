@@ -56,7 +56,11 @@ function catalog({legacySuite = false} = {}) {
       }
       const cases = path.join(owner, 'cases.json');
       if (fs.existsSync(cases)) {
-        for (const descriptor of json(cases)) suites.push({owners: [id], ...descriptor});
+        for (const descriptor of json(cases)) {
+          if (descriptor.currentOnly && legacySuite) continue;
+          assert(!descriptor.owners || descriptor.owners.includes(id), 'missing declaring owner ' + id);
+          suites.push({owners: [id], ...descriptor});
+        }
       }
       if (!legacySuite) for (const file of fs.readdirSync(owner).sort()) {
         if (!file.endsWith('Test.java')) continue;

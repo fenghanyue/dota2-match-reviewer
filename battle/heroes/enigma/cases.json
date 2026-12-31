@@ -1,0 +1,6 @@
+[
+  {
+    "stage": "offline", "script": "battle/heroes/enigma/areas-test.cjs",
+    "owners": ["enigma", "faceless_void"], "currentOnly": true
+  }
+]

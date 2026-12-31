@@ -1,0 +1,4 @@
+{
+  "paths": ["scripts/battle-record-coverage.cjs", "scripts/test-battle-record-coverage.cjs"],
+  "tests": [{"script": "scripts/test-battle-record-coverage.cjs", "args": []}]
+}
