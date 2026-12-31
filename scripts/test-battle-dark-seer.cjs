@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
-const {fixture}=require('./test-battle-earthshaker.cjs'),{load}=require('./test-battle.cjs');
+const {fixture}=require('./battle-tests/records.cjs'),{load}=require('./test-battle.cjs');
 const shell='dark_seer_ion_shell',surge='dark_seer_surge',wall='dark_seer_wall_of_replica',
  punch='dark_seer_normal_punch',vacuum='dark_seer_vacuum';
 const units=(s,k)=>s.seerUnits.filter(z=>z.key===k);

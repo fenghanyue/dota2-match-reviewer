@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
-const {fixture}=require('./test-battle-earthshaker.cjs'),{load}=require('./test-battle.cjs');
+const {fixture}=require('./battle-tests/records.cjs'),{load}=require('./test-battle.cjs');
 const image='terrorblade_conjure_image',reflect='terrorblade_reflection',meta='terrorblade_metamorphosis',
  sunder='terrorblade_sunder',wave='terrorblade_terror_wave',form='modifier_'+meta;
 const badge=(s,j,detail)=>s.badges.get(j)?.find(m=>m.detail==='tb-'+detail);

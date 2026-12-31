@@ -4,7 +4,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {load}=require('./test-battle.cjs');
-const {cutPath}=require('./test-battle-connections.cjs');
+const {cutPath}=require('./battle-tests/records.cjs');
 const {checkVision}=require('./check-battle-vision.cjs');
 const fixture=path.join(__dirname,'fixtures/battle/pudge.json');
 const hook='pudge_meat_hook',dismember='pudge_dismember';

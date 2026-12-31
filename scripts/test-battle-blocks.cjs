@@ -107,7 +107,7 @@ function testScene(dir){
   const cast=b.casts.find(c=>b.names[c[1]]===charge&&c[8]===action[7]);
   assert.ok(cast&&cast[7]===action[3]);
   const chosen=new Set([action[2],cast[2]]);
-  const {cutPath}=require('./test-battle-connections.cjs');
+  const {cutPath}=require('./battle-tests/records.cjs');
   const replay={id,heroNames,teams,mapBuild,duration,frames:[],events:[],scores:[0,0],
    battle:{version:1,names:[key,charge],casts:[[cast[0],1,...cast.slice(2,20)]],
     actions:[[action[0],0,...action.slice(2)]],regions:[],flights:[],channels:[],moves:[],

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
-const {fixture}=require('./test-battle-earthshaker.cjs'),{load}=require('./test-battle.cjs');
+const {fixture}=require('./battle-tests/records.cjs'),{load}=require('./test-battle.cjs');
 const blur='phantom_assassin_blur',blurred='modifier_phantom_assassin_blurred',
  strike='phantom_assassin_phantom_strike',dagger='phantom_assassin_stifling_dagger',fan='phantom_assassin_fan_of_knives';
 const mark=(s,j,key)=>s.badges.get(j)?.find(m=>m.skill===key);

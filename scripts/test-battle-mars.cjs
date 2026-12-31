@@ -1,7 +1,7 @@
 // node scripts/test-battle-mars.cjs [new exports] [old exports] [extra exports]
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {fixture}=require('./test-battle-earthshaker.cjs'),{load}=require('./test-battle.cjs');
+const {fixture}=require('./battle-tests/records.cjs'),{load}=require('./test-battle.cjs');
 const spear='mars_spear',rebuke='mars_gods_rebuke',shield='mars_bulwark',arena='mars_arena_of_blood';
 const pin='modifier_'+spear+'_stun',impale='modifier_'+spear+'_impale',active='modifier_'+shield+'_active';
 const wall='modifier_'+arena+'_spear',knock='modifier_knockback',burn='modifier_special_mars_spear_burning_trail_burn';

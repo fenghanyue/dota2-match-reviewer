@@ -1,7 +1,7 @@
 // node scripts/test-battle-kez.cjs [directory of fresh exports] [old exports]
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {load}=require('./test-battle.cjs'),{fixture}=require('./test-battle-earthshaker.cjs');
+const {load}=require('./test-battle.cjs'),{fixture}=require('./battle-tests/records.cjs');
 const echo='kez_echo_slash',claw='kez_grappling_claw',rush='kez_falcon_rush',sai='kez_shodo_sai',
  swap='kez_switch_weapons',dance='kez_raptor_dance',veil='kez_ravens_veil',blade='kez_kazurai_katana',
  toss='kez_talon_toss',cancel=sai+'_parry_cancel';

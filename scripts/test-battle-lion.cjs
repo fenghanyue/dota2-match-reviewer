@@ -4,7 +4,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {load}=require('./test-battle.cjs');
-const {cutPath}=require('./test-battle-connections.cjs');
+const {cutPath}=require('./battle-tests/records.cjs');
 const fixture=path.join(__dirname,'fixtures/battle/lion.json');
 const impale='lion_impale',voodoo='lion_voodoo',drain='lion_mana_drain',finger='lion_finger_of_death';
 const lionSkills=new Set([impale,voodoo,drain,finger]);

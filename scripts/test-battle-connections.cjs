@@ -174,18 +174,7 @@ const scenes=[
  ['9166249949',leap,1297800,6914843,'牺牲'],
  ['9167749591',tether,1312720,6261393,'羁绊']
 ];
-function cutPath(rows,start,end){
- const path=[];
- let t=0,x=0,y=0;
- for(let i=0;i<rows.length;i+=3){
-  const dt=rows[i];
-  t+=dt<0?-dt-1:dt;x+=rows[i+1];y+=rows[i+2];
-  if(t<=start||!path.length)path.splice(0,path.length,-t-1,x,y);
-  else path.push(dt,rows[i+1],rows[i+2]);
-  if(t>end)break;
- }
- return path;
-}
+const {cutPath}=require('./battle-tests/records.cjs');
 function extract(folder,[id,key,t,handle]){
  const file=ext=>fs.readFileSync(path.join(folder,id+'.'+ext),'utf8');
  const d=JSON.parse(file('json')),b=d.battle;

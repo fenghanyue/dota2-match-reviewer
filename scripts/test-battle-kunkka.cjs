@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {load}=require('./test-battle.cjs'),{fixture}=require('./test-battle-earthshaker.cjs');
+const {load}=require('./test-battle.cjs'),{fixture}=require('./battle-tests/records.cjs');
 const x='kunkka_x_marks_the_spot',torrent='kunkka_torrent',ship='kunkka_ghostship',wave='kunkka_tidal_wave';
 const by=(rows,key,actor)=>Array.from(rows).filter(r=>r.key===key&&(actor==null||r.actor===actor));
 const area=(s,k,j)=>by(s.areas,k,j)[0],timer=(s,k,j)=>by(s.skillTimers.values(),k).find(r=>r.target===j);

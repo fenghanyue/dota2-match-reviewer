@@ -1,7 +1,7 @@
 // node scripts/test-battle-legion.cjs [new export directory] [old export directory]
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {fixture}=require('./test-battle-earthshaker.cjs'),{load}=require('./test-battle.cjs');
+const {fixture}=require('./battle-tests/records.cjs'),{load}=require('./test-battle.cjs');
 const lc='legion_commander',duel=lc+'_duel',odds=lc+'_overwhelming_odds',press=lc+'_press_the_attack';
 const fight='modifier_'+duel,buff='modifier_'+press,boost=fight+'_damage_boost';
 const cues=(s,kind)=>Array.from(s.legion).filter(m=>m.kind===kind);
