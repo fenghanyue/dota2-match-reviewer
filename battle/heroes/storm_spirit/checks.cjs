@@ -62,7 +62,22 @@ function fixture(){
   battle:{version:1,names,casts,moves,links,regions,hits,flights,life:teams.map(()=>[0,1]),paths:[route,[],[],[]],
    channels:[],globals:[],actions:[],shields:[]}};
 }
+// The owner of the ability stays Storm Spirit. The path belongs to the
+// actual caster, whose team can be different on a stolen cast.
+function checkTrail(teams,casts,move,side){
+ const actor=casts[move.cast][2];
+ assert.equal(move.actor,actor);
+ assert.ok(teams[actor]===2||teams[actor]===3);
+ const enemy=teams[actor]===2?'dire':'rad';
+ if(side===enemy)assert.equal(move.trail.length,0);
+}
 function synthetic(){
+ const stolen={actor:1,cast:0,trail:[[100,100]]};
+ const validate=(m,side)=>checkTrail([3,2],[[0,0,1]],m,side);
+ validate(stolen,'rad');
+ validate({...stolen,trail:[]},'dire');
+ assert.throws(()=>validate(stolen,'dire'),assert.AssertionError);
+ assert.throws(()=>validate({...stolen,actor:0},'rad'),assert.AssertionError);
  const {at,index,run}=load(fixture()),p=index.p;
  for(const k of [ball,remnant,vortex,overload])assert.ok(run("BattleIndex.chosen(battle.p,'skill','"+k+"')"));
  assert.equal(at(.2).casts.length+at(.859).areas.length,0);
@@ -146,7 +161,7 @@ function audit(directory,id,counts){
  const bursts=b.regions.filter(r=>(r[9]&8)&&b.names[r[25]]===unit&&(native(r,remnant)||native(r,ball)));
  assert.deepEqual([flights.length,pulls.length,bursts.length],counts);
  assert.equal(new Set(bursts.map(r=>r[3]+'/'+r[15])).size,bursts.length);
- const views=['all','rad','dire'],enemy=d.teams[hero]===2?'dire':'rad';
+ const views=['all','rad','dire'];
  const times=new Set(),boundary=t=>{times.add(t-1);times.add(t)};
  for(const r of [...flights,...pulls]){
   assert.ok(r[1]>r[0]&&b.casts[r[2]][0]<=r[0]);
@@ -168,7 +183,7 @@ function audit(directory,id,counts){
   const scene=at(time/1000,side);
   for(const m of moving(scene)){
    assert.ok(index.hero(m.actor,time,side));
-   if(side===enemy)assert.equal(m.trail.length,0);
+   checkTrail(d.teams,b.casts,m,side);
   }
   for(const m of pulled(scene)){
    assert.ok(mark(scene,m.actor)&&!immune(scene,m.actor));
