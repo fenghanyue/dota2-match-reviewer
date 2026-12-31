@@ -27,6 +27,14 @@
   {
    "script": "scripts/test-player-compare.cjs",
    "args": []
+  },
+  {
+   "script": "battle/heroes/sniper/paint.cjs",
+   "owners": [
+    "sniper"
+   ],
+   "variant": "sniper",
+   "args": []
   }
  ]
 }

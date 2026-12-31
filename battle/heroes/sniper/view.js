@@ -6,7 +6,12 @@ register('sniper',{
  const grenade='sniper_concussive_grenade';
  const assassinate='sniper_assassinate';
  const channelOutcomes={'interrupted':'蓄力打断'};
- function area({viewport:{px,unit,zoom,inView,w,h},paint:{band,hatch,path,ctx,circle},overlay:{label,unitGroups,rainCenters}},z){
+ // A redraw at the same clock is still a fresh paint. The per-frame
+ // offset table is private to these labels, including when the caster
+ // belongs to another hero.
+ const rainByFrame = new WeakMap();
+ function area(frame,z){
+  const {viewport:{px,unit,zoom,inView,w,h},paint:{band,hatch,path,ctx,circle},overlay:{label,unitGroups}}=frame;
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
@@ -52,6 +57,8 @@ register('sniper',{
   if (k === shrapnel && z.remaining > 0) {
     // Consecutive charges can use the exact same centre. Give each
     // boundary a distinct label anchor, even at the minimum zoom.
+    let rainCenters = rainByFrame.get(frame);
+    if (!rainCenters) rainByFrame.set(frame, rainCenters = new Map());
     const token = Math.round(x / 20) + ':' + Math.round(y / 20),
       n = rainCenters.get(token) || 0;
     rainCenters.set(token, n + 1);

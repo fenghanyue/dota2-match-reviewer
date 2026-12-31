@@ -30,7 +30,6 @@ function mountCanvas({canvas, labels, quick}, model, playback, dispatch, catalog
       copyAnchors: new Set(),
       claimed: new Set(),
       unitGroups: new Set(),
-      rainCenters: new Map(),
       trails: [],
       layout: {floor: h}
     });
