@@ -21,6 +21,40 @@ for (const file of [
 ])
   load('replay/' + file + '.js');
 
+// Raw replay names must not select internal event modules, even in old
+// recordings without an index. Explicit modifier aliases still take priority.
+function verifyStatusRouting() {
+  const fs = require('node:fs'), path = require('node:path');
+  const root = path.resolve(__dirname, '../battle/events');
+  const registry = new Map([
+    ['first_hero', {metadata: {}}],
+    ['events_sample', {metadata: {aliases: ['modifier_events_sample_alias']}}]
+  ]);
+  for (const folder of fs.readdirSync(root)) {
+    const file = path.join(root, folder, 'status.js');
+    if (!fs.existsSync(file)) continue;
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+      register: (id, metadata, make) => registry.set(id, {metadata, make})
+    }, {filename: file});
+  }
+  for (const BattleIndex of [undefined, {owner: value => value}]) {
+    const catalog = vm.runInNewContext(player.source('replay/status-catalog.js') + '\nstatusCatalog(registry).mount()', {
+      registry, Replay: {effect: {}}, lastChangeIndex() {}, lastChangeAt() {}, BattleIndex
+    });
+    for (const [id, {metadata}] of registry) {
+      if (!id.startsWith('events_')) continue;
+      assert.equal(catalog.owner(id), undefined);
+      assert.equal(catalog.owner('modifier_' + id + '_unknown'), undefined);
+      for (const alias of metadata.aliases || []) {
+        assert.equal(catalog.owner(alias), id);
+        assert.equal(catalog.resolve('events_unknown', alias), id);
+      }
+    }
+    assert.equal(catalog.owner('modifier_first_hero_buff'), 'first_hero');
+  }
+}
+verifyStatusRouting();
+
 const at = run('createTimeWindow()');
 const track = Array.from({length: 93}, (_, i) => ({
   id: i,
