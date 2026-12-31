@@ -1,0 +1,8 @@
+{
+  "entitySource": {
+    "CDOTA_Item_Sphere": "item_sphere"
+  },
+  "observedResource": {
+    "immunity_sphere": "item_sphere"
+  }
+}

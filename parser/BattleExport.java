@@ -4,6 +4,9 @@ import static io.github.fenghanyue.dotareplay.ReplayExport.*;
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 import static io.github.fenghanyue.dotareplay.BattleEvidence.*;
 import static io.github.fenghanyue.dotareplay.BattlePositions.Path;
+import io.github.fenghanyue.dotareplay.BattleParticles.Curve;
+import io.github.fenghanyue.dotareplay.BattleParticles.Shot;
+import io.github.fenghanyue.dotareplay.BattleParticles.Particle;
 import java.io.IOException;
 import java.nio.ByteOrder;
 import java.util.*;
@@ -155,12 +158,10 @@ public final class BattleExport {
         return UD_BUNKER.equals(k)||(UD_BUNKER+"_friendly").equals(k);
     }
     private final List<Object[]> deathTombs=new ArrayList<>();
-    private final int[] aegis = new int[10];
 
     private final List<Object[]> heroMarks=new ArrayList<>(),swaps=new ArrayList<>();
-    private final Set<Integer> groundShields=new HashSet<>();
-    private final Set<Integer> triggered=new HashSet<>();
 
+    private final BattleRegistry registry;
     private final BattleInput input;
     private final BattleJournal journal;
     private final BattlePositions actors;
@@ -169,15 +170,32 @@ public final class BattleExport {
     private final BattleCombatLog logbook=new BattleCombatLog();
     private final BattleStatusInput tablesIn=new BattleStatusInput();
     private final BattleLaunchInput launchData=new BattleLaunchInput();
+    private final BattleParticles effects;
+    private final BattleCycle cycle;
+    private final BattleEntityEvents unitsIn;
+    private final BattleLogEvents reports;
+    private final BattleSlotObservation slotsIn;
 
-    BattleExport(BattleFeed game,String build){
-        this.game=game;
-        rules=new BattleRules(build,game.profile);
-        input=new BattleInput(game,()->entities,()->resources,()->tables);
-        journal=new BattleJournal(input);
-        actors=new BattlePositions(journal);
-        castIndex=new BattleCastIndex(input,game);
+    BattleExport(BattleFeed game,String build) {
+        registry=new BattleRegistry(game.profile);
+        this.game=registry.offer(game);
+        rules=registry.offer(new BattleRules(build,game.profile));
+        input=registry.offer(new BattleInput(game,()->entities,()->resources,()->tables));
+        journal=registry.offer(new BattleJournal(input));
+        actors=registry.offer(new BattlePositions(journal));
+        castIndex=registry.offer(new BattleCastIndex(input,game));
+        registry.offer(commands);
+        registry.offer(logbook);
+        registry.offer(tablesIn);
+        registry.offer(launchData);
+        effects=registry.offer(new BattleParticles(input,journal));
+        cycle=registry.offer(new BattleCycle(registry));
+        unitsIn=registry.offer(new BattleEntityEvents(registry));
+        reports=registry.offer(new BattleLogEvents(registry));
+        slotsIn=registry.offer(new BattleSlotObservation(registry,game));
+
     }
+    void enable(String id){registry.enable(id);}
     void talent(int slot,String skill){castIndex.talent(slot,skill);}
 
     @OnMessage(CDOTAUserMsg_SpectatorPlayerUnitOrders.class)
@@ -204,6 +222,7 @@ public final class BattleExport {
         if (o.getOrderType()<5 || (o.getOrderType()>11 && o.getOrderType()!=20 && o.getOrderType()!=26 && o.getOrderType()!=30 && o.getOrderType()!=40) || !o.hasAbilityId()) return;
         Entity a=input.index(o.getAbilityId());
         String k=input.spell(a);
+        registry.observe(k);
         if (k==null || o.getOrderType()==26 && (!LICK.equals(k) || !rules.enabled(k))) return;
         Point pos=o.hasPosition() ? world(o.getPosition().getX(),o.getPosition().getY()) : null;
         for (int i=0;i<Math.min(64,o.getUnitsCount());i++) {
@@ -225,80 +244,8 @@ public final class BattleExport {
         }
     }
 
-    // Keep successful autocast changes and independently observed passives
-    // out of the spell/item cast ledger. Orders alone are never rendered.
-    private record Transfer(int time,int target,int amount) {}
-    private record Strike(int time,int source,int target,int type) {}
-    private final List<Transfer> transfers=new ArrayList<>();
-    private final List<Strike> strikes=new ArrayList<>();
-    // A normal cast and a Shard proc both deal Arc Lightning damage. Only
-    // attribute a proc when the first bolt is bound to the two real heroes
-    // of a simultaneous attack. Bounces and hand casts keep their own facts.
-    private void lightningHands(int tick) throws IOException {
-        if (strikes.isEmpty() || !rules.enabled("zuus_lightning_hands")) return;
-        for (Log l:logbook.logs) {
-            if (!"zuus_arc_lightning".equals(l.name()) || !l.type().equals("damage") || (l.flags()&512)==0 ||
-                    !l.realActor() || !l.realTarget() || l.tick()!=tick) continue;
-            int j=input.slot(l.actor()),victim=input.slot(l.target());
-            if (j<0 || victim<0 || j==victim) continue;
-            int source=handle(game.hero(j)),target=handle(game.hero(victim));
-            if (!good(source) || !good(target) || !game.hasUpgrade(source,false)) continue;
-            int attacks=0,bolts=0,events=0;
-            for (Strike strike:strikes) if (strike.type==2 && strike.time==l.time() &&
-                    strike.source==j && strike.target==victim) attacks++;
-            if (attacks!=1) continue;
-            for (Log event:logbook.logs) if ("zuus_arc_lightning".equals(event.name()) && l.actor().equals(event.actor())) events++;
-            if (events!=1) continue;
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && p.binding==source &&
-                    p.victim==target && p.name.equals("zuus_arc_lightning_head")) bolts++;
-            if (bolts!=1) continue;
-            Entity button=input.findButton(game.hero(j),"zuus_lightning_hands");
-            if (button==null || integer(n(button,"m_iLevel"),0)<=0) continue;
-            for (Modifier m:tablesIn.modifiers.values()) if (m.parent()==source && m.caster()==source &&
-                    m.ability()==handle(button) && m.name().equals("modifier_zuus_lightning_hands")) {
-                journal.add(journal.actions,l.time(),journal.key("zuus_lightning_hands"),j,source,m.ability(),2,victim,tick,0);
-                break;
-            }
-        }
-    }
-    // Roshan shares Linken's particle. Require a ready item entering
-    // cooldown, equipped by the protected hero, in the very same packet.
-    private static final String SPHERE_CLASS="CDOTA_Item_Sphere";
-    private final Set<Integer> readySpheres=new HashSet<>(),spentSpheres=new HashSet<>();
-    private final Set<Integer> sphereEffects=new LinkedHashSet<>();
-    @OnEntityUpdated(classPattern=SPHERE_CLASS)
-    public void sphereChanged(Entity e,FieldPath[] paths,int count) {
-        int id=e.getHandle();
-        float cd=real(n(e,"m_fCooldown"),-1);
-        if (cd==0) readySpheres.add(id);
-        else if (readySpheres.remove(id) && cd>0 && game.active()) spentSpheres.add(id);
-    }
-    private boolean sphereOnHero(int owner,int item) {
-        for (Modifier m:tablesIn.modifiers.values())
-            if (m.parent()==owner && m.caster()==owner && m.ability()==item && "modifier_item_sphere".equals(m.name()))
-                return true;
-        return false;
-    }
-    private void blocks(int tick) throws IOException {
-        for (int owner:sphereEffects) {
-            int j=input.slot(owner),chosen=0;
-            if (j<0 || spentSpheres.isEmpty()) continue;
-            for (int i=0;i<6;i++) {
-                Entity item=game.reference(game.hero(j),"m_hItems."+SHORT[i]);
-                int id=handle(item);
-                if (!spentSpheres.contains(id) || !(real(n(item,"m_fCooldown"),-1)>0)
-                        || !"item_sphere".equals(input.spell(item)) || !sphereOnHero(owner,id)) continue;
-                Cast cast=castIndex.byAbility.get(id);
-                if (cast!=null && cast.tick()==tick) continue;
-                if (chosen!=0) {chosen=0;break;}
-                chosen=id;
-            }
-            if (chosen!=0) journal.add(journal.actions,input.now,journal.key("item_sphere"),j,owner,chosen,2,-1,tick,0);
-        }
-        sphereEffects.clear();spentSpheres.clear();
-    }
     private void actions(int tick) throws IOException {
-        blocks(tick);
+        cycle.beforeActions(tick);
         for (var order:commands.autoOrders.entrySet()) {
             int handle=order.getKey(),source=order.getValue(),j=input.slot(source);
             if (j<0 || !commands.autoChanges.contains(handle)) continue;
@@ -309,33 +256,7 @@ public final class BattleExport {
                 journal.add(journal.actions,input.now,journal.key(k),j,source,handle,on?1:0,-1,tick,0);
         }
         commands.autoOrders.clear();commands.autoChanges.clear();
-        // A 7.42 Jinada proc on a hero has paired, opposite gold transfers.
-        // Require the learned button and a same-tick hit on that exact hero.
-        // Multiple simultaneous equal payments are left unresolved.
-        for (Transfer gain:transfers) {
-            if (gain.time<0 || gain.amount<=0 || gain.target<0) continue;
-            int payments=0;
-            for (Transfer peer:transfers) if (peer.time==gain.time && peer.amount==gain.amount) payments++;
-            if (payments!=1) continue;
-            Entity hero=game.hero(gain.target);
-            Entity button=hero==null?null:input.findButton(hero,"bounty_hunter_jinada");
-            if (button==null || integer(n(button,"m_iLevel"),0)<=0) continue;
-            int victim=-1;
-            for (Transfer loss:transfers) if (loss.time==gain.time && loss.amount==-gain.amount &&
-                    loss.target>=0 && loss.target!=gain.target) {
-                if (victim!=-1) {victim=-1;break;}
-                victim=loss.target;
-            }
-            if (victim<0) continue;
-            int kind=0;
-            for (Strike hit:strikes) if (hit.time==gain.time && hit.source==gain.target && hit.target==victim) {
-                if (kind>0 && kind!=hit.type) {kind=0;break;}
-                kind=hit.type;
-            }
-            if (kind!=0) journal.add(journal.actions,gain.time,journal.key("bounty_hunter_jinada"),gain.target,handle(hero),handle(button),
-                kind,victim,tick,gain.amount);
-        }
-        transfers.clear();strikes.clear();
+        cycle.afterActions(tick);
     }
 
     void combat(int t,CombatLogEntry e,String type,String actor,String target,String k,
@@ -345,6 +266,8 @@ public final class BattleExport {
         // game start. Hold one packet, then classify on the real horn.
         boolean closing=!game.active() && BattleCombatLog.closingLog(t,game.endTick(),e.getTimestamp(),game.endTime());
         if (!game.active() && !closing && (game.startTick()>=0 || !cast || !realActor)) return;
+        reports.combat(t,e,type,actor,target,k,realActor,realTarget);
+        if (cast) registry.observe(k);
         if (game.active() && realActor && "kez".equals(actor) && type.equals("damage") && e.getValue()>0) {
             if (KEZ_ECHO.equals(k)) kezEchoTime=input.logTime(e);
             if (KEZ_DANCE.equals(k)) kezDanceTime=input.logTime(e);
@@ -389,16 +312,6 @@ public final class BattleExport {
                 sunderHealth.add(new ExchangeHealth(t,actor,target,e.isTargetIllusion(),before,after));
             } else otherHealthChanges.add(target);
         }
-        if (game.active() && e.hasValue()) {
-            if (type.equals("gold") && e.hasGoldReason() && e.getGoldReason()==19 &&
-                    transfers.size()<128 && rules.enabled("bounty_hunter_jinada"))
-                transfers.add(new Transfer(input.logTime(e),input.slot(target),e.getValue()));
-            if (type.equals("damage") && realActor && realTarget && e.getValue()>0 && strikes.size()<1024) {
-                int kind=k==null && e.hasDamageCategory() && e.getDamageCategory()==1?2:
-                    "bounty_hunter_shuriken_toss".equals(k) && e.isAttackerHasScepter()?3:0;
-                if (kind!=0) strikes.add(new Strike(input.logTime(e),input.slot(actor),input.slot(target),kind));
-            }
-        }
         if (game.active() && type.equals("modifier_remove") && realTarget && e.isModifierPurged() && e.hasModifierPurgeAbility()) {
             int j=input.slot(target), idx=e.getModifierPurgeAbility();
             StringTable cl=tables.forName("CombatLogNames");
@@ -417,7 +330,7 @@ public final class BattleExport {
         boolean damage=type.equals("damage")&&k!=null&&e.hasValue()&&e.getValue()>0&&
             (realTarget||"lina_laguna_blade".equals(k)&&realActor&&rules.enabled(k)||
              k.equals("witch_doctor_paralyzing_cask")||CG_HOOK.equals(k)&&realActor&&rules.enabled(k)||UD_RIP.equals(k)&&realActor);
-        boolean expiry=type.equals("modifier_add") && "modifier_aegis_regen".equals(k) && realTarget;
+        boolean expiry=reports.recordStatus(BattleProviders.modifierSource(k),type,k,realTarget);
         boolean relay=type.equals("modifier_add") && "modifier_stunned".equals(k) && !realTarget && realActor;
         boolean measuredHeal=type.equals("heal") && realActor && ((SD_CLEANSE.equals(k)||DZ_GRAVE.equals(k)||DZ_WAVE.equals(k)||"snapfire_firesnap_cookie".equals(k))&&realTarget||UD_RIP.equals(k))
             && e.hasValue() && e.getValue()>0;
@@ -586,7 +499,7 @@ public final class BattleExport {
         int body=handle(game.hero(owner)),spirit=handle(bear(owner));
         if (c.source()!=body && c.source()!=spirit) return;
         Set<Integer> emitted=new HashSet<>();
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (!ROAR.equals(p.name) || p.used || p.age!=0 || p.victim!=p.owner ||
                     p.owner!=body && p.owner!=spirit || !good(p.owner) || p.end==null ||
                     p.width<=0 || p.width>4000 || !emitted.add(p.owner)) continue;
@@ -630,7 +543,7 @@ public final class BattleExport {
                     Objects.equals(l.target(),hit.target())) deaths++;
         }
         if(deaths!=1||competing!=1) return false;
-        for(Particle p:particles.values()) if(p.age==0&&Math.abs(p.created-hit.time())<=34&&
+        for(Particle p:effects.particles.values()) if(p.age==0&&Math.abs(p.created-hit.time())<=34&&
                 p.caster==cast.source()&&p.owner==cast.source()&&p.binding==cast.source()&&
                 "axe_culling_blade_kill".equals(p.name)) successful++;
         return successful==1||rewards==1;
@@ -642,7 +555,7 @@ public final class BattleExport {
         // Use the cast packet's entity coordinates, not the blink click or an
         // interpolated frame before the blink.
         float measured=0;
-        for(Particle p:particles.values()) if(p.age==0&&p.caster==c.source()&&p.owner==c.source()&&
+        for(Particle p:effects.particles.values()) if(p.age==0&&p.caster==c.source()&&p.owner==c.source()&&
                 AXE_CALL_RING.equals(p.name)&&p.width>0&&p.width<=1000) {
             if(measured>0&&measured!=p.width) {measured=0;break;}
             measured=p.width;
@@ -766,7 +679,7 @@ public final class BattleExport {
                 BALL.equals(l.name()) && "rubick".equals(l.actor()) && (flags&(1|32))==1 && good(ability)) && rules.enabled(l.name())) {
             // The launch particle precedes movement. The Vortex sound
             // records the caster at release, even inside Ball Lightning.
-            if (BALL.equals(l.name())) for (Particle p:particles.values())
+            if (BALL.equals(l.name())) for (Particle p:effects.particles.values())
                 if (p.age==0 && p.owner==source && p.binding==source && p.origin!=null &&
                         "stormspirit_ball_lightning".equals(p.name)) {start=p.origin;break;}
             if (VORTEX.equals(l.name()) && vortexSounds.containsKey(source)) start=vortexSounds.get(source);
@@ -780,7 +693,7 @@ public final class BattleExport {
         if (ODDS.equals(c.key()) && actor>=0 && start!=null && rules.enabled(ODDS)) {
             int size=radius(c)+((flags&4)!=0?100:0);
             int evidence=BattleRules.ENTITY|BattleRules.INSTANT|BattleRules.SPECIAL;
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==source &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==source &&
                     "legion_commander_odds".equals(p.name) && p.origin!=null && p.width==size) {
                 start=p.origin;
                 evidence|=BattleRules.PARTICLE|BattleRules.SIZE;
@@ -873,7 +786,7 @@ public final class BattleExport {
             // observed position of exactly that handle after this packet.
             Point before=actor<0 || blink && actors.previousHeroHandle[actor]!=source?null:actors.previous[actor];
             int evidence=before==null?0:1;
-            for (Particle p:particles.values()) {
+            for (Particle p:effects.particles.values()) {
                 if (p.age!=0 || p.caster!=source || p.used || p.origin==null ||
                         !p.name.equals(blink?"antimage_blink_start":"blink_dagger_start")) continue;
                 if (blink && !p.origin.near(before)) {before=p.origin;evidence=0;}
@@ -894,7 +807,7 @@ public final class BattleExport {
     // cast has no such particle. Reflections swap both entity handles.
     private void manaVoid(Cast c) throws IOException {
         if (!good(c.source()) || !good(c.target()) || (c.flags()&(32|128))!=0) return;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || !"antimage_manavoid".equals(p.name) || p.origin==null ||
                     p.binding!=p.owner || !(p.caster==c.source() && p.owner==c.target() ||
                     p.caster==c.target() && p.owner==c.source())) continue;
@@ -955,7 +868,7 @@ public final class BattleExport {
         if (kind!=1 || !confirmedRemoval || mark.cast==null || actors.previous[j]==null) return;
         Point dest=position(game.hero(j));
         if (dest==null || dest.distance(actors.previous[j])<=1) return;
-        for (Particle p:particles.values())
+        for (Particle p:effects.particles.values())
             if (p.age==0 && p.name.equals("monkey_king_disguise") && p.owner==mark.mod.parent()
                     && p.caster==mark.mod.parent() && dest.near(p.origin)) {
                 journal.add(swaps,end,end+800,mark.cast.id(),j,actors.previous[j].x(),actors.previous[j].y(),dest.x(),dest.y());
@@ -1292,6 +1205,7 @@ public final class BattleExport {
         if (game.active()) tablesIn.pendingMods.add(mod);
     }
     void reset() {
+        cycle.reset();
         arcOrigins.clear();arcs.clear();unleash=null;
         lastEnchAttack=null;lastEnchSource=0;enchArrivals.clear();
         marsImpacts.clear();endedBurns.clear();shieldsUp.clear();
@@ -1328,7 +1242,6 @@ public final class BattleExport {
         splitBodies.clear();firePulls.clear();
         chakramTurns.clear();
         for (Path p:actors.paths) p.speedHint=0;
-        readySpheres.clear();spentSpheres.clear();sphereEffects.clear();
         medusaGazes.clear();maledicts.clear();maledictSounds.clear();shadowBurstSounds.clear();
         relocating.clear();
         boxes.clear();boxPops.clear();emittedBoxPops.clear();wheelDurations.clear();spotlights.clear();
@@ -1346,8 +1259,8 @@ public final class BattleExport {
         tablesIn.modifiers.clear();snareVectors.clear();tablesIn.pendingMods.clear();tablesIn.endedMods.clear();heroEffects.clear();curiosity.clear();
         for (MonkeyMark[] marks:monkeyMarks) Arrays.fill(marks,null);
         springReleases.clear();
-        commands.autoOrders.clear();commands.autoChanges.clear();transfers.clear();strikes.clear();
-        active.clear();cloneBuffs.clear();beamAreas.clear();particleAreas.clear();particles.clear();hooks.clear();commands.orders.clear();tracking.clear();linear.clear();
+        commands.autoOrders.clear();commands.autoChanges.clear();
+        active.clear();cloneBuffs.clear();beamAreas.clear();particleAreas.clear();effects.particles.clear();hooks.clear();commands.orders.clear();tracking.clear();linear.clear();
         wardFlightOrigins.clear();wardTrail.clear();
         if (game.active()) journal.note("tableReset");
     }
@@ -1443,13 +1356,17 @@ public final class BattleExport {
         }
         ioSpiritChanged.clear();
     }
+    @OnEntityUpdated(classPattern=BattleProviders.UPDATE_CLASSES)
+    public void onObservedChange(Entity e,FieldPath[] paths,int count) {
+        unitsIn.updated(BattleProviders.entitySource(name(e)),e,paths,count);
+    }
     @OnEntityCreated
     public void created(Entity e) {
         String type=name(e);
+        unitsIn.created(BattleProviders.entitySource(type),type,e);
         if (IO_SPIRIT_UNIT.equals(type)) {
             ioSpiritUnits.add(e.getHandle());ioSpiritChanged.add(e.getHandle());
         }
-        if (type.equals(SPHERE_CLASS) && real(n(e,"m_fCooldown"),-1)==0) readySpheres.add(e.getHandle());
         // A bear summoned before the horn can keep the same handle for
         // the match. Track its identity now, without inventing a cast.
         if (type.equals("CDOTA_Unit_SpiritBear")) bears.add(e.getHandle());
@@ -1461,10 +1378,10 @@ public final class BattleExport {
     }
     @OnEntityDeleted
     public void deleted(Entity e) {
+        unitsIn.deleted(BattleProviders.entitySource(name(e)),e);
         if (IO_SPIRIT_UNIT.equals(name(e))) {
             ioSpiritUnits.remove(e.getHandle());ioSpiritChanged.remove(e.getHandle());ioSpiritRadius.remove(e.getHandle());
         }
-        if (SPHERE_CLASS.equals(name(e))) readySpheres.remove(e.getHandle());
         if (game.active()) {
             tablesIn.deleted.add(e.getHandle());
             // A Spark Wraith or Bedlam wisp can be deleted in the packet
@@ -1658,11 +1575,11 @@ public final class BattleExport {
             Entity parentEntity=input.entity(parent);
             if (parentEntity==null) return;
             if (WISP.equals(cast.key()) && (evidence&BattleRules.SUMMON)!=0 && rules.enabled(WISP)) {
-                if (endedParticles.contains(glowParticle)) glowParticle=-1;
-                for (var entry:particles.entrySet()) {
+                if (effects.endedParticles.contains(glowParticle)) glowParticle=-1;
+                for (var entry:effects.particles.entrySet()) {
                     Particle effect=entry.getValue();
                     if (effect.age!=0 || effect.owner!=parent) continue;
-                    if ("keeper_dazzling_on".equals(effect.name) && !endedParticles.contains(entry.getKey()))
+                    if ("keeper_dazzling_on".equals(effect.name) && !effects.endedParticles.contains(entry.getKey()))
                         glowParticle=entry.getKey();
                     if ("keeper_dazzling".equals(effect.name) && effect.rx>=500 && effect.rx<2000)
                         radius=Math.round(effect.rx);
@@ -1803,7 +1720,7 @@ public final class BattleExport {
             if (!tablesIn.endedMods.contains(box.modifier.serial())) continue;
             Entity target=input.entity(box.modifier.parent());
             Point point=null;
-            for (Particle p:particles.values()) if (p.name.equals("ringmaster_hex_magic_end") &&
+            for (Particle p:effects.particles.values()) if (p.name.equals("ringmaster_hex_magic_end") &&
                     p.caster==box.modifier.parent() && p.origin!=null && Math.abs(input.now-p.created)<=70) {
                 if (point!=null && !point.near(p.origin)) {point=null;break;}
                 point=p.origin;
@@ -1845,7 +1762,7 @@ public final class BattleExport {
             Point center=position(input.entity(m.parent()));
             if (center==null) continue;
             int lens=0;
-            for (Particle p:particles.values())
+            for (Particle p:effects.particles.values())
                 if (p.owner==m.parent() && p.name.equals("ringmaster_spotlight_lightshaft") &&
                         p.rx==p.ry && p.rx==p.rz && p.rx>=275 && p.rx<1200) lens=Math.round(p.rx);
             if (lens<=0) continue;
@@ -1864,7 +1781,7 @@ public final class BattleExport {
     }
 
     private void ringmasterParticles() throws IOException {
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.used) continue;
             if ((p.name.equals("ringmaster_ult_trap") || p.name.equals("ringmaster_ult_mesmerize")) &&
                     rules.enabled(RM_WHEEL)) {
@@ -1913,7 +1830,7 @@ public final class BattleExport {
         }
         if (l.name().equals(RM_WHEEL)) {
             int source=handle(game.hero(actor));
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && p.origin!=null &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==source && p.origin!=null &&
                     p.name.equals("ringmaster_wheel_aoe")) {
                 Point hit=position(input.entity(victim));
                 if (hit!=null && hit.distance(p.origin)<=Math.max(500,p.rx)+48 &&
@@ -2010,7 +1927,7 @@ public final class BattleExport {
                 int radius=350+areaBonus(m.caster())+(castIndex.talents.getOrDefault(m.caster(),Set.of())
                     .contains(NIGHT_FEAR_RADIUS_TALENT)?75:0);
                 float measured=0;
-                for (Particle p:particles.values()) if (p.age<=2 && NIGHT_FEAR_PARTICLE.equals(p.name) &&
+                for (Particle p:effects.particles.values()) if (p.age<=2 && NIGHT_FEAR_PARTICLE.equals(p.name) &&
                         p.owner==m.parent() && p.victim==m.parent() && p.width>=350 && p.width<=1600) {
                     if (measured!=0 && measured!=p.width) {measured=0;break;}
                     measured=p.width;
@@ -2111,7 +2028,7 @@ public final class BattleExport {
         if (!snowballs.isEmpty()) {
             // Read the native moving particle even when it starts and
             // breaks in one packet. CP0 binds the carrier, CP1 the target.
-            for (Particle p:particles.values()) if (p.age==0 && SNOW.equals(p.name) &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && SNOW.equals(p.name) &&
                     p.caster==p.binding && good(p.victim))
                 for (Object[] r:snowballs.values()) if ((int)r[7]==p.caster && (int)r[13]<0) r[13]=input.now;
             snowballs.entrySet().removeIf(e->tablesIn.endedMods.contains(e.getKey()) || tablesIn.deleted.contains((int)e.getValue()[6]));
@@ -2140,7 +2057,7 @@ public final class BattleExport {
         if (!flight[2].equals(c[1]) || !flight[7].equals(c[5]) || (int)c[2]<0) return;
         // CP20 is the leading stone, not the centre of the circle. CP1–7
         // alternate left and right. Keep the open ends disconnected.
-        for (var entry:particles.entrySet()) {
+        for (var entry:effects.particles.entrySet()) {
             Particle p=entry.getValue();
             if (p.age!=1 || p.used || p.shards==null || p.caster!=(int)c[5] || p.origin==null ||
                     !p.origin.near(p.shards[1]) || p.waveDuration<=0 || p.waveDuration>15) continue;
@@ -2244,7 +2161,7 @@ public final class BattleExport {
     private void updateCentaur() throws IOException {
         // A successfully finished Stomp, even a miss, has a native impact
         // particle. An expired/interrupted windup alone proves no impact.
-        if (!stompWarnings.isEmpty()) for (Particle p:particles.values()) {
+        if (!stompWarnings.isEmpty()) for (Particle p:effects.particles.values()) {
             if (p.used || p.age>2 || !STOMP_IMPACT.equals(p.name) || !centaur(p.owner) || p.owner!=p.caster) continue;
             for (Area z:stompWarnings.values()) {
                 if (z.parent!=p.owner || !tablesIn.endedMods.contains(z.serial) || p.created<z.from || input.now-z.from>700) continue;
@@ -2421,7 +2338,7 @@ public final class BattleExport {
             }
         }
         Set<Integer> purgedHeroes=null;
-        for (var entry:particles.entrySet()) {
+        for (var entry:effects.particles.entrySet()) {
             int pid=entry.getKey();
             Particle p=entry.getValue();
             if (p.used || p.age!=0 || !"tidehunter_krakenshell_purge".equals(p.name)
@@ -2439,7 +2356,7 @@ public final class BattleExport {
             p.used=true;
             journal.note("tideKrakenPurges");
         }
-        for (var entry:particles.entrySet()) {
+        for (var entry:effects.particles.entrySet()) {
             int pid=entry.getKey();
             Particle p=entry.getValue();
             if (p.used) continue;
@@ -2625,7 +2542,7 @@ public final class BattleExport {
         // CP0 and CP5 are the native launch and impact; the spawning
         // modifier and full handle prove arrival and ownership.
         if (observed.launch.distance(observed.impact)>1 && input.now>c.time())
-            finishShot(new Shot(c,c.time(),observed.launch,observed.impact,
+            effects.finishShot(new Shot(c,c.time(),observed.launch,observed.impact,
                 1000*observed.launch.distance(observed.impact)/(input.now-c.time()),0),observed.particle,input.now,false);
         int proof=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
         journal.add(journal.regions,input.now,input.now,c.id(),0,observed.impact.x(),observed.impact.y(),observed.radius,0,input.mask(e),
@@ -2697,7 +2614,7 @@ public final class BattleExport {
             if (m.parent()!=m.caster() || c.source()!=m.caster() || m.duration()<=0) return false;
             // CP1 is the radius of the fire path, not the debuff on a victim.
             value=0;
-            for (Particle p:particles.values()) if (p.age<=1 && FIREFLY.equals(p.name) && p.caster==m.caster() &&
+            for (Particle p:effects.particles.values()) if (p.age<=1 && FIREFLY.equals(p.name) && p.caster==m.caster() &&
                     p.binding==m.parent() && p.rx==p.ry && p.ry==p.rz && p.rx>=100 && p.rx<=1500)
                 value=Math.round(p.rx);
         } else if (c.source()==m.parent() || (c.source()!=m.caster() && ((c.flags()&2)==0 || c.target()!=m.caster()))) return false;
@@ -2834,7 +2751,7 @@ public final class BattleExport {
                 !"windrunner".equals(game.heroName(c.slot())) || (int)journal.casts.get(c.id())[7]!=m.parent() ||
                 input.now-c.time()>3500 || input.now<c.time() || !rules.enabled(c.key())) return;
         Particle pair=null;
-        for (Particle p:particles.values()) if (p.age==0 && p.caster==m.caster() && p.owner==m.parent() &&
+        for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==m.caster() && p.owner==m.parent() &&
                 (WR_PAIR.equals(p.name)|| (WR_PAIR+"_tree").equals(p.name))) {
             if (pair!=null) return;
             pair=p;
@@ -2951,7 +2868,7 @@ public final class BattleExport {
         // case there is a real pull but no surviving stun serial or timer.
         String stun="modifier_"+POLARITY+"_stun";
         Set<Integer> pulled=new HashSet<>();
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || !(POLARITY+"_pull").equals(p.name) || p.caster!=c.source() || p.end==null) continue;
             int j=input.slot(p.owner);
             if (j<0 || Objects.equals(game.team(j),game.team(c.slot())) || !pulled.add(j)) continue;
@@ -2963,8 +2880,8 @@ public final class BattleExport {
         }
         int radius=430+areaBonus(c);
         int proof=BattleRules.ENTITY|BattleRules.SPECIAL|BattleRules.INSTANT;
-        for (int id:endedParticles) {
-            Particle p=particles.get(id);
+        for (int id:effects.endedParticles) {
+            Particle p=effects.particles.get(id);
             if (p==null || !POLARITY.equals(p.name) || p.caster!=c.source() || p.chain!=c.source() ||
                     p.ry!=0 || p.rz!=0 || !(p.rx>0)) continue;
             if (p.rx!=radius) return;
@@ -2983,7 +2900,7 @@ public final class BattleExport {
         for (Modifier m:tablesIn.pendingMods) if (m.parent()==h && m.caster()==c.source() &&
                 "modifier_stunned".equals(m.name()) && HORN.equals(input.spell(input.entity(m.ability()))) &&
                 (!HORN.equals(c.key()) || c.ability()==m.ability())) {
-            for (Particle p:particles.values()) if (p.age==0 && (HORN+"_land").equals(p.name) &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && (HORN+"_land").equals(p.name) &&
                     p.owner==h && p.victim==h) return p.end;
         }
         return null;
@@ -3038,7 +2955,7 @@ public final class BattleExport {
         // A same-packet blink finishes before the new Skewer controller.
         Point origin=MAG_WAVE.equals(skill) || SKEWER.equals(skill) && actors.instantCuts.contains(j)
             ?position(game.hero(j)):null;
-        if (instant || HORN.equals(skill)) for (Particle p:particles.values()) {
+        if (instant || HORN.equals(skill)) for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.owner!=m.parent() || p.end==null) continue;
             if (instant ? (POLARITY+"_pull").equals(p.name) && p.caster==c.source() :
                     (HORN+"_debuff").equals(p.name) && p.victim==m.parent()) {
@@ -3084,7 +3001,7 @@ public final class BattleExport {
         for (var it=ridges.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Area z=pair.getValue();
-            if (input.now>=z.from+z.normal || tablesIn.endedMods.contains(z.serial) || endedParticles.contains(pair.getKey())) {
+            if (input.now>=z.from+z.normal || tablesIn.endedMods.contains(z.serial) || effects.endedParticles.contains(pair.getKey())) {
                 z.finish(Math.min(input.now,z.from+z.normal));
                 it.remove();
             }
@@ -3157,7 +3074,7 @@ public final class BattleExport {
         // CP0 is the departure. CP1 binds the arriving hero and can precede
         // the next movement sample. CP3 identifies the unit jumped to.
         if (c.origin()==null || actors.previousHeroHandle[c.slot()]!=c.source()) return;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || !RIKI_BLINK.equals(p.name) || p.caster!=c.source() ||
                     p.victim!=c.source() || !good(p.chain) || p.origin==null || p.end==null ||
                     p.origin.distance(p.end)<=1 || p.origin.distance(c.origin())<=1) continue;
@@ -3181,7 +3098,7 @@ public final class BattleExport {
         if (j<0 || c.origin()==null || (c.flags()&(32|256))!=0 || !rules.enabled(c.key())) return;
         if (FAN.equals(c.key())) {
             int radius=550+areaBonus(c),flags=BattleRules.ENTITY|BattleRules.SPECIAL;
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source() &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==c.source() &&
                     p.name.equals("phantom_assassin_shard_fan_of_knives") && Math.round(p.fowRadius)==radius) {
                 flags|=BattleRules.PARTICLE;break;
             }
@@ -3193,7 +3110,7 @@ public final class BattleExport {
         // blocked attempts. The destination is the caster, never the target.
         Point before=null;
         boolean landed=false;
-        for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source()) {
+        for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==c.source()) {
             if (p.name.equals(STRIKE+"_start")) before=p.origin;
             if (p.name.equals(STRIKE+"_end")) landed=true;
         }
@@ -3298,7 +3215,7 @@ public final class BattleExport {
         if (wall) {
             // CP1 binds original -> replica. Its remaining lifetime selects
             // the source thinker even if several walls share the ability.
-            for (Particle p:particles.values()) if (p.age==0 && p.name.equals("dark_seer_wall_of_replica"+"_replicate")
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.name.equals("dark_seer_wall_of_replica"+"_replicate")
                     && p.owner==original && p.victim==m.parent()) {
                 for (Area z:walls.values()) if (z.cast.source()==p.caster && z.cast.ability()==m.ability() &&
                         Math.abs(z.from+z.normal-input.now-m.duration())<=120) {
@@ -3387,7 +3304,7 @@ public final class BattleExport {
         Point aim=c.click();
         if (m.parent()!=c.source()) {
             // The independent charge has its own ground anchor and forward vector.
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source() &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==c.source() &&
                     (ILLUMINATE+"_charge_spirit_form").equals(p.name) && origin.near(p.end) &&
                     Math.abs(Math.hypot(p.ux,p.uy)-1)<.01)
                 aim=position(origin.x()+p.ux*1000,origin.y()+p.uy*1000);
@@ -3417,7 +3334,7 @@ public final class BattleExport {
             Cast c=q.cast;
             boolean ended=tablesIn.endedMods.contains(q.mod.serial())||tablesIn.deleted.contains(q.mod.parent());
             int release=0,close=input.now;
-            for (var pair:particles.entrySet()) {
+            for (var pair:effects.particles.entrySet()) {
                 Particle p=pair.getValue();
                 if (!waveOf(p,c,q.origin)) continue;
                 boolean manual=commands.orders.stream().anyMatch(o->o.source()==c.source() && o.tick()>=tick-1 &&
@@ -3436,12 +3353,12 @@ public final class BattleExport {
         }
         // Spirit Form can expire in the cast packet. Match both anchors
         // before the particle loop advances the age of either particle.
-        for (var pair:particles.entrySet()) {
+        for (var pair:effects.particles.entrySet()) {
             Particle p=pair.getValue();
             if (p.age!=0 || p.used || !ILLUMINATE.equals(p.name) || !good(p.caster)) continue;
             Cast c=castIndex.closest(ILLUMINATE,p.caster,0,70);
             if (c==null || c.slot()<0 || c.tick()!=tick || !waveOf(p,c,c.origin())) continue;
-            for (Particle q:particles.values()) if (q.age==0 && q.caster==c.source() &&
+            for (Particle q:effects.particles.values()) if (q.age==0 && q.caster==c.source() &&
                     (ILLUMINATE+"_charge_spirit_form").equals(q.name) && p.origin.near(q.end)) {
                 emitWave(c,pair.getKey(),p,Math.max(input.now,c.time()));
                 break;
@@ -3450,7 +3367,7 @@ public final class BattleExport {
         for (var it=lightWaves.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Object[] wave=pair.getValue();
-            if (endedParticles.contains(pair.getKey())) wave[1]=input.now;
+            if (effects.endedParticles.contains(pair.getKey())) wave[1]=input.now;
             if ((int)wave[1]<=input.now) it.remove();
         }
     }
@@ -3483,7 +3400,7 @@ public final class BattleExport {
         if (!MARK.equals(skill)) return;
         // A moving target may have taken a step by the end of the packet.
         // The CP0 fallback in the X tether is the actual position marked.
-        for (Particle p:particles.values()) if (p.age==0 && p.caster==m.caster() && p.binding==m.parent() &&
+        for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==m.caster() && p.binding==m.parent() &&
                 "kunkka_spell_x_spot".equals(p.name) && p.origin!=null) {
             int start=(int)heroEffects.get(m.serial())[0];
             Area z=new Area(c,m.parent(),m.serial(),start,m.duration(),p.origin,
@@ -3549,7 +3466,7 @@ public final class BattleExport {
             c=prior.cast;
         }
         if (c==null || c.slot()<0 || c.source()!=l.source() || !good(c.ability())) return;
-        for (Particle p:particles.values()) if (!p.used && p.age==0 && p.caster==c.source() &&
+        for (Particle p:effects.particles.values()) if (!p.used && p.age==0 && p.caster==c.source() &&
                 "kunkka_ghostship_marker".equals(p.name) && end.near(p.origin) &&
                 p.rx>=450 && p.rx<2000 && p.rx==p.ry && p.rx==p.rz && Math.abs(l.fowRadius()-p.rx)<1) {
             ships.put(l.id(),new Ship(c,l.origin(),p.origin,Math.round(p.rx),input.now));
@@ -3722,12 +3639,12 @@ public final class BattleExport {
             c=castIndex.closest(DUEL,m.caster(),0,10000);
             if (c==null) return;
             boolean won=false;
-            for (Particle p:particles.values()) if (p.age==0 && p.owner==m.caster() &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.owner==m.caster() &&
                     "legion_commander_duel_victory".equals(p.name)) won=true;
             if (!won) return;
         }
         int radius=500+areaBonus(m.caster());
-        for (Particle p:particles.values()) if (p.age==0 && !p.used && (PRESS+"_aoe").equals(p.name) &&
+        for (Particle p:effects.particles.values()) if (p.age==0 && !p.used && (PRESS+"_aoe").equals(p.name) &&
                 p.origin!=null && p.origin.near(center) && p.rx==radius && p.ry==0 && p.rz==0) {
             int at=(int)heroEffects.get(m.serial())[0];
             int flags=BattleRules.PARTICLE|BattleRules.SPECIAL|BattleRules.SIZE|BattleRules.INSTANT;
@@ -3767,7 +3684,7 @@ public final class BattleExport {
     private void sunder(Cast c) throws IOException {
         if (c.slot()<0||!good(c.ability())||!rules.enabled(TB_SUNDER)||c.tick()!=input.packetTick) return;
         int forward=0,back=0;
-        for (Particle p:particles.values()) if (p.age==0&&p.owner==c.source()&&p.name.equals(TB_SUNDER)) {
+        for (Particle p:effects.particles.values()) if (p.age==0&&p.owner==c.source()&&p.name.equals(TB_SUNDER)) {
             if (p.binding==c.source()) {
                 if (forward!=0) return;
                 forward=p.victim;
@@ -3881,7 +3798,7 @@ public final class BattleExport {
             Cast c=lift.cast;
             int target=input.slot(lift.parent);
             Particle landed=null;
-            for (Particle p:particles.values()) {
+            for (Particle p:effects.particles.values()) {
                 if (p.age!=0 || p.caster!=c.source() || p.origin==null) continue;
                 if (LAND.equals(p.name) && p.binding==lift.parent) landed=p;
                 if (!(LIFT+"_marker").equals(p.name) || p.rx<=0 || p.rx>3) continue;
@@ -4036,13 +3953,13 @@ public final class BattleExport {
         Particle ground=null;
         boolean castMarker=false;
         int particle=-1;
-        for (var e:particles.entrySet()) {
+        for (var e:effects.particles.entrySet()) {
             Particle p=e.getValue();
             if (p.age!=0 || p.origin==null) continue;
             if ("dragon_knight_shard_fireball_cast".equals(p.name) && p.caster==h && p.binding==h)
                 castMarker=true;
             if (!"dragon_knight_shard_fireball".equals(p.name) || p.used ||
-                    p.end==null || !p.origin.near(p.end) || endedParticles.contains(e.getKey())) continue;
+                    p.end==null || !p.origin.near(p.end) || effects.endedParticles.contains(e.getKey())) continue;
             if (ground!=null) return;
             ground=p;particle=e.getKey();
         }
@@ -4249,7 +4166,7 @@ public final class BattleExport {
     private void rebuke(Cast c,Entity unit) throws IOException {
         if (!nativeMars(c) || c.level()<1 || c.level()>4) return;
         int expected=475+25*c.level()+areaBonus(c);
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || !BASH.equals(p.name) || p.owner!=c.source() || p.origin==null ||
                     !(Math.abs(Math.hypot(p.ux,p.uy)-1)<.01) || p.width!=expected) continue;
             Point end=position(p.origin.x()+p.width*p.ux,p.origin.y()+p.width*p.uy);
@@ -4302,7 +4219,7 @@ public final class BattleExport {
                     z.activated>input.now || !nativeMars(c) || z.center==null || z.radius<=0) continue;
             Point tip=null;
             float best=Float.POSITIVE_INFINITY;
-            for (Particle p:particles.values()) {
+            for (Particle p:effects.particles.values()) {
                 if (p.age!=0 || !(ARENA+"_spear").equals(p.name) || p.origin==null ||
                         Math.abs(p.origin.distance(z.center)-z.radius)>1) continue;
                 float d=target.distance(p.origin);
@@ -4339,7 +4256,7 @@ public final class BattleExport {
         } else {
             c=castIndex.byAbility.get(m.ability());
             if (!nativeMars(c) || !REBUKE.equals(c.key()) || c.source()!=m.caster() || c.tick()!=tick) return false;
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source() && p.binding==m.parent() &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==c.source() && p.binding==m.parent() &&
                     (BASH+"_crit").equals(p.name) && p.end!=null) {start=p.end;break;}
         }
         if (Objects.equals(game.team(j),game.team(c.slot())) || !c.key().equals(input.spell(input.entity(m.ability())))) return false;
@@ -4555,7 +4472,7 @@ public final class BattleExport {
         if (input.slot("primal_beast")<0) return;
         int[] blades=new int[5];
         int count=0;
-        for (Particle p:particles.values()) if (p.age==0 && p.caster==first.caster &&
+        for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==first.caster &&
                 p.owner==p.binding && good(p.owner) && ORBIT_FX.equals(p.name) &&
                 p.ry==first.ry && p.rz==first.rz) {
             if (count==blades.length) return;
@@ -4596,7 +4513,7 @@ public final class BattleExport {
         if (!nativeLuna(c) || m.isAura() || m.serial()<=0 || c.tick()!=tick || c.source()!=m.caster()
                 || !(orbit?LUNAR_ORBIT:ECLIPSE).equals(c.key())) return;
         boolean scepter=(c.flags()&2)!=0;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || p.caster!=c.source()) continue;
             int flags=BattleRules.ENTITY|BattleRules.PARTICLE|BattleRules.SIZE;
             Area z;
@@ -4642,7 +4559,7 @@ public final class BattleExport {
             Cast c=it.next();
             if (c.tick()!=tick) break;
             if (!LUCENT.equals(c.key()) || !nativeLuna(c) || c.source()!=m.parent() || c.target()!=m.caster()) continue;
-            for (Particle p:particles.values()) if (p.age==0 && LUCENT.equals(p.name) &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && LUCENT.equals(p.name) &&
                     p.caster==m.caster() && p.binding==m.caster() && p.victim==m.parent()) return true;
         }
         return false;
@@ -4653,7 +4570,7 @@ public final class BattleExport {
         int source=handle(game.hero(actor));
         Particle beam=null,impact=null;
         boolean firstImpact=false;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || p.caster!=source || p.binding!=source || p.victim!=victim) continue;
             if (LUCENT.equals(p.name) && beam==null) beam=p;
             if ((ECLIPSE+"_impact").equals(p.name) && impact==null) {
@@ -4692,7 +4609,7 @@ public final class BattleExport {
             Cast c=it.next();
             if (c.tick()!=tick) break;
             if (!ECLIPSE.equals(c.key()) || c.source()!=source || c.time()!=time || !nativeLuna(c)) continue;
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==source &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==source &&
                     (ECLIPSE+"_cast").equals(p.name) && p.origin!=null && p.rx>0) {
                 hit[13]=c.id();impact.used=true;
                 return;
@@ -4946,7 +4863,7 @@ public final class BattleExport {
                     if (reverse) {
                         // CP0 corroborates the last observed location before
                         // this return; CP1 is a goal, never an observed end.
-                        for (Particle p:particles.values()) if (p.age==0 && p.caster==c.source() &&
+                        for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==c.source() &&
                                 p.name.equals("faceless_void_time_walk_preimage") && origin.near(p.origin)) {
                             if (requested!=null && !requested.near(p.end)) {requested=null;break;}
                             requested=p.end;
@@ -5159,7 +5076,7 @@ public final class BattleExport {
         }
         Warning warning=hammerWarnings.get(c.id());
         if (FROGSTOMP.equals(c.key()) && rules.enabled(c.key()) && z.center!=null) {
-            for (Particle p:particles.values()) if (p.age==0 && FROG_THROW.equals(p.name) &&
+            for (Particle p:effects.particles.values()) if (p.age==0 && FROG_THROW.equals(p.name) &&
                     p.binding==c.source() && p.caster==c.source() && z.center.near(p.end) &&
                     p.width>0 && p.width<4000) {
                 z.radius=Math.round(p.width);z.measured=p.width;z.expected=radius(c);
@@ -5443,7 +5360,7 @@ public final class BattleExport {
         }
         phoenixSpirits.removeIf(x->input.now-x.cast.time()>4500);
         List<Particle> events=null;
-        for (Particle p:particles.values()) if (!p.used&&
+        for (Particle p:effects.particles.values()) if (!p.used&&
                 (p.name.equals(PH_FIRE_LAUNCH)||p.name.equals(PH_FIRE_GROUND)||p.name.equals(PH_REBORN)||p.name.equals(PH_BROKEN))) {
             if (events==null) events=new ArrayList<>();
             events.add(p);
@@ -5505,7 +5422,7 @@ public final class BattleExport {
             var entry=it.next();
             PhoenixRay r=entry.getValue();
             if (r.source!=source) {it.remove();continue;}
-            if (endedParticles.contains(entry.getKey())||input.now-r.from>12000) {
+            if (effects.endedParticles.contains(entry.getKey())||input.now-r.from>12000) {
                 if (r.cue!=null) r.cue.close(input.now,0);
                 it.remove();continue;
             }
@@ -5526,21 +5443,6 @@ public final class BattleExport {
 
     private record GraspRing(Area area,int launch,int expected) {}
     private final Map<Integer,GraspRing> graspRings=new HashMap<>();
-
-    private static final class Particle {
-        final String name;
-        final int caster,owner;
-        Point origin,end,axis;
-        Point[] shards;
-        float rx,ry,rz,width,waveDuration,startZ,endZ,ux,uy,speed,fowRadius,springCharge=-1;
-        int binding,victim,chain,age,created,plasmaTurn;
-        int song=-1;
-        float graspDelay,graspRadius;
-        boolean dirty=true,used;
-        Curve curve;
-        Shot shot;
-        Particle(String name,int caster,int owner){this.name=name;this.caster=caster;this.owner=owner;}
-    }
 
     private static final String PLASMA="razor_plasma_field", PLASMA_FX="razor_plasmafield",
         PLASMA_TALENT="special_bonus_unique_razor_plasmafield_second_ring",
@@ -5609,7 +5511,7 @@ public final class BattleExport {
         }
     }
     private void staticLink(int id,Particle p,int tick) {
-        if (p.age!=0 || p.caster!=p.binding || !good(p.victim) || endedParticles.contains(id)) return;
+        if (p.age!=0 || p.caster!=p.binding || !good(p.victim) || effects.endedParticles.contains(id)) return;
         Cast c=castIndex.closest(STATIC_LINK,p.caster,0,80);
         if (c==null || c.slot()<0 || c.tick()!=tick || good(c.target())&&c.target()!=p.victim) return;
         for (Modifier m:tablesIn.pendingMods) if (("modifier_"+STATIC_LINK).equals(m.name()) &&
@@ -5622,29 +5524,13 @@ public final class BattleExport {
         for (var it=staticLinks.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             StaticLink s=entry.getValue();
-            if (endedParticles.contains(entry.getKey()) || tablesIn.endedMods.contains(s.serial) ||
+            if (effects.endedParticles.contains(entry.getKey()) || tablesIn.endedMods.contains(s.serial) ||
                     endedUnit(s.cast.source()) || endedUnit(s.target)) {
                 s.close(input.now);it.remove();
             } else s.sample();
         }
     }
-    // The vector form of Illusory Orb has no linear projectile message.
-    // CP1 gives its origin, CP0 is repeatedly updated until destruction.
-    private final class Curve {
-        final Cast cast;
-        final Point origin;
-        final int from;
-        final Path trail=new Path(journal);
-        Curve(Cast c,Point origin) {
-            this.cast=c;this.origin=origin;
-            from=Math.max(c.time(),input.now);
-        }
-        void finish(int id,int end,boolean clipped) throws IOException {
-            if (end<=from || trail.data.size()<6) {journal.note("shortTrail");return;}
-            journal.add(journal.flights,from,end,journal.key(cast.key()),cast.slot(),-1,1,cast.id(),cast.source(),0,id,
-                origin.ix(),origin.iy(),0,trail.data,0,clipped?5:6,cast.ability(),BattleRules.PARTICLE);
-        }
-    }
+
     private static final String CG="rattletrap_", CG_HOOK=CG+"hookshot", CG_COG=CG+"power_cogs",
         CG_AMBIENT=CG+"cog_ambient", CG_FLARE=CG+"rocket_flare", CG_LIGHT=CG_FLARE+"_illumination",
         CG_JET=CG+"jetpack", CG_BATTERY=CG+"battery_assault", CG_OVERCLOCK=CG+"overclocking";
@@ -5740,7 +5626,7 @@ public final class BattleExport {
         Point anchor=miss?launch.aim:p.axis;
         if (anchor==null) anchor=position(input.entity(h));
         int turn=!miss && pullFrom>=launch.from?pullFrom:input.now;
-        finishShot(launch,id,turn,false);
+        effects.finishShot(launch,id,turn,false);
         Object[] flight=journal.flights.get(journal.flights.size()-1);
         flight[4]=input.slot(h);flight[8]=h;
         p.shot=null;p.used=true;
@@ -5774,7 +5660,7 @@ public final class BattleExport {
             if (tablesIn.endedMods.contains(z.serial)||tablesIn.deleted.contains(z.parent)) {z.finish(input.now);it.remove();}
             else z.sample();
         }
-        for (var pair:particles.entrySet()) {
+        for (var pair:effects.particles.entrySet()) {
             Particle p=pair.getValue();
             int id=pair.getKey();
             if (p.used) continue;
@@ -5797,10 +5683,10 @@ public final class BattleExport {
             }
             if (p.shot==null) continue;
             if (hook && good(p.victim)) hookLatch(p,id);
-            if (hook||!endedParticles.contains(id)) continue;
+            if (hook||!effects.endedParticles.contains(id)) continue;
             // Side rockets have separate CP0s, endpoints and death ticks.
             // CP0 of the illumination must agree with this particular CP1.
-            for (Particle glow:particles.values()) if (!glow.used && glow.age==0 && CG_LIGHT.equals(glow.name) &&
+            for (Particle glow:effects.particles.values()) if (!glow.used && glow.age==0 && CG_LIGHT.equals(glow.name) &&
                     glow.caster==p.caster && p.end.near(glow.origin) && glow.rx>0 && glow.rx<30) {
                 int ms=millis(glow.rx),r=p.shot.radius;
                 journal.add(journal.regions,input.now,input.now+ms,p.shot.cast.id(),0,glow.origin.x(),glow.origin.y(),r,ms,0,
@@ -5811,7 +5697,7 @@ public final class BattleExport {
             }
         }
         endLatch();
-        for (int id:endedParticles) {
+        for (int id:effects.endedParticles) {
             Area z=cogCharges.remove(id);
             if (z!=null && active.get(z.parent)==z && z.lastMask>=0)
                 z.waves.addAll(List.of(input.now,z.lastX,z.lastY,0));
@@ -5830,8 +5716,7 @@ public final class BattleExport {
     }
     private final Map<Integer,Hook> hooks=new LinkedHashMap<>();
     private final Set<Integer> usedHookCasts=new HashSet<>();
-    private final Map<Integer,Particle> particles=new LinkedHashMap<>();
-    private final Set<Integer> endedParticles=new HashSet<>();
+
     @OnMessage(CUserMsg_ParticleManager.class)
     public void particle(CUserMsg_ParticleManager m) {
         if (!game.active()) return;
@@ -5864,11 +5749,11 @@ public final class BattleExport {
             }
             return;
         }
-        if (m.hasDestroyParticle()) {endedParticles.add(id);return;}
+        if (m.hasDestroyParticle()) {effects.endedParticles.add(id);return;}
         if (m.hasCreateParticle()) {
             var cr=m.getCreateParticle();
             String res=input.resource(cr.getParticleNameIndex());
-            if (res.isEmpty() || particles.size()>=4096) return;
+            if (res.isEmpty() || effects.particles.size()>=4096) return;
             if (PH_RAY_FX.equals(res)&&phoenixSlot>=0&&rules.enabled(PH_RAY)&&phoenixRays.size()<32) {
                 int src=good(cr.getEntityHandleForModifiers())?cr.getEntityHandleForModifiers():cr.getEntityHandle();
                 phoenixRays.put(id,new PhoenixRay(src,input.now));
@@ -5878,16 +5763,14 @@ public final class BattleExport {
                 hooks.put(id,new Hook(id,good(source)?source:owner));
                 return;
             }
-            if (res.equals("dropped_aegis") && good(cr.getEntityHandle())) groundShields.add(cr.getEntityHandle());
             int owner=cr.getEntityHandle(),source=cr.getEntityHandleForModifiers();
-            if (res.equals("immunity_sphere") && good(owner) && rules.enabled("item_sphere"))
-                sphereEffects.add(owner);
+            unitsIn.resource(BattleProviders.observedResource(res),res,owner);
             Particle created=new Particle(res,good(source)?source:owner,owner);
             created.created=input.now;
-            particles.put(id,created);
+            effects.particles.put(id,created);
         }
         if (!phoenixRays.isEmpty()) phoenixRayParticle(id,m);
-        Particle p=particles.get(id);
+        Particle p=effects.particles.get(id);
         if (p==null || p.used) return;
         p.dirty=true;
         boolean fan="phantom_assassin_shard_fan_of_knives".equals(p.name);
@@ -6219,29 +6102,7 @@ public final class BattleExport {
         } else match.activated=input.now;
         p.used=true;
     }
-    // Bushwhack has two separate effects. CP1 of the launch is the aimed
-    // point. The terminal CP0 can be up to one server step farther along
-    // the same ray. Only this second observation supplies the centre.
-    private record Shot(Cast cast,int from,Point origin,Point aim,float speed,int radius) {
-        boolean reaches(Point hit) {
-            double dx=aim.x()-origin.x(),dy=aim.y()-origin.y(),len=origin.distance(aim);
-            double x=hit.x()-aim.x(),y=hit.y()-aim.y(),along=(dx*x+dy*y)/len;
-            return Math.abs(x*dy-y*dx)<len && along>=-1 && along<=speed/30+1;
-        }
-    }
-    private final ArrayList<Shot> arrivals=new ArrayList<>();
-    private void finishShot(Shot shot,int id,int end,boolean clipped) throws IOException {
-        float len=shot.origin.distance(shot.aim);
-        float scale=shot.speed/len;
-        Object[] row=a(shot.from,Math.max(shot.from,end),journal.key(shot.cast.key()),shot.cast.slot(),-1,2,
-            shot.cast.id(),shot.cast.source(),0,id,shot.origin.x(),shot.origin.y(),
-            (shot.aim.x()-shot.origin.x())*scale,(shot.aim.y()-shot.origin.y())*scale,0,0,len,0,0,0);
-        if (clipped) {
-            row=Arrays.copyOf(row,21);
-            row[20]=BattleRules.CLIPPED;
-        } else arrivals.add(shot);
-        journal.add(journal.flights,row);
-    }
+
     private final Set<Integer> flashes=new HashSet<>();
     private final Map<Integer,Integer> whipTimes=new HashMap<>();
     private void flash(Particle p,String skill) throws IOException {
@@ -6252,7 +6113,7 @@ public final class BattleExport {
         Cast cast=null;
         boolean ray="hoodwink_bushwhack".equals(skill);
         int launchRadius=0;
-        if (ray) for (Shot shot:arrivals) {
+        if (ray) for (Shot shot:effects.arrivals) {
             if (!"hoodwink_bushwhack".equals(shot.cast.key()) || !shot.reaches(p.origin)) continue;
             if (cast!=null) {journal.note("ambiguousFlash");return;}
             cast=shot.cast;
@@ -6273,7 +6134,7 @@ public final class BattleExport {
         if (CINDER.equals(skill)) {
             Barrel barrel=barrels.remove(cast.id());
             if (barrel!=null && barrel.shot.aim.near(p.origin) && at>cast.time())
-                finishShot(barrel.shot,barrel.id,at,false);
+                effects.finishShot(barrel.shot,barrel.id,at,false);
         }
         float measured=rules.candidate(skill,p.name,p.rx,p.ry,p.rz),expected=base;
         float size=rules.size(skill,p.name,base,p.rx,p.ry,p.rz);
@@ -6323,7 +6184,7 @@ public final class BattleExport {
             for (Modifier m:tablesIn.pendingMods)
                 if ("modifier_lion_voodoo".equals(m.name()) && m.caster()==c.source() && m.ability()==c.ability())
                     affected.add(m.parent());
-            for (Particle p:particles.values())
+            for (Particle p:effects.particles.values())
                 if (p.age==0 && "lion_spell_voodoo_ambient".equals(p.name) && p.caster==c.source() && good(p.owner))
                     affected.add(p.owner);
             int within=0;
@@ -6367,7 +6228,7 @@ public final class BattleExport {
             Cast c=it.next();
             if (c.tick()<tick) break;
             if (c.tick()!=tick || !"lina_laguna_blade".equals(c.key()) || !rules.enabled(c.key()) || c.slot()<0) continue;
-            for (Particle p:particles.values()) {
+            for (Particle p:effects.particles.values()) {
                 if (p.age!=0 || p.used || !LAGUNA_FX.equals(p.name) || p.caster!=p.binding) continue;
                 boolean reverse=p.binding!=c.source();
                 if (!lagunaPair(c.source(),c.target(),p.binding,p.victim,reverse)) continue;
@@ -6417,7 +6278,7 @@ public final class BattleExport {
         }
         Cast c=castIndex.closest(DRAGON_SLAVE,source,0,1200);
         if (c==null || !good(victim)) return null;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || !"lina_spell_dragon_slave_impact".equals(p.name) || p.caster!=source) continue;
             if (p.owner!=victim) {
                 // Tempest Double shares a combat-log name with its owner.
@@ -6449,7 +6310,7 @@ public final class BattleExport {
         if (fingers==null) return;
         List<Particle> beams=new ArrayList<>();
         Set<String> splashOrigins=new HashSet<>(), struckBy=new HashSet<>();
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || !"lion_spell_finger_of_death".equals(p.name)
                     || !good(p.binding) || !good(p.victim) || !good(p.chain)) continue;
             beams.add(p);
@@ -6515,7 +6376,7 @@ public final class BattleExport {
         if (c==null || c.slot()<0 || !"medusa".equals(game.heroName(c.slot())) ||
                 Math.abs(c.time()-p.created)>100) return;
         int launch=-1;
-        for (var e:particles.entrySet()) {
+        for (var e:effects.particles.entrySet()) {
             Particle q=e.getValue();
             if (q.used || !GORGON.equals(q.name) || p.caster!=q.caster ||
                     q.binding!=q.caster || p.created!=q.created || !p.origin.near(q.end) ||
@@ -6531,13 +6392,13 @@ public final class BattleExport {
         z.expected=radius(c)+50*Math.round((p.graspDelay-.8f)/.25f);
         z.radiusAt=from;
         p.used=true;
-        particles.get(launch).used=true;
+        effects.particles.get(launch).used=true;
         graspRings.put(id,new GraspRing(z,launch,from+millis(p.graspDelay)));
     }
     private void graspLand(int id) throws IOException {
         GraspRing ring=graspRings.remove(id);
         if (ring==null) return;
-        if (!endedParticles.contains(ring.launch) || Math.abs(input.now-ring.expected)>120) {
+        if (!effects.endedParticles.contains(ring.launch) || Math.abs(input.now-ring.expected)>120) {
             journal.note("gorgonUnconfirmedLand");return;
         }
         Area z=ring.area;
@@ -6607,7 +6468,7 @@ public final class BattleExport {
 
     private void largoCast(Cast c) throws IOException {
         if (LICK.equals(c.key())) {
-            for (Particle p:particles.values()) {
+            for (Particle p:effects.particles.values()) {
                 if (p.age!=0 || p.used || !lickParticle(p.name) ||
                     p.caster!=c.source() || p.binding!=c.source() || !good(p.victim) ||
                     p.origin==null || p.end==null || !(p.speed>=100 && p.speed<=10000)) continue;
@@ -6630,7 +6491,7 @@ public final class BattleExport {
             default -> -1;
         };
         if (song<0 || c.origin()==null) return;
-        for (Particle p:particles.values()) if (p.age==0 && !p.used && SONG_RING.equals(p.name) &&
+        for (Particle p:effects.particles.values()) if (p.age==0 && !p.used && SONG_RING.equals(p.name) &&
                 p.caster==c.source() && p.owner==c.source() && p.song==song && p.width>0 && p.width<4000) {
             int proof=BattleRules.INSTANT|BattleRules.PARTICLE|BattleRules.SIZE|BattleRules.SPECIAL;
             journal.add(journal.regions,c.time(),c.time(),c.id(),c.source(),x(c.origin()),y(c.origin()),Math.round(p.width),0,
@@ -7017,7 +6878,7 @@ public final class BattleExport {
             // snapshots. Both combat-log transitions and the paired
             // tree are still required when there is no modifier serial.
             turn=modifierTime(c.slot(),tick,"modifier_"+TIMBER,"modifier_add",pull==null?Integer.MIN_VALUE:input.now);
-            if (turn==Integer.MIN_VALUE && !endedParticles.contains(id)) return;
+            if (turn==Integer.MIN_VALUE && !effects.endedParticles.contains(id)) return;
         }
         float distance=p.axis.distance(p.origin);
         if (!(distance>0 && distance<8000)) return;
@@ -7028,7 +6889,7 @@ public final class BattleExport {
             (p.axis.x()-p.origin.x())*scale,(p.axis.y()-p.origin.y())*scale,0,0,distance,0,0,0,BattleRules.PARTICLE,missed?1:0);
         flashes.add(c.id());p.used=true;
         if (!latched || actors.previous[c.slot()]==null || p.end==null) return;
-        for (Particle tree:particles.values()) if (tree.age==0 && (TIMBER+"_tree").equals(tree.name) &&
+        for (Particle tree:effects.particles.values()) if (tree.age==0 && (TIMBER+"_tree").equals(tree.name) &&
                 tree.caster==c.source() && p.end.near(tree.origin)) {
             actors.paths[c.slot()].speedHint=p.speed;
             Point from=c.tick()==tick?p.origin:actors.previous[c.slot()];
@@ -7157,7 +7018,7 @@ public final class BattleExport {
         if (!(p.speed>0&&p.speed<=20)) return;
         Cast c=null;
         int radius=0;
-        for (Shot shot:arrivals) if (snapSkill(shot.cast.key())&&shot.cast.source()==p.caster&&shot.aim.near(p.origin)) {
+        for (Shot shot:effects.arrivals) if (snapSkill(shot.cast.key())&&shot.cast.source()==p.caster&&shot.aim.near(p.origin)) {
             if (c!=null&&c!=shot.cast) return;
             c=shot.cast;radius=shot.radius;
         }
@@ -7297,7 +7158,7 @@ public final class BattleExport {
             if (p.curve==null && p.origin!=null && p.end!=null && good(p.caster)) {
                 Cast c=castIndex.closest("puck_illusory_orb",p.caster,0,100);
                 if (c!=null && c.origin()!=null && p.end.distance(c.origin())<128)
-                    p.curve=new Curve(c,p.end);
+                    p.curve=effects.new Curve(c,p.end);
             }
             if (p.curve!=null) p.curve.trail.at(Math.max(input.now,p.curve.from),p.origin,0,false);
             return;
@@ -7537,7 +7398,7 @@ public final class BattleExport {
         Launch bound=new Launch(shot.id(),c.source(),shot.target(),c.ability(),shot.speed(),CHAKRAM_RETURN,shot.origin(),false,false);
         Tracking track=new Tracking(bound,shot.origin(),c.slot(),c.slot(),c.id(),journal.key(CHAKRAM),0,at);
         track.saw=new ChakramReturn(id,Math.round(p.rx));
-        if (endedParticles.contains(id)) track.finish(at,1);
+        if (effects.endedParticles.contains(id)) track.finish(at,1);
         else tracking.put(shot.id(),track);
     }
     private final class Tracking {
@@ -7566,7 +7427,7 @@ public final class BattleExport {
             Boolean dodge=launchData.dodges.get(launch.target());
             boolean dodged=dodge!=null && launch.dodgeable() && (!dodge || launch.attack());
             int reason=0;
-            if (saw!=null && endedParticles.contains(saw.particle)) {
+            if (saw!=null && effects.endedParticles.contains(saw.particle)) {
                 int at=Math.min(input.now,modifierTime(actor,game.previousTick(),"modifier_"+CHAKRAM+"_disarm","modifier_remove",input.now));
                 if (end!=null) path.at(at,end,input.mask(dest),false);
                 if (at>from) finish(at,1);
@@ -7662,7 +7523,7 @@ public final class BattleExport {
         // Use the full coordinates, not the rounded map point. Two
         // launches at the same target can start less than a unit apart.
         Particle echo=null;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=1 || !rules.binding(p.name,p.owner,p.binding) || !l.origin().equals(p.origin)) continue;
             if (echo!=null) return null;
             echo=p;
@@ -7875,7 +7736,7 @@ public final class BattleExport {
     // Noxious Plague can transfer Gale's remaining duration. Only a
     // projectile collision has the separate, victim-bound impact effect.
     private boolean galeContact(int h) {
-        for (Particle p:particles.values())
+        for (Particle p:effects.particles.values())
             if (p.age==0 && p.owner==h && (GALE+"_impact").equals(p.name)) return true;
         return false;
     }
@@ -8046,7 +7907,7 @@ public final class BattleExport {
         }
         void close(int end,boolean expired) throws IOException {
             if (expired && kind==2 && castId>=0) {
-                for (Particle p:particles.values()) {
+                for (Particle p:effects.particles.values()) {
                     if (p.used || !"earthspirit_petrify_shockwave".equals(p.name)
                             || p.owner!=m.parent() || p.caster!=m.caster()
                             || p.rx<350 || p.rx>1200 || Math.abs(p.rx-p.ry)>=1) continue;
@@ -8130,7 +7991,7 @@ public final class BattleExport {
         }
     }
     private void esCheckRollStone() {
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.used || !"espirit_rollingboulder_stone".equals(p.name)) continue;
             for (EsFlow f:esFlowsActive.values()) {
                 if (f.kind!=0 || f.stoneAt>=0 || f.handle!=p.caster) continue;
@@ -8213,7 +8074,7 @@ public final class BattleExport {
                 Cast c=esFindCast(ES_ROLL,m.caster(),m.ability());
                 if (c==null) continue;
                 Point aim=c.click();
-                for (Particle p:particles.values()) {
+                for (Particle p:effects.particles.values()) {
                     if (p.used || !"espirit_rollingboulder".equals(p.name)
                             || (p.owner!=m.parent() && p.caster!=m.parent())
                             || Math.abs(input.now-p.created)>70) continue;
@@ -8302,7 +8163,7 @@ public final class BattleExport {
         }
         esCheckRollStone();
         Set<String> seenMagSpread=new HashSet<>();
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.used || !"espirit_stone_explosion".equals(p.name) || p.origin==null) continue;
             int actor=input.slot(p.caster);
             if (!isEarthSpirit(actor) || !rules.enabled(ES_MAG)) continue;
@@ -8325,7 +8186,7 @@ public final class BattleExport {
                 int stoneHandle=0;
                 double bestDist=96;
                 Particle matchedXpld=null;
-                for (Particle q:particles.values()) {
+                for (Particle q:effects.particles.values()) {
                     if (q.used || !"espirit_stoneismagnetized_xpld".equals(q.name)
                             || q.caster!=p.caster || !good(q.owner)) continue;
                     Point qp=q.origin!=null?q.origin:position(input.entity(q.owner));
@@ -8804,7 +8665,7 @@ public final class BattleExport {
             if (destination!=null || point==null) return null;
             destination=point;
         }
-        if (destination!=null) for (Particle p:particles.values()) {
+        if (destination!=null) for (Particle p:effects.particles.values()) {
             if (p.age==0 && p.caster==c.source() && p.name.equals("wisp_relocate_marker_endpoint") &&
                     p.origin!=null && destination.distance(p.origin)>2) return null;
         }
@@ -8812,7 +8673,7 @@ public final class BattleExport {
     }
     private boolean relocateEffect(int caster,int subject) {
         int found=0;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || !p.name.equals(RELOCATE_JUMP) || p.caster!=caster || p.owner!=subject) continue;
             if (++found>1) return false;
         }
@@ -8821,7 +8682,7 @@ public final class BattleExport {
     private Point relocateMarker(int caster,Point before) {
         if (before==null) return null;
         Point marker=null;
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || !p.name.equals("wisp_relocate_marker") || p.caster!=caster ||
                     p.origin==null || p.origin.distance(before)>120) continue;
             if (marker!=null) return null;
@@ -9700,7 +9561,7 @@ public final class BattleExport {
                     // blocked terrain. A tree-break particle at the same
                     // anchor takes precedence over the resulting gap.
                     boolean interrupted=p.distance(m.requested())>160;
-                    if (interrupted) for (Particle tree:particles.values())
+                    if (interrupted) for (Particle tree:effects.particles.values())
                         if (tree.age==1 && "shredder_tree_dmg".equals(tree.name) &&
                                 tree.caster==m.cast().source() && m.requested().near(tree.origin)) interrupted=false;
                     if (end>=m.start()) journal.add(journal.moves,m.start(),end,m.cast().id(),m.target(),x(m.from()),y(m.from()),x(p),y(p),
@@ -9773,7 +9634,7 @@ public final class BattleExport {
             Objects.equals(integer(n(input.entity(host.parent()),"m_iTeamNum"),0),game.team(c.slot()));
         if (!follow && (host!=null || good(c.target()) && c.target()!=c.source())) return phase.duration();
         int parent=follow?host.parent():c.source();
-        for (Particle p:particles.values()) {
+        for (Particle p:effects.particles.values()) {
             if (p.age!=0 || p.used || !"riki_tricks".equals(p.name) || p.caster!=c.source() ||
                     p.origin==null || c.origin()==null || p.origin.distance(c.origin())>5) continue;
             int size=rules.size(c.key(),p.name,radius(c),p.rx,p.ry,p.rz);
@@ -9822,7 +9683,7 @@ public final class BattleExport {
         int bound=(int)journal.casts.get(cast.id())[7];
         if (!good(bound)||!good(victim)) return false;
         if (bound!=victim) return true;
-        for (Particle p:particles.values()) if ("shadowshaman_ether_shock".equals(p.name)&&p.caster==origin&&
+        for (Particle p:effects.particles.values()) if ("shadowshaman_ether_shock".equals(p.name)&&p.caster==origin&&
                 p.victim==victim && Math.abs(input.now-p.created)<=35) return true;
         return false;
     }
@@ -9934,7 +9795,7 @@ public final class BattleExport {
             // very short successful jumps have an observed start and end.
             Point start=null;
             boolean landed=false;
-            for (Particle part:particles.values()) if (part.age==0 && part.caster==ch.cast().source()) {
+            for (Particle part:effects.particles.values()) if (part.age==0 && part.caster==ch.cast().source()) {
                 if ("lone_druid_bear_blink_start".equals(part.name)) start=part.origin;
                 if ("lone_druid_bear_blink_end".equals(part.name)) landed=true;
             }
@@ -10061,11 +9922,7 @@ public final class BattleExport {
             if (!lifeLog.isEmpty() && lifeLog.get(lifeLog.size()-1)==1 && l.time()>=lifeLog.get(lifeLog.size()-2)) {
                 lifeLog.add(l.time());lifeLog.add(0);
             }
-            boolean consumed=good(aegis[j]) && (l.flags()&64)!=0;
-            if (consumed) {
-                triggered.add(j);
-                journal.add(journal.shields,l.time(),2,j,aegis[j],x(p),y(p),l.mask(),l.tick());
-            }
+            boolean consumed=reports.deathFlag(l,j,p);
             journal.add(journal.globals,l.time(),consumed?1:0,j,x(p),y(p),l.tick());
             return;
         }
@@ -10203,11 +10060,7 @@ public final class BattleExport {
                 case "ability","item","ability_trigger" -> cast(l,l.time());
                 case "death" -> global(l);
                 case "modifier_add" -> {
-                    int j=input.slot(l.target());
-                    if (j>=0 && good(aegis[j]) && "modifier_aegis_regen".equals(l.name())) {
-                        triggered.add(j);
-                        journal.add(journal.shields,l.time(),3,j,aegis[j],0,0,l.mask(),l.tick());
-                    }
+                  reports.addition(BattleProviders.modifierSource(l.name()),l);
                 }
                 case "damage","heal" -> {
                     int target=l.realTarget()?input.slot(l.target()):-1;
@@ -10661,7 +10514,7 @@ public final class BattleExport {
                 if (c.source()==h&&c.time()>=fist.from) at=Math.min(at,c.time());
             }
             fist.step(fist.point==null?fist.from:Math.max(at,fist.from),tick,pos,input.mask(hero));
-            for (Particle p:particles.values()) if (p.age==0 && "ember_spirit_sleightoffist_tgt".equals(p.name)
+            for (Particle p:effects.particles.values()) if (p.age==0 && "ember_spirit_sleightoffist_tgt".equals(p.name)
                     && p.origin!=null&&good(p.binding)&&attackAt>=fist.from) {
                 Entity target=input.entity(p.binding);
                 int j=input.slot(p.binding);
@@ -10703,7 +10556,7 @@ public final class BattleExport {
                 beginPhase(m,knight,CHARGE,2);
         }
         if (!rules.enabled(RIFT)) return;
-        for (Particle p:particles.values()) if (p.age==0&&p.caster==source&&good(p.binding)&&
+        for (Particle p:effects.particles.values()) if (p.age==0&&p.caster==source&&good(p.binding)&&
                 (p.name.equals(RIFT)||p.name.equals(RIFT+"_lite"))) riftStarts.put(p.binding,input.now);
         Cast c=castIndex.closest(RIFT,source,0,100);
         if (c!=null&&c.tick()==tick) {
@@ -10794,7 +10647,7 @@ public final class BattleExport {
         // Shard creates a separate CP1 for the next radius only on the
         // first two impacts. Never pre-schedule either of the repeats.
         if ((z.cast.flags()&4)==0 || tablesIn.endedMods.contains(z.serial)) return;
-        for (Particle p:particles.values()) if (p.age==0 && !p.used && p.caster==impact.caster &&
+        for (Particle p:effects.particles.values()) if (p.age==0 && !p.used && p.caster==impact.caster &&
                 p.name.equals(EARTH+"_aoe") && impact.origin.near(p.origin) &&
                 p.ry==0 && p.rz==0 && Math.abs(p.rx-impact.rx-45)<.05) {
             Area next=new Area(z.cast,z.parent,z.serial,at,5000,z.center,
@@ -10866,7 +10719,7 @@ public final class BattleExport {
                     null,null,earthMask,700,cast?1:0);
                 earthStart=-1;
             }
-            for (Particle p:particles.values()) if (p.age==0 && p.caster==source && EARTH.equals(p.name)) splitEarth(p);
+            for (Particle p:effects.particles.values()) if (p.age==0 && p.caster==source && EARTH.equals(p.name)) splitEarth(p);
         }
         if (rules.enabled(LIGHTNING)) {
             // Unlike a hand cast, the talent starts a native storm on the
@@ -10880,7 +10733,7 @@ public final class BattleExport {
                         active.name().equals("modifier_leshrac_pulse_nova")) talentBoltAt=input.now;
             }
             if (!boltEnds.isEmpty()) boltEnds.removeIf(b->input.now-b.at>400);
-            for (Particle p:particles.values()) if (p.age==0 && BOLT_FX.equals(p.name)) lightningBolt(p,hero);
+            for (Particle p:effects.particles.values()) if (p.age==0 && BOLT_FX.equals(p.name)) lightningBolt(p,hero);
         }
         closeLeshracAuras(tick,false);
         for (Modifier m:tablesIn.pendingMods) if (m.caster()==source && m.parent()==source && !tablesIn.endedMods.contains(m.serial())) {
@@ -10967,7 +10820,7 @@ public final class BattleExport {
         if (!barrels.isEmpty()) barrels.values().removeIf(b->input.now-b.shot.from>3000);
         shamanJars.values().removeIf(j->input.now>j.expected+135);
         rubickPacket(tick);
-        for (var e:particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
+        for (var e:effects.particles.entrySet()) if (!e.getValue().used && SS_JAR.equals(e.getValue().name))
             shamanJar(e.getKey(),e.getValue());
         for (int id:tablesIn.newUnits) unitStart(id,tick);
         updateInvisibility();
@@ -10983,19 +10836,19 @@ public final class BattleExport {
         lagunaBeams(tick);
         updateHooks(tick);
         if (!launchData.launches.isEmpty() && rules.enabled(CHAKRAM))
-            for (var pair:particles.entrySet()) if (CHAKRAM_RETURN.equals(pair.getValue().name) && !pair.getValue().used)
+            for (var pair:effects.particles.entrySet()) if (CHAKRAM_RETURN.equals(pair.getValue().name) && !pair.getValue().used)
                 chakramReturn(pair.getKey(),pair.getValue(),tick);
         if (clockRoster) clockObjects();
-        arrivals.clear();
-        for (int id:endedParticles) {
+        effects.arrivals.clear();
+        for (int id:effects.endedParticles) {
             graspLand(id);
-            Particle p=particles.get(id);
+            Particle p=effects.particles.get(id);
             if (p!=null) {
                 // At point-blank range creation and destruction can be
                 // in one packet. Keep the launch but draw no travel time.
                 if (BARREL.equals(p.name)) brewParticle(id,p);
                 if (p.shot==null && p.name.equals("hoodwink_bushwhack_projectile")) particleStart(id,p);
-                if (p.shot!=null) finishShot(p.shot,id,input.now,false);
+                if (p.shot!=null) effects.finishShot(p.shot,id,input.now,false);
             }
             Area z=particleAreas.remove(id);
             if (z!=null) {
@@ -11012,12 +10865,12 @@ public final class BattleExport {
         graspRings.values().removeIf(ring->input.now>ring.expected+120);
         // Some CPs arrive in a subsequent packet. Retain only the
         // creation window. A consumed instance cannot prove another cast.
-        for (var it=particles.entrySet().iterator();it.hasNext();) {
+        for (var it=effects.particles.entrySet().iterator();it.hasNext();) {
             var pair=it.next();
             Particle p=pair.getValue();
             if (p.age==0 && p.name.startsWith("marci_")) marciImpact(pair.getKey(),p,tick);
             if (POLARITY.equals(p.name) && rules.enabled(POLARITY)) {
-                if (endedParticles.contains(pair.getKey()) || input.now-p.created>1200) it.remove();
+                if (effects.endedParticles.contains(pair.getKey()) || input.now-p.created>1200) it.remove();
                 else p.age++;
                 continue;
             }
@@ -11028,7 +10881,7 @@ public final class BattleExport {
                 continue;
             }
             if (PLASMA_FX.equals(p.name) && rules.enabled(PLASMA)) {
-                boolean ended=endedParticles.contains(pair.getKey());
+                boolean ended=effects.endedParticles.contains(pair.getKey());
                 plasmaField(p,ended);
                 if (ended || input.now-p.created>4500) it.remove();
                 else p.age++;
@@ -11037,7 +10890,7 @@ public final class BattleExport {
             if (STATIC_LINK.equals(p.name) && rules.enabled(STATIC_LINK)) staticLink(pair.getKey(),p,tick);
             if (kezSlot>=0 && KEZ_HOOK.equals(p.name) && rules.enabled(KEZ_CLAW)) {
                 kezHook(pair.getKey(),p);
-                if (endedParticles.contains(pair.getKey()) || input.now-p.created>4000) {
+                if (effects.endedParticles.contains(pair.getKey()) || input.now-p.created>4000) {
                     kezHooks.remove(pair.getKey());
                     it.remove();
                 } else {p.age++;p.dirty=false;}
@@ -11053,7 +10906,7 @@ public final class BattleExport {
             }
             if (CHAIN_PARTICLE.equals(p.name) && rules.enabled(TIMBER)) {
                 timberChain(pair.getKey(),p,tick);
-                if (p.used || input.now-p.created>1200 || endedParticles.contains(pair.getKey())) it.remove();
+                if (p.used || input.now-p.created>1200 || effects.endedParticles.contains(pair.getKey())) it.remove();
                 continue;
             }
             if (p.name.equals("terrorblade_scepter")) terrorWave(p);
@@ -11065,7 +10918,7 @@ public final class BattleExport {
                 it.remove();
                 continue;
             }
-            if (endedParticles.contains(pair.getKey())) {
+            if (effects.endedParticles.contains(pair.getKey())) {
                 if (p.curve!=null) {
                     if (p.dirty) p.curve.trail.at(input.now,p.origin,0,false);
                     p.curve.finish(pair.getKey(),input.now,false);
@@ -11108,7 +10961,7 @@ public final class BattleExport {
             Area z=it.next();
             if (DK_FIREBALL.equals(z.cast.key()) && (z.evidence&BattleRules.SPECIAL)!=0 && input.now>=z.from+z.normal ||
                     (z.serial!=0 && tablesIn.endedMods.contains(z.serial)) || tablesIn.deleted.contains(z.parent)
-                    || (z.threadParticle>=0 && endedParticles.contains(z.threadParticle))
+                    || (z.threadParticle>=0 && effects.endedParticles.contains(z.threadParticle))
                     || ((z.serial==0 || ((z.evidence&BattleRules.SUMMON)!=0 &&
                             (SKELETON_WALK.equals(z.cast.key()) || BURNING_ARMY.equals(z.cast.key()))))
                         && integer(n(input.entity(z.parent),"m_iHealth"),1)==0)
@@ -11123,12 +10976,14 @@ public final class BattleExport {
         expireSpringReleases();
         // A final trail patch can arrive in the packet removing Surge.
         if (!surging.isEmpty()) surging.keySet().removeAll(tablesIn.endedMods);
-        snareVectors.clear();tablesIn.pendingMods.clear();tablesIn.endedMods.clear();tablesIn.newUnits.clear();endedParticles.clear();
+        snareVectors.clear();tablesIn.pendingMods.clear();tablesIn.endedMods.clear();tablesIn.newUnits.clear();effects.endedParticles.clear();
     }
     void tick(int t,int pickedUp,boolean synthetic) throws IOException {
         input.advance(millis(game.estimatedClock()),t);
         Arrays.fill(monkeyCuts,false);
+        if(t==game.startTick()) for (String hero:game.heroNames()) registry.enable(hero);
         if (t==game.startTick()) {kezSlot=input.slot("kez");phoenixSlot=input.slot("phoenix");}
+        slotsIn.announce(pickedUp);
         if (t==game.startTick()) tablesIn.pendingMods.addAll(tablesIn.modifiers.values());
         innates.tick(game,entities,input.slots,tablesIn.deleted,input.now);
         while (!commands.orders.isEmpty() && t-commands.orders.peekFirst().tick()>200) commands.orders.removeFirst();
@@ -11137,18 +10992,8 @@ public final class BattleExport {
             hammerWarnings.remove(old);flashes.remove(old);whipTimes.remove(old);
             tideRavageDone.remove(old);tideAnchorDone.remove(old);
         }
-        for (int id:groundShields) {
-            Entity e=input.entity(id);
-            Point p=position(e);
-            if (e!=null && name(e).equals("CDOTA_Item_Physical") && p!=null)
-                journal.add(journal.shields,input.now,0,-1,id,x(p),y(p),input.mask(e),t);
-        }
-        groundShields.clear();
-        if (pickedUp>=0) {
-            Point p=position(game.hero(pickedUp));
-            journal.add(journal.globals,input.now,5,pickedUp,x(p),y(p),t);
-        }
-        lightningHands(t);
+        cycle.opening(t,pickedUp,synthetic);
+        cycle.beforeLogs(t);
         if (t==game.startTick() || !dazzleRoster) dazzleRoster=game.heroNames().contains("dazzle");
         if (dazzleRoster) updateDazzle(t);
         if (!clockRoster && t==game.startTick()) clockRoster=game.heroNames().contains("rattletrap");
@@ -11157,6 +11002,7 @@ public final class BattleExport {
             leshrac=input.slot("leshrac");sbSlot=input.slot("spirit_breaker");dkSlot=input.slot("dragon_knight");vsSlot=input.slot(VS);
         }
         recordLogs();
+        cycle.afterLogs(t,synthetic);
         if (!livePhases.isEmpty()) finishPhases(input.now,false);
         if (terrorRoster) terrorPacket(t);
         if (lancer>=0||knight>=0||terrorRoster||vsSlot>=0) replicaTick(t);
@@ -11196,20 +11042,10 @@ public final class BattleExport {
             actors.previousHeroHandle[j]=handle(e);
             actors.previousHeroAlive[j]=alive==1;
             actors.previousHeroMask[j]=game.mask(j);
-            if ((t&1)==0 || pickedUp==j || triggered.contains(j)) {
-                int held=0;
-                for (int s=0;s<9;s++) {
-                    Entity item=game.reference(e,"m_hItems."+SHORT[s]);
-                    if ("aegis".equals(game.entityKey(item,"item"))) {held=handle(item);break;}
-                }
-                if (good(held) && held!=aegis[j])
-                    journal.add(journal.shields,input.now,1,j,held,x(p),y(p),game.mask(j),t);
-                if (good(aegis[j]) && aegis[j]!=held && !triggered.contains(j))
-                    journal.add(journal.shields,input.now,4,j,aegis[j],0,0,game.mask(j),t);
-                aegis[j]=held;
-            }
+            slotsIn.read(e,j,p,t,pickedUp);
         }
-        triggered.clear();
+        cycle.positionsRecorded(t);
+        slotsIn.clear();
         actors.instantCuts.clear();
         for (int h:tablesIn.deleted) {objectives.remove(h);objectiveHealth.remove(h);bears.remove(h);wardFlightOrigins.remove(h);}
         for (Entity e:objectives.values()) objectiveHealth.put(e.getHandle(),integer(n(e,"m_iHealth"),0));
@@ -11331,10 +11167,10 @@ public final class BattleExport {
         }
         // Projectiles already in flight stay visible through the last
         // observed tick. A clipped segment supplies no evidence of a hit.
-        for (var pair:particles.entrySet()) {
+        for (var pair:effects.particles.entrySet()) {
             Particle p=pair.getValue();
             if (p.curve!=null) p.curve.finish(pair.getKey(),input.now+1,true);
-            if (p.shot!=null) finishShot(p.shot,pair.getKey(),input.now+1,true);
+            if (p.shot!=null) effects.finishShot(p.shot,pair.getKey(),input.now+1,true);
         }
         for (Tracking f:tracking.values()) f.finish(input.now+1,5);
         for (Object[] f:linear.values()) {

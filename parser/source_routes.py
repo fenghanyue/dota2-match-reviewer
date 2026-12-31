@@ -7,13 +7,14 @@ TYPES = {
     'connection': 'String', 'pulse': 'String', 'line': 'String', 'summon': 'String',
     'toggle': 'String', 'radiusPoint': 'int', 'attached': 'boolean', 'motion': 'boolean',
     'control': 'boolean', 'ward': 'boolean', 'displacement': 'boolean',
+    'observedResource': 'String', 'entitySource': 'String', 'modifierSource': 'String',
     'talent': 'String', 'equivalent': 'String', 'resourceOwner': 'String'
 }
 
 
 def literal(value, java_type):
     if java_type == 'String':
-        if not isinstance(value, str) or not re.fullmatch('[a-z0-9_]+', value):
+        if not isinstance(value, str) or not re.fullmatch('[a-zA-Z0-9_]+', value):
             raise ValueError(f'Invalid resource name {value!r}')
     elif type(value) is not {'boolean': bool, 'int': int}[java_type]:
         raise ValueError(f'{value!r} is not {java_type}')
@@ -43,6 +44,15 @@ def routes(rows):
                 if TYPES[name] == 'String' and target != key and target not in data['skills']:
                     raise ValueError(f'Misplaced {event} subscription to {resource} in {folder}')
                 table[name][resource] = target
+    changed = [k for k, v in named["entitySource"].items() if rows[v][2].get("observeUpdates")]
+    pattern = "(?:" + "|".join(changed) + ")" if changed else "(?!)"
+    yield f'    static final String UPDATE_CLASSES = {json.dumps(pattern)};'
+    watches = [(key, meta['watchInventory']) for key, (_, _, meta) in rows.items()
+               if 'watchInventory' in meta]
+    if len(watches) > 1:
+        raise ValueError('Multiple watchers for one dedicated inventory channel')
+    owner, item = watches[0] if watches else (None, None)
+    yield f'    static final String WATCH_OWNER = {json.dumps(owner)}, WATCH_SLOT = {json.dumps(item)};'
     yield '    static BattleDefinition definition(String id) {'
     yield '        if (id != null) switch (id) {'
     for owner, provider in definitions.items():

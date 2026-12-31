@@ -356,6 +356,8 @@ public class ReplayExport {
                     parser.combat,
                     profile);
             parser.battle = new BattleExport(feed, mapBuild);
+            for (var player : info.getPlayerInfoList())
+              parser.battle.enable(keyCombat(player.getHeroName()));
             parser.levels.attach(parser.battle);
             parser.creeps = new BattleCreeps();
             new SimpleRunner(replay).runWith(parser, parser.battle, parser.creeps);

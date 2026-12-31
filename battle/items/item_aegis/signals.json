@@ -1,0 +1,8 @@
+{
+  "observedResource": {
+    "dropped_aegis": "item_aegis"
+  },
+  "modifierSource": {
+    "modifier_aegis_regen": "item_aegis"
+  }
+}

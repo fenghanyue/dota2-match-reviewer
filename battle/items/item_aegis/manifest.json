@@ -1,5 +1,6 @@
 {
   "id": "item_aegis",
   "skills": ["item_aegis"],
-  "announcement": "CHAT_MESSAGE_AEGIS"
+  "announcement": "CHAT_MESSAGE_AEGIS",
+  "watchInventory": "aegis"
 }

@@ -1,4 +1,5 @@
 {
   "id": "item_sphere",
-  "skills": ["item_sphere"]
+  "skills": ["item_sphere"],
+  "observeUpdates": true
 }
