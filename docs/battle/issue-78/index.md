@@ -129,7 +129,23 @@ node scripts/test-battle.cjs --owner faceless_void --owner enigma
 node scripts/test-battle-faceless-void.cjs "$EXPORTS"
 ```
 
-`$BASELINE` 指向 13d3fb0 的独立工作树，`$EXPORTS` 为基线紧凑的 JavaScript 对象表示法（JSON）文件所在的绝对目录。下列命令让两版页面读取完全相同的单局输入。加入 `--after "$CURRENT_EXPORTS"` 可以再比较迁移后的独立导出目录。末尾给出比赛号并对应修改 `--count` 即可只复测指定录像。
+`$BASELINE` 指向 13d3fb0 的独立工作树。`$EXPORTS` 是基线解析器导出的紧凑 JavaScript 对象表示法（JSON）文件目录，`$CURRENT_EXPORTS` 是当前解析器的独立导出目录。三个变量都使用绝对路径。
+
+为了单独核对播放器，原始逐局表的两版页面读取同一份基线输入。附加的阵容外、边界与目录核对使用下列 `$INDEX_EXPORTS`，只替换两版都拒收的凤凰这一局。其余录像沿用基线字节。伐木机的 `9167815374` 和修补匠的 `9169499983` 也按原始输入复核，每局 2,994 个场景和同量补帧查询结果一致。[解析器对照](parser.md)另行核对导出内容的变化。
+
+```sh
+INDEX_EXPORTS=$(mktemp -d)
+for file in "$EXPORTS"/[0-9]*.json
+do
+  name=${file##*/}
+  if [ "$name" = 9165190982.json ]; then
+    file="$CURRENT_EXPORTS/$name"
+  fi
+  test -r "$file" && ln -s "$file" "$INDEX_EXPORTS/$name" || exit 1
+done
+```
+
+下面的场景对照命令生成原始逐局表。末尾指定比赛号并对应修改 `--count` 即可只复测指定录像。另行加入 `--after "$CURRENT_EXPORTS"` 并改用独立的输出路径，可以对照两份解析器导出分别播放时的差异。
 
 ```sh
 node scripts/compare-battle-index.cjs --baseline "$BASELINE" --catalog
@@ -171,7 +187,7 @@ test "$result" -eq 1 &&
 
 ### 阵容外来源与实际调用
 
-[阵容外核对](../../../scripts/battle-tests/check_index_outside.cjs)读取场景对照表，逐个将启用英雄数与原始阵容的不同英雄数、表中阵容外来源数交叉核对。原始录像被两版拒绝的那一行须由已通过的修正对照补齐。这里和下方的目录核对均读取 `$CURRENT_EXPORTS`，即在基线输入的副本中将凤凰这一局替换为修正导出的文件。对明确涉及阵容外来源的每局，再核对输入摘要，在独立播放器中重建模型，逐一验证启用清单、测试侧原始依据和实际调用。
+[阵容外核对](../../../scripts/battle-tests/check_index_outside.cjs)读取场景对照表，逐个将启用英雄数与原始阵容的不同英雄数、表中阵容外来源数交叉核对。原始录像被两版拒绝的那一行须由已通过的修正对照补齐。这里和下方的目录核对均读取 `$INDEX_EXPORTS`，即在基线输入的副本中将凤凰这一局替换为修正导出的文件。对明确涉及阵容外来源的每局，再核对输入摘要，在独立播放器中重建模型，逐一验证启用清单、测试侧原始依据和实际调用。
 
 阵容外复查会逐局创建新的隔离环境。首次尝试在单个 Node.js 进程运行时，设置的 1,170 MiB 堆上限在第 14 局触发了内存错误。下面把涉及阵容外来源的录像按每组最多 5 局分开复查，并按程序及输入摘要复用已完成的记录。最后再次读取整张表，核对每局的阵容与修正行，检查分组结果拼接后与汇总逐字节相同。
 
@@ -193,11 +209,11 @@ awk -F '\t' -v dir="$work" '
 for part in "$work"/part-*.tsv
 do
   node --expose-gc --max-old-space-size=1170 "$check" \
-    --input "$CURRENT_EXPORTS" --cache "$work/cache" --index "$part" \
+    --input "$INDEX_EXPORTS" --cache "$work/cache" --index "$part" \
     --count "$(($(wc -l < "$part") - 1))" --out "${part%.tsv}.jsonl"
 done
 node --expose-gc --max-old-space-size=1170 "$check" \
-  --input "$CURRENT_EXPORTS" --cache "$work/cache" --index "$index" \
+  --input "$INDEX_EXPORTS" --cache "$work/cache" --index "$index" \
   --corrected docs/battle/issue-78/index-corrected.tsv --count 165 --out "$out"
 cat "$work"/part-*.jsonl | cmp - "$out"
 ```
@@ -226,7 +242,7 @@ split -l 5 docs/battle/issue-78/results/index-outside.jsonl "$parts/samples-"
 for file in "$parts"/samples-??
 do
   node --expose-gc --max-old-space-size=1700 docs/battle/issue-78/check-index-boundaries.cjs \
-    --baseline "$BASELINE" --input "$CURRENT_EXPORTS" \
+    --baseline "$BASELINE" --input "$INDEX_EXPORTS" \
     --outside "$file" --out "$file.jsonl"
 done
 cat "$parts"/samples-??.jsonl > docs/battle/issue-78/results/index-boundaries.jsonl
@@ -239,7 +255,7 @@ cat "$parts"/samples-??.jsonl > docs/battle/issue-78/results/index-boundaries.js
 ```sh
 node scripts/audit-battle-idle.cjs --self-test
 nice -n 3 node --max-old-space-size=1450 --expose-gc scripts/audit-battle-idle.cjs \
-  --input "$CURRENT_EXPORTS" --out docs/battle/issue-78/results/index-profile.jsonl
+  --input "$INDEX_EXPORTS" --out docs/battle/issue-78/results/index-profile.jsonl
 ```
 
 先用测试侧的依赖查询独立读取阵容、技能和物品字典、原始事件与附加表，再与实际启用的索引实例交叉检查。在隔离环境内，分别给创建英雄专项定义的函数和定义上的方法加调用计数器。计数覆盖脚本装载、建模、团战播放、三视角各三次菜单数据查询、两次打开完整状态筛选和恢复播放。完整状态筛选使用播放器的 `mountLayerControls`，网页元素由接收超文本标记语言（HTML）内容的测试节点代替。
@@ -279,7 +295,7 @@ nice -n 3 node --max-old-space-size=1450 --expose-gc scripts/audit-battle-idle.c
 对 395 个物品和 63 个其他技能来源，逐项区分静态筛选、物品字典、购买、原始战斗记录、发布的状态和实际进入旧显示路径的区间。物品字典用于索引曾出现的装备，购买行记录真实购买次数。这两类数据本身都不会触发战斗提示。对只有目录记录的键，旧格式兼容入口仍接受用户导入的历史战斗行。若某来源后续录得真实战斗行，核对命令会列出它并返回失败，开发者需将对应表现接入该来源。
 
 ```sh
-node scripts/audit-battle-fallback.cjs --input "$CURRENT_EXPORTS" --count 165 \
+node scripts/audit-battle-fallback.cjs --input "$INDEX_EXPORTS" --count 165 \
   --out docs/battle/issue-78/index-fallback.tsv
 ```
 
