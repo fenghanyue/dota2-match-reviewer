@@ -4,7 +4,29 @@ register('pudge',{
  const hook='pudge_meat_hook';
  const dismember='pudge_dismember';
  const targetedChannels={'pudge_dismember':{'label':'肢解','color':'#ff5d73'}};
- function area({scene,viewport:{px,unit,zoom,inView},paint:{band,path,ctx,circle},overlay:{label,unitGroups}},z){
+ function drawChain(path,a,b,tint){
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(len<1)return;
+  path([a,b],'#130d0ecc',3.4);
+  path([a,b],tint+'c4',1.25);
+  const step=7,n=Math.floor(len/step),ux=dx/len,uy=dy/len,pxv=-uy,pyv=ux;
+  for(let i=1;i<n;i++){
+   const cx=a[0]+ux*i*step,cy=a[1]+uy*i*step,lw=i%2?2.1:1.3;
+   path([[cx-pxv*lw,cy-pyv*lw],[cx+pxv*lw,cy+pyv*lw]],i%2?'#ffe6d2d8':tint,i%2?1.25:1.05);
+  }
+ }
+ function drawHookHead(path,circle,tip,angle,tint){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const pt=(x,y)=>[tip[0]+x*c-y*s,tip[1]+x*s+y*c];
+  const spine=[pt(-7,0),pt(3.5,0)];
+  const sickle=[pt(3.5,0),pt(1,5.2),pt(-4.8,6.2),pt(-6.2,3.1)];
+  const barb=[pt(1.2,0),pt(-2.8,-3.8)];
+  for(const [stroke,lw] of [['#140d0e',3.6],[tint,1.85]]){
+   path(spine,stroke,lw);path(sickle,stroke,lw);path(barb,stroke,lw*.9);
+  }
+  circle(...pt(3.5,0),1.5,'#fff4eb');
+ }
+ function area({scene,viewport:{px,unit,zoom,inView},paint:{band,hatch,path,ctx,circle},overlay:{label,unitGroups}},z){
   function hookUnitLabel(catchUnit,ally,target){
    if(target>=0)return ally?'肉钩 · 救队友':'肉钩拉回';
    if(catchUnit==='dota_item_rune')return '肉钩 · 神符';
@@ -21,7 +43,12 @@ register('pudge',{
     tint = color(k);
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }
@@ -76,7 +103,7 @@ register('pudge',{
     if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
  }
- function connection({scene,viewport:{px,inView,unit,size,zoom},paint:{drawChain,drawHookHead,circle,path,arrow},overlay:{guides,label}},c){
+ function connection({scene,viewport:{px,inView,unit,size,zoom},paint:{circle,path,arrow},overlay:{guides,label}},c){
   const hookPull = c.key === hook;
   if (hookPull && scene.flights.some(f => f.key === hook && f.retract && f.cast === c.cast)) return;
   const a = px(c.origin),
@@ -89,8 +116,8 @@ register('pudge',{
     length = Math.hypot(dx, dy);
   if (hookPull) {
     if (length > 1) {
-      drawChain(a, b, tint);
-      drawHookHead(b, Math.atan2(dy, dx), tint);
+      drawChain(path,a, b, tint);
+      drawHookHead(path,circle,b, Math.atan2(dy, dx), tint);
     }
     circle(...b, r, null, tint, 1.8);
     guides.push({
@@ -211,7 +238,7 @@ register('pudge',{
   const note = ['自动关', '自动开', '触发'][action.type];
   label(k, a, 7, -1.38, art(k), zoom >= 2 ? title(k) + ' · ' + note : note);
  }
- function flight({points,viewport:{px,zoom,unit,inView,size},paint:{arrow,circle,path,drawChain,drawHookHead,band,ctx},overlay:{label,guides,trails},layers:{units}},f){
+ function flight({points,viewport:{px,zoom,unit,inView,size},paint:{arrow,circle,path,band,ctx},overlay:{label,guides,trails},layers:{units}},f){
   function hookUnitLabel(catchUnit,ally,target){
    if(target>=0)return ally?'肉钩 · 救队友':'肉钩拉回';
    if(catchUnit==='dota_item_rune')return '肉钩 · 神符';
@@ -237,7 +264,7 @@ register('pudge',{
     const anchor = cPin ? [cPin.u, cPin.v] : f.casterPoint ? px(f.casterPoint) : origin;
     if (!f.retract) {
       if (Math.hypot(anchor[0] - origin[0], anchor[1] - origin[1]) > 3) path([origin, b], tint + '66', 1.1, [3, 3]);
-      drawChain(anchor, b, tint);
+      drawChain(path,anchor, b, tint);
       if (f.cone && zoom >= 1.5 && Math.hypot(b[0] - origin[0], b[1] - origin[1]) > .5) {
         const d = Math.atan2(b[1] - origin[1], b[0] - origin[0]),
           rad = f.cone[3] * unit;
@@ -246,7 +273,7 @@ register('pudge',{
         path([[b[0] - ox, b[1] + oy], [b[0] + ox, b[1] - oy]], tint + 'b0', 1.3, [3, 3]);
       }
       const ang = Math.atan2(b[1] - origin[1], b[0] - origin[0]);
-      drawHookHead(b, ang, tint);
+      drawHookHead(path,circle,b, ang, tint);
       if (zoom >= 1.8 && inView(b, 8)) label(f.key, b, 3, -.9, art(f.key), title(f.key), tint, f.cast);
     } else {
       const caught = f.target >= 0 || f.targetHandle > 0;
@@ -261,9 +288,9 @@ register('pudge',{
         if (creep) tip = px([creep.x, creep.y]);
       }
       if (Math.hypot(origin[0] - tip[0], origin[1] - tip[1]) > 3) path([origin, tip], ink + '55', 1.1, [3, 3]);
-      drawChain(anchor, tip, ink);
+      drawChain(path,anchor, tip, ink);
       const ang = Math.hypot(tip[0] - anchor[0], tip[1] - anchor[1]) > 1 ? Math.atan2(tip[1] - anchor[1], tip[0] - anchor[0]) : Math.atan2(origin[1] - anchor[1], origin[0] - anchor[0]);
-      drawHookHead(tip, ang, ink);
+      drawHookHead(path,circle,tip, ang, ink);
       if (caught && !deadHero) {
         const lr = f.target >= 0 ? size / 2 + 3 : 7;
         circle(...tip, lr, null, ink, 1.8);

@@ -5,14 +5,23 @@ register('dark_seer',{
  const vacuum='dark_seer_vacuum';
  const surge='dark_seer_surge';
  const shell='dark_seer_ion_shell';
- function area({viewport:{px,unit,zoom,inView},paint:{band,path,ctx,circle},overlay:{label,unitGroups}},z){
+ function displacement(path,arrow,circle,a,b,ink){
+  if(Math.hypot(a[0]-b[0],a[1]-b[1])<1)return;
+  path([a,b],'#16142f',4);arrow(a,b,ink,2.4);circle(...a,2.3,ink,'#16142f',1);
+ }
+ function area({viewport:{px,unit,zoom,inView},paint:{band,hatch,path,ctx,circle},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
     tint = color(k);
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }
@@ -56,13 +65,13 @@ register('dark_seer',{
     if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
  }
- function move({viewport:{px},paint:{displacement,circle,arrow}},m){
+ function move({viewport:{px},paint:{path,circle,arrow}},m){
   const a = px(m.origin),
     b = px(m.dest),
     dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
   if (dist < 4) return;
   if (m.key === vacuum) {
-    displacement(a, b, '#abfaff');
+    displacement(path,arrow,circle,a, b, '#abfaff');
     return;
   }
   const stroke = '#ffda8a';
@@ -183,12 +192,12 @@ register('dark_seer',{
    circle(x,y,Math.max(1,r*.09),'#c0ff95');ctx.restore();
   }
  }
- function drawFollowers({scene,viewport:{px,inView,size},paint:{displacement,circle},playback:{teams},overlay:{free,place,reserve,pinAnnotation},layers:{units}}){
+ function drawFollowers({scene,viewport:{px,inView,size},paint:{path,arrow,circle},playback:{teams},overlay:{free,place,reserve,pinAnnotation},layers:{units}}){
   for(const z of scene.seerUnits||[]){
    const [x,y]=px(z.point);
    if(!inView([x,y],22))continue;
    if(z.origin){
-    displacement(px(z.origin),px(z.endPoint),'#ffbd5f');
+    displacement(path,arrow,circle,px(z.origin),px(z.endPoint),'#ffbd5f');
     circle(x,y,size*.64,null,'#ffbc54',2.4,[4,3]);
    }else if(z.copy){
     const ink=teams[z.actor]===2?'#51edbb':'#ff847e';

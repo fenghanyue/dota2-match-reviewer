@@ -9,7 +9,7 @@ register('monkey_king',{
  const transfigure='monkey_king_transfiguration';
  const channelOutcomes={'early':'提前跃出','complete':'蓄满跃出','interrupted':'蓄力打断'};
  const heroMarkArt=[['树上','#a5efaa','<path d="M7 2 3.9 6.2h1.5L2.3 10h9.4L8.6 6.2h1.5L7 2ZM7 10v2"/>'],['出神入化','#f5d690','<path d="M2 5h9.5M9 2.5 11.5 5 9 7.5M12 9H2.5M5 6.5 2.5 9 5 11.5"/>']];
- function area({playback:{heroNames,capabilities:{hasMonkeyKing}={},stolen,castList},viewport:{px,unit,zoom,inView},paint:{ctx,path,circle,band},overlay:{label,unitGroups}},z){
+ function area({playback:{heroNames,capabilities:{hasMonkeyKing}={},stolen,castList},viewport:{px,unit,zoom,inView},paint:{ctx,path,circle,band,hatch},overlay:{label,unitGroups}},z){
   const water=actor=>Replay.key(heroNames[actor])==='morphling';
   const monkey=actor=>hasMonkeyKing&&Replay.key(heroNames[actor])==='monkey_king';
   const monkeyBasics=(actor,id)=>monkey(actor)||hasMonkeyKing&&
@@ -43,7 +43,12 @@ register('monkey_king',{
       ctx.restore();
       return;
     }
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }

@@ -483,6 +483,50 @@ register(
           at
         };
       }
+      function drawChain(path, a, b, tint) {
+        const dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          len = Math.hypot(dx, dy);
+        if (len < 1) return;
+        path([a, b], '#130d0ecc', 3.4);
+        path([a, b], tint + 'c4', 1.25);
+        const step = 7,
+          n = Math.floor(len / step),
+          ux = dx / len,
+          uy = dy / len,
+          pxv = -uy,
+          pyv = ux;
+        for (let i = 1; i < n; i++) {
+          const cx = a[0] + ux * i * step,
+            cy = a[1] + uy * i * step,
+            lw = i % 2 ? 2.1 : 1.3;
+          path(
+            [
+              [cx - pxv * lw, cy - pyv * lw],
+              [cx + pxv * lw, cy + pyv * lw]
+            ],
+            i % 2 ? '#ffe6d2d8' : tint,
+            i % 2 ? 1.25 : 1.05
+          );
+        }
+      }
+      function drawHookHead(path, circle, tip, angle, tint) {
+        const c = Math.cos(angle),
+          s = Math.sin(angle);
+        const pt = (x, y) => [tip[0] + x * c - y * s, tip[1] + x * s + y * c];
+        const spine = [pt(-7, 0), pt(3.5, 0)];
+        const sickle = [pt(3.5, 0), pt(1, 5.2), pt(-4.8, 6.2), pt(-6.2, 3.1)];
+        const barb = [pt(1.2, 0), pt(-2.8, -3.8)];
+        for (const [stroke, lw] of [
+          ['#140d0e', 3.6],
+          [tint, 1.85]
+        ]) {
+          path(spine, stroke, lw);
+          path(sickle, stroke, lw);
+          path(barb, stroke, lw * 0.9);
+        }
+        circle(...pt(3.5, 0), 1.5, '#fff4eb');
+      }
       function draw({
         scene,
         points,
@@ -501,8 +545,6 @@ register(
         path,
         band,
         circle,
-        drawHookHead,
-        drawChain,
         label,
         zoom
       }) {
@@ -607,8 +649,8 @@ register(
             const edge = size / 2 + 3,
               head = attached ? [tip[0] - edge * Math.cos(angle), tip[1] - edge * Math.sin(angle)] : tip;
             if (s.trail) arrow(px(s.trail), a, '#ffcc76', 2.2);
-            drawChain(a, head, ink);
-            drawHookHead(head, angle, ink);
+            drawChain(path, a, head, ink);
+            drawHookHead(path, circle, head, angle, ink);
             if (s.latched) {
               circle(...tip, attached ? edge : 6, attached ? null : '#1d160b63', ink, 1.6);
               if (zoom >= 2) label(claw, tip, 3, -0.9, art(claw), s.tree ? '挂树' : '抓住', ink);

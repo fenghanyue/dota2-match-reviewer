@@ -4,7 +4,29 @@ register('rattletrap',{
  const cgCogs='rattletrap_power_cogs';
  const cgHook='rattletrap_hookshot';
  const cgFlare='rattletrap_rocket_flare';
- function area({points,time,viewport:{px,unit,inView,size,zoom},playback:{heroNames},paint:{circle,path,band,ctx},overlay:{label,unitGroups}},z){
+ function drawChain(path,a,b,tint){
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(len<1)return;
+  path([a,b],'#130d0ecc',3.4);
+  path([a,b],tint+'c4',1.25);
+  const step=7,n=Math.floor(len/step),ux=dx/len,uy=dy/len,pxv=-uy,pyv=ux;
+  for(let i=1;i<n;i++){
+   const cx=a[0]+ux*i*step,cy=a[1]+uy*i*step,lw=i%2?2.1:1.3;
+   path([[cx-pxv*lw,cy-pyv*lw],[cx+pxv*lw,cy+pyv*lw]],i%2?'#ffe6d2d8':tint,i%2?1.25:1.05);
+  }
+ }
+ function drawHookHead(path,circle,tip,angle,tint){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const pt=(x,y)=>[tip[0]+x*c-y*s,tip[1]+x*s+y*c];
+  const spine=[pt(-7,0),pt(3.5,0)];
+  const sickle=[pt(3.5,0),pt(1,5.2),pt(-4.8,6.2),pt(-6.2,3.1)];
+  const barb=[pt(1.2,0),pt(-2.8,-3.8)];
+  for(const [stroke,lw] of [['#140d0e',3.6],[tint,1.85]]){
+   path(spine,stroke,lw);path(sickle,stroke,lw);path(barb,stroke,lw*.9);
+  }
+  circle(...pt(3.5,0),1.5,'#fff4eb');
+ }
+ function area({points,time,viewport:{px,unit,inView,size,zoom},playback:{heroNames},paint:{circle,path,band,hatch,ctx},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
@@ -48,7 +70,12 @@ register('rattletrap',{
   }
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }
@@ -97,7 +124,7 @@ register('rattletrap',{
     if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
  }
- function move({scene,points,viewport:{px,size},paint:{drawChain,path,arrow,circle}},m){
+ function move({scene,points,viewport:{px,size},paint:{path,arrow,circle}},m){
   const a = px(m.origin),
     b = px(m.dest),
     dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -106,7 +133,7 @@ register('rattletrap',{
     const z = scene.areas.find(z => z.cast === m.cast && z.latch);
     if (z) {
       const pin = points.find(p => p.i === z.target);
-      drawChain(b, pin ? [pin.u, pin.v] : px(z.point), z.ally ? '#67ffc1' : color(m.key));
+      drawChain(path,b, pin ? [pin.u, pin.v] : px(z.point), z.ally ? '#67ffc1' : color(m.key));
     }
   }
   if (m.key === cgCogs || m.key === cgHook) {
@@ -143,7 +170,7 @@ register('rattletrap',{
   const note = ['自动关', '自动开', '触发'][action.type];
   label(k, a, 7, -1.38, art(k), zoom >= 2 ? title(k) + ' · ' + note : note);
  }
- function flight({points,viewport:{px,zoom,size,unit,inView},paint:{arrow,circle,drawChain,drawHookHead,path,band,ctx},overlay:{label,reserve,trails}},f){
+ function flight({points,viewport:{px,zoom,size,unit,inView},paint:{arrow,circle,path,band,ctx},overlay:{label,reserve,trails}},f){
   const a = px(f.tail),
     b = px(f.head),
     tint = f.attack ? '#f8e5c7' : color(f.key);
@@ -156,8 +183,8 @@ register('rattletrap',{
   if (f.key === cgHook) {
     const origin = px(f.origin);
     reserve(b[0] - 10, b[1] - 10, 20, 20);
-    drawChain(origin, b, tint);
-    drawHookHead(b, Math.atan2(b[1] - origin[1], b[0] - origin[0]), tint);
+    drawChain(path,origin, b, tint);
+    drawHookHead(path,circle,b, Math.atan2(b[1] - origin[1], b[0] - origin[0]), tint);
     if (zoom >= 2) label(f.key, b, 3, -1, art(f.key));
     return;
   }

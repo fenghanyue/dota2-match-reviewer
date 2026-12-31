@@ -4,14 +4,23 @@ register('rubick',{
  const steal='rubick_spell_steal';
  const lift='rubick_telekinesis';
  const bolt='rubick_fade_bolt';
- function area({viewport:{px,unit,zoom,inView},paint:{band,path,ctx,circle},overlay:{label,unitGroups}},z){
+ function displacement(path,arrow,circle,a,b,ink){
+  if(Math.hypot(a[0]-b[0],a[1]-b[1])<1)return;
+  path([a,b],'#16142f',4);arrow(a,b,ink,2.4);circle(...a,2.3,ink,'#16142f',1);
+ }
+ function area({viewport:{px,unit,zoom,inView},paint:{band,hatch,path,ctx,circle},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
     tint = color(k);
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }
@@ -191,7 +200,7 @@ register('rubick',{
     text,'--mark-color:'+tint+';',true,true))label(m.key,[pin.u,pin.v],1,-1.57,icon,name,tint);
   }
  }
- function drawLifts({scene,viewport:{px,unit,inView},paint:{circle,displacement,arrow},overlay:{pinAnnotation}}){
+ function drawLifts({scene,viewport:{px,unit,inView},paint:{path,circle,arrow},overlay:{pinAnnotation}}){
   for(const m of scene.lifts||[]){
    const at=px(m.point),[x,y]=at,tint=color(lift);
    if(m.radius){
@@ -199,7 +208,7 @@ register('rubick',{
     circle(x,y,r,'#7bff4d25',tint,1.65);
     circle(x,y,r*(.35+.65*m.phase),null,'#dfffcba0',1);
    }
-   if(m.origin)displacement(px(m.origin),at,tint);
+   if(m.origin)displacement(path,arrow,circle,px(m.origin),at,tint);
    if(m.aim){
     const [u,v]=px(m.aim),length=Math.hypot(u-x,v-y),ratio=Math.min(1,54/length);
     if(length>5)arrow(at,[x+(u-x)*ratio,y+(v-y)*ratio],tint,2,true);

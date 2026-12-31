@@ -4,7 +4,29 @@ register('shredder',{
  const chakram='shredder_chakram';
  const timber='shredder_timber_chain';
  const whirl='shredder_whirling_death';
- function area({time,viewport:{inView,px,unit,zoom},paint:{circle,path,ctx,band},overlay:{label,unitGroups}},z){
+ function drawChain(path,a,b,tint){
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(len<1)return;
+  path([a,b],'#130d0ecc',3.4);
+  path([a,b],tint+'c4',1.25);
+  const step=7,n=Math.floor(len/step),ux=dx/len,uy=dy/len,pxv=-uy,pyv=ux;
+  for(let i=1;i<n;i++){
+   const cx=a[0]+ux*i*step,cy=a[1]+uy*i*step,lw=i%2?2.1:1.3;
+   path([[cx-pxv*lw,cy-pyv*lw],[cx+pxv*lw,cy+pyv*lw]],i%2?'#ffe6d2d8':tint,i%2?1.25:1.05);
+  }
+ }
+ function drawHookHead(path,circle,tip,angle,tint){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const pt=(x,y)=>[tip[0]+x*c-y*s,tip[1]+x*s+y*c];
+  const spine=[pt(-7,0),pt(3.5,0)];
+  const sickle=[pt(3.5,0),pt(1,5.2),pt(-4.8,6.2),pt(-6.2,3.1)];
+  const barb=[pt(1.2,0),pt(-2.8,-3.8)];
+  for(const [stroke,lw] of [['#140d0e',3.6],[tint,1.85]]){
+   path(spine,stroke,lw);path(sickle,stroke,lw);path(barb,stroke,lw*.9);
+  }
+  circle(...pt(3.5,0),1.5,'#fff4eb');
+ }
+ function area({time,viewport:{inView,px,unit,zoom},paint:{circle,path,ctx,band,hatch},overlay:{label,unitGroups}},z){
   // Animate from elapsed game time. Keep a small readable hub at low
   // zoom without inflating the hit radius in world space.
   function saw(point,r,retract=false){
@@ -36,7 +58,12 @@ register('shredder',{
   }
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }
@@ -80,7 +107,7 @@ register('shredder',{
     if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
  }
- function move({points,viewport:{px,zoom},overlay:{label},paint:{path,drawChain,circle,arrow}},m){
+ function move({points,viewport:{px,zoom},overlay:{label},paint:{path,circle,arrow}},m){
   const a = px(m.origin),
     b = px(m.dest),
     dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -95,7 +122,7 @@ register('shredder',{
     const tip = px(m.tree),
       ink = color(timber);
     if (dist > 3) path([a, b], ink + 'a0', 2, [3, 2]);
-    drawChain(anchor, tip, ink);
+    drawChain(path,anchor, tip, ink);
     circle(...tip, 6, '#26492c', '#b1fc94', 1.6);
     const [x, y] = tip;
     path([[x - 3, y + 1], [x, y - 3], [x + 3, y + 1], [x - 3, y + 1]], '#c6ffac', 1.4);
@@ -129,7 +156,7 @@ register('shredder',{
   const note = ['自动关', '自动开', '触发'][action.type];
   label(k, a, 7, -1.38, art(k), zoom >= 2 ? title(k) + ' · ' + note : note);
  }
- function flight({time,points,viewport:{inView,px,zoom,unit},paint:{circle,path,ctx,drawChain,drawHookHead,arrow,band},overlay:{label,trails}},f){
+ function flight({time,points,viewport:{inView,px,zoom,unit},paint:{circle,path,ctx,arrow,band},overlay:{label,trails}},f){
   // Animate from elapsed game time. Keep a small readable hub at low
   // zoom without inflating the hit radius in world space.
   function saw(point,r,retract=false){
@@ -156,8 +183,8 @@ register('shredder',{
   if (f.key === timber) {
     const pin = points.find(q => q.i === f.actor),
       anchor = pin ? [pin.u, pin.v] : f.casterPoint ? px(f.casterPoint) : a;
-    drawChain(anchor, b, tint);
-    drawHookHead(b, Math.atan2(b[1] - anchor[1], b[0] - anchor[0]), tint);
+    drawChain(path,anchor, b, tint);
+    drawHookHead(path,circle,b, Math.atan2(b[1] - anchor[1], b[0] - anchor[0]), tint);
     if (zoom >= 1.8 && inView(b, 8)) label(f.key, b, 3, -.9, art(f.key), title(f.key), tint, f.cast);
     return;
   }

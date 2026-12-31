@@ -5,7 +5,7 @@ register('largo',{
  const rhapsody='largo_amphibian_rhapsody';
  const songLines={'largo_song_fight_song':['#ff676a',[]],'largo_song_double_time':['#65caff',[8,4]],'largo_song_good_vibrations':['#7bffac',[2,3]]};
  const lick='largo_catchy_lick';
- function area({viewport:{px,unit,zoom,inView},paint:{circle,band,path,ctx},overlay:{label,unitGroups}},z){
+ function area({viewport:{px,unit,zoom,inView},paint:{circle,band,hatch,path,ctx},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
@@ -18,7 +18,12 @@ register('largo',{
   }
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }

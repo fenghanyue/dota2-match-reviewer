@@ -5,7 +5,7 @@ register('medusa',{
  const gaze='medusa_stone_gaze';
  const gazeSelf='modifier_medusa_stone_gaze';
  const stoneGlyph='<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.2 7.3 4.6 3l4.1-1 3.4 4.7-1.8 4.8H4zM4.6 3l2.5 4.8 5-1.1M7.1 7.8 4 11.5"/></svg>';
- function area({viewport:{px,unit,inView,zoom},paint:{ctx,circle,band,path},overlay:{label,unitGroups}},z){
+ function area({viewport:{px,unit,inView,zoom},paint:{ctx,circle,band,hatch,path},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
@@ -24,7 +24,12 @@ register('medusa',{
   }
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }

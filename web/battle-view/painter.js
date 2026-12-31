@@ -12,10 +12,10 @@ function mountCanvas({canvas,labels,quick},model,playback,dispatch,catalog){
   const unit=Math.abs(px([1000,0])[0]-px([0,0])[0])/1000;
   const inView=([x,y],r=0)=>x>=-r&&x<=w+r&&y>=-r&&y<=h+r;
   const viewport={px,project,w,h,zoom,unit,size,inView};
-  const paint=createBrush(ctx,unit,tau);
+  const paint=createBrush(ctx,tau);
   const overlay=createLabels({scene,points,viewport,paint},labels,catalog);
   const {reserve,free,place,pinAnnotation,label}=overlay;
-  const {path,circle,arrow,band,drawHookHead,drawChain}=paint;
+  const {path,circle,arrow,band}=paint;
   Object.assign(overlay,{
    anchors:new Map(),copyAnchors:new Set(),claimed:new Set(),unitGroups:new Set(),
    rainCenters:new Map(),trails:[],layout:{floor:h}
@@ -44,7 +44,7 @@ function mountCanvas({canvas,labels,quick},model,playback,dispatch,catalog){
   for(const rule of model.heroRules){
    if(rule.drawWhen&&!rule.drawWhen.some(k=>scene[k]?.length??scene[k]?.size??!!scene[k]))continue;
    const tools={scene,points,ctx,path,circle,px,unit,size,pinAnnotation,art,label,clamp,inView,
-    arrow,band,place,reserve,zoom,time,free,w,h,drawHookHead,drawChain};
+    arrow,band,place,reserve,zoom,time,free,w,h};
    if(!ReplayProfile.enabled){rule.draw(tools);continue}
    const token=ReplayProfile.owner(rule.id,'view');
    try{rule.draw(tools)}finally{ReplayProfile.leave(token)}

@@ -5,7 +5,7 @@ register('batrider',{
  const napalm='batrider_sticky_napalm';
  const flame='batrider_flamebreak';
  const lasso='batrider_flaming_lasso';
- function area({viewport:{px,unit,zoom,inView},paint:{ctx,circle,band,path},overlay:{label,unitGroups}},z){
+ function area({viewport:{px,unit,zoom,inView},paint:{ctx,circle,band,hatch,path},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
@@ -21,7 +21,12 @@ register('batrider',{
   }
   if (z.axis) {
     const end = px(z.axis);
-    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (r > 0) {
+      const start = [x, y], wall = z.shape === 2, ink = wall ? '#a0e8ff' : tint;
+      band(start, end, r, r, ink, wall, z.warning);
+      if (wall && !z.warning)
+        hatch(start, end, r, ink, '#e1f9fece', z.formation == null ? null : z.formation * unit);
+    } else path([[x, y], end], '#ccacff', 2.5);
     if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
     return;
   }
