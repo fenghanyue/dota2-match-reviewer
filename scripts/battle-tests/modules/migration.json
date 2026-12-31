@@ -1,0 +1,4 @@
+{
+  "paths": ["scripts/report-battle-migration.py", "docs/battle/issue-78/baseline.tsv"],
+  "tests": [{"command": "python3", "script": "scripts/report-battle-migration.py", "args": []}]
+}
