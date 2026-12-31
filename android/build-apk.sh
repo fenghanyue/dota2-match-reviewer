@@ -6,6 +6,9 @@ if [ "$#" != 2 ]; then
   echo "usage: $0 WEB_DIR OUTPUT_APK" >&2; exit 2
 fi
 web=$1; output=$2
+if [[ $(cd "$web" && pwd -P) == $(cd "$here/../web" && pwd -P) ]]; then
+  node "$here/../scripts/build-player.cjs" --if-needed
+fi
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 platform=${ANDROID_PLATFORM_JAR:-${sdk:+$sdk/platforms/android-35/android.jar}}
 bt=${ANDROID_BUILD_TOOLS:-${sdk:+$sdk/build-tools/35.0.0}}

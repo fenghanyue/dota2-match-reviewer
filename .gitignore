@@ -17,3 +17,9 @@ web/assets/minimap/
 web/assets/map742/
 web/assets/catalog.json
 .dota-asset-cache/
+
+# Local offline bundles. Each owner commits its own source only.
+.battle-player-cache
+web/battle-index.js
+web/battle-status.js
+web/battle-draw.js
