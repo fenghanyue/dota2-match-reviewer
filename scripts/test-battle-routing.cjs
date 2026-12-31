@@ -81,6 +81,61 @@ function indentation(){
  ])assert.equal(compactScript(text),text);
 }
 
+function profileCatalog(){
+ // Index-only events have no manifest or corresponding presentation bundle.
+ // Publishing the static catalog must not load even one definition factory.
+ const registry=fs.readFileSync(path.join(__dirname,'../web/battle/registry.js'),'utf8');
+ const modules=new Map([['events_only',{make:()=>assert.fail('unexpected lazy factory')}]]);
+ for(const globals of [{},{ReplayProfile:{enabled:false}}]){
+  const build=vm.runInNewContext(registry+'\nbuildBattleSources;',globals);
+  assert.ok(build(modules,{}).registered('events_only'));
+ }
+ const context=vm.createContext({performance,URLSearchParams,location:{search:''}});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/replay-profile.js'),'utf8'),context);
+ vm.runInContext(registry,context);
+ vm.runInContext('buildBattleSources',context)(modules,{});
+ const profile=vm.runInContext('ReplayProfile',context);
+ assert.deepEqual([...profile.snapshot().inactive],['events_only']);
+ profile.start();
+ profile.leave(profile.owner('events_only','index'));
+ assert.deepEqual([...profile.stop().active],['events_only']);
+ assert.deepEqual([...profile.snapshot().inactive],[]);
+ profile.start();
+ assert.deepEqual([...profile.stop().inactive],['events_only']);
+
+ // Check the actual script set against the independently listed files.
+ const expected=[];
+ for(const kind of ['events','heroes','items','units']){
+  const dir=path.join(__dirname,'../battle',kind);
+  for(const id of fs.readdirSync(dir)){
+   const owner=path.join(dir,id);
+   if(fs.statSync(owner).isDirectory()&&fs.readdirSync(owner).some(name=>name==='manifest.json'||name.endsWith('.js')))
+    expected.push(id);
+  }
+ }
+ expected.sort();
+ const player=require('./player-source.cjs');
+ const page=vm.createContext({
+  console,performance,URLSearchParams,location:{search:''},localStorage:{getItem:()=>null},
+  fetch:()=>new Promise(()=>{})
+ });
+ for(const file of player.files('all')){
+  if(file!=='map-tiles.js')vm.runInContext(player.source(file),page,{filename:file});
+ }
+ const actual=vm.runInContext('ReplayProfile',page);
+ assert.deepEqual([...actual.snapshot().inactive],expected);
+ actual.start();
+ const raw=vm.runInContext('BattleSources.descriptors()',page);
+ const indexed=[...raw].map(row=>row.id).sort();
+ for(const id of indexed)actual.leave(actual.owner(id,'index'));
+ const result=actual.stop();
+ assert.deepEqual([...result.active],indexed);
+ assert.deepEqual([...result.active,...result.inactive].sort(),expected);
+ actual.start();
+ assert.deepEqual([...actual.stop().inactive],expected);
+ console.log('PASS profile catalog before playback, during playback and after restart:',expected.length,'sources');
+}
+
 function scenario(includeUnrelated,tracing){
  const calls=[],inputs=[],frames=[];
  const modules=new Map();
@@ -276,6 +331,7 @@ manifests();
 labels();
 indentation();
 comparisons();
+profileCatalog();
 const original=scenario(true,false);
 assert.deepEqual(original,scenario(false,false));
 assert.deepEqual(original,scenario(true,true));

@@ -34,6 +34,9 @@ function buildBattleSources(registrations, ownership) {
     for (const g of spec.globals || []) route(globalOwners, g, id);
     for (const name of spec.objectives || []) route(objectiveOwners, name, id);
   }
+  // An event source may have no manifest or other player layer. Include it
+  // in the profile catalog even in replays that never instantiate it.
+  profile?.register?.(registrations.keys());
   function owner(key) {
     const direct = owners.get(key);
     if (direct) return direct;
