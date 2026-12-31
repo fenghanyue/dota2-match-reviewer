@@ -1,0 +1,268 @@
+{
+  "baseline": "13d3fb0411a32e19add21643a75953ef4d528b49",
+  "subject": "9168539206",
+  "originalFailure": [
+    "AssertionError [ERR_ASSERTION]: 9168539206.json hidden wave 1150433",
+    "",
+    "1 !== 0"
+  ],
+  "inputs": [
+    {
+      "id": "9165199984",
+      "fileSha256": "18ed3ecc2a8058f249125f88cc34dc3889fd4ab359beca364ed90829e8966fb3",
+      "instants": 956
+    },
+    {
+      "id": "9166599963",
+      "fileSha256": "5fc04f82a0ee13641efa4e7a9f84d0c434bb42f7ff74c9f610b321f499e7bcec",
+      "instants": 968
+    },
+    {
+      "id": "9166799954",
+      "fileSha256": "f502961343775e4eeafd3e75dfcf86d42d12689d0a69f88d8cc483e775712ea3",
+      "instants": 1043
+    },
+    {
+      "id": "9168539206",
+      "fileSha256": "0a79ef5add9c29df4c05ed99dc5b8c1e0ea3b83d748b36266d1d9f6a9127e93d",
+      "instants": 1098
+    }
+  ],
+  "loaders": [
+    "scripts/test-battle.cjs (13d3fb0)",
+    "scripts/battle-tests/player.cjs"
+  ],
+  "sameOutput": true,
+  "report": [
+    "PASS 9165199984.json 956 boundary times × three views",
+    "PASS 9166599963.json 968 boundary times × three views",
+    "PASS 9166799954.json 1043 boundary times × three views",
+    "PASS 9168539206.json 1098 boundary times × three views",
+    "PASS Morphling {",
+    "  games: 4,",
+    "  samples: 4065,",
+    "  waves: 257,",
+    "  waveMoves: 257,",
+    "  waveHits: 94,",
+    "  strikes: 131,",
+    "  knockbacks: 88,",
+    "  stuns: 92,",
+    "  toAgi: 187,",
+    "  toStr: 218,",
+    "  casts: 26,",
+    "  windows: 26,",
+    "  forms: 51,",
+    "  illusion: 3,",
+    "  copied: 79,",
+    "  shardMatches: 1,",
+    "  scepterMatches: 0",
+    "}"
+  ],
+  "cast": {
+    "i": 1622,
+    "key": "morphling_waveform",
+    "caster": "rubick",
+    "c": [
+      1150400,
+      30,
+      8,
+      -1,
+      15,
+      2523513,
+      2917142,
+      0,
+      42046,
+      3,
+      1,
+      5,
+      16,
+      20071,
+      12324,
+      42040,
+      0,
+      0,
+      0,
+      1150400
+    ]
+  },
+  "move": [
+    1150433,
+    1151300,
+    1622,
+    8,
+    20052,
+    12287,
+    20547,
+    13231,
+    15
+  ],
+  "columns": [
+    "millisecond",
+    "all",
+    "rad",
+    "dire"
+  ],
+  "moveSample": [
+    "actor",
+    "landed",
+    "point"
+  ],
+  "oldPlayer": [
+    [
+      1150432,
+      [],
+      [],
+      []
+    ],
+    [
+      1150433,
+      [
+        [
+          8,
+          0,
+          [
+            20071,
+            12324
+          ]
+        ]
+      ],
+      [],
+      [
+        [
+          8,
+          0,
+          [
+            20071,
+            12324
+          ]
+        ]
+      ]
+    ],
+    [
+      1150434,
+      [
+        [
+          8,
+          0,
+          [
+            20071.582089552237,
+            12325.10447761194
+          ]
+        ]
+      ],
+      [],
+      [
+        [
+          8,
+          0,
+          [
+            20071.582089552237,
+            12325.10447761194
+          ]
+        ]
+      ]
+    ],
+    [
+      1150866,
+      [
+        [
+          8,
+          0,
+          [
+            20322.20895522388,
+            12803.44776119403
+          ]
+        ]
+      ],
+      [],
+      [
+        [
+          8,
+          0,
+          [
+            20322.20895522388,
+            12803.44776119403
+          ]
+        ]
+      ]
+    ],
+    [
+      1151299,
+      [
+        [
+          8,
+          0,
+          [
+            20546.82089552239,
+            13230.194029850747
+          ]
+        ]
+      ],
+      [],
+      [
+        [
+          8,
+          0,
+          [
+            20546.82089552239,
+            13230.194029850747
+          ]
+        ]
+      ]
+    ],
+    [
+      1151300,
+      [
+        [
+          8,
+          1,
+          [
+            20547,
+            13231
+          ]
+        ]
+      ],
+      [],
+      [
+        [
+          8,
+          1,
+          [
+            20547,
+            13231
+          ]
+        ]
+      ]
+    ],
+    [
+      1152059,
+      [
+        [
+          8,
+          1,
+          [
+            20547,
+            13231
+          ]
+        ]
+      ],
+      [],
+      [
+        [
+          8,
+          1,
+          [
+            20547,
+            13231
+          ]
+        ]
+      ]
+    ],
+    [
+      1152060,
+      [],
+      [],
+      []
+    ]
+  ]
+}

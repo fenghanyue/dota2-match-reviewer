@@ -95,13 +95,59 @@ function synthetic(){
  assert.ok(!copy(load(unknown).at(5.1),0),'unknown target with no unit evidence');
  console.log('PASS Morphling, quick shifts, shard, replica launches, illusion, native/legacy forms, fog, filters and seeking');
 }
-function audit(dir){
+// The wave is visible on the moving caster's side. In 9168539206 the
+// other team has its own Waveform, cast 1622, during our audit window.
+function checkWaves(expected, scene, t, label) {
+ const moves = matching(scene.moves, wave);
+ assert.equal(moves.length, expected.length, label + ' wave count ' + t);
+ for (const r of expected) {
+  const shown = moves.filter(m => m.cast === r[2]);
+  assert.equal(shown.length, 1, label + ' wave cast ' + r[2]);
+  const m = shown[0];
+  assert.equal(m.actor, r[3], label + ' wave actor ' + t);
+  assert.equal(m.ended, t >= r[1], label + ' wave arrival ' + t);
+  assert.deepEqual(Array.from(m.origin), r.slice(4, 6));
+  if (m.ended) assert.deepEqual(Array.from(m.dest), r.slice(6, 8));
+ }
+}
+function copiedWave(d, at, rows) {
+ const r = [1150433,1151300,1622,8,20052,12287,20547,13231,15];
+ const cast = d.battle.casts[1622];
+ assert.deepEqual([d.heroNames[3],d.teams[3],d.heroNames[8],d.teams[8]], ['morphling',2,'rubick',3]);
+ assert.deepEqual(cast, [1150400,30,8,-1,15,2523513,2917142,0,42046,3,1,5,16,20071,12324,42040,0,0,0,1150400]);
+ assert.equal(d.battle.names[cast[1]], wave);
+ assert.deepEqual(rows.filter(m => m[3] !== 3), [r]);
+ const samples = [
+  [1150432, null], [1150433, [20071,12324]], [1150866, [20322.20895522388,12803.44776119403]],
+  [1151299, [20546.82089552239,13230.194029850747]], [1151300, [20547,13231]],
+  [1152059, [20547,13231]], [1152060, null]
+ ];
+ for (const [t,point] of [...samples,...samples.slice().reverse(),...samples]) {
+  for (const side of ['all','rad','dire']) {
+   const scene=at(t/1000,side), visible=point && side !== 'rad';
+   checkWaves(visible ? [r] : [], scene, t, side);
+   if (visible) assert.deepEqual(Array.from(matching(scene.moves,wave)[0].dest),point);
+  }
+ }
+ const wrong = (expected, t, ...moves) =>
+  assert.throws(() => checkWaves(expected,{moves},t,'negative'), assert.AssertionError);
+ const m = matching(at(1151.3,'dire').moves,wave)[0];
+ wrong([],1151300,m); // exposing the stolen wave on the enemy side
+ wrong([r],1151300); // missing on the caster's side
+ wrong([r],1151300,m,m);
+ wrong([r],1151300,{...m,actor:3});
+ wrong([r],1151300,{...m,cast:1621});
+ wrong([r],1151299,m);
+ wrong([r],1151300,{...m,dest:[20546,13231]});
+ wrong([],1152060,m);
+}
+function audit(dir, open=load){
  const totals={games:0,samples:0,waves:0,waveMoves:0,waveHits:0,strikes:0,knockbacks:0,stuns:0,
   toAgi:0,toStr:0,casts:0,windows:0,forms:0,illusion:0,copied:0,shardMatches:0,scepterMatches:0};
  for(const file of fs.readdirSync(dir).filter(f=>/^\d{10}\.json$/.test(f)).sort()){
   const d=JSON.parse(fs.readFileSync(path.join(dir,file))),j=d.heroNames.indexOf('morphling');
   if(j<0)continue;
-  const b=d.battle,{at,run,index}=load(d),key=c=>b.names[c[1]],skill=r=>key(b.casts[r[2]]);
+  const b=d.battle,{at,run,index}=open(d),key=c=>b.names[c[1]],skill=r=>key(b.casts[r[2]]);
   const own=d.teams[j]===2?'rad':'dire',other=own==='rad'?'dire':'rad',ms=t=>Math.round(t*1000);
   const casts=b.casts.filter(c=>c[2]===j),states=run('statuses'),times=new Set();
   function boundary(from,to){
@@ -132,9 +178,14 @@ function audit(dir){
   for(const list of states)for(const s of list)if(s.skill===strike&&s.kind===stun&&s.end>s.from){
    totals.stuns++;boundary(ms(s.from),ms(s.end));
   }
+  const waves=[];
   for(const r of b.moves){
    const k=skill(r);if(k!==wave&&k!==strike)continue;
    totals[k===wave?'waveMoves':'knockbacks']++;
+   if(k===wave){
+    waves.push(r);
+    boundary(r[1],r[1]+760);
+   }
    assert.equal(r[3],b.casts[r[2]][k===wave?2:3],file+' wrong moving actor');
    const found=at(r[1]/1000).moves.find(m=>m.cast===r[2]&&m.actor===r[3]);
    assert.ok(found?.ended,file+' missing endpoint '+r[1]);
@@ -148,14 +199,20 @@ function audit(dir){
   for(const t of times){
    const all=at(t/1000),home=at(t/1000,own),away=at(t/1000,other);
    assert.equal(copy(all,j)?.detail,copy(home,j)?.detail,file+' own copy '+t);
-   assert.equal(matching(away.moves,wave).length,0,file+' hidden wave '+t);
+   const active=waves.filter(r=>r[0]<=t && t<r[1]+760);
+   checkWaves(active,all,t,file+' all');
+   checkWaves(active.filter(r=>d.teams[r[3]]===d.teams[j]),home,t,file+' '+own);
+   checkWaves(active.filter(r=>d.teams[r[3]]!==d.teams[j]),away,t,file+' '+other);
    assert.ok(!mark(away,j,'base'),file+' stored return window '+t);
    for(const s of [home,away]){
     const side=s===home?own:other;
     for(const [target,marks] of s.badges)if(marks.some(m=>m.detail?.startsWith('morph-')))
      assert.ok(index.alive(target,t)&&index.known(target,t,side),file+' stale badge '+t);
-    for(const m of matching(s.moves,strike))assert.ok(index.known(j,t,side)&&index.known(m.actor,t,side));
-    for(const h of matching(s.hits,wave))assert.ok(index.known(j,t,side)&&index.known(h.target,t,side));
+    for(const m of matching(s.moves,strike)){
+     const caster=b.casts[m.cast][2];
+     assert.ok(index.known(caster,t,side)&&index.known(m.actor,t,side));
+    }
+    for(const h of matching(s.hits,wave))assert.ok(index.known(h.actor,t,side)&&index.known(h.target,t,side));
    }
   }
   totals.samples+=times.size;
@@ -180,6 +237,7 @@ function audit(dir){
    assert.ok(casts.some(c=>key(c)==='batrider_sticky_napalm'&&c[0]===1522633));
   }
   if(file==='9168539206.json'){
+   copiedWave(d,at,waves);
    for(const [t,skill] of [[1912200,'ogre_magi_fireblast'],[2348267,'beastmaster_primal_roar']]){
     const c=casts.find(c=>key(c)===str&&c[0]===t);assert.equal(c[10]&12,12,'shard and shift on');
     const s=at(t/1000);assert.ok(mark(s,j,'str')&&s.badges.get(j).some(m=>m.key===stun&&m.skill===skill));
@@ -194,6 +252,7 @@ function audit(dir){
   console.log('PASS',file,times.size,'boundary times × three views');
  }
  assert.ok(totals.games>0);console.log('PASS Morphling',totals);
+ return totals;
 }
 
 module.exports={synthetic,audit};

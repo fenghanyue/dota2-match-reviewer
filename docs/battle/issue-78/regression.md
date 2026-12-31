@@ -25,6 +25,7 @@
 | 样本与来源 | 原始观测与结论 | 如何复核 |
 | --- | --- | --- |
 | 9165190982 凤凰 | 原版播放器拒绝第 86 条提示。7 个施法引用比对应射线起点晚 33 毫秒。新版保留射线与施法时间，将这 7 个指向未来的编号置为旧格式的无引用值。 | [逐字节替换、回放和反例](phoenix.md) |
+| 9168539206 变体精灵 | 夜魇拉比克施放偷来的技能，夜魇可见，天辉不可见。原测试把夜魇本方的一段位移判成泄露。两版播放器三视角相同。 | [四局和八个反例](#拉比克偷来的波浪形态) |
 | 9166909862 风暴之灵 | 原测试按技能原主人的队伍判定敌方，拒绝拉比克己方的轨迹。实际施法者不同，两个播放器输出相同。按真实施法者检查敌方零轨迹并增加双向反例。 | [双主体同刻施法](examples.md#拉比克偷来的球状闪电) |
 | 9165539324 `item_red_ledger` | [新版实录检查初跑](results/trace-first.json)中有 1 项失败。09:29.033 连续 3 条状态开始，前两条当刻结束，第三条到 11:18.667 移除。初版新增检查取了第一条去查第三条的移除时间。两版导出及三个状态对象、全选时结束前的图标逐字段一致。 | [本物品验收](../../../battle/items/item_red_ledger/trace.cjs) |
 
@@ -57,4 +58,24 @@ bash scripts/test-parser.sh HeroShredderChainTest HeroTinkerChannelTest
 ```sh
 node battle/heroes/riki/page-effects.cjs
 node scripts/capture-battle.cjs --effects "$WORK/check-effects" "$WORK/exported"
+```
+
+## 拉比克偷来的波浪形态
+
+[原测试](https://github.com/fenghanyue/dota2-match-reviewer/blob/13d3fb0411a32e19add21643a75953ef4d528b49/scripts/test-battle-morphling.cjs#L148-L159)以变体精灵的队伍为准，要求另一方看到的波浪形态总数始终为零。9168539206 的第 19 分 10.433 秒，天辉的槽位 3 是变体精灵，夜魇的槽位 8 是拉比克，后者施放了偷来的技能。施法 1622 从 1,150,400 毫秒开始，位移晚 33 毫秒出现，在 1,151,300 毫秒到达 [20547, 13231]。到达后再保留 760 毫秒。全局、天辉和夜魇看到的轨迹数依次为 1、0、1。
+
+[专项检查](../../../battle/heroes/morphling/checks.cjs)保留每个原始时刻，补上落点消失的前一毫秒和消失时刻。从原始位移按施法编号和行动者分别核对三视角的全部轨迹。四局（9165199984、9166599963、9166799954 和 9168539206）合计 257 段位移，256 段来自变体精灵，一段来自拉比克。两版播放器分别在同样的四份原版输入上验收 4,065 个时刻，每个时刻三个视角。另对拉比克的施法顺放、回拖、再次顺放各取七个时刻，核对坐标和落地状态。八个反例覆盖敌方泄露、己方丢失、重复、错误角色、错误编号、提前一毫秒、错误终点和到期残留。
+
+[原始错误、输入摘要、两版相同的验收输出和轨迹坐标](results/morphling-wave.json)。以下命令按[复核环境](recovery.md)约定执行，使用同一个专项分别驱动两个播放器。
+
+```bash
+mkdir -p "$WORK/wave"
+for id in 9165199984 9166599963 9166799954 9168539206; do
+  ln -s "$WORK/before/$id.json" "$WORK/wave/$id.json"
+done
+node -e 'require("./battle/heroes/morphling/checks.cjs").audit(process.argv[1], require(process.argv[2]).load)' \
+  "$WORK/wave" "$OLD/scripts/test-battle.cjs" > "$WORK/wave-before.log"
+node -e 'require("./battle/heroes/morphling/checks.cjs").audit(process.argv[1])' \
+  "$WORK/wave" > "$WORK/wave-after.log"
+cmp "$WORK/wave-before.log" "$WORK/wave-after.log"
 ```
