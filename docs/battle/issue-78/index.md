@@ -173,11 +173,33 @@ test "$result" -eq 1 &&
 
 [阵容外核对](../../../scripts/battle-tests/check_index_outside.cjs)读取场景对照表，逐个将启用英雄数与原始阵容的不同英雄数、表中阵容外来源数交叉核对。原始录像被两版拒绝的那一行须由已通过的修正对照补齐。这里和下方的目录核对均读取 `$CURRENT_EXPORTS`，即在基线输入的副本中将凤凰这一局替换为修正导出的文件。对明确涉及阵容外来源的每局，再核对输入摘要，在独立播放器中重建模型，逐一验证启用清单、测试侧原始依据和实际调用。
 
+阵容外复查会逐局创建新的隔离环境。首次尝试在单个 Node.js 进程运行时，设置的 1,170 MiB 堆上限在第 14 局触发了内存错误。下面把涉及阵容外来源的录像按每组最多 5 局分开复查，并按程序及输入摘要复用已完成的记录。最后再次读取整张表，核对每局的阵容与修正行，检查分组结果拼接后与汇总逐字节相同。
+
 ```sh
-node --expose-gc scripts/battle-tests/check_index_outside.cjs \
-  --input "$CURRENT_EXPORTS" --index docs/battle/issue-78/index-scenes.tsv \
-  --corrected docs/battle/issue-78/index-corrected.tsv --count 165 \
-  --out docs/battle/issue-78/results/index-outside.jsonl
+set -eu
+work=$(mktemp -d)
+index=docs/battle/issue-78/index-scenes.tsv
+out=docs/battle/issue-78/results/index-outside.jsonl
+check=scripts/battle-tests/check_index_outside.cjs
+awk -F '\t' -v dir="$work" '
+  NR == 1 { header=$0; for(i=1;i<=NF;i++) col[$i]=i; next }
+  $(col["status"]) == "MATCH" && $(col["outsideRosterHeroes"]) != "" {
+    name=sprintf("%s/part-%03d.tsv",dir,int(count / 5)+1)
+    count++
+    if (!used[name]++) print header > name
+    print $0 > name
+  }
+' "$index"
+for part in "$work"/part-*.tsv
+do
+  node --expose-gc --max-old-space-size=1170 "$check" \
+    --input "$CURRENT_EXPORTS" --cache "$work/cache" --index "$part" \
+    --count "$(($(wc -l < "$part") - 1))" --out "${part%.tsv}.jsonl"
+done
+node --expose-gc --max-old-space-size=1170 "$check" \
+  --input "$CURRENT_EXPORTS" --cache "$work/cache" --index "$index" \
+  --corrected docs/battle/issue-78/index-corrected.tsv --count 165 --out "$out"
+cat "$work"/part-*.jsonl | cmp - "$out"
 ```
 
 - `uniqueRows` 按单局和原始表中的行计数。同一行即使有多个有效键或关联两个来源，全局只计一次。每个来源的 `rows` 对同一行各计一次，`keys` 保留该行涉及的不同键。字典、战斗记录、原始状态、其他原始事件和已发布状态分栏统计。状态配对前的原始行与配对后发布的状态分别看待。
@@ -187,6 +209,28 @@ node --expose-gc scripts/battle-tests/check_index_outside.cjs \
 `9164874958` 的 4 条飞行使巨牙海民在建模时获得 5 次索引调用。常规 2,994 个场景都在短暂的飞行窗口以外，另查 84 个边界场景时有 48 次场景回调。`9165149911` 有幽鬼外观状态的 11 次增加和 11 次移除，载入时调用状态专项 24 次、索引 1 次，常规场景和另查的 198 个边界场景中该专项调用均为 0。`9166189874` 同时涉及这两个来源，合并时间点后查了 477 个边界场景和 477 次补帧，巨牙海民有 36 次场景回调，幽鬼为 0。回调数包含专项检查后决定隐藏的情形。
 
 核对入口内置了同一原始行含两个来源、同一来源多个键以及重复键的反例。另在独立副本里从结果表删去 `9164874958` 的阵容外登记、篡改输入摘要或把缓存内飞行数从 4 改成 3，三次均按预期拒绝。缓存是可选项，`--cache` 指向本机临时目录时按程序和输入摘要复用已完成的记录。
+
+### 阵容外事件的三视角输出
+
+[边界核对](check-index-boundaries.cjs)从原始字典、飞行、状态记录和已发布状态重建每局的采样时刻。逐条检查来源计数、原始行数和所有毫秒值。脚本按本次实录中出现的事件形态重建时刻。以后遇到其他形态时，记录数检查会提示补齐对应取样。每个时刻查询全图、天辉和夜魇三种视角，使用默认与全选两种设置。先正向再倒序查询，每次均比较两版的完整场景和前一秒内的短区间补帧，倒序结果还需与当时保留的正向快照一致。
+
+`distinctFlights` 按技能、来源和目标槽位、施法引用、弹道句柄和开始毫秒追溯到唯一原始行。`sampledEntries` 统计这些行在正向采样产生的标记次数。同一条飞行可以跨越多次采样。输出还包含各来源槽位、目标槽位、施法引用为 `-1` 的计数，原始状态与已发布状态分列。程序会拒绝有歧义的飞行身份、遗漏的原始行和采样时刻。
+
+例如 `9164874958` 和 `9166189874` 各有 4 条和 3 条阵容外雪球飞行。默认与全选的全图视角下，两局各有 16 和 12 个采样标记。天辉与夜魇各为 0。`9165149911` 和 `9166189874` 合计 68 条幽鬼外观状态增减，发布状态为 0。三局共查 3,036 个正反向场景和同量补帧，结果一致。
+
+```sh
+set -eu
+node docs/battle/issue-78/check-index-boundaries.cjs --self-test
+parts=$(mktemp -d)
+split -l 5 docs/battle/issue-78/results/index-outside.jsonl "$parts/samples-"
+for file in "$parts"/samples-??
+do
+  node --expose-gc --max-old-space-size=1700 docs/battle/issue-78/check-index-boundaries.cjs \
+    --baseline "$BASELINE" --input "$CURRENT_EXPORTS" \
+    --outside "$file" --out "$file.jsonl"
+done
+cat "$parts"/samples-??.jsonl > docs/battle/issue-78/results/index-boundaries.jsonl
+```
 
 ### 无关英雄的开销和分析开关
 
