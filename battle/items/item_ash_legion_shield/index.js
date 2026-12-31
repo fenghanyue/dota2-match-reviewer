@@ -1,4 +1,6 @@
 register('item_ash_legion_shield', {}, ({validKey, finite}) => {
+  const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
+  const defaultItem = () => false;
   function stateCategory(k, flags) {
     if (flags & 2) return 'root';
     if (flags & 4) return 'silence';
@@ -14,33 +16,65 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
     return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
   }
   function open({
+    slot,
+    visible,
+    known,
+    frames,
+    same,
     millis,
+    b,
+    allowedKey,
+    castKey,
+    showCast,
     enhanced,
     data,
     index,
-    castKey,
-    allowedKey,
     stateAllowed,
-    showCast,
-    b,
     hero,
     p,
     allowed,
-    same,
     sourceKnown,
     priority,
+    cfg,
     facts,
     worldPoint,
     own,
-    slot,
-    known,
     bearer,
-    cfg,
+    decode,
     last,
-    visible
+    sample
   }) {
     const castDuration = () => 1450;
     const switchEnds = new Map();
+    const firstLaunch = new Map();
+    function endedEarly([from, end, id, normal, handle, , , source]) {
+      return source !== -3 && end - from < normal - 80;
+    }
+    const targetVisibleUntil = new WeakMap();
+    function seenTrackingFlight(row, side, t) {
+      const target = row[4],
+        from = row[0];
+      if (!slot(target) || !visible(row[14], side) || !known(target, from, side) || !known(target, t, side))
+        return false;
+      if (!targetVisibleUntil.has(row)) {
+        let limit = row[1];
+        for (let i = Replay.frameIndex(frames, from / 1000) + 1; i < frames.length && frames[i][1] * 1000 <= limit; i++)
+          if (
+            !same(target, side) &&
+            (Replay.visible(frames[i][2]?.[target], side) !== true || !known(target, millis(frames[i][1]), side))
+          ) {
+            limit = millis(frames[i][1]);
+            break;
+          }
+        targetVisibleUntil.set(row, limit); // only ever queried by the caster's team
+      }
+      return t < targetVisibleUntil.get(row);
+    }
+    const trackCache = new WeakMap();
+    function acceptChannel(r, side) {
+      const c = b.casts[r[2]];
+      return allowedKey(castKey(c), c[2], c) && showCast(c, side, r[0]);
+    }
     function onStatuses(s) {
       const from = millis(s.from);
       if (enhanced && validKey(s.kind)) {
@@ -59,6 +93,9 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
       const at = c[0];
       index.add('cast', c, at, at + castDuration(castKey(c)), i);
     }
+    function onActions(a) {
+      index.add('action', a, a[0], a[0] + 760);
+    }
     function onRegions(r) {
       if (!Array.isArray(r[11]) || !Array.isArray(r[12])) return;
       index.add('regions', r, r[0], r[1]);
@@ -67,6 +104,40 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
       if (r[9] & 2048) {
         index.add('impact', r, r[0], r[0] + 275);
       } else if (r[9] & 1024 && r[6] > 0 && r[18] >= r[0]) index.add('impact', r, r[18], r[18] + 275);
+    }
+    function onFlights(r) {
+      index.add('flights', r, r[0], r[1]);
+      if (r[5] === 1 && r[6] >= 0) {
+        const c = b.casts[r[6]];
+        if (
+          c[3] < 0 &&
+          c[16] === 3 &&
+          c[6] > 0 &&
+          c[6] < 16777215 &&
+          r[7] === c[5] &&
+          r[16] === c[6] &&
+          r[2] === c[1] &&
+          Math.abs(r[0] - c[0]) <= 70
+        ) {
+          const first = firstLaunch.get(c);
+          if (!first || r[0] < first.time)
+            firstLaunch.set(c, {
+              time: r[0],
+              matches: r[8] === c[7]
+            });
+          else if (r[0] === first.time && r[8] === c[7]) first.matches = true;
+        }
+      }
+    }
+    function onHits(r) {
+      index.add('hits', r, r[0], r[0] + 360);
+    }
+    function onChannels(r) {
+      const end = r[1];
+      index.add('channels', r, r[0], end);
+      if (r[3] > 0 && (end > r[0] || (r[7] === -1 && end === r[0]))) {
+        if (endedEarly(r)) index.add('interrupted', r, end, end + 700);
+      }
     }
     function paintToggle(ev, frame) {
       const {row: r, extra} = ev;
@@ -110,6 +181,23 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
       };
       holder.push(mark);
     }
+    function paintAction(ev, frame) {
+      const {row: r, from} = ev;
+      const {out, t, side} = frame;
+      // Keep autocast and passive triggers private, even if the hero is visible.
+      const key = cfg(r[1]),
+        actor = r[2];
+      if (!allowedKey(key) || (side !== 'all' && !same(actor, side))) return;
+      const point = hero(actor, t, side);
+      if (point)
+        out.actions.push({
+          key,
+          actor,
+          point,
+          at: from,
+          type: r[5]
+        });
+    }
     function paintCast(ev, frame) {
       const {row: r, from, extra} = ev;
       const {out, t, side, items} = frame;
@@ -140,7 +228,8 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
           if (slot(target) && known(target, aimAt, side) && known(target, t, side))
             aim = c[17] > 0 && c[18] > 0 ? c.slice(17, 19) : hero(target, aimAt, side);
           else if (side === 'all' && c[16] > 0 && c[17] > 0 && c[18] > 0) {
-            aim = c.slice(17, 19);
+            const first = firstLaunch.get(c);
+            if (!first || (first.matches && first.time <= t)) aim = c.slice(17, 19);
           }
         }
         const stat = c[20];
@@ -183,6 +272,144 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
           }
         }
       }
+    }
+    function paintChannels(ev, frame) {
+      const {row: r, from, end} = ev;
+      const {out, t, side} = frame;
+      const c = b.casts[r[2]],
+        k = castKey(c);
+      if (!showCast(c, side, t)) return;
+      if (!allowedKey(k, c[2], c)) return;
+      const actor = c[2];
+      {
+        const place = (side === 'all' || same(actor, side)) && r[5] > 0 ? r.slice(5, 7) : null;
+        const dest = r[7] > 0 ? null : place;
+        if (r[7] > 0 && place && p.layers.areas && t >= r[8])
+          out.areas.push({
+            key: k,
+            actor,
+            cast: r[2],
+            point: place,
+            radius: r[7],
+            warning: true,
+            phase: (t - from) / 1000
+          });
+        const cue = {
+          key: k,
+          actor,
+          cast: r[2],
+          dest,
+          elapsed: t - from,
+          normal: r[3]
+        };
+        if (r[7] === -3 && t === end - 1) cue.truncated = true;
+        out.channels.push(cue);
+      }
+    }
+    function paintInterrupted(ev, frame) {
+      const {row: r} = ev;
+      const {out, t, side} = frame;
+      const c = b.casts[r[2]],
+        k = castKey(c);
+      if (!showCast(c, side, t)) return;
+      if (!allowedKey(k, c[2], c)) return;
+      const actor = c[2];
+      {
+        const cue = {
+          key: k,
+          actor,
+          cast: r[2],
+          interrupted: true
+        };
+        out.channels.push(cue);
+      }
+    }
+    function paintFlights(ev, frame) {
+      const {row: r, from} = ev;
+      const {out, t, side} = frame;
+      const k = cfg(r[2]),
+        attack = r[5] === 0;
+      const reflected = facts.reflectedFlight?.(r);
+      if (
+        !p.layers.flights ||
+        !(attack ? p.layers.attacks : allowedKey(reflected || k, r[3], reflected ? null : b.casts[r[6]]))
+      )
+        return;
+      const ownTracked =
+        side !== 'all' && r[5] === 1 && reflected && same(r[3], side) && seenTrackingFlight(r, side, t);
+      if (side !== 'all' && !ownTracked) return;
+      const elapsed = (t - from) / 1000;
+      let head, tail, cone;
+      if (r[5] === 2) {
+        const line = s => {
+          const v = Math.hypot(r[12], r[13]),
+            acc = Math.hypot(r[14], r[15]);
+          let dt = s;
+          if (acc > 0 && r[17] > 0) dt = Math.min(s, Math.max(0, (r[17] - v) / acc));
+          const x = r[12] * s + r[14] * dt * (s - dt / 2),
+            y = r[13] * s + r[15] * dt * (s - dt / 2);
+          const f = r[16] > 0 ? Math.min(1, r[16] / (Math.hypot(x, y) || 1)) : 1;
+          return [r[10] + x * f, r[11] + y * f];
+        };
+        head = line(elapsed);
+        tail = line(Math.max(0, elapsed - 0.24));
+        if (p.layers.areas && r[18] > 0 && r[19] > 0 && r[16] > 0) {
+          const fraction = Math.min(1, Math.hypot(head[0] - r[10], head[1] - r[11]) / r[16]);
+          cone = [r[10], r[11], r[18], r[18] + (r[19] - r[18]) * fraction];
+        }
+      } else {
+        if (!trackCache.has(r)) trackCache.set(r, decode(r[13]));
+        const path = trackCache.get(r);
+        const follow = at => {
+          const i = ownTracked && path ? last(path, at, 4) : -1;
+          if (i >= 0 && i + 4 < path.length && !known(r[4], path[i + 4], side)) return [path[i + 1], path[i + 2]];
+          return sample(path, at);
+        };
+        head = follow(t);
+        tail = follow(Math.max(from, t - (attack ? 95 : 180)));
+      }
+      if (head && tail && head.every(finite) && tail.every(finite)) {
+        const entry = {
+          key: k,
+          actor: r[3],
+          target: r[4],
+          attack,
+          head,
+          tail,
+          cone,
+          cast: r[6],
+          handle: r[9],
+          from,
+          targetHandle: r[5] !== 2 && r[4] < 0 ? r[8] : 0,
+          ...(reflected
+            ? {
+                reflected: true
+              }
+            : {})
+        };
+        out.flights.push(entry);
+      }
+    }
+    function paintHits(ev, frame) {
+      const {row: r, from, end} = ev;
+      const {out, t, side} = frame;
+      const named = cfg(r[1]),
+        k = named;
+      const reflected = facts.reflectedHit?.(r, k, side, t, from, end, out.hits);
+      if (reflected !== undefined) {
+        if (reflected) out.hits.push(reflected);
+        return;
+      }
+      if (!allowedKey(k) || !visible(r[4], side) || !known(r[3], from, side) || !known(r[3], t, side)) return;
+      if (side !== 'all' && (!known(r[2], from, side) || !known(r[2], t, side))) return;
+      out.hits.push({
+        key: k,
+        actor: r[2],
+        at: from,
+        target: r[3],
+        point: r.slice(5, 7),
+        phase: (t - from) / (end - from)
+      });
     }
     function paintRegions(ev, frame) {
       const {row: r, from} = ev;
@@ -279,19 +506,33 @@ register('item_ash_legion_shield', {}, ({validKey, finite}) => {
       on: {
         statuses: onStatuses,
         casts: onCasts,
-        regions: onRegions
+        actions: onActions,
+        regions: onRegions,
+        flights: onFlights,
+        hits: onHits,
+        channels: onChannels
       },
       paint: {
         toggle: paintToggle,
         state: paintState,
         purge: paintState,
+        action: paintAction,
         cast: paintCast,
+        channels: paintChannels,
+        interrupted: paintInterrupted,
+        flights: paintFlights,
+        hits: paintHits,
         regions: paintRegions,
         impact: paintImpact
+      },
+      missed: {
+        channels: acceptChannel
       }
     };
   }
   return {
+    defaultState,
+    defaultItem,
     stateCategory,
     open
   };

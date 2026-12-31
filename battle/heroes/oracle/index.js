@@ -4,6 +4,7 @@ register('oracle', {}, ({validKey, finite}) => {
     if (stolen === true) return true;
     return BattleCatalog.recommended.has(k);
   }
+  const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
   function stateCategory(k, flags) {
     if (flags & 2) return 'root';
     if (flags & 4) return 'silence';
@@ -40,10 +41,10 @@ register('oracle', {}, ({validKey, finite}) => {
     allowed,
     sourceKnown,
     priority,
+    cfg,
     facts,
     worldPoint,
     own,
-    cfg,
     decode,
     last,
     sample,
@@ -97,6 +98,9 @@ register('oracle', {}, ({validKey, finite}) => {
       if (!Array.isArray(c) || !castKey(c)) return;
       const at = c[0];
       index.add('cast', c, at, at + castDuration(castKey(c)), i);
+    }
+    function onActions(a) {
+      index.add('action', a, a[0], a[0] + 760);
     }
     function onRegions(r) {
       if (!Array.isArray(r[11]) || !Array.isArray(r[12])) return;
@@ -182,6 +186,23 @@ register('oracle', {}, ({validKey, finite}) => {
         benefit: r.benefit
       };
       holder.push(mark);
+    }
+    function paintAction(ev, frame) {
+      const {row: r, from} = ev;
+      const {out, t, side} = frame;
+      // Keep autocast and passive triggers private, even if the hero is visible.
+      const key = cfg(r[1]),
+        actor = r[2];
+      if (!allowedKey(key) || (side !== 'all' && !same(actor, side))) return;
+      const point = hero(actor, t, side);
+      if (point)
+        out.actions.push({
+          key,
+          actor,
+          point,
+          at: from,
+          type: r[5]
+        });
     }
     function paintCast(ev, frame) {
       const {row: r, from, extra} = ev;
@@ -490,6 +511,7 @@ register('oracle', {}, ({validKey, finite}) => {
       on: {
         statuses: onStatuses,
         casts: onCasts,
+        actions: onActions,
         regions: onRegions,
         flights: onFlights,
         hits: onHits,
@@ -499,6 +521,7 @@ register('oracle', {}, ({validKey, finite}) => {
         toggle: paintToggle,
         state: paintState,
         purge: paintState,
+        action: paintAction,
         cast: paintCast,
         channels: paintChannels,
         interrupted: paintInterrupted,
@@ -514,6 +537,7 @@ register('oracle', {}, ({validKey, finite}) => {
   }
   return {
     defaultSkill,
+    defaultState,
     stateCategory,
     open
   };

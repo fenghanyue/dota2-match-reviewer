@@ -27,7 +27,7 @@ const BattleScene=(()=>{
     for(const mark of display)delete mark.family;
     if(display.length)out.badges.set(j,display);else out.badges.delete(j);
    }
-   if(frame.controls)for(const area of out.areas)dispatch.summary(area,frame);
+   dispatch.summarize(frame);
    dispatch.last(frame);
    return out;
   }

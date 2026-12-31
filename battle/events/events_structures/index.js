@@ -1,4 +1,5 @@
 register('events_structures', {aliases: ['modifier_tower_aura_bonus', 'modifier_fountain_aura_buff', 'modifier_fountain_invulnerability', 'modifier_fountain_fury_swipes_damage_increase']}, ({validKey, finite}) => {
+  const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
   function stateCategory(kind, flags) {
     if (flags & 2) return 'root';
     if (flags & 4) return 'silence';
@@ -35,5 +36,5 @@ register('events_structures', {aliases: ['modifier_tower_aura_bonus', 'modifier_
     }
     return {on: {statuses: onStatuses}, paint: {state: paintState, purge: paintState}};
   }
-  return {stateCategory, open};
+  return {defaultState, stateCategory, open};
 });

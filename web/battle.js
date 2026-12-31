@@ -17,11 +17,11 @@ const BattleIndex=(()=>{
   const effects=new Map(),contributions=[];
   const registerEffect=(order,key,value)=>contributions.push({order,key,value});
   const allowedKey=BattleSettings.permits({data,p,stolen});
-  const {allowed,groupControl}=BattleSettings;
+  const {allowed}=BattleSettings;
   const inputs=Object.freeze({
    data,frames:data.frames,statuses,publicEvents,towers,invoked,p,registerEffect,
    ...input,...visibility,...lookup,...BattleTimeline,visibleDuring:knownDuring,visible,worldPoint,
-   allowed,allowedKey,category,priority,globals,globalNames,groupControl,replicaKey:BattleSources.replicaKey
+   allowed,allowedKey,category,priority,globals,globalNames,replicaKey:BattleSources.replicaKey
   });
   dispatch.run(inputs);
   const skills=BattleSettings.menu(data,b,effects,contributions);

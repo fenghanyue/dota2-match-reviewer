@@ -1,5 +1,6 @@
 register('events_legacy', {}, ({validKey, finite}) => {
   // Unattributed combat-log entries and names from older exports.
+  const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
   function stateCategory(k, flags) {
     if (flags & 2) return 'root';
     if (flags & 4) return 'silence';
@@ -20,7 +21,6 @@ register('events_legacy', {}, ({validKey, finite}) => {
     return stolen === true || BattleCatalog.recommended.has(k);
   }
   function open({
-    paths,
     same,
     sample,
     last,
@@ -54,18 +54,6 @@ register('events_legacy', {}, ({validKey, finite}) => {
     const firstLaunch = new Map();
     function endedEarly([from, end, id, normal, handle, , , source]) {
       return source !== -3 && end - from < normal - 80;
-    }
-    function windTrails(j, start, now, side) {
-      const path = paths?.[j];
-      if (!path?.length || (side !== 'all' && !same(j, side))) return [];
-      const at = sample(path, start),
-        trails = at ? [[at]] : [];
-      for (let i = last(path, start, 4) + 4; i < path.length && path[i] <= now; i += 4) {
-        if (path[i + 3] || !trails.length) trails.push([]);
-        trails.at(-1).push([path[i + 1], path[i + 2]]);
-      }
-      if (trails.length && path[last(path, now, 4)] < now) trails.at(-1).push(sample(path, now));
-      return trails;
     }
     const targetVisibleUntil = new WeakMap();
     function seenTrackingFlight(row, side, t) {
@@ -215,7 +203,7 @@ register('events_legacy', {}, ({validKey, finite}) => {
               purged: ended && !!r.purged,
               normal,
               remaining: ended ? 0 : Math.max(0, normal - (t - start)),
-              trails: r.skill === 'item_wind_waker' ? windTrails(target, start, at, side) : []
+              trails: []
             });
         }
       }
@@ -614,6 +602,7 @@ register('events_legacy', {}, ({validKey, finite}) => {
     };
   }
   return {
+    defaultState,
     stateCategory,
     defaultSkill,
     open

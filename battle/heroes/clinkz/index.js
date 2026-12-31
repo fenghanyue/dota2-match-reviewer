@@ -332,6 +332,7 @@ register(
       if (stolen === true) return true;
       return recommended.has(k) || BattleCatalog.recommended.has(k);
     }
+    const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (k === 'modifier_clinkz_wind_walk') return 'buff';
       if (flags & 2) return 'root';
@@ -881,6 +882,7 @@ register(
     return {
       ...overlay,
       defaultSkill,
+      defaultState,
       stateCategory,
       drawWhen: ['clinkzArchers', 'clinkzUnitHits', 'channels', 'flights'],
       open

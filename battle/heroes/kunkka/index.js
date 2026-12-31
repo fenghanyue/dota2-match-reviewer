@@ -9,6 +9,7 @@ register('kunkka', {}, ({validKey, finite}) => {
     if (stolen === true) return true;
     return recommended.has(k) || BattleCatalog.recommended.has(k);
   }
+  const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
   function stateCategory(k, flags) {
     if (k === 'modifier_kunkka_torrent') return 'stun';
     if (k === 'modifier_kunkka_x_marks_the_spot') return 'control';
@@ -70,13 +71,13 @@ register('kunkka', {}, ({validKey, finite}) => {
     frames,
     same,
     millis,
+    allowedKey,
+    castKey,
+    showCast,
     enhanced,
     data,
     index,
-    castKey,
-    allowedKey,
     stateAllowed,
-    showCast,
     hero,
     p,
     allowed,
@@ -121,6 +122,9 @@ register('kunkka', {}, ({validKey, finite}) => {
     const castDuration = () => 760;
     const switchEnds = new Map();
     const firstLaunch = new Map();
+    function endedEarly([from, end, id, normal, handle, , , source]) {
+      return source !== -3 && end - from < normal - 80;
+    }
     const targetVisibleUntil = new WeakMap();
     function seenTrackingFlight(row, side, t) {
       const target = row[4],
@@ -142,6 +146,10 @@ register('kunkka', {}, ({validKey, finite}) => {
       return t < targetVisibleUntil.get(row);
     }
     const trackCache = new WeakMap();
+    function acceptChannel(r, side) {
+      const c = b.casts[r[2]];
+      return allowedKey(castKey(c), c[2], c) && showCast(c, side, r[0]);
+    }
     function onStatuses(s) {
       const from = millis(s.from);
       if (enhanced && validKey(s.kind)) {
@@ -260,6 +268,13 @@ register('kunkka', {}, ({validKey, finite}) => {
       if (key === xMark || key === tidal) hold = 650;
       const end = Math.max(r[0], r[1]) + hold;
       index.add('moves', r, r[0], end);
+    }
+    function onChannels(r) {
+      const end = r[1];
+      index.add('channels', r, r[0], end);
+      if (r[3] > 0 && (end > r[0] || (r[7] === -1 && end === r[0]))) {
+        if (endedEarly(r)) index.add('interrupted', r, end, end + 700);
+      }
     }
     function paintToggle(ev, frame) {
       const {row: r, extra} = ev;
@@ -444,6 +459,57 @@ register('kunkka', {}, ({validKey, finite}) => {
             frame.shownSwitches.set(id, current);
           }
         }
+      }
+    }
+    function paintChannels(ev, frame) {
+      const {row: r, from, end} = ev;
+      const {out, t, side} = frame;
+      const c = b.casts[r[2]],
+        k = castKey(c);
+      if (!showCast(c, side, t)) return;
+      if (!allowedKey(k, c[2], c)) return;
+      const actor = c[2];
+      {
+        const place = (side === 'all' || same(actor, side)) && r[5] > 0 ? r.slice(5, 7) : null;
+        const dest = r[7] > 0 ? null : place;
+        if (r[7] > 0 && place && p.layers.areas && t >= r[8])
+          out.areas.push({
+            key: k,
+            actor,
+            cast: r[2],
+            point: place,
+            radius: r[7],
+            warning: true,
+            phase: (t - from) / 1000
+          });
+        const cue = {
+          key: k,
+          actor,
+          cast: r[2],
+          dest,
+          elapsed: t - from,
+          normal: r[3]
+        };
+        if (r[7] === -3 && t === end - 1) cue.truncated = true;
+        out.channels.push(cue);
+      }
+    }
+    function paintInterrupted(ev, frame) {
+      const {row: r} = ev;
+      const {out, t, side} = frame;
+      const c = b.casts[r[2]],
+        k = castKey(c);
+      if (!showCast(c, side, t)) return;
+      if (!allowedKey(k, c[2], c)) return;
+      const actor = c[2];
+      {
+        const cue = {
+          key: k,
+          actor,
+          cast: r[2],
+          interrupted: true
+        };
+        out.channels.push(cue);
       }
     }
     function paintFlights(ev, frame) {
@@ -773,7 +839,8 @@ register('kunkka', {}, ({validKey, finite}) => {
         regions: onRegions,
         flights: onFlights,
         hits: onHits,
-        moves: onMoves
+        moves: onMoves,
+        channels: onChannels
       },
       paint: {
         toggle: paintToggle,
@@ -781,16 +848,22 @@ register('kunkka', {}, ({validKey, finite}) => {
         purge: paintState,
         action: paintAction,
         cast: paintCast,
+        channels: paintChannels,
+        interrupted: paintInterrupted,
         flights: paintFlights,
         hits: paintHits,
         moves: paintMoves,
         regions: paintRegions,
         impact: paintImpact
+      },
+      missed: {
+        channels: acceptChannel
       }
     };
   }
   return {
     defaultSkill,
+    defaultState,
     stateCategory,
     timedState,
     hideButton,

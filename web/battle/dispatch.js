@@ -7,7 +7,8 @@ const BattleDispatch=(()=>{
  function createRoutes({data,b,publicEvents,statuses,cfg,castKey,timeline}){
   const active=involved(data,publicEvents),modules=new Set(),instances=new Map();
   const facts=Object.create(null),later=new Map(),routes=Object.create(null);
-  const begin=[],finish=[],afterwards=[],overlays=[],inputs=Object.create(null);
+  const begin=[],overlays=[],inputs=Object.create(null),replicaSources=new WeakMap();
+  const requests={after:Symbol(),finish:Symbol(),summary:Symbol()};
   function instance(id){
    let entry=instances.get(id);
    if(!entry){
@@ -55,11 +56,11 @@ const BattleDispatch=(()=>{
     if(bindings)bindings[i]=entry;
     entry.rows[name].push(row);
     if(name==='casts')entry.rows.castEntries.push([i,row]);
+    if(name==='replicas')replicaSources.set(row,entry);
    }
   }
   for(const name of Object.keys(source))group(name,name==='publicEvents'?publicEvents:b?.[name]||[]);
   const replicas=!!inputs.replicas.length;
-  if(replicas)instance('events_replicas');
   function stateId(s){
    // A legacy icon can differ from the observed mechanism that applied it.
    const actual=owner(s.sourceKey);
@@ -89,7 +90,20 @@ const BattleDispatch=(()=>{
    const token=profile?.enabled?profile.owner(id,'index',0):null;
    try{
     const module=definition(id);
-    const index=Object.freeze({add,before});
+    // A request is local to this source and frame. A second event merely
+    // supplies more evidence before the single requested callback.
+    function request(frame,phase){
+     if(!Object.hasOwn(requests,phase)||typeof entry.api[phase]!=='function')
+      throw Error('未注册场景阶段 '+id+'.'+phase);
+     (frame[requests[phase]]??=new Set()).add(entry);
+    }
+    const index=Object.freeze({add,before,request});
+    const registerEffect=(order,key,value)=>{
+     if(owner(value[1])!==id)throw Error('战斗选项归属不一致 '+value[1]);
+     tools.registerEffect(order,key,value);
+    };
+    for(const list of Object.values(rows))Object.freeze(list);
+    Object.freeze(rows);
     const policy=tools.policy(id);
     const refine=Object.freeze({
      select(j,keep){statuses[j]=statuses[j].filter(s=>stateId(s)!==id||keep(s))},
@@ -98,14 +112,12 @@ const BattleDispatch=(()=>{
       statuses[j].push(s);
      }
     });
-    entry.api=module.open?.(Object.freeze({...tools,rows,index,facts,policy,refine}))||{};
+    entry.api=module.open?.(Object.freeze({...tools,rows,index,facts,policy,refine,registerEffect}))||{};
     for(const [name,read] of Object.entries(entry.api.queries||{})){
      if(Object.hasOwn(facts,name)||typeof read!=='function')throw Error('战斗查询接口冲突 '+name);
      Object.defineProperty(facts,name,{value:read});
     }
     if(entry.api.begin)begin.push(entry);
-    if(entry.api.finish)finish.push(entry);
-    if(entry.api.after)afterwards.push(entry);
     if(overlayOrder(id)!=null)overlays.push(entry);
    }finally{if(token)profile.leave(token)}
   }
@@ -125,6 +137,12 @@ const BattleDispatch=(()=>{
   function deliverAll(tools){
    const tracing=profile?.enabled;
    for(const entry of instances.values())connect(entry,tools);
+   if(replicas)for(const row of inputs.replicas){
+    if(replicaSources.get(row)?.api.replica)continue;
+    const fallback=instance('events_replicas');
+    if(!fallback.api)connect(fallback,tools);
+    replicaSources.set(row,fallback);
+   }
    Object.freeze(facts);
    for(const name of order){
     const layers=later.get(name);
@@ -164,7 +182,7 @@ const BattleDispatch=(()=>{
        effects.set(key,value);
       }
      });
-     entry.overlay=definition(entry.id).create(Object.freeze({...tools,rows:entry.rows,effects:menu}));
+     entry.overlay=definition(entry.id).create(Object.freeze({...tools,policy:undefined,registerEffect:undefined,rows:entry.rows,effects:menu}));
     }
     finally{if(token)profile.leave(token)}
    }
@@ -178,22 +196,26 @@ const BattleDispatch=(()=>{
    for(const entry of begin)invoke(entry,entry.api.begin,frame);
   }
   function last(frame){
-   for(const entry of finish)invoke(entry,entry.api.finish,frame);
+   const requested=frame[requests.finish];
+   if(requested)for(const entry of requested)invoke(entry,entry.api.finish,frame);
   }
   function after(frame){
-   for(const entry of afterwards)invoke(entry,entry.api.after,frame);
+   const requested=frame[requests.after];
+   if(requested)for(const entry of requested)invoke(entry,entry.api.after,frame);
   }
-  function summary(area,frame){
-   const entry=instances.get(owner(area.key));
-   if(!entry?.api.summary)return;
-   if(!profile?.enabled)return entry.api.summary(area,frame);
-   const token=profile.owner(entry.id,'scene');
-   try{entry.api.summary(area,frame)}
-   finally{profile.leave(token)}
+  function summarize(frame){
+   const requested=frame[requests.summary];
+   if(!requested)return;
+   for(const area of frame.out.areas){
+    const entry=instances.get(owner(area.key));
+    if(!requested.has(entry))continue;
+    if(!profile?.enabled){entry.api.summary(area,frame);continue}
+    const token=profile.owner(entry.id,'scene');
+    try{entry.api.summary(area,frame)}finally{profile.leave(token)}
+   }
   }
   function replica(r,from,value,out,t,side){
-   let entry=instances.get(source.replicas(r));
-   if(!entry?.api.replica)entry=instances.get('events_replicas');
+   const entry=replicaSources.get(r);
    if(!profile?.enabled)return entry.api.replica(r,from,value,out,t,side);
    const token=profile.owner(entry.id,'scene');
    try{entry.api.replica(r,from,value,out,t,side)}
@@ -222,7 +244,7 @@ const BattleDispatch=(()=>{
     finally{profile.leave(part)}
    }
   }
-  return Object.freeze({active,modules,facts,run,attach,first,last,after,scene,overlay,summary,replica,replicas,heroRules:()=>overlays.map(e=>definition(e.id))});
+  return Object.freeze({active,modules,facts,run,attach,first,last,after,scene,overlay,summarize,replica,replicas,heroRules:()=>overlays.map(e=>definition(e.id))});
  }
  function open(inputs){
   if(!profile?.enabled)return createRoutes(inputs);

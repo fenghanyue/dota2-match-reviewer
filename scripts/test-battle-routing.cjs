@@ -25,14 +25,17 @@ function scenario(includeUnrelated,tracing){
   modules.set(id,{id,...metadata,make(){
    calls.push('load.'+id);
    return {
-    open({rows,index,facts,refine}){
+    open({rows,index,facts,refine,registerEffect}){
      calls.push('open.'+id);
+     assert.ok(Object.isFrozen(rows));
+     assert.ok(Object.values(rows).every(Object.isFrozen));
      let count=0;
      if(id==='foreign'){
       assert.deepEqual(Array.from(rows.castEntries,pair=>pair[0]),[0,2]);
       assert.equal(rows.hits.length,1);
       assert.equal(rows.links.length,1);
       assert.throws(()=>refine.append(0,{skill:'alpha_key'}),/归属/);
+      assert.throws(()=>registerEffect(1,'test',['label','alpha_key']),/归属/);
      }
      const receive=(name,row,i)=>{
       assert.ok(Object.isFrozen(facts));
@@ -50,9 +53,17 @@ function scenario(includeUnrelated,tracing){
       on,
       queries:id==='foreign'?{readOnly:()=>true}:undefined,
       missed:{short:()=>true},
+      after(frame){frame.used.push(id+'.after')},
+      finish(frame){frame.used.push(id+'.finish')},
+      summary(area,frame){frame.used.push(id+'.'+area.key)},
       paint:{
-       row(e,frame){frame.out.push([id,count,e.extra,e.row[2]])},
-       short(e,frame){frame.out.push([id,'short'])}
+       row(e,frame){
+        frame.out.events.push([id,count,e.extra,e.row[2]]);
+        if(id!=='foreign')return;
+        assert.throws(()=>index.request(frame,'missing'),/未注册/);
+        for(const phase of ['finish','after','summary'])index.request(frame,phase);
+       },
+       short(e,frame){frame.out.events.push([id,'short'])}
       }
      };
     }
@@ -98,9 +109,16 @@ function scenario(includeUnrelated,tracing){
   assert.ok(!dispatch.modules.has('unused'));
   assert.ok(dispatch.modules.has('item_start'));
   return t=>{
-   const out=[];
-   dispatch.scene({t,out,side:'all'});
-   return out;
+   const out={events:[],areas:[{key:'alpha_key'},{key:'foreign_action'}]};
+   const frame={t,out,side:'all',used:[]};
+   dispatch.scene(frame);
+   dispatch.after(frame);
+   dispatch.summarize(frame);
+   dispatch.last(frame);
+   // Multiple requests in a single frame collapse. Other owners and
+   // unrelated frames cannot inherit the requested completion phases.
+   assert.deepEqual(frame.used,t===100?['foreign.after','foreign.foreign_action','foreign.finish']:[]);
+   return out.events;
   };
  }
  const first=mount();

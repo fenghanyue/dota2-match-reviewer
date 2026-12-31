@@ -20,6 +20,7 @@ register(
       if (stolen === true) return true;
       return recommended.has(k) || BattleCatalog.recommended.has(k);
     }
+    const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (k === 'modifier_phantom_assassin_blurred') return 'buff';
       if (k === 'modifier_phantom_assassin_fan_of_knives') return 'silence';
@@ -64,9 +65,10 @@ register(
       known,
       frames,
       same,
+      allowedKey,
+      showCast,
       enhanced,
       p,
-      allowedKey,
       own,
       decode,
       sample,
@@ -74,7 +76,6 @@ register(
       hero,
       priority,
       stateAllowed,
-      showCast,
       sourceKnown,
       worldPoint,
       facts,
@@ -111,6 +112,9 @@ register(
       const castDuration = () => 760;
       const switchEnds = new Map();
       const firstLaunch = new Map();
+      function endedEarly([from, end, id, normal, handle, , , source]) {
+        return source !== -3 && end - from < normal - 80;
+      }
       const targetVisibleUntil = new WeakMap();
       function seenTrackingFlight(row, side, t) {
         const target = row[4],
@@ -136,6 +140,10 @@ register(
         return t < targetVisibleUntil.get(row);
       }
       const trackCache = new WeakMap();
+      function acceptChannel(r, side) {
+        const c = b.casts[r[2]];
+        return allowedKey(castKey(c), c[2], c) && showCast(c, side, r[0]);
+      }
       function onStatuses(s) {
         const from = millis(s.from);
         if (enhanced && validKey(s.kind)) {
@@ -153,6 +161,9 @@ register(
         if (!Array.isArray(c) || !castKey(c)) return;
         const at = c[0];
         index.add('cast', c, at, at + castDuration(castKey(c)), i);
+      }
+      function onActions(a) {
+        index.add('action', a, a[0], a[0] + 760);
       }
       function onRegions(r) {
         if (!Array.isArray(r[11]) || !Array.isArray(r[12])) return;
@@ -203,6 +214,13 @@ register(
         if (key === strike) hold = 600;
         const end = Math.max(r[0], r[1]) + hold;
         index.add('moves', r, r[0], end);
+      }
+      function onChannels(r) {
+        const end = r[1];
+        index.add('channels', r, r[0], end);
+        if (r[3] > 0 && (end > r[0] || (r[7] === -1 && end === r[0]))) {
+          if (endedEarly(r)) index.add('interrupted', r, end, end + 700);
+        }
       }
       function paintDaggerEnd(ev, frame) {
         const {row: r, from} = ev;
@@ -302,6 +320,23 @@ register(
           else if (Number(mark.remaining || 0) >= Number(holder[old].remaining || 0)) holder[old] = mark;
         } else holder.push(mark);
       }
+      function paintAction(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        // Keep autocast and passive triggers private, even if the hero is visible.
+        const key = cfg(r[1]),
+          actor = r[2];
+        if (!allowedKey(key) || (side !== 'all' && !same(actor, side))) return;
+        const point = hero(actor, t, side);
+        if (point)
+          out.actions.push({
+            key,
+            actor,
+            point,
+            at: from,
+            type: r[5]
+          });
+      }
       function paintQuake(ev, frame) {
         const {row: r, from, extra} = ev;
         const {out, t, side} = frame;
@@ -400,6 +435,57 @@ register(
               frame.shownSwitches.set(id, current);
             }
           }
+        }
+      }
+      function paintChannels(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          const place = (side === 'all' || same(actor, side)) && r[5] > 0 ? r.slice(5, 7) : null;
+          const dest = r[7] > 0 ? null : place;
+          if (r[7] > 0 && place && p.layers.areas && t >= r[8])
+            out.areas.push({
+              key: k,
+              actor,
+              cast: r[2],
+              point: place,
+              radius: r[7],
+              warning: true,
+              phase: (t - from) / 1000
+            });
+          const cue = {
+            key: k,
+            actor,
+            cast: r[2],
+            dest,
+            elapsed: t - from,
+            normal: r[3]
+          };
+          if (r[7] === -3 && t === end - 1) cue.truncated = true;
+          out.channels.push(cue);
+        }
+      }
+      function paintInterrupted(ev, frame) {
+        const {row: r} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          const cue = {
+            key: k,
+            actor,
+            cast: r[2],
+            interrupted: true
+          };
+          out.channels.push(cue);
         }
       }
       function paintFlights(ev, frame) {
@@ -654,10 +740,12 @@ register(
         on: {
           statuses: onStatuses,
           casts: onCasts,
+          actions: onActions,
           regions: onRegions,
           flights: onFlights,
           hits: onHits,
-          moves: onMoves
+          moves: onMoves,
+          channels: onChannels
         },
         paint: {
           daggerEnd: paintDaggerEnd,
@@ -665,18 +753,25 @@ register(
           toggle: paintToggle,
           state: paintState,
           purge: paintState,
+          action: paintAction,
           quake: paintQuake,
           cast: paintCast,
+          channels: paintChannels,
+          interrupted: paintInterrupted,
           flights: paintFlights,
           hits: paintHits,
           moves: paintMoves,
           regions: paintRegions,
           impact: paintImpact
+        },
+        missed: {
+          channels: acceptChannel
         }
       };
     }
     return {
       defaultSkill,
+      defaultState,
       stateCategory,
       timedState,
       open

@@ -14,7 +14,7 @@ const BattleSettings=(()=>{
   const timer=definition(owner(skill))?.timedState;
   return timer?timer(skill,kind):kind===undefined?undefined:null;
  }
- const targetedChannels=Object.create(null),groupControl=Object.create(null);
+ const targetedChannels=Object.create(null);
  const omitItems=new Set(),omitEffects=new Set(),catalog=[];
  for(const module of descriptors()){
   for(const label of module.globalLabels||[])globalLabels.push(label);
@@ -23,7 +23,6 @@ const BattleSettings=(()=>{
   for(const [order,key,value,condition] of module.staticEffects||[])
    catalog.push({order,key,value,condition,id:module.id});
   Object.assign(targetedChannels,module.targetedChannels);
-  Object.assign(groupControl,module.groupControl);
  }
  for(const [code,key,label,column,type] of globalLabels.sort((a,b)=>a[0]-b[0])){
   if(!Number.isSafeInteger(code)||code<0||globals[code]||!validKey(key)||Object.hasOwn(globalNames,key)||
@@ -36,7 +35,6 @@ const BattleSettings=(()=>{
  Object.freeze(globalNames);
  Object.freeze(globalRefs);
  Object.freeze(targetedChannels);
- Object.freeze(groupControl);
  const priority=(k,flags)=>Object.keys(categories).indexOf(category(k,flags));
  const generic=rank=>Object.values(categories)[rank]||'状态效果';
  function category(k,flags=0){
@@ -80,7 +78,7 @@ const BattleSettings=(()=>{
   if(g==='global')return true;
   const module=definition(owner(k));
   if(g==='item')return module?.defaultItem?.(k)??false;
-  if(g==='state')return !!module?.defaultState?.(k)||category(k,flags)!=='other';
+  if(g==='state')return (module?.defaultState??definition('events_legacy').defaultState)(k,flags);
   return (module?.defaultSkill??definition('events_legacy').defaultSkill)(k,mode,flags);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
@@ -151,5 +149,5 @@ const BattleSettings=(()=>{
    finally{profile.leave(token)}
   };
  }
- return Object.freeze({menu,permits,choicesFor,timedState,category,priority,generic,globals,globalNames,globalRefs,layers,unitLayers,categories,groupKeys,targetedChannels,groupControl,save,select,chosen,defaults,allowed,preferences});
+ return Object.freeze({menu,permits,choicesFor,timedState,category,priority,generic,globals,globalNames,globalRefs,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,allowed,preferences});
 })();

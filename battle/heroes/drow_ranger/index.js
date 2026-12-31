@@ -9,6 +9,7 @@ register(
       if (stolen === true) return true;
       return BattleCatalog.recommended.has(k);
     }
+    const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (k === 'modifier_drow_ranger_wave_of_silence_buff')
         return flags & 2 ? 'root' : flags & 4 ? 'silence' : 'other';
@@ -554,6 +555,7 @@ register(
     }
     return {
       defaultSkill,
+      defaultState,
       stateCategory,
       open
     };

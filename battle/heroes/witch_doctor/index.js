@@ -27,7 +27,8 @@ register(
       if (stolen === true) return true;
       return recommended.has(k) || BattleCatalog.recommended.has(k);
     }
-    const defaultState = k => k === 'modifier_maledict';
+    const preferredState = k => k === 'modifier_maledict';
+    const defaultState = (k, flags) => preferredState(k) || stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (flags & 2) return 'root';
       if (flags & 4) return 'silence';

@@ -16,6 +16,7 @@ register(
       if (stolen === true) return true;
       return recommended.has(k) || BattleCatalog.recommended.has(k);
     }
+    const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (k === 'modifier_pudge_meat_hook_reveal') return flags & 2 ? 'root' : flags & 4 ? 'silence' : 'other';
       if (k === 'modifier_pudge_meat_hook_followthrough') return flags & 2 ? 'root' : flags & 4 ? 'silence' : 'other';
@@ -126,6 +127,9 @@ register(
         if (!Array.isArray(c) || !castKey(c)) return;
         const at = c[0];
         index.add('cast', c, at, at + castDuration(castKey(c)), i);
+      }
+      function onActions(a) {
+        index.add('action', a, a[0], a[0] + 760);
       }
       function onConnections(r) {
         let end = r[1];
@@ -287,6 +291,23 @@ register(
           benefit: r.benefit
         };
         holder.push(mark);
+      }
+      function paintAction(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        // Keep autocast and passive triggers private, even if the hero is visible.
+        const key = cfg(r[1]),
+          actor = r[2];
+        if (!allowedKey(key) || (side !== 'all' && !same(actor, side))) return;
+        const point = hero(actor, t, side);
+        if (point)
+          out.actions.push({
+            key,
+            actor,
+            point,
+            at: from,
+            type: r[5]
+          });
       }
       function paintCast(ev, frame) {
         const {row: r, from, extra} = ev;
@@ -664,6 +685,7 @@ register(
         on: {
           statuses: onStatuses,
           casts: onCasts,
+          actions: onActions,
           connections: onConnections,
           regions: onRegions,
           flights: onFlights,
@@ -676,6 +698,7 @@ register(
           state: paintState,
           purge: paintState,
           controlEnd: paintState,
+          action: paintAction,
           cast: paintCast,
           channels: paintChannels,
           interrupted: paintInterrupted,
@@ -694,6 +717,7 @@ register(
     return {
       validConnection,
       defaultSkill,
+      defaultState,
       stateCategory,
       open
     };

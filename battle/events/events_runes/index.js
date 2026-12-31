@@ -1,4 +1,5 @@
 register('events_runes', {aliases: ['modifier_rune_shield']}, ({validKey, finite}) => {
+  const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
   function stateCategory(kind, flags) {
     if (flags & 2) return 'root';
     if (flags & 4) return 'silence';
@@ -35,5 +36,5 @@ register('events_runes', {aliases: ['modifier_rune_shield']}, ({validKey, finite
     }
     return {on: {statuses: onStatuses}, paint: {state: paintState, purge: paintState}};
   }
-  return {stateCategory, open};
+  return {defaultState, stateCategory, open};
 });

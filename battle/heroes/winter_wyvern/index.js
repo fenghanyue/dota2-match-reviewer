@@ -25,6 +25,7 @@ register(
       if (stolen === true) return true;
       return recommended.has(k) || BattleCatalog.recommended.has(k);
     }
+    const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (['modifier_winter_wyvern_arctic_burn_flight', 'modifier_winter_wyvern_cold_embrace'].includes(k))
         return 'buff';
@@ -62,13 +63,13 @@ register(
       known,
       frames,
       same,
-      enhanced,
       allowedKey,
+      showCast,
+      enhanced,
       allowed,
       p,
       hero,
       own,
-      showCast,
       creeps,
       decode,
       last,
@@ -76,7 +77,8 @@ register(
       stateAllowed,
       sourceKnown,
       priority,
-      facts
+      facts,
+      bearer
     }) {
       // The aura's own serial survives a duration update. Its nearby victims
       // carry the primary handle, not a cast target of their own.
@@ -188,6 +190,9 @@ register(
       const castDuration = () => 760;
       const switchEnds = new Map();
       const firstLaunch = new Map();
+      function endedEarly([from, end, id, normal, handle, , , source]) {
+        return source !== -3 && end - from < normal - 80;
+      }
       const targetVisibleUntil = new WeakMap();
       function seenTrackingFlight(row, side, t) {
         const target = row[4],
@@ -213,6 +218,10 @@ register(
         return t < targetVisibleUntil.get(row);
       }
       const trackCache = new WeakMap();
+      function acceptChannel(r, side) {
+        const c = b.casts[r[2]];
+        return allowedKey(castKey(c), c[2], c) && showCast(c, side, r[0]);
+      }
       function onStatuses(s) {
         const from = millis(s.from);
         if (enhanced && validKey(s.kind)) {
@@ -233,6 +242,15 @@ register(
       }
       function onActions(a) {
         index.add('action', a, a[0], a[0] + 760);
+      }
+      function onRegions(r) {
+        if (!Array.isArray(r[11]) || !Array.isArray(r[12])) return;
+        index.add('regions', r, r[0], r[1]);
+        // A terminal particle proves an effect at a point; it does not
+        // prolong the warning or identify any particular victim.
+        if (r[9] & 2048) {
+          index.add('impact', r, r[0], r[0] + 275);
+        } else if (r[9] & 1024 && r[6] > 0 && r[18] >= r[0]) index.add('impact', r, r[18], r[18] + 275);
       }
       function onFlights(r) {
         if (cfg(r[2]) === splinter) return;
@@ -262,9 +280,17 @@ register(
       function onHits(r) {
         index.add('hits', r, r[0], r[0] + 360);
       }
+      function onChannels(r) {
+        const end = r[1];
+        index.add('channels', r, r[0], end);
+        if (r[3] > 0 && (end > r[0] || (r[7] === -1 && end === r[0]))) {
+          if (endedEarly(r)) index.add('interrupted', r, end, end + 700);
+        }
+      }
+      const affected = Symbol('curse recipients');
       function paintWinter(ev, frame) {
         const {row: r, from} = ev;
-        const {out, t, side, primaries, attackers} = frame;
+        const {out, t, side} = frame;
         const {c, primary, r: link, state} = r,
           target = link[1],
           key = primary ? frozen : forced;
@@ -275,6 +301,8 @@ register(
           (!own(target, side) && (!visible(link[12] ?? state?.mask, side) || !known(target, from, side)))
         )
           return;
+        const {primaries, attackers} = frame[affected] ??= {primaries: new Map(), attackers: []};
+        index.request(frame, 'finish');
         if (primary) {
           primaries.set(c, target);
           if (p.layers.areas)
@@ -555,6 +583,57 @@ register(
           }
         }
       }
+      function paintChannels(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          const place = (side === 'all' || same(actor, side)) && r[5] > 0 ? r.slice(5, 7) : null;
+          const dest = r[7] > 0 ? null : place;
+          if (r[7] > 0 && place && p.layers.areas && t >= r[8])
+            out.areas.push({
+              key: k,
+              actor,
+              cast: r[2],
+              point: place,
+              radius: r[7],
+              warning: true,
+              phase: (t - from) / 1000
+            });
+          const cue = {
+            key: k,
+            actor,
+            cast: r[2],
+            dest,
+            elapsed: t - from,
+            normal: r[3]
+          };
+          if (r[7] === -3 && t === end - 1) cue.truncated = true;
+          out.channels.push(cue);
+        }
+      }
+      function paintInterrupted(ev, frame) {
+        const {row: r} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          const cue = {
+            key: k,
+            actor,
+            cast: r[2],
+            interrupted: true
+          };
+          out.channels.push(cue);
+        }
+      }
       function paintFlights(ev, frame) {
         const {row: r, from} = ev;
         const {out, t, side} = frame;
@@ -655,12 +734,100 @@ register(
           phase: (t - from) / (end - from)
         });
       }
-      function begin(frame) {
-        frame.primaries = new Map();
-        frame.attackers = [];
+      function paintRegions(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        const replica = r[9] & 32768 ? cfg(r[25]) : null;
+        if (!showCast(c, side, t)) return;
+        if (replica) {
+          if (!p.layers.states || side !== 'all' || !allowed(p, 'state', replica)) return;
+        } else if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2],
+          target = c[3];
+        {
+          if ((!replica && !p.layers.areas) || t < r[14]) return;
+          const unitKey = r[9] & 16 ? cfg(r[25]) : null;
+          const change = last(r[11], t, 4);
+          const mask = change < 0 ? r[8] : r[11][change + 3];
+          if (side !== 'all' && !same(actor, side) && (!visible(mask, side) || !visible(r[8], side))) return;
+          if (side !== 'all' && r[9] & 32 && (!known(target, from, side) || !known(target, t, side))) return;
+          const wave = last(r[12], t, 4);
+          const freshWave = wave >= 0 && (change < 0 || r[12][wave] >= r[11][change]);
+          const point = freshWave
+            ? r[12].slice(wave + 1, wave + 3)
+            : change >= 0
+              ? r[11].slice(change + 1, change + 3)
+              : r.slice(4, 6);
+          if (r[9] & 1024 && t >= r[18]) return;
+          const radius = wave >= 0 ? r[12][wave + 3] : t < (r[18] ?? from) ? 0 : r[6];
+          if (!point?.every(finite) || !finite(radius) || radius < 0 || radius > 4000) return;
+          out.areas.push({
+            key: k,
+            actor,
+            cast: r[2],
+            owner: r[3],
+            point,
+            radius: radius,
+            replica,
+            bearer: replica ? bearer(c) : null,
+            warning: t < r[10],
+            shape: r[13],
+            unit: !!(r[9] & 16),
+            unitKey,
+            axis: r[16] > 0 && r[17] > 0 ? r.slice(16, 18) : null,
+            secondary: !!(r[9] & 256),
+            thread: !!(r[9] & 131072),
+            reflected: false,
+            formation: r[9] & 8192 ? Math.max(0, t - r[10]) * 0.6 : null,
+            phase: wave >= 0 ? (t - r[12][wave]) / 1000 : (t - from) / 1000,
+            normal: r[7],
+            from
+          });
+        }
+      }
+      function paintImpact(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          if (!p.layers.areas) return;
+          if (side !== 'all' && !same(actor, side)) {
+            return;
+          }
+          const mark = {
+            key: k,
+            actor,
+            cast: r[2],
+            owner: r[3],
+            point: r.slice(4, 6),
+            radius: r[6],
+            impact: true,
+            phase: (t - from) / (end - from)
+          };
+          if (r[9] & 512 && r[9] & 2048) {
+            if (
+              r[13] !== 3 ||
+              ![r[4], r[5], r[16], r[17]].every(x => finite(x) && x > 0 && x < 32768) ||
+              !finite(r[6]) ||
+              r[6] < 0 ||
+              r[6] > 4000
+            )
+              return;
+            mark.axis = r.slice(16, 18);
+            mark.shape = r[13];
+          }
+          out.areas.push(mark);
+        }
       }
       function finish(frame) {
-        const {out, t, side, primaries, attackers} = frame;
+        const {primaries, attackers} = frame[affected];
+        const {out, t, side} = frame;
         if (p.layers.states && p.layers.flights)
           for (const {c, target} of attackers) {
             const primary = primaries.get(c);
@@ -678,8 +845,10 @@ register(
           statuses: onStatuses,
           casts: onCasts,
           actions: onActions,
+          regions: onRegions,
           flights: onFlights,
-          hits: onHits
+          hits: onHits,
+          channels: onChannels
         },
         paint: {
           winter: paintWinter,
@@ -690,15 +859,22 @@ register(
           purge: paintState,
           action: paintAction,
           cast: paintCast,
+          channels: paintChannels,
+          interrupted: paintInterrupted,
           flights: paintFlights,
-          hits: paintHits
+          hits: paintHits,
+          regions: paintRegions,
+          impact: paintImpact
         },
-        begin,
-        finish
+        finish,
+        missed: {
+          channels: acceptChannel
+        }
       };
     }
     return {
       defaultSkill,
+      defaultState,
       stateCategory,
       open
     };

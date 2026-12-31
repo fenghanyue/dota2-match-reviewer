@@ -37,6 +37,7 @@ register(
     }
     const hideButton = k => k === boomstick;
     const hideOption = s => snapHidden(s.kind);
+    const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     function stateCategory(k, flags) {
       if (flags & 2) return 'root';
       if (flags & 4) return 'silence';
@@ -714,6 +715,7 @@ register(
       panel,
       hideButton,
       hideOption,
+      defaultState,
       stateCategory,
       open
     };
