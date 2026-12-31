@@ -557,7 +557,7 @@ register(
             if (retract) {
               if (slot(r[4])) entry.targetPoint = hero(r[4], t, side);
               entry.ally = slot(r[4]) && data.teams?.[r[3]] === data.teams?.[r[4]];
-              entry.catchUnit = hookCatch.get(r[6])?.catchUnit;
+              entry.catchUnit = hookCatch.get(r[6])?.catchUnit ?? null;
             }
           }
           out.flights.push(entry);
