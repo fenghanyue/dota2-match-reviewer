@@ -258,7 +258,7 @@ final class HeroChaosKnightEvents {
   }
 
   private boolean implicit(int actor, int model, int owner) {
-    return actor == knight;
+    return actor == model && actor == knight;
   }
 
   private String assigned(int actor, String skill, Birth b, Entity unit) {
@@ -342,6 +342,12 @@ final class HeroChaosKnightEvents {
 
   private void record(int actor, int model, int owner, String skill, Entity unit, int tick, Birth b)
       throws IOException {
+    if (owner < 0
+        || integer(n(unit, "m_iTeamNum"), 0) != integer(n(game.hero(actor), "m_iTeamNum"), -1))
+      return;
+    Replica old = copyRows.copies.get(b.parent());
+    if (old != null && old.birth.serial() == b.serial()) return;
+    if (old != null) old.close(input.now);
     int from = input.now;
     Replica copy = new Formation(b, model, owner, unit, skill, from);
     copyRows.copies.put(b.parent(), copy);

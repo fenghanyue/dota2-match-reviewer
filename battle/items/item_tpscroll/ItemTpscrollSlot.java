@@ -7,7 +7,10 @@ import skadistats.clarity.model.*;
 
 final class ItemTpscrollSlot {
   static Object[] read(
-      ReplayEntities raw, Entity hero, Set<String> itemKeys, ReplayProfile profile) {
+      ReplayEntities raw,
+      Entity hero,
+      Set<String> itemKeys,
+      java.util.function.Consumer<String> firstSeen) {
     // Source 2 stores the dedicated TP scroll in slot 15, separate from main/backpack.
     String slot = "m_hItems." + SHORT[15];
     Number handle = n(hero, slot);
@@ -15,7 +18,7 @@ final class ItemTpscrollSlot {
     if (handle.intValue() == 16777215) return a();
     Entity item = raw.reference(hero, slot);
     if (!"tpscroll".equals(raw.entityKey(item, "item"))) return null;
-    if (itemKeys.add("tpscroll")) profile.activate("item_tpscroll");
+    if (itemKeys.add("tpscroll")) firstSeen.accept("item_tpscroll");
     Number charges = n(item, "m_iCurrentCharges");
     return a("tpscroll", charges != null && charges.intValue() >= 0 ? charges : null);
   }

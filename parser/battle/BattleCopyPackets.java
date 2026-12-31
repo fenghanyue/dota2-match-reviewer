@@ -48,13 +48,7 @@ final class BattleCopyPackets {
       int actor = creator == null ? input.slot(b.creator()) : creator.owner;
       if (actor < 0) continue;
       String skill = lineage.explicit(actor, model, owner, b, unit);
-      if (skill == null && (actor != model || !lineage.implicit(actor, model, owner))) continue;
-      if (owner < 0
-          || integer(n(unit, "m_iTeamNum"), 0) != integer(n(game.hero(actor), "m_iTeamNum"), -1))
-        continue;
-      Replica old = copyRows.copies.get(b.parent());
-      if (old != null && old.birth.serial() == b.serial()) continue;
-      if (old != null) old.close(input.now);
+      if (skill == null && !lineage.implicit(actor, model, owner)) continue;
       String source = game.heroName(actor);
       skill = lineage.assigned(source, actor, skill, b, unit);
       if (skill != null) source = BattleCatalog.owner(skill);

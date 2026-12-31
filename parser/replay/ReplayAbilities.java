@@ -5,6 +5,7 @@ import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
 import java.io.*;
 import java.util.*;
+import java.util.function.Consumer;
 import skadistats.clarity.model.*;
 
 /**
@@ -15,6 +16,7 @@ final class ReplayAbilities {
   private final ReplayRoster roster;
   private final ReplayEntities raw;
   private final ReplayProfile profile;
+  private Consumer<String> firstSeen;
   final Set<String> skillKeys = new TreeSet<>();
   final List<List<Object[]>> ultChanges = changeLog();
 
@@ -22,6 +24,11 @@ final class ReplayAbilities {
     this.roster = roster;
     this.raw = raw;
     this.profile = profile;
+    firstSeen = profile::activate;
+  }
+
+  void onFirstSource(Consumer<String> observer) {
+    firstSeen = Objects.requireNonNull(observer);
   }
 
   void trackUltimate(int slot, int tick, String state) throws IOException {
@@ -70,7 +77,7 @@ final class ReplayAbilities {
           ultimate = a;
           ultimateKey = key;
         }
-        if (skillKeys.add(key)) profile.activate(BattleCatalog.owner(key));
+        if (skillKeys.add(key)) firstSeen.accept(BattleCatalog.owner(key));
         Object[] row = a(key, n(a, "m_iLevel"), n(a, "m_fCooldown"));
         result.add(row);
       }

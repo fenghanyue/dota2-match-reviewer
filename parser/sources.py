@@ -188,11 +188,11 @@ def replay(rows):
     yield from function(f'ReplayAnnouncement announcement({message} message,ReplayProfile profile)',
                         'message.getType()', announcement, nullable=False)
     yield '    static Object[] dedicatedSlot(ReplayEntities raw,skadistats.clarity.model.Entity hero,'
-    yield '                                java.util.Set<String> items, ReplayProfile profile){'
+    yield '                                java.util.Set<String> items, java.util.function.Consumer<String> firstSeen){'
     slots = [p.stem for _, folder, _ in rows.values() for p in folder.glob('*Slot.java')]
     if len(slots) > 1:
         raise ValueError(f'Two owners for the dedicated slot {slots}')
-    yield ('        return ' + slots[0] + '.read(raw,hero,items,profile);') if slots else '        return null;'
+    yield ('        return ' + slots[0] + '.read(raw,hero,items,firstSeen);') if slots else '        return null;'
     yield '    }'
 
 

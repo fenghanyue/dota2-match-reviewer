@@ -276,6 +276,7 @@ final class HeroLycanEvents {
         || BattleRules.control(m.name())
         || m.isAura() && good(m.aura())
         || m.name().equals("modifier_stunned")
+        || m.name().equals("modifier_teleporting")
         || m.name().contains("silence")
         || m.name().endsWith("_root")
         || m.name().endsWith("_hex")

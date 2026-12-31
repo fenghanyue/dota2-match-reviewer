@@ -5,6 +5,7 @@ import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
 import java.io.*;
 import java.util.*;
+import java.util.function.Consumer;
 import skadistats.clarity.model.*;
 
 /** Report-only purchases and non-roster damage never renumber the playback event feed. */
@@ -13,12 +14,16 @@ final class ReplayReport {
   final List<Object[]> purchases = new ArrayList<>(), extraDamage = new ArrayList<>();
   private final ReplayClock clock;
   private final ReplayRoster roster;
-  private final ReplayProfile profile;
+  private Consumer<String> firstSeen;
 
   ReplayReport(ReplayClock clock, ReplayRoster roster, ReplayProfile profile) {
     this.clock = clock;
     this.roster = roster;
-    this.profile = profile;
+    firstSeen = profile::activate;
+  }
+
+  void onPurchase(Consumer<String> observer) {
+    firstSeen = Objects.requireNonNull(observer);
   }
 
   boolean consume(
@@ -38,7 +43,7 @@ final class ReplayReport {
       String k = e.hasValue() ? safe(e.getValueName()) : null;
       if (target != null && k != null && k.startsWith("item_") && k.length() > 5) {
         if (purchases.size() >= 20000) throw new SizeLimit();
-        profile.activate(k);
+        firstSeen.accept(k);
         purchases.add(a(tick, e.getTimestamp(), target, k.substring(5)));
       }
       return true;

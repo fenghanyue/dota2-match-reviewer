@@ -358,6 +358,10 @@ public class ReplayExport {
             parser.battle = new BattleExport(feed, mapBuild);
             for (var player : info.getPlayerInfoList())
               parser.battle.enable(keyCombat(player.getHeroName()));
+            // Observe existing reads. No extra entity lookups or additional slot scans.
+            parser.items.onFirstSource(parser.battle::enable);
+            parser.abilities.onFirstSource(parser.battle::enable);
+            parser.report.onPurchase(parser.battle::enable);
             parser.levels.attach(parser.battle);
             parser.creeps = new BattleCreeps();
             new SimpleRunner(replay).runWith(parser, parser.battle, parser.creeps);

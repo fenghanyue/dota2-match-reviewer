@@ -3,6 +3,7 @@ package io.github.fenghanyue.dotareplay;
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
 import java.util.*;
+import java.util.function.Consumer;
 import skadistats.clarity.model.*;
 
 /**
@@ -15,15 +16,21 @@ final class ReplayEquipment {
   final Set<String> itemKeys = new TreeSet<>();
   private final ReplayEntities raw;
   private final ReplayProfile profile;
+  private Consumer<String> firstSeen;
 
   ReplayEquipment(ReplayEntities raw, ReplayProfile profile) {
     this.raw = raw;
     this.profile = profile;
+    firstSeen = profile::activate;
+  }
+
+  void onFirstSource(Consumer<String> observer) {
+    firstSeen = Objects.requireNonNull(observer);
   }
 
   String itemAt(Entity hero, int slot) {
     String key = raw.entityKey(raw.reference(hero, "m_hItems." + SHORT[slot]), "item");
-    if (key != null && itemKeys.add(key)) profile.activate("item_" + key);
+    if (key != null && itemKeys.add(key)) firstSeen.accept("item_" + key);
     return key;
   }
 
@@ -58,6 +65,6 @@ final class ReplayEquipment {
   }
 
   Object[] teleport(Entity hero) {
-    return BattleProviders.dedicatedSlot(raw, hero, itemKeys, profile);
+    return BattleProviders.dedicatedSlot(raw, hero, itemKeys, firstSeen);
   }
 }

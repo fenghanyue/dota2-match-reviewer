@@ -176,7 +176,7 @@ final class HeroPhantomLancerEvents {
   }
 
   private boolean implicit(int actor, int model, int owner) {
-    return actor == lancer;
+    return actor == model && actor == lancer;
   }
 
   private String assigned(int actor, String skill, Birth b, Entity unit) {
@@ -267,6 +267,12 @@ final class HeroPhantomLancerEvents {
 
   private void record(int actor, int model, int owner, String skill, Entity unit, int tick, Birth b)
       throws IOException {
+    if (owner < 0
+        || integer(n(unit, "m_iTeamNum"), 0) != integer(n(game.hero(actor), "m_iTeamNum"), -1))
+      return;
+    Replica old = copyRows.copies.get(b.parent());
+    if (old != null && old.birth.serial() == b.serial()) return;
+    if (old != null) old.close(input.now);
     int from = input.now;
     if (actor == lancer && JUXTA.equals(skill)) {
       Cast c = castIndex.closest(skill, handle(game.hero(actor)), 0, 70);
