@@ -40,7 +40,7 @@ function samples() {
 }
 
 function catalog({legacySuite = false} = {}) {
-  const owners = new Map(), keys = new Map(), suites = [], java = new Map();
+  const owners = new Map(), keys = new Map(), suites = [], java = new Map(), android = new Map();
   for (const kind of ['heroes', 'items', 'units']) {
     const dir = path.join(root, 'battle', kind);
     for (const id of fs.readdirSync(dir).sort()) {
@@ -69,6 +69,11 @@ function catalog({legacySuite = false} = {}) {
         assert(!java.has(name), 'duplicate parser test ' + name);
         java.set(name, id);
       }
+      const library = path.join(owner, 'android');
+      if (!legacySuite && fs.existsSync(library)) {
+        const tests = fs.readdirSync(library).filter(file => file.endsWith('Test.java')).sort();
+        if (tests.length) android.set(id, tests.map(file => 'android/' + file));
+      }
       if (!legacySuite && fs.existsSync(path.join(owner, 'test.cjs'))) {
         suites.push({stage: 'offline', script: 'battle/' + kind + '/' + id + '/test.cjs', owners: [id], variant: id});
       }
@@ -87,6 +92,6 @@ function catalog({legacySuite = false} = {}) {
   // parser/sources.py builds the dispatcher from the same owner directories.
   // The per-class list stays in the plan for audit and incremental invocations.
   const ownerRunner = legacySuite ? null : 'BattleOwnerTest';
-  return {owners, keys, suites, java, modules, ownerRunner, ...samples()};
+  return {owners, keys, suites, java, android, modules, ownerRunner, ...samples()};
 }
 module.exports = {catalog, fixture, root, json, samples};

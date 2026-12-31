@@ -30,6 +30,18 @@ function plan(catalog, options) {
       owners: [...new Set(classes.map(([, id]) => id))]
     });
   }
+  if (options.stages.includes('library')) {
+    const owners = options.legacySuite ? [] : impact.owners;
+    const available = owners.length ? owners : [...catalog.android.keys()];
+    const checks = available.flatMap(id => (catalog.android.get(id) || []).map(file => id + '/' + file));
+    if (options.libraryChecks && !checks.length) throw Error('No Android checks registered for ' + owners.join(', '));
+    const source = options.libraryChecks ? {} :
+      {samples: 'all', select: options.legacySuite ? undefined : 'involved'};
+    tests.push({
+      ...source, stage: 'library', command: 'bash', script: 'android/test/run-library.sh', checks,
+      args: [...owners.flatMap(owner => ['--owner', owner]), ...options.libraryChecks ? [] : ['{files}']]
+    });
+  }
   tests.push({stage: 'bytes', script: 'byte-comparison', samples: 'all', each: true});
   const jobs = [], names = new Set(), active = new Set(impact.ids);
   const predicates = [...new Set(tests.flatMap(test => test.when?.keys || []))];
@@ -82,7 +94,7 @@ function plan(catalog, options) {
     assert(ids?.length && ids.every(id => byId.has(id)), 'unknown samples for ' + test.script);
     assert.equal(new Set(ids).size, ids.length, 'duplicate samples for ' + test.script);
     if (options.ids.length && !ids.some(id => options.ids.includes(id))) continue;
-    if (!impact.full && !impact.module && !direct && !ids.some(id => active.has(id))) continue;
+    if (test.stage !== 'library' && !impact.full && !impact.module && !direct && !ids.some(id => active.has(id))) continue;
     if (test.each || test.select === 'involved') {
       ids = ids.filter(id => (impact.full || impact.module || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
     }

@@ -22,7 +22,8 @@ function parse(args) {
   --raw DIR      evidence collected by scripts/collect-battle-evidence.py
   --baseline DIR compare each export byte for byte with its prior export
   --root DIR --legacy-suite   run the original suite against a prior checkout
-  --stage offline | real | raw | page | measure | historical | bytes
+  --stage offline | real | raw | page | measure | historical | bytes | library
+  --stage library --owner ID   run Android owner checks alone or with --replays
   --list         inventory with commands, filter by --module or --owner
   --plan         emit the dependency plan without running the scripts
   --only FILE.cjs | --id MATCH   diagnostic selection, retains asserted groups`);
@@ -37,7 +38,7 @@ function parse(args) {
   if (!stages.size) for (const name of ['offline', 'real', 'raw', 'page', 'measure']) stages.add(name);
   if (v.baseline) stages.add('bytes');
   for (const name of stages) {
-    if (!['offline', 'real', 'raw', 'page', 'measure', 'historical', 'bytes'].includes(name)) {
+    if (!['offline', 'real', 'raw', 'page', 'measure', 'historical', 'bytes', 'library'].includes(name)) {
       throw Error('Unknown stage ' + name);
     }
   }
@@ -45,10 +46,12 @@ function parse(args) {
     throw Error('--full cannot be combined with a subset selection');
   }
   if (!v.list && !v.plan && !v.out) throw Error('Use --out with an empty result directory');
-  if ([...stages].some(s => s !== 'offline') && !v.replays) throw Error('Set --replays to the exported JSON directory');
+  const libraryChecks = stages.has('library') && !v.replays && !v['legacy-suite'] &&
+    v.owner.length > 0 && !v.changed.length && !v.id.length;
+  if ([...stages].some(s => s !== 'offline' && !(libraryChecks && s === 'library')) && !v.replays) throw Error('Set --replays to the exported JSON directory');
   if (stages.has('bytes') && !v.baseline) throw Error('Set --baseline for byte comparison');
   const replays = path.resolve(v.replays || '.');
-  return {stages: [...stages], root: path.resolve(v.root || root), replays, module: v.module,
+  return {stages: [...stages], libraryChecks, root: path.resolve(v.root || root), replays, module: v.module,
     raw: path.resolve(v.raw || path.join(replays, '../raw')), legacy: path.resolve(v.legacy || path.join(replays, '../legacy')),
     out: v.out && path.resolve(v.out), baseline: v.baseline && path.resolve(v.baseline),
     owners: v.owner, changed: v.changed, ids: v.id, only: v.only, legacySuite: !!v['legacy-suite'], plan: !!v.plan, list: !!v.list};

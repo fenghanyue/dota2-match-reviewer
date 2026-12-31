@@ -57,6 +57,19 @@ function registration() {
     assert.deepEqual(batchForOwner.args, [...checkout.java].filter(([, id]) => id === owner).map(([c]) => c));
     assert.deepEqual(batchForOwner.checks, batchForOwner.args);
   }
+  const android = new Map([[owner, ['android/AlphaTest.java']], [second, ['android/BetaTest.java']]]);
+  const library = (...args) => plan({...checkout, android}, parse(['--stage', 'library', '--plan', ...args])).jobs;
+  const [constructed] = library('--owner', owner);
+  assert.deepEqual(constructed.ids, []);
+  assert.deepEqual(constructed.checks, [owner + '/android/AlphaTest.java']);
+  assert.deepEqual(constructed.args, ['--owner', owner]);
+  assert.equal(library('--owner', owner, '--owner', second)[0].checks.length, 2);
+  const [replayed] = library('--full', '--replays', '.');
+  assert.deepEqual(replayed.ids, checkout.groups.all);
+  assert.deepEqual(replayed.args, ['{files}']);
+  assert.deepEqual(library('--legacy-suite', '--owner', owner, '--replays', '.')[0].ids, checkout.groups.all);
+  assert.throws(() => library('--legacy-suite', '--owner', owner));
+  assert.throws(() => library('--full'));
   const player = {
     script: 'player.test', owners: [owner], stage: 'offline', module: 'sample-player', select: 'player',
     env: {KEEP_ME: 'unchanged'}, args: ['--input']

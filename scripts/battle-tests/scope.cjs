@@ -29,7 +29,7 @@ function scope(catalog, options) {
   }
   if (!selected.size) return full('all samples requested');
   const result = {full: false, owners: [...selected].sort(), ids: []};
-  if (options.stages.every(s => s === 'offline')) return result;
+  if (options.stages.every(s => s === 'offline' || (options.libraryChecks && s === 'library'))) return result;
   // This index is pinned to the verified archives, not to the new export.
   // Losing a skill in the changed parser must never remove its own test.
   const index = fixture('dependencies.tsv');

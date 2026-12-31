@@ -26,6 +26,8 @@ function describe(registry, options) {
   if (!options.module) for (const [id, {kind, owner, manifest}] of owners) {
     if (details && !options.owners.includes(id)) continue;
     const files = fs.readdirSync(owner).filter(file => /(?:\.cjs|Test\.java|^cases\.json)$/.test(file)).sort();
+    const library = registry.android.get(id);
+    if (library) files.push(...library);
     const tests = suites.filter(t => t.owners?.includes(id));
     if (!details && !files.length && !tests.length) continue;
     const name = '--owner ' + id;
@@ -33,6 +35,9 @@ function describe(registry, options) {
       id, kind, directory: path.relative(root, owner).replaceAll('\\', '/'), files,
       run: example(name, ['offline'], id)
     };
+    if (library) {
+      entry.android = 'node scripts/run-battle-tests.cjs --stage library ' + name + ' --out results/' + id + '-library';
+    }
     if (details) {
       entry.skills = manifest.skills;
       entry.classes = [...java].filter(([, source]) => source === id).map(([name]) => name);
