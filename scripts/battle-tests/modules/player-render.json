@@ -47,6 +47,21 @@
    ],
    "variant": "sniper",
    "args": []
+  },
+  {
+   "script": "battle/heroes/sniper/paint-replay.cjs",
+   "owners": [
+    "sniper"
+   ],
+   "variant": "sniper",
+   "stage": "real",
+   "samples": [
+    "9165034472"
+   ],
+   "args": [
+    "{file}"
+   ],
+   "each": true
   }
  ]
 }
