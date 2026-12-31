@@ -2,6 +2,7 @@
   "paths": [
     "parser/replay/ReplayModifiers.java",
     "parser/replay/ReplayUpgrades.java",
+    "parser/replay/UpgradeSource.java",
     "parser/tests/ReplayModifiersTest.java",
     "parser/tests/ReplayPackets.java"
   ],

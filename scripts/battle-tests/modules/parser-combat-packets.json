@@ -1,0 +1,18 @@
+{
+  "paths": [
+    "parser/battle/BattleCombatPackets.java",
+    "parser/battle/BattleCombatLog.java",
+    "parser/battle/BattleHitEvents.java",
+    "parser/battle/BattleLogEvents.java",
+    "parser/tests/BattleCombatPacketsTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "BattleCombatPacketsTest"
+      ]
+    }
+  ]
+}

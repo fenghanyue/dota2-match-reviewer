@@ -16,6 +16,7 @@
     "parser/battle/BattleRegionDispatch.java",
     "parser/battle/BattleRegions.java",
     "parser/battle/BattleUnitEvents.java",
+    "parser/battle/BattleControllerEvents.java",
     "parser/tests/BattleCycleTest.java"
   ],
   "tests": [

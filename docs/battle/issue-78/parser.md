@@ -149,8 +149,22 @@ node scripts/run-battle-tests.cjs --module parser-modifiers --stage offline --ou
 | parser-modifier-packets | BattleModifierPacketsTest | 重复记录、同一目标上多个来源和表索引复用 |
 | parser-order-packets | BattleOrderPacketsTest | 过滤开局前字段、同一按钮多次变化和命令窗口 |
 | parser-projectile-packets | BattleProjectilePacketsTest | 原始发射和销毁包、位置精度、缺原点以及躲避消息的实体身份 |
+| parser-catalog | BattleCatalogTest | 目录只读性、技能归属索引、地图版本上下限和逐局禁用规则 |
+| parser-combat-packets | BattleCombatPacketsTest | 开局与晚到日志、阵容外来源、命中记录保留边界和末包 |
+| parser-objective-log | BattleObjectiveLogTest | 同名目标歧义、死亡时的位置及存活区间 |
+| parser-particle-packets | BattleParticlePacketsTest | 绑定和控制点分发、销毁去重与包末清理 |
 
 `ReplayPackets` 提供稀疏的 Clarity 输入，测试使用实际 Source 2 字段路径和二进制状态记录。神杖、神杖福佑、魔晶、银月之晶、军团指挥官、帕吉、沉默术士的永久效果断言分别保存在各自目录的 `*TableTest.java` 中。
+
+### 专项参数与初始状态
+
+在 128 位英雄与 15 个有原始参数的物品目录内分别维护 `*ParametersTest.java`。期望值取自 13d3fb0 的 `BattleCatalog` 逐级查询和 `ReplayExport` 的大招名单与冷却判断。每一项都直接写在所属专项的测试里。覆盖 129 个先天技能归属、100 张范围表、29 张引导时间表、13 个天赋加成、123 个主动及 9 个纯被动大招。等级从 -1 到 10，含未学习、越界及单值参数。天赋加成同时检验学会和未学会两种输入。
+
+狙击手另用独立状态包覆盖开局已存在的瞄准镜、自身施加、技能栏归属、层数变化、句柄复用、重置与录像结束。可按下例只运行该英雄的两项测试。
+
+```sh
+bash scripts/test-parser.sh HeroSniperParametersTest HeroSniperInnateTest
+```
 
 ## Android 录像库
 

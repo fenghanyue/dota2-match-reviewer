@@ -1,6 +1,7 @@
 {
   "paths": [
     "parser/replay/ReplayCombat.java",
+    "parser/replay/ReplayStatus.java",
     "parser/tests/ReplayCombatTest.java"
   ],
   "tests": [

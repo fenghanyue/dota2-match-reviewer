@@ -1,6 +1,7 @@
 {
   "paths": [
     "parser/replay/ReplayFrames.java",
+    "parser/FrameDelta.java",
     "parser/tests/ReplayFramesTest.java"
   ],
   "tests": [

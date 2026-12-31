@@ -5,6 +5,8 @@
     "parser/battle/BattleRegistry.java",
     "parser/battle/BattleRoute.java",
     "parser/battle/BattleSignal.java",
+    "parser/tests/RawEntity.java",
+    "parser/battle/BattleSubscriptions.java",
     "parser/tests/BattleRegistryTest.java",
     "parser/tests/BattleInstallationTest.java",
     "parser/tests/BattleTestFeed.java"

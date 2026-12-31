@@ -1,0 +1,18 @@
+{
+  "paths": [
+    "parser/BattleCatalog.java",
+    "parser/BattleRules.java",
+    "parser/BattleInnates.java",
+    "parser/battle/BattleDefinition.java",
+    "parser/tests/BattleCatalogTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "BattleCatalogTest"
+      ]
+    }
+  ]
+}

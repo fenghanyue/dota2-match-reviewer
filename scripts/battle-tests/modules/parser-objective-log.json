@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "parser/battle/BattleObjectiveLog.java",
+    "parser/tests/BattleObjectiveLogTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "BattleObjectiveLogTest"
+      ]
+    }
+  ]
+}
