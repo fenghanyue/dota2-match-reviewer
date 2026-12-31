@@ -12,11 +12,12 @@ def render(directory):
     reference = desktop.identities(directory)
     sections = ['# 五局配对性能和诊断明细',
                 '各单元格从原版指向新版，括号内为（新版中位数 ÷ 原版中位数 − 1）× 100%。'
-                '每局每种设置各三轮。P95 先对每轮单独排序，以从零起算的 ⌊0.95 × 样本数⌋ 为下标，'
+                '每局每种设置各三轮。P95 先对每轮单独排序。Android 原有导入测试的回放段采用历史下标 ⌊0.95 × (样本数 − 1)⌋，其余采用 ⌊0.95 × 样本数⌋，均从零起算。'
                 '再对三轮结果取中位数。用未舍入的测量值计算，显示时四舍五入。'
                 '更新频率越高越快，耗时和内存越低越好。数据与环境见[性能报告](performance.md)。']
     sections.extend(desktop.desktop(directory, reference))
     sections.extend(imports.android(directory, reference))
+    sections.extend(imports.camera(directory, reference))
     sections.extend(imports.apk(directory))
     sections.extend(browser.browser(directory))
     sections.extend(browser.player(directory, reference))

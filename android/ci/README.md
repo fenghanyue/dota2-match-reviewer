@@ -24,3 +24,16 @@ python3 -m unittest discover -s android/ci -p test_read_benchmark.py
 ```
 
 `importMs` 为开始读取原始录像至完成校验、保存和索引的时间，排除测试文件复制。`readyMs` 为已有本地录像进入播放页至十人阵容栏可用的耗时。`importPeakSamplePssKiB` 和 `pagePeakSamplePssKiB` 分别来自两次独立的测试进程，取所有进度打点中按比例分摊共享内存的驻留大小（PSS）最大值。两次打点之间也可能出现更高的瞬时占用。`frameP95Ms` 取六秒播放中每次更新含布局耗时的第 95 百分位，`updatesPerSecond` 取实际更新数除以观测时长。额外的八倍全选播放单列在 `zoom8All` 中。
+
+### 正式页面缩放、拖动、跳转与内存
+
+在同一个开发分支上单独提交镜头任务。先校验五局压缩导出的 SHA-256，再将相同 JSON 导入新旧应用的空资料库。每版每局三轮，默认和全选两种设置，按轮次旋转 2、4、8 倍的先后顺序。三十次独立启动合计应有 180 组播放记录。每组全选播放后操作正式进度条，逐次核对 100 次连续往返、100 次跨时段跳转的落点。每批结束后回到原团战位置，再分别读取应用和唯一 WebView 渲染进程的 PSS。原始数据同时保留进程号、WebView 版本、每次更新和输入处理的耗时。渲染进程切换或存在多个候选会使该轮失败。
+
+```bash
+gh workflow run dota-replay-android.yml --ref "$BRANCH" -f publish=false -f battle_benchmark=camera
+gh run view "$RUN_ID" --log > camera.log
+python3 android/ci/read_camera.py camera.log > camera.jsonl
+node scripts/run-battle-tests.cjs --module android-camera
+```
+
+`android/test/camera` 仅随临时测试 APK 安装。与原始 DEM 导入计时分开运行，镜头测量范围从已保存录像进入播放页后开始。测试开启标准内存回收，按照每一轮的实际样本求 P95，再取三轮中位数。导入任务沿用原有脚本的 P95 下标 `floor(0.95 × (n - 1))`，镜头任务与桌面播放测试统一用 `min(n - 1, floor(0.95 × n))`，均从零开始。

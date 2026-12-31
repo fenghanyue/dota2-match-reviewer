@@ -7,13 +7,13 @@ work=${1:?}
 id=${2:?}
 kind=${3:?}
 [[ $ANDROID_SERIAL == emulator-5562 && $(adb shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]]
-[[ $kind == baseline || $kind == compare ]]
+[[ $kind == baseline || $kind == compare || $kind == camera ]]
 case "$id" in
-  9165034472) server=413 salt=787299860 start=1843.7 ;;
-  9165559999) server=184 salt=961408953 start=2361.867 ;;
-  9167618065) server=182 salt=958376084 start=2174.867 ;;
-  9169723650) server=190 salt=1525087203 start=2360.334 ;;
-  9169499873) server=405 salt=389066106 start=2979.5 ;;
+  9165034472) server=413 salt=787299860 start=1843.7 focus=14282,18125 ;;
+  9165559999) server=184 salt=961408953 start=2361.867 focus=10048,19213 ;;
+  9167618065) server=182 salt=958376084 start=2174.867 focus=18830,22110 ;;
+  9169723650) server=190 salt=1525087203 start=2360.334 focus=21664,20816 ;;
+  9169499873) server=405 salt=389066106 start=2979.5 focus=10390,12608 ;;
   *) exit 2 ;;
 esac
 file=${id}_${salt}.dem.bz2
@@ -25,7 +25,7 @@ fi
 python3 scripts/export-battle-samples.py "$work/dem" --id "$id"
 REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash "$work/old/parser/export-replay.sh" "$demo" "$work/base.json"
 digest=$(sha256sum < "$work/base.json")
-if [[ $kind == compare ]]; then
+if [[ $kind != baseline ]]; then
   REPLAY_COMPACT=1 CLARITY_DEPS_DIR="$work/desktop" bash parser/export-replay.sh "$demo" "$work/head.json"
   cmp "$work/base.json" "$work/head.json"
 fi
@@ -50,6 +50,14 @@ for round in 1 2 3; do
     adb install --no-streaming --no-incremental -r "$work/$variant.apk"
     adb shell pm clear io.github.fenghanyue.dotareplay | grep -q Success
     adb logcat -c
+    if [[ $kind == camera ]]; then
+      # The Android import benchmark is separate. For playback use the
+      # byte-identical compact desktop fixture in fresh storage.
+      BATTLE_IMPORT_ONLY=true BATTLE_EXPECTED_SHA256=${digest%% *} bash "$driver" "$work/base.json"
+      adb logcat -c
+      BATTLE_CAMERA="$round,$focus" BATTLE_START_SECONDS=$start bash android/test/run-battle-device.sh "stored:$id"
+      continue
+    fi
     BATTLE_IMPORT_ONLY=true BATTLE_EXPECTED_SHA256=${digest%% *} bash "$driver" "$demo"
     # Read every point even when native parsing emitted more than 30 messages.
     adb logcat -d -s ReplayTest:I | sed -n '/start DEM\|validate [0-9]\|replay sha256\|published /p'

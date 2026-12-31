@@ -50,3 +50,50 @@ def apk(output):
     return ['## 本地未签名 APK', '总大小对照为 ' + compare(a, b, 'bytes', digits=0) +
             ' 字节。组件使用两端第三次构建的压缩后大小。原版首两次仅记录总字节数。',
             table(['部分', '原版字节', '新版字节', '增减字节'], rows)]
+
+
+def camera(output, reference):
+    """Summarize an independent batch of fresh WebView camera sweeps."""
+    import runpy
+    import sys
+    from .metrics import ROOT, p95
+    directory = ROOT / 'android/ci'
+    sys.path.insert(0, str(directory))
+    try:
+        reader = runpy.run_path(str(directory / 'read_camera.py'))
+    finally:
+        sys.path.pop(0)
+    rows = read(output / 'android-camera.jsonl.gz')
+    reader['validate'](rows)
+    windows = {r['id']: (r['base'], *r['focus']) for r in read(output / 'web-baseline.jsonl.gz')}
+    for row in rows:
+        config = row['config']
+        match = row['id']
+        check(match == config['id'] and row['sha256'] == reference[match][0], f'camera input {match}')
+        check((config['at'], config['x'], config['y']) == windows[match], f'camera position {match}')
+        row.update(scale=config['scale'], selected=config['all'])
+    variants = ('old', 'new')
+    pairs = groups(rows, id=IDS, scale=reader['SCALES'], selected=(False, True), variant=variants)
+    frames, apps, renders = [], [], []
+    for match in IDS:
+        for scale in reader['SCALES']:
+            for selected in (False, True):
+                old, new = (pairs[match, scale, selected, v] for v in variants)
+                def updates(r):
+                    return len(r['costs']) * 1000 / r['elapsedMs']
+                frames.append([match, str(scale) + '×', '全选' if selected else '默认',
+                               compare(old, new, updates), compare(old, new, lambda r: p95(r['costs'])),
+                               compare(old, new, lambda r: p95(r['drag'])) if selected else '—',
+                               compare(old, new, lambda r: p95(r['jumps'])) if selected else '—'])
+                if selected:
+                    for key, dest in [('appKiB', apps), ('rendererKiB', renders)]:
+                        dest.append([match, str(scale) + '×', *[
+                            compare(old, new, lambda r: r['pss'][i][key], 1024, 1) for i in range(3)]])
+    labels = ['比赛', '镜头', '播放后 MiB', '拖动 100 次后 MiB', '再跳转 100 次后 MiB']
+    return ['### Android 14 多档镜头与连续拖动',
+            '同一模拟器上轮换镜头档位，先默认再全选，每段播放六秒。全选时通过正式进度条做 100 次连续往返输入、'
+            '100 次跨时段输入，每次都核对实际落点。每组后回到同一团战位置。下表的拖动和跳转计入进度条处理与布局。',
+            table(['比赛', '镜头', '筛选', '播放更新/秒', '更新 P95 毫秒', '拖动 P95 毫秒', '跳转 P95 毫秒'], frames),
+            '应用进程的 PSS 由 Debug.getPss 采样。', table(labels, apps),
+            '独立 WebView 渲染进程的 PSS 取自 dumpsys meminfo。每轮检查渲染进程身份。'
+            '两个进程分开报告，各轮保持系统正常内存回收。', table(labels, renders)]

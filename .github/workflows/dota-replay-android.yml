@@ -10,9 +10,9 @@ name: Dota Replay Android CI
         type: boolean
         default: false
       battle_benchmark:
-        description: Optional three-round Android 14 import test on the five pinned replays
+        description: Optional three-round Android 14 import or camera benchmark on five pinned replays
         type: choice
-        options: ["off", "baseline", "compare"]
+        options: ["off", "baseline", "compare", "camera"]
         default: "off"
 
 permissions: {}
@@ -30,13 +30,13 @@ jobs:
     # Manual checks on a test branch use an ephemeral signing key.
     if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !inputs.publish
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.battle_benchmark == 'compare' && 150 || 55 }}
+    timeout-minutes: ${{ (inputs.battle_benchmark == 'compare' || inputs.battle_benchmark == 'camera') && 150 || 55 }}
     env:
       BATTLE_BENCHMARK: ${{ inputs.battle_benchmark }}
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON((inputs.battle_benchmark == 'baseline' || inputs.battle_benchmark == 'compare') && '["9165034472","9165559999","9167618065","9169723650","9169499873"]' || '["webview","import"]') }}
+        mode: ${{ fromJSON((inputs.battle_benchmark == 'baseline' || inputs.battle_benchmark == 'compare' || inputs.battle_benchmark == 'camera') && '["9165034472","9165559999","9167618065","9169723650","9169499873"]' || '["webview","import"]') }}
     permissions:
       contents: read
     steps:

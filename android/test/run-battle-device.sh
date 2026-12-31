@@ -14,7 +14,6 @@ bt=${ANDROID_BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}
 platform=${ANDROID_PLATFORM_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}
 name=io.github.fenghanyue.dotareplay
 mkdir -p "$stage/classes" "$stage/assets" "$stage/dex"
-node "$root/test/device/build.cjs" "$stage/assets"
 args=()
 if [[ $fixture =~ ^stored:([1-9][0-9]{0,18})$ ]]; then
   args=(-e stored "${BASH_REMATCH[1]}")
@@ -25,17 +24,30 @@ else
   fi
   cp "$fixture" "$stage/assets/fixture.dat"
 fi
+driver=BattleDevice
+if [[ -n ${BATTLE_CAMERA:-} ]]; then
+  [[ $fixture =~ ^stored:[1-9][0-9]{9}$ && $BATTLE_CAMERA =~ ^[123],[0-9]{1,5},[0-9]{1,5}$ ]] || exit 2
+  driver=CameraDevice
+  args+=(-e camera "$BATTLE_CAMERA")
+  cp "$root/test/camera/sweep.js" "$stage/assets/"
+else
+  node "$root/test/device/build.cjs" "$stage/assets"
+fi
 cat >"$stage/AndroidManifest.xml" <<XML
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$name.check">
   <application android:testOnly="true"/>
-  <instrumentation android:name="$name.BattleDevice" android:targetPackage="$name"/>
+  <instrumentation android:name="$name.$driver" android:targetPackage="$name"/>
 </manifest>
 XML
 "$bt/aapt2" link -I "$platform" --manifest "$stage/AndroidManifest.xml" -A "$stage/assets" \
   --min-sdk-version 29 --target-sdk-version 34 -0 dat -o "$stage/check.apk"
-python3 "$root/replay_sources.py" "$stage"
-javac -proc:none --release 17 "@$stage/android.args" -cp "$platform" -d "$stage/classes" "$pkg"/{ReplaySource,ReplayLibrary,ReplayEncoding}.java "$root/test/BattleDevice.java"
-"$bt/d8" "$stage/classes/io/github/fenghanyue/dotareplay/BattleDevice.class" --lib "$platform" --min-api 29 --output "$stage/dex"
+if [[ $driver == CameraDevice ]]; then
+  javac -proc:none --release 17 -cp "$platform" -d "$stage/classes" "$root/test/camera/CameraDevice.java"
+else
+  python3 "$root/replay_sources.py" "$stage"
+  javac -proc:none --release 17 "@$stage/android.args" -cp "$platform" -d "$stage/classes" "$pkg"/{ReplaySource,ReplayLibrary,ReplayEncoding}.java "$root/test/BattleDevice.java"
+fi
+"$bt/d8" "$stage/classes/io/github/fenghanyue/dotareplay/$driver.class" --lib "$platform" --min-api 29 --output "$stage/dex"
 (cd "$stage/dex" && zip -q -0 "$stage/check.apk" classes.dex)
 "$bt/zipalign" -f 4 "$stage/check.apk" "$stage/aligned.apk"
 "$bt/apksigner" sign --ks "$REPLAY_KEYSTORE" --ks-key-alias "${REPLAY_KEY_ALIAS:-dota-replay}" \
@@ -47,6 +59,6 @@ legacy=false
 if [[ "${2:-}" == --legacy ]]; then legacy=true; fi
 seconds=${BATTLE_START_SECONDS:-2476}
 [[ $seconds =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid BATTLE_START_SECONDS'; exit 2; }
-adb shell am instrument -w -e importOnly "${BATTLE_IMPORT_ONLY:-false}" -e seconds "$seconds" "${args[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.BattleDevice" | tee "$stage/device.log"
+adb shell am instrument -w -e importOnly "${BATTLE_IMPORT_ONLY:-false}" -e seconds "$seconds" "${args[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.$driver" | tee "$stage/device.log"
 adb logcat -d -s ReplayTest:I | tail -30
 grep -q 'result=PASS' "$stage/device.log"

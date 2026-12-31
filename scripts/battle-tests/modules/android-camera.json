@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "android/test/camera/",
+    "android/test/run-battle-device.sh",
+    "android/ci/benchmark_import.sh",
+    "android/ci/read_camera.py",
+    "android/ci/test_camera.py",
+    "scripts/battle-tests/performance/imports.py"
+  ],
+  "tests": [
+    {"script": "android/test/camera/test-sweep.cjs", "args": []},
+    {"command": "python3", "script": "android/ci/test_camera.py", "args": []}
+  ]
+}
