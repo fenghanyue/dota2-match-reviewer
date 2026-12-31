@@ -1,0 +1,9 @@
+{
+  "id": "invoker",
+  "skills": ["invoker_quas","invoker_wex","invoker_exort","invoker_invoke","invoker_cold_snap","invoker_ghost_walk","invoker_tornado","invoker_emp","invoker_alacrity","invoker_chaos_meteor","invoker_sun_strike","invoker_forge_spirit","invoker_ice_wall","invoker_deafening_blast","forged_spirit_melting_strike","invoker_alacrity_ad","invoker_attribute_bonus","invoker_chaos_meteor_ad","invoker_cold_snap_ad","invoker_deafening_blast_ad","invoker_emp_ad","invoker_empty1","invoker_empty2","invoker_forge_spirit_ad","invoker_ghost_walk_ad","invoker_ice_wall_ad","invoker_mastermind","invoker_sun_strike_ad","invoker_tornado_ad"],
+  "panel": ["invoker_quas","invoker_wex","invoker_exort","invoker_invoke","invoker_cold_snap","invoker_ghost_walk","invoker_tornado","invoker_emp","invoker_alacrity","invoker_chaos_meteor","invoker_sun_strike","invoker_forge_spirit","invoker_ice_wall","invoker_deafening_blast"],
+  "ultimates": ["invoker_invoke"],
+  "recommended": [],
+  "talents": ["special_bonus_unique_invoker_13","special_bonus_unique_invoker_2","special_bonus_unique_invoker_3","special_bonus_unique_invoker_5","special_bonus_unique_invoker_9","special_bonus_unique_invoker_additional_chaos_meteors","special_bonus_unique_invoker_forged_spirit_armor_reduction","special_bonus_unique_invoker_ice_wall_dps"],
+  "parameters": {"invoker_invoke":{"innate":true,"activeUltimate":true},"invoker_emp":{"radius":675},"invoker_sun_strike":{"radius":175}}
+}

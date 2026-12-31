@@ -1,0 +1,5 @@
+{
+  "id": "item_gem",
+  "skills": ["item_gem"],
+  "parameters": {"item_gem":{"radius":900}}
+}

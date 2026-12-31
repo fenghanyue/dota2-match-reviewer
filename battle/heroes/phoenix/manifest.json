@@ -1,0 +1,9 @@
+{
+  "id": "phoenix",
+  "skills": ["phoenix_icarus_dive","phoenix_fire_spirits","phoenix_sun_ray","phoenix_dying_light","phoenix_supernova","phoenix_blinding_sun","phoenix_icarus_dive_stop","phoenix_launch_fire_spirit","phoenix_sun_ray_stop","phoenix_sun_ray_toggle_move"],
+  "panel": ["phoenix_icarus_dive","phoenix_fire_spirits","phoenix_sun_ray","phoenix_dying_light","phoenix_supernova"],
+  "ultimates": ["phoenix_supernova"],
+  "recommended": ["phoenix_supernova"],
+  "talents": ["special_bonus_hp_regen_25","special_bonus_unique_phoenix_1","special_bonus_unique_phoenix_2","special_bonus_unique_phoenix_3","special_bonus_unique_phoenix_4","special_bonus_unique_phoenix_5","special_bonus_unique_phoenix_6","special_bonus_unique_phoenix_dying_light_damage"],
+  "parameters": {"phoenix_dying_light":{"innate":true},"phoenix_supernova":{"activeUltimate":true}}
+}

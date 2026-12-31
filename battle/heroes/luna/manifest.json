@@ -1,0 +1,9 @@
+{
+  "id": "luna",
+  "skills": ["luna_lucent_beam","luna_lunar_orbit","luna_moon_glaive","luna_lunar_blessing","luna_eclipse"],
+  "panel": ["luna_lucent_beam","luna_lunar_orbit","luna_moon_glaive","luna_lunar_blessing","luna_eclipse"],
+  "ultimates": ["luna_eclipse"],
+  "recommended": ["luna_lucent_beam","luna_eclipse"],
+  "talents": ["special_bonus_unique_luna_1","special_bonus_unique_luna_3","special_bonus_unique_luna_4","special_bonus_unique_luna_5","special_bonus_unique_luna_6","special_bonus_unique_luna_7","special_bonus_unique_luna_lunar_orbit_glaive_count","special_bonus_unique_luna_lunar_orbit_speed_damage"],
+  "parameters": {"luna_lunar_blessing":{"innate":true},"luna_eclipse":{"activeUltimate":true}}
+}

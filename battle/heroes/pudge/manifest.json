@@ -1,0 +1,9 @@
+{
+  "id": "pudge",
+  "skills": ["pudge_meat_hook","pudge_rot","pudge_flesh_heap","pudge_innate_graft_flesh","pudge_dismember","pudge_eject"],
+  "panel": ["pudge_meat_hook","pudge_rot","pudge_flesh_heap","pudge_innate_graft_flesh","pudge_dismember"],
+  "ultimates": ["pudge_dismember"],
+  "recommended": ["pudge_dismember"],
+  "talents": ["special_bonus_armor_5","special_bonus_spell_lifesteal_8","special_bonus_unique_pudge_1","special_bonus_unique_pudge_3","special_bonus_unique_pudge_4","special_bonus_unique_pudge_5","special_bonus_unique_pudge_6","special_bonus_unique_pudge_7"],
+  "parameters": {"pudge_innate_graft_flesh":{"innate":true},"pudge_dismember":{"channel":2750,"activeUltimate":true}}
+}

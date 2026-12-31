@@ -1,0 +1,9 @@
+{
+  "id": "primal_beast",
+  "skills": ["primal_beast_onslaught","primal_beast_trample","primal_beast_uproar","primal_beast_rock_throw","primal_beast_pulverize","primal_beast_colossal","primal_beast_onslaught_release"],
+  "panel": ["primal_beast_onslaught","primal_beast_trample","primal_beast_uproar","primal_beast_rock_throw","primal_beast_pulverize","primal_beast_colossal"],
+  "ultimates": ["primal_beast_pulverize"],
+  "recommended": ["primal_beast_onslaught","primal_beast_trample","primal_beast_rock_throw","primal_beast_pulverize"],
+  "talents": ["special_bonus_attack_damage_25","special_bonus_unique_primal_beast_colossal_trample","special_bonus_unique_primal_beast_pulverize_duration","special_bonus_unique_primal_beast_roar_dispells","special_bonus_unique_primal_beast_trample_attack_damage","special_bonus_unique_primal_beast_trample_cooldown","special_bonus_unique_primal_beast_trample_magic_resist","special_bonus_unique_primal_beast_uproar_armor"],
+  "parameters": {"primal_beast_rock_throw":{"radius":225},"primal_beast_pulverize":{"activeUltimate":true},"primal_beast_colossal":{"innate":true}}
+}

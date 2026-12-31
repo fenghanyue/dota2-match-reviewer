@@ -1,0 +1,9 @@
+{
+  "id": "tusk",
+  "skills": ["tusk_ice_shards","tusk_snowball","tusk_tag_team","tusk_drinking_buddies","tusk_walrus_kick","tusk_walrus_punch","tusk_bitter_chill","tusk_launch_snowball"],
+  "panel": ["tusk_ice_shards","tusk_snowball","tusk_tag_team","tusk_drinking_buddies","tusk_walrus_kick","tusk_walrus_punch","tusk_bitter_chill"],
+  "ultimates": ["tusk_walrus_punch"],
+  "recommended": ["tusk_snowball","tusk_walrus_kick","tusk_walrus_punch"],
+  "talents": ["special_bonus_hp_325","special_bonus_unique_tusk","special_bonus_unique_tusk_2","special_bonus_unique_tusk_3","special_bonus_unique_tusk_4","special_bonus_unique_tusk_6","special_bonus_unique_tusk_7","special_bonus_unique_tusk_shard_dps"],
+  "parameters": {"tusk_walrus_punch":{"activeUltimate":true},"tusk_bitter_chill":{"innate":true}}
+}

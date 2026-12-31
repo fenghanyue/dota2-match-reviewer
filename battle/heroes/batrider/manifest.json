@@ -1,0 +1,9 @@
+{
+  "id": "batrider",
+  "skills": ["batrider_sticky_napalm","batrider_flamebreak","batrider_firefly","batrider_smoldering_resin","batrider_flaming_lasso","batrider_sticky_napalm_application_damage"],
+  "panel": ["batrider_sticky_napalm","batrider_flamebreak","batrider_firefly","batrider_smoldering_resin","batrider_flaming_lasso"],
+  "ultimates": ["batrider_flaming_lasso"],
+  "recommended": ["batrider_flaming_lasso"],
+  "talents": ["special_bonus_unique_batrider_1","special_bonus_unique_batrider_2","special_bonus_unique_batrider_3","special_bonus_unique_batrider_4","special_bonus_unique_batrider_5","special_bonus_unique_batrider_6","special_bonus_unique_batrider_7","special_bonus_unique_batrider_smoldering_resin_ticks"],
+  "parameters": {"batrider_sticky_napalm":{"radius":375},"batrider_flamebreak":{"radius":400},"batrider_smoldering_resin":{"innate":true},"batrider_flaming_lasso":{"activeUltimate":true}}
+}

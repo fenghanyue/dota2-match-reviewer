@@ -1,0 +1,9 @@
+{
+  "id": "viper",
+  "skills": ["viper_poison_attack","viper_nethertoxin","viper_corrosive_skin","viper_nose_dive","viper_predator","viper_viper_strike"],
+  "panel": ["viper_poison_attack","viper_nethertoxin","viper_corrosive_skin","viper_nose_dive","viper_predator","viper_viper_strike"],
+  "ultimates": ["viper_viper_strike"],
+  "recommended": ["viper_viper_strike"],
+  "talents": ["special_bonus_unique_viper_1","special_bonus_unique_viper_2","special_bonus_unique_viper_3","special_bonus_unique_viper_4","special_bonus_unique_viper_7","special_bonus_unique_viper_8","special_bonus_unique_viper_nethertoxin_radius","special_bonus_unique_viper_predator_damage"],
+  "parameters": {"viper_nethertoxin":{"radius":400},"viper_predator":{"innate":true},"viper_viper_strike":{"activeUltimate":true}}
+}

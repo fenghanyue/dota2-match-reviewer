@@ -1,0 +1,9 @@
+{
+  "id": "skywrath_mage",
+  "skills": ["skywrath_mage_arcane_bolt","skywrath_mage_concussive_shot","skywrath_mage_ancient_seal","skywrath_mage_shield_of_the_scion","skywrath_mage_mystic_flare","skywrath_mage_ruin_and_restoration","skywrath_mage_staff_of_the_scion"],
+  "panel": ["skywrath_mage_arcane_bolt","skywrath_mage_concussive_shot","skywrath_mage_ancient_seal","skywrath_mage_shield_of_the_scion","skywrath_mage_mystic_flare"],
+  "ultimates": ["skywrath_mage_mystic_flare"],
+  "recommended": ["skywrath_mage_ancient_seal","skywrath_mage_mystic_flare"],
+  "talents": ["special_bonus_unique_skywrath","special_bonus_unique_skywrath_2","special_bonus_unique_skywrath_3","special_bonus_unique_skywrath_4","special_bonus_unique_skywrath_5","special_bonus_unique_skywrath_6","special_bonus_unique_skywrath_concussive_shot_slow","special_bonus_unique_skywrath_scion_shield_barrier"],
+  "parameters": {"skywrath_mage_shield_of_the_scion":{"innate":true},"skywrath_mage_mystic_flare":{"radius":170,"activeUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "dragon_knight",
+  "skills": ["dragon_knight_breathe_fire","dragon_knight_dragon_tail","dragon_knight_wyrms_wrath","dragon_knight_fireball","dragon_knight_dragon_blood","dragon_knight_elder_dragon_form"],
+  "panel": ["dragon_knight_breathe_fire","dragon_knight_dragon_tail","dragon_knight_wyrms_wrath","dragon_knight_fireball","dragon_knight_dragon_blood","dragon_knight_elder_dragon_form"],
+  "ultimates": ["dragon_knight_elder_dragon_form"],
+  "recommended": ["dragon_knight_dragon_tail","dragon_knight_elder_dragon_form"],
+  "talents": ["special_bonus_attack_damage_12","special_bonus_hp_300","special_bonus_unique_dragon_knight","special_bonus_unique_dragon_knight_2","special_bonus_unique_dragon_knight_3","special_bonus_unique_dragon_knight_7","special_bonus_unique_dragon_knight_9","special_bonus_unique_dragon_knight_wyrms_wrath_damage"],
+  "parameters": {"dragon_knight_fireball":{"radius":275},"dragon_knight_dragon_blood":{"innate":true},"dragon_knight_elder_dragon_form":{"activeUltimate":true}}
+}

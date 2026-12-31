@@ -1,0 +1,9 @@
+{
+  "id": "oracle",
+  "skills": ["oracle_fortunes_end","oracle_fates_edict","oracle_purifying_flames","oracle_rain_of_destiny","oracle_false_promise","oracle_prognosticate","oracle_clairvoyant_cure","oracle_clairvoyant_curse","oracle_diviners_deck"],
+  "panel": ["oracle_fortunes_end","oracle_fates_edict","oracle_purifying_flames","oracle_rain_of_destiny","oracle_false_promise","oracle_prognosticate"],
+  "ultimates": ["oracle_false_promise"],
+  "recommended": ["oracle_fortunes_end","oracle_fates_edict","oracle_false_promise"],
+  "talents": ["special_bonus_unique_oracle","special_bonus_unique_oracle_2","special_bonus_unique_oracle_3","special_bonus_unique_oracle_5","special_bonus_unique_oracle_6","special_bonus_unique_oracle_7","special_bonus_unique_oracle_8","special_bonus_unique_oracle_9"],
+  "parameters": {"oracle_fortunes_end":{"radius":350,"talentRadius":{"special_bonus_unique_oracle_3":100}},"oracle_rain_of_destiny":{"radius":650},"oracle_false_promise":{"activeUltimate":true},"oracle_prognosticate":{"innate":true}}
+}

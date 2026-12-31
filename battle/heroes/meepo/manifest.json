@@ -1,0 +1,9 @@
+{
+  "id": "meepo",
+  "skills": ["meepo_earthbind","meepo_poof","meepo_ransack","meepo_petrify","meepo_geomancy","meepo_divided_we_stand","meepo_fling_release","meepo_megameepo","meepo_megameepo_fling","meepo_pack_rat","meepo_sticky_fingers"],
+  "panel": ["meepo_earthbind","meepo_poof","meepo_ransack","meepo_petrify","meepo_geomancy","meepo_divided_we_stand","meepo_fling_release"],
+  "ultimates": ["meepo_divided_we_stand"],
+  "recommended": ["meepo_earthbind","meepo_petrify","meepo_divided_we_stand"],
+  "talents": ["special_bonus_evasion_15","special_bonus_hp_400","special_bonus_strength_6","special_bonus_unique_meepo_2","special_bonus_unique_meepo_3","special_bonus_unique_meepo_4","special_bonus_unique_meepo_6","special_bonus_unique_meepo_poof_cast_point"],
+  "parameters": {"meepo_earthbind":{"radius":220},"meepo_geomancy":{"innate":true},"meepo_divided_we_stand":{"passiveUltimate":true},"meepo_fling_release":{"radius":200}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "warlock",
+  "skills": ["warlock_fatal_bonds","warlock_shadow_word","warlock_upheaval","warlock_eldritch_summoning","warlock_rain_of_chaos","warlock_black_grimoire","warlock_golem_flaming_fists","warlock_golem_permanent_immolation","warlock_imp_explode"],
+  "panel": ["warlock_fatal_bonds","warlock_shadow_word","warlock_upheaval","warlock_eldritch_summoning","warlock_rain_of_chaos"],
+  "ultimates": ["warlock_rain_of_chaos"],
+  "recommended": ["warlock_rain_of_chaos"],
+  "talents": ["special_bonus_unique_warlock_1","special_bonus_unique_warlock_10","special_bonus_unique_warlock_3","special_bonus_unique_warlock_4","special_bonus_unique_warlock_5","special_bonus_unique_warlock_7","special_bonus_unique_warlock_fatal_bonds_count","special_bonus_unique_warlock_shadow_word_damage"],
+  "parameters": {"warlock_upheaval":{"radius":[575,600,625,650],"channel":[10000,12000,14000,16000]},"warlock_eldritch_summoning":{"innate":true},"warlock_rain_of_chaos":{"radius":600,"activeUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "death_prophet",
+  "skills": ["death_prophet_carrion_swarm","death_prophet_silence","death_prophet_spirit_siphon","death_prophet_witchcraft","death_prophet_exorcism","death_prophet_mourning_ritual","death_prophet_spirit_collector"],
+  "panel": ["death_prophet_carrion_swarm","death_prophet_silence","death_prophet_spirit_siphon","death_prophet_witchcraft","death_prophet_exorcism"],
+  "ultimates": ["death_prophet_exorcism"],
+  "recommended": ["death_prophet_exorcism"],
+  "talents": ["special_bonus_attack_damage_20","special_bonus_hp_200","special_bonus_unique_death_prophet","special_bonus_unique_death_prophet_2","special_bonus_unique_death_prophet_4","special_bonus_unique_death_prophet_5","special_bonus_unique_death_prophet_crypt_swarm_damage","special_bonus_unique_death_prophet_silence_aoe"],
+  "parameters": {"death_prophet_silence":{"radius":450,"talentRadius":{"special_bonus_unique_death_prophet_silence_aoe":125}},"death_prophet_witchcraft":{"innate":true},"death_prophet_exorcism":{"activeUltimate":true}}
+}

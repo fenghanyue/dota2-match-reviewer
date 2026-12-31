@@ -1,0 +1,9 @@
+{
+  "id": "clinkz",
+  "skills": ["clinkz_strafe","clinkz_searing_arrows","clinkz_death_pact","clinkz_burning_barrage","clinkz_burning_army","clinkz_wind_walk","clinkz_infernal_shred","clinkz_bone_and_arrow","clinkz_tar_bomb"],
+  "panel": ["clinkz_strafe","clinkz_searing_arrows","clinkz_death_pact","clinkz_burning_barrage","clinkz_burning_army","clinkz_wind_walk","clinkz_infernal_shred"],
+  "ultimates": ["clinkz_wind_walk"],
+  "recommended": ["clinkz_wind_walk"],
+  "talents": ["special_bonus_attack_range_50","special_bonus_unique_clinkz_1","special_bonus_unique_clinkz_10","special_bonus_unique_clinkz_3","special_bonus_unique_clinkz_4","special_bonus_unique_clinkz_7","special_bonus_unique_clinkz_8","special_bonus_unique_clinkz_skeletons"],
+  "parameters": {"clinkz_burning_barrage":{"channel":2000},"clinkz_wind_walk":{"activeUltimate":true},"clinkz_infernal_shred":{"innate":true}}
+}

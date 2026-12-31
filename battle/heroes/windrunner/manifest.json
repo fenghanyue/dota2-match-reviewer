@@ -1,0 +1,9 @@
+{
+  "id": "windrunner",
+  "skills": ["windrunner_shackleshot","windrunner_powershot","windrunner_windrun","windrunner_gale_force","windrunner_focusfire","windrunner_tailwind","windrunner_easy_breezy","windrunner_focusfire_cancel"],
+  "panel": ["windrunner_shackleshot","windrunner_powershot","windrunner_windrun","windrunner_gale_force","windrunner_focusfire","windrunner_tailwind"],
+  "ultimates": ["windrunner_focusfire"],
+  "recommended": ["windrunner_shackleshot","windrunner_focusfire"],
+  "talents": ["special_bonus_unique_windranger_2","special_bonus_unique_windranger_3","special_bonus_unique_windranger_4","special_bonus_unique_windranger_5","special_bonus_unique_windranger_6","special_bonus_unique_windranger_7","special_bonus_unique_windranger_8","special_bonus_unique_windranger_powershot_slow"],
+  "parameters": {"windrunner_powershot":{"channel":1000},"windrunner_gale_force":{"radius":900},"windrunner_focusfire":{"activeUltimate":true},"windrunner_tailwind":{"innate":true}}
+}

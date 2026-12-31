@@ -1,0 +1,9 @@
+{
+  "id": "spirit_breaker",
+  "skills": ["spirit_breaker_charge_of_darkness","spirit_breaker_bulldoze","spirit_breaker_greater_bash","spirit_breaker_planar_pocket","spirit_breaker_bull_rush","spirit_breaker_nether_strike","spirit_breaker_herd_mentality"],
+  "panel": ["spirit_breaker_charge_of_darkness","spirit_breaker_bulldoze","spirit_breaker_greater_bash","spirit_breaker_planar_pocket","spirit_breaker_bull_rush","spirit_breaker_nether_strike"],
+  "ultimates": ["spirit_breaker_nether_strike"],
+  "recommended": ["spirit_breaker_greater_bash","spirit_breaker_bull_rush","spirit_breaker_nether_strike"],
+  "talents": ["special_bonus_armor_4","special_bonus_night_vision_500","special_bonus_unique_bull_rush_movement_increase","special_bonus_unique_spirit_breaker_2","special_bonus_unique_spirit_breaker_3","special_bonus_unique_spirit_breaker_4","special_bonus_unique_spirit_breaker_increased_charge_speed","special_bonus_unique_spirit_breaker_shield"],
+  "parameters": {"spirit_breaker_bull_rush":{"innate":true},"spirit_breaker_nether_strike":{"activeUltimate":true}}
+}

@@ -1,0 +1,5 @@
+{
+  "id": "item_roshans_banner",
+  "skills": ["item_roshans_banner"],
+  "parameters": {"item_roshans_banner":{"radius":[600,900,1200]}}
+}

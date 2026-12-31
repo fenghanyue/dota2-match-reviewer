@@ -1,0 +1,9 @@
+{
+  "id": "doom_bringer",
+  "skills": ["doom_bringer_devour","doom_bringer_scorched_earth","doom_bringer_infernal_blade","doom_bringer_doom","doom_bringer_lvl_pain","doom_bringer_devils_bargain","doom_bringer_empty1","doom_bringer_empty2"],
+  "panel": ["doom_bringer_devour","doom_bringer_scorched_earth","doom_bringer_infernal_blade","doom_bringer_doom","doom_bringer_lvl_pain"],
+  "ultimates": ["doom_bringer_doom"],
+  "recommended": ["doom_bringer_infernal_blade","doom_bringer_doom"],
+  "talents": ["special_bonus_attack_damage_66","special_bonus_magic_resistance_10","special_bonus_unique_doom_1","special_bonus_unique_doom_10","special_bonus_unique_doom_11","special_bonus_unique_doom_4","special_bonus_unique_doom_6","special_bonus_unique_doom_9"],
+  "parameters": {"doom_bringer_doom":{"activeUltimate":true},"doom_bringer_lvl_pain":{"innate":true}}
+}

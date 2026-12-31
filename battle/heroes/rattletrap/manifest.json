@@ -1,0 +1,9 @@
+{
+  "id": "rattletrap",
+  "skills": ["rattletrap_battery_assault","rattletrap_power_cogs","rattletrap_rocket_flare","rattletrap_overclocking","rattletrap_jetpack","rattletrap_hookshot","rattletrap_armor_power","rattletrap_jetpack_toggle"],
+  "panel": ["rattletrap_battery_assault","rattletrap_power_cogs","rattletrap_rocket_flare","rattletrap_overclocking","rattletrap_jetpack","rattletrap_hookshot","rattletrap_armor_power"],
+  "ultimates": ["rattletrap_hookshot"],
+  "recommended": ["rattletrap_battery_assault","rattletrap_overclocking","rattletrap_hookshot"],
+  "talents": ["special_bonus_unique_clockwerk","special_bonus_unique_clockwerk_2","special_bonus_unique_clockwerk_3","special_bonus_unique_clockwerk_4","special_bonus_unique_clockwerk_5","special_bonus_unique_clockwerk_battery_assault_duration","special_bonus_unique_clockwerk_hookshot_damage","special_bonus_unique_clockwerk_rocket_flare_charges"],
+  "parameters": {"rattletrap_rocket_flare":{"radius":600},"rattletrap_hookshot":{"activeUltimate":true},"rattletrap_armor_power":{"innate":true}}
+}

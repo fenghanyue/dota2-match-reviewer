@@ -1,0 +1,9 @@
+{
+  "id": "pugna",
+  "skills": ["pugna_nether_blast","pugna_decrepify","pugna_nether_ward","pugna_oblivion_savant","pugna_life_drain"],
+  "panel": ["pugna_nether_blast","pugna_decrepify","pugna_nether_ward","pugna_oblivion_savant","pugna_life_drain"],
+  "ultimates": ["pugna_life_drain"],
+  "recommended": ["pugna_life_drain"],
+  "talents": ["special_bonus_hp_200","special_bonus_unique_pugna_1","special_bonus_unique_pugna_2","special_bonus_unique_pugna_3","special_bonus_unique_pugna_4","special_bonus_unique_pugna_5","special_bonus_unique_pugna_6","special_bonus_unique_pugna_decrepify_ally_movespeed"],
+  "parameters": {"pugna_nether_blast":{"radius":400},"pugna_oblivion_savant":{"innate":true},"pugna_life_drain":{"activeUltimate":true}}
+}

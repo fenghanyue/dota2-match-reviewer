@@ -1,0 +1,9 @@
+{
+  "id": "bloodseeker",
+  "skills": ["bloodseeker_bloodrage","bloodseeker_blood_bath","bloodseeker_thirst","bloodseeker_sanguivore","bloodseeker_rupture","bloodseeker_blood_mist"],
+  "panel": ["bloodseeker_bloodrage","bloodseeker_blood_bath","bloodseeker_thirst","bloodseeker_sanguivore","bloodseeker_rupture"],
+  "ultimates": ["bloodseeker_rupture"],
+  "recommended": ["bloodseeker_blood_bath","bloodseeker_rupture"],
+  "talents": ["special_bonus_agility_15","special_bonus_hp_200","special_bonus_unique_bloodseeker","special_bonus_unique_bloodseeker_2","special_bonus_unique_bloodseeker_3","special_bonus_unique_bloodseeker_4","special_bonus_unique_bloodseeker_5","special_bonus_unique_bloodseeker_7"],
+  "parameters": {"bloodseeker_blood_bath":{"radius":600},"bloodseeker_sanguivore":{"innate":true},"bloodseeker_rupture":{"activeUltimate":true}}
+}

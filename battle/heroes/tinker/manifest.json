@@ -1,0 +1,9 @@
+{
+  "id": "tinker",
+  "skills": ["tinker_laser","tinker_march_of_the_machines","tinker_deploy_turrets","tinker_warp_grenade","tinker_rearm","tinker_eureka","tinker_defense_matrix","tinker_keen_teleport"],
+  "panel": ["tinker_laser","tinker_march_of_the_machines","tinker_deploy_turrets","tinker_warp_grenade","tinker_rearm","tinker_eureka"],
+  "ultimates": ["tinker_rearm"],
+  "recommended": ["tinker_rearm"],
+  "talents": ["special_bonus_mana_reduction_10","special_bonus_unique_tinker","special_bonus_unique_tinker_4","special_bonus_unique_tinker_5","special_bonus_unique_tinker_deploy_turrets_knockback","special_bonus_unique_tinker_deploy_turrets_missile_damage","special_bonus_unique_tinker_march_duration","special_bonus_unique_tinker_rearm_channel_time"],
+  "parameters": {"tinker_march_of_the_machines":{"radius":900},"tinker_deploy_turrets":{"radius":250},"tinker_rearm":{"channel":[2750,2000,1250],"activeUltimate":true},"tinker_eureka":{"innate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "juggernaut",
+  "skills": ["juggernaut_blade_fury","juggernaut_healing_ward","juggernaut_blade_dance","juggernaut_bladeform","juggernaut_omni_slash","juggernaut_duelist","juggernaut_swift_slash"],
+  "panel": ["juggernaut_blade_fury","juggernaut_healing_ward","juggernaut_blade_dance","juggernaut_bladeform","juggernaut_omni_slash"],
+  "ultimates": ["juggernaut_omni_slash"],
+  "recommended": ["juggernaut_omni_slash"],
+  "talents": ["special_bonus_unique_juggernaut_3","special_bonus_unique_juggernaut_4","special_bonus_unique_juggernaut_5","special_bonus_unique_juggernaut_blade_dance_lifesteal","special_bonus_unique_juggernaut_blade_fury_cooldown","special_bonus_unique_juggernaut_blade_fury_movespeed","special_bonus_unique_juggernaut_omnislash_cooldown","special_bonus_unique_juggernaut_omnislash_duration"],
+  "parameters": {"juggernaut_bladeform":{"innate":true},"juggernaut_omni_slash":{"activeUltimate":true}}
+}

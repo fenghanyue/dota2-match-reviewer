@@ -1,0 +1,9 @@
+{
+  "id": "obsidian_destroyer",
+  "skills": ["obsidian_destroyer_arcane_orb","obsidian_destroyer_astral_imprisonment","obsidian_destroyer_objurgation","obsidian_destroyer_equilibrium","obsidian_destroyer_sanity_eclipse","obsidian_destroyer_ominous_discernment"],
+  "panel": ["obsidian_destroyer_arcane_orb","obsidian_destroyer_astral_imprisonment","obsidian_destroyer_objurgation","obsidian_destroyer_equilibrium","obsidian_destroyer_sanity_eclipse"],
+  "ultimates": ["obsidian_destroyer_sanity_eclipse"],
+  "recommended": ["obsidian_destroyer_astral_imprisonment","obsidian_destroyer_sanity_eclipse"],
+  "talents": ["special_bonus_mp_200","special_bonus_unique_outworld_devourer","special_bonus_unique_outworld_devourer_3","special_bonus_unique_outworld_devourer_4","special_bonus_unique_outworld_devourer_5","special_bonus_unique_outworld_devourer_astral_castrange","special_bonus_unique_outworld_devourer_barrier","special_bonus_unique_outworld_devourer_flux_restore"],
+  "parameters": {"obsidian_destroyer_equilibrium":{"innate":true},"obsidian_destroyer_sanity_eclipse":{"radius":[500,525,550],"activeUltimate":true}}
+}

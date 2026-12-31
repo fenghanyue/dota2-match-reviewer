@@ -1,0 +1,9 @@
+{
+  "id": "lone_druid",
+  "skills": ["lone_druid_entangle","lone_druid_spirit_link","lone_druid_savage_roar","lone_druid_spirit_bear","lone_druid_true_form","lone_druid_bear_necessities","lone_druid_gift_bearer","lone_druid_savage_roar_bear","lone_druid_spirit_bear_demolish","lone_druid_spirit_bear_entangle","lone_druid_spirit_bear_fetch","lone_druid_spirit_bear_return","lone_druid_spirit_bear_spirit_link","lone_druid_spirit_bear_summon_druid"],
+  "panel": ["lone_druid_entangle","lone_druid_spirit_link","lone_druid_savage_roar","lone_druid_spirit_bear","lone_druid_true_form"],
+  "ultimates": ["lone_druid_true_form"],
+  "recommended": ["lone_druid_entangle","lone_druid_savage_roar","lone_druid_spirit_bear","lone_druid_true_form"],
+  "talents": ["special_bonus_agility_12","special_bonus_attack_speed_55","special_bonus_unique_lone_druid_1","special_bonus_unique_lone_druid_2","special_bonus_unique_lone_druid_4","special_bonus_unique_lone_druid_8","special_bonus_unique_lone_druid_entangle_duration","special_bonus_unique_lone_druid_savage_roar_aoe"],
+  "parameters": {"lone_druid_entangle":{"radius":350},"lone_druid_spirit_bear":{"innate":true},"lone_druid_true_form":{"activeUltimate":true}}
+}

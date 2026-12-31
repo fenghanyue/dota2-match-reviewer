@@ -1,0 +1,9 @@
+{
+  "id": "shadow_shaman",
+  "skills": ["shadow_shaman_ether_shock","shadow_shaman_voodoo","shadow_shaman_shackles","shadow_shaman_fowl_play","shadow_shaman_urnaconda","shadow_shaman_mass_serpent_ward","shadow_shaman_voodoo_hands"],
+  "panel": ["shadow_shaman_ether_shock","shadow_shaman_voodoo","shadow_shaman_shackles","shadow_shaman_fowl_play","shadow_shaman_urnaconda","shadow_shaman_mass_serpent_ward"],
+  "ultimates": ["shadow_shaman_mass_serpent_ward"],
+  "recommended": ["shadow_shaman_mass_serpent_ward"],
+  "talents": ["special_bonus_mp_regen_175","special_bonus_unique_shadow_shaman_1","special_bonus_unique_shadow_shaman_2","special_bonus_unique_shadow_shaman_3","special_bonus_unique_shadow_shaman_4","special_bonus_unique_shadow_shaman_6","special_bonus_unique_shadow_shaman_7","special_bonus_unique_shadow_shaman_8"],
+  "parameters": {"shadow_shaman_shackles":{"channel":[2400,3000,3600,4200]},"shadow_shaman_fowl_play":{"innate":true},"shadow_shaman_urnaconda":{"radius":225},"shadow_shaman_mass_serpent_ward":{"activeUltimate":true}}
+}

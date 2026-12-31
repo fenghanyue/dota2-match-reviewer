@@ -1,0 +1,9 @@
+{
+  "id": "void_spirit",
+  "skills": ["void_spirit_aether_remnant","void_spirit_dissimilate","void_spirit_resonant_pulse","void_spirit_intrinsic_edge","void_spirit_astral_step","void_spirit_symmetry"],
+  "panel": ["void_spirit_aether_remnant","void_spirit_dissimilate","void_spirit_resonant_pulse","void_spirit_intrinsic_edge","void_spirit_astral_step"],
+  "ultimates": ["void_spirit_astral_step"],
+  "recommended": ["void_spirit_astral_step"],
+  "talents": ["special_bonus_mp_regen_150","special_bonus_unique_void_spirit_1","special_bonus_unique_void_spirit_2","special_bonus_unique_void_spirit_3","special_bonus_unique_void_spirit_4","special_bonus_unique_void_spirit_8","special_bonus_unique_void_spirit_dissimilate_outerring","special_bonus_unique_void_spirit_resonant_pulse_barrier"],
+  "parameters": {"void_spirit_intrinsic_edge":{"innate":true},"void_spirit_astral_step":{"activeUltimate":true}}
+}

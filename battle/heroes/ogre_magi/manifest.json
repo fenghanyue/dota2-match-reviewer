@@ -1,0 +1,9 @@
+{
+  "id": "ogre_magi",
+  "skills": ["ogre_magi_fireblast","ogre_magi_ignite","ogre_magi_bloodlust","ogre_magi_unrefined_fireblast","ogre_magi_smash","ogre_magi_dumb_luck","ogre_magi_multicast"],
+  "panel": ["ogre_magi_fireblast","ogre_magi_ignite","ogre_magi_bloodlust","ogre_magi_unrefined_fireblast","ogre_magi_smash","ogre_magi_dumb_luck","ogre_magi_multicast"],
+  "ultimates": ["ogre_magi_multicast"],
+  "recommended": ["ogre_magi_fireblast","ogre_magi_unrefined_fireblast","ogre_magi_multicast"],
+  "talents": ["special_bonus_attack_damage_80","special_bonus_strength_25","special_bonus_unique_ogre_magi","special_bonus_unique_ogre_magi_2","special_bonus_unique_ogre_magi_3","special_bonus_unique_ogre_magi_4","special_bonus_unique_ogre_magi_dumb_luck_mana","special_bonus_unique_ogre_magi_multicast_chance"],
+  "parameters": {"ogre_magi_dumb_luck":{"innate":true},"ogre_magi_multicast":{"passiveUltimate":true}}
+}

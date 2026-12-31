@@ -1,0 +1,9 @@
+{
+  "id": "undying",
+  "skills": ["undying_decay","undying_soul_rip","undying_tombstone","undying_bite","undying_ceaseless_dirge","undying_flesh_golem","undying_tombstone_zombie_deathstrike"],
+  "panel": ["undying_decay","undying_soul_rip","undying_tombstone","undying_bite","undying_ceaseless_dirge","undying_flesh_golem"],
+  "ultimates": ["undying_flesh_golem"],
+  "recommended": ["undying_bite","undying_flesh_golem"],
+  "talents": ["special_bonus_unique_undying","special_bonus_unique_undying_2","special_bonus_unique_undying_3","special_bonus_unique_undying_4","special_bonus_unique_undying_5","special_bonus_unique_undying_6","special_bonus_unique_undying_7","special_bonus_unique_undying_8"],
+  "parameters": {"undying_decay":{"radius":325},"undying_ceaseless_dirge":{"innate":true},"undying_flesh_golem":{"activeUltimate":true}}
+}

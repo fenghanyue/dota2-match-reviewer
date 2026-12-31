@@ -1,0 +1,9 @@
+{
+  "id": "abyssal_underlord",
+  "skills": ["abyssal_underlord_firestorm","abyssal_underlord_pit_of_malice","abyssal_underlord_atrophy_aura","abyssal_underlord_raid_boss","abyssal_underlord_dark_portal","abyssal_underling_archer_aoe","abyssal_underling_warrior_last_will","abyssal_underling_warrior_mana_burn","abyssal_underlord_abyssal_horde","abyssal_underlord_portal_warp"],
+  "panel": ["abyssal_underlord_firestorm","abyssal_underlord_pit_of_malice","abyssal_underlord_atrophy_aura","abyssal_underlord_raid_boss","abyssal_underlord_dark_portal"],
+  "ultimates": ["abyssal_underlord_dark_portal"],
+  "recommended": ["abyssal_underlord_pit_of_malice","abyssal_underlord_dark_portal"],
+  "talents": ["special_bonus_unique_underlord","special_bonus_unique_underlord_3","special_bonus_unique_underlord_4","special_bonus_unique_underlord_5","special_bonus_unique_underlord_6","special_bonus_unique_underlord_7","special_bonus_unique_underlord_8","special_bonus_unique_underlord_9"],
+  "parameters": {"abyssal_underlord_firestorm":{"radius":425},"abyssal_underlord_pit_of_malice":{"radius":400},"abyssal_underlord_raid_boss":{"innate":true},"abyssal_underlord_dark_portal":{"activeUltimate":true}}
+}

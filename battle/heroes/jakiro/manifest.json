@@ -1,0 +1,9 @@
+{
+  "id": "jakiro",
+  "skills": ["jakiro_dual_breath","jakiro_ice_path","jakiro_liquid_fire","jakiro_liquid_ice","jakiro_double_trouble","jakiro_macropyre","jakiro_ice_path_detonate"],
+  "panel": ["jakiro_dual_breath","jakiro_ice_path","jakiro_liquid_fire","jakiro_liquid_ice","jakiro_double_trouble","jakiro_macropyre"],
+  "ultimates": ["jakiro_macropyre"],
+  "recommended": ["jakiro_ice_path","jakiro_macropyre"],
+  "talents": ["special_bonus_attack_range_175","special_bonus_unique_jakiro","special_bonus_unique_jakiro_2","special_bonus_unique_jakiro_3","special_bonus_unique_jakiro_4","special_bonus_unique_jakiro_6","special_bonus_unique_jakiro_7","special_bonus_unique_jakiro_dualbreath_cooldown"],
+  "parameters": {"jakiro_liquid_fire":{"radius":300},"jakiro_double_trouble":{"innate":true},"jakiro_macropyre":{"activeUltimate":true}}
+}

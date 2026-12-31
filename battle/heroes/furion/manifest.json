@@ -1,0 +1,9 @@
+{
+  "id": "furion",
+  "skills": ["furion_sprout","furion_teleportation","furion_force_of_nature","furion_curse_of_the_forest","furion_spirit_of_the_forest","furion_wrath_of_nature","furion_natures_profit"],
+  "panel": ["furion_sprout","furion_teleportation","furion_force_of_nature","furion_curse_of_the_forest","furion_spirit_of_the_forest","furion_wrath_of_nature"],
+  "ultimates": ["furion_wrath_of_nature"],
+  "recommended": ["furion_wrath_of_nature"],
+  "talents": ["special_bonus_hp_300","special_bonus_unique_furion","special_bonus_unique_furion_2","special_bonus_unique_furion_3","special_bonus_unique_furion_5","special_bonus_unique_furion_6","special_bonus_unique_furion_7","special_bonus_unique_furion_force_of_nature_treants"],
+  "parameters": {"furion_force_of_nature":{"radius":[150,225,300,375],"talentRadius":{"special_bonus_unique_furion_force_of_nature_treants":50}},"furion_spirit_of_the_forest":{"innate":true},"furion_wrath_of_nature":{"activeUltimate":true}}
+}

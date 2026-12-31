@@ -1,0 +1,9 @@
+{
+  "id": "naga_siren",
+  "skills": ["naga_siren_mirror_image","naga_siren_ensnare","naga_siren_rip_tide","naga_siren_eelskin","naga_siren_song_of_the_siren","naga_siren_deluge","naga_siren_reel_in","naga_siren_slithereen_cutlass","naga_siren_song_of_the_siren_cancel"],
+  "panel": ["naga_siren_mirror_image","naga_siren_ensnare","naga_siren_rip_tide","naga_siren_eelskin","naga_siren_song_of_the_siren"],
+  "ultimates": ["naga_siren_song_of_the_siren"],
+  "recommended": ["naga_siren_song_of_the_siren"],
+  "talents": ["special_bonus_agility_25","special_bonus_unique_naga_siren","special_bonus_unique_naga_siren_2","special_bonus_unique_naga_siren_4","special_bonus_unique_naga_siren_5","special_bonus_unique_naga_siren_6","special_bonus_unique_naga_siren_eelskin_evasion","special_bonus_unique_naga_siren_reel_in_speed"],
+  "parameters": {"naga_siren_eelskin":{"innate":true},"naga_siren_song_of_the_siren":{"activeUltimate":true}}
+}

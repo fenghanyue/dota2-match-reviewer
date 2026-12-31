@@ -1,0 +1,9 @@
+{
+  "id": "pangolier",
+  "skills": ["pangolier_swashbuckle","pangolier_shield_crash","pangolier_lucky_shot","pangolier_rollup","pangolier_gyroshell","pangolier_fortune_favors_the_bold","pangolier_gyroshell_stop","pangolier_rollup_stop"],
+  "panel": ["pangolier_swashbuckle","pangolier_shield_crash","pangolier_lucky_shot","pangolier_rollup","pangolier_gyroshell","pangolier_fortune_favors_the_bold"],
+  "ultimates": ["pangolier_gyroshell"],
+  "recommended": ["pangolier_rollup","pangolier_gyroshell"],
+  "talents": ["special_bonus_unique_pangolier","special_bonus_unique_pangolier_3","special_bonus_unique_pangolier_4","special_bonus_unique_pangolier_5","special_bonus_unique_pangolier_6","special_bonus_unique_pangolier_luckyshot_armor","special_bonus_unique_pangolier_shield_crash_cooldown","special_bonus_unique_pangolier_shield_crash_herostacks"],
+  "parameters": {"pangolier_gyroshell":{"activeUltimate":true},"pangolier_fortune_favors_the_bold":{"innate":true}}
+}

@@ -1,0 +1,5 @@
+{
+  "id": "item_foragers_kit",
+  "skills": ["item_foragers_kit"],
+  "parameters": {"item_foragers_kit":{"channel":750}}
+}

@@ -1,0 +1,5 @@
+{
+  "id": "item_seeds_of_serenity",
+  "skills": ["item_seeds_of_serenity"],
+  "parameters": {"item_seeds_of_serenity":{"radius":400}}
+}

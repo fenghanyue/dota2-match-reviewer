@@ -1,0 +1,5 @@
+{
+  "id": "item_starforge",
+  "skills": ["item_starforge"],
+  "parameters": {"item_starforge":{"radius":400,"channel":2000}}
+}

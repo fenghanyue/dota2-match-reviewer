@@ -1,0 +1,9 @@
+{
+  "id": "life_stealer",
+  "skills": ["life_stealer_rage","life_stealer_open_wounds","life_stealer_feast","life_stealer_ghoul_frenzy","life_stealer_infest","life_stealer_consume","life_stealer_unfettered"],
+  "panel": ["life_stealer_rage","life_stealer_open_wounds","life_stealer_feast","life_stealer_ghoul_frenzy","life_stealer_infest"],
+  "ultimates": ["life_stealer_infest"],
+  "recommended": ["life_stealer_infest"],
+  "talents": ["special_bonus_all_stats_4","special_bonus_movement_speed_15","special_bonus_unique_lifestealer","special_bonus_unique_lifestealer_3","special_bonus_unique_lifestealer_4","special_bonus_unique_lifestealer_6","special_bonus_unique_lifestealer_infest_damage","special_bonus_unique_lifestealer_infest_target_bonus"],
+  "parameters": {"life_stealer_ghoul_frenzy":{"innate":true},"life_stealer_infest":{"activeUltimate":true}}
+}

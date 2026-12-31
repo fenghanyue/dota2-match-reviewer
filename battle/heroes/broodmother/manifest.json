@@ -1,0 +1,9 @@
+{
+  "id": "broodmother",
+  "skills": ["broodmother_insatiable_hunger","broodmother_spin_web","broodmother_incapacitating_bite","broodmother_sticky_snare","broodmother_spiders_milk","broodmother_spawn_spiderlings","broodmother_poison_sting","broodmother_spawn_spiderite","broodmother_spin_web_destroy"],
+  "panel": ["broodmother_insatiable_hunger","broodmother_spin_web","broodmother_incapacitating_bite","broodmother_sticky_snare","broodmother_spiders_milk","broodmother_spawn_spiderlings"],
+  "ultimates": ["broodmother_spawn_spiderlings"],
+  "recommended": ["broodmother_sticky_snare","broodmother_spawn_spiderlings"],
+  "talents": ["special_bonus_unique_broodmother_1","special_bonus_unique_broodmother_2","special_bonus_unique_broodmother_3","special_bonus_unique_broodmother_4","special_bonus_unique_broodmother_5","special_bonus_unique_broodmother_6","special_bonus_unique_broodmother_7","special_bonus_unique_broodmother_web_speed"],
+  "parameters": {"broodmother_spin_web":{"radius":1200},"broodmother_spiders_milk":{"innate":true},"broodmother_spawn_spiderlings":{"activeUltimate":true}}
+}

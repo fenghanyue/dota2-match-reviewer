@@ -1,0 +1,9 @@
+{
+  "id": "ember_spirit",
+  "skills": ["ember_spirit_searing_chains","ember_spirit_sleight_of_fist","ember_spirit_flame_guard","ember_spirit_activate_fire_remnant","ember_spirit_immolation","ember_spirit_fire_remnant"],
+  "panel": ["ember_spirit_searing_chains","ember_spirit_sleight_of_fist","ember_spirit_flame_guard","ember_spirit_activate_fire_remnant","ember_spirit_immolation","ember_spirit_fire_remnant"],
+  "ultimates": ["ember_spirit_fire_remnant"],
+  "recommended": ["ember_spirit_searing_chains","ember_spirit_fire_remnant"],
+  "talents": ["special_bonus_attack_damage_12","special_bonus_unique_ember_spirit_1","special_bonus_unique_ember_spirit_2","special_bonus_unique_ember_spirit_3","special_bonus_unique_ember_spirit_4","special_bonus_unique_ember_spirit_5","special_bonus_unique_ember_spirit_6","special_bonus_unique_ember_spirit_chains_dps"],
+  "parameters": {"ember_spirit_sleight_of_fist":{"radius":[250,350,450,550]},"ember_spirit_immolation":{"innate":true},"ember_spirit_fire_remnant":{"activeUltimate":true}}
+}

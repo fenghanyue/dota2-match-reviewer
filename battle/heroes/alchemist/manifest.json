@@ -1,0 +1,9 @@
+{
+  "id": "alchemist",
+  "skills": ["alchemist_acid_spray","alchemist_unstable_concoction","alchemist_corrosive_weaponry","alchemist_berserk_potion","alchemist_goblins_greed","alchemist_chemical_rage","alchemist_unstable_concoction_throw"],
+  "panel": ["alchemist_acid_spray","alchemist_unstable_concoction","alchemist_corrosive_weaponry","alchemist_berserk_potion","alchemist_goblins_greed","alchemist_chemical_rage"],
+  "ultimates": ["alchemist_chemical_rage"],
+  "recommended": ["alchemist_unstable_concoction","alchemist_chemical_rage"],
+  "talents": ["special_bonus_unique_alchemist","special_bonus_unique_alchemist_2","special_bonus_unique_alchemist_4","special_bonus_unique_alchemist_5","special_bonus_unique_alchemist_6","special_bonus_unique_alchemist_7","special_bonus_unique_alchemist_8","special_bonus_unique_alchemist_weaponry_power"],
+  "parameters": {"alchemist_acid_spray":{"radius":[350,400,450,500]},"alchemist_goblins_greed":{"innate":true},"alchemist_chemical_rage":{"activeUltimate":true}}
+}

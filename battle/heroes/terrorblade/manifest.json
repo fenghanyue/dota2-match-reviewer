@@ -1,0 +1,9 @@
+{
+  "id": "terrorblade",
+  "skills": ["terrorblade_reflection","terrorblade_conjure_image","terrorblade_metamorphosis","terrorblade_demon_zeal","terrorblade_terror_wave","terrorblade_sunder","terrorblade_dark_unity"],
+  "panel": ["terrorblade_reflection","terrorblade_conjure_image","terrorblade_metamorphosis","terrorblade_demon_zeal","terrorblade_terror_wave","terrorblade_sunder","terrorblade_dark_unity"],
+  "ultimates": ["terrorblade_sunder"],
+  "recommended": ["terrorblade_terror_wave","terrorblade_sunder"],
+  "talents": ["special_bonus_all_stats_10","special_bonus_unique_terrorblade","special_bonus_unique_terrorblade_2","special_bonus_unique_terrorblade_3","special_bonus_unique_terrorblade_4","special_bonus_unique_terrorblade_5","special_bonus_unique_terrorblade_metamorphosis_cooldown","special_bonus_unique_terrorblade_sunder_hp_threshold"],
+  "parameters": {"terrorblade_sunder":{"activeUltimate":true},"terrorblade_dark_unity":{"innate":true}}
+}

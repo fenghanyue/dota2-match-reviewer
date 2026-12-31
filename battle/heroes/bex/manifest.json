@@ -1,0 +1,9 @@
+{
+  "id": "bex",
+  "skills": ["bex_cosmic_horrors","bex_eldritch_grasp","bex_shriek","bex_tendril","bex_howling_mass","bex_engorge","bex_madness","bex_cosmic_horrors_unit","bex_shriek_stop","bex_tendril_strike"],
+  "panel": ["bex_cosmic_horrors","bex_eldritch_grasp","bex_shriek","bex_tendril","bex_howling_mass","bex_engorge","bex_madness"],
+  "ultimates": ["bex_howling_mass","bex_engorge"],
+  "recommended": ["bex_cosmic_horrors","bex_shriek","bex_howling_mass","bex_engorge"],
+  "talents": ["special_bonus_unique_bex_cosmic_horrors_cooldown","special_bonus_unique_bex_cosmic_horrors_health","special_bonus_unique_bex_eldritch_grasp_radius","special_bonus_unique_bex_engorge_shield_per_hero","special_bonus_unique_bex_horror_haste","special_bonus_unique_bex_howling_mass_cooldown","special_bonus_unique_bex_madness_debuff_duration","special_bonus_unique_bex_madness_magic_resist_debuff_per_stack"],
+  "parameters": {"bex_cosmic_horrors":{"radius":275},"bex_shriek":{"channel":4000},"bex_howling_mass":{"activeUltimate":true},"bex_engorge":{"activeUltimate":true},"bex_madness":{"innate":true}}
+}

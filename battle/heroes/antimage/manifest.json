@@ -1,0 +1,9 @@
+{
+  "id": "antimage",
+  "skills": ["antimage_mana_break","antimage_blink","antimage_counterspell","antimage_persectur","antimage_mana_void","antimage_counterspell_ally"],
+  "panel": ["antimage_mana_break","antimage_blink","antimage_counterspell","antimage_persectur","antimage_mana_void"],
+  "ultimates": ["antimage_mana_void"],
+  "recommended": ["antimage_mana_void"],
+  "talents": ["special_bonus_unique_antimage","special_bonus_unique_antimage_2","special_bonus_unique_antimage_3","special_bonus_unique_antimage_4","special_bonus_unique_antimage_5","special_bonus_unique_antimage_8","special_bonus_unique_antimage_counterspell_reflect_duration","special_bonus_unique_antimage_mana_break_damage"],
+  "parameters": {"antimage_persectur":{"innate":true},"antimage_mana_void":{"activeUltimate":true}}
+}

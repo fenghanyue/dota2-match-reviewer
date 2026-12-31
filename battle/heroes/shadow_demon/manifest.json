@@ -1,0 +1,9 @@
+{
+  "id": "shadow_demon",
+  "skills": ["shadow_demon_disruption","shadow_demon_disseminate","shadow_demon_shadow_poison","shadow_demon_demonic_cleanse","shadow_demon_demonic_purge","shadow_demon_menace","shadow_demon_shadow_poison_release","shadow_demon_shadow_servant"],
+  "panel": ["shadow_demon_disruption","shadow_demon_disseminate","shadow_demon_shadow_poison","shadow_demon_demonic_cleanse","shadow_demon_demonic_purge","shadow_demon_menace"],
+  "ultimates": ["shadow_demon_demonic_purge"],
+  "recommended": ["shadow_demon_disseminate","shadow_demon_demonic_cleanse","shadow_demon_demonic_purge"],
+  "talents": ["special_bonus_movement_speed_20","special_bonus_strength_8","special_bonus_unique_shadow_demon_3","special_bonus_unique_shadow_demon_4","special_bonus_unique_shadow_demon_7","special_bonus_unique_shadow_demon_9","special_bonus_unique_shadow_demon_disseminate_damage","special_bonus_unique_shadow_demon_purge_poison"],
+  "parameters": {"shadow_demon_disseminate":{"radius":675},"shadow_demon_shadow_poison":{"radius":200},"shadow_demon_demonic_purge":{"activeUltimate":true},"shadow_demon_menace":{"innate":true}}
+}

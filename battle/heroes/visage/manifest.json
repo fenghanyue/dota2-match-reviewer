@@ -1,0 +1,9 @@
+{
+  "id": "visage",
+  "skills": ["visage_grave_chill","visage_soul_assumption","visage_gravekeepers_cloak","visage_silent_as_the_grave","visage_summon_familiars","visage_lurker","visage_stone_form_self_cast","visage_summon_familiars_recall","visage_summon_familiars_stone_form"],
+  "panel": ["visage_grave_chill","visage_soul_assumption","visage_gravekeepers_cloak","visage_silent_as_the_grave","visage_summon_familiars"],
+  "ultimates": ["visage_summon_familiars"],
+  "recommended": ["visage_summon_familiars"],
+  "talents": ["special_bonus_unique_visage_1","special_bonus_unique_visage_3","special_bonus_unique_visage_4","special_bonus_unique_visage_6","special_bonus_unique_visage_7","special_bonus_unique_visage_cloak_recovery_time","special_bonus_unique_visage_grave_chill_duration","special_bonus_unique_visage_soul_assumption_cooldown"],
+  "parameters": {"visage_silent_as_the_grave":{"innate":true},"visage_summon_familiars":{"activeUltimate":true}}
+}

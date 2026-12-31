@@ -1,0 +1,5 @@
+{
+  "id": "item_bloodslinger",
+  "skills": ["item_bloodslinger"],
+  "parameters": {"item_bloodslinger":{"radius":300}}
+}

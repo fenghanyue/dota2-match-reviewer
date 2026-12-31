@@ -1,0 +1,9 @@
+{
+  "id": "troll_warlord",
+  "skills": ["troll_warlord_switch_stance","troll_warlord_whirling_axes_ranged","troll_warlord_whirling_axes_melee","troll_warlord_fervor","troll_warlord_berserkers_rage","troll_warlord_battle_trance"],
+  "panel": ["troll_warlord_switch_stance","troll_warlord_whirling_axes_ranged","troll_warlord_whirling_axes_melee","troll_warlord_fervor","troll_warlord_berserkers_rage","troll_warlord_battle_trance"],
+  "ultimates": ["troll_warlord_battle_trance"],
+  "recommended": ["troll_warlord_battle_trance"],
+  "talents": ["special_bonus_unique_troll_warlord","special_bonus_unique_troll_warlord_2","special_bonus_unique_troll_warlord_3","special_bonus_unique_troll_warlord_4","special_bonus_unique_troll_warlord_5","special_bonus_unique_troll_warlord_6","special_bonus_unique_troll_warlord_battle_trance_movespeed","special_bonus_unique_troll_warlord_whirling_axes_debuff_duration"],
+  "parameters": {"troll_warlord_switch_stance":{"innate":true},"troll_warlord_whirling_axes_melee":{"radius":450},"troll_warlord_battle_trance":{"activeUltimate":true}}
+}

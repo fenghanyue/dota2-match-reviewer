@@ -1,0 +1,9 @@
+{
+  "id": "grimstroke",
+  "skills": ["grimstroke_dark_artistry","grimstroke_ink_creature","grimstroke_spirit_walk","grimstroke_dark_portrait","grimstroke_soul_chain","grimstroke_ink_trail","grimstroke_return"],
+  "panel": ["grimstroke_dark_artistry","grimstroke_ink_creature","grimstroke_spirit_walk","grimstroke_dark_portrait","grimstroke_soul_chain","grimstroke_ink_trail"],
+  "ultimates": ["grimstroke_soul_chain"],
+  "recommended": ["grimstroke_ink_creature","grimstroke_spirit_walk","grimstroke_soul_chain"],
+  "talents": ["special_bonus_unique_grimstroke_1","special_bonus_unique_grimstroke_2","special_bonus_unique_grimstroke_3","special_bonus_unique_grimstroke_4","special_bonus_unique_grimstroke_6","special_bonus_unique_grimstroke_7","special_bonus_unique_grimstroke_8","special_bonus_unique_grimstroke_soul_chain_reflect_damage"],
+  "parameters": {"grimstroke_soul_chain":{"activeUltimate":true},"grimstroke_ink_trail":{"innate":true}}
+}

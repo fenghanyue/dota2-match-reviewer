@@ -1,0 +1,9 @@
+{
+  "id": "snapfire",
+  "skills": ["snapfire_scatterblast","snapfire_firesnap_cookie","snapfire_lil_shredder","snapfire_gobble_up","snapfire_spit_creep","snapfire_mortimer_kisses","snapfire_boomstick","snapfire_buckshot"],
+  "panel": ["snapfire_scatterblast","snapfire_firesnap_cookie","snapfire_lil_shredder","snapfire_gobble_up","snapfire_spit_creep","snapfire_mortimer_kisses","snapfire_boomstick"],
+  "ultimates": ["snapfire_mortimer_kisses"],
+  "recommended": ["snapfire_firesnap_cookie","snapfire_spit_creep","snapfire_mortimer_kisses"],
+  "talents": ["special_bonus_cast_range_125","special_bonus_unique_snapfire_1","special_bonus_unique_snapfire_2","special_bonus_unique_snapfire_5","special_bonus_unique_snapfire_6","special_bonus_unique_snapfire_7","special_bonus_unique_snapfire_8","special_bonus_unique_snapfire_scatterblast_knockback"],
+  "parameters": {"snapfire_spit_creep":{"radius":400},"snapfire_mortimer_kisses":{"radius":275,"activeUltimate":true},"snapfire_boomstick":{"innate":true}}
+}

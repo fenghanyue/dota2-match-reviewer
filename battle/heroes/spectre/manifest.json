@@ -1,0 +1,9 @@
+{
+  "id": "spectre",
+  "skills": ["spectre_spectral_dagger","spectre_shadow_step","spectre_dispersion","spectre_desolate","spectre_haunt","spectre_reality","spectre_spectral"],
+  "panel": ["spectre_spectral_dagger","spectre_shadow_step","spectre_dispersion","spectre_desolate","spectre_haunt"],
+  "ultimates": ["spectre_haunt"],
+  "recommended": ["spectre_haunt"],
+  "talents": ["special_bonus_hp_300","special_bonus_unique_spectre","special_bonus_unique_spectre_2","special_bonus_unique_spectre_3","special_bonus_unique_spectre_4","special_bonus_unique_spectre_5","special_bonus_unique_spectre_6","special_bonus_unique_spectre_shadow_step_duration"],
+  "parameters": {"spectre_desolate":{"innate":true},"spectre_haunt":{"activeUltimate":true}}
+}

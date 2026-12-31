@@ -1,0 +1,9 @@
+{
+  "id": "dazzle",
+  "skills": ["dazzle_poison_touch","dazzle_shallow_grave","dazzle_shadow_wave","dazzle_through_the_realm","dazzle_innate_weave","dazzle_nothl_projection","dazzle_nothl_boon","dazzle_nothl_projection_end"],
+  "panel": ["dazzle_poison_touch","dazzle_shallow_grave","dazzle_shadow_wave","dazzle_through_the_realm","dazzle_innate_weave","dazzle_nothl_projection"],
+  "ultimates": ["dazzle_nothl_projection"],
+  "recommended": ["dazzle_poison_touch","dazzle_shallow_grave","dazzle_shadow_wave","dazzle_through_the_realm","dazzle_nothl_projection"],
+  "talents": ["special_bonus_unique_dazzle_1","special_bonus_unique_dazzle_2","special_bonus_unique_dazzle_3","special_bonus_unique_dazzle_nothl_projection_cooldown","special_bonus_unique_dazzle_poison_touch_undispellable","special_bonus_unique_dazzle_shadow_wave_cast_range","special_bonus_unique_dazzle_shallow_grave_cooldown","special_bonus_unique_dazzle_shallow_grave_duration"],
+  "parameters": {"dazzle_innate_weave":{"innate":true},"dazzle_nothl_projection":{"activeUltimate":true}}
+}

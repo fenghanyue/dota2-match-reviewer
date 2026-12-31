@@ -1,0 +1,9 @@
+{
+  "id": "winter_wyvern",
+  "skills": ["winter_wyvern_arctic_burn","winter_wyvern_splinter_blast","winter_wyvern_cold_embrace","winter_wyvern_eldwurms_edda","winter_wyvern_winters_curse","winter_wyvern_accelerated_learning","winter_wyvern_dragon_sight","winter_wyvern_eldwurm_scholar","winter_wyvern_essence_of_the_blueheart"],
+  "panel": ["winter_wyvern_arctic_burn","winter_wyvern_splinter_blast","winter_wyvern_cold_embrace","winter_wyvern_eldwurms_edda","winter_wyvern_winters_curse"],
+  "ultimates": ["winter_wyvern_winters_curse"],
+  "recommended": ["winter_wyvern_winters_curse"],
+  "talents": ["special_bonus_attack_damage_30","special_bonus_unique_winter_wyvern_1","special_bonus_unique_winter_wyvern_2","special_bonus_unique_winter_wyvern_3","special_bonus_unique_winter_wyvern_4","special_bonus_unique_winter_wyvern_5","special_bonus_unique_winter_wyvern_6","special_bonus_unique_winter_wyvern_7"],
+  "parameters": {"winter_wyvern_eldwurms_edda":{"innate":true},"winter_wyvern_winters_curse":{"radius":525,"activeUltimate":true}}
+}

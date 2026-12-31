@@ -1,0 +1,9 @@
+{
+  "id": "zuus",
+  "skills": ["zuus_arc_lightning","zuus_lightning_bolt","zuus_heavenly_jump","zuus_cloud","zuus_lightning_hands","zuus_thundergods_wrath","zuus_static_field"],
+  "panel": ["zuus_arc_lightning","zuus_lightning_bolt","zuus_heavenly_jump","zuus_cloud","zuus_lightning_hands","zuus_thundergods_wrath","zuus_static_field"],
+  "ultimates": ["zuus_thundergods_wrath"],
+  "recommended": ["zuus_lightning_bolt","zuus_thundergods_wrath"],
+  "talents": ["special_bonus_hp_200","special_bonus_unique_zeus","special_bonus_unique_zeus_2","special_bonus_unique_zeus_3","special_bonus_unique_zeus_4","special_bonus_unique_zeus_5","special_bonus_unique_zeus_6","special_bonus_unique_zeus_jump_charges"],
+  "parameters": {"zuus_cloud":{"radius":450},"zuus_thundergods_wrath":{"activeUltimate":true},"zuus_static_field":{"innate":true}}
+}

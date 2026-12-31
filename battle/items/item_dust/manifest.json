@@ -1,0 +1,5 @@
+{
+  "id": "item_dust",
+  "skills": ["item_dust"],
+  "parameters": {"item_dust":{"radius":1050}}
+}

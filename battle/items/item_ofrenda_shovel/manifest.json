@@ -1,0 +1,5 @@
+{
+  "id": "item_ofrenda_shovel",
+  "skills": ["item_ofrenda_shovel"],
+  "parameters": {"item_ofrenda_shovel":{"channel":1000}}
+}

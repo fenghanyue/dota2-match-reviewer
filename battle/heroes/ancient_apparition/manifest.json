@@ -1,0 +1,9 @@
+{
+  "id": "ancient_apparition",
+  "skills": ["ancient_apparition_cold_feet","ancient_apparition_ice_vortex","ancient_apparition_chilling_touch","ancient_apparition_bone_chill","ancient_apparition_ice_blast","ancient_apparition_ice_blast_release"],
+  "panel": ["ancient_apparition_cold_feet","ancient_apparition_ice_vortex","ancient_apparition_chilling_touch","ancient_apparition_bone_chill","ancient_apparition_ice_blast"],
+  "ultimates": ["ancient_apparition_ice_blast"],
+  "recommended": ["ancient_apparition_cold_feet","ancient_apparition_ice_blast"],
+  "talents": ["special_bonus_unique_ancient_apparition_1","special_bonus_unique_ancient_apparition_2","special_bonus_unique_ancient_apparition_3","special_bonus_unique_ancient_apparition_5","special_bonus_unique_ancient_apparition_7","special_bonus_unique_ancient_apparition_bone_chill","special_bonus_unique_ancient_apparition_cold_feet_distance","special_bonus_unique_ancient_apparition_ice_vortex_duration"],
+  "parameters": {"ancient_apparition_ice_vortex":{"radius":275},"ancient_apparition_bone_chill":{"innate":true},"ancient_apparition_ice_blast":{"activeUltimate":true}}
+}

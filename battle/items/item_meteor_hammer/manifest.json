@@ -1,0 +1,5 @@
+{
+  "id": "item_meteor_hammer",
+  "skills": ["item_meteor_hammer"],
+  "parameters": {"item_meteor_hammer":{"radius":400,"channel":2000}}
+}

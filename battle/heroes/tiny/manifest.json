@@ -1,0 +1,9 @@
+{
+  "id": "tiny",
+  "skills": ["tiny_avalanche","tiny_toss","tiny_tree_grab","tiny_tree_channel","tiny_insurmountable","tiny_grow","tiny_toss_tree","tiny_craggy_exterior"],
+  "panel": ["tiny_avalanche","tiny_toss","tiny_tree_grab","tiny_tree_channel","tiny_insurmountable","tiny_grow","tiny_toss_tree"],
+  "ultimates": ["tiny_grow"],
+  "recommended": ["tiny_avalanche","tiny_grow"],
+  "talents": ["special_bonus_strength_10","special_bonus_unique_tiny","special_bonus_unique_tiny_2","special_bonus_unique_tiny_3","special_bonus_unique_tiny_4","special_bonus_unique_tiny_5","special_bonus_unique_tiny_6","special_bonus_unique_tiny_7"],
+  "parameters": {"tiny_avalanche":{"radius":[325,340,355,370]},"tiny_toss":{"radius":275},"tiny_tree_channel":{"channel":2500},"tiny_insurmountable":{"innate":true},"tiny_grow":{"passiveUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "lion",
+  "skills": ["lion_impale","lion_voodoo","lion_mana_drain","lion_to_hell_and_back","lion_finger_of_death"],
+  "panel": ["lion_impale","lion_voodoo","lion_mana_drain","lion_to_hell_and_back","lion_finger_of_death"],
+  "ultimates": ["lion_finger_of_death"],
+  "recommended": ["lion_impale","lion_finger_of_death"],
+  "talents": ["special_bonus_movement_speed_20","special_bonus_unique_lion_10","special_bonus_unique_lion_11","special_bonus_unique_lion_2","special_bonus_unique_lion_4","special_bonus_unique_lion_5","special_bonus_unique_lion_6","special_bonus_unique_lion_8"],
+  "parameters": {"lion_mana_drain":{"channel":5100},"lion_to_hell_and_back":{"innate":true},"lion_finger_of_death":{"activeUltimate":true}}
+}

@@ -1,0 +1,5 @@
+{
+  "id": "item_blood_grenade",
+  "skills": ["item_blood_grenade"],
+  "parameters": {"item_blood_grenade":{"radius":300}}
+}

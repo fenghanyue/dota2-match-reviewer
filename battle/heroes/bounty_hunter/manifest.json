@@ -1,0 +1,9 @@
+{
+  "id": "bounty_hunter",
+  "skills": ["bounty_hunter_shuriken_toss","bounty_hunter_jinada","bounty_hunter_wind_walk","bounty_hunter_wind_walk_ally","bounty_hunter_big_game_hunter","bounty_hunter_track","bounty_hunter_cutpurse"],
+  "panel": ["bounty_hunter_shuriken_toss","bounty_hunter_jinada","bounty_hunter_wind_walk","bounty_hunter_wind_walk_ally","bounty_hunter_big_game_hunter","bounty_hunter_track"],
+  "ultimates": ["bounty_hunter_track"],
+  "recommended": ["bounty_hunter_wind_walk","bounty_hunter_track"],
+  "talents": ["special_bonus_attack_damage_30","special_bonus_unique_bounty_hunter","special_bonus_unique_bounty_hunter_2","special_bonus_unique_bounty_hunter_3","special_bonus_unique_bounty_hunter_5","special_bonus_unique_bounty_hunter_8","special_bonus_unique_bounty_hunter_9","special_bonus_unique_bounty_hunter_jinada_no_cooldown"],
+  "parameters": {"bounty_hunter_big_game_hunter":{"innate":true},"bounty_hunter_track":{"activeUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "skeleton_king",
+  "skills": ["skeleton_king_hellfire_blast","skeleton_king_bone_guard","skeleton_king_mortal_strike","skeleton_king_vampiric_spirit","skeleton_king_reincarnation","skeleton_king_spectral_blade"],
+  "panel": ["skeleton_king_hellfire_blast","skeleton_king_bone_guard","skeleton_king_mortal_strike","skeleton_king_vampiric_spirit","skeleton_king_reincarnation"],
+  "ultimates": ["skeleton_king_reincarnation"],
+  "recommended": ["skeleton_king_hellfire_blast","skeleton_king_reincarnation"],
+  "talents": ["special_bonus_attack_speed_40","special_bonus_hp_300","special_bonus_unique_wraith_king_10","special_bonus_unique_wraith_king_11","special_bonus_unique_wraith_king_2","special_bonus_unique_wraith_king_4","special_bonus_unique_wraith_king_facet_1","special_bonus_unique_wraith_king_facet_3"],
+  "parameters": {"skeleton_king_vampiric_spirit":{"innate":true},"skeleton_king_reincarnation":{"activeUltimate":true}}
+}

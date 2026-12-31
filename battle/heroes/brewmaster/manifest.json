@@ -1,0 +1,9 @@
+{
+  "id": "brewmaster",
+  "skills": ["brewmaster_thunder_clap","brewmaster_cinder_brew","brewmaster_drunken_brawler","brewmaster_liquid_courage","brewmaster_primal_split","brewmaster_drunken_brawler_brew_up","brewmaster_earth_hurl_boulder","brewmaster_earth_pulverize","brewmaster_earth_spell_immunity","brewmaster_fire_permanent_immolation","brewmaster_fire_phase","brewmaster_fire_pull","brewmaster_primal_companion","brewmaster_primal_split_cancel","brewmaster_primal_split_earth_brewling","brewmaster_primal_split_fire_brewling","brewmaster_primal_split_storm_brewling","brewmaster_storm_cyclone","brewmaster_storm_dispel_magic","brewmaster_storm_wind_walk"],
+  "panel": ["brewmaster_thunder_clap","brewmaster_cinder_brew","brewmaster_drunken_brawler","brewmaster_liquid_courage","brewmaster_primal_split"],
+  "ultimates": ["brewmaster_primal_split"],
+  "recommended": ["brewmaster_primal_split"],
+  "talents": ["special_bonus_attack_speed_110","special_bonus_unique_brewmaster","special_bonus_unique_brewmaster_2","special_bonus_unique_brewmaster_4","special_bonus_unique_brewmaster_5","special_bonus_unique_brewmaster_brewed_up_duration","special_bonus_unique_brewmaster_drunken_brawler_stance_bonus","special_bonus_unique_brewmaster_primal_split_cooldown"],
+  "parameters": {"brewmaster_cinder_brew":{"radius":400},"brewmaster_liquid_courage":{"innate":true},"brewmaster_primal_split":{"activeUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "enchantress",
+  "skills": ["enchantress_impetus","enchantress_enchant","enchantress_natures_attendants","enchantress_bunny_hop","enchantress_little_friends","enchantress_untouchable","enchantress_rabblerouser"],
+  "panel": ["enchantress_impetus","enchantress_enchant","enchantress_natures_attendants","enchantress_bunny_hop","enchantress_little_friends","enchantress_untouchable","enchantress_rabblerouser"],
+  "ultimates": ["enchantress_untouchable"],
+  "recommended": ["enchantress_little_friends","enchantress_untouchable"],
+  "talents": ["special_bonus_unique_enchantress_2","special_bonus_unique_enchantress_3","special_bonus_unique_enchantress_4","special_bonus_unique_enchantress_5","special_bonus_unique_enchantress_6","special_bonus_unique_enchantress_enchant_armor","special_bonus_unique_enchantress_enchant_attackspeed","special_bonus_unique_enchantress_enchant_health_damage"],
+  "parameters": {"enchantress_little_friends":{"radius":1200},"enchantress_untouchable":{"passiveUltimate":true},"enchantress_rabblerouser":{"innate":true}}
+}

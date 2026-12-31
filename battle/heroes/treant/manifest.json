@@ -1,0 +1,9 @@
+{
+  "id": "treant",
+  "skills": ["treant_natures_grasp","treant_leech_seed","treant_living_armor","treant_eyes_in_the_forest","treant_natures_guise","treant_overgrowth","treant_super_bloom"],
+  "panel": ["treant_natures_grasp","treant_leech_seed","treant_living_armor","treant_eyes_in_the_forest","treant_natures_guise","treant_overgrowth"],
+  "ultimates": ["treant_overgrowth"],
+  "recommended": ["treant_leech_seed","treant_overgrowth"],
+  "talents": ["special_bonus_attack_base_damage_50","special_bonus_unique_treant_13","special_bonus_unique_treant_14","special_bonus_unique_treant_2","special_bonus_unique_treant_3","special_bonus_unique_treant_7","special_bonus_unique_treant_8","special_bonus_unique_treant_9"],
+  "parameters": {"treant_natures_guise":{"innate":true},"treant_overgrowth":{"activeUltimate":true}}
+}

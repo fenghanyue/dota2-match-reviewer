@@ -1,0 +1,9 @@
+{
+  "id": "venomancer",
+  "skills": ["venomancer_venomous_gale","venomancer_snakebite","venomancer_plague_ward","venomancer_poison_sting","venomancer_noxious_plague","venomancer_poison_nova","venomancer_sepsis"],
+  "panel": ["venomancer_venomous_gale","venomancer_snakebite","venomancer_plague_ward","venomancer_poison_sting","venomancer_noxious_plague"],
+  "ultimates": ["venomancer_noxious_plague"],
+  "recommended": ["venomancer_noxious_plague"],
+  "talents": ["special_bonus_unique_venomancer","special_bonus_unique_venomancer_2","special_bonus_unique_venomancer_3","special_bonus_unique_venomancer_5","special_bonus_unique_venomancer_8","special_bonus_unique_venomancer_plague_damage","special_bonus_unique_venomancer_plague_spread","special_bonus_unique_venomancer_poisonsting_regen_reduction"],
+  "parameters": {"venomancer_venomous_gale":{"radius":125},"venomancer_poison_sting":{"innate":true},"venomancer_noxious_plague":{"activeUltimate":true}}
+}

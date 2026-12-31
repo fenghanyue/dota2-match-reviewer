@@ -1,0 +1,9 @@
+{
+  "id": "earthshaker",
+  "skills": ["earthshaker_fissure","earthshaker_enchant_totem","earthshaker_aftershock","earthshaker_echo_slam","earthshaker_slugger","earthshaker_spirit_cairn"],
+  "panel": ["earthshaker_fissure","earthshaker_enchant_totem","earthshaker_aftershock","earthshaker_echo_slam","earthshaker_slugger"],
+  "ultimates": ["earthshaker_echo_slam"],
+  "recommended": ["earthshaker_fissure","earthshaker_aftershock","earthshaker_echo_slam","earthshaker_slugger"],
+  "talents": ["special_bonus_attack_base_damage_25","special_bonus_unique_earthshaker","special_bonus_unique_earthshaker_2","special_bonus_unique_earthshaker_3","special_bonus_unique_earthshaker_4","special_bonus_unique_earthshaker_6","special_bonus_unique_earthshaker_echo_cd","special_bonus_unique_earthshaker_totem_damage"],
+  "parameters": {"earthshaker_echo_slam":{"activeUltimate":true},"earthshaker_slugger":{"innate":true}}
+}

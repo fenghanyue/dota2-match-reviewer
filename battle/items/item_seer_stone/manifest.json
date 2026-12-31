@@ -1,0 +1,5 @@
+{
+  "id": "item_seer_stone",
+  "skills": ["item_seer_stone"],
+  "parameters": {"item_seer_stone":{"radius":800}}
+}

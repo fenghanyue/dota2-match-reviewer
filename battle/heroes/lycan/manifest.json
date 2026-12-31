@@ -1,0 +1,9 @@
+{
+  "id": "lycan",
+  "skills": ["lycan_summon_wolves","lycan_howl","lycan_feral_impulse","lycan_wolf_bite","lycan_pack_hunter","lycan_shapeshift","lycan_apex_predator","lycan_summon_wolves_critical_strike","lycan_summon_wolves_hamstring","lycan_summon_wolves_hightail","lycan_summon_wolves_invisibility"],
+  "panel": ["lycan_summon_wolves","lycan_howl","lycan_feral_impulse","lycan_wolf_bite","lycan_pack_hunter","lycan_shapeshift"],
+  "ultimates": ["lycan_shapeshift"],
+  "recommended": ["lycan_shapeshift"],
+  "talents": ["special_bonus_unique_lycan_1","special_bonus_unique_lycan_2","special_bonus_unique_lycan_3","special_bonus_unique_lycan_4","special_bonus_unique_lycan_5","special_bonus_unique_lycan_7","special_bonus_unique_lycan_8","special_bonus_unique_lycan_howl_armor"],
+  "parameters": {"lycan_pack_hunter":{"innate":true},"lycan_shapeshift":{"activeUltimate":true}}
+}

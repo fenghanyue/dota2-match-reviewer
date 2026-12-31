@@ -1,0 +1,9 @@
+{
+  "id": "slardar",
+  "skills": ["slardar_sprint","slardar_slithereen_crush","slardar_bash","slardar_seaborn_sentinel","slardar_amplify_damage"],
+  "panel": ["slardar_sprint","slardar_slithereen_crush","slardar_bash","slardar_seaborn_sentinel","slardar_amplify_damage"],
+  "ultimates": ["slardar_amplify_damage"],
+  "recommended": ["slardar_slithereen_crush","slardar_amplify_damage"],
+  "talents": ["special_bonus_hp_175","special_bonus_unique_slardar","special_bonus_unique_slardar_2","special_bonus_unique_slardar_3","special_bonus_unique_slardar_4","special_bonus_unique_slardar_5","special_bonus_unique_slardar_6","special_bonus_unique_slardar_7"],
+  "parameters": {"slardar_seaborn_sentinel":{"innate":true},"slardar_amplify_damage":{"activeUltimate":true}}
+}

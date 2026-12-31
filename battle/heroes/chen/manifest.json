@@ -1,0 +1,9 @@
+{
+  "id": "chen",
+  "skills": ["chen_penitence","chen_holy_persuasion","chen_divine_favor","chen_zealot","chen_hand_of_god","chen_anoint","chen_martyrdom"],
+  "panel": ["chen_penitence","chen_holy_persuasion","chen_divine_favor","chen_zealot","chen_hand_of_god"],
+  "ultimates": ["chen_hand_of_god"],
+  "recommended": ["chen_hand_of_god"],
+  "talents": ["special_bonus_unique_chen_11","special_bonus_unique_chen_12","special_bonus_unique_chen_2","special_bonus_unique_chen_4","special_bonus_unique_chen_5","special_bonus_unique_chen_8","special_bonus_unique_chen_divine_favor_healing","special_bonus_unique_chen_zealot"],
+  "parameters": {"chen_zealot":{"innate":true},"chen_hand_of_god":{"activeUltimate":true}}
+}

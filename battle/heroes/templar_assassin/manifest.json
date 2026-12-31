@@ -1,0 +1,9 @@
+{
+  "id": "templar_assassin",
+  "skills": ["templar_assassin_refraction","templar_assassin_meld","templar_assassin_psi_blades","templar_assassin_trap_teleport","templar_assassin_psionic_trap","templar_assassin_inner_peace","templar_assassin_hidden_gates","templar_assassin_meditation_end","templar_assassin_self_trap","templar_assassin_third_eye","templar_assassin_trap"],
+  "panel": ["templar_assassin_refraction","templar_assassin_meld","templar_assassin_psi_blades","templar_assassin_trap_teleport","templar_assassin_psionic_trap","templar_assassin_inner_peace"],
+  "ultimates": ["templar_assassin_psionic_trap"],
+  "recommended": ["templar_assassin_psionic_trap"],
+  "talents": ["special_bonus_unique_templar_assassin","special_bonus_unique_templar_assassin_3","special_bonus_unique_templar_assassin_4","special_bonus_unique_templar_assassin_6","special_bonus_unique_templar_assassin_7","special_bonus_unique_templar_assassin_8","special_bonus_unique_templar_assassin_meld_attack_range_bonus","special_bonus_unique_templar_assassin_meld_duration"],
+  "parameters": {"templar_assassin_trap_teleport":{"channel":2000},"templar_assassin_psionic_trap":{"activeUltimate":true},"templar_assassin_inner_peace":{"innate":true}}
+}

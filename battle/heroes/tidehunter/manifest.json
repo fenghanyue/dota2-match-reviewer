@@ -1,0 +1,9 @@
+{
+  "id": "tidehunter",
+  "skills": ["tidehunter_gush","tidehunter_kraken_shell","tidehunter_anchor_smash","tidehunter_dead_in_the_water","tidehunter_ravage","tidehunter_leviathans_catch","tidehunter_blubber"],
+  "panel": ["tidehunter_gush","tidehunter_kraken_shell","tidehunter_anchor_smash","tidehunter_dead_in_the_water","tidehunter_ravage","tidehunter_leviathans_catch"],
+  "ultimates": ["tidehunter_ravage"],
+  "recommended": ["tidehunter_ravage"],
+  "talents": ["special_bonus_unique_tidehunter","special_bonus_unique_tidehunter_10","special_bonus_unique_tidehunter_2","special_bonus_unique_tidehunter_3","special_bonus_unique_tidehunter_5","special_bonus_unique_tidehunter_7","special_bonus_unique_tidehunter_ravage_cooldown","special_bonus_unique_tidehunter_smash_on_blubber"],
+  "parameters": {"tidehunter_ravage":{"activeUltimate":true},"tidehunter_leviathans_catch":{"innate":true}}
+}

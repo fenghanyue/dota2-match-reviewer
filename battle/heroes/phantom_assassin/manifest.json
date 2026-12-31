@@ -1,0 +1,9 @@
+{
+  "id": "phantom_assassin",
+  "skills": ["phantom_assassin_stifling_dagger","phantom_assassin_phantom_strike","phantom_assassin_blur","phantom_assassin_fan_of_knives","phantom_assassin_immaterial","phantom_assassin_coup_de_grace"],
+  "panel": ["phantom_assassin_stifling_dagger","phantom_assassin_phantom_strike","phantom_assassin_blur","phantom_assassin_fan_of_knives","phantom_assassin_immaterial","phantom_assassin_coup_de_grace"],
+  "ultimates": ["phantom_assassin_coup_de_grace"],
+  "recommended": ["phantom_assassin_coup_de_grace"],
+  "talents": ["special_bonus_unique_phantom_assassin","special_bonus_unique_phantom_assassin_2","special_bonus_unique_phantom_assassin_3","special_bonus_unique_phantom_assassin_4","special_bonus_unique_phantom_assassin_5","special_bonus_unique_phantom_assassin_6","special_bonus_unique_phantom_assassin_7","special_bonus_unique_phantom_assassin_strike_aspd"],
+  "parameters": {"phantom_assassin_blur":{"innate":true},"phantom_assassin_coup_de_grace":{"passiveUltimate":true}}
+}

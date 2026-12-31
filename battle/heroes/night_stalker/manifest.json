@@ -1,0 +1,9 @@
+{
+  "id": "night_stalker",
+  "skills": ["night_stalker_void","night_stalker_crippling_fear","night_stalker_midnight_feast","night_stalker_hunter_in_the_night","night_stalker_darkness","night_stalker_heart_of_darkness","night_stalker_night_reign"],
+  "panel": ["night_stalker_void","night_stalker_crippling_fear","night_stalker_midnight_feast","night_stalker_hunter_in_the_night","night_stalker_darkness"],
+  "ultimates": ["night_stalker_darkness"],
+  "recommended": ["night_stalker_void","night_stalker_crippling_fear","night_stalker_darkness"],
+  "talents": ["special_bonus_strength_15","special_bonus_unique_night_stalker","special_bonus_unique_night_stalker_2","special_bonus_unique_night_stalker_3","special_bonus_unique_night_stalker_4","special_bonus_unique_night_stalker_crippling_fear_damage","special_bonus_unique_night_stalker_crippling_fear_radius","special_bonus_unique_night_stalker_hunter_status_resist"],
+  "parameters": {"night_stalker_hunter_in_the_night":{"innate":true},"night_stalker_darkness":{"activeUltimate":true}}
+}

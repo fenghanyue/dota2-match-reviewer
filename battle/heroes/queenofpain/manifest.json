@@ -1,0 +1,9 @@
+{
+  "id": "queenofpain",
+  "skills": ["queenofpain_shadow_strike","queenofpain_blink","queenofpain_scream_of_pain","queenofpain_succubus","queenofpain_sonic_wave","queenofpain_bondage","queenofpain_masochist"],
+  "panel": ["queenofpain_shadow_strike","queenofpain_blink","queenofpain_scream_of_pain","queenofpain_succubus","queenofpain_sonic_wave"],
+  "ultimates": ["queenofpain_sonic_wave"],
+  "recommended": ["queenofpain_sonic_wave"],
+  "talents": ["special_bonus_attack_damage_35","special_bonus_strength_7","special_bonus_unique_queen_of_pain_1","special_bonus_unique_queen_of_pain_2","special_bonus_unique_queen_of_pain_3","special_bonus_unique_queen_of_pain_4","special_bonus_unique_queen_of_pain_6","special_bonus_unique_queen_of_pain_7"],
+  "parameters": {"queenofpain_succubus":{"innate":true},"queenofpain_sonic_wave":{"activeUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "necrolyte",
+  "skills": ["necrolyte_death_pulse","necrolyte_ghost_shroud","necrolyte_heartstopper_aura","necrolyte_death_seeker","necrolyte_sadist","necrolyte_reapers_scythe"],
+  "panel": ["necrolyte_death_pulse","necrolyte_ghost_shroud","necrolyte_heartstopper_aura","necrolyte_death_seeker","necrolyte_sadist","necrolyte_reapers_scythe"],
+  "ultimates": ["necrolyte_reapers_scythe"],
+  "recommended": ["necrolyte_reapers_scythe"],
+  "talents": ["special_bonus_spell_aoe_50","special_bonus_unique_necrophos","special_bonus_unique_necrophos_3","special_bonus_unique_necrophos_4","special_bonus_unique_necrophos_5","special_bonus_unique_necrophos_6","special_bonus_unique_necrophos_heartstopper_regen_duration","special_bonus_unique_necrophos_reaper_scythe_damage_per_health"],
+  "parameters": {"necrolyte_sadist":{"innate":true},"necrolyte_reapers_scythe":{"activeUltimate":true}}
+}

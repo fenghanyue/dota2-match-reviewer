@@ -1,0 +1,9 @@
+{
+  "id": "gyrocopter",
+  "skills": ["gyrocopter_rocket_barrage","gyrocopter_homing_missile","gyrocopter_flak_cannon","gyrocopter_afterburner","gyrocopter_side_gunner_spawn_ability","gyrocopter_call_down","gyrocopter_chop_shop"],
+  "panel": ["gyrocopter_rocket_barrage","gyrocopter_homing_missile","gyrocopter_flak_cannon","gyrocopter_afterburner","gyrocopter_side_gunner_spawn_ability","gyrocopter_call_down"],
+  "ultimates": ["gyrocopter_call_down"],
+  "recommended": ["gyrocopter_homing_missile","gyrocopter_call_down"],
+  "talents": ["special_bonus_hp_175","special_bonus_unique_gyrocopter_1","special_bonus_unique_gyrocopter_2","special_bonus_unique_gyrocopter_3","special_bonus_unique_gyrocopter_4","special_bonus_unique_gyrocopter_5","special_bonus_unique_gyrocopter_6","special_bonus_unique_gyrocopter_homing_missile_damage"],
+  "parameters": {"gyrocopter_afterburner":{"innate":true},"gyrocopter_call_down":{"radius":425,"activeUltimate":true}}
+}

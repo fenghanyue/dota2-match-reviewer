@@ -1,0 +1,5 @@
+{
+  "id": "item_tpscroll",
+  "skills": ["item_tpscroll"],
+  "parameters": {"item_tpscroll":{"channel":3000}}
+}

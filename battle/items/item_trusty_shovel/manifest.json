@@ -1,0 +1,5 @@
+{
+  "id": "item_trusty_shovel",
+  "skills": ["item_trusty_shovel"],
+  "parameters": {"item_trusty_shovel":{"channel":1000}}
+}

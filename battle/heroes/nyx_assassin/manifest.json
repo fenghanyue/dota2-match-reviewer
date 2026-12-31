@@ -1,0 +1,9 @@
+{
+  "id": "nyx_assassin",
+  "skills": ["nyx_assassin_impale","nyx_assassin_jolt","nyx_assassin_spiked_carapace","nyx_assassin_burrow","nyx_assassin_scarab_metabolism","nyx_assassin_vendetta","nyx_assassin_mana_burn","nyx_assassin_neuro_sting","nyx_assassin_nyxth_sense","nyx_assassin_unburrow"],
+  "panel": ["nyx_assassin_impale","nyx_assassin_jolt","nyx_assassin_spiked_carapace","nyx_assassin_burrow","nyx_assassin_scarab_metabolism","nyx_assassin_vendetta"],
+  "ultimates": ["nyx_assassin_vendetta"],
+  "recommended": ["nyx_assassin_impale","nyx_assassin_spiked_carapace","nyx_assassin_burrow","nyx_assassin_vendetta"],
+  "talents": ["special_bonus_agility_80","special_bonus_unique_nyx_2","special_bonus_unique_nyx_3","special_bonus_unique_nyx_4","special_bonus_unique_nyx_6","special_bonus_unique_nyx_assassin_scarab_metabolism","special_bonus_unique_nyx_jolt_cooldown","special_bonus_unique_nyx_vendetta_damage"],
+  "parameters": {"nyx_assassin_scarab_metabolism":{"innate":true},"nyx_assassin_vendetta":{"activeUltimate":true}}
+}

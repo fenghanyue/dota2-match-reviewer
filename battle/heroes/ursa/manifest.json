@@ -1,0 +1,9 @@
+{
+  "id": "ursa",
+  "skills": ["ursa_earthshock","ursa_overpower","ursa_fury_swipes","ursa_maul","ursa_enrage","ursa_bear_down"],
+  "panel": ["ursa_earthshock","ursa_overpower","ursa_fury_swipes","ursa_maul","ursa_enrage"],
+  "ultimates": ["ursa_enrage"],
+  "recommended": ["ursa_enrage"],
+  "talents": ["special_bonus_mp_regen_175","special_bonus_unique_ursa","special_bonus_unique_ursa_2","special_bonus_unique_ursa_3","special_bonus_unique_ursa_4","special_bonus_unique_ursa_7","special_bonus_unique_ursa_8","special_bonus_unique_ursa_maul_health"],
+  "parameters": {"ursa_maul":{"innate":true},"ursa_enrage":{"activeUltimate":true}}
+}

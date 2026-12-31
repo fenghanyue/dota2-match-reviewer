@@ -1,0 +1,5 @@
+{
+  "id": "item_heavy_blade",
+  "skills": ["item_heavy_blade"],
+  "parameters": {"item_heavy_blade":{"radius":300}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "slark",
+  "skills": ["slark_dark_pact","slark_pounce","slark_saltwater_shiv","slark_depth_shroud","slark_essence_shift","slark_shadow_dance"],
+  "panel": ["slark_dark_pact","slark_pounce","slark_saltwater_shiv","slark_depth_shroud","slark_essence_shift","slark_shadow_dance"],
+  "ultimates": ["slark_shadow_dance"],
+  "recommended": ["slark_shadow_dance"],
+  "talents": ["special_bonus_unique_slark","special_bonus_unique_slark_2","special_bonus_unique_slark_3","special_bonus_unique_slark_4","special_bonus_unique_slark_5","special_bonus_unique_slark_6","special_bonus_unique_slark_7","special_bonus_unique_slark_8"],
+  "parameters": {"slark_depth_shroud":{"radius":225},"slark_essence_shift":{"innate":true},"slark_shadow_dance":{"activeUltimate":true}}
+}

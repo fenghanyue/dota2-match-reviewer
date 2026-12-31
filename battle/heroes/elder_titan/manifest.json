@@ -1,0 +1,9 @@
+{
+  "id": "elder_titan",
+  "skills": ["elder_titan_echo_stomp","elder_titan_ancestral_spirit","elder_titan_natural_order","elder_titan_momentum","elder_titan_earth_splitter","elder_titan_echo_stomp_spirit","elder_titan_move_spirit","elder_titan_natural_order_spirit","elder_titan_return_spirit","elder_titan_tip_the_scales"],
+  "panel": ["elder_titan_echo_stomp","elder_titan_ancestral_spirit","elder_titan_natural_order","elder_titan_momentum","elder_titan_earth_splitter"],
+  "ultimates": ["elder_titan_earth_splitter"],
+  "recommended": ["elder_titan_earth_splitter"],
+  "talents": ["special_bonus_cleave_40","special_bonus_unique_elder_titan","special_bonus_unique_elder_titan_2","special_bonus_unique_elder_titan_3","special_bonus_unique_elder_titan_4","special_bonus_unique_elder_titan_5","special_bonus_unique_elder_titan_bonus_spirit_speed","special_bonus_unique_elder_titan_momentum_attack_speed"],
+  "parameters": {"elder_titan_echo_stomp":{"channel":1300},"elder_titan_ancestral_spirit":{"radius":275},"elder_titan_momentum":{"innate":true},"elder_titan_earth_splitter":{"activeUltimate":true}}
+}

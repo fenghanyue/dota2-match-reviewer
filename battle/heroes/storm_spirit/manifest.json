@@ -1,0 +1,9 @@
+{
+  "id": "storm_spirit",
+  "skills": ["storm_spirit_static_remnant","storm_spirit_electric_vortex","storm_spirit_overload","storm_spirit_ball_lightning","storm_spirit_galvanized","storm_spirit_electric_rave"],
+  "panel": ["storm_spirit_static_remnant","storm_spirit_electric_vortex","storm_spirit_overload","storm_spirit_ball_lightning","storm_spirit_galvanized"],
+  "ultimates": ["storm_spirit_ball_lightning"],
+  "recommended": ["storm_spirit_ball_lightning"],
+  "talents": ["special_bonus_hp_175","special_bonus_mp_regen_150","special_bonus_unique_storm_spirit","special_bonus_unique_storm_spirit_4","special_bonus_unique_storm_spirit_5","special_bonus_unique_storm_spirit_7","special_bonus_unique_storm_spirit_8","special_bonus_unique_storm_spirit_overload_aspd"],
+  "parameters": {"storm_spirit_ball_lightning":{"activeUltimate":true},"storm_spirit_galvanized":{"innate":true}}
+}

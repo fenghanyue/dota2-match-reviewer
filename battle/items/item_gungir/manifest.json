@@ -1,0 +1,5 @@
+{
+  "id": "item_gungir",
+  "skills": ["item_gungir"],
+  "parameters": {"item_gungir":{"radius":340}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "dawnbreaker",
+  "skills": ["dawnbreaker_fire_wreath","dawnbreaker_celestial_hammer","dawnbreaker_luminosity","dawnbreaker_break_of_dawn","dawnbreaker_solar_guardian","dawnbreaker_converge"],
+  "panel": ["dawnbreaker_fire_wreath","dawnbreaker_celestial_hammer","dawnbreaker_luminosity","dawnbreaker_break_of_dawn","dawnbreaker_solar_guardian"],
+  "ultimates": ["dawnbreaker_solar_guardian"],
+  "recommended": ["dawnbreaker_fire_wreath","dawnbreaker_solar_guardian"],
+  "talents": ["special_bonus_unique_dawnbreaker_celestial_hammer_cast_range","special_bonus_unique_dawnbreaker_celestial_hammer_damage","special_bonus_unique_dawnbreaker_celestial_hammer_targets_allies","special_bonus_unique_dawnbreaker_fire_wreath_cooldown","special_bonus_unique_dawnbreaker_luminosity_attack_count","special_bonus_unique_dawnbreaker_luminosity_crit","special_bonus_unique_dawnbreaker_solar_guardian_cooldown","special_bonus_unique_dawnbreaker_solar_guardian_radius"],
+  "parameters": {"dawnbreaker_break_of_dawn":{"innate":true},"dawnbreaker_solar_guardian":{"channel":1700,"activeUltimate":true}}
+}

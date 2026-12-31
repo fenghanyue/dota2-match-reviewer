@@ -1,0 +1,9 @@
+{
+  "id": "keeper_of_the_light",
+  "skills": ["keeper_of_the_light_illuminate","keeper_of_the_light_blinding_light","keeper_of_the_light_chakra_magic","keeper_of_the_light_radiant_bind","keeper_of_the_light_will_o_wisp","keeper_of_the_light_spirit_form","keeper_of_the_light_bright_speed","keeper_of_the_light_illuminate_end","keeper_of_the_light_recall","keeper_of_the_light_special_reserve"],
+  "panel": ["keeper_of_the_light_illuminate","keeper_of_the_light_blinding_light","keeper_of_the_light_chakra_magic","keeper_of_the_light_radiant_bind","keeper_of_the_light_will_o_wisp","keeper_of_the_light_spirit_form","keeper_of_the_light_bright_speed"],
+  "ultimates": ["keeper_of_the_light_spirit_form"],
+  "recommended": ["keeper_of_the_light_spirit_form"],
+  "talents": ["special_bonus_unique_keeper_of_the_light","special_bonus_unique_keeper_of_the_light_11","special_bonus_unique_keeper_of_the_light_14","special_bonus_unique_keeper_of_the_light_2","special_bonus_unique_keeper_of_the_light_3","special_bonus_unique_keeper_of_the_light_5","special_bonus_unique_keeper_of_the_light_8","special_bonus_unique_keeper_of_the_light_illuminate_cooldown"],
+  "parameters": {"keeper_of_the_light_illuminate":{"channel":3000},"keeper_of_the_light_blinding_light":{"radius":[425,450,475,500]},"keeper_of_the_light_will_o_wisp":{"radius":725},"keeper_of_the_light_spirit_form":{"activeUltimate":true},"keeper_of_the_light_bright_speed":{"innate":true}}
+}

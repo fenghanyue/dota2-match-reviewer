@@ -1,0 +1,9 @@
+{
+  "id": "crystal_maiden",
+  "skills": ["crystal_maiden_crystal_nova","crystal_maiden_frostbite","crystal_maiden_brilliance_aura","crystal_maiden_crystal_clone","crystal_maiden_glacial_guard","crystal_maiden_freezing_field","crystal_maiden_freezing_field_stop"],
+  "panel": ["crystal_maiden_crystal_nova","crystal_maiden_frostbite","crystal_maiden_brilliance_aura","crystal_maiden_crystal_clone","crystal_maiden_glacial_guard","crystal_maiden_freezing_field"],
+  "ultimates": ["crystal_maiden_freezing_field"],
+  "recommended": ["crystal_maiden_freezing_field"],
+  "talents": ["special_bonus_hp_200","special_bonus_intelligence_12","special_bonus_unique_crystal_maiden_1","special_bonus_unique_crystal_maiden_2","special_bonus_unique_crystal_maiden_3","special_bonus_unique_crystal_maiden_5","special_bonus_unique_crystal_maiden_frostbite_castrange","special_bonus_unique_crystal_maiden_glacial_guard_mana_multiplier"],
+  "parameters": {"crystal_maiden_crystal_nova":{"radius":425},"crystal_maiden_glacial_guard":{"innate":true},"crystal_maiden_freezing_field":{"channel":10000,"activeUltimate":true}}
+}

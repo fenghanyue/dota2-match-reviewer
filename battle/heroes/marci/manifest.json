@@ -1,0 +1,9 @@
+{
+  "id": "marci",
+  "skills": ["marci_grapple","marci_companion_run","marci_bodyguard","marci_special_delivery","marci_unleash"],
+  "panel": ["marci_grapple","marci_companion_run","marci_bodyguard","marci_special_delivery","marci_unleash"],
+  "ultimates": ["marci_unleash"],
+  "recommended": ["marci_companion_run","marci_unleash"],
+  "talents": ["special_bonus_unique_marci_dispose_slow","special_bonus_unique_marci_grapple_damage","special_bonus_unique_marci_grapple_stun_duration","special_bonus_unique_marci_guardian_damage","special_bonus_unique_marci_guardian_strong_dispel","special_bonus_unique_marci_rebound_radius","special_bonus_unique_marci_unleash_extend_duration","special_bonus_unique_marci_unleash_speed"],
+  "parameters": {"marci_special_delivery":{"innate":true},"marci_unleash":{"activeUltimate":true}}
+}

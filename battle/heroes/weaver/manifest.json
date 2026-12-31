@@ -1,0 +1,9 @@
+{
+  "id": "weaver",
+  "skills": ["weaver_the_swarm","weaver_shukuchi","weaver_geminate_attack","weaver_time_lapse_ally","weaver_time_lapse","weaver_threads_of_fate","weaver_rewoven"],
+  "panel": ["weaver_the_swarm","weaver_shukuchi","weaver_geminate_attack","weaver_time_lapse_ally","weaver_time_lapse","weaver_threads_of_fate"],
+  "ultimates": ["weaver_time_lapse"],
+  "recommended": ["weaver_time_lapse"],
+  "talents": ["special_bonus_unique_weaver_1","special_bonus_unique_weaver_2","special_bonus_unique_weaver_3","special_bonus_unique_weaver_4","special_bonus_unique_weaver_5","special_bonus_unique_weaver_6","special_bonus_unique_weaver_shukuchi_movespeed","special_bonus_unique_weaver_threads_of_fate_damage"],
+  "parameters": {"weaver_time_lapse_ally":{"activeUltimate":true},"weaver_time_lapse":{"activeUltimate":true},"weaver_threads_of_fate":{"innate":true}}
+}

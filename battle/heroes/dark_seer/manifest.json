@@ -1,0 +1,9 @@
+{
+  "id": "dark_seer",
+  "skills": ["dark_seer_vacuum","dark_seer_ion_shell","dark_seer_surge","dark_seer_normal_punch","dark_seer_aggrandize","dark_seer_wall_of_replica","dark_seer_heart_of_battle","dark_seer_mental_fortitude","dark_seer_quick_wit"],
+  "panel": ["dark_seer_vacuum","dark_seer_ion_shell","dark_seer_surge","dark_seer_normal_punch","dark_seer_aggrandize","dark_seer_wall_of_replica"],
+  "ultimates": ["dark_seer_wall_of_replica"],
+  "recommended": ["dark_seer_normal_punch","dark_seer_wall_of_replica"],
+  "talents": ["special_bonus_armor_4","special_bonus_unique_dark_seer","special_bonus_unique_dark_seer_13","special_bonus_unique_dark_seer_14","special_bonus_unique_dark_seer_2","special_bonus_unique_dark_seer_3","special_bonus_unique_dark_seer_6","special_bonus_unique_dark_seer_7"],
+  "parameters": {"dark_seer_vacuum":{"radius":[325,400,475,550]},"dark_seer_aggrandize":{"innate":true},"dark_seer_wall_of_replica":{"activeUltimate":true}}
+}

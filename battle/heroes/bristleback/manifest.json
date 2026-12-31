@@ -1,0 +1,9 @@
+{
+  "id": "bristleback",
+  "skills": ["bristleback_viscous_nasal_goo","bristleback_quill_spray","bristleback_bristleback","bristleback_hairball","bristleback_warpath","bristleback_prickly","bristleback_brawlers_grit"],
+  "panel": ["bristleback_viscous_nasal_goo","bristleback_quill_spray","bristleback_bristleback","bristleback_hairball","bristleback_warpath","bristleback_prickly"],
+  "ultimates": ["bristleback_warpath"],
+  "recommended": ["bristleback_warpath"],
+  "talents": ["special_bonus_attack_speed_25","special_bonus_hp_regen_25","special_bonus_mp_regen_150","special_bonus_unique_bristleback","special_bonus_unique_bristleback_2","special_bonus_unique_bristleback_3","special_bonus_unique_bristleback_5","special_bonus_unique_bristleback_6"],
+  "parameters": {"bristleback_hairball":{"radius":700},"bristleback_warpath":{"passiveUltimate":true},"bristleback_prickly":{"innate":true}}
+}

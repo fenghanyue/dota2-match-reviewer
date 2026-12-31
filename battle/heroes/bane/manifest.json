@@ -1,0 +1,9 @@
+{
+  "id": "bane",
+  "skills": ["bane_enfeeble","bane_brain_sap","bane_nightmare","bane_fiends_grip","bane_ichor_of_nyctasha","bane_nightmare_end"],
+  "panel": ["bane_enfeeble","bane_brain_sap","bane_nightmare","bane_fiends_grip","bane_ichor_of_nyctasha"],
+  "ultimates": ["bane_fiends_grip"],
+  "recommended": ["bane_fiends_grip","bane_ichor_of_nyctasha"],
+  "talents": ["special_bonus_movement_speed_30","special_bonus_unique_bane_10","special_bonus_unique_bane_11","special_bonus_unique_bane_2","special_bonus_unique_bane_3","special_bonus_unique_bane_5","special_bonus_unique_bane_8","special_bonus_unique_bane_9"],
+  "parameters": {"bane_fiends_grip":{"channel":[4750,5250,5750],"activeUltimate":true},"bane_ichor_of_nyctasha":{"innate":true}}
+}

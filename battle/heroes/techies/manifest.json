@@ -1,0 +1,9 @@
+{
+  "id": "techies",
+  "skills": ["techies_sticky_bomb","techies_reactive_tazer","techies_suicide","techies_mutually_assured_destruction","techies_minefield_sign","techies_land_mines","techies_focused_detonate","techies_reactive_tazer_stop","techies_remote_mines","techies_remote_mines_self_detonate","techies_snare_trap","techies_spoons_stash","techies_squees_scope","techies_stasis_trap"],
+  "panel": ["techies_sticky_bomb","techies_reactive_tazer","techies_suicide","techies_mutually_assured_destruction","techies_minefield_sign","techies_land_mines"],
+  "ultimates": ["techies_land_mines"],
+  "recommended": ["techies_reactive_tazer","techies_suicide","techies_land_mines"],
+  "talents": ["special_bonus_attack_damage_253","special_bonus_mp_150","special_bonus_unique_techies","special_bonus_unique_techies_2","special_bonus_unique_techies_4","special_bonus_unique_techies_5","special_bonus_unique_techies_6","special_bonus_unique_techies_tazer_duration"],
+  "parameters": {"techies_suicide":{"radius":400},"techies_mutually_assured_destruction":{"innate":true},"techies_land_mines":{"radius":500,"activeUltimate":true}}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "chaos_knight",
+  "skills": ["chaos_knight_chaos_bolt","chaos_knight_reality_rift","chaos_knight_chaos_strike","chaos_knight_armageddon","chaos_knight_phantasm","chaos_knight_armageddons_flank_end","chaos_knight_armageddons_flank","chaos_knight_fundamental_forging","chaos_knight_phantasmagoria","chaos_knight_reins_of_chaos"],
+  "panel": ["chaos_knight_chaos_bolt","chaos_knight_reality_rift","chaos_knight_chaos_strike","chaos_knight_armageddon","chaos_knight_phantasm","chaos_knight_armageddons_flank_end"],
+  "ultimates": ["chaos_knight_phantasm"],
+  "recommended": ["chaos_knight_chaos_bolt","chaos_knight_phantasm"],
+  "talents": ["special_bonus_strength_10","special_bonus_unique_chaos_knight","special_bonus_unique_chaos_knight_2","special_bonus_unique_chaos_knight_3","special_bonus_unique_chaos_knight_5","special_bonus_unique_chaos_knight_6","special_bonus_unique_chaos_knight_7","special_bonus_unique_chaos_knight_8"],
+  "parameters": {"chaos_knight_armageddon":{"innate":true},"chaos_knight_phantasm":{"activeUltimate":true},"chaos_knight_armageddons_flank_end":{"innate":true}}
+}

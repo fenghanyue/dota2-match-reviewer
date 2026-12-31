@@ -1,0 +1,9 @@
+{
+  "id": "drow_ranger",
+  "skills": ["drow_ranger_frost_arrows","drow_ranger_wave_of_silence","drow_ranger_multishot","drow_ranger_glacier","drow_ranger_trueshot","drow_ranger_marksmanship"],
+  "panel": ["drow_ranger_frost_arrows","drow_ranger_wave_of_silence","drow_ranger_multishot","drow_ranger_glacier","drow_ranger_trueshot","drow_ranger_marksmanship"],
+  "ultimates": ["drow_ranger_marksmanship"],
+  "recommended": ["drow_ranger_wave_of_silence","drow_ranger_marksmanship"],
+  "talents": ["special_bonus_attack_range_75","special_bonus_unique_drow_ranger_1","special_bonus_unique_drow_ranger_2","special_bonus_unique_drow_ranger_3","special_bonus_unique_drow_ranger_6","special_bonus_unique_drow_ranger_7","special_bonus_unique_drow_ranger_8","special_bonus_unique_drow_ranger_gust_selfmovespeed"],
+  "parameters": {"drow_ranger_multishot":{"channel":1750},"drow_ranger_trueshot":{"innate":true},"drow_ranger_marksmanship":{"passiveUltimate":true}}
+}
