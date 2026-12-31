@@ -52,6 +52,9 @@ function frame() {
   pin.style.cssText = 'left:1px';
   const label = screen.node('#battleLabels').appendChild(screen.document.createElement('span'));
   label.innerHTML = 'label';
+  screen.node('.mapLayer').style.transform = 'translate(-25%,0%) scale(2)';
+  screen.node('#battleCanvas').width = 1160;
+  screen.node('#battleCanvas').height = 994;
   screen.node('#seek').value = 0.2;
   screen.node('#card').hidden = false;
   screen.node('#card').innerHTML = 'card';
@@ -69,6 +72,9 @@ for (const change of [
   f => (f.labels[0][2] = 'other'),
   f => (f.status[0] = 'leaked'),
   f => (f.base = 'different'),
+  f => (f.camera[0] = 'translate(-25.1%,0%) scale(2)'),
+  f => (f.camera[1]--),
+  f => (f.camera[2]++),
   f => (f.time[4] = 0.201)
 ]) {
   const invalid = frame();

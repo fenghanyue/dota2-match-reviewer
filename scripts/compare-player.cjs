@@ -134,6 +134,7 @@ function display() {
       labels: node('#battleLabels').children.map(markup),
       pins: pins.map(markup),
       base: base.innerHTML,
+      camera: [node('.mapLayer').style.transform, node('#battleCanvas').width, node('#battleCanvas').height],
       status,
       time: [
         node('#clock').textContent,
