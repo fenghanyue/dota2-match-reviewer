@@ -2,10 +2,11 @@
 // checkout. Each trial uses a new browsing context and cold asset cache.
 'use strict';
 const {chromium}=require('playwright');
+const probes=require('./battle-tests/benchmarks.cjs').benchmarks();
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {once}=require('node:events'),assert=require('node:assert/strict');
 const [oldWeb,oldJson,newWeb,newJson,rounds='3',start='2476',...coords]=process.argv.slice(2);
-// BATTLE_ALL=1 selects every event group, including all Moon Glaive bounces.
+// BATTLE_ALL=1 selects every event group, including optional groups.
 // Optional BATTLE_ZOOM changes the camera, BATTLE_RAW records every measured
 // operation as JSONL. BATTLE_SINGLE records a baseline before a port begins.
 const scale=Number(process.env.BATTLE_ZOOM||8);
@@ -24,7 +25,7 @@ async function measure(browser,url,seconds){
  try{
   await page.goto(url+'/replay.html?t='+seconds,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof data!=='undefined'&&data&&document.querySelector('#roster button'),null,{timeout:120000});
-  const stats=await page.evaluate(async ({base,focus,all,scale})=>{
+  const trial=async ({base,focus,all,scale},checks)=>{
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const ready=performance.now(),drag=[],frames=[];
    if(all){
@@ -47,9 +48,8 @@ async function measure(browser,url,seconds){
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    }
    for(let i=0;i<180;i++)run(frames,t+i/30);
-   const bounces=all?data.battle.flights.filter(f=>data.battle.names[f[2]]==='luna_moon_glaive'&&
-    f[0]>=Math.round(t*1000)&&f[0]<Math.round(t*1000)+6000).length:0;
-   if(bounces&&!BattleIndex.chosen(battle.p,'skill','luna_moon_glaive'))throw Error('Bounces disabled');
+   const chosen=(category,key)=>BattleIndex.chosen(battle.p,category,key);
+   const metrics=checks.map(check=>check({data,all,t,chosen}));
    // The real loop skips updates when a frame falls behind and also
    // checks for crossed events. Time its work separately from fixed seeks.
    const playback=[],draw=seek;
@@ -69,10 +69,15 @@ async function measure(browser,url,seconds){
    }finally{cancelAnimationFrame(raf);stop();seek=draw}
    const elapsed=(performance.now()-began)/1000;
    if(!playback.length)throw Error('Playback did not advance');
-   return {id:data.id,ready,drag,frames,playback,base:t,bounces,
+   return {id:data.id,ready,drag,frames,playback,base:t,metrics,
     modules:battle.modules?[...battle.modules].sort():null,updatesPerSecond:playback.length/elapsed,rafPerSecond:framesDrawn/elapsed,heap:performance.memory.usedJSHeapSize,
     roster:document.querySelectorAll('#roster button').length};
-  },{base:seconds,focus,all,scale});
+  };
+  const {metrics,...stats}=await page.evaluate(probes.expression(trial,{base:seconds,focus,all,scale}));
+  for(const [key,value] of Object.entries(probes.unpack(metrics))){
+   assert(!(key in stats),'duplicate trial metric '+key);
+   stats[key]=value;
+  }
   if(all){
    // Measure retained heap after collection outside the timed loop. Repeat
    // a full match scan to detect accidental growth on successive seeks.
@@ -129,7 +134,7 @@ async function main(){
     bytes:fs.statSync(builds[i].file).size,readyMs:q('ready',.5),seekMs:cost('drag'),stepMs:cost('frames'),
     playbackMs:cost('playback'),updates:list.map(x=>x.playback.length),
     ...(focus.length||all?{updatesPerSecond:q('updatesPerSecond',.5),rafPerSecond:q('rafPerSecond',.5)}:{}),
-    ...(all?{all:true,bounces:list[0].bounces,retainedMiB:[0,1,2].map(j=>
+    ...(all?{all:true,...probes.fields(list[0]),retainedMiB:[0,1,2].map(j=>
      +(percentile(list.map(x=>x.retained[j]),.5)/1048576).toFixed(1))}:{}),
     maxHeapMiB:+(Math.max(...list.map(x=>x.heap))/1048576).toFixed(1)};
   };

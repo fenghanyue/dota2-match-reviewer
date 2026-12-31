@@ -1,0 +1,9 @@
+{
+  "paths": [
+    "scripts/benchmark-battle.cjs",
+    "scripts/benchmark-battle-suite.sh",
+    "scripts/battle-tests/benchmarks.cjs",
+    "scripts/battle-tests/test-benchmarks.cjs"
+  ],
+  "tests": [{"script": "scripts/battle-tests/test-benchmarks.cjs", "args": []}]
+}
