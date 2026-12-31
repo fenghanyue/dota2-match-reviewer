@@ -79,3 +79,14 @@ taskset -c 4 node scripts/battle-tests/regression/compare-repeats.cjs \
 ```
 
 校验器读取直接运行的凭据，逐项检查版本、参数、轮次、原始输入和样本顺序。只有目标局的导出摘要可以变化，且须与独立的新导出完全相同。原始结果与复核结果分别列出。任何一项复核失败仍然返回非零状态。完整归并的 18 张单位相关表再使用这两个目录作为 `--retry` 输入。如果原有表格作业已通过，脚本还要求整份表格相同。
+
+## Android 旧库兼容与当前版本
+
+配对性能测试用迁移前的 13d3fb0。另一个普通 Android 工作流还使用更早的 v0.6.6 检查旧库兼容性。在 GitHub Actions 的同一轮中，分别下载 `webview (import)` 和 `webview (webview)` 作业的完整文本日志，保留每个作业内的行序。设置 `IMPORT_LOG` 与 `PAGE_LOG` 指向这两份文件。
+
+```bash
+python3 -B scripts/battle-tests/regression/test_android.py "$IMPORT_LOG" "$PAGE_LOG"
+python3 -B scripts/battle-tests/regression/android.py "$IMPORT_LOG" "$PAGE_LOG" "$WORK/exported" > "$WORK/android-integration.jsonl"
+```
+
+检查清单从工作流取样。当前版本的 5 次原始导入、23 次 WebView 回放和导入后再打开第一局均要通过。逐局复核实际发布的比赛号、Android 读到的字节数和摘要、桌面本地文件及播放结果。旧版因早期构建范围或文件大小限制而跳过的记录独立列为 `unsupported`。测试流程将重复日志与下一次实际导入分开，验证 9 种改错情况，包括缺局、重复、摘要错误、错误退出和回放没有更新。
