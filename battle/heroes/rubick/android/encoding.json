@@ -1,0 +1,7 @@
+{
+  "class": "HeroRubickEncoding",
+  "fields": {
+    "spellSteals": "rubick:1",
+    "fadeBolts": "rubick:1"
+  }
+}

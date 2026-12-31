@@ -18,5 +18,6 @@ with zipfile.ZipFile(sys.argv[1]) as src, zipfile.ZipFile(sys.argv[2], "w") as o
 PYZIP
 android_all="$tmp/test-api.jar"
 pkg="$root/src/io/github/fenghanyue/dotareplay"
-"${JAVA_HOME:+$JAVA_HOME/bin/}javac" -proc:none -cp "$android_all" -d "$tmp" "$pkg/ReplaySource.java" "$pkg/ReplayLibrary.java" "$pkg/ReplayEncoding.java" "$root/test/ReplayLibraryTest.java"
+python3 "$root/replay_sources.py" "$tmp" --tests
+"${JAVA_HOME:+$JAVA_HOME/bin/}javac" -proc:none "@$tmp/android.args" -cp "$android_all" -d "$tmp" "$pkg/ReplaySource.java" "$pkg/ReplayLibrary.java" "$pkg/ReplayEncoding.java" "$root/test/ReplayLibraryTest.java"
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$tmp:$android_all" io.github.fenghanyue.dotareplay.ReplayLibraryTest "$@"

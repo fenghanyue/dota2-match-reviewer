@@ -1,0 +1,9 @@
+{
+  "class": "ItemAegisEncoding",
+  "fields": {
+    "shields": null
+  },
+  "objectives": [
+    "aegis"
+  ]
+}

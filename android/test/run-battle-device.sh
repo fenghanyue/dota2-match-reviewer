@@ -33,7 +33,8 @@ cat >"$stage/AndroidManifest.xml" <<XML
 XML
 "$bt/aapt2" link -I "$platform" --manifest "$stage/AndroidManifest.xml" -A "$stage/assets" \
   --min-sdk-version 29 --target-sdk-version 34 -0 dat -o "$stage/check.apk"
-javac -proc:none --release 17 -cp "$platform" -d "$stage/classes" "$pkg"/{ReplaySource,ReplayLibrary,ReplayEncoding}.java "$root/test/BattleDevice.java"
+python3 "$root/replay_sources.py" "$stage"
+javac -proc:none --release 17 "@$stage/android.args" -cp "$platform" -d "$stage/classes" "$pkg"/{ReplaySource,ReplayLibrary,ReplayEncoding}.java "$root/test/BattleDevice.java"
 "$bt/d8" "$stage/classes/io/github/fenghanyue/dotareplay/BattleDevice.class" --lib "$platform" --min-api 29 --output "$stage/dex"
 (cd "$stage/dex" && zip -q -0 "$stage/check.apk" classes.dex)
 "$bt/zipalign" -f 4 "$stage/check.apk" "$stage/aligned.apk"

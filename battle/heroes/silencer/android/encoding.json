@@ -1,0 +1,6 @@
+{
+  "class": "HeroSilencerEncoding",
+  "fields": {
+    "silencerStates": "silencer:1"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "class": "HeroEarthSpiritEncoding",
+  "fields": {
+    "earthSpiritStates": "earthSpirit:1",
+    "earthSpiritFlows": "earthSpirit:1"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "class": "HeroBrewmasterEncoding",
+  "fields": {
+    "brewSpirits": "brewSpirits:1",
+    "brewPulls": null,
+    "brewStates": "brewStates:1"
+  }
+}

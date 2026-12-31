@@ -40,7 +40,8 @@ bash "$parser/prepare-parser.sh" "${CLARITY_DEPS_DIR:-$stage/deps}" "$stage"
 deps=("$stage/parser-deps"/*.jar)
 classpath=$(IFS=:; printf '%s' "${deps[*]}")
 python3 "$parser/sources.py" "$stage"
-sources=("$app_src"/*.java "@$stage/parser.args")
+python3 "$here/replay_sources.py" "$stage"
+sources=("$app_src"/*.java "@$stage/parser.args" "@$stage/android.args")
 while IFS= read -r -d '' src; do sources+=("$src"); done < <(find "$parser/android-shims" -type f -name '*.java' -print0)
 "$sdkjava" -proc:none -encoding UTF-8 --release 17 -classpath "$platform:$classpath" -d "$stage/classes" "${sources[@]}"
 (cd "$stage/classes" && zip -q -r "$stage/classes.jar" .)
