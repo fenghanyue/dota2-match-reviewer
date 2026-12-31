@@ -142,6 +142,13 @@ node scripts/run-battle-tests.cjs --module parser-modifiers --stage offline --ou
 | parser-combat | ReplayCombatTest | 偷取标志、隐藏状态、可见位和开局前 90 秒边界 |
 | parser-purchases | ReplayPurchasesTest | 购买值名称、重复合成、实际攻击者和控制者 |
 | parser-modifiers | ReplayModifiersTest | 缺失词典、损坏的二进制记录、空值恢复和索引复用 |
+| parser-cycle | BattleCycleTest | 开局、正常包、合成末包的回调顺序，删除观察保留到位置采样完成 |
+| parser-input | BattleInputTest | 施法单位、控制者、队伍、句柄索引和序号、同名英雄歧义 |
+| parser-journal | BattleJournalTest | 名称和诊断字典、记录与采样点上限、下一局空状态 |
+| parser-positions | BattlePositionsTest | 四舍五入、共线压缩、170 毫秒分段、视野突变及最终时间回退 |
+| parser-modifier-packets | BattleModifierPacketsTest | 重复记录、同一目标上多个来源和表索引复用 |
+| parser-order-packets | BattleOrderPacketsTest | 过滤开局前字段、同一按钮多次变化和命令窗口 |
+| parser-projectile-packets | BattleProjectilePacketsTest | 原始发射和销毁包、位置精度、缺原点以及躲避消息的实体身份 |
 
 `ReplayPackets` 提供稀疏的 Clarity 输入，测试使用实际 Source 2 字段路径和二进制状态记录。神杖、神杖福佑、魔晶、银月之晶、军团指挥官、帕吉、沉默术士的永久效果断言分别保存在各自目录的 `*TableTest.java` 中。
 

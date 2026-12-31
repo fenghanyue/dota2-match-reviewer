@@ -1,0 +1,20 @@
+{
+  "paths": [
+    "parser/battle/BattleInput.java",
+    "parser/battle/BattleEvidence.java",
+    "parser/battle/BattleFeed.java",
+    "parser/battle/BattleActors.java",
+    "parser/battle/BattleAttributes.java",
+    "parser/battle/BattleCastIndex.java",
+    "parser/tests/BattleInputTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "BattleInputTest"
+      ]
+    }
+  ]
+}

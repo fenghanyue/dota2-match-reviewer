@@ -1,0 +1,30 @@
+{
+  "paths": [
+    "parser/battle/BattleCycle.java",
+    "parser/battle/BattleObjectDispatch.java",
+    "parser/battle/BattleObjectEvents.java",
+    "parser/battle/BattleMotionDispatch.java",
+    "parser/battle/BattleMotionIndex.java",
+    "parser/battle/BattleCopyEvents.java",
+    "parser/battle/BattleCopyIndex.java",
+    "parser/battle/BattleCopyPackets.java",
+    "parser/battle/BattleLinkEvents.java",
+    "parser/battle/BattleLinkDispatch.java",
+    "parser/battle/BattleLinkIndex.java",
+    "parser/battle/BattleEntityEvents.java",
+    "parser/battle/BattleEntityPackets.java",
+    "parser/battle/BattleRegionDispatch.java",
+    "parser/battle/BattleRegions.java",
+    "parser/battle/BattleUnitEvents.java",
+    "parser/tests/BattleCycleTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "BattleCycleTest"
+      ]
+    }
+  ]
+}

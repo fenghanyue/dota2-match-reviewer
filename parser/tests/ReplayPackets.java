@@ -14,14 +14,21 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
 final class ReplayPackets {
   final Map<Integer, Entity> entities = new HashMap<>();
   final Map<String, StringTable> tables = new HashMap<>();
-  private final Entities lookup =
+  final Entities lookup =
       new Entities() {
+        @Override
+        public Entity getByIndex(int index) {
+          for (var unit : entities.values())
+            if (unit.getIndex() == index && unit.isExistent()) return unit;
+          return null;
+        }
+
         @Override
         public Entity getByHandle(int handle) {
           return entities.get(handle);
         }
       };
-  private final StringTables strings =
+  final StringTables strings =
       new StringTables() {
         @Override
         public StringTable forName(String name) {

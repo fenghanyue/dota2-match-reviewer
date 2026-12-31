@@ -1,0 +1,21 @@
+{
+  "paths": [
+    "parser/battle/BattleOrderPackets.java",
+    "parser/battle/BattleCommands.java",
+    "parser/battle/BattleButtonEvents.java",
+    "parser/battle/BattleChannelEvents.java",
+    "parser/battle/BattleChannelIndex.java",
+    "parser/battle/BattleChannelPackets.java",
+    "parser/battle/BattleReleases.java",
+    "parser/tests/BattleOrderPacketsTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "BattleOrderPacketsTest"
+      ]
+    }
+  ]
+}
