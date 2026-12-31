@@ -1,0 +1,94 @@
+{
+    "id": "9165190982",
+    "bytesBefore": 23033056,
+    "bytesAfter": 23033043,
+    "shaBefore": "26b1d87786d77dfbf3d773bebb169eab99502dfeb9256688d683f677cdab8feb",
+    "shaAfter": "23fb33ffc2328ff73d6ca55a56a53e32bc3f14f6f96151d7b2626418e7a0f06a",
+    "otherBytesEqual": true,
+    "changes": [
+        {
+            "index": 85,
+            "fromMs": 1077867,
+            "endMs": 1083867,
+            "ref": 999,
+            "castMs": 1077900,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 40,
+            "trackSha": "55893f14f703910f081aa285a0930020e3cea55a54234f81b46931ba18665fdd"
+        },
+        {
+            "index": 109,
+            "fromMs": 1335467,
+            "endMs": 1341467,
+            "ref": 1318,
+            "castMs": 1335500,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 78,
+            "trackSha": "7d60ab9944cf05ce2f6fdab87749116e1790c4bedd0f7c494f30c8771ff46b4b"
+        },
+        {
+            "index": 117,
+            "fromMs": 1389000,
+            "endMs": 1395000,
+            "ref": 1375,
+            "castMs": 1389033,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 76,
+            "trackSha": "376b15cb8830e27329f6137b25e9ae1094db5a24e447bebac76137e90708106f"
+        },
+        {
+            "index": 162,
+            "fromMs": 2010067,
+            "endMs": 2010800,
+            "ref": 2113,
+            "castMs": 2010100,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 4,
+            "trackSha": "79b00313f8b6397f13bc323deb0d3a6411fdb8e4cf5fa548858d46ab58164768"
+        },
+        {
+            "index": 200,
+            "fromMs": 2243934,
+            "endMs": 2249934,
+            "ref": 2375,
+            "castMs": 2243967,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 61,
+            "trackSha": "c30331f022999689ba0d078a3876301ea00034a3e47351c65874186fde2b5091"
+        },
+        {
+            "index": 209,
+            "fromMs": 2285400,
+            "endMs": 2288334,
+            "ref": 2413,
+            "castMs": 2285433,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 42,
+            "trackSha": "ab7e8f49f4ad9c919593e1d0f096087fb942a2e35b7cfce2ea336a0d4fc2b6ef"
+        },
+        {
+            "index": 238,
+            "fromMs": 2717700,
+            "endMs": 2718767,
+            "ref": 2883,
+            "castMs": 2717733,
+            "actor": 6,
+            "handle": 3622388,
+            "skill": "phoenix_sun_ray",
+            "samples": 7,
+            "trackSha": "215f01b4238482a88c0623ebe96640be402a2bf7d0bd505c9ef0ebc66c145dd5"
+        }
+    ]
+}
