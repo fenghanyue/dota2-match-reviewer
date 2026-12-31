@@ -365,6 +365,86 @@ grep -F 'default/all/item/menu.0 offset 141462' player-menu.tsv
 node docs/battle/issue-78/check-player-omission.cjs "$sample" "$REPLAYS" > player-seven.json
 ```
 
+### Chromium 正式页面逐像素核对
+
+[对照脚本](../../../scripts/compare-player-pixels.cjs)分别启动本地基线页和专项页，按各自脚本和样式表加载。需要本机 Chromium、Playwright 与 `pngjs`。两份完整输入放到 `REPLAYS` 和 `AFTER`，命令只写每对截图的摘要与统计。
+
+```sh
+CHROME_BIN=/usr/bin/chromium node scripts/compare-player-pixels.cjs \
+  "$BASELINE" "$REPLAYS" player-pixels.jsonl --after "$AFTER"
+node scripts/compare-player-pixels.cjs --read player-pixels.jsonl
+node scripts/test-player-pixels.cjs
+```
+
+追加 `--match 9165034472` 可单独核对一局。分批执行时每局使用新输出文件，最后给 `--read` 传入所有文件，覆盖五局全部 120 组才会通过。若要在本机查看异常帧，可使用 `--evidence "$TEMP_DIR"` 留下错误的屏幕、战斗画布、地图瓦片和元素矩形。选择测试目录时注意截图可能包含录像里的玩家信息。公开的[逐组数据](results/player-pixels.jsonl)只保存计数、坐标与摘要。
+
+脚本解码便携式网络图形（PNG）文件，逐点核对红、绿、蓝和透明度四个通道，包括透明战斗画布。任一通道差 1 即失败。`test-player-pixels` 还会改变矩形的小数末位、可见文字、节点顺序、图层和样本集合，验证失败路径。
+
+同一版本 Chromium 154.0.8037.57，视口 393×852，设备像素比为 2，每张截图 786×1,704 像素。取 [五处正式性能场景](../../../scripts/benchmark-battle-suite.sh)指定的时刻和坐标，每局按全图、天辉、夜魇的顺序切换。默认设置和技能、物品全选各取 1、2、4、8 倍。全选同时开启普通攻击弹道。等字体、图片与当前地图瓦片就绪后读取页面。
+
+| 录像 | 秒 | 镜头中心（世界坐标） | 截图对数 | 屏幕像素差 | 战斗画布像素差 | 地图瓦片像素差 | 排版节点差 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `9165034472` | 1843.7 | (14282, 18125) | 24 | 0 | 0 | 0 | 0 |
+| `9165559999` | 2361.867 | (10048, 19213) | 24 | 0 | 0 | 0 | 0 |
+| `9167618065` | 2174.867 | (18830, 22110) | 24 | 0 | 0 | 0 | 0 |
+| `9169723650` | 2360.334 | (21664, 20816) | 24 | 0 | 0 | 0 | 0 |
+| `9169499873` | 2979.5 | (10390, 12608) | 24 | 0 | 0 | 0 | 0 |
+
+下表按设置合并每局的三个视角。各层像素单独比较。未放大时底图直接显示在整屏里，瓦片层为空。排版核对可见元素的顺序、标识、可访问名称、文本、图标路径和精确矩形。每项用新旧两版相同位置的输出逐一对应，每个有差异的像素只算一次。
+
+| 设置 | 缩放 | 对数 | 屏幕像素 | 战斗画布像素 | 瓦片像素 | 排版节点 | 标签 | 头像 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 默认 | 1 | 15 | 20,090,160 | 7,197,120 | 0 | 10,287 | 22 | 98 |
+| 默认 | 2 | 15 | 20,090,160 | 7,197,120 | 7,197,120 | 10,100 | 38 | 83 |
+| 默认 | 4 | 15 | 20,090,160 | 7,197,120 | 7,197,120 | 9,916 | 39 | 68 |
+| 默认 | 8 | 15 | 20,090,160 | 7,197,120 | 7,197,120 | 9,816 | 34 | 55 |
+| 全选 | 1 | 15 | 20,090,160 | 7,197,120 | 0 | 10,469 | 43 | 98 |
+| 全选 | 2 | 15 | 20,090,160 | 7,197,120 | 7,197,120 | 10,258 | 58 | 83 |
+| 全选 | 4 | 15 | 20,090,160 | 7,197,120 | 7,197,120 | 10,105 | 74 | 68 |
+| 全选 | 8 | 15 | 20,090,160 | 7,197,120 | 7,197,120 | 9,954 | 58 | 55 |
+| 合计 | 全部 | 120 | 160,721,280 | 57,576,960 | 43,182,720 | 80,905 | 366 | 608 |
+
+#### 同一团战的三组原图
+
+比赛 `9167618065`，时间 2,174,867 毫秒，镜头中心为游戏坐标 `(18830, 22110)`。两版都以 393 × 852 的手机视口、2 倍设备像素比加载正式回放页。下面是原始 786 × 1,704 像素截图，点开可查看原尺寸。全图可看到黑皇杖和寒冰之墙的标注，天辉视角的下方可看到岗哨守卫，夜魇视角中放大的冰墙横穿团战区域。
+
+| 显示条件 | 原版 | 专项版 |
+| --- | --- | --- |
+| 默认，2 倍，全图 | [<img src="results/player-images/9167618065-2174867-default-2-all-before.png" width="250" alt="原版，默认，2 倍，全图">](results/player-images/9167618065-2174867-default-2-all-before.png) | [<img src="results/player-images/9167618065-2174867-default-2-all-after.png" width="250" alt="专项版，默认，2 倍，全图">](results/player-images/9167618065-2174867-default-2-all-after.png) |
+| 全选，4 倍，天辉 | [<img src="results/player-images/9167618065-2174867-all-4-rad-before.png" width="250" alt="原版，全选，4 倍，天辉">](results/player-images/9167618065-2174867-all-4-rad-before.png) | [<img src="results/player-images/9167618065-2174867-all-4-rad-after.png" width="250" alt="专项版，全选，4 倍，天辉">](results/player-images/9167618065-2174867-all-4-rad-after.png) |
+| 全选，8 倍，夜魇 | [<img src="results/player-images/9167618065-2174867-all-8-dire-before.png" width="250" alt="原版，全选，8 倍，夜魇">](results/player-images/9167618065-2174867-all-8-dire-before.png) | [<img src="results/player-images/9167618065-2174867-all-8-dire-after.png" width="250" alt="专项版，全选，8 倍，夜魇">](results/player-images/9167618065-2174867-all-8-dire-after.png) |
+
+为留存原图，用[截图命令](capture-player-images.cjs)重跑了这一局的全部 24 组。每组的输入、浏览器、镜头、屏幕、战斗画布、底图、排版与首次通过的记录逐项吻合。归档命令调用原对照脚本的 `capture` 和 `compare`，直接保存 Chromium 返回的 PNG 文件。三对原版和专项版的文件内容也分别相同，脚本在逐字节确认后为同一内容建立硬链接。下表中的 SHA-256 按解码后的红、绿、蓝和透明度字节计算，左右两图的摘要相同。[图片清单](results/player-images/pairs.json)另含各自的原始文件摘要。
+
+| 显示条件 | 每对画面的共同像素摘要 |
+| --- | --- |
+| 默认，2 倍，全图 | `cd172c0fb45e3fa3857f23956ab6947e2ba01df7a86ee642186d1db5ba6087c6` |
+| 全选，4 倍，天辉 | `e04cde912b2b2e840d997074f240c261f5a48b6db54ba5b618207609787af48b` |
+| 全选，8 倍，夜魇 | `57130bf150c328703ef6d4819bee20288a1b4789f8496401f73ba4970d3be085` |
+
+```sh
+# 只需 pngjs 即可解码归档中的六张图，逐张核对原记录
+node docs/battle/issue-78/capture-player-images.cjs --check
+
+# 使用相同的浏览器版本、字体及资源重新录制
+CHROME_BIN=/usr/bin/chromium node docs/battle/issue-78/capture-player-images.cjs \
+  "$BASELINE" "$REPLAYS" "$AFTER" player-images
+node docs/battle/issue-78/capture-player-images.cjs --check player-images
+```
+
+#### 为什么要检查每块瓦片的分辨率
+
+首轮查看 `9165034472` 的第七个镜头时，默认设置、4 倍、全图的整屏、战斗画布与排版一致。单独比较底图图层，在右下角发现 596 个像素不同。[保留的原始观察和复现结果](results/player-tile-readiness.json)包含最初差异。
+
+在原版和新版都暂时延后 `4-4.webp`，可以得到与这份异常图层相同的摘要。九块瓦片已有八块达到要求的 384 像素，剩下一块显示 256 像素的占位图。虽然底图已经完全不透明，仍有一块处在加载过程。释放该请求后，两版都恢复到九块全部就绪，图层与冷启动加载的同一镜头逐像素一致。两版 `map-tiles.js` 和这一块地图资源也有相同的文件摘要。
+
+[独立页面反例](../../../scripts/test-player-terrain.cjs)会拒绝这个提前取样的时刻。对照脚本现在等待每一块瓦片达到镜头请求的分辨率，再读取四种输出。页面本身的瓦片加载和所有差异判定都保持原样。上表为最终绘图版本从头执行的 120 组核对。
+
+```sh
+CHROME_BIN=/usr/bin/chromium node scripts/test-player-terrain.cjs "$BASELINE"
+CHROME_BIN=/usr/bin/chromium node scripts/test-player-terrain.cjs
+```
+
 ### Android 离线资源
 
 对本地签名的安卓安装包（Android Package，APK），逐一读取 `assets/` 下的文件，并与同版本构建产物逐字节比较。这里对照基线第三轮和专项版第一轮的完整安装包。各页面共用资源，表格按文件路径去重。`python3 scripts/verify-assets.py --apk "$APK"` 另行核对离线素材、清单和允许的包内容。

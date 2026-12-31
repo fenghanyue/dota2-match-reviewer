@@ -1,0 +1,186 @@
+{
+  "firstObserved": {
+    "browser": "154.0.8037.57",
+    "oldFile": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9",
+    "newFile": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9",
+    "spec": {
+      "id": "9165034472",
+      "time": 1843.7,
+      "focus": [
+        14282,
+        18125
+      ],
+      "mode": "default",
+      "scale": 4,
+      "side": "all"
+    },
+    "layout": {
+      "elements": 684,
+      "changed": 0,
+      "before": "3a75b586c55227093051f9e9c6d92f58feb615225c3487838cb9974ce8468d65",
+      "after": "3a75b586c55227093051f9e9c6d92f58feb615225c3487838cb9974ce8468d65"
+    },
+    "labels": [
+      3,
+      3
+    ],
+    "pins": [
+      7,
+      7
+    ],
+    "screen": {
+      "pixels": 1339344,
+      "changed": 0,
+      "before": "c19e7c0ccdbb7c1e074ce28a51088e197d1fefb70e8e6e6e7224b270893f69ab",
+      "after": "c19e7c0ccdbb7c1e074ce28a51088e197d1fefb70e8e6e6e7224b270893f69ab"
+    },
+    "combat": {
+      "pixels": 479808,
+      "changed": 0,
+      "before": "7d7884da03e649fcb6efdcdecaf46cfe8b47b4d733add350df235ca9742dff81",
+      "after": "7d7884da03e649fcb6efdcdecaf46cfe8b47b4d733add350df235ca9742dff81"
+    },
+    "tiles": {
+      "pixels": 479808,
+      "changed": 596,
+      "before": "44f6000aa13ab8eca0e1354e276a2ea4035420cd4ac755810d4c60ad1ddf2dd0",
+      "after": "bf5fb3c05d0a22dd3f8bc6a39688c6fb373a281f7ea7ceb381a7cfab5eacdf6e"
+    }
+  },
+  "allTilesBeforeAndAfter": [
+    {
+      "version": "original",
+      "chromium": "154.0.8037.57",
+      "held": "/assets/map742/4-4.webp",
+      "interim": {
+        "widths": [
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          256
+        ],
+        "ready": null,
+        "opaque": true,
+        "hash": "bf5fb3c05d0a22dd3f8bc6a39688c6fb373a281f7ea7ceb381a7cfab5eacdf6e"
+      },
+      "settled": {
+        "widths": [
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384
+        ],
+        "ready": {
+          "count": 9,
+          "width": 384
+        },
+        "opaque": true,
+        "hash": "44f6000aa13ab8eca0e1354e276a2ea4035420cd4ac755810d4c60ad1ddf2dd0"
+      }
+    },
+    {
+      "version": "specialists",
+      "chromium": "154.0.8037.57",
+      "held": "/assets/map742/4-4.webp",
+      "interim": {
+        "widths": [
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          256
+        ],
+        "ready": null,
+        "opaque": true,
+        "hash": "bf5fb3c05d0a22dd3f8bc6a39688c6fb373a281f7ea7ceb381a7cfab5eacdf6e"
+      },
+      "settled": {
+        "widths": [
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384
+        ],
+        "ready": {
+          "count": 9,
+          "width": 384
+        },
+        "opaque": true,
+        "hash": "44f6000aa13ab8eca0e1354e276a2ea4035420cd4ac755810d4c60ad1ddf2dd0"
+      }
+    }
+  ],
+  "mapScriptSha256": "f7163fdccd54b236afc919fdb2c05b46015055df52362b2ca60845eadec4cfb2",
+  "assetSha256": "38c0167cd4ee61d76edd541379b3bea2c4814019a5358fdb65ad74b1a56d1bd0",
+  "bothSettled": {
+    "browser": "154.0.8037.57",
+    "oldFile": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9",
+    "newFile": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9",
+    "spec": {
+      "id": "9165034472",
+      "time": 1843.7,
+      "focus": [
+        14282,
+        18125
+      ],
+      "mode": "default",
+      "scale": 4,
+      "side": "all"
+    },
+    "raster": {
+      "count": 9,
+      "width": 384
+    },
+    "layout": {
+      "elements": 684,
+      "changed": 0,
+      "before": "3a75b586c55227093051f9e9c6d92f58feb615225c3487838cb9974ce8468d65",
+      "after": "3a75b586c55227093051f9e9c6d92f58feb615225c3487838cb9974ce8468d65"
+    },
+    "labels": [
+      3,
+      3
+    ],
+    "pins": [
+      7,
+      7
+    ],
+    "screen": {
+      "pixels": 1339344,
+      "changed": 0,
+      "before": "c19e7c0ccdbb7c1e074ce28a51088e197d1fefb70e8e6e6e7224b270893f69ab",
+      "after": "c19e7c0ccdbb7c1e074ce28a51088e197d1fefb70e8e6e6e7224b270893f69ab"
+    },
+    "combat": {
+      "pixels": 479808,
+      "changed": 0,
+      "before": "7d7884da03e649fcb6efdcdecaf46cfe8b47b4d733add350df235ca9742dff81",
+      "after": "7d7884da03e649fcb6efdcdecaf46cfe8b47b4d733add350df235ca9742dff81"
+    },
+    "tiles": {
+      "pixels": 479808,
+      "changed": 0,
+      "before": "44f6000aa13ab8eca0e1354e276a2ea4035420cd4ac755810d4c60ad1ddf2dd0",
+      "after": "44f6000aa13ab8eca0e1354e276a2ea4035420cd4ac755810d4c60ad1ddf2dd0"
+    }
+  }
+}

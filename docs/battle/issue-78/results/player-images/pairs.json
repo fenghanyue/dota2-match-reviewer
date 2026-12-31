@@ -1,0 +1,92 @@
+[
+  {
+    "spec": {
+      "id": "9167618065",
+      "time": 2174.867,
+      "focus": [
+        18830,
+        22110
+      ],
+      "mode": "default",
+      "scale": 2,
+      "side": "all"
+    },
+    "browser": "154.0.8037.57",
+    "before": {
+      "file": "9167618065-2174867-default-2-all-before.png",
+      "width": 786,
+      "height": 1704,
+      "bytes": 1469768,
+      "png": "8582065cd53be08d36dab874bf1357b0f905c1b287cb98326d4440dbeaf86133",
+      "rgba": "cd172c0fb45e3fa3857f23956ab6947e2ba01df7a86ee642186d1db5ba6087c6"
+    },
+    "after": {
+      "file": "9167618065-2174867-default-2-all-after.png",
+      "width": 786,
+      "height": 1704,
+      "bytes": 1469768,
+      "png": "8582065cd53be08d36dab874bf1357b0f905c1b287cb98326d4440dbeaf86133",
+      "rgba": "cd172c0fb45e3fa3857f23956ab6947e2ba01df7a86ee642186d1db5ba6087c6"
+    }
+  },
+  {
+    "spec": {
+      "id": "9167618065",
+      "time": 2174.867,
+      "focus": [
+        18830,
+        22110
+      ],
+      "mode": "all",
+      "scale": 4,
+      "side": "rad"
+    },
+    "browser": "154.0.8037.57",
+    "before": {
+      "file": "9167618065-2174867-all-4-rad-before.png",
+      "width": 786,
+      "height": 1704,
+      "bytes": 1401899,
+      "png": "64400aceeb8832d4593ed591fbe08d3d03baac6a4c87b409ac8f399e3e6f4af5",
+      "rgba": "e04cde912b2b2e840d997074f240c261f5a48b6db54ba5b618207609787af48b"
+    },
+    "after": {
+      "file": "9167618065-2174867-all-4-rad-after.png",
+      "width": 786,
+      "height": 1704,
+      "bytes": 1401899,
+      "png": "64400aceeb8832d4593ed591fbe08d3d03baac6a4c87b409ac8f399e3e6f4af5",
+      "rgba": "e04cde912b2b2e840d997074f240c261f5a48b6db54ba5b618207609787af48b"
+    }
+  },
+  {
+    "spec": {
+      "id": "9167618065",
+      "time": 2174.867,
+      "focus": [
+        18830,
+        22110
+      ],
+      "mode": "all",
+      "scale": 8,
+      "side": "dire"
+    },
+    "browser": "154.0.8037.57",
+    "before": {
+      "file": "9167618065-2174867-all-8-dire-before.png",
+      "width": 786,
+      "height": 1704,
+      "bytes": 1340927,
+      "png": "4f63eca5c572a57c7b1b3e8ccfcece7963cb06919112af2ba3f1f1f9bc875c9b",
+      "rgba": "57130bf150c328703ef6d4819bee20288a1b4789f8496401f73ba4970d3be085"
+    },
+    "after": {
+      "file": "9167618065-2174867-all-8-dire-after.png",
+      "width": 786,
+      "height": 1704,
+      "bytes": 1340927,
+      "png": "4f63eca5c572a57c7b1b3e8ccfcece7963cb06919112af2ba3f1f1f9bc875c9b",
+      "rgba": "57130bf150c328703ef6d4819bee20288a1b4789f8496401f73ba4970d3be085"
+    }
+  }
+]
