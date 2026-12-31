@@ -25,6 +25,9 @@ function declare(id,fields){
 }
 declare('base',JSON.parse(fs.readFileSync(path.join(root,'web/battle/layout.json'),'utf8')));
 const seen=new Set(),keys=Object.create(null);
+// Metadata registration needs no player state. Keep one empty VM and a
+// separate strict lexical scope and registration callback for each file.
+const metadataContext=vm.createContext({});
 for(const family of ['heroes','items','units','events']){
  const base=path.join(root,'battle',family);
  if(!fs.existsSync(base))continue;
@@ -43,11 +46,14 @@ for(const family of ['heroes','items','units','events']){
   if(!/^[a-z0-9_]+$/.test(id)||seen.has(id))throw Error('Invalid or duplicate battle module '+name);
   const source=fs.readFileSync(file,'utf8').trimEnd();
   let calls=0;
-  vm.runInNewContext(source,{register(key,metadata,make){
+  function register(key,metadata,make){
    if(key!==id||!metadata||typeof make!=='function')throw Error('Invalid registration in '+name);
    declare(id,metadata.outputs||[]);
    calls++;
-  }},{filename:name});
+  }
+  vm.compileFunction("'use strict';\n"+source,['register'],{
+   filename:name,parsingContext:metadataContext,lineOffset:-1
+  })(register);
   if(calls!==1)throw Error('Expected one registration in '+name);
   seen.add(id);
   lines.push('', '// '+name, source);
