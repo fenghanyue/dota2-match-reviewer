@@ -77,7 +77,14 @@ final class HeroMonkeyKingDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"monkey_king".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("monkey_king_mischief".equals(key))) return false;
@@ -96,5 +103,14 @@ final class HeroMonkeyKingDefinition implements BattleDefinition {
     return "monkey_king_strike".equals(name)
         && rules.enabled("monkey_king_boundless_strike")
         && Math.abs(length - 1100) < 1;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

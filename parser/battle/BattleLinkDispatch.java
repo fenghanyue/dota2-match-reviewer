@@ -12,13 +12,11 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
 
 /** Preserve the two ordered passes over newly observed endpoints for active subscribers. */
 final class BattleLinkDispatch {
-  private final BattleInput input;
   private final BattleStatusInput tablesIn;
   private final BattleLinkIndex beams;
   private final BattleLinkEvents linkInput;
 
   BattleLinkDispatch(BattleRegistry registry) {
-    this.input = registry.require(BattleInput.class);
     this.tablesIn = registry.require(BattleStatusInput.class);
     this.beams = registry.require(BattleLinkIndex.class);
     this.linkInput = registry.require(BattleLinkEvents.class);
@@ -34,7 +32,6 @@ final class BattleLinkDispatch {
     linkInput.afterActive(tick);
     // The two table entries can be delivered in either order.
     for (Modifier m : tablesIn.pendingMods) {
-      if (m.caster() != m.parent() || tablesIn.endedMods.contains(m.serial())) continue;
       String key = BattleRules.connectionSource(m.name());
       if (key != null) linkInput.observed(key, m, tick, key);
     }
@@ -47,8 +44,8 @@ final class BattleLinkDispatch {
   }
 
   void finish(Map<String, Object> out) throws IOException {
-    for (Connection s : beams.connecting.values()) s.close(input.now + 1, true);
-    for (var leg : beams.legs.values()) leg.close(input.now + 1, true);
+    for (Connection s : beams.connecting.values()) s.truncate();
+    for (var leg : beams.legs.values()) leg.truncate();
     if (!beams.connections.isEmpty()) out.put("connections", beams.connections);
   }
 

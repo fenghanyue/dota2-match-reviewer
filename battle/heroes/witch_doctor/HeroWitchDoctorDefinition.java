@@ -70,7 +70,14 @@ final class HeroWitchDoctorDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"witch_doctor".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("witch_doctor_gris_gris".equals(key))) return false;
@@ -93,5 +100,14 @@ final class HeroWitchDoctorDefinition implements BattleDefinition {
     if (rules.enabled(key))
       for (Set<String> learned : talents) if (learned.contains(required)) return key;
     return null;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

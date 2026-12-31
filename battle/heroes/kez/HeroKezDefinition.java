@@ -64,7 +64,14 @@ final class HeroKezDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"kez".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("kez_switch_weapons".equals(key))) return false;
@@ -95,5 +102,14 @@ final class HeroKezDefinition implements BattleDefinition {
         && owner < 16777215
         && owner == binding
         && rules.enabled("kez_falcon_rush");
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

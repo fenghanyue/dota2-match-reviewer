@@ -173,11 +173,6 @@ final class BattleRules {
     return enabled(key) ? of(key).width(key, distance) : null;
   }
 
-  static int itemBonus(String name) {
-    String owner = BattleProviders.bonusSource(name);
-    return owner == null ? 0 : BattleProviders.definition(owner).bonus(name);
-  }
-
   static boolean ward(String unit) {
     return BattleProviders.ward(unit);
   }

@@ -123,7 +123,7 @@ final class HeroInvokerEvents {
                 .contains("special_bonus_unique_invoker_chaos_meteor_size")
             ? 25
             : 0;
-    return 275 + talent + traits.areaBonus(source);
+    return 275 + talent + HeroInvokerDefinition.INSTANCE.areaBonus(traits, source);
   }
 
   private boolean consume(Modifier m, int tick, int j) throws IOException {

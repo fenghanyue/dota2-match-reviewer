@@ -1,5 +1,8 @@
 package io.github.fenghanyue.dotareplay;
 
+import java.util.Set;
+import skadistats.clarity.model.Entity;
+
 final class UnknownDefinition implements BattleDefinition {
   static final UnknownDefinition INSTANCE = new UnknownDefinition();
 
@@ -58,5 +61,19 @@ final class UnknownDefinition implements BattleDefinition {
     float value = rules.candidate(key, particle, x, y, z);
     if (value == 0 || !rules.known()) return 0;
     return Math.abs(value - expected) < .05f ? expected : 0;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
+  }
+
+  @Override
+  public boolean linkedRank(String key, Set<String> learned) {
+    return key.endsWith("_release") && learned.contains(key.substring(0, key.length() - 8));
   }
 }

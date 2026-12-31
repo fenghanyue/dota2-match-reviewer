@@ -70,7 +70,14 @@ final class HeroRikiDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"riki".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("riki_innate_backstab".equals(key))) return false;
@@ -89,5 +96,14 @@ final class HeroRikiDefinition implements BattleDefinition {
       case "riki_smoke_screen" -> (learned.contains("special_bonus_unique_riki_7") ? 50 : 0);
       default -> 0;
     };
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

@@ -80,10 +80,12 @@ final class HeroLeshracEvents {
     Number flags = n(unit, "m_nUnitState64");
     // PASSIVES_DISABLED (7.42). Viper Strike disables Defilement.
     if (flags != null && (flags.longValue() & (1L << 30)) != 0)
-      return base + traits.areaBonus(source);
+      return base + HeroLeshracDefinition.INSTANCE.areaBonus(traits, source);
     float intel = real(n(unit, "m_flIntellectTotal"), -1);
     if (intel < 0 || intel > 3000) return 0;
-    return base + traits.areaBonus(source) + Math.round(.6f * intel);
+    return base
+        + HeroLeshracDefinition.INSTANCE.areaBonus(traits, source)
+        + Math.round(.6f * intel);
   }
 
   private void splitEarth(Particle impact) throws IOException {

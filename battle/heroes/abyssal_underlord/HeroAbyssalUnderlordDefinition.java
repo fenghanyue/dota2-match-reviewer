@@ -67,7 +67,14 @@ final class HeroAbyssalUnderlordDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"abyssal_underlord".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("abyssal_underlord_raid_boss".equals(key))) return false;
@@ -86,5 +93,14 @@ final class HeroAbyssalUnderlordDefinition implements BattleDefinition {
         || particle.equals("underlord_pitofmalice") && y == 10 && z == 0) return x - 10;
 
     return Float.NaN;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

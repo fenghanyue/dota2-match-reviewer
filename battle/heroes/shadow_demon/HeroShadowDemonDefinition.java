@@ -3,6 +3,7 @@ package io.github.fenghanyue.dotareplay;
 import static io.github.fenghanyue.dotareplay.BattleRules.*;
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
+import java.util.Set;
 import skadistats.clarity.model.Entity;
 
 final class HeroShadowDemonDefinition implements BattleDefinition {
@@ -73,7 +74,14 @@ final class HeroShadowDemonDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"shadow_demon".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("shadow_demon_menace".equals(key))) return false;
@@ -83,5 +91,20 @@ final class HeroShadowDemonDefinition implements BattleDefinition {
     for (int j = 0; j < 32; j++)
       if (integer(n(hero, "m_vecAbilities." + SHORT[j]), -1) == handle) return true;
     return false;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
+  }
+
+  @Override
+  public boolean linkedRank(String key, Set<String> learned) {
+    return "shadow_demon_shadow_poison_release".equals(key)
+        && learned.contains("shadow_demon_shadow_poison");
   }
 }

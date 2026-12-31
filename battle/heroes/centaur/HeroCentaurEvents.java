@@ -97,7 +97,7 @@ final class HeroCentaurEvents {
               m.duration(),
               origin,
               BattleRules.ENTITY | BattleRules.SPECIAL | BattleRules.SIZE | BattleRules.WARNING);
-      z.radius = z.expected = 325 + traits.areaBonus(m.caster());
+      z.radius = z.expected = 325 + HeroCentaurDefinition.INSTANCE.areaBonus(traits, m.caster());
       z.activated = z.from + Math.max(0, m.duration());
       z.firstMask = z.lastMask = input.mask(input.entity(m.parent()));
       z.lastX = origin.ix();

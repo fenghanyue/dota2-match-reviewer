@@ -68,7 +68,14 @@ final class HeroJuggernautDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"juggernaut".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("juggernaut_bladeform".equals(key))) return false;
@@ -78,5 +85,14 @@ final class HeroJuggernautDefinition implements BattleDefinition {
     for (int j = 0; j < 32; j++)
       if (integer(n(hero, "m_vecAbilities." + SHORT[j]), -1) == handle) return true;
     return false;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

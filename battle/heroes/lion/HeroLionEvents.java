@@ -208,7 +208,7 @@ final class HeroLionEvents {
                     || splashOrigins.contains(p.binding + ":" + p.victim))
                 : (match.flags() & 2) != 0;
         if (scepter) {
-          rad = 325 + traits.areaBonus(p.binding);
+          rad = 325 + HeroLionDefinition.INSTANCE.areaBonus(traits, p.binding);
           evidence |= BattleRules.SIZE;
         }
       }
@@ -269,6 +269,11 @@ final class HeroLionEvents {
       return false;
     }
 
+    public void truncate() throws IOException {
+      close(input.now + 1, true);
+    }
+
+    @Override
     public void close(int end, boolean clipped) throws IOException {
       if (end > started)
         journal.add(

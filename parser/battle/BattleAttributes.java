@@ -39,18 +39,17 @@ final class BattleAttributes {
   }
 
   int areaBonus(Cast c) {
-    return areaBonus(c.source());
+    return BattleRules.of(c.key()).areaBonus(this, c.source());
   }
 
-  int areaBonus(int source) {
-    Entity unit = input.entity(source);
-    if (unit == null) return 0;
-    int bonus = 0;
-    for (int i = 0; i < 6; i++) {
-      Entity item = game.reference(unit, "m_hItems." + SHORT[i]);
-      bonus += BattleRules.itemBonus(game.entityKey(item, "item"));
+  int slotContribution(Entity unit, int slot) {
+    Entity item = game.reference(unit, "m_hItems." + SHORT[slot]);
+    String key = game.entityKey(item, "item");
+    String owner = BattleProviders.bonusSource(key);
+    if (owner == null) return 0;
+    try (var scope = game.profile.owner(owner, "areaContribution", 1)) {
+      return BattleProviders.definition(owner).bonus(key);
     }
-    return bonus + casterBonus(game.unitName(unit), unit, source);
   }
 
   boolean stolenCast(Cast c) {

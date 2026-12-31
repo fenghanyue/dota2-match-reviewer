@@ -76,7 +76,14 @@ final class HeroDarkWillowDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"dark_willow".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("dark_willow_pixie_dust".equals(key))) return false;
@@ -95,5 +102,14 @@ final class HeroDarkWillowDefinition implements BattleDefinition {
         && speed == 1500
         && ("dark_willow_willowisp_base_attack".equals(particle)
             || "dw_2021_willow_wisp_bedlam_projectile".equals(particle));
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

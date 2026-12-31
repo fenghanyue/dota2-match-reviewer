@@ -192,6 +192,11 @@ final class HeroWinterWyvernEvents {
       path.at(at, p, vis, false);
     }
 
+    void truncate() throws IOException {
+      finish(input.now + 1, 5);
+    }
+
+    @Override
     boolean advance() throws IOException {
       Entity dest = input.entity(launch.target());
       Point end = position(dest);
@@ -311,7 +316,7 @@ final class HeroWinterWyvernEvents {
             input.mask(input.entity(m.parent())));
     if (FROZEN.equals(m.name())) {
       row = java.util.Arrays.copyOf(row, 14);
-      row[13] = 525 + traits.areaBonus(m.caster());
+      row[13] = 525 + HeroWinterWyvernDefinition.INSTANCE.areaBonus(traits, m.caster());
     }
     journal.add(journal.links, row);
     intervals.heroEffects.put(m.serial(), row);

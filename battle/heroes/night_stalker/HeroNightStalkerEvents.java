@@ -217,7 +217,7 @@ final class HeroNightStalkerEvents {
       if (at != null) {
         int radius =
             350
-                + traits.areaBonus(m.caster())
+                + HeroNightStalkerDefinition.INSTANCE.areaBonus(traits, m.caster())
                 + (castIndex
                         .talents
                         .getOrDefault(m.caster(), Set.of())

@@ -493,6 +493,11 @@ final class HeroPudgeEvents {
       return false;
     }
 
+    public void truncate() throws IOException {
+      close(input.now + 1, true);
+    }
+
+    @Override
     public void close(int end, boolean clipped) throws IOException {
       if (end > started)
         journal.add(

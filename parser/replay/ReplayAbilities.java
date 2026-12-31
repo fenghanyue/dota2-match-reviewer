@@ -68,12 +68,7 @@ final class ReplayAbilities {
           || key.startsWith("generic_hidden")
           || Boolean.TRUE.equals(p(a, "m_bHidden"))) continue;
       if (!key.startsWith("ability_") && !key.equals("attribute_bonus")) {
-        // Prefer the dedicated button when two ultimates are exposed (Dark Willow).
-        // A stolen ultimate on another button must not replace Spell Steal.
-        if ((ultimate == null || j == 5)
-            && hero != null
-            && hero.equals(BattleCatalog.owner(key))
-            && BattleCatalog.ultimate(key)) {
+        if (panel != null && panel.selectUltimate(key, j, ultimate != null)) {
           ultimate = a;
           ultimateKey = key;
         }

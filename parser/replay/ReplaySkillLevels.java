@@ -70,10 +70,7 @@ final class ReplaySkillLevels {
         else if (used > 0 && (bonus || !Boolean.TRUE.equals(p(spell, "m_bHidden"))))
           paid.put(key, level);
       }
-      // Linked release/cancel buttons can level on the same tick as their parent.
-      paid.keySet()
-          .removeIf(
-              k -> k.endsWith("_release") && paid.containsKey(k.substring(0, k.length() - 8)));
+      paid.keySet().removeIf(key -> BattleRules.of(key).linkedRank(key, paid.keySet()));
       if (paid.size() <= used)
         for (var entry : paid.entrySet()) {
           int level = entry.getValue();

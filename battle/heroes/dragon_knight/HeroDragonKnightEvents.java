@@ -252,26 +252,13 @@ final class HeroDragonKnightEvents {
     }
 
     @Override
-    boolean expireClone() throws IOException {
-      if (tablesIn.endedMods.contains(serial)
-          || tablesIn.deleted.contains(parent)
-          || integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {
-        finish(input.now);
-        return true;
-      }
-      sample();
-      return false;
+    void truncate() throws IOException {
+      evidence |= BattleRules.CLIPPED;
+      finish(input.now + 1);
     }
 
     @Override
-    boolean expireBeam(int tick) throws IOException {
-      if (!tablesIn.endedMods.contains(serial) && !tablesIn.deleted.contains(parent)) return false;
-      finish(input.now);
-      return true;
-    }
-
-    @Override
-    boolean expire() throws IOException {
+    boolean onPacketEnd(BattleRegions.Phase phase, int tick) throws IOException {
       if (DK_FIREBALL.equals(cast.key())
               && (evidence & BattleRules.SPECIAL) != 0
               && input.now >= from + normal

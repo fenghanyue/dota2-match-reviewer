@@ -258,7 +258,7 @@ final class HeroPhoenixEvents {
                 m.parent(),
                 m.serial(),
                 m.duration(),
-                1200 + traits.areaBonus(c.source()),
+                1200 + HeroPhoenixDefinition.INSTANCE.areaBonus(traits, c.source()),
                 other);
         int rank = Math.min(3, Math.max(1, c.level())) - 1;
         z.maxEggHits = ((c.flags() & 2) != 0 ? new int[] {7, 10, 13} : new int[] {6, 8, 10})[rank];

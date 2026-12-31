@@ -63,7 +63,14 @@ final class HeroSkywrathMageDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"skywrath_mage".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("skywrath_mage_shield_of_the_scion".equals(key))) return false;
@@ -81,5 +88,14 @@ final class HeroSkywrathMageDefinition implements BattleDefinition {
     if (particle.equals("skywrath_mage_mystic_flare_ambient") && y == 2 && z == .1f) return x;
 
     return Float.NaN;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

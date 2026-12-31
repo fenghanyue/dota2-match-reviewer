@@ -60,4 +60,16 @@ final class HeroWeaverPanel implements HeroPanel {
 
     return cooldown;
   }
+
+  @Override
+  public boolean selectUltimate(String key, int index, boolean occupied) {
+    return (!occupied || index == 5)
+        && "weaver".equals(BattleCatalog.owner(key))
+        && BattleCatalog.ultimate(key);
+  }
+
+  @Override
+  public String upgrade(boolean present, Number choice) {
+    return present ? "active" : "none";
+  }
 }

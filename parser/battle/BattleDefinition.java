@@ -11,6 +11,12 @@ import skadistats.clarity.model.Entity;
 interface BattleDefinition {
   String owner();
 
+  int areaBonus(BattleAttributes traits, int source);
+
+  default boolean linkedRank(String key, Set<String> learned) {
+    return false;
+  }
+
   boolean matches(String resource, String key);
 
   boolean particle(BattleRules rules, String resource, String key);
@@ -28,7 +34,13 @@ interface BattleDefinition {
   }
 
   default boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
     return false;
   }
 

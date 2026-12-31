@@ -72,26 +72,20 @@ final class HeroLionRegion {
     }
 
     @Override
-    boolean expireClone() throws IOException {
-      if (tablesIn.endedMods.contains(serial)
-          || tablesIn.deleted.contains(parent)
-          || integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {
-        finish(input.now);
-        return true;
-      }
-      sample();
-      return false;
+    void truncate() throws IOException {
+      evidence |= BattleRules.CLIPPED;
+      finish(input.now + 1);
     }
 
-    @Override
-    boolean expireBeam(int tick) throws IOException {
+    private boolean expireBeam(int tick) throws IOException {
       if (!tablesIn.endedMods.contains(serial) && !tablesIn.deleted.contains(parent)) return false;
       finish(input.now);
       return true;
     }
 
     @Override
-    boolean expire() throws IOException {
+    boolean onPacketEnd(BattleRegions.Phase phase, int tick) throws IOException {
+      if (phase == BattleRegions.Phase.BEAM) return expireBeam(tick);
       if ((serial != 0 && tablesIn.endedMods.contains(serial))
           || tablesIn.deleted.contains(parent)
           || serial == 0 && integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {

@@ -68,6 +68,8 @@ final class BattleFlightIndex {
 
     abstract boolean advance() throws IOException;
 
+    abstract void truncate() throws IOException;
+
     abstract void publish(int end, int reason) throws IOException;
 
     abstract void nativeArrival(Point destination, int destinationMask) throws IOException;

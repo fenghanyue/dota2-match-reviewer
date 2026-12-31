@@ -81,7 +81,14 @@ final class HeroDisruptorDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"disruptor".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("disruptor_electromagnetic_repulsion".equals(key))) return false;
@@ -110,5 +117,14 @@ final class HeroDisruptorDefinition implements BattleDefinition {
         || particle.equals("disruptor_static_storm") && y == 10 && z == 6) return x - 10;
 
     return Float.NaN;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

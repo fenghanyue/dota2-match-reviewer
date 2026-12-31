@@ -56,7 +56,8 @@ final class HeroAntimageEvents {
               || p.caster == c.target() && p.owner == c.source())) continue;
       int base = 350 + 50 * Math.max(1, Math.min(3, c.level()));
       int size = p.end == null ? 0 : p.end.ix() - 16384;
-      if (size < 400 || size > 1200) size = base + traits.areaBonus(p.caster);
+      if (size < 400 || size > 1200)
+        size = base + HeroAntimageDefinition.INSTANCE.areaBonus(traits, p.caster);
       int proof =
           BattleRules.ENTITY
               | BattleRules.PARTICLE

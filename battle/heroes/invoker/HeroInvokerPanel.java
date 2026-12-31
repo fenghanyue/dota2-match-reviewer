@@ -49,4 +49,11 @@ final class HeroInvokerPanel implements HeroPanel {
   public boolean selectedUpgrade() {
     return true;
   }
+
+  @Override
+  public boolean selectUltimate(String key, int index, boolean occupied) {
+    return (!occupied || index == 5)
+        && "invoker".equals(BattleCatalog.owner(key))
+        && BattleCatalog.ultimate(key);
+  }
 }

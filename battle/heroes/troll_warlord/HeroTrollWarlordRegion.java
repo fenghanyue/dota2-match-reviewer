@@ -82,7 +82,12 @@ final class HeroTrollWarlordRegion {
     }
 
     @Override
-    boolean expireClone() throws IOException {
+    void truncate() throws IOException {
+      evidence |= BattleRules.CLIPPED;
+      finish(input.now + 1);
+    }
+
+    private boolean expireClone() throws IOException {
       if (tablesIn.endedMods.contains(serial)
           || tablesIn.deleted.contains(parent)
           || integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {
@@ -94,14 +99,8 @@ final class HeroTrollWarlordRegion {
     }
 
     @Override
-    boolean expireBeam(int tick) throws IOException {
-      if (!tablesIn.endedMods.contains(serial) && !tablesIn.deleted.contains(parent)) return false;
-      finish(input.now);
-      return true;
-    }
-
-    @Override
-    boolean expire() throws IOException {
+    boolean onPacketEnd(BattleRegions.Phase phase, int tick) throws IOException {
+      if (phase == BattleRegions.Phase.CLONE) return expireClone();
       if ((serial != 0 && tablesIn.endedMods.contains(serial))
           || tablesIn.deleted.contains(parent)
           || serial == 0 && integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {

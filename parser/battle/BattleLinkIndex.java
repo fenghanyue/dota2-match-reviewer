@@ -18,6 +18,8 @@ final class BattleLinkIndex {
     boolean expire() throws IOException;
 
     void close(int end, boolean clipped) throws IOException;
+
+    void truncate() throws IOException;
   }
 
   abstract static class Connection {
@@ -31,6 +33,8 @@ final class BattleLinkIndex {
     }
 
     abstract void close(int end, boolean clipped) throws IOException;
+
+    abstract void truncate() throws IOException;
 
     abstract boolean retire() throws IOException;
 

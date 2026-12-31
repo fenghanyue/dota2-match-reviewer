@@ -103,6 +103,11 @@ final class HeroHuskarEvents {
       super(cast, serial);
     }
 
+    public void truncate() throws IOException {
+      close(input.now + 1, true);
+    }
+
+    @Override
     void close(int end, boolean clipped) throws IOException {
       if (target != 0 && end > started) {
         journal.add(
@@ -206,6 +211,7 @@ final class HeroHuskarEvents {
   }
 
   private void observed(Modifier m, int tick, String key) throws IOException {
+    if (m.caster() != m.parent() || tablesIn.endedMods.contains(m.serial())) return;
     if (key == null || !rules.enabled(key)) return;
     Cast c = castIndex.byAbility.get(m.ability());
     if (c == null

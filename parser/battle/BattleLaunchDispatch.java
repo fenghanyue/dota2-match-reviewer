@@ -105,9 +105,7 @@ final class BattleLaunchDispatch {
   }
 
   void finish() throws IOException {
-    // Projectiles already in flight stay visible through the last
-    // observed tick. A clipped segment supplies no evidence of a hit.
-    for (Tracking f : travel.tracking.values()) f.finish(input.now + 1, 5);
+    for (Tracking f : travel.tracking.values()) f.truncate();
     for (var entry : travel.linear.entrySet()) {
       rays.clip(travel.linearSources.get(entry.getKey()), entry.getValue());
     }

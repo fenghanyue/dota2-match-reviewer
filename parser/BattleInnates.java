@@ -66,10 +66,11 @@ final class BattleInnates {
     if (button == null || !button.isExistent()) return null;
     String key = game.entityKey(button, "ability");
     String owner = BattleCatalog.innateOwner(key);
-    if (owner == null || !owner.equals(game.heroName(slot))) return null;
+    if (owner == null) return null;
     try (var timed = game.profile.owner(owner, "innate", 1)) {
       return BattleProviders.definition(owner)
-              .innate(hero, button, key, signal.caster, signal.handle, signal.name)
+              .innate(
+                  game.heroName(slot), hero, button, key, signal.caster, signal.handle, signal.name)
           ? key
           : null;
     }

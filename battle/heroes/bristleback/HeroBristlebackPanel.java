@@ -19,4 +19,16 @@ final class HeroBristlebackPanel implements HeroPanel {
     if (level.intValue() == 0) return "unlearned";
     return "ready";
   }
+
+  @Override
+  public boolean selectUltimate(String key, int index, boolean occupied) {
+    return (!occupied || index == 5)
+        && "bristleback".equals(BattleCatalog.owner(key))
+        && BattleCatalog.ultimate(key);
+  }
+
+  @Override
+  public String upgrade(boolean present, Number choice) {
+    return present ? "active" : "none";
+  }
 }

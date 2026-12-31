@@ -1,5 +1,7 @@
 package io.github.fenghanyue.dotareplay;
 
+import skadistats.clarity.model.Entity;
+
 final class ItemBloodstoneDefinition implements BattleDefinition {
   static final ItemBloodstoneDefinition INSTANCE = new ItemBloodstoneDefinition();
 
@@ -55,5 +57,14 @@ final class ItemBloodstoneDefinition implements BattleDefinition {
     float value = rules.candidate(key, particle, x, y, z);
     if (value == 0 || !rules.known()) return 0;
     return Math.abs(value - expected) < .05f ? expected : 0;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

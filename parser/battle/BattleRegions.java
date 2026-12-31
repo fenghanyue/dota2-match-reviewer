@@ -13,6 +13,12 @@ final class BattleRegions {
   final Map<Integer, Area> cloneBuffs = new LinkedHashMap<>();
   final Map<Integer, Area> beamAreas = new LinkedHashMap<>();
 
+  enum Phase {
+    CLONE,
+    BEAM,
+    ACTIVE
+  }
+
   interface Factory {
     Area begin(Cast cast, int parent, int serial, int start, int duration, Point center, int flags);
   }
@@ -100,13 +106,17 @@ final class BattleRegions {
 
     abstract void onEnd(int end, int castId) throws IOException;
 
-    abstract boolean expire() throws IOException;
+    final boolean expire(Phase phase, int tick) throws IOException {
+      try (var scope = profile.owner(owner, "regionEndCheck", 1)) {
+        return onPacketEnd(phase, tick);
+      }
+    }
+
+    abstract boolean onPacketEnd(Phase phase, int tick) throws IOException;
+
+    abstract void truncate() throws IOException;
 
     abstract void particleEnd() throws IOException;
-
-    abstract boolean expireClone() throws IOException;
-
-    abstract boolean expireBeam(int tick) throws IOException;
 
     abstract void truncateParticle() throws IOException;
 

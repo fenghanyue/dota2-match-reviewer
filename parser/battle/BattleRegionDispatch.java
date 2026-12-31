@@ -12,13 +12,11 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
 
 /** Sample only live rows in insertion order. Each row decides its own end conditions. */
 final class BattleRegionDispatch {
-  private final BattleInput input;
   private final BattleStatusInput tablesIn;
   private final BattleRegions areaRows;
   private final BattleIntervals intervals;
 
   BattleRegionDispatch(BattleRegistry registry) {
-    this.input = registry.require(BattleInput.class);
     this.tablesIn = registry.require(BattleStatusInput.class);
     this.areaRows = registry.require(BattleRegions.class);
     this.intervals = registry.require(BattleIntervals.class);
@@ -32,33 +30,24 @@ final class BattleRegionDispatch {
     intervals.motionTimes.clear();
     for (Iterator<Area> it = areaRows.cloneBuffs.values().iterator(); it.hasNext(); ) {
       Area z = it.next();
-      if (z.expireClone()) it.remove();
+      if (z.expire(BattleRegions.Phase.CLONE, tick)) it.remove();
     }
     for (Iterator<Area> it = areaRows.beamAreas.values().iterator(); it.hasNext(); ) {
       Area z = it.next();
-      if (z.expireBeam(tick)) it.remove();
+      if (z.expire(BattleRegions.Phase.BEAM, tick)) it.remove();
     }
     // The strike particle often arrives in the very packet deleting
     // the warning thinker. Associate it before closing that interval.
     for (Iterator<Area> it = areaRows.active.values().iterator(); it.hasNext(); ) {
       Area z = it.next();
-      if (z.expire()) it.remove();
+      if (z.expire(BattleRegions.Phase.ACTIVE, tick)) it.remove();
     }
   }
 
   void finish() throws IOException {
-    for (Area z : areaRows.active.values()) {
-      z.evidence |= BattleRules.CLIPPED;
-      z.finish(input.now + 1);
-    }
-    for (Area z : areaRows.cloneBuffs.values()) {
-      z.evidence |= BattleRules.CLIPPED;
-      z.finish(input.now + 1);
-    }
-    for (Area z : areaRows.beamAreas.values()) {
-      z.evidence |= BattleRules.CLIPPED;
-      z.finish(input.now + 1);
-    }
+    for (Area z : areaRows.active.values()) z.truncate();
+    for (Area z : areaRows.cloneBuffs.values()) z.truncate();
+    for (Area z : areaRows.beamAreas.values()) z.truncate();
     for (Area z : areaRows.particleAreas.values()) {
       z.truncateParticle();
     }

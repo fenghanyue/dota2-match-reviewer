@@ -63,7 +63,14 @@ final class HeroRingmasterDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"ringmaster".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("ringmaster_dark_carnival_souvenirs".equals(key))) return false;
@@ -85,5 +92,14 @@ final class HeroRingmasterDefinition implements BattleDefinition {
       return 0;
     double expected = 450 + bonus - ticks * 250 / 30d;
     return Math.abs(measured - expected) < .05 ? (float) expected : 0;
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

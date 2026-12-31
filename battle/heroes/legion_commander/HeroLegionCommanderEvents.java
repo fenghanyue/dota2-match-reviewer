@@ -71,7 +71,7 @@ final class HeroLegionCommanderEvents {
           won = true;
       if (!won) return;
     }
-    int radius = 500 + traits.areaBonus(m.caster());
+    int radius = 500 + HeroLegionCommanderDefinition.INSTANCE.areaBonus(traits, m.caster());
     for (Particle p : effects.particles.values())
       if (p.age == 0
           && !p.used

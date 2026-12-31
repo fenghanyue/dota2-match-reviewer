@@ -69,7 +69,14 @@ final class HeroEnigmaDefinition implements BattleDefinition {
 
   @Override
   public boolean innate(
-      Entity hero, Entity button, String key, int caster, int handle, String modifier) {
+      String selected,
+      Entity hero,
+      Entity button,
+      String key,
+      int caster,
+      int handle,
+      String modifier) {
+    if (!"enigma".equals(selected)) return false;
     if (hero == null || hero.getHandle() != caster || button == null || !button.isExistent())
       return false;
     if (!("enigma_event_horizon".equals(key))) return false;
@@ -88,5 +95,14 @@ final class HeroEnigmaDefinition implements BattleDefinition {
       case "enigma_midnight_pulse" -> (learned.contains("special_bonus_unique_enigma_9") ? 200 : 0);
       default -> 0;
     };
+  }
+
+  @Override
+  public int areaBonus(BattleAttributes traits, int source) {
+    Entity unit = traits.input.entity(source);
+    if (unit == null) return 0;
+    int bonus = 0;
+    for (int slot = 0; slot < 6; slot++) bonus += traits.slotContribution(unit, slot);
+    return bonus + traits.casterBonus(traits.game.unitName(unit), unit, source);
   }
 }

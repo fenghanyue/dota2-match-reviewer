@@ -50,6 +50,11 @@ final class UnitFurbolgEnrageAttackSpeedTracker {
       path.at(at, p, vis, false);
     }
 
+    void truncate() throws IOException {
+      finish(input.now + 1, 5);
+    }
+
+    @Override
     boolean advance() throws IOException {
       Entity dest = input.entity(launch.target());
       Point end = position(dest);

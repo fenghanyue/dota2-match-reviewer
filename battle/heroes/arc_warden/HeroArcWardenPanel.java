@@ -28,4 +28,16 @@ final class HeroArcWardenPanel implements HeroPanel {
     if (mana == null || !Float.isFinite(mana.floatValue())) return null;
     return mana.floatValue() < cost.intValue() ? "mana" : "ready";
   }
+
+  @Override
+  public boolean selectUltimate(String key, int index, boolean occupied) {
+    return (!occupied || index == 5)
+        && "arc_warden".equals(BattleCatalog.owner(key))
+        && BattleCatalog.ultimate(key);
+  }
+
+  @Override
+  public String upgrade(boolean present, Number choice) {
+    return present ? "active" : "none";
+  }
 }

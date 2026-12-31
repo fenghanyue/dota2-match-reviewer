@@ -332,26 +332,13 @@ final class HeroShredderEvents {
     }
 
     @Override
-    boolean expireClone() throws IOException {
-      if (tablesIn.endedMods.contains(serial)
-          || tablesIn.deleted.contains(parent)
-          || integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {
-        finish(input.now);
-        return true;
-      }
-      sample();
-      return false;
+    void truncate() throws IOException {
+      evidence |= BattleRules.CLIPPED;
+      finish(input.now + 1);
     }
 
     @Override
-    boolean expireBeam(int tick) throws IOException {
-      if (!tablesIn.endedMods.contains(serial) && !tablesIn.deleted.contains(parent)) return false;
-      finish(input.now);
-      return true;
-    }
-
-    @Override
-    boolean expire() throws IOException {
+    boolean onPacketEnd(BattleRegions.Phase phase, int tick) throws IOException {
       if ((serial != 0 && tablesIn.endedMods.contains(serial))
           || tablesIn.deleted.contains(parent)
           || serial == 0 && integer(n(input.entity(parent), "m_iHealth"), 1) == 0) {
@@ -609,6 +596,11 @@ final class HeroShredderEvents {
       path.at(at, p, vis, false);
     }
 
+    void truncate() throws IOException {
+      finish(input.now + 1, 5);
+    }
+
+    @Override
     boolean advance() throws IOException {
       Entity dest = input.entity(launch.target());
       Point end = position(dest);
