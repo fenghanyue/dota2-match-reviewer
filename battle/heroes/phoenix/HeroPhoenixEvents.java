@@ -157,6 +157,12 @@ final class HeroPhoenixEvents {
     }
   }
 
+  // Particle control points are valid before the combat log timestamp. Keep every
+  // sample, but a ray must never refer to a cast which has yet to happen.
+  static int rayReference(Cast cast, int start) {
+    return cast != null && cast.time() <= start ? cast.id() : -1;
+  }
+
   private static final class PhoenixRay {
     final int source, from;
     int originUnit, tipUnit, visRadius;
@@ -428,7 +434,15 @@ final class HeroPhoenixEvents {
         Cast c = phoenixCast(PH_RAY, source, 0, 350);
         r.cue =
             new PhoenixCue(
-                input.now, 1, phoenixSlot, c == null ? -1 : c.id(), source, 0, 0, r.visRadius, -1);
+                input.now,
+                1,
+                phoenixSlot,
+                rayReference(c, input.now),
+                source,
+                0,
+                0,
+                r.visRadius,
+                -1);
       }
       // Endpoint is routinely a non-public thinker. Only show the beam
       // to enemies when both its origin and endpoint are actually visible.
