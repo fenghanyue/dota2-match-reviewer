@@ -195,6 +195,50 @@ node scripts/audit-battle-fallback.cjs --input "$CURRENT_EXPORTS" --count 165 \
 
 脚本复用一个隔离的播放器环境。先检查所有原始行，只对包含相关战斗信号的录像运行状态配对与场景建模。同一个事件的修饰器和技能键指向同一来源时只计一次。若有旧路由区间，分别在起点、起点后 1 毫秒、中点和结束前 1 毫秒取样，去重后对三视角、默认与全选两种设置逐一检查。每次只暂停一个候选回调，再比较同一时刻的完整场景，记录该回调实际改变的场景数。自检会故意向一个仅有目录记录的来源插入施法行，捕获 1 条旧路由、24 次绘制回调和 12 个发生变化的场景。
 
+### 只移出一个专项实现的反例
+
+在 `042ee57d` 的独立副本中，保留全部清单、状态和绘图代码，每次只移出一个 `index.js`。两个输入均取自已有实录切片。下标 4 是 `9167599923` 的斯温风暴之拳，包含 1 次施放、1 条弹道、2 条状态关联和 2 条命中。下标 8 是 `9167099869` 的闪烁匕首，包含 1 次施放和 1 次位移。
+
+| 副本状态 | 待查来源数 | 审计定位的漏转来源 | 可追溯战斗行 | 旧路径区间 | 回调次数 | 改变场景的次数 | 退出码 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 完整 | 458 | 无 | 0 | 0 | 0 | 0 | 0 |
+| 移出斯温 | 459 | `sven` | 6 | 6 | 144 | 128 | 1 |
+| 移出闪烁匕首 | 459 | `item_blink` | 2 | 2 | 48 | 8 | 1 |
+| 全部还原 | 458 | 无 | 0 | 0 | 0 | 0 | 0 |
+
+[各次汇总和完整表的摘要](results/index-fallback-removal.tsv)中，可追溯战斗行只计能追到待查来源的原始记录。完整副本里两组记录均由已登记的专项接收。回调次数按区间、时刻、视角与设置分开计算。相同时刻可有多个区间，逐个暂停时分别计数。两次移出均只报告缺失的一项，全部还原后汇总表与完整副本逐字节一致。
+
+```sh
+sample=$(mktemp -d)
+git archive 042ee57d web battle scripts | tar -x -C "$sample"
+(
+  set -eu
+  cd "$sample"
+  mkdir input
+  node - <<'JS'
+const fs = require('node:fs')
+const slices = require('./scripts/fixtures/battle/scenes.json')
+for (const n of [4, 8]) fs.writeFileSync('input/' + slices[n].id + '.json', JSON.stringify(slices[n]))
+JS
+  audit_missing_owner() {
+    node scripts/audit-battle-fallback.cjs --input input --count 2 --out "$1.tsv"
+  }
+  audit_missing_owner control
+  for path in heroes/sven items/item_blink
+  do
+    id=${path#*/}
+    mv "battle/$path/index.js" "$id-removed.js"
+    code=0
+    audit_missing_owner "$id" || code=$?
+    mv "$id-removed.js" "battle/$path/index.js"
+    test "$code" = 1
+  done
+  audit_missing_owner restored
+  cmp control.tsv restored.tsv
+  sha256sum control.tsv sven.tsv item_blink.tsv restored.tsv
+)
+```
+
 ### 普通天赋产生的命中
 
 上古巨神的 `special_bonus_cleave_40` 是 7.42 清单中的普通数值天赋。按名字前缀只识别专属天赋时，这两条命中会走旧录像兼容入口。现由上古巨神清单显式登记，命中与绘图均由自己的专项接收。
