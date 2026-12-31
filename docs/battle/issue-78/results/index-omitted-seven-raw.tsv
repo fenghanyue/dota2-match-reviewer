@@ -1,0 +1,2 @@
+match	beforeSha256	afterSha256	status	scenes	playbackQueries	heroQueries	choices	activeModules	activeHeroes	activeItems	activeUnits	activeEvents	outsideRosterHeroes	inactiveHeroCalls	detail
+9165249190	24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8	24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8	DIFF	0	0	0	0	88							settings.targetedChannels.keys.length old=3 new=2

@@ -1,0 +1,191 @@
+{
+  "id": "9165249190",
+  "sha256": "24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8",
+  "removed": [
+    "pudge",
+    "silencer",
+    "legion_commander",
+    "magnataur",
+    "queenofpain",
+    "item_abyssal_blade",
+    "item_bloodstone"
+  ],
+  "expected": {
+    "states": [
+      "modifier_pudge_meat_hook",
+      "modifier_pudge_meat_hook_followthrough",
+      "modifier_pudge_dismember_pull",
+      "modifier_pudge_flesh_heap_block",
+      "modifier_pudge_rot",
+      "modifier_pudge_dismember",
+      "modifier_silencer_global_silence",
+      "modifier_silencer_curse_of_the_silent",
+      "modifier_silencer_last_word",
+      "modifier_silencer_last_word_disarm",
+      "modifier_legion_commander_intimidate_slow",
+      "modifier_legion_commander_duel",
+      "modifier_legion_commander_press_the_attack",
+      "modifier_legion_commander_overwhelming_odds",
+      "modifier_legion_commander_moment_of_courage_lifesteal",
+      "modifier_legion_commander_outfight_them_buff"
+    ],
+    "items": [
+      "item_abyssal_blade",
+      "item_bloodstone"
+    ],
+    "channels": {
+      "pudge_dismember": {
+        "label": "肢解",
+        "color": "#ff5d73"
+      }
+    },
+    "fields": {
+      "silencerStates": "map",
+      "spellAlerts": "list"
+    }
+  },
+  "strict": {
+    "targetedChannels": "settings.targetedChannels.keys.length old=3 new=2",
+    "effects": "effects.size old=271 new=255",
+    "choiceStates": "choices.states.size old=276 new=260",
+    "choiceItems": "choices.items.size old=565 new=563",
+    "scene": "default.all.-1.keys.length old=83 new=81"
+  },
+  "choices": 9,
+  "scenes": 2994,
+  "playbackQueries": 2994,
+  "heroQueries": 74850,
+  "unitQueries": 998,
+  "indexRegistrations": [
+    386,
+    379
+  ],
+  "profileRegistrations": [
+    847,
+    840
+  ],
+  "active": {
+    "heroes": [
+      "crystal_maiden",
+      "spirit_breaker",
+      "riki",
+      "furion",
+      "tiny",
+      "axe",
+      "windrunner",
+      "bex",
+      "shadow_shaman",
+      "invoker"
+    ],
+    "items": [
+      "item_arcane_boots",
+      "item_ash_legion_shield",
+      "item_black_king_bar",
+      "item_blade_mail",
+      "item_blink",
+      "item_blood_grenade",
+      "item_bloodslinger",
+      "item_bottle",
+      "item_branches",
+      "item_chainmail",
+      "item_chipped_vest",
+      "item_clarity",
+      "item_cyclone",
+      "item_diffusal_blade",
+      "item_dust",
+      "item_echo_sabre",
+      "item_enchanted_mango",
+      "item_faerie_fire",
+      "item_famango",
+      "item_flask",
+      "item_force_staff",
+      "item_gem",
+      "item_ghost",
+      "item_great_famango",
+      "item_gunpowder_gauntlets",
+      "item_hydras_breath",
+      "item_magic_stick",
+      "item_magic_wand",
+      "item_mana_draught",
+      "item_meteor_hammer",
+      "item_orb_of_venom",
+      "item_orchid",
+      "item_phase_boots",
+      "item_pogo_stick",
+      "item_polliwog_charm",
+      "item_power_treads",
+      "item_quelling_blade",
+      "item_ring_of_basilius",
+      "item_smoke_of_deceit",
+      "item_soul_ring",
+      "item_specialists_array",
+      "item_tango",
+      "item_tango_single",
+      "item_tpscroll",
+      "item_ultimate_scepter",
+      "item_ward_dispenser",
+      "item_ward_observer",
+      "item_ward_sentry",
+      "item_witch_blade",
+      "item_chasm_stone",
+      "item_madstone_bundle"
+    ],
+    "units": [
+      "ogre_seal_flop",
+      "frogmen_arm_of_the_deep",
+      "courier_take_stash_and_transfer_items",
+      "ability_lamp_use",
+      "ability_lotus_pool",
+      "eimermole_miners_aura",
+      "ability_xp_fountain",
+      "plus_high_five",
+      "plus_guild_banner",
+      "ogre_seal_pup_disapproval_aura",
+      "ancient_rock_golem_weakening_aura",
+      "mud_golem_hurl_boulder",
+      "ability_capture",
+      "ghost_frost_attack",
+      "rune_doubledamage",
+      "rune_arcane",
+      "rune_invis",
+      "rune_regen",
+      "odobenus_blight",
+      "satyr_trickster_purge",
+      "giant_wolf_intimidate",
+      "rune_haste"
+    ],
+    "events": [
+      "events_structures",
+      "events_runes",
+      "events_attack",
+      "events_world",
+      "events_legacy"
+    ]
+  },
+  "profileEntries": 256,
+  "profileCalls": 178562,
+  "sources": {
+    "complete": {
+      "replay-profile.js": "67ae0177f3a0082e326e1aaf8f3cf45e3b6033b059617a8f706eb269f779651c",
+      "data.js": "e73ac110f6cfb816962c72dc0b653084c34a878f45927e840c1c7476b8d5ad7f",
+      "common.js": "d0aecabaca935aad9a121a06a2ca2624fd5ec49d6d8f61b7c4da06933d641610",
+      "battle-catalog.js": "bfdd96e3ada7a429c7f210519c728a19dcd84f387dff7d01a1ee557327d71e82",
+      "battle-index.js": "55f21f6434697e3daff6a8f94a493e0918db9718d76f285d4fef042acb1306d5",
+      "battle.js": "e3fc6d8b13054a35d3b2564a2d4f21b28ece0bc06ec4e054a1e05cccb513d48b",
+      "battle-status.js": "f425cb34154219d89586ca2ba0f24a385773263feffdeb9e685e46a596bfe905",
+      "player-controls.js": "6093a9482d49f475a62ae380cb8212a80fb3c3f9e6a0f75d74d841451512bf97",
+      "replay.js": "caa7b3fc00ae9da77166a1b9908f0340c387b6300a99acbdaffc263d6164e614"
+    },
+    "subset": {
+      "replay-profile.js": "67ae0177f3a0082e326e1aaf8f3cf45e3b6033b059617a8f706eb269f779651c",
+      "data.js": "f4546e583a9b0b2092f386ec77c81cdd06ce38db8ad2ba7a6cfca0856cba5851",
+      "common.js": "d0aecabaca935aad9a121a06a2ca2624fd5ec49d6d8f61b7c4da06933d641610",
+      "battle-catalog.js": "f75b71053f887906d878a7e0cadc29a89ff3f71ed621b57760d8eae13ff1d699",
+      "battle-index.js": "413f6668057af69db9c687c4c50b0fe2d3279d9fe30567d6d2969ee2e1b9177d",
+      "battle.js": "e3fc6d8b13054a35d3b2564a2d4f21b28ece0bc06ec4e054a1e05cccb513d48b",
+      "battle-status.js": "56b0584e7ac2593991a59378f7dfd4b743c19ae055fac14b3bff08585e532bf1",
+      "player-controls.js": "6093a9482d49f475a62ae380cb8212a80fb3c3f9e6a0f75d74d841451512bf97",
+      "replay.js": "caa7b3fc00ae9da77166a1b9908f0340c387b6300a99acbdaffc263d6164e614"
+    }
+  }
+}

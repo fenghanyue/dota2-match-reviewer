@@ -310,6 +310,39 @@ mv "$sample/battle/heroes/magnataur" "$sample/removed-magnataur"
 
 另取同版独立副本，只移出 `battle/heroes/phantom_lancer` 后重建，分析目录变为 846 项。使用 `2103c7d8` 的 `events_attack` 和 `events_replicas` 测试，普通攻击、伪造技能键、缺失来源复制体的筛选、句柄复用和敌方匿名视角均通过。即使幻影长矛手专项已经移除，旧存档里的同名筛选开关仍有效。
 
+#### 同时移出五位英雄和两件物品
+
+沿用[解析器的七个移出目录](parser.md#隔离验证)，在仍保留祈求者的 `9165249190` 上重建离线资源。临时副本以 `1bf4bf50` 为基础，绘图代码与完整版本一同更新至 `0fbaf136`。索引读取的脚本组合及原始录像摘要见[独立对照明细](results/index-omitted-seven.json)。
+
+[普通逐字段比较](results/index-omitted-seven-raw.tsv)先报告 `settings.targetedChannels.keys.length old=3 new=2`，退出码为 1。移出帕吉后，肢解的定向引导说明也随之移出。完整界面还多出军团指挥官、帕吉与沉默术士各自声明的 6、6、4 个静态状态，以及深渊之刃和血精石两个物品选项。沉默术士的 `silencerStates` 与 `spellAlerts` 是来源自己声明的两个输出字段。
+
+[专项移除检查](../../../scripts/battle-tests/check_index_isolation.cjs)先从完整版本读取指定目录的字段、菜单和状态声明，并用测试侧独立依赖表确认该录像没有用到被移出的来源。每一帧均须证明两项旧输出分别为空映射和空数组，才按已声明的结构差重建预期结果。保留字段按原顺序逐项比较，沿用数值精度。脚本还会故意插入非空旧数据、缺字段、多字段、改变顺序和数值等反例。
+
+临时副本的索引声明从 386 项减为 379 项，分析登记从 847 项减为 840 项。两版仍启用相同的 88 项，包括 10 位英雄、51 件物品、22 个其他来源和 5 个独立事件。静态效果表从 271 项变为 255 项。首次筛选的状态选项从 276 项变为 260 项，物品从 565 项变为 563 项。首帧场景从 83 个字段变为 81 个字段。上述结构差经过逐项核对。其余 2,994 个场景、2,994 次补帧、74,850 次人物查询、998 次单位查询和 9 次筛选的结果完全一致。两侧分析中 256 个条目的名称、调用次数和事件数也逐项一致，两侧各记录 178,562 次调用。
+
+下面的命令沿用上一节的 `$sample` 临时副本。先在其中再移出五个指定目录，然后回到完整仓库运行独立检查。
+
+```sh
+for name in pudge silencer legion_commander; do
+  mv "$sample/battle/heroes/$name" "$sample/removed-$name"
+done
+for name in item_abyssal_blade item_bloodstone; do
+  mv "$sample/battle/items/$name" "$sample/removed-$name"
+done
+(
+  cd "$sample" &&
+  node scripts/build-player.cjs --if-needed &&
+  node scripts/compare-battle-index.cjs --baseline "$complete" --input "$EXPORTS" \
+    --profile --count 1 --out "$sample/omitted-seven-raw.tsv" 9165249190
+) || test "$?" -eq 1
+grep -F 'settings.targetedChannels.keys.length old=3 new=2' "$sample/omitted-seven-raw.tsv"
+node scripts/battle-tests/check_index_isolation.cjs --subset "$sample" \
+  --id 9165249190 --input "$EXPORTS" --out "$sample/omitted-seven.json" \
+  --without pudge --without silencer --without legion_commander \
+  --without magnataur --without queenofpain \
+  --without item_abyssal_blade --without item_bloodstone
+```
+
 ### 既有反例 9165190982
 
 基线紧凑 JSON 的 SHA-256 为 `26b1d87786d77dfbf3d773bebb169eab99502dfeb9256688d683f677cdab8feb`，原始 `9165190982_442603706.dem.bz2` 为 `d904b1e36546904312cc6f795cb34c51079d2c26a6e55644fee43b0cbe13494f`。两版都报告「战斗数据 phoenixCues 第 86 条 损坏，请重新解析」。
