@@ -2,6 +2,8 @@
 
 基线为 7.42 的 [13d3fb0](https://github.com/fenghanyue/dota2-match-reviewer/commit/13d3fb0411a32e19add21643a75953ef4d528b49)。使用同一份原始文件、紧凑导出选项和页面资源逐局复核。范围沿用 `dota_v7053` 至 `dota_v7057`。装备遍历和不朽盾采样频率由 [#79](https://github.com/fenghanyue/dota2-match-reviewer/issues/79) 跟踪。
 
+先看[前后目录、架构图、模块边界和文件行数](architecture.md)，再按需查[并行开发与新增来源](architecture.md#新增专项与多人并行)、[逐项迁移清单](migration.tsv)和[回归执行说明](tests.md)。
+
 ## 基线审计
 
 [迁移底表](baseline.tsv) 包含 [原 7.42 清单](../7.42/inventory.tsv) 的全部 3,189 项。原入口列按源码中出现的完整内部名定位，缺少直接字面量时列底层调用入口。间接引用、拼接键及旧清单中的实录结论需结合实际回归结果阅读。历史验收的缺样和证据缺口单列保留。
