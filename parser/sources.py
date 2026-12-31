@@ -140,6 +140,27 @@ def installations(rows, factories):
     yield from lookup(rows, 'void install(String id,BattleRegistry registry)', 'id', install, 'return;')
 
 
+def event_annotations(rows):
+    """World observations have a known sign but no attributed skill."""
+    result = rows.copy()
+    known = {k: owner for owner, (_, _, info) in rows.items() for k in info.get('feed', {})}
+    for path in sorted((BATTLE / 'events').glob('*/feed.json')):
+        id_ = path.parent.name
+        if id_ in result:
+            raise ValueError(f'Duplicate feed source {id_}')
+        effects = json.loads(path.read_text(encoding='utf-8'))
+        entries = {}
+        for key, positive in effects.items():
+            if key in known:
+                raise ValueError(f'{key} already registered by {known[key]}')
+            if not isinstance(positive, bool):
+                raise ValueError(f'Expected a status sign for {key} in {path}')
+            known[key] = id_
+            entries[key] = (positive, None)
+        result[id_] = ('event', path.parent, {'feed': entries})
+    return result
+
+
 def replay(rows):
     def panel(key, folder, data):
         if 'panel' in data:
@@ -149,14 +170,20 @@ def replay(rows):
         if 'entityAlias' in data:
             yield identifier(data['entityAlias']), f'return {identifier(key)};'
 
+    annotations = event_annotations(rows)
+
     def feed(key, folder, data):
+        owner = 'null' if annotations[key][0] == 'event' else identifier(key)
         for effect, (positive, icon) in data.get('feed', {}).items():
             icon = 'null' if icon is None else identifier(icon)
-            yield identifier(effect), f'return new ReplayStatus.Annotation({identifier(key)}, {json.dumps(positive)}, {icon});'
+            yield identifier(effect), f'return new ReplayStatus.Annotation({owner}, {json.dumps(positive)}, {icon});'
 
     def permanent(key, folder, data):
         for modifier in data.get('permanent', []):
-            yield identifier(modifier), f'{provider(folder, "Permanent")}.record(effects, stacks); return;'
+            call = provider(folder, 'Permanent')
+            yield (identifier(modifier),
+                   f'try (var scope = profile.owner({identifier(key)}, "permanent", 1)) {{'
+                   f' {call}.record(effects, stacks); }} return;')
 
     def upgrade(key, folder, data):
         for modifier in data.get('upgrades', []):
@@ -183,9 +210,9 @@ def replay(rows):
 
     yield from function('HeroPanel panel(String key)', 'key', panel)
     yield from function('String entityName(String key)', 'key', alias, 'return key;')
-    yield from function('ReplayStatus.Annotation feed(String key)', 'key', feed)
+    yield from lookup(annotations, 'ReplayStatus.Annotation feed(String key)', 'key', feed)
     mapping = 'java.util.Map<String,Integer> effects'
-    yield from function(f'void permanent({mapping},String key,int stacks)', 'key', permanent, 'return;')
+    yield from function(f'void permanent({mapping},String key,int stacks,ReplayProfile profile)', 'key', permanent, 'return;')
     yield from function('UpgradeSource.Channel upgrade(String key)', 'key', upgrade)
     yield from function('UpgradeSource newSource(UpgradeSource.Channel channel)', 'channel', new_source)
     yield from function('boolean equipped(String key)', 'key', equipped, 'return false;')
@@ -194,11 +221,11 @@ def replay(rows):
     yield from function(f'ReplayAnnouncement announcement({message} message,ReplayProfile profile)',
                         'message.getType()', announcement, nullable=False)
     yield '    static Object[] dedicatedSlot(ReplayEntities raw,skadistats.clarity.model.Entity hero,'
-    yield '                                java.util.Set<String> items, java.util.function.Consumer<String> firstSeen){'
+    yield '                                java.util.Set<String> items, java.util.function.Consumer<String> firstSeen,ReplayProfile profile){'
     slots = [p.stem for _, folder, _ in rows.values() for p in folder.glob('*Slot.java')]
     if len(slots) > 1:
         raise ValueError(f'Two owners for the dedicated slot {slots}')
-    yield ('        return ' + slots[0] + '.read(raw,hero,items,firstSeen);') if slots else '        return null;'
+    yield ('        return ' + slots[0] + '.read(raw,hero,items,firstSeen,profile);') if slots else '        return null;'
     yield '    }'
 
 
@@ -248,6 +275,9 @@ def sources(directory, tests=False):
     files.extend(sorted((BATTLE / 'events' / 'events_legacy').glob('Unknown*.java')))
     if tests:
         files.append(owner_tests(directory, [p for p in files if p.name.endswith('Test.java')], rows))
+        # World event and cross-source scenarios are independent integration
+        # entries. The reduced installation still runs every installed owner.
+        files.extend(sorted((BATTLE / 'events').glob('*/*Test.java')))
         files += [HERE / 'ReplayReportTest.java', *sorted((HERE / 'tests').rglob('*.java'))]
     files.append(providers(directory, rows))
     return files

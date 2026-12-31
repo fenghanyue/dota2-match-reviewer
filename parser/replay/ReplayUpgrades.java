@@ -79,14 +79,17 @@ final class ReplayUpgrades {
         && roster.heroNames[slot] != null
         && upgradesAvailable
         && unreadableMods.isEmpty()) {
-      HeroPanel panel = roster.panel(slot);
-      boolean selected = panel != null && panel.selectedUpgrade();
-      int handle = hero.getHandle();
-      scepter =
-          upgrade(
-              panel, hasUpgrade(handle, true), selected ? n(hero, "m_nScepterUpgradeID") : null);
-      shard =
-          upgrade(panel, hasUpgrade(handle, false), selected ? n(hero, "m_nShardUpgradeID") : null);
+      try (var timing = profile.owner(roster.heroNames[slot], "upgradePanel", 1)) {
+        HeroPanel panel = roster.panel(slot);
+        boolean selected = panel != null && panel.selectedUpgrade();
+        int handle = hero.getHandle();
+        scepter =
+            upgrade(
+                panel, hasUpgrade(handle, true), selected ? n(hero, "m_nScepterUpgradeID") : null);
+        shard =
+            upgrade(
+                panel, hasUpgrade(handle, false), selected ? n(hero, "m_nShardUpgradeID") : null);
+      }
     }
     List<Object[]> log = aghChanges.get(slot);
     Object[] prev = log.isEmpty() ? null : log.get(log.size() - 1);
@@ -134,7 +137,7 @@ final class ReplayUpgrades {
       if (effects == null || id < 0 || !names.hasIndex(id)) continue;
       String key = names.getNameByIndex(id);
       if (BattleProviders.equipped(key)) equippedScepters.add(entry.getParent());
-      if (key != null) BattleProviders.permanent(effects, key, entry.getStackCount());
+      if (key != null) BattleProviders.permanent(effects, key, entry.getStackCount(), profile);
     }
     for (int i = 0; i < roster.heroes.length; i++)
       if (roster.heroes[i] != null) {

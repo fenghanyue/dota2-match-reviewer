@@ -1,0 +1,14 @@
+{
+  "paths": [
+    "battle/events/events_runes/feed.json",
+    "battle/events/events_status/feed.json",
+    "battle/events/events_structures/feed.json",
+    "battle/events/events_runes/WorldRunesFeedTest.java",
+    "battle/events/events_status/WorldStatusFeedTest.java",
+    "battle/events/events_structures/WorldStructuresFeedTest.java",
+    "parser/replay/ReplayStatus.java"
+  ],
+  "tests": [
+    {"command": "bash", "script": "scripts/test-parser.sh", "args": ["WorldRunesFeedTest", "WorldStatusFeedTest", "WorldStructuresFeedTest"]}
+  ]
+}

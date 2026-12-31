@@ -227,3 +227,17 @@ node scripts/test-battle-inventory.cjs --owner item_blink --owner item_ward_disp
 [旧版和新版反例对照](results/fixture-contrasts.tsv) 使用同一份 8,903 帧、24,909 条事件的实录。先在内存展开差量帧，逐项替换一个专项的观测值，分别交给 13d3fb0 和当前完整校验器。两者都接受原样本，均拒绝 10 位英雄和 16 件物品各自构造的损坏数据。每次构造均保留原样本，整轮检查前后再次比对摘要。
 
 每件物品另有 `inventory.cjs`，按旧版实际输出分别记录排序、筛选、购买说明、目录在线与离线的名称和图标。省略 `--owner` 逐项跑完 566 件物品的正例与反例。物品在战斗地图上的既有表现由同目录的战斗测试单独验证。
+
+### 状态归属、升级和专用栏的诊断
+
+世界事件的原始记录可带有正负标记而缺少施法者。`battle/events/events_runes`、`events_structures` 和 `events_status` 分别在 `feed.json` 声明 2、2、4 个标记。构建期与专项状态放在同一个按原始键查询的索引里，重名会报错。只有明确记录施法来源的数据才能归到英雄或物品。三个目录分别持有正例、错误后缀和空键反例。
+
+`upgradePanel` 统计本局英雄对神杖、魔晶面板的处理，`hasUpgrade` 单独归到相应物品。英雄和物品保留各自的永久效果记录方法，`permanent` 在确实收到所属状态时计时。传送卷轴的专用槽位读取在匹配物品后才记入 `slot`，空格、失效句柄和其他物品均不触发该计时。原始槽位请求次序由 `ReplayEquipmentTest` 逐一比对。
+
+```sh
+bash scripts/test-parser.sh HeroInvokerReplayTest ItemUltimateScepter2ReplayTest ItemTpscrollSlotTest
+bash scripts/test-parser.sh InventoryInteractionsTest
+bash scripts/test-parser.sh WorldRunesFeedTest WorldStructuresFeedTest WorldStatusFeedTest
+```
+
+`InventoryInteractionsTest` 按旧套件的同一组输入验证六种并存的永久记录、神杖赠送与消耗、祈求者的两个选择以及普通英雄状态。单项断言只依赖自己的输入，交互断言在完整集成和相应来源的增量测试中执行。

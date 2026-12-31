@@ -27,7 +27,7 @@ if [[ "${REPLAY_VERIFY_REPORT:-0}" == 1 ]]; then opts+=(--tests); fi
 python3 "$here/sources.py" "$work" "${opts[@]}"
 "$javac_bin" -proc:none -cp "$deps/*" -d "$work/classes" "${sources[@]}"
 if [[ "${REPLAY_VERIFY_REPORT:-0}" == 1 ]]; then
-  for case in "$here/ReplayReportTest.java" "$work/BattleOwnerTest.java" "$here/tests/"*Test.java; do
+  for case in "$here/ReplayReportTest.java" "$work/BattleOwnerTest.java" "$here/tests/"*Test.java "$here"/../battle/events/*/*Test.java; do
     "$java_bin" -ea -cp "$work/classes:$deps/*" "io.github.fenghanyue.dotareplay.$(basename "$case" .java)"
   done
 fi

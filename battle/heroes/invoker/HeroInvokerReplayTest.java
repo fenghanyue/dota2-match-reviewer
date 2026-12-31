@@ -1,61 +1,16 @@
 package io.github.fenghanyue.dotareplay;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
-
 final class HeroInvokerReplayTest {
   public static void main(String[] args) throws Exception {
-    var active = new HashMap<String, Integer>();
-    for (String name :
-        new String[] {
-          "modifier_item_ultimate_scepter",
-          "modifier_item_moon_shard",
-          "modifier_item_aghanims_shard_wait_for_upgrade_selected",
-          "modifier_pudge_flesh_heap_block",
-          "modifier_silencer_glaives_of_wisdom_buff",
-          "modifier_silencer_brain_drain_permanent_debuff",
-          "modifier_legion_commander_duel"
-        }) BattleProviders.permanent(active, name, 17);
-    BattleProviders.permanent(active, "modifier_pudge_innate_graft_flesh", 0);
-    assert active.isEmpty();
-    BattleProviders.permanent(active, "modifier_item_ultimate_scepter_consumed", 0);
-    assert active.remove("ultimate_scepter_2") == 1;
-    BattleProviders.permanent(active, "modifier_item_ultimate_scepter_consumed_alchemist", 0);
-    BattleProviders.permanent(active, "modifier_item_moon_shard_consumed", 0);
-    BattleProviders.permanent(active, "modifier_item_aghanims_shard", 0);
-    BattleProviders.permanent(active, "modifier_pudge_innate_graft_flesh", 7);
-    BattleProviders.permanent(active, "modifier_silencer_brain_drain", 19);
-    BattleProviders.permanent(active, "modifier_legion_commander_duel_damage_boost", 48);
-    assert active.equals(
-        Map.of(
-            "ultimate_scepter_2",
-            1,
-            "moon_shard",
-            1,
-            "aghanims_shard",
-            1,
-            "flesh_heap",
-            7,
-            "int_stolen",
-            19,
-            "duel_damage",
-            48));
-    // Invoker's two independent choices, pending activation and sold Scepter.
-    String[] orbs = {"none", "quas", "wex", "exort"};
-    for (int s = 0; s < orbs.length; s++)
-      for (int m = 0; m < orbs.length; m++)
-        assert Arrays.equals(
-            ReplayUpgrades.upgrades("invoker", active, false, s, m),
-            new String[] {orbs[s], orbs[m]});
-    assert Arrays.equals(
-        ReplayUpgrades.upgrades("invoker", Map.of("aghanims_shard", 1), false, 3, 2),
-        new String[] {"none", "wex"});
-    assert Arrays.equals(
-        ReplayUpgrades.upgrades("invoker", Map.of(), true, 1, 0), new String[] {"quas", "none"});
-    assert Arrays.equals(
-        ReplayUpgrades.upgrades("invoker", active, false, null, 77),
-        new String[] {"active", "active"});
+    var panel = HeroInvokerPanel.INSTANCE;
+    String[] choices = {"none", "quas", "wex", "exort"};
+    assert panel.selectedUpgrade();
+    for (int i = 0; i < choices.length; i++) {
+      assert choices[i].equals(ReplayUpgrades.upgrade(panel, true, i));
+      assert "none".equals(ReplayUpgrades.upgrade(panel, false, i));
+    }
+    assert "active".equals(ReplayUpgrades.upgrade(panel, true, null));
+    assert "active".equals(ReplayUpgrades.upgrade(panel, true, 77));
     assert "ready"
         .equals(ReplayAbilities.ultimateState("invoker_invoke", 1, 0, false, null, null, null, 0));
   }

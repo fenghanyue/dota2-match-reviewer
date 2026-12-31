@@ -1,0 +1,11 @@
+{
+  "paths": ["battle/events/events_inventory/InventoryInteractionsTest.java"],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": ["InventoryInteractionsTest"],
+      "owners": ["invoker", "pudge", "silencer", "legion_commander", "item_ultimate_scepter", "item_ultimate_scepter_2", "item_aghanims_shard", "item_moon_shard"]
+    }
+  ]
+}

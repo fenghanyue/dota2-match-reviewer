@@ -65,6 +65,6 @@ final class ReplayEquipment {
   }
 
   Object[] teleport(Entity hero) {
-    return BattleProviders.dedicatedSlot(raw, hero, itemKeys, firstSeen);
+    return BattleProviders.dedicatedSlot(raw, hero, itemKeys, firstSeen, profile);
   }
 }
