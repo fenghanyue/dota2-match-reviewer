@@ -1,0 +1,4 @@
+{
+  "paths": ["android/test/BattleDevice.java", "android/test/run-battle-device.sh", "android/test/device/"],
+  "tests": [{"script": "android/test/device/verify.cjs", "args": []}]
+}

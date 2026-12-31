@@ -1,0 +1,34 @@
+{
+  "before": [
+    {"match":"9169469888","label":"hero cues","sources":["terrorblade"]},
+    {"match":"9166249957","label":"hero cues","sources":["kunkka","rubick","kunkka","bane"]},
+    {"match":"9170099995","label":"hero cues","sources":["jakiro"]},
+    {"match":"9169039960","label":"hero cues","sources":["brewmaster"]},
+    {"match":"9169526277","label":"split, wolves or songs","sources":["leshrac"]},
+    {"match":"9167647966","label":"split, wolves or songs","sources":["lycan"]},
+    {"match":"9169723650","label":"split, wolves or songs","sources":["largo"]},
+    {"match":"9165034472","label":"battle heroes","sources":["sniper"]},
+    {"match":"9165559999","label":"battle heroes","sources":["luna","mars"]},
+    {"match":"9166639742","label":"battle heroes","sources":["luna"]},
+    {"match":"9167618065","label":"battle heroes","sources":["magnataur"]},
+    {"match":"9166828402","label":"battle heroes","sources":["magnataur"]},
+    {"match":"9167119976","label":"battle heroes","sources":["magnataur"]},
+    {"match":"9166522960","label":"battle heroes","sources":["magnataur"]},
+    {"match":"9166189874","label":"battle heroes","sources":["mars"]},
+    {"match":"9166249949","label":"battle heroes","sources":["razor"]},
+    {"match":"9167099869","label":"battle heroes","sources":["riki"]},
+    {"match":"9166249993","label":"battle heroes","sources":["lina"]},
+    {"match":"9166999913","label":"battle heroes","sources":["tusk"]},
+    {"match":"9169591966","label":"battle heroes","sources":["venomancer"]},
+    {"match":"9169499895","label":"battle heroes","sources":["venomancer"]}
+  ],
+  "after": [
+    {"match":"9169723650","label":"Glaives","sources":["luna"]},
+    {"label":"connections","file":"connections.json","sources":["spirit_breaker","huskar","wisp"]},
+    {"label":"Linken block","file":"blocks.json","sources":["item_sphere"]},
+    {"label":"spikes and staff","file":"aim.json","sources":["lion","monkey_king"]},
+    {"match":"9165034472","label":"Invoker","sources":["invoker"]},
+    {"match":"9165034472","label":"Auras","sources":["juggernaut","item_berserkers_sabatons"]},
+    {"match":"9165034472","label":"Stances","file":"stances.json","sources":["troll_warlord","medusa","witch_doctor"]}
+  ]
+}
