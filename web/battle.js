@@ -28,9 +28,13 @@ const BattleIndex=(()=>{
   dispatch.attach(inputs,effects);
   const choices=BattleSettings.choicesFor({b,statuses,skills,effects,castKey,showCast,slot,stolen,stateAllowed,sourceKnown,hideButton});
   const {at,playbackTime}=BattleScene.open({timeline,dispatch,appendReplicas,p});
-  return {at,active,modules,heroRules:dispatch.heroRules(),hero,alive,known,disguiseStart,enhanced,stolen,
-   ...BattleSources.capabilities(b),hasCreeps:!!creeps,unitsAt,innates:lookup.innates,stateAllowed,sourceKnown,
+  const capabilities=Object.freeze(BattleSources.capabilities(b));
+  const model={at,active,modules,heroRules:dispatch.heroRules(),hero,alive,known,disguiseStart,enhanced,stolen,
+   ...capabilities,hasCreeps:!!creeps,unitsAt,innates:lookup.innates,stateAllowed,sourceKnown,
    p,skills,effects,choices,playbackTime};
+  // Keep the historical flags in place while allowing new views to pass
+  // the entire read-only feature table to the responsible source.
+  return Object.defineProperty(model,'capabilities',{value:capabilities});
  }
  function create(data,statuses,publicEvents,towers,invoked){
   if(!profile?.enabled)return initialize(data,statuses,publicEvents,towers,invoked);
