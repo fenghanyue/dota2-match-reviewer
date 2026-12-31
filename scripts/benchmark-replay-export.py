@@ -29,10 +29,12 @@ def compile_exporter(source, classes, deps):
                     *files], check=True)
 
 
-def measure(classes, deps, raw, output, compact):
+def measure(classes, deps, raw, output, compact, profile=None):
     cmd = ['java', '-XX:ActiveProcessorCount=2', '-Xmx1g',
            '-Dreplay.compact=' + str(compact).lower(), '-cp', f'{classes}:{deps}',
            'io.github.fenghanyue.dotareplay.ReplayExport', raw, output]
+    if profile is not None:
+        cmd.insert(1, '-Dreplay.profile=' + str(profile))
     start = time.monotonic()
     with subprocess.Popen(cmd, stdout=subprocess.DEVNULL) as proc:
         _, status, usage = os.wait4(proc.pid, 0)

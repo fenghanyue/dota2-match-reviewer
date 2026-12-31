@@ -1,0 +1,9 @@
+{
+  "paths": [
+    "scripts/benchmark-replay-export.py",
+    "scripts/benchmark-replay-suite.py",
+    "scripts/battle-tests/parser_profile.py",
+    "scripts/battle-tests/test_parser_profile.py"
+  ],
+  "tests": [{"command": "python3", "script": "scripts/battle-tests/test_parser_profile.py", "args": []}]
+}
