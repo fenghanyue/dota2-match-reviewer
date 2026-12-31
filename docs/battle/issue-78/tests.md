@@ -191,6 +191,30 @@ python3 scripts/audit-battle-innates.py --edda --raw raw "$DEMS" results/edda-pa
 
 真实回放的旧版对照按 [legacy.csv](../../../scripts/fixtures/battle/legacy.csv) 列出的提交生成，放到 `legacy/脚本名/比赛编号.json`。35 个脚本与比赛的配对保留各自的原始输入。地图升级另用 v0.7.0 对前 133 局生成 `legacy/map-upgrade/比赛编号.json`。
 
+### 暂停前后的天生技能时钟
+
+[历史归档](../7.42/innates.tsv)与两套运行时输出有一个已定位的时刻差异。9167599923 的风行者在服务器帧 23,254 首次从 1 层变为 2 层。用 [ClockProbe](clock/ClockProbe.java) 重新读取两次提交中的原始 Java 类，逐项对照[暂停、恢复和层数变化](results/clock-transitions.tsv)。原观察器代码摘要相同，录像开局帧都是 7,290，每帧都是 33.333335876465 毫秒。
+
+| 时钟来源 | 19,434 帧恢复时已扣除 | 23,254 帧时已扣除 | 首次层数变化 |
+| --- | ---: | ---: | ---: |
+| 16ca868e 归档 | 2,124 帧 | 3,120 帧 | 428,133 毫秒 |
+| 13d3fb0 重构前基线 | 2,125 帧 | 3,121 帧 | 428,100 毫秒 |
+
+服务器在这两个时刻记录的累计暂停帧数为 2,125 和 3,121。基线已包含 [07112239 的暂停校正](https://github.com/fenghanyue/dota2-match-reviewer/commit/071122395f0d9fdd70b9b305a729532471b6d4b3)。例如基线取 (23,254 − 7,290 − 3,121) × 33.333335876465，四舍五入得到 428,100 毫秒。继续保留 16ca868e 的原始归档值。
+
+独立核对需要可读取以上两个历史提交的 Git 仓库、同一批原始录像和 Clarity 依赖。以下示例中 `../baseline` 是 13d3fb0 检出目录。[验证器](clock/verify.py)先检查重构前后的整表字节，再对归档中每个差异重放历史代码，并核查每个原始时钟及事件。表头、重复记录、缺少场次、行顺序、非时间字段、原始暂停或时刻异常都会触发失败。
+
+```bash
+mkdir -p results/innate-before results/innate-current
+cp ../baseline/docs/battle/7.42/inventory.tsv results/innate-before/
+cp docs/battle/7.42/inventory.tsv results/innate-current/
+python3 ../baseline/scripts/audit-battle-innates.py "$DEMS" results/innate-before
+python3 scripts/audit-battle-innates.py "$DEMS" results/innate-current
+python3 docs/battle/issue-78/clock/test_verify.py
+python3 docs/battle/issue-78/clock/verify.py --dems "$DEMS" \
+  --before results/innate-before/innates.tsv --current results/innate-current/innates.tsv
+```
+
 ### 神杖与魔晶逐次核对
 
 [祈求者专项](../../../battle/heroes/invoker/audit/upgrade.py)保留了四局[原始帧证据](../../../battle/heroes/invoker/audit/choices.tsv)。两版观察器订阅同一份原始数据，16 次施放对应 14 个独立录像帧。9166599963 在第 49580、49606 帧各有两次施放。按 9166599963、9167099957、9168299909、9169499873 的顺序分别取到 7、4、1、2 帧，逐行核对角色槽位、实体句柄、神杖标记与待选球编号。
