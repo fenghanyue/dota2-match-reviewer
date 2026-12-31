@@ -35,7 +35,7 @@ function mountLayerControls(model,data,review,render,clock,{title,art,lookup}){
   if(group==='item'){
    list='<p class="battleHelp">完整版本目录 · 使用物品时显示，购买记录见战报。</p>'+
     '<input type="search" id="findItem" placeholder="搜索物品名称" aria-label="搜索物品名称">';
-   const items=[...choices.items].filter(k=>!k.startsWith('item_recipe_'));
+   const items=[...choices.items].filter(Replay.labels.itemChoice);
    items.sort((a,b)=>item(a).localeCompare(item(b),'zh-Hans'));
    list+=items.map(k=>check(k,item(k),art(k))).join('');
   }

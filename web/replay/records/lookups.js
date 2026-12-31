@@ -1,13 +1,12 @@
-function recordLabels({equipment, purchaseNotes, itemPrefixes, unitLabels, search, recapDebuffs, purchaseCounters}) {
+function recordLabels({inventory, itemPrefixes, unitLabels, search, recapDebuffs, purchaseCounters}) {
   const prefixes = Object.entries(itemPrefixes);
-  function equipmentPriority(key) {
-    for (const [prefix, value] of prefixes) if (key.startsWith(prefix)) return value.priority;
-    return owns(equipment, key) ? equipment[key] : 2;
+  function itemSettings(key) {
+    if (owns(inventory, key)) return inventory[key];
+    for (const [prefix, value] of prefixes) if (key.startsWith(prefix)) return value;
   }
-  function purchaseNote(key) {
-    for (const [prefix, value] of prefixes) if (key.startsWith(prefix)) return value.note;
-    return owns(purchaseNotes, key) ? purchaseNotes[key] : '';
-  }
+  const equipmentPriority = key => itemSettings(key)?.priority ?? 2;
+  const purchaseNote = key => itemSettings(key)?.note ?? '';
+  const itemChoice = key => !key.startsWith('item_') || itemSettings(key.slice(5))?.choice !== false;
   function unitLabel(unit, fallback) {
     for (const [part, row] of unitLabels) {
       const match =
@@ -24,5 +23,5 @@ function recordLabels({equipment, purchaseNotes, itemPrefixes, unitLabels, searc
   }
   const searchNames = key => (owns(search, key) ? search[key] : undefined);
   const recapDebuff = key => (owns(recapDebuffs, key) ? recapDebuffs[key] : undefined);
-  return Object.freeze({equipmentPriority, purchaseNote, unitLabel, searchNames, recapDebuff, purchaseCounters});
+  return Object.freeze({equipmentPriority, purchaseNote, itemChoice, unitLabel, searchNames, recapDebuff, purchaseCounters});
 }

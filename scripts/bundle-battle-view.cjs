@@ -36,16 +36,27 @@ function specialistSources(type,heroes){
 // preserve existing list order even when the registration order changes.
 function displayData(){
  const fields=['aliases','heroes','items','spells','search','effects','status','statusPrefixes',
-  'paths','emptySpellArt','placeholders','equipment','itemPrefixes','purchaseCounters','purchaseNotes','unitLabels','recapDebuffs'];
- const values=Object.create(null);
+  'paths','emptySpellArt','placeholders','itemPrefixes','unitLabels','recapDebuffs'];
+ const values=Object.create(null),knownItems=[],inventory=Object.create(null);
  for(const field of fields)values[field]=Object.create(null);
  for(const family of folders){
   const dir=path.join(root,'battle',family);
   if(!fs.existsSync(dir))continue;
   for(const id of fs.readdirSync(dir).sort()){
+   if(family==='items'&&fs.existsSync(path.join(dir,id,'manifest.json')))knownItems.push(id.slice(5));
    const file='battle/'+family+'/'+id+'/metadata.json';
    if(!fs.existsSync(path.join(root,file)))continue;
    const source=JSON.parse(read(file));
+   if(Object.hasOwn(source,'inventory')){
+    const entry=source.inventory;
+    if(family!=='items'||!/^item_[a-z0-9_]+$/.test(id)||!entry||typeof entry!=='object'||Array.isArray(entry)||
+      Object.keys(entry).some(k=>!['priority','note','choice','counter'].includes(k))||
+      entry.priority!=null&&!Number.isFinite(entry.priority)||entry.note!=null&&typeof entry.note!=='string'||
+      entry.choice!=null&&typeof entry.choice!=='boolean'||entry.counter!=null&&!Number.isInteger(entry.counter))
+     throw Error('Invalid item metadata '+file);
+    inventory[id.slice(5)]=entry;
+    delete source.inventory;
+   }
    for(const [field,table] of Object.entries(source)){
     if(!values[field]||!table||Array.isArray(table)||typeof table!=='object')throw Error('Unknown display table '+file+' '+field);
     for(const [key,value] of Object.entries(table)){
@@ -68,7 +79,13 @@ function displayData(){
  });
  values.effects=Object.fromEntries(effects);
  values.unitLabels=Object.entries(values.unitLabels).sort(ordered);
- values.purchaseCounters=Object.keys(values.purchaseCounters).sort((a,b)=>values.purchaseCounters[a]-values.purchaseCounters[b]);
+ // Catalog entries always use their own settings. An older key absent
+ // from the catalog can still use the previous importer's prefix defaults.
+ const prefixes=Object.keys(values.itemPrefixes);
+ for(const key of knownItems)if(prefixes.some(prefix=>key.startsWith(prefix)))inventory[key]??={};
+ values.inventory=inventory;
+ values.purchaseCounters=Object.keys(inventory).filter(k=>inventory[k].counter!=null)
+  .sort((a,b)=>inventory[a].counter-inventory[b].counter);
  return ' const displayData='+JSON.stringify(values)+';';
 }
 

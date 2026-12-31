@@ -1,5 +1,4 @@
 {
   "effects": {"modifier_item_dustofappearance":{"order":43,"label":"显影","source":"item_dust","beneficial":false}},
-  "equipment": {"dust":0},
-  "purchaseCounters": {"dust":3}
+  "inventory": {"priority":0,"counter":3}
 }

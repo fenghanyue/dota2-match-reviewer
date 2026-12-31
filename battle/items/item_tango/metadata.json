@@ -1,5 +1,5 @@
 {
   "items": {"tango":"树之祭祀"},
   "effects": {"modifier_tango_heal":{"order":58,"label":"树之祭祀","source":"item_tango","beneficial":true}},
-  "equipment": {"tango":0}
+  "inventory": {"priority":0}
 }

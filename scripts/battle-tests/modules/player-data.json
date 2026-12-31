@@ -7,7 +7,8 @@
     "scripts/test-talents.cjs",
     "scripts/test-art.cjs",
     "scripts/test-inventory-slots.cjs",
-    "scripts/test-frame-deltas.cjs"
+    "scripts/test-frame-deltas.cjs",
+    "scripts/test-player-metadata.cjs"
   ],
   "tests": [
     {
@@ -108,6 +109,10 @@
     },
     {
       "script": "scripts/test-frame-deltas.cjs",
+      "args": []
+    },
+    {
+      "script": "scripts/test-player-metadata.cjs",
       "args": []
     }
   ]

@@ -1,4 +1,4 @@
 {
   "effects": {"modifier_clarity_potion":{"order":103,"label":null,"source":"item_clarity","beneficial":true}},
-  "equipment": {"clarity":0}
+  "inventory": {"priority":0}
 }
