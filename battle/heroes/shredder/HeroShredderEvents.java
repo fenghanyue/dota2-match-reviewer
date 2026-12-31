@@ -931,8 +931,9 @@ final class HeroShredderEvents {
   private boolean advanceParticle(int id, Particle p, int tick) throws IOException {
     if (CHAIN_PARTICLE.equals(p.name) && rules.enabled(TIMBER)) {
       timberChain(id, p, tick);
-      if (p.used || input.now - p.created > 1200 || effects.endedParticles.contains(id))
-        return true;
+      // CP1 may take many snapshots to bind back to the caster or to the tree.
+      // Keep the original launch vector until contact, cancellation or timeout.
+      return p.used || input.now - p.created > 1200 || effects.endedParticles.contains(id);
     }
     if (effects.endedParticles.contains(id)) {
       return true;
