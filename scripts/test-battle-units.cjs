@@ -4,7 +4,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),readline=require('node:readline');
 const {load}=require('./battle-tests/player.cjs');
 const {specialists}=require('./battle-tests/specialists.cjs');
-const registry=specialists('tracks'),checks={},sources=new Map(),samples=new Map();
+const registry=specialists('tracks'),checks={},sources=new Map(),checksByMatch=new Map();
 for(const [id,rule] of registry.byId){
  if(rule.key){
   assert.equal(registry.byKey.get(rule.key),id);
@@ -15,8 +15,8 @@ for(const [id,rule] of registry.byId){
   checks[method]=fn;
  }
  for(const [match,test] of Object.entries(rule.samples||{})){
-  if(!samples.has(match))samples.set(match,[]);
-  samples.get(match).push(test);
+  if(!checksByMatch.has(match))checksByMatch.set(match,[]);
+  checksByMatch.get(match).push(test);
  }
 }
 const reports=[...registry.byId.values()].filter(rule=>rule.report);
@@ -53,7 +53,7 @@ function checkTracks(d,model){
   if(!life.some(a=>a[4]===from))assert.equal(lookup(from-1,h),undefined);
   if(!life.some(a=>a[5]===end))assert.equal(lookup(end,h),undefined);
  }
- for(const verify of samples.get(d.id)||[])verify({d,lookup,index,model});
+ for(const verify of checksByMatch.get(d.id)||[])verify({d,lookup,index,model});
  return {counts,samples,jumps,bytes:Buffer.byteLength(JSON.stringify(d.creeps))};
 }
 function checkTargets(d,{index,run,at}){
