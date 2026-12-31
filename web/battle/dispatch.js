@@ -244,7 +244,12 @@ const BattleDispatch=(()=>{
     finally{profile.leave(part)}
    }
   }
-  return Object.freeze({active,modules,facts,run,attach,first,last,after,scene,overlay,summarize,replica,replicas,heroRules:()=>overlays.map(e=>definition(e.id))});
+  // Menu rules can depend on a source's own record associations. Keep
+  // those associations private and expose just the per-cast decision.
+  function hideButton(key,c){
+   return !!instances.get(owner(key))?.api.hideButton?.(key,c);
+  }
+  return Object.freeze({active,modules,hideButton,run,attach,first,last,after,scene,overlay,summarize,replica,replicas,heroRules:()=>overlays.map(e=>definition(e.id))});
  }
  function open(inputs){
   if(!profile?.enabled)return createRoutes(inputs);

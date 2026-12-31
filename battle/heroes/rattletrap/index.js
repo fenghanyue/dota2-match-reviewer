@@ -759,6 +759,7 @@ register(
         }
       }
       return {
+        hideButton,
         on: {
           statuses: onStatuses,
           casts: onCasts,
@@ -793,7 +794,6 @@ register(
       defaultSkill,
       stateCategory,
       defaultState,
-      hideButton,
       open
     };
   }

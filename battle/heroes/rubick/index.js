@@ -808,6 +808,7 @@ register(
         }
       }
       return {
+        hideButton,
         on: {
           statuses: onStatuses,
           casts: onCasts,
@@ -846,7 +847,6 @@ register(
       defaultSkill,
       defaultState,
       stateCategory,
-      hideButton,
       hideOption,
       isStolen,
       open

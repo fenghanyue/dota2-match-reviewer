@@ -13,7 +13,7 @@ const BattleIndex=(()=>{
   const {hero,alive,known,disguiseStart,stateAllowed,sourceKnown,slot,same,showCast,knownDuring,appendReplicas}=visibility;
   const lookup=BattleInput.references({b,statuses,cfg,slot,alive,same,globals,globalRefs:BattleSettings.globalRefs});
   const dispatch=BattleDispatch.open({data,b,publicEvents,statuses,cfg,castKey,timeline});
-  const {active,modules,facts}=dispatch;
+  const {active,modules,hideButton}=dispatch;
   const effects=new Map(),contributions=[];
   const registerEffect=(order,key,value)=>contributions.push({order,key,value});
   const allowedKey=BattleSettings.permits({data,p,stolen});
@@ -26,8 +26,7 @@ const BattleIndex=(()=>{
   dispatch.run(inputs);
   const skills=BattleSettings.menu(data,b,effects,contributions);
   dispatch.attach(inputs,effects);
-  const hasEvidence=c=>!!facts.buttonEvidence?.(c);
-  const choices=BattleSettings.choicesFor({b,statuses,skills,effects,castKey,showCast,slot,stolen,stateAllowed,sourceKnown,hasEvidence});
+  const choices=BattleSettings.choicesFor({b,statuses,skills,effects,castKey,showCast,slot,stolen,stateAllowed,sourceKnown,hideButton});
   const {at,playbackTime}=BattleScene.open({timeline,dispatch,appendReplicas,p});
   return {at,active,modules,heroRules:dispatch.heroRules(),hero,alive,known,disguiseStart,enhanced,stolen,
    ...BattleSources.capabilities(b),hasCreeps:!!creeps,unitsAt,innates:lookup.innates,stateAllowed,sourceKnown,

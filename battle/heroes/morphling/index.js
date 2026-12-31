@@ -654,6 +654,7 @@ register('morphling', {}, ({validKey, finite}) => {
       }
     }
     return {
+      hideButton,
       on: {
         statuses: onStatuses,
         casts: onCasts,
@@ -690,7 +691,6 @@ register('morphling', {}, ({validKey, finite}) => {
     stateCategory,
     permit,
     panel,
-    hideButton,
     hideOption,
     open
   };

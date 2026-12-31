@@ -832,6 +832,7 @@ register('kunkka', {}, ({validKey, finite}) => {
       }
     }
     return {
+      hideButton,
       on: {
         statuses: onStatuses,
         casts: onCasts,
@@ -866,7 +867,6 @@ register('kunkka', {}, ({validKey, finite}) => {
     defaultState,
     stateCategory,
     timedState,
-    hideButton,
     open
   };
 });

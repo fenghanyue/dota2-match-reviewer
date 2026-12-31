@@ -64,6 +64,7 @@ function scenario(includeUnrelated,tracing){
       on[name]=(r,i)=>receive(name,r,i);
      return {
       on,
+      hideButton:id==='foreign'?(key,row)=>rows.castEntries[1][1]===row:undefined,
       queries:id==='foreign'?{readOnly:()=>true}:undefined,
       missed:{short:()=>true},
       after(frame){frame.used.push(id+'.after')},
@@ -95,6 +96,12 @@ function scenario(includeUnrelated,tracing){
  const read=name=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/'+name+'.js'),'utf8'),ctx,{filename:name+'.js'});
  read('replay-profile');
  read('battle/registry');
+ const register=vm.runInContext('buildBattleSources',ctx);
+ for(const spec of [
+  {aliases:['alias']},{fields:['stream']},{globals:[1]},{regionWidths:[3]},
+  {objectives:['message']},{objectiveFlag:'flag'},{capabilities:{hasPacket:'column'}}
+ ])assert.throws(()=>register(new Map([['alpha',spec],['foreign',spec]]),{}),/重复注册/);
+ assert.throws(()=>register(modules,{modifier_alias:'alpha'}),/重复注册/);
  vm.runInContext('const BattleSources=buildBattleSources(modules,bindings);',ctx);
  read('battle/timeline');
  read('battle/dispatch');
@@ -116,6 +123,10 @@ function scenario(includeUnrelated,tracing){
   const timeline=new BattleTimeline.Intervals();
   const dispatch=BattleDispatch.open({data,b,publicEvents:[{attached:true}],statuses,cfg,castKey,timeline});
   dispatch.run(Object.freeze({policy:()=>Object.freeze({})}));
+  assert.equal(dispatch.hideButton('foreign_action',b.casts[0]),false);
+  assert.equal(dispatch.hideButton('foreign_action',b.casts[2]),true);
+  assert.equal(dispatch.hideButton('alpha_key',b.casts[2]),false);
+  assert.equal(dispatch.hideButton('unused',b.casts[2]),false);
   dispatch.attach({},new Map());
   assert.equal(timeline.missed(199,208,'all'),200);
   assert.equal(timeline.missed(210,199,'all'),null);

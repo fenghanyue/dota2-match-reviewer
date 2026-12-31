@@ -108,7 +108,7 @@ const BattleSettings=(()=>{
    return k.startsWith('item_')?p.layers.items&&allowed(p,'item',k):allowed(p,'skill',k,stolen(c));
   };
  }
- function choicesFor({b,statuses,skills,effects,castKey,showCast,slot,stolen,stateAllowed,sourceKnown,hasEvidence}){
+ function choicesFor({b,statuses,skills,effects,castKey,showCast,slot,stolen,stateAllowed,sourceKnown,hideButton}){
   // Defaults are entirely versioned. Extra names (e.g. stolen abilities or
   // sub-skills absent from the hero page) require past, visible evidence.
   // Rebuild the list on opening settings, including after a backwards seek.
@@ -120,7 +120,7 @@ const BattleSettings=(()=>{
    for(const c of b?.casts||[]){
     if(!Array.isArray(c)||c[0]>time||!showCast(c,side,c[0]))continue;
     const k=castKey(c);
-    if(!validKey(k)||definition(owner(k))?.hideButton?.(k,c,hasEvidence))continue;
+    if(!validKey(k)||hideButton(k,c))continue;
     if(k.startsWith('item_'))items.add(k);
     else{
      // A clone can share the selected hero's name but never its handle.

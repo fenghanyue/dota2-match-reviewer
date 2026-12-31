@@ -647,6 +647,7 @@ register('shredder', {}, ({validKey, finite}) => {
       }
     }
     return {
+      hideButton,
       on: {
         statuses: onStatuses,
         casts: onCasts,
@@ -679,7 +680,6 @@ register('shredder', {}, ({validKey, finite}) => {
   }
   return {
     defaultSkill,
-    hideButton,
     hideOption,
     defaultState,
     stateCategory,

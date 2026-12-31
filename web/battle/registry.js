@@ -8,7 +8,7 @@ function buildBattleSources(registrations,ownership){
  // create() makes an isolated instance for each replay. The original
  // source key always wins over the roster slot of the actual caster.
  const owners=new Map(Object.entries(ownership)),streamOwners=new Map(),definitions=new Map();
- const presence=[],objectiveFlags=[],replicaKeys=new Map();
+ const presence=new Map(),objectiveFlags=new Map(),replicaKeys=new Map();
  const regionOwners=new Map(),globalOwners=new Map(),objectiveOwners=new Map();
  function route(map,key,id){
   if(map.has(key)&&map.get(key)!==id)throw Error('战斗模块重复注册 '+key);
@@ -16,9 +16,12 @@ function buildBattleSources(registrations,ownership){
  }
  for(const [id,spec] of registrations){
   route(owners,id,id);
-  for(const [feature,field] of Object.entries(spec.capabilities||{}))presence.push([feature,field]);
+  for(const [feature,field] of Object.entries(spec.capabilities||{})){
+   if(presence.has(feature))throw Error('战斗模块重复注册 '+feature);
+   presence.set(feature,field);
+  }
   if(spec.replicaKey)replicaKeys.set(id,spec.replicaKey);
-  if(spec.objectiveFlag)objectiveFlags.push([spec.objectiveFlag,id]);
+  if(spec.objectiveFlag)route(objectiveFlags,spec.objectiveFlag,id);
   for(const key of spec.aliases||[])route(owners,key,id);
   for(const field of spec.fields||[])route(streamOwners,field,id);
   for(const n of spec.regionWidths||[])route(regionOwners,n,id);

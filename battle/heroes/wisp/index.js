@@ -811,6 +811,7 @@ register(
         }
       }
       return {
+        hideButton,
         on: {
           statuses: onStatuses,
           casts: onCasts,
@@ -849,7 +850,6 @@ register(
       validConnection,
       defaultSkill,
       panel,
-      hideButton,
       defaultState,
       stateCategory,
       open

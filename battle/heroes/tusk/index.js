@@ -48,7 +48,6 @@ register(
       if (/root|ensnare|overgrowth|frostbite|entangle/.test(k)) return 'root';
       return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
     }
-    const hideButton = (k, c, hasEvidence) => k === launchSnow && hasEvidence(c);
     function open({
       millis,
       data,
@@ -1011,16 +1010,13 @@ register(
         missed: {
           channels: acceptChannel
         },
-        queries: {
-          buttonEvidence: c => snowLaunches.has(c)
-        }
+        hideButton: (k, c) => k === launchSnow && snowLaunches.has(c)
       };
     }
     return {
       defaultSkill,
       defaultState,
       stateCategory,
-      hideButton,
       open
     };
   }
