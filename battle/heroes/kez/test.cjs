@@ -40,4 +40,12 @@ plain.battle.regions = [];
 const normal = [];
 assert.equal(checkTargets(plain, load(plain), () => normal.push('unexpected')).spells, 1);
 assert.deepEqual(normal, []);
+for (const duration of [4000, 4001]) {
+  const altered = structuredClone(d);
+  const [zone] = altered.battle.regions;
+  zone[1] = zone[0] + duration;
+  let count = 0;
+  assert.equal(checkTargets(altered, load(altered), () => count++).spells, 1);
+  assert.equal(count, duration === 4000 ? 1 : 0);
+}
 console.log('PASS Kez ordinary and hooked Claw, raw handle, exact tip, three views and seven altered cases');
