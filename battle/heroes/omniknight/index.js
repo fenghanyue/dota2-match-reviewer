@@ -1,7 +1,11 @@
 register(
   'omniknight',
   {
-    aliases: ['modifier_omninight_guardian_angel', 'modifier_omninight_guardian_angel_self_buff']
+    aliases: [
+      'modifier_omninight_guardian_angel',
+      'modifier_omninight_guardian_angel_self_buff',
+      'special_bonus_unique_omniknight_guardian_angel_duration'
+    ]
   },
   ({validKey, finite}) => {
     function defaultSkill(k, mode, stolen) {
