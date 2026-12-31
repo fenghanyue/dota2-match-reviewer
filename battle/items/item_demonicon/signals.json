@@ -1,0 +1,6 @@
+{
+  "summon": {
+    "npc_dota_necronomicon_warrior_3": "item_demonicon",
+    "npc_dota_necronomicon_archer_3": "item_demonicon"
+  }
+}

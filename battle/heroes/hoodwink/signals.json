@@ -1,0 +1,11 @@
+{
+  "pulse": {
+    "hoodwink_bushwhack": "hoodwink_bushwhack",
+    "hoodwink_bushwhack_fail": "hoodwink_bushwhack"
+  },
+  "line": {
+    "hoodwink_acorn_shot_tracking": "hoodwink_acorn_shot",
+    "rbck_arcana_acorn_shot_tracking": "hoodwink_acorn_shot",
+    "hoodwink_sharpshooter_projectile": "hoodwink_sharpshooter"
+  }
+}

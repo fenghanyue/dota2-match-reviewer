@@ -5,5 +5,5 @@
   "ultimates": ["disruptor_static_storm"],
   "recommended": ["disruptor_static_storm"],
   "talents": ["special_bonus_movement_speed_20","special_bonus_unique_disruptor","special_bonus_unique_disruptor_4","special_bonus_unique_disruptor_5","special_bonus_unique_disruptor_8","special_bonus_unique_disruptor_9","special_bonus_unique_disruptor_consecutive_strike_damage","special_bonus_unique_disruptor_thunder_strike_strikes"],
-  "parameters": {"disruptor_kinetic_field":{"radius":350},"disruptor_electromagnetic_repulsion":{"innate":true},"disruptor_static_storm":{"radius":550,"talentRadius":{"special_bonus_unique_disruptor_8":75},"activeUltimate":true}}
+  "parameters": {"disruptor_kinetic_field":{"radius":350},"disruptor_electromagnetic_repulsion":{"innate":true},"disruptor_static_storm":{"radius":550,"activeUltimate":true}}
 }

@@ -1,0 +1,7 @@
+{
+  "summon": {
+    "npc_dota_visage_familiar1": "visage_summon_familiars",
+    "npc_dota_visage_familiar2": "visage_summon_familiars",
+    "npc_dota_visage_familiar3": "visage_summon_familiars"
+  }
+}

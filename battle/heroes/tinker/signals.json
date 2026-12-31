@@ -1,0 +1,12 @@
+{
+  "pulse": {
+    "tinker_turret_drop_impact": "tinker_deploy_turrets"
+  },
+  "line": {
+    "tinker_linear_missile": "tinker_deploy_turrets",
+    "tinker_machine": "tinker_march_of_the_machines"
+  },
+  "summon": {
+    "npc_dota_tinker_turret": "tinker_deploy_turrets"
+  }
+}

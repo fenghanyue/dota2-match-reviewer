@@ -8,7 +8,7 @@ deps=${CLARITY_DEPS_DIR:-"$work/deps"}
 bash "$here/desktop-deps.sh" "$deps"
 classes="$(python3 "$here/test_classes.py" "$work" "$deps")"
 if [[ $# == 0 ]]; then
-  set -- ReplayReportTest
+  set -- ReplayReportTest BattleOwnerTest
   for file in "$here/tests/"*Test.java; do set -- "$@" "$(basename "$file" .java)"; done
 fi
 for name in "$@"; do

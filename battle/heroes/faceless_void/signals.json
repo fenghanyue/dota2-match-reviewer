@@ -1,0 +1,8 @@
+{
+  "motion": {
+    "modifier_faceless_void_time_walk": true
+  },
+  "control": {
+    "modifier_faceless_void_chronosphere_freeze": true
+  }
+}

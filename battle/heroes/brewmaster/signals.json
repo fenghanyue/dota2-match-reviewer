@@ -1,0 +1,17 @@
+{
+  "pulse": {
+    "brewmaster_cinder_brew_aoe": "brewmaster_cinder_brew"
+  },
+  "summon": {
+    "npc_dota_brewmaster_earth": "brewmaster_primal_split",
+    "npc_dota_brewmaster_fire": "brewmaster_primal_split",
+    "npc_dota_brewmaster_storm": "brewmaster_primal_split",
+    "npc_dota_brewmaster_void": "brewmaster_primal_split"
+  },
+  "equivalent": {
+    "npc_dota_brewmaster_earth": "brewmaster",
+    "npc_dota_brewmaster_fire": "brewmaster",
+    "npc_dota_brewmaster_storm": "brewmaster",
+    "npc_dota_brewmaster_void": "brewmaster"
+  }
+}

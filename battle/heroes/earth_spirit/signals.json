@@ -1,0 +1,9 @@
+{
+  "summon": {
+    "npc_dota_earth_spirit_stone": "earth_spirit_stone_caller"
+  },
+  "radiusPoint": {
+    "espirit_stone_explosion": 2,
+    "earthspirit_petrify_shockwave": 3
+  }
+}

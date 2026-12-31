@@ -1,0 +1,15 @@
+{
+  "line": {
+    "lich_chain_frost": "lich_chain_frost",
+    "lich_ti8_chain_frost": "lich_chain_frost"
+  },
+  "summon": {
+    "npc_dota_lich_ice_spire": "lich_ice_spire"
+  },
+  "radiusPoint": {
+    "lich_ice_spire": 5
+  },
+  "attached": {
+    "lich_ice_spire": true
+  }
+}

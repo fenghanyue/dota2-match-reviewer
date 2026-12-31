@@ -5,5 +5,5 @@
   "ultimates": ["faceless_void_chronosphere"],
   "recommended": ["faceless_void_chronosphere"],
   "talents": ["special_bonus_unique_faceless_void","special_bonus_unique_faceless_void_2","special_bonus_unique_faceless_void_3","special_bonus_unique_faceless_void_4","special_bonus_unique_faceless_void_5","special_bonus_unique_faceless_void_6","special_bonus_unique_faceless_void_7","special_bonus_unique_faceless_void_8"],
-  "parameters": {"faceless_void_distortion_field":{"innate":true},"faceless_void_chronosphere":{"radius":500,"talentRadius":{"special_bonus_unique_faceless_void_2":125},"activeUltimate":true}}
+  "parameters": {"faceless_void_distortion_field":{"innate":true},"faceless_void_chronosphere":{"radius":500,"activeUltimate":true}}
 }

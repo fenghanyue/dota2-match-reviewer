@@ -1,0 +1,12 @@
+{
+  "summon": {
+    "npc_dota_lesser_eidolon": "enigma_demonic_conversion",
+    "npc_dota_eidolon": "enigma_demonic_conversion",
+    "npc_dota_greater_eidolon": "enigma_demonic_conversion",
+    "npc_dota_dire_eidolon": "enigma_demonic_conversion",
+    "npc_dota_dire_eidolon2": "enigma_demonic_conversion"
+  },
+  "control": {
+    "modifier_enigma_black_hole_pull": true
+  }
+}

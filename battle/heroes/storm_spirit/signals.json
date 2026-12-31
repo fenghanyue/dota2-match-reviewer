@@ -1,0 +1,8 @@
+{
+  "summon": {
+    "npc_dota_stormspirit_remnant": "storm_spirit_static_remnant"
+  },
+  "talent": {
+    "stormspirit_base_attack": "storm_spirit"
+  }
+}

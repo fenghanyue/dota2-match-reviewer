@@ -1,0 +1,11 @@
+{
+  "line": {
+    "troll_warlord_whirling_axe_ranged": "troll_warlord_whirling_axes_ranged"
+  },
+  "toggle": {
+    "modifier_troll_warlord_melee": "troll_warlord_switch_stance"
+  },
+  "control": {
+    "modifier_troll_warlord_berserkers_rage_ensnare": true
+  }
+}

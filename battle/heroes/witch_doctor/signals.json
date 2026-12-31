@@ -1,0 +1,22 @@
+{
+  "pulse": {
+    "witchdoctor_maledict_aoe": "witch_doctor_maledict"
+  },
+  "line": {
+    "witchdoctor_cask": "witch_doctor_paralyzing_cask",
+    "wd_ti8_immortal_bonkers_cask": "witch_doctor_paralyzing_cask",
+    "witchdoctor_ward_attack": "witch_doctor_death_ward"
+  },
+  "summon": {
+    "npc_dota_witch_doctor_death_ward": "witch_doctor_death_ward"
+  },
+  "toggle": {
+    "modifier_voodoo_restoration_aura": "witch_doctor_voodoo_restoration"
+  },
+  "linePrefix": {
+    "witchdoctor_cask_": "witch_doctor_paralyzing_cask"
+  },
+  "talent": {
+    "witchdoctor_maledict_projectile": "witch_doctor"
+  }
+}

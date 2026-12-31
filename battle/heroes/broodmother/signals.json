@@ -1,0 +1,6 @@
+{
+  "summon": {
+    "npc_dota_broodmother_web": "broodmother_spin_web",
+    "npc_dota_broodmother_sticky_web": "broodmother_sticky_snare"
+  }
+}

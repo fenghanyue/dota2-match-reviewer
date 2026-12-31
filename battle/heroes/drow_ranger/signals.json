@@ -1,0 +1,8 @@
+{
+  "line": {
+    "drow_multishot_proj_linear_proj": "drow_ranger_multishot",
+    "drow_arcana_multishot_linear_proj_frost": "drow_ranger_multishot",
+    "drow_silence_wave": "drow_ranger_wave_of_silence",
+    "drow_arcana_silence_wave": "drow_ranger_wave_of_silence"
+  }
+}

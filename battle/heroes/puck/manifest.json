@@ -5,5 +5,5 @@
   "ultimates": ["puck_dream_coil"],
   "recommended": ["puck_waning_rift","puck_dream_coil"],
   "talents": ["special_bonus_unique_puck","special_bonus_unique_puck_2","special_bonus_unique_puck_5","special_bonus_unique_puck_6","special_bonus_unique_puck_7","special_bonus_unique_puck_coil_damage","special_bonus_unique_puck_orb_damage","special_bonus_unique_puck_rift_radius"],
-  "parameters": {"puck_waning_rift":{"radius":400,"talentRadius":{"special_bonus_unique_puck_rift_radius":350}},"puck_phase_shift":{"channel":[1000,1750,2500,3250]},"puck_puckish":{"innate":true},"puck_dream_coil":{"activeUltimate":true}}
+  "parameters": {"puck_waning_rift":{"radius":400},"puck_phase_shift":{"channel":[1000,1750,2500,3250]},"puck_puckish":{"innate":true},"puck_dream_coil":{"activeUltimate":true}}
 }

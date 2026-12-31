@@ -5,6 +5,6 @@
   "ultimates": ["axe_culling_blade"],
   "recommended": ["axe_berserkers_call","axe_culling_blade"],
   "talents": ["special_bonus_strength_15","special_bonus_unique_axe","special_bonus_unique_axe_2","special_bonus_unique_axe_4","special_bonus_unique_axe_5","special_bonus_unique_axe_7","special_bonus_unique_axe_8","special_bonus_unique_axe_culling_blade_speed_duration"],
-  "parameters": {"axe_berserkers_call":{"radius":315,"talentRadius":{"special_bonus_unique_axe_2":70}},"axe_culling_blade":{"activeUltimate":true},"axe_one_man_army":{"innate":true}},
+  "parameters": {"axe_berserkers_call":{"radius":315},"axe_culling_blade":{"activeUltimate":true},"axe_one_man_army":{"innate":true}},
   "feed": {"modifier_axe_berserkers_call":[false,"axe_berserkers_call"]}
 }

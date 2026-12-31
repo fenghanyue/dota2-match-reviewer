@@ -1,0 +1,11 @@
+{
+  "pulse": {
+    "lone_druid_entangle_aoe": "lone_druid_entangle"
+  },
+  "summon": {
+    "npc_dota_lone_druid_bear": "lone_druid_spirit_bear"
+  },
+  "equivalent": {
+    "npc_dota_lone_druid_bear": "lone_druid"
+  }
+}

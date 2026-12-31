@@ -1,0 +1,12 @@
+{
+  "pulse": {
+    "undying_decay": "undying_decay"
+  },
+  "summon": {
+    "npc_dota_unit_tombstone1": "undying_tombstone",
+    "npc_dota_unit_tombstone2": "undying_tombstone",
+    "npc_dota_unit_tombstone3": "undying_tombstone",
+    "npc_dota_unit_tombstone4": "undying_tombstone",
+    "npc_dota_unit_tombstone5": "undying_tombstone"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "summon": {
+    "npc_dota_lycan_wolf1": "lycan_summon_wolves",
+    "npc_dota_lycan_wolf2": "lycan_summon_wolves",
+    "npc_dota_lycan_wolf3": "lycan_summon_wolves",
+    "npc_dota_lycan_wolf4": "lycan_summon_wolves"
+  }
+}

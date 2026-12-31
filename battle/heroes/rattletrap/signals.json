@@ -1,0 +1,6 @@
+{
+  "summon": {
+    "npc_dota_rattletrap_cog": "rattletrap_power_cogs",
+    "npc_dota_rattletrap_rocket": "rattletrap_rocket_flare"
+  }
+}

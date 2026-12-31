@@ -5,5 +5,5 @@
   "ultimates": ["riki_backstab"],
   "recommended": ["riki_smoke_screen","riki_backstab"],
   "talents": ["special_bonus_unique_riki_1","special_bonus_unique_riki_3","special_bonus_unique_riki_5","special_bonus_unique_riki_6","special_bonus_unique_riki_7","special_bonus_unique_riki_8","special_bonus_unique_riki_9","special_bonus_unique_riki_tricks_dmg"],
-  "parameters": {"riki_smoke_screen":{"radius":400,"talentRadius":{"special_bonus_unique_riki_7":50}},"riki_tricks_of_the_trade":{"radius":425,"channel":2000},"riki_innate_backstab":{"innate":true},"riki_backstab":{"passiveUltimate":true}}
+  "parameters": {"riki_smoke_screen":{"radius":400},"riki_tricks_of_the_trade":{"radius":425,"channel":2000},"riki_innate_backstab":{"innate":true},"riki_backstab":{"passiveUltimate":true}}
 }

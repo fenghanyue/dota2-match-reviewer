@@ -1,0 +1,9 @@
+{
+  "line": {
+    "mirana_spell_arrow": "mirana_arrow",
+    "mirana_arrow": "mirana_arrow"
+  },
+  "motion": {
+    "modifier_mirana_leap": true
+  }
+}

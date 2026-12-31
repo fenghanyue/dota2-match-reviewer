@@ -1,0 +1,12 @@
+{
+  "pulse": {
+    "ringmaster_whip_crack_impact": "ringmaster_tame_the_beasts"
+  },
+  "line": {
+    "ringmaster_wheel_dagger": "ringmaster_impalement"
+  },
+  "summon": {
+    "npc_dota_ringmaster_wheel": "ringmaster_wheel",
+    "npc_dota_ringmaster_unicycle": "ringmaster_summon_unicycle"
+  }
+}

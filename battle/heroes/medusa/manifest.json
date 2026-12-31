@@ -5,5 +5,5 @@
   "ultimates": ["medusa_stone_gaze"],
   "recommended": ["medusa_gorgon_grasp","medusa_stone_gaze"],
   "talents": ["special_bonus_intelligence_40","special_bonus_unique_medusa","special_bonus_unique_medusa_2","special_bonus_unique_medusa_5","special_bonus_unique_medusa_8","special_bonus_unique_medusa_gorgons_grasp_duration","special_bonus_unique_medusa_gorgons_grasp_radius","special_bonus_unique_medusa_snake_damage"],
-  "parameters": {"medusa_gorgon_grasp":{"radius":150,"talentRadius":{"special_bonus_unique_medusa_gorgons_grasp_radius":50}},"medusa_mana_shield":{"innate":true},"medusa_stone_gaze":{"activeUltimate":true}}
+  "parameters": {"medusa_gorgon_grasp":{"radius":150},"medusa_mana_shield":{"innate":true},"medusa_stone_gaze":{"activeUltimate":true}}
 }

@@ -1,0 +1,7 @@
+{
+  "summon": {
+    "npc_dota_beastmaster_boar": "beastmaster_summon_razorback",
+    "npc_dota_beastmaster_thunderhide": "beastmaster_summon_thunderhide",
+    "npc_dota_beastmaster_hawk": "beastmaster_summon_raptor"
+  }
+}

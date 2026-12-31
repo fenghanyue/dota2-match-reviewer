@@ -1,0 +1,12 @@
+{
+  "line": {
+    "invoker_deafening_blast": "invoker_deafening_blast"
+  },
+  "summon": {
+    "npc_dota_invoker_forged_spirit": "invoker_forge_spirit"
+  },
+  "displacement": {
+    "modifier_invoker_deafening_blast_knockback": true,
+    "modifier_invoker_deafening_blast_disarm": true
+  }
+}

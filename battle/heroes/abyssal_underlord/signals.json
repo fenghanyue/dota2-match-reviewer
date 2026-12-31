@@ -1,0 +1,12 @@
+{
+  "summon": {
+    "npc_dota_unit_underlord_portal": "abyssal_underlord_dark_portal"
+  },
+  "radiusPoint": {
+    "abyssal_underlord_firestorm_wave": 4
+  },
+  "measurement": {
+    "underlord_pitofmalice_pre": "abyssal_underlord",
+    "underlord_pitofmalice": "abyssal_underlord"
+  }
+}

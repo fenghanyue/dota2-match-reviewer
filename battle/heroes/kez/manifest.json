@@ -5,5 +5,5 @@
   "ultimates": ["kez_raptor_dance","kez_ravens_veil"],
   "recommended": ["kez_raptor_dance","kez_talon_toss","kez_shodo_sai","kez_ravens_veil"],
   "talents": ["special_bonus_unique_kez_echo_slash_strike_count","special_bonus_unique_kez_falcon_rush_attack_speed","special_bonus_unique_kez_falcon_rush_duration","special_bonus_unique_kez_kazura_katana_bleed_damage","special_bonus_unique_kez_mark_damage","special_bonus_unique_kez_raptor_dance_radius","special_bonus_unique_kez_raptor_dance_strikes","special_bonus_unique_kez_switch_weapons_swap_bonus"],
-  "parameters": {"kez_switch_weapons":{"innate":true},"kez_raptor_dance":{"radius":425,"talentRadius":{"special_bonus_unique_kez_raptor_dance_radius":50},"activeUltimate":true},"kez_ravens_veil":{"activeUltimate":true}}
+  "parameters": {"kez_switch_weapons":{"innate":true},"kez_raptor_dance":{"radius":425,"activeUltimate":true},"kez_ravens_veil":{"activeUltimate":true}}
 }

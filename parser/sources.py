@@ -5,6 +5,7 @@ only wires immutable names and providers. No reflection, classpath scanning
 or per-tick discovery is required on the phone.
 """
 import argparse
+import runpy
 import json
 from pathlib import Path
 import re
@@ -59,8 +60,6 @@ def catalog(rows):
         for name, meta in data.get('parameters', {}).items():
             parameters = (identifier(name), owner if meta.get('innate') else 'null',
                           values(meta.get('radius')), values(meta.get('channel')),
-                          strings(meta.get('talentRadius', {})),
-                          values(list(meta['talentRadius'].values())) if meta.get('talentRadius') else 'null',
                           str(bool(meta.get('activeUltimate'))).lower(),
                           str(bool(meta.get('passiveUltimate'))).lower())
             yield f'catalog.define({", ".join(parameters)});'
@@ -169,8 +168,22 @@ def providers(directory, rows):
     source = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleProviders {']
     source.extend(sections('load', 'BattleCatalog catalog', 'catalog', catalog(rows)))
     source.extend(replay(rows))
+    source.extend(runpy.run_path(str(HERE / "source_routes.py"))["routes"](rows))
     target.write_text('\n'.join(source + ['}', '']), encoding='utf8')
     return target
+
+
+def owner_tests(directory, targets):
+    runner = directory / 'BattleOwnerTest.java'
+    lines = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleOwnerTest {',
+             '    public static void main(String[] args) throws Exception {']
+    for target in targets:
+        if not re.fullmatch('[a-zA-Z][a-zA-Z0-9]*Test', target.stem):
+            raise ValueError(f'Invalid test class {target}')
+        lines.append(f'        {target.stem}.main(args);')
+    lines += ['    }', '}', '']
+    runner.write_text('\n'.join(lines), encoding='utf8')
+    return runner
 
 
 def sources(directory, tests=False):
@@ -181,6 +194,7 @@ def sources(directory, tests=False):
     for _, folder, _ in rows.values():
         files.extend(p for p in sorted(folder.glob('*.java')) if tests or not p.name.endswith('Test.java'))
     if tests:
+        files.append(owner_tests(directory, [p for p in files if p.name.endswith('Test.java')]))
         files += [HERE / 'ReplayReportTest.java', *sorted((HERE / 'tests').rglob('*.java'))]
     files.append(providers(directory, rows))
     return files

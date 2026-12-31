@@ -1,0 +1,12 @@
+{
+  "line": {
+    "tidehunter_gush": "tidehunter_gush",
+    "tidehunter_arcana_gush": "tidehunter_gush",
+    "tidehunter_gush_upgrade": "tidehunter_gush",
+    "tidehunter_anchor_chain_proj": "tidehunter_dead_in_the_water",
+    "tidehunter_arcana_anchor_chain": "tidehunter_dead_in_the_water"
+  },
+  "radiusPoint": {
+    "tidehunter_anchor_hero": 2
+  }
+}

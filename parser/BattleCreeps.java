@@ -12,6 +12,13 @@ import skadistats.clarity.processor.stringtables.*;
 /** Public map units. Keep their clocks and visibility independent of hero observations. */
 @UsesEntities @UsesStringTable("UnitNames")
 public final class BattleCreeps {
+    // CombatLogNames carries lane and attack type, EntityNames just the lane class.
+    static boolean laneTarget(String log,String actual,int team) {
+        if (!actual.equals("npc_dota_creep_lane") || (team!=2 && team!=3)) return false;
+        String prefix=team==2?"npc_dota_creep_goodguys_":"npc_dota_creep_badguys_";
+        return log.startsWith(prefix) && (log.endsWith("melee") || log.endsWith("ranged"));
+    }
+
     private static final String TYPES="CDOTA_BaseNPC_Creep_(Lane|Siege|Neutral)|CDOTA_Unit_(Roshan|Miniboss)";
     @Insert private StringTables tables;
     private final Map<DTClass,Fields> fields=new IdentityHashMap<>();

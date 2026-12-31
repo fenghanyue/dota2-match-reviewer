@@ -1,0 +1,8 @@
+{
+  "pulse": {
+    "ember_spirit_sleight_of_fist_cast": "ember_spirit_sleight_of_fist"
+  },
+  "summon": {
+    "npc_dota_ember_spirit_remnant": "ember_spirit_fire_remnant"
+  }
+}

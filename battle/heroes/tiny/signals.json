@@ -1,0 +1,11 @@
+{
+  "pulse": {
+    "tiny_avalanche_lvl1": "tiny_avalanche",
+    "tiny_avalanche_lvl2": "tiny_avalanche",
+    "tiny_avalanche_lvl3": "tiny_avalanche",
+    "tiny_avalanche_lvl4": "tiny_avalanche"
+  },
+  "line": {
+    "tiny_tree_linear_proj": "tiny_tree_channel"
+  }
+}

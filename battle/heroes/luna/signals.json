@@ -1,0 +1,10 @@
+{
+  "linePrefix": {
+    "luna_glaive_bounce": "luna_moon_glaive",
+    "luna_ti9_gold_moon_glaive_bounce": "luna_moon_glaive"
+  },
+  "line": {
+    "luna_moon_glaive_bounce": "luna_moon_glaive",
+    "luna_ti9_moon_glaive_bounce": "luna_moon_glaive"
+  }
+}

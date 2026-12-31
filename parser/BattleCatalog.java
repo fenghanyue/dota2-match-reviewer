@@ -9,8 +9,7 @@ final class BattleCatalog {
   private final Map<String, Values> data = new HashMap<>();
   private final Set<String> active = new HashSet<>(), passive = new HashSet<>();
 
-  private record Values(
-      String innate, int[] radius, int[] channel, String[] talents, int[] bonus) {}
+  private record Values(String innate, int[] radius, int[] channel) {}
 
   private BattleCatalog() {
     BattleProviders.load(this);
@@ -26,11 +25,9 @@ final class BattleCatalog {
       String innate,
       int[] radius,
       int[] channel,
-      String[] talents,
-      int[] bonus,
       boolean activeUltimate,
       boolean passiveUltimate) {
-    data.put(key, new Values(innate, radius, channel, talents, bonus));
+    data.put(key, new Values(innate, radius, channel));
     if (activeUltimate) active.add(key);
     if (passiveUltimate) passive.add(key);
   }
@@ -81,11 +78,6 @@ final class BattleCatalog {
   }
 
   static int radiusBonus(String key, Set<String> learned) {
-    Values values = INDEX.data.get(key);
-    if (values == null || learned == null) return 0;
-    int total = 0;
-    for (int i = 0; i < values.talents.length; i++)
-      if (learned.contains(values.talents[i])) total += values.bonus[i];
-    return total;
+    return BattleRules.of(key).radiusBonus(key, learned);
   }
 }
