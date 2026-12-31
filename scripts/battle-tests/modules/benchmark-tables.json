@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "scripts/battle-tests/performance/",
+    "scripts/battle-tests/test_benchmark_tables.py",
+    "scripts/battle-tests/report_benchmarks.py"
+  ],
+  "tests": [
+    {"command": "python3", "script": "scripts/battle-tests/test_benchmark_tables.py", "args": []}
+  ]
+}

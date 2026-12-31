@@ -29,6 +29,21 @@ def sequence(round_number):
     return variants[offset:] + variants[:offset]
 
 
+def roster(output):
+    # Compact files put the roster next to the clock. Read after timing and
+    # leave the full frame stream on disk between trials.
+    with output.open("rb") as stream:
+        header = stream.read(4096)
+    _, key, block = header.partition(b'"heroNames":')
+    roster, bracket, _ = block.partition(b']')
+    if not key or not bracket:
+        raise ValueError('Missing compact roster in ' + str(output))
+    names = json.loads(roster + bracket)
+    if not isinstance(names, list) or len(names) != 10 or any(not isinstance(k, str) or not k for k in names):
+        raise ValueError('Unexpected roster in ' + str(output))
+    return names
+
+
 def run(args, temp):
     manifests = {p.parent.name for p in (ROOT / 'battle').glob('*/*/manifest.json')}
     rows = {}
@@ -56,7 +71,7 @@ def run(args, temp):
                         target = work / 'output.json'
                         trial = BENCH['measure'](classes, jars, raw, target, True, profile)
                         row = dict(id=match, archive=rows[match]['sha256'], round=number,
-                                   position=position, build=build, **trial)
+                                   position=position, build=build, roster=roster(target), **trial)
                         if profile:
                             data = json.loads(profile.read_text(encoding='utf8'))
                             name = f'{match}-{number}.json.gz'
