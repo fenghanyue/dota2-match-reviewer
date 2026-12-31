@@ -16,7 +16,7 @@ function checkVision(d,model,boundaries=process.env.REPLAY_BOUNDARY_VISION==='1'
  for(const g of ['global','state','skill','item'])api.select(p,g,'all');
  p.layers.attacks=true;
  const atMs=t=>Math.floor(t*1000+.000001);
- const log=run('highlights.filter(e=>["death","tower","aegis","roshan","barracks","buyback"].includes(e[2]))');
+ const log=require('./battle-tests/vision/public-events.cjs').highlights(run);
  const visible=(mask,team)=>Number.isInteger(mask)&&((team===2?5:10)&mask)===(team===2?5:10);
  try{
   const samples=timeline({d,b,run,atMs,log,boundaries});

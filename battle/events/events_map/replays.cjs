@@ -1,13 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict');
+const publicEvents=require('../../../scripts/battle-tests/vision/public-events.cjs');
 module.exports={
  'all'({report,at,run}){
-  const globals=run('highlights.filter(e=>["death","tower","aegis","roshan","barracks","buyback"].includes(e[2]))');
+  const globals=publicEvents.highlights(run);
   for(const e of globals){
    const all=at(e[1]).globals;
    const target=all.find(g=>g.eventId===e.eventId);assert.ok(target,'missing public '+e.eventId);
    assert.equal(all.filter(g=>g.eventId===e.eventId).length,1);
-   if(e[2]==='buyback')assert.equal(target.point,null);
+   publicEvents.verify(e,target);
    for(const side of ['rad','dire'])assert.deepEqual(at(e[1],side).globals,all);
   }
   report.markers=globals.length;
