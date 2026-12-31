@@ -70,3 +70,23 @@ node scripts/run-battle-tests.cjs --module trial-recorder --out results/check-re
 ```
 
 自检在独立临时目录构造三项任务，验证乱序批次、重复占用、未完成归并、缺少输入、修改命令和输出、进程中断、跨轮拒绝，以及共享后的时间统计。
+
+## 汇总同一来源的多轮结果
+
+[compare.cjs](../../../scripts/battle-tests/trials/compare.cjs) 接受一个 JSON 配置。用 `owners` 列出全部待测来源，用 `stages` 列出阶段，用 `rounds` 指定至少三轮。每个来源的每个版本、每一轮各有一条 `runs` 记录。下表说明单条记录。
+
+| 字段 | 内容 |
+| --- | --- |
+| `owner` | 该轮指定的内部来源名 |
+| `variant` | `before` 选择历史检出，`current` 选择本分支 |
+| `round` | 从 1 开始的轮次 |
+| `paths` | 一个或多个已归并的计划目录，相对于配置所在目录。每个阶段只出现一次 |
+
+```bash
+node scripts/battle-tests/trials/test-rollup.cjs
+node scripts/battle-tests/trials/compare.cjs --input paired.json --out results/paired
+```
+
+工具要求输入仍可逐文件核验。版本间检查相同环境、实际涉及场次和对应的输入字节。先前覆盖的每场录像都要保留。跨轮检查来源文件、命令、分组及输入的一致性。每次直接执行只有一个凭据编号，多个来源引用同一凭据时，在共同消耗中只计一次。
+
+`jobs.jsonl.gz` 保留逐作业原始时间和证据摘要。`summary.json` 的 `views` 列出各轮实际及补充场次，`medians` 给出中位数和原始验收状态，`savings` 分列共同成本与追加成本。缺样、执行中断或计时缺失会阻止产出。原始断言有失败时，脚本仍会写出已花费的时间，标注失败并以非零退出。评估通过相同验收所需的时间时，应单独列出这些尝试。
