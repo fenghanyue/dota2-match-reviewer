@@ -61,4 +61,9 @@ seconds=${BATTLE_START_SECONDS:-2476}
 [[ $seconds =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid BATTLE_START_SECONDS'; exit 2; }
 adb shell am instrument -w -e importOnly "${BATTLE_IMPORT_ONLY:-false}" -e seconds "$seconds" "${args[@]}" -e raw "$raw" -e legacy "$legacy" "$name.check/$name.$driver" | tee "$stage/device.log"
 adb logcat -d -s ReplayTest:I | tail -30
-grep -q 'result=PASS' "$stage/device.log"
+if ! grep -q 'result=PASS' "$stage/device.log"; then
+  # The instrumentation process can exit before returning its result bundle.
+  adb logcat -d -b crash -t 80
+  adb logcat -d -s AndroidRuntime:E chromium:E ActivityManager:W | tail -50
+  exit 1
+fi

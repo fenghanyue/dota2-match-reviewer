@@ -2,6 +2,7 @@ package io.github.fenghanyue.dotareplay;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Debug;
@@ -24,6 +25,7 @@ public final class CameraDevice extends Instrumentation {
   private Bundle options;
   private WebView web;
   private int renderer;
+  private UiAutomation diagnostics;
 
   @Override
   public void onCreate(Bundle args) {
@@ -53,7 +55,7 @@ public final class CameraDevice extends Instrumentation {
   private String shell(String command) throws IOException {
     try (var file =
         new ParcelFileDescriptor.AutoCloseInputStream(
-            getUiAutomation().executeShellCommand(command))) {
+            diagnostics.executeShellCommand(command))) {
       return new String(file.readAllBytes(), StandardCharsets.UTF_8);
     }
   }
@@ -108,7 +110,12 @@ public final class CameraDevice extends Instrumentation {
       if (!"true".equals(js(new String(file.readAllBytes(), StandardCharsets.UTF_8))))
         throw new IOException("Camera script unavailable");
     }
+    // Only shell access is needed for process accounting. Enabling an
+    // accessibility service changes WebView rendering during the benchmark.
+    Log.i("ReplayTest", "camera ready " + id);
+    diagnostics = getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY);
     renderer = rendererPid();
+    Log.i("ReplayTest", "camera renderer " + renderer);
     String[] camera = options.getString("camera").split(",");
     int round = Integer.parseInt(camera[0]);
     for (boolean all : new boolean[] {false, true}) {
@@ -122,6 +129,7 @@ public final class CameraDevice extends Instrumentation {
                 .put("all", all)
                 .put("x", Integer.parseInt(camera[1]))
                 .put("y", Integer.parseInt(camera[2]));
+        Log.i("ReplayTest", "camera start " + config);
         var row = new JSONObject(probe(config));
         row.put("round", round).put("config", new JSONObject(config.toString()));
         row.put("webview", WebView.getCurrentWebViewPackage().versionName);
@@ -159,6 +167,7 @@ public final class CameraDevice extends Instrumentation {
       result.putString("result", "PASS camera");
       finish(Activity.RESULT_OK, result);
     } catch (Throwable t) {
+      Log.e("ReplayTest", "camera failure", t);
       result.putString("result", Log.getStackTraceString(t));
       finish(Activity.RESULT_CANCELED, result);
     }
