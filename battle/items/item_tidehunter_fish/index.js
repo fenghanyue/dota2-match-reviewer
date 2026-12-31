@@ -6,6 +6,7 @@ register(
   ({validKey, finite}) => {
     const permit = k => !(k === 'item_tidehunter_fish');
     const hideButton = k => k === 'item_tidehunter_fish';
+    const hideOption = s => s.skill === 'item_tidehunter_fish';
     const defaultState = (k, flags) => stateCategory(k, flags) !== 'other';
     const defaultItem = () => false;
     function stateCategory(k, flags) {
@@ -172,6 +173,7 @@ register(
       function paintState(ev, frame) {
         const {kind, row: r} = ev;
         const {out, t, side} = frame;
+        if (hideOption(r)) return;
         if (!p.layers.states || !stateAllowed(r, side, t) || !allowed(p, 'state', r.kind, r.flags)) return;
         if (kind === 'purge') {
           if (side === 'all' || same(r.target, side)) out.purges.add(r.target);
@@ -544,6 +546,7 @@ register(
     return {
       permit,
       hideButton,
+      hideOption,
       defaultState,
       defaultItem,
       stateCategory,

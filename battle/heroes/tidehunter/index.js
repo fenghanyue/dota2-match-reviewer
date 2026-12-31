@@ -20,7 +20,6 @@ register(
     const tideRavage = tide + 'ravage';
     const tideDead = tide + 'dead_in_the_water';
     const tideInnate = tide + 'leviathans_catch';
-    const tideFish = 'item_tidehunter_fish';
     const tideKrakenBoost = 'modifier_' + tideKraken + '_boost';
     const tideKrakenPurge = tideKraken + '_purge';
     const tideAnchorAuto = tide + 'anchor_hero';
@@ -28,7 +27,6 @@ register(
     const tideDeadMod = 'modifier_' + tideDead;
     const tideHidden = s =>
       s.skill === tideInnate ||
-      s.skill === tideFish ||
       s.kind === 'modifier_' + tideGush ||
       s.kind === 'modifier_' + tideAnchor ||
       s.kind === 'modifier_' + tideAnchor + '_caster' ||
