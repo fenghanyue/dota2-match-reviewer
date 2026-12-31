@@ -76,20 +76,35 @@ for (const change of [
   assert.throws(() => compareFrame(expected, invalid, 'altered'), /altered/);
 }
 const trace = {
-  modules: ['player.seek', 'view.map', 'view.page', 'view.canvas', 'view.statusBar', 'hero.a.view'].map(name => ({
+  modules: [
+    'player.seek',
+    'view.map',
+    'view.page',
+    'view.canvas',
+    'view.timeline',
+    'view.camera',
+    'view.portraits',
+    'view.buildings',
+    'view.pins',
+    'view.layers',
+    'view.statusBar',
+    'hero.a.view'
+  ].map(name => ({
     name,
     calls: 4
   }))
 };
 function verify(profile, evidence) {
-  const result = {frames: 4, statusPanels: 4};
+  const result = {frames: 4, statusPanels: 4, menus: 4};
   validateProfile(profile, result, {active: new Set(['a', 'b'])}, new Set(evidence));
   return result;
 }
 assert.equal(verify(trace, ['a']).inactiveHeroCalls, 0);
 assert.throws(() => verify(trace, ['b']), /without evidence/);
 assert.throws(() => verify({modules: trace.modules.slice(1)}, ['a']), /player.seek/);
-assert.throws(() => verify({modules: trace.modules.slice(0, 4)}, ['a']), /status profiling/);
+assert.throws(() => verify({modules: trace.modules.filter(m => m.name !== 'view.statusBar')}, ['a']), /status profiling/);
+assert.throws(() => verify({modules: trace.modules.filter(m => m.name !== 'view.layers')}, ['a']), /layer profiling/);
+assert.throws(() => verify({modules: [...trace.modules, trace.modules[0]]}, ['a']), /Duplicate/);
 console.log(
   'PASS exact render comparison, altered time, identity, order, precision, visibility and inactive owner controls'
 );

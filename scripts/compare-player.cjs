@@ -295,9 +295,21 @@ function compareFrame(before, after, prefix) {
 
 function validateProfile(trace, result, model, evidence) {
   const totals = new Map(trace.modules.map(m => [m.name, m.calls]));
-  for (const name of ['player.seek', 'view.page', 'view.map', 'view.canvas']) {
+  if (totals.size !== trace.modules.length) throw Error('Duplicate profile entry');
+  for (const name of [
+    'player.seek',
+    'view.page',
+    'view.map',
+    'view.canvas',
+    'view.timeline',
+    'view.camera',
+    'view.portraits',
+    'view.buildings',
+    'view.pins'
+  ]) {
     if (totals.get(name) !== result.frames) throw Error('Unexpected profile count for ' + name + ': ' + totals.get(name));
   }
+  if (totals.get('view.layers') !== result.menus) throw Error('Incomplete layer profiling');
   if (!(totals.get('view.statusBar') >= result.statusPanels)) throw Error('Incomplete status profiling');
   const owners = new Set(),
     heroes = new Set(),
