@@ -35,11 +35,17 @@ def values(raw):
 
 
 def source_keys(data):
-    # Shared numerical talent names have no unique source. Source-specific
-    # ones can appear directly on modifier rows, independently of the cast log.
+    # Numerical talents can be shared. Only explicitly attributed event keys
+    # may act as a route outside the hero's own level changes.
     yield from data['skills']
-    for talent in data.get('talents', []):
-        if talent.startswith('special_bonus_unique_'):
+    declared = data.get('eventTalents', [])
+    if not isinstance(declared, list) or len(set(declared)) != len(declared):
+        raise ValueError(f"Invalid event talents in {data['id']}")
+    talents = data.get('talents', [])
+    if any(key not in talents for key in declared):
+        raise ValueError(f"Undeclared event talent in {data['id']}")
+    for talent in talents:
+        if talent.startswith('special_bonus_unique_') or talent in declared:
             yield talent
 
 
