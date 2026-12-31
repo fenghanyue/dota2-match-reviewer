@@ -83,6 +83,7 @@ module.exports=function runFixtureTests(
   assert.ok(m.at(1789.8,'all').flights.some(f=>f.key===hook&&!f.retract),'miss outgoing');
   const ret=m.at(1790.5,'all').flights.find(f=>f.key===hook&&f.retract);
   assert.ok(ret&&ret.target===-1&&ret.targetHandle===0,'miss retract empty');
+  assert.equal(ret.catchUnit,null,'empty return keeps an explicit null unit');
   assert.equal(m.at(1790.2,'all').areas.some(a=>a.key===hook),false,'miss has no impact');
   assert.equal(m.at(1790.5,'all').connections.length,0,'miss has no connection');
   assert.equal(m.at(1790.5,'all').moves.length,0,'miss has no move');
