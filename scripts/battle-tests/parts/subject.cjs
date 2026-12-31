@@ -42,7 +42,7 @@ function subject(root, prior) {
 
 // Include the evaluated JS, independent test rules and version inputs. A
 // changed checkout cannot silently consume another build's checkpoints.
-function identity(root, prior) {
+function inventory(root, prior) {
   const files = new Set(['scripts/measure-battle.cjs', 'scripts/fixtures/battle/samples.csv',
     'scripts/fixtures/battle/baseline-19.csv']);
   for (const name of ['catalog', 'battle-behavior', 'items-coverage', 'skills-coverage']) {
@@ -57,12 +57,20 @@ function identity(root, prior) {
   include('web', /\.js$/);
   include('scripts', /^(?:battle-(?:mechanics|timing|innates|evidence)|check-battle-vision|test-battle|player-source)\.cjs$/);
   if (!prior) {
+    files.delete('scripts/test-battle.cjs');
     files.add('scripts/fixtures/battle/coverage-13d3fb0.json');
+    include('web', /(?:\/(?:manifest|metadata|layout)\.json|^replay\.html)$/);
+    include('scripts', /^(?:build-player(?:-lock)?|bundle-(?:battle-.+|labels))\.cjs$/);
     include('scripts/battle-tests', /^(?:(?:measure|vision)\/.*|player|specialists|records)\.cjs$/);
-    include('battle', /\/(?:manifest\.json|(?:mechanics|vision|measure|evidence)\.cjs|[^/]+\.js)$/);
+    include('battle', /\/(?:(?:manifest|metadata)\.json|(?:mechanics|vision|measure|evidence)\.cjs|[^/]+\.js)$/);
   }
   const hash = createHash('sha256').update(process.version);
-  for (const file of [...files].sort()) hash.update(file + '\0' + digest(path.join(root, file)));
-  return hash.digest('hex');
+  const entries = {};
+  for (const file of [...files].sort()) {
+    entries[file] = digest(path.join(root, file));
+    hash.update(file + '\0' + entries[file]);
+  }
+  return {node: process.version, prior, source: hash.digest('hex'), files: entries};
 }
-module.exports = {subject, identity, tables};
+const identity = (root, prior) => inventory(root, prior).source;
+module.exports = {subject, identity, inventory, tables};

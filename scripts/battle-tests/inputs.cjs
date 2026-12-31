@@ -8,9 +8,9 @@ const {json} = require('./catalog.cjs');
 
 function digest(file) {
   const hash = createHash('sha256');
-  const buffer = Buffer.alloc(1024 * 1024);
   const fd = fs.openSync(file, 'r');
   try {
+    const buffer = Buffer.alloc(Math.min(1024 * 1024, Math.max(1, fs.fstatSync(fd).size)));
     let count;
     while ((count = fs.readSync(fd, buffer, 0, buffer.length)) > 0) hash.update(buffer.subarray(0, count));
   } finally {

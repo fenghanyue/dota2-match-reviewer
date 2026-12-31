@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const {load}=require('../../test-battle.cjs');
+const {load}=require('../player.cjs');
 const {auditInnates}=require('../../battle-innates.cjs');
 const {checkFields}=require('../../battle-evidence.cjs');
 const {checkVision}=require('../../check-battle-vision.cjs');

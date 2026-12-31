@@ -7,16 +7,18 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const {parseArgs} = require('node:util');
 const {samples, root} = require('./battle-tests/catalog.cjs');
-const {subject, identity} = require('./battle-tests/parts/subject.cjs');
+const {subject, inventory} = require('./battle-tests/parts/subject.cjs');
+const {lock} = require('./battle-tests/parts/lock.cjs');
 const {snapshot, keyFor, read, write} = require('./battle-tests/parts/store.cjs');
 
 function parse(args) {
   const name = {type:'string'}, flag = {type:'boolean'};
   const {values:v} = parseArgs({args, options: {
     root:name, replays:name, parts:name, group:name, shard:name, merge:name,
-    'legacy-suite':flag, id:{...name,multiple:true}, list:flag
+    'legacy-suite':flag, id:{...name,multiple:true}, list:flag, sources:flag
   }});
   if (!v.parts || !v.replays) throw Error('Set --replays DIR and --parts DIR');
+  if (v.sources && !v.list) throw Error('--sources requires --list');
   if (v.merge && (v.shard || v.id || v.list)) throw Error('Merge must include the complete group');
   const {groups} = samples();
   const group = v.group || 'samples';
@@ -30,7 +32,7 @@ function parse(args) {
     root:path.resolve(v.root || root), parts:path.resolve(v.parts,group), group,
     replays:path.resolve(v.replays), full:group==='samples', prior:!!v['legacy-suite'],
     ids:ids.filter((id,i)=>i%width===slot-1 && (!v.id || v.id.includes(id))),
-    shard:slot+'-of-'+width, output:v.merge && path.resolve(v.merge), list:!!v.list
+    shard:slot+'-of-'+width, output:v.merge && path.resolve(v.merge), list:!!v.list, sources:!!v.sources
   };
 }
 
@@ -55,10 +57,14 @@ async function main(args) {
   const create = subject(options.root, options.prior);
   // Force generation of an up-to-date offline player, if the build needs it.
   create();
-  options.source = identity(options.root, options.prior);
-  if (options.list) return console.log(JSON.stringify(options, null, 2));
+  const inputs = inventory(options.root, options.prior);
+  options.source = inputs.source;
+  if (options.list) {
+    if (options.sources) options.sources = inputs;
+    return console.log(JSON.stringify(options, null, 2));
+  }
+  lock(options.parts, inputs);
   if (options.output) return require('./battle-tests/parts/merge.cjs').merge(options, create());
-  fs.mkdirSync(options.parts, {recursive:true});
   const log = path.join(options.parts, 'shard-' + options.shard + '.ndjson');
   for (const id of options.ids) {
     const file = path.join(options.replays, id + '.json');

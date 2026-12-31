@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {parse} = require('../measure-battle-parts.cjs');
+const {lock} = require('./parts/lock.cjs');
 const {append} = require('./parts/merge.cjs');
 const {snapshot, write, read} = require('./parts/store.cjs');
 const {when} = require('./measure/helpers.cjs');
@@ -50,6 +51,12 @@ function single(id, value, first) {
 }
 
 function verify(dir) {
+  const source = {node:process.version, prior:false, source:'current', files:{'site.js':'abc'}};
+  lock(dir, source);
+  lock(dir, source);
+  assert.throws(() => lock(dir, {...source, files:{'site.js':'changed'}}), /site.js/);
+  assert.throws(() => lock(dir, {...source, files:{}}), /site.js/);
+  assert.throws(() => lock(dir, {...source, node:'other'}), /node/);
   const ctx = inventory();
   for (const [id, value] of [['0000000001',8],['0000000002',3]]) {
     const key = {id,source:'current'};
