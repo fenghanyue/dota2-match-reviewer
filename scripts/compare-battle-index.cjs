@@ -9,12 +9,13 @@ const {parseArgs}=require('node:util');
 const fields=['match','beforeSha256','afterSha256','status','scenes','playbackQueries','heroQueries','choices',
  'activeModules','activeHeroes','activeItems','activeUnits','activeEvents','outsideRosterHeroes','inactiveHeroCalls','detail'];
 
-function loader(files,source,tracing){
+function loader(files,source,tracing,settingsOnly=false){
  const storage=new Map();
  const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
  const ctx=vm.createContext({console,URLSearchParams,location:{search:''},localStorage,fetch:()=>new Promise(()=>{})});
  const run=src=>vm.runInContext(src,ctx);
  for(const file of files)vm.runInContext(source(file),ctx,{filename:file});
+ if(settingsOnly)return run('({api:BattleIndex,effects:Replay.effect,keys:typeof BattleOwnership==="undefined"?[]:Object.keys(BattleOwnership)})');
  return raw=>{
   storage.clear();
   ctx.fixture=JSON.parse(raw);
@@ -28,12 +29,12 @@ function loader(files,source,tracing){
   };
  };
 }
-function baselineLoader(root){
+function baselineLoader(root,settingsOnly=false){
  const source=file=>fs.readFileSync(path.resolve(root,'web',file),'utf8');
  const scripts=Array.from(source('replay.html').matchAll(/<script src="([a-z0-9.-]+\.js)"><\/script>/g),m=>m[1]);
  const files=scripts.filter(file=>!['battle-draw.js','battle-view.js','map-tiles.js'].includes(file));
  if(!files.includes('battle.js')||!files.includes('replay.js'))throw Error('Expected a baseline replay.html');
- return loader(files,source,false);
+ return loader(files,source,false,settingsOnly);
 }
 
 // Compare across VM realms. Keep undefined, array holes, property order,
@@ -58,6 +59,52 @@ function same(a,b,where){
   if(k!==other[i])throw Error(where+'.keys['+i+'] old='+k+' new='+other[i]);
   if(!Object.is(a[k],b[k]))same(a[k],b[k],where+'.'+k);
  }
+}
+// A separate run keeps a full dictionary walk out of the per-replay
+// lifecycle measurements. Include names with zero recorded occurrences.
+function verifyCatalog(baseline){
+ const player=require('./player-source.cjs');
+ const before=baselineLoader(baseline,true);
+ const after=loader(player.files('battle'),player.source,false,true);
+ const a=before.api,b=after.api,p=a.defaults();
+ same(before.effects,after.effects,'catalog.effects');
+ same(p,b.defaults(),'catalog.defaults');
+ const keys=new Set(after.keys),kinds=new Set(Object.keys(before.effects));
+ for(const file of ['battle.js','replay.js','battle-view.js']){
+  const text=fs.readFileSync(path.resolve(baseline,'web',file),'utf8');
+  for(const entry of text.matchAll(/['"](modifier_[a-z0-9_]+)['"]/g))kinds.add(entry[1]);
+ }
+ for(const k of kinds)keys.add(k);
+ for(const k of after.keys)if(!k.startsWith('special_bonus_'))keys.add('modifier_'+k);
+ const catalog=require('./catalog-7.42.json');
+ for(const name of Object.keys(catalog.abilities))keys.add(name);
+ for(const name of Object.keys(catalog.items))keys.add('item_'+name);
+ const inventory=fs.readFileSync(path.resolve(__dirname,'../docs/battle/7.42/inventory.tsv'),'utf8');
+ for(const row of inventory.split('\n')){
+  const key=row.split('\t',1)[0];
+  if(/^[a-z0-9_]{1,96}$/.test(key))keys.add(key);
+ }
+ let calls=0;
+ function check(where,method,...args){
+  same(a[method](...args),b[method](...args),where);
+  calls++;
+ }
+ const flags=[undefined,...Array.from({length:16},(_,i)=>i),16,32,64,128];
+ for(const k of keys){
+  for(const mask of flags){
+   for(const method of ['category','priority'])check(method+'.'+k+'.'+mask,method,k,mask);
+   check('state.'+k+'.'+mask,'chosen',p,'state',k,mask);
+  }
+  for(const mode of ['default','none','all','ultimate']){
+   for(const group of ['item','skill'])for(const copied of [false,true]){
+    p[group+'Mode']=mode;
+    check(group+'.'+mode+'.'+k+'.'+copied,'chosen',p,group,k,copied);
+   }
+  }
+  const probes=new Set([...kinds,undefined,'modifier_'+k,'modifier_'+k+'_stun']);
+  for(const kind of probes)check('timedState.'+k+'.'+kind,'timedState',k,kind);
+ }
+ console.log('Catalog keys',keys.size,'effect entries',Object.keys(before.effects).length,'queries',calls);
 }
 function schedule(data){
  const duration=Math.round(data.duration*1000);
@@ -193,8 +240,13 @@ function compare(id,options,legacy,current,archive){
 function main(){
  const {values,positionals}=parseArgs({allowPositionals:true,options:{
   baseline:{type:'string'},input:{type:'string'},after:{type:'string'},out:{type:'string'},
-  count:{type:'string'},profile:{type:'boolean'}
+  count:{type:'string'},profile:{type:'boolean'},catalog:{type:'boolean'}
  }});
+ if(values.catalog){
+  if(!values.baseline||values.input||values.after||values.out||values.count||values.profile||positionals.length)
+   throw Error('Supply --catalog --baseline DIR separately from per-game comparisons');
+  return verifyCatalog(values.baseline);
+ }
  if(!values.baseline||!values.input||!values.out)throw Error('Supply --baseline DIR --input DIR --out FILE.tsv [--count N] [--profile] [id ...]');
  const ids=positionals.length>0?positionals:fs.readdirSync(values.input).filter(f=>/^\d+\.json$/.test(f)).map(f=>f.slice(0,-5));
  if(!ids.length||ids.some(id=>!/^\d+$/.test(id))||new Set(ids).size!==ids.length)throw Error('Expected distinct numeric match IDs');

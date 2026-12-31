@@ -54,10 +54,10 @@ flowchart LR
 
 ### 一局录像如何运行
 
-1. 构建时收集每个目录的 `manifest.json` 和手写 `index.js`。清单提供技能键，注册声明可补充 `aliases`、`fields`、`globals`、`objectives`、`outputs` 等。播放器加载脚本时只登记元数据与工厂。构建产物由开发、测试和打包入口生成，分支提交包含源码。
+1. 构建时收集每个目录的 `manifest.json` 和手写 `index.js`。清单提供技能键和专属天赋键，注册声明可补充 `aliases`、`fields`、`globals`、`objectives`、`outputs` 等。构建脚本实际运行注册表，逐个核对完整键、来源及字段冲突，再原子替换离线脚本。播放器加载脚本时只登记元数据与工厂。构建产物由开发、测试和打包入口生成，分支提交包含源码。
 2. `BattleIndex.owner(key)` 优先使用完整键。导入的旧修饰器名可按别名和已有前缀回溯。`BattleIndex.involved(data, publicEvents)` 纳入阵容、已记录技能与物品、原始表、状态日志和事件，缺字典的旧数据还读取开局及后续帧槽位。`model.active` 记录相关来源，`model.modules` 只列出实际开启的索引实例。某件装备落地、转手、消耗后，其先前记录仍要能回拖查看。
 3. 同一条施法记录 `c` 用 `names[c[1]]` 决定机制来源。施法者与目标槽位分别是 `c[2]`、`c[3]`。施法实体、能力、目标的完整句柄保留在 `c[5..7]`，控制玩家在 `c[12]`。非选中单位还可有日志对应槽位 `c[22]`、单位名引用 `c[23]` 和所有者槽位 `c[24]`。这些字段保持独立。拉比克偷取、变体精灵复制、反弹、幻象和召唤物都可能使机制来源与实际单位不同。
-4. `open()` 每局只为相关来源调用一次。每个来源拿到独立的只读记录列表，`rows.castEntries` 保留原始施法行号。原始记录作为公共事实读取。需要关联其他技能时使用 `queries` 发布读取函数。调度器拒绝重名，并在分发前冻结 `facts`。状态修正入口 `refine` 和菜单注册限制在所属来源。显示旧图标与真实来源不一致时保留状态的 `sourceKey` 路由。
+4. `open()` 每局只为相关来源调用一次。每个来源拿到独立的只读记录列表，`rows.castEntries` 保留原始施法行号。原始记录作为公共事实读取。需要关联其他技能时使用 `queries` 发布读取函数。调度器拒绝重名，并在分发前冻结 `facts`。状态修正入口 `refine` 和菜单注册限制在所属来源。显示旧图标与真实来源不一致时保留状态的 `sourceKey` 路由。筛选面板逐条调用本局对应实例的 `hideButton(key, cast)`，例如海民滚雪球的二次按钮配对集合只留在海民实例里。
 5. 分发顺序沿用旧版的准备阶段、状态、公告、施放、动作、连接、区域、引导、飞行、位移和命中。`index.before()` 指定原生扩展表与这些记录的先后关系。`index.add()` 只登记区间、原始行和所属来源的回调。区间左闭右开，查询依据目标时刻，倒放和重复跳转保持同一结果。
 6. 帧循环调用时间命中的回调和本局激活的附加轨迹。专项用 `index.request(frame, phase)` 请求本帧的 `after`、`summary` 或 `finish`。同一请求重复出现只登记一次。谜团与虚空假面分别使用私有区域计数，祸乱之源与寒冬飞龙也只在自己的帧内保存待处理数据。原有专用绘图按 `model.heroRules` 顺序交给显示层，以 `drawWhen` 标明所需非空字段。
 7. 换局时建立新模型。旧模型不持有新局的偏好、状态、索引或观测缓存。开启 `?profile=1` 或 `ReplayProfile.start()` 后，`index.*` 记录各职责，`hero.<id>.index`、`item.<id>.scene` 等记录来源的调用次数、事件数、自身与总耗时。关闭时直接走处理函数。
@@ -88,14 +88,37 @@ node scripts/test-battle-faceless-void.cjs "$EXPORTS"
 `$BASELINE` 指向 13d3fb0 的独立工作树，`$EXPORTS` 为基线紧凑 JSON 所在的绝对目录。下列命令让两版页面读取完全相同的单局输入。加入 `--after "$CURRENT_EXPORTS"` 可以再比较迁移后的独立导出目录。末尾给出比赛号并对应修改 `--count` 即可只复测指定录像。
 
 ```sh
+node scripts/compare-battle-index.cjs --baseline "$BASELINE" --catalog
 node --max-old-space-size=2304 scripts/compare-battle-index.cjs \
   --baseline "$BASELINE" --input "$EXPORTS" --count 165 --profile \
   --out docs/battle/issue-78/index-scenes.tsv
 ```
 
+`--catalog` 在独立进程核对筛选，逐局对照仍按实际参与者初始化。取 7.42 清单、原版状态目录、播放器中的修饰器名与归属键的并集，包含样本中出现 0 次的名称。对每个名称比较状态分类、优先级、筛选模式和原版修饰器组合的计时结果。5,239 个名称、267 条状态目录记录及 2,184,560 次查询一致。此检查曾发现 `special_bonus_unique_omniknight_guardian_angel_duration` 旧键的默认分类差异，现由全能骑士专项保留兼容别名。
+
 对照从真实页面加载脚本，先比配对状态、筛选目录、默认值、分类和计时规则。三种视角下分别在开局、末尾和中途重新打开筛选。每局取起止边界、按事件时间分位选出的 240 个附近时刻、均匀分布的 240 个时刻。去重后按固定顺序打乱，再重复最初 10 次查询。默认和全选两种设置均检查三种视角，逐字段比较整个场景和短区间补帧。默认设置下另逐人比较位置、可见性、伪装起点、存活与私有计数。包含兵线和野怪的录像在两种设置的全图视角都比较单位快照。逐帧对象比较使用精确值并保留字段存在性和顺序，覆盖 `Map`、`Set`、`undefined` 和 `-0`。这是场景数据对照，页面绘制与设备帧率另行验收。
 
 `MATCH` 表示所列查询全部一致。`DIFF` 给出首处差异和位置。`BOTH_REJECTED` 单列两版在载入阶段以相同错误拒绝的录像。命令分别以 0、1、2 退出，存在差异时优先返回 1。分析开启时另用测试侧基于原始记录的来源索引交叉核对阵容外调用，统计对象为索引构造、专项校验与场景回调。
+
+### 独立移除演练
+
+在隔离副本移出痛苦女王整个目录并重建播放器，使用阵容和关联记录均无痛苦女王的录像 `9165249190`，与同版本完整播放器逐项比较。两边的 2,994 个场景、2,994 次补帧查询、74,850 次人物查询和 9 次筛选结果完全相同。移除后的模型实际启用 10 个英雄、50 个物品、22 个其他来源、5 个独立事件模块，无关英雄索引调用为 0。该演练验证前端场景、播放查询和筛选。带专属输出字段的来源连同字段声明一起移除时，已删除来源的静态空字段和菜单也会消失。
+
+以下命令只在新建的临时副本中移出目录，`$EXPORTS` 使用绝对路径。
+
+```sh
+node scripts/build-player.cjs --if-needed
+complete="$PWD"
+sample=$(mktemp -d)
+cp -R web battle scripts "$sample/"
+mv "$sample/battle/heroes/queenofpain" "$sample/removed-queenofpain"
+(
+  cd "$sample" &&
+  node scripts/build-player.cjs --if-needed &&
+  node scripts/compare-battle-index.cjs --baseline "$complete" --input "$EXPORTS" \
+    --profile --count 1 --out "$sample/omitted.tsv" 9165249190
+)
+```
 
 ### 既有反例 9165190982
 
