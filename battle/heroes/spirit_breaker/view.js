@@ -220,6 +220,16 @@ register('spirit_breaker',{},({color,art,title,clamp,switchText,switchName,esc,t
     ink = '--mark-color:' + tint + ';';
   if (!pinAnnotation(pin, m.caption ? clock ? 66 : 43 : clock ? 42 : 18, 18, cls, markup(true), ink, false, true)) pinAnnotation(pin, 18, 18, cls, markup(false), ink, false, true);
  }
+ // Greater Bash knockback and Nether Strike movement are synthesized by
+ // this hero's state and preparation records, independent of the moves table.
+ function move({viewport:{px},paint:{circle,arrow}},m){
+  if (m.arc) return;
+  const from = px(m.origin), to = px(m.dest);
+  if (Math.hypot(from[0] - to[0], from[1] - to[1]) < 4) return;
+  circle(...from, 4, null, '#ffda8a', 1.2);
+  arrow(from, to, '#ffd282ad', 1.3, true);
+  circle(...to, 4, '#ffda8a55', '#ffda8a');
+ }
  function trail({viewport:{px},paint:{path,circle}},m){
   const trail = m.trail.map(px),
     tint = '#ffad53';
@@ -231,5 +241,5 @@ register('spirit_breaker',{},({color,art,title,clamp,switchText,switchName,esc,t
   path(trail, tint, 2.6);
   circle(...trail[0], 2.5, tint);
  }
- return {area,connection,cast,action,flight,flightLabel,hit,channel,timer,trail};
+ return {area,connection,move,cast,action,flight,flightLabel,hit,channel,timer,trail};
 });
