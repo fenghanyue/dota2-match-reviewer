@@ -50,9 +50,22 @@ const BattleScene = (() => {
         profile.leave(token);
       }
     }
+    function measureCandidate(event, side) {
+      const token = profile.owner(event.source, 'playback');
+      try {
+        return event.accept(event.row, side);
+      } finally {
+        profile.leave(token);
+      }
+    }
     function playbackTime(from, to, side) {
-      const missed = timeline.missed(millis(from), millis(to), side);
-      return missed === null ? to : missed / 1000;
+      const token = profile?.enabled ? profile.enter('index.playback') : null;
+      try {
+        const missed = timeline.missed(millis(from), millis(to), side, token ? measureCandidate : null);
+        return missed === null ? to : missed / 1000;
+      } finally {
+        if (token) profile.leave(token);
+      }
     }
     return Object.freeze({at, playbackTime});
   }

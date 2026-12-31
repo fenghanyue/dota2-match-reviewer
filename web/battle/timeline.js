@@ -71,7 +71,7 @@ const BattleTimeline = (() => {
       }
     }
     // A source may request one original frame for a completely missed span.
-    missed(from, to, side) {
+    missed(from, to, side, check) {
       if (to <= from || to - from > 1000) return null;
       let selected = null;
       for (let i = Math.floor(from / 1000); i <= Math.floor(to / 1000); i++) {
@@ -81,7 +81,7 @@ const BattleTimeline = (() => {
             e.from > from &&
             e.end <= to &&
             (selected === null || e.from < selected) &&
-            e.accept(e.row, side)
+            (check ? check(e, side) : e.accept(e.row, side))
           )
             selected = e.from;
       }

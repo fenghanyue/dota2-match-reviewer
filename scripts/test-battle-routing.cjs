@@ -29,15 +29,17 @@ function comparisons(){
   [new Int32Array([1]),new Uint32Array([1])]
  ])assert.throws(()=>same(left,right,'mismatch'),/mismatch/);
  const groups={heroes:['alpha'],items:['item_tool'],events:['events_other'],units:['unit']};
- const expected={scenes:3,choices:2};
+ const expected={scenes:3,playbackQueries:4,choices:2};
  const modules=['create','input','references','routing','dispatch','settings'].map(name=>({name:'index.'+name,calls:1}));
- modules.push({name:'index.scene',calls:3},{name:'index.timeline',calls:3},{name:'index.choices',calls:2});
+ modules.push({name:'index.scene',calls:3},{name:'index.timeline',calls:3},
+  {name:'index.playback',calls:4},{name:'index.choices',calls:2});
  for(const origin of ['hero.alpha','item.item_tool','event.events_other','unit.unit'])modules.push({name:origin+'.index',calls:1});
  requireProfile({modules},groups,expected);
  for(const missing of modules)
   assert.throws(()=>requireProfile({modules:modules.filter(m=>m!==missing)},groups,expected),/profile/i);
  assert.throws(()=>requireProfile({modules:modules.concat(modules[0])},groups,expected),/duplicate profile/i);
- assert.throws(()=>requireProfile({modules},groups,{scenes:4,choices:2}),/index.scene/);
+ assert.throws(()=>requireProfile({modules},groups,{...expected,scenes:4}),/index.scene/);
+ assert.throws(()=>requireProfile({modules},groups,{...expected,playbackQueries:3}),/index.playback/);
 }
 
 function indentation(){
@@ -135,8 +137,9 @@ function scenario(includeUnrelated,tracing){
  read('battle/visibility');
  read('battle/validation');
  read('battle/dispatch');
+ read('battle/scene');
  const {BattleSources,BattleTimeline,BattleDispatch,ReplayProfile}=vm.runInContext('({BattleSources,BattleTimeline,BattleDispatch,ReplayProfile})',ctx);
- const {BattleVisibility,BattleEvidence}=vm.runInContext('({BattleVisibility,BattleEvidence})',ctx);
+ const {BattleVisibility,BattleEvidence,BattleScene}=vm.runInContext('({BattleVisibility,BattleEvidence,BattleScene})',ctx);
  assert.equal(BattleSources.owner('modifier_foreign_action_suffix'),'foreign');
  assert.equal(BattleSources.owner('modifier_alias'),'foreign');
  assert.equal(BattleSources.owner('missing_key'),null);
@@ -183,6 +186,10 @@ function scenario(includeUnrelated,tracing){
   dispatch.attach({},new Map());
   assert.equal(timeline.missed(199,208,'all'),200);
   assert.equal(timeline.missed(210,199,'all'),null);
+  const {playbackTime}=BattleScene.open({timeline});
+  assert.equal(playbackTime(0.199,0.208,'all'),0.2);
+  assert.equal(playbackTime(0.2,0.208,'all'),0.208);
+  assert.equal(playbackTime(0.21,0.199,'all'),0.199);
   assert.ok(!dispatch.modules.has('unused'));
   for(const id of observations)assert.ok(dispatch.modules.has(id),id);
   return t=>{
@@ -224,6 +231,8 @@ function scenario(includeUnrelated,tracing){
   assert.equal(profile.modules.find(m=>m.name==='unit.foreign.validate').calls,1);
   assert.equal(profile.modules.find(m=>m.name==='unit.foreign.query').calls,12);
   assert.equal(profile.modules.find(m=>m.name==='unit.alpha.visibility').calls,8);
+  assert.equal(profile.modules.find(m=>m.name==='index.playback').calls,6);
+  assert.equal(profile.modules.find(m=>m.name==='unit.alpha.playback').calls,2);
   assert.ok(profile.modules.every(m=>!m.name.includes('.unused.')));
   for(const id of observations)assert.ok(profile.modules.every(m=>!m.name.endsWith('.'+id+'.scene')));
  }else assert.equal(profile.modules.length,0);

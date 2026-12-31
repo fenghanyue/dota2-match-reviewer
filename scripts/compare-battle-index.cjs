@@ -142,7 +142,7 @@ function requireProfile(trace,groups,result){
  if(counts.size!==trace.modules.length)throw Error('Duplicate profile entry');
  for(const [name,expected] of Object.entries({
   create:1,input:1,references:1,routing:1,dispatch:1,settings:1,
-  scene:result.scenes,timeline:result.scenes,choices:result.choices
+  scene:result.scenes,timeline:result.scenes,playback:result.playbackQueries,choices:result.choices
  })){
   const calls=counts.get('index.'+name);
   if(calls!==expected)throw Error('Profile index.'+name+' expected '+expected+' calls, saw '+calls);
@@ -226,7 +226,7 @@ function verify(before,after,result,archive){
   result.inactiveHeroCalls=0;
   const unhandled=[],inactive=new Set();
   for(const metric of trace.modules){
-   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|validate|status|query|visibility)$/.exec(metric.name);
+   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|playback|validate|status|query|visibility)$/.exec(metric.name);
    if(match&&(!b.modules.has(match[1])||!possible.has(match[1])||!evidence.has(match[1]))){
     inactive.add(match[1]);
     result.inactiveHeroCalls+=metric.calls;
