@@ -1,7 +1,7 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayExport.*;
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
+import static io.github.fenghanyue.dotareplay.ReplayIO.*;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;

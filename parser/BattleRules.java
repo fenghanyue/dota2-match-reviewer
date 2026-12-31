@@ -41,7 +41,7 @@ final class BattleRules {
 
   BattleRules(String build, ReplayProfile profile) {
     this.profile = profile;
-    known = ReplayExport.hasSupportedMap(build);
+    known = ReplayInput.hasSupportedMap(build);
     disabled =
         new HashSet<>(Arrays.asList(System.getProperty("replay.disableRules", "").split(",")));
   }
@@ -229,7 +229,7 @@ final class BattleRules {
   static boolean targetMatches(String log, String actual, int team) {
     return log != null
         && actual != null
-        && (sameUnit(log, actual) || BattleCreeps.laneTarget(log, actual, team));
+        && (sameUnit(log, actual) || ReplayLaneUnits.laneTarget(log, actual, team));
   }
 
   static boolean samePacketSpawn(String key) {

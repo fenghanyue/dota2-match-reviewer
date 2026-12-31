@@ -45,7 +45,7 @@ public final class ReplayDemImporter {
             }
             final File demo=raw;
             try(ReadSource source=new ReadSource(demo,null)){
-                if(!ReplayExport.hasSupportedMap(ReplayExport.readMapBuild(source)))throw new Failure("unsupported","Replay is outside the tested map builds");
+                if(!ReplayInput.hasSupportedMap(ReplayInput.readMapBuild(source)))throw new Failure("unsupported","Replay is outside the tested map builds");
             }catch(Failure e){throw e;}
              catch(IOException|ClarityException e){throw new Failure("corrupt","Invalid or incomplete replay header",e);}
             call(progress,"parse",0,demo.length());
@@ -59,12 +59,12 @@ public final class ReplayDemImporter {
                     if(stage.equals("write"))call(progress,stage,done,total);
                     else call(progress,"parse",last[0],demo.length());
                 });
-            }catch(ReplayExport.SizeLimit e){throw new Failure("size","Normalized match exceeds "+ReplaySource.MAX_REPLAY_JSON_MIB+" MiB",e);}
+            }catch(ReplayIO.SizeLimit e){throw new Failure("size","Normalized match exceeds "+ReplaySource.MAX_REPLAY_JSON_MIB+" MiB",e);}
              catch(Stopped e){throw (IOException)e.getCause();}
              catch(IOException|RuntimeException e){
                 for(Throwable cause=e;cause!=null&&cause.getCause()!=cause;cause=cause.getCause()){
                     if(cause instanceof Stopped)throw (IOException)cause.getCause();
-                    if(cause instanceof ReplayExport.SizeLimit)throw new Failure("size","Normalized match exceeds "+ReplaySource.MAX_REPLAY_JSON_MIB+" MiB",cause);
+                    if(cause instanceof ReplayIO.SizeLimit)throw new Failure("size","Normalized match exceeds "+ReplaySource.MAX_REPLAY_JSON_MIB+" MiB",cause);
                 }
                 if(e instanceof FileNotFoundException)throw (FileNotFoundException)e;
                 throw new Failure("corrupt","Replay cannot be read through its final match state",e);

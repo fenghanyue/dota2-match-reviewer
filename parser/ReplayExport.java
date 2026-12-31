@@ -1,6 +1,8 @@
 package io.github.fenghanyue.dotareplay;
 
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
+import static io.github.fenghanyue.dotareplay.ReplayIO.*;
+import static io.github.fenghanyue.dotareplay.ReplayInput.*;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -24,35 +26,31 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 public class ReplayExport {
   @Insert private Entities entities;
   @Insert private StringTables tables;
-  BattleExport battle;
-  BattleCreeps creeps;
-  final Progress progress;
-  final long parseBytes;
-
-  interface Progress {
-    void update(String stage, long completed, long total) throws IOException;
-  }
+  private BattleExport battle;
+  private BattleCreeps creeps;
+  private final Progress progress;
+  private final long parseBytes;
 
   final String id;
-  final int winner, gameMode;
+  private final int winner, gameMode;
 
-  final ReplayProfile profile;
+  private final ReplayProfile profile;
   final ReplayClock clock = new ReplayClock();
   final ReplayEntities raw = new ReplayEntities(() -> entities, () -> tables);
-  final ReplayBuildings buildings = new ReplayBuildings();
+  private final ReplayBuildings buildings = new ReplayBuildings();
   final ReplayRoster roster = new ReplayRoster();
-  final ReplayVision vision = new ReplayVision(raw);
-  final ReplayScores scores = new ReplayScores();
-  final ReplayRespawn respawn = new ReplayRespawn();
-  final ReplayStatistics statistics = new ReplayStatistics(roster);
-  final ReplaySkillLevels levels = new ReplaySkillLevels(raw, clock);
-  final ReplayObjectives objectives = new ReplayObjectives();
-  final ReplayEquipment items;
-  final ReplayAbilities abilities;
+  private final ReplayVision vision = new ReplayVision(raw);
+  private final ReplayScores scores = new ReplayScores();
+  private final ReplayRespawn respawn = new ReplayRespawn();
+  private final ReplayStatistics statistics = new ReplayStatistics(roster);
+  private final ReplaySkillLevels levels = new ReplaySkillLevels(raw, clock);
+  private final ReplayObjectives objectives = new ReplayObjectives();
+  private final ReplayEquipment items;
+  private final ReplayAbilities abilities;
   final ReplayUpgrades upgrades;
-  final ReplayFrames frames;
-  final ReplayCombat combat;
-  final ReplayReport report;
+  private final ReplayFrames frames;
+  private final ReplayCombat combat;
+  private final ReplayReport report;
 
   ReplayExport(
       String id, int winner, int gameMode, Writer framesOut, Progress progress, long parseBytes) {
@@ -97,7 +95,6 @@ public class ReplayExport {
   @OnStringTableEntry("ActiveModifiers")
   public void upgradeEntry(
       StringTable table, int index, String name, skadistats.clarity.protobuf.ByteString raw) {
-
     try (var timed = profile.enter("modifiers", 1)) {
       ReplayModifiers.read(this.raw, upgrades, battle, index, raw);
     }
@@ -105,7 +102,6 @@ public class ReplayExport {
 
   @OnEntityUpdated(classPattern = ".*Ability.*")
   public void abilityChanged(Entity e, FieldPath[] fields, int count) {
-
     try (var timed = profile.enter("levels.change", 1)) {
       levels.abilityChanged(e, fields, count);
     }
@@ -113,14 +109,15 @@ public class ReplayExport {
 
   @OnMessage(CDOTAUserMsg_ChatEvent.class)
   public void pickup(CDOTAUserMsg_ChatEvent e) {
-
-    if (clock.active) objectives.announce(e, profile);
+    if (clock.active)
+      try (var timed = profile.enter("objectives.announce", 1)) {
+        objectives.announce(e, profile);
+      }
   }
 
   @UsesStringTable("CombatLogNames")
   @OnCombatLogEntry
   public void combat(Context ctx, CombatLogEntry e) throws IOException {
-
     try (var timed = profile.enter("combat", 1)) {
       combat.combat(ctx.getTick(), e, battle, objectives, report);
     }
@@ -176,10 +173,7 @@ public class ReplayExport {
       try (var timed = profile.enter("battle.tick", 1)) {
         battle.tick(t, pickup, synthetic);
       }
-    if (creeps != null && (!clock.paused() || !clock.active))
-      try (var timed = profile.enter("creeps", 1)) {
-        creeps.tick(clock.millis());
-      }
+    if (creeps != null && (!clock.paused() || !clock.active)) creeps.tick(clock.millis());
     if (!clock.active) upgrades.readPermanentBuffs();
     if (scores.changed(t, clock)) update = true;
     if (update)
@@ -188,23 +182,11 @@ public class ReplayExport {
       }
   }
 
-  private static String teamTag(String tag) {
-    String s = tag.trim();
-    return s.matches("[\\p{L}\\p{M}\\p{N} ._+()!#@/·:\\-]{1,32}") ? s : null;
-  }
-
-  void finish(File name, File framesFile, long outputLimit, String mapBuild, CDotaGameInfo info)
+  private void finish(
+      File name, File framesFile, long outputLimit, String mapBuild, CDotaGameInfo info)
       throws IOException {
-    if (frames.count() < 2
-        || clock.startTick < 0
-        || clock.endTick < 0
-        || !Double.isFinite(clock.endTime)
-        || !Double.isFinite(clock.startTime)
-        || combat.events.isEmpty()
-        || Arrays.stream(roster.heroNames).anyMatch(Objects::isNull))
-      throw new IOException("Missing complete match clock, events or heroes");
-
-    double duration = clock.endTime - clock.startTime;
+    double duration =
+        ReplayMetadata.duration(clock, frames.count(), combat.events.size(), roster.heroNames);
     List<Object> output;
     try (var timed = profile.enter("report", combat.events.size())) {
       output = combat.finish(report);
@@ -214,16 +196,7 @@ public class ReplayExport {
       roster.matchPlayers(info);
     }
     Integer[] scores = statistics.scores();
-    Map<String, Object> res = new LinkedHashMap<>();
-    res.put("schema", 1);
-    res.put("id", id);
-    res.put("duration", Math.round(duration * 1000) / 1000d);
-    res.put("startTick", clock.startTick);
-    res.put("endTick", clock.endTick);
-    res.put("frameStep", 0.5);
-    res.put("tickMs", clock.tickMs);
-    res.put("gameMode", gameMode);
-    res.put("winner", winner);
+    Map<String, Object> res = ReplayMetadata.start(id, duration, clock, gameMode, winner);
     res.put("heroNames", roster.heroNames);
     res.put("teams", roster.teams);
     res.put("scores", scores);
@@ -251,9 +224,7 @@ public class ReplayExport {
     res.put("extraDamage", report.extraDamage);
     res.put("skillUpgrades", levels.skillUpgrades);
     statistics.support(res);
-    res.put("teamTags", a(teamTag(info.getRadiantTeamTag()), teamTag(info.getDireTeamTag())));
-    res.put("leagueId", info.getLeagueid() > 0 ? info.getLeagueid() : null);
-    if (mapBuild != null) res.put("mapBuild", mapBuild);
+    ReplayMetadata.competition(res, info, mapBuild);
     res.put("towers", buildings.towerSpec);
     res.put("fountains", buildings.fountainSpec);
     res.put("pauses", clock.pauses);
@@ -281,19 +252,8 @@ public class ReplayExport {
         abilities.skillKeys.size());
   }
 
-  static class SizeLimit extends IOException {
-    SizeLimit() {
-      super("Normalized replay exceeds configured limit");
-    }
-  }
-
-  interface SourceFactory {
-    Source open() throws IOException;
-  }
-
   static void export(SourceFactory source, File output, long outputLimit, Progress progress)
       throws IOException {
-
     String path = System.getProperty("replay.profile");
     ReplayProfile profile = ReplayProfile.configured(path);
     if (profile.enabled() && output.getCanonicalFile().equals(new File(path).getCanonicalFile()))
@@ -308,10 +268,13 @@ public class ReplayExport {
       SourceFactory source, File output, long outputLimit, Progress progress, ReplayProfile profile)
       throws IOException {
     final String mapBuild;
-    try (Source header = source.open()) {
-      mapBuild = readMapBuild(header);
+    final skadistats.clarity.wire.shared.demo.proto.Demo.CDemoFileInfo fileInfo;
+    try (var timed = profile.enter("input", 1)) {
+      try (Source header = source.open()) {
+        mapBuild = readMapBuild(header);
+      }
+      fileInfo = ReplayInput.readInfo(source);
     }
-    final var fileInfo = ReplayInput.readInfo(source);
     final var info = fileInfo.getGameInfo().getDota();
     if (!info.hasMatchId() || info.getMatchId() == 0)
       throw new IOException("Replay has no Dota match ID");
@@ -364,7 +327,7 @@ public class ReplayExport {
             parser.abilities.onFirstSource(parser.battle::enable);
             parser.report.onPurchase(parser.battle::enable);
             parser.levels.attach(parser.battle);
-            parser.creeps = new BattleCreeps();
+            parser.creeps = new BattleCreeps(profile);
             new SimpleRunner(replay).runWith(parser, parser.battle, parser.creeps);
           } else new SimpleRunner(replay).runWith(parser);
         }
@@ -375,18 +338,6 @@ public class ReplayExport {
     } finally {
       frameFile.delete();
     }
-  }
-
-  static String readMapBuild(Source source) throws IOException {
-    return ReplayInput.readMapBuild(source);
-  }
-
-  static String mapBuildFromDirectory(String directory) {
-    return ReplayInput.mapBuildFromDirectory(directory);
-  }
-
-  static boolean hasSupportedMap(String build) {
-    return ReplayInput.hasSupportedMap(build);
   }
 
   public static void main(String[] args) throws Exception {

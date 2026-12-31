@@ -2,14 +2,18 @@
   "paths": [
     "parser/replay/ReplayInput.java",
     "parser/replay/ReplayOutput.java",
-    "parser/tests/ReplayOutputTest.java"
+    "parser/tests/ReplayOutputTest.java",
+    "parser/replay/ReplayIO.java",
+    "parser/replay/ReplayMetadata.java",
+    "parser/tests/ReplayMetadataTest.java"
   ],
   "tests": [
     {
       "command": "bash",
       "script": "scripts/test-parser.sh",
       "args": [
-        "ReplayOutputTest"
+        "ReplayOutputTest",
+        "ReplayMetadataTest"
       ]
     }
   ]

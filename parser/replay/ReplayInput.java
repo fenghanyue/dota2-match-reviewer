@@ -1,6 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import static io.github.fenghanyue.dotareplay.ReplayIO.*;
 
 import java.io.*;
 import java.util.regex.Pattern;

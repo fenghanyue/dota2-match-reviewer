@@ -19,7 +19,7 @@ final class ReplayOutputTest {
       try {
         stream.write(1);
         throw new AssertionError("Size cap");
-      } catch (ReplayExport.SizeLimit expected) {
+      } catch (ReplayIO.SizeLimit expected) {
       }
     }
     assert buf.size() == 4;

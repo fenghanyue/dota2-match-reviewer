@@ -2,7 +2,6 @@ package io.github.fenghanyue.dotareplay;
 
 import static io.github.fenghanyue.dotareplay.BattleEvidence.*;
 import static io.github.fenghanyue.dotareplay.BattlePositions.Path;
-import static io.github.fenghanyue.dotareplay.ReplayExport.*;
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
 import java.io.IOException;
