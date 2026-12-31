@@ -11,7 +11,9 @@
   "scripts/player-source.cjs",
   "web/player-controls.js",
   "web/common.js",
-  "scripts/test-player-modules.cjs"
+  "scripts/test-player-modules.cjs",
+  "scripts/compare-player.cjs",
+  "scripts/test-player-compare.cjs"
  ],
  "tests": [
   {
@@ -20,6 +22,10 @@
   },
   {
    "script": "scripts/test-player-modules.cjs",
+   "args": []
+  },
+  {
+   "script": "scripts/test-player-compare.cjs",
    "args": []
   }
  ]
