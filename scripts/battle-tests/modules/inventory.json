@@ -1,0 +1,6 @@
+{
+  "paths": ["scripts/test-battle-inventory.cjs"],
+  "tests": [
+    {"script": "scripts/test-battle-inventory.cjs", "ownerFile": "inventory.cjs", "select": "owners"}
+  ]
+}
