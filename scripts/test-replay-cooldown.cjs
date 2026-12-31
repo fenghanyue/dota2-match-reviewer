@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
-const files=['data.js','replay.js'].map(f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8'));
+const files=require('./player-source.cjs').files('panels').map(f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8'));
 const elements=new Map();
 const element=selector=>{if(!elements.has(selector))elements.set(selector,{classList:{toggle(){},add(){}}});return elements.get(selector)};
 const makeHero=(cd,mask=15)=>[8000,8000,1,1,1,1,1,mask,[null,'blink',null,null,null,null,null,'black_king_bar',null],[],null,null,0,0,0,0,0,null,null,['pogo_stick','enhancement_alert'],['tpscroll',2],cd];
@@ -9,8 +9,7 @@ fetch:async resource=>({ok:resource==='/import/replay.json',json:async()=>({id:'
 const render=(view,at)=>{vm.runInContext(`detail=true;view=${JSON.stringify(view)};seek(${at});`,context);return element('#card').innerHTML};
 const has=(html,key,time)=>new RegExp('src="assets/item-'+key+'\\.png"(?:(?!</button>)[^])*</span>(?:(?!</button>)[^])*?<em>'+time.replace('.','\\.')+'</em></button>').test(html);
 (async()=>{
- vm.runInContext(files[0],context);
- await vm.runInContext(files[1],context);
+ for(const source of files)await vm.runInContext(source,context);
  let html=render('all',0);
  for(const [key,cd] of [['blink','3.3'],['black_king_bar','24.5'],['pogo_stick','34.1']])assert(has(html,key,cd),key);
  assert.doesNotMatch(html,/tp-count|tpscroll|79\.9/);assert.equal((html.match(/<em>/g)||[]).length,3);

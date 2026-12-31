@@ -1,12 +1,12 @@
 'use strict';
-// Runs the same three scripts as the WebView. No browser, network or npm packages.
+// Runs the player scripts as the WebView. No browser, network or npm packages.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..', 'web');
-const sources = ['data.js','common.js','replay.js'].map(file =>
+const sources = require('./player-source.cjs').files('controls').map(file =>
   new vm.Script(fs.readFileSync(path.join(root,file),'utf8'), {filename:file}));
 const ids = new Set(Array.from(fs.readFileSync(path.join(root,'replay.html'),'utf8').matchAll(/id="(.*?)"/g), m=>m[1]));
 const fakeHero = (mask,gear) => [16000,16000,500,800,80,100,2,mask,[gear],[]];

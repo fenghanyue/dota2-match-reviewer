@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../web/replay.js'),'utf8');
+const src=require('./player-source.cjs').replay();
 const fixture=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):null;
 const effect=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/data.js'),'utf8')+'\nReplay.effect',
  {URLSearchParams,location:{search:''}});

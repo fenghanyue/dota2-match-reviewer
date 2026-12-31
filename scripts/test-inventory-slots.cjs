@@ -11,7 +11,7 @@ const ctx=vm.createContext({location:{search:''},URLSearchParams,fetch:async tar
   : {frames:[[0,0,[]]],heroNames:['juggernaut']}
 })});
 vm.runInContext(fs.readFileSync(path.join(web,'data.js'),'utf8'),ctx);
-const replay=fs.readFileSync(path.join(web,'replay.js'),'utf8').split('(async()=>{')[0];
+const replay=require('./player-source.cjs').replay(false);
 vm.runInContext(replay,ctx);
 (async()=>{
  await vm.runInContext('Replay.get()',ctx);

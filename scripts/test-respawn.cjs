@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const replay = fs.readFileSync(path.join(__dirname, '../web/replay.js'), 'utf8');
+const replay = require('./player-source.cjs').replay();
 let scope = vm.createContext({Replay:{
  get:()=>new Promise(()=>{}),
  visible:(row,side)=>side==='rad'&&row?.[7]===5,

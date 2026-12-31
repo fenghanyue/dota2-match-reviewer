@@ -1,16 +1,14 @@
 // Deterministic map playback on the same decoded facts used by the WebView.
 // node scripts/test-battle.cjs data/replay.json [other-exports...]
 'use strict';
-require('./build-player.cjs').ensure();
+const player=require('./player-source.cjs');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
 
 function createLoader(){
  const saved=new Map(),localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
  const ctx=vm.createContext({console,URLSearchParams,location:{search:''},localStorage,fetch:()=>new Promise(()=>{})});
  const run=code=>vm.runInContext(code,ctx);
- for(const f of ['replay-profile','data','common','battle-catalog','battle-index','battle','replay']){
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/'+f+'.js'),'utf8'),ctx,{filename:f+'.js'});
- }
+ for(const file of player.files('battle'))vm.runInContext(player.source(file),ctx,{filename:file});
  return fixture=>{
   saved.clear();ctx.fixture=fixture;
   const index=run('view="all";seekTime=0;idx=0;who=0;data=Replay.expandFrames(fixture);frames=data.frames;events=data.events;packState();'+

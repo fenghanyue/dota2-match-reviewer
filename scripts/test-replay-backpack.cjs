@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
-const files=['data.js','replay.js'].map(f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8'));
+const files=require('./player-source.cjs').files('panels').map(f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8'));
 const elements=new Map();
 const element=selector=>{if(!elements.has(selector))elements.set(selector,{classList:{toggle(){},add(){}}});return elements.get(selector)};
 const context=vm.createContext({URLSearchParams,clearInterval,location:{search:'?source=import'},document:{querySelector:element,querySelectorAll:()=>[]},
@@ -9,8 +9,7 @@ function render(view,at){vm.runInContext(`detail=true;view=${JSON.stringify(view
 function backpack(html){return html.split('class="backpack-gear"')[1]?.split(/class="(?:neutral-gear|agh-pair)/)[0]}
 function inGearRow(html){return html.includes('<div class="slotrow other"><div class="backpack-gear">')}
 (async()=>{
- vm.runInContext(files[0],context);
- await vm.runInContext(files[1],context);
+ for(const source of files)await vm.runInContext(source,context);
  let html=render('all',0), pack=backpack(html);
  assert.doesNotMatch(html,/data-a="details"|>详情</);
  assert.ok(inGearRow(html),'backpack starts the secondary gear row');

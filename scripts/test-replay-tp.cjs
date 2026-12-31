@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
-const files=['data.js','replay.js'].map(f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8'));
+const files=require('./player-source.cjs').files('panels').map(f=>fs.readFileSync(path.join(__dirname,'../web',f),'utf8'));
 const elements=new Map();
 const element=selector=>{if(!elements.has(selector))elements.set(selector,{classList:{toggle(){},add(){}}});return elements.get(selector)};
 const makeHero=(tp,mask=15)=>[8000,8000,1,1,1,1,1,mask,['boots',null,null,null,null,null],[],null,null,0,0,0,0,0,null,null,null,tp];
@@ -15,8 +15,7 @@ function checkPanels(view,at){
  }
 }
 (async()=>{
- vm.runInContext(files[0],context);
- await vm.runInContext(files[1],context);
+ for(const source of files)await vm.runInContext(source,context);
  for(const view of ['all','rad','dire'])for(const t of [0,.5,1,1.5])checkPanels(view,t);
  if(process.argv[2]){
   context.recording=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));

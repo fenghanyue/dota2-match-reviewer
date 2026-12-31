@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../web/replay.js'),'utf8');
+const src=require('./player-source.cjs').replay();
 const replay=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):{
  heroNames:['beastmaster','doom_bringer','ogre_magi'],teams:[2,2,3],
  events:[[100,1,'modifier_add','beastmaster','ogre_magi','modifier_stunned',1,3,false,null,5],

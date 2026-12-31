@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../web/replay.js'),'utf8');
+const src=require('./player-source.cjs').replay();
 const effect=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/data.js'),'utf8')+'\nReplay.effect',
  {URLSearchParams,location:{search:''}});
 const mock={get:()=>new Promise(()=>{}),key:s=>s??'',name:s=>s,spell:s=>s,item:s=>s,asset:()=>null,effect,esc:s=>s,visible:()=>false};
