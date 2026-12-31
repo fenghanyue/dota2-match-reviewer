@@ -44,6 +44,21 @@ async function exercise(tmp) {
   await Promise.all([run(), run(), run()]);
   assert.equal(read('web/battle-index.js'), 'finished');
   assert.equal(read('calls'), first + 'catalog finished\nindex finished\n', 'concurrent callers share one repair');
+  fs.mkdirSync(path.join(tmp, 'battle/example'));
+  fs.mkdirSync(path.join(tmp, 'web/battle'));
+  put('battle/example/cases.json', '{}');
+  put('battle/example/signals.json', '{}');
+  put('battle/example/test.cjs', 'fixture');
+  const repaired = read('calls');
+  await run();
+  assert.equal(read('calls'), repaired, 'isolated parser and test data');
+  let expected = repaired;
+  for (const file of ['battle/example/manifest.json', 'battle/example/metadata.json', 'web/battle/layout.json']) {
+    put(file, '{}');
+    await run();
+    expected += 'catalog finished\nindex finished\n';
+    assert.equal(read('calls'), expected, 'browser inputs include ' + file);
+  }
   const stamp = read('.battle-player-cache');
   put('battle/example.js', 'broken');
   await assert.rejects(run(), /Fixture rejected/);

@@ -44,7 +44,12 @@ function sourcesDigest() {
     for (const entry of files) {
       const file = dir + '/' + entry.name;
       if (entry.isDirectory()) visit(file);
-      else if (entry.isFile() && /\.(js|json)$/.test(file)) inputs.push(file);
+      else if (entry.isFile()) {
+        // Ownership, labels and scene layout affect the browser bundle.
+        // Replay assertions and parser-only signal lists do not.
+        const manifest = entry.name === 'manifest.json' || entry.name === 'metadata.json';
+        if (file.endsWith('.js') || manifest || file === 'web/battle/layout.json') inputs.push(file);
+      }
     }
   }
   for (const dir of ['battle', 'web/battle', 'web/battle-view', 'web/replay']) visit(dir);
