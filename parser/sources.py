@@ -101,6 +101,15 @@ def enum_constant(label):
     return label
 
 
+def installations(rows):
+    """A factory is referenced only by a matching source. Never construct the entire catalog."""
+    def install(key, folder, data):
+        if any(folder.glob('*Events.java')):
+            yield identifier(key), f'{provider(folder, "Events")}.install(registry); return;'
+
+    yield from lookup(rows, 'void install(String id,BattleRegistry registry)', 'id', install, 'return;')
+
+
 def replay(rows):
     def panel(key, folder, data):
         if 'panel' in data:
@@ -168,6 +177,7 @@ def providers(directory, rows):
     source = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleProviders {']
     source.extend(sections('load', 'BattleCatalog catalog', 'catalog', catalog(rows)))
     source.extend(replay(rows))
+    source.extend(installations(rows))
     source.extend(runpy.run_path(str(HERE / "source_routes.py"))["routes"](rows))
     target.write_text('\n'.join(source + ['}', '']), encoding='utf8')
     return target

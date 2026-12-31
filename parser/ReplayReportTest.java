@@ -123,17 +123,17 @@ public final class ReplayReportTest {
     assert BattleCreeps.kind("CDOTA_BaseNPC_Creep_Lane","npc_dota_creep_badguys_flagbearer_upgraded_mega",3,false)==2;
     System.out.println("OK pause counter, creep identity, motion compression, idle, health and teleport");
     // Late point/unit evidence only. Never assign an unconfirmed handle.
-    assert BattleExport.lateAim(108,6,false,4802009,4802009);
-    assert BattleExport.lateAim(102,5,true,0,0);
-    assert BattleExport.lateAim(91,6,false,8405336,8405336);
-    assert BattleExport.lateAim(120,5,true,0,0);
-    assert !BattleExport.lateAim(90,5,true,0,0);
-    assert !BattleExport.lateAim(121,5,true,0,0);
-    assert !BattleExport.lateAim(108,6,false,4802009,0);
-    assert !BattleExport.lateAim(108,6,false,4802009,4802009+16384);
-    assert !BattleExport.lateAim(108,5,true,0,4802009);
-    assert !BattleExport.lateAim(108,5,false,0,0);
-    assert !BattleExport.lateAim(108,7,true,0,0);
+    assert BattleCommands.lateAim(108,6,false,4802009,4802009);
+    assert BattleCommands.lateAim(102,5,true,0,0);
+    assert BattleCommands.lateAim(91,6,false,8405336,8405336);
+    assert BattleCommands.lateAim(120,5,true,0,0);
+    assert !BattleCommands.lateAim(90,5,true,0,0);
+    assert !BattleCommands.lateAim(121,5,true,0,0);
+    assert !BattleCommands.lateAim(108,6,false,4802009,0);
+    assert !BattleCommands.lateAim(108,6,false,4802009,4802009+16384);
+    assert !BattleCommands.lateAim(108,5,true,0,4802009);
+    assert !BattleCommands.lateAim(108,5,false,0,0);
+    assert !BattleCommands.lateAim(108,7,true,0,0);
     // Listener ties previously made identical DEMs lose areas on Android.
     var tick=ReplayExport.class.getMethod("tick",skadistats.clarity.processor.runner.Context.class,boolean.class);
     var order=tick.getAnnotation(skadistats.clarity.event.Order.class);
@@ -237,20 +237,20 @@ public final class ReplayReportTest {
     // Keep the earlier positions, permit simultaneous waves and replace the
     // future tail. The separate life clock uses pairs instead of quadruples.
     var track = new ArrayList<>(Arrays.asList(90,8,9,5, 100,9,9,5, 100,10,9,5, 133,11,9,5, 166,12,9,5));
-    assert !BattleExport.trimAfter(track,4,166);
-    assert BattleExport.trimAfter(track,4,100);
+    assert !BattleEvidence.trimAfter(track,4,166);
+    assert BattleEvidence.trimAfter(track,4,100);
     assert track.equals(Arrays.asList(90,8,9,5, 100,9,9,5, 100,10,9,5));
     var life = new ArrayList<>(Arrays.asList(40,1, 130,0));
-    assert BattleExport.trimAfter(life,2,109) && life.equals(Arrays.asList(40,1));
-    assert BattleExport.trimAfter(life,2,0) && life.isEmpty();
-    assert !BattleExport.trimAfter(life,2,0);
+    assert BattleEvidence.trimAfter(life,2,109) && life.equals(Arrays.asList(40,1));
+    assert BattleEvidence.trimAfter(life,2,0) && life.isEmpty();
+    assert !BattleEvidence.trimAfter(life,2,0);
 
     // The clock listener can run before the combat-log listener.
-    assert BattleExport.closingLog(72,72,20.4,20.4);
-    assert BattleExport.closingLog(72,72,20.37,20.4);
-    assert !BattleExport.closingLog(72,72,20.4001,20.4);
-    assert !BattleExport.closingLog(73,72,20.4,20.4);
-    assert !BattleExport.closingLog(-1,-1,0,0);
+    assert BattleCombatLog.closingLog(72,72,20.4,20.4);
+    assert BattleCombatLog.closingLog(72,72,20.37,20.4);
+    assert !BattleCombatLog.closingLog(72,72,20.4001,20.4);
+    assert !BattleCombatLog.closingLog(73,72,20.4,20.4);
+    assert !BattleCombatLog.closingLog(-1,-1,0,0);
 
     var active = new HashMap<String,Integer>();
     for (String name : new String[] {

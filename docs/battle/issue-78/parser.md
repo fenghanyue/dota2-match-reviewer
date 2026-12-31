@@ -47,3 +47,16 @@ cmp game.json profiled.json
 专项目录的 `signals.json` 声明原始资源、实体或状态名称到来源的映射。构建器拒绝重复订阅和错归其它专项的键。精确名称编译成查表分支，在设备上按输入查找。现有三个资源名前缀及一个状态名前缀以最长匹配优先。每个来源在自己的 `*Definition.java` 中决定粒子尺寸、弹道宽度、天赋、单位匹配、状态和其他条件。只在识别到该来源时装载实现。无机制证据的历史键保留旧读取路径。每次导入的有状态数据与定义分开。
 
 原始资源和日志技能键可能来自不同来源。底层分别传递两者，粒子所属专项先解释已有专属控制点，其余候选交回原技能。例见 [孽主专项反例](../../../battle/heroes/abyssal_underlord/HeroAbyssalUnderlordDefinitionTest.java)。在 `13d3fb0` 与迁移版本间探测 1,683 个键、402 个名称、多个距离和尺寸、已支持和未知版本，36,874 行结果的 SHA-256 均为 `fb1448f59cfb0af621a50b7d2affc7e39ca5927cf68c7f505b150b430e30e458`。
+
+## 原始事件和注册
+
+每局一个 `BattleRegistry`。构建时以专项目录里的 `*Events.java` 生成工厂入口，出现该来源时执行一次 `install`。构造期间从注册表取得声明的输入和输出端口，运行期间只保留该专项所需的引用。重复的初始阵容、物品、技能或原始记录都复用同一个实例。`BattleRoute` 从实际技能键定位处理者，`BattleSignal` 支持一条记录的多个有序订阅。订阅时才排序，派发过程中激活新模块会产生下一次使用的快照。每场结束后丢弃整组实例。测试入口为 `bash scripts/test-parser.sh BattleRegistryTest`。
+
+| 输入或输出 | 职责 |
+| --- | --- |
+| BattleInput、BattleEvidence | 原始实体、坐标、出现时刻、句柄、槽位、独立记录类型 |
+| BattlePositions | 每个位置序列的时间、可见位和压缩断点 |
+| BattleCommands、BattleCombatLog | 保留有序指令、日志和开局包 |
+| BattleLaunchInput、BattleStatusInput | 原始发射、线性运动、状态表、移除序号和新建实体 |
+| BattleCastIndex | 按按钮查找已观察释放，记录同一句柄已学习的天赋 |
+| BattleJournal | 旧格式字典、事件数组、诊断计数、点数和总记录数上限 |
