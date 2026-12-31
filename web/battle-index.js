@@ -5,6 +5,90 @@ const BattleModules=(()=>{
  const modules=new Map();
  function register(id,metadata,make){modules.set(id,{id,...metadata,make})}
 
+// battle/heroes/bane/index.js
+register('bane',{"fields":["baneStates"]},()=>{
+ const nightmare='bane_nightmare';
+ const grip='bane_fiends_grip';
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.baneStates!==undefined){
+   const rows=raw.baneStates,field='baneStates',handle=h=>h>0&&h<16777215;
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==14||!r.slice(0,13).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,kind,target,unit,source,button,serial,normal,dx,dy,old,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       !ref(c[2],raw.life)||kind<0||kind>3||raw.names[c[1]]!==(kind<2?nightmare:grip)||
+       target!==-1&&!ref(target,raw.life)||![unit,source,button].every(handle)||serial<0||normal<=0||normal>86500000||
+       (kind===3?c[5]===source||c[6]===button||!((c[10]&2)):c[5]!==source||c[6]!==button)||
+       Math.abs(dx)>32768||Math.abs(dy)>32768||old<0||old>=16777215||old===unit||kind!==0&&(dx||dy||old)||
+       !track(path,7)||path[0]!==from)fail(field,i);
+    for(let n=0;n<path.length;n+=7)
+     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
+       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
+       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/brewmaster/index.js
+register('brewmaster',{"fields":["brewSpirits","brewPulls","brewStates"]},()=>{
+ const brewSplit='brewmaster_primal_split';
+ const brewPull='brewmaster_fire_pull';
+ function validateEvidence({raw,duration,fail,records,reserve,ref,stamp,track}){
+  for(const field of ['brewSpirits','brewPulls'])if(raw[field]!==undefined){
+   const rows=raw[field],pull=field==='brewPulls',seen=new Set();
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==(pull?12:6)||!r.slice(0,-1).every(Number.isInteger))fail(field,i);
+    const [from,end,id,a,b]=r,c=raw.casts[id],path=r.at(-1),stride=pull?7:2;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       raw.names[c[1]]!==(pull?brewPull:brewSplit)||!Array.isArray(path)||path[0]!==from||path.length%stride||
+       !reserve(path.length/stride)||!path.every(Number.isSafeInteger))fail(field,i);
+    const token=pull?id:id+':'+a;
+    if(seen.has(token))fail(field,i);
+    seen.add(token);
+    if(pull){
+     if(c[2]!==-1||from!==c[0]||a<=0||b<=0||a===b||r[5]<0||r[5]>1||r[10]<0||r[10]>15||
+       r.slice(6,10).some(v=>v<0||v>=32768)||!r[6]!==!r[7]||!r[8]!==!r[9])fail(field,i);
+    }else if(!ref(c[2],raw.life)||a<=0||a>=16777215||b<0||b>3)fail(field,i);
+    for(let n=0;n<path.length;n+=stride){
+     if(n&&path[n]<=path[n-stride]||path[n]>=end)fail(field,i);
+     if(pull){
+      for(const j of [n+1,n+4])if(path[j]<=0||path[j]>=32768||path[j+1]<=0||path[j+1]>=32768||
+          path[j+2]<0||path[j+2]>15)fail(field,i);
+     }else if(path[n+1]<=0||path[n+1]>100)fail(field,i);
+    }
+   }
+  }
+  if(raw.brewStates!==undefined){
+   const field='brewStates',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>2||
+       !ref(target,raw.life)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
+       normal< -1||normal>86500000||tm<0||tm>15||sm<0||sm>15||(copy!==0&&copy!==1)||
+       !track(samples,4)||Boolean(samples.length)!==Boolean(copy))fail(field,i);
+    for(let j=0;j<samples.length;j+=4)
+     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
+      fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/centaur/index.js
+register('centaur',{},()=>{
+
+ const validConnection=(skill,r)=>skill==='centaur_mount'&&r[5]>0&&r[6]>0&&r[8]===0&&r[4]>=0&&r[5]===r[6];
+ return {validConnection};
+});
+
 // battle/heroes/clinkz/index.js
 // Skeleton Walk starts before native invisibility. Both kinds of archers
 // have their own visibility history, independent of the summoner's.
@@ -188,6 +272,130 @@ register('clinkz',{drawOrder:10},()=>{
  }
  const specialState=s=>s.kind.startsWith('modifier_clinkz_')&&!s.stolen&&Replay.key(s.actor)==='clinkz';
  return {skills,create,draw,specialState};
+});
+
+// battle/heroes/dark_seer/index.js
+register('dark_seer',{"fields":["seerUnits"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.seerUnits!==undefined){
+   const field='seerUnits',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger)||
+       !stamp(r[0])||!stamp(r[1])||r[1]<=r[0]||r[2]<0||r[2]>6||!ref(r[3],raw.life)||
+       (r[2]===4?r[0]:r[1])>Math.round(duration*1000)+1||
+       !(r[4]===-1&&(r[2]===0||r[2]===4)||ref(r[4],raw.life))||
+       !r.slice(5,8).every(h=>h>0&&h<16777215)||r[8]<=0||r[9]<0||r[9]>=16777215||
+       r[2]===4&&(r[9]<1||r[9]>1000)||!track(r[10],4)||!r[10].length)fail(field,i);
+    for(let j=0;j<r[10].length;j+=4)if(r[10][j]<r[0]||r[10][j]>r[1]||
+        !Number.isInteger(r[10][j+3])||r[10][j+3]<0||r[10][j+3]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/dazzle/index.js
+register('dazzle',{"fields":["dazzleProjection"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.dazzleProjection!==undefined){
+   const field='dazzleProjection',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==8||!r.slice(0,7).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,actor,body,soul,phase,normal,path]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(actor,raw.life)||
+       body<=0||body>=16777215||soul<=0||soul>=16777215||body===soul||phase<0||phase>2||
+       normal<=0||normal>86500000||!track(path,7)||!path.length||path[0]!==from)fail(field,i);
+    for(let j=0;j<path.length;j+=7)
+     if(path[j]>=end||!path.slice(j+1,j+7).every(Number.isSafeInteger)||
+       [path[j+1],path[j+2],path[j+4],path[j+5]].some(n=>n<=0||n>=32768)||
+       path[j+3]<0||path[j+3]>15||path[j+6]<0||path[j+6]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/earth_spirit/index.js
+register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.earthSpiritStates!==undefined){
+   const field='earthSpiritStates',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,flags,samples]=r;
+    const stone=kind===2&&!!(flags&4);
+    if(!stamp(from)||!stamp(end)||end<=from||end>maxEnd||kind<0||kind>3||
+       !ref(actor,raw.life)||handle<=0||handle>=16777215||serial<0||
+       normal<-1||normal>86500000||tm<0||tm>15||sm<0||sm>15||flags<0||flags>7||
+       !track(samples,4)||Boolean(samples.length)!==stone)fail(field,i);
+    if(stone){
+     if(target!==-1||flags!==4)fail(field,i);
+    }else{
+     if(!ref(target,raw.life))fail(field,i);
+     const ok=kind===0?(flags===0&&target!==actor||flags===2&&target===actor):
+      kind===1||kind===3?(target!==actor&&(flags===0||flags===1)):
+      kind===2?(flags===1&&target===actor||(flags===0||flags===2)&&target!==actor):false;
+     if(!ok)fail(field,i);
+    }
+    for(let j=0;j<samples.length;j+=4)
+     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
+      fail(field,i);
+   }
+  }
+  if(raw.earthSpiritFlows!==undefined){
+   const field='earthSpiritFlows',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
+   const pt=(x,y)=>x>0&&x<32768&&y>0&&y<32768;
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==15||!r.slice(0,14).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,cast,kind,actor,handle,prepEnd,stoneAt,outcome,mask,x0,y0,x1,y1,samples]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>maxEnd||!ref(cast,raw.casts)||kind<0||kind>2||
+       !ref(actor,raw.life)||handle<=0||handle>=16777215||mask<0||mask>15||
+       !track(samples,4)||!samples.length)fail(field,i);
+    if(kind===0){
+     if(prepEnd<from||prepEnd>end||(stoneAt!==-1&&(stoneAt<from||stoneAt>end))||
+        outcome<0||outcome>4||!((x0===0&&y0===0)||pt(x0,y0))||
+        (stoneAt<0?(x1!==0||y1!==0):!pt(x1,y1)))fail(field,i);
+    }else{
+     if(prepEnd!==0||stoneAt!==0||![0,1,4].includes(outcome)||!pt(x0,y0)||!pt(x1,y1))fail(field,i);
+    }
+    let prev=from-1;
+    for(let j=0;j<samples.length;j+=4){
+     if(samples[j]<=prev||samples[j]>end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        !pt(samples[j+1],samples[j+2])||samples[j+3]<0||samples[j+3]>15)fail(field,i);
+     prev=samples[j];
+    }
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/ember_spirit/index.js
+register('ember_spirit',{"fields":["remnants"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.remnants!==undefined){
+   const rows=raw.remnants,field='remnants';
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==9||!r.slice(0,8).every(Number.isSafeInteger)||!stamp(r[0])||
+       !stamp(r[1])||r[1]<=r[0]||r[1]>Math.round(duration*1000)+1||!ref(r[2],raw.life)||
+       r[3]<=0||r[3]>=16777215||r[4]<=0||r[5]<=0||r[6]<0||r[6]>2||r[7]<0||r[7]>1||
+       !track(r[8],4)||r[8][0]!==r[0])fail(field,i);
+    const a=r[8];
+    for(let n=0;n<a.length;n+=4)if(a[n]>=r[1]||n&&a[n]<=a[n-4]||!Number.isInteger(a[n+3])||a[n+3]<0||a[n+3]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
 });
 
 // battle/heroes/enchantress/index.js
@@ -446,6 +654,13 @@ register('enigma',{drawOrder:22},()=>{
   }
  }
  return {skills,recommendedStates,specialState,create,draw};
+});
+
+// battle/heroes/huskar/index.js
+register('huskar',{},()=>{
+
+ const validConnection=(skill,r)=>skill==='huskar_life_break'&&r[5]>0&&r[6]===0&&r[8]!==0;
+ return {validConnection};
 });
 
 // battle/heroes/kez/index.js
@@ -729,6 +944,15 @@ register('kez',{drawOrder:50},()=>{
  return {skills,create,draw,replaces};
 });
 
+// battle/heroes/largo/index.js
+register('largo',{"regionWidths":[27]},()=>{
+
+ function validateRegion(r,i,{raw,fail}){
+  if(raw.names[r[25]]!=='dota_item_rune'||!Number.isInteger(r[26])||r[26]< -1||r[26]>255)fail('regions',i);
+ }
+ return {validateRegion};
+});
+
 // battle/heroes/legion_commander/index.js
 // The caster, the two duel participants and the recipient of Duel damage
 // have independent evidence. No cast, death or kill alone establishes a win.
@@ -912,6 +1136,38 @@ register('legion_commander',{drawOrder:30},()=>{
   }
  }
  return {skills,specialState,create,draw};
+});
+
+// battle/heroes/lion/index.js
+register('lion',{},()=>{
+
+ const validConnection=(skill,r)=>skill==='lion_mana_drain'&&r[6]>0&&r[8]===0;
+ return {validConnection};
+});
+
+// battle/heroes/lone_druid/index.js
+register('lone_druid',{"fields":["spiritBears"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,reserve,ref,stamp,track}){
+  if(raw.spiritBears!==undefined){
+   const field='spiritBears',rows=raw[field],ends=new Map();
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==6||!r.slice(0,4).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,owner,handle,path,hp]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(owner,raw.life)||
+       from<ends.get(owner)||handle<=0||handle>=16777215||!track(path,4)||!Array.isArray(hp)||
+       !hp.length||hp.length%2||!reserve(hp.length/2))fail(field,i);
+    ends.set(owner,end);
+    for(let j=0;j<path.length;j+=4)if((j?path[j]<=path[j-4]:path[j]!==from)||path[j]>=end||
+      !path.slice(j+1,j+4).every(Number.isInteger)||path[j+1]<=0||path[j+1]>=32768||
+      path[j+2]<=0||path[j+2]>=32768||path[j+3]<0||path[j+3]>15)fail(field,i);
+    for(let j=0;j<hp.length;j+=2)if(!stamp(hp[j])||(j?hp[j]<=hp[j-2]:hp[j]!==from)||hp[j]>=end||
+      !Number.isInteger(hp[j+1])||hp[j+1]<1||hp[j+1]>100)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
 });
 
 // battle/heroes/luna/index.js
@@ -2124,6 +2380,39 @@ register('mars',{drawOrder:80},()=>{
  return {skills,specialState,create,draw};
 });
 
+// battle/heroes/monkey_king/index.js
+register('monkey_king',{"fields":["heroMarks","swaps"]},({finite})=>{
+ const swap='monkey_king_transfiguration';
+ const spring='monkey_king_primal_spring';
+ function validateEvidence({raw,fail,records,ref,stamp}){
+  if(raw.heroMarks!==undefined){
+   const field='heroMarks',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==4||!stamp(r[0]))fail(field,i);
+    if(!r.every(Number.isInteger)||!stamp(r[1])||r[1]<=r[0]||!ref(r[2],raw.life)||![0,1].includes(r[3]))fail(field,i);
+   }
+  }
+  if(raw.swaps!==undefined){
+   const field='swaps',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==8||!stamp(r[0]))fail(field,i);
+    const c=raw.casts[r[2]];
+     if(!stamp(r[1])||r[1]<=r[0]||!ref(r[3],raw.life)||c?.[2]!==r[3]||
+        raw.names[c?.[1]]!==swap||r[0]<c[0]||r[1]-r[0]>1500||
+        !r.slice(4).every(x=>finite(x)&&x>0&&x<32768)||r[4]===r[6]&&r[5]===r[7])fail(field,i);
+   }
+  }
+ }
+ // Old channels may lack a proof clock when their result is unknown.
+ function validateChannel(k,r,i,{fail,stamp}){
+  if(k===spring&&r[9]!=null&&(![0,1,2,3].includes(r[9])||r[1]<=r[0]||
+     r[10]!=null&&(!stamp(r[10])||r[9]!==0&&r[10]<r[1])))fail('channels',i);
+ }
+ return {validateEvidence, validateChannel};
+});
+
 // battle/heroes/phoenix/index.js
 // Specialized 7.42 Phoenix cues. Geometry follows recorded packets; no
 // forecast of the rest of a dive, egg break or Sun Ray target is painted.
@@ -2309,6 +2598,254 @@ register('phoenix',{drawOrder:40,fields:['phoenixCues']},()=>{
   }
  }
  return {skills,validate,create,draw,specialState};
+});
+
+// battle/heroes/pudge/index.js
+register('pudge',{},()=>{
+
+ const validConnection=(skill,r)=>skill==='pudge_meat_hook'&&r[6]>0&&r[8]===0;
+ return {validConnection};
+});
+
+// battle/heroes/rubick/index.js
+register('rubick',{"fields":["fadeBolts","spellSteals"]},()=>{
+ const fadeBolt='rubick_fade_bolt';
+ const steal='rubick_spell_steal';
+ function validateEvidence({raw,fail,records,ref,stamp}){
+  for(const [field,width,ability] of [['fadeBolts',12,fadeBolt],['spellSteals',6,steal]]){
+   const rows=raw[field];
+   if(rows===undefined)continue;
+   if(!records(rows))fail(field);
+   const handle=h=>h>0&&h<16777215;
+   for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(!Array.isArray(r)||r.length!==width||!r.every(x=>x===(x|0))||!stamp(r[0])||!ref(r[1],raw.casts))fail(field,i);
+    const c=raw.casts[r[1]];
+    if(raw.names[c[1]]!==ability||r[0]<c[0]||!handle(r[3]))fail(field,i);
+    if(ability===steal){
+     if(!ref(r[2],raw.names)||r[4]<=0||r[5]<=0)fail(field,i);
+    }else if(!handle(r[2])||r[2]===r[3]||r.slice(4,6).some(j=>j!==-1&&!ref(j,raw.life))||
+     r.slice(6,10).some(x=>x<=0||x>=32768)||r.slice(10).some(m=>m<0||m>15))fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/silencer/index.js
+register('silencer',{"fields":["silencerStates"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.silencerStates!==undefined){
+   const field='silencerStates',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples]=r;
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>3||
+       !ref(target,raw.life)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
+       normal< -1||normal>86500000||tm<0||tm>15||sm<0||sm>15||(copy!==0&&copy!==1)||
+       !track(samples,4)||Boolean(samples.length)!==Boolean(copy))fail(field,i);
+    for(let j=0;j<samples.length;j+=4)
+     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
+      fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/spirit_breaker/index.js
+register('spirit_breaker',{},()=>{
+
+ const validConnection=(skill,r)=>skill==='spirit_breaker_charge_of_darkness'&&r[5]>0&&r[6]>0;
+ return {validConnection};
+});
+
+// battle/heroes/terrorblade/index.js
+register('terrorblade',{"fields":["sunders"]},()=>{
+ const tbSunder='terrorblade_sunder';
+ function validateEvidence({raw,fail,records,ref,stamp}){
+  if(raw.sunders!==undefined){
+   const field='sunders',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==14||!r.every(x=>Number.isSafeInteger(x)&&x>=0))fail(field,i);
+    const c=raw.casts[r[1]];
+    if(!stamp(r[0])||!c||raw.names[c[1]]!==tbSunder||r[0]<c[0]||!ref(c[2],raw.life)||
+       !r[2]||r[2]>=16777215||c[7]&&r[2]!==c[7]||!!r[3]!==!!(c[10]&128)||
+       !r[3]&&!ref(c[3],raw.life)||r[4]>15||r[5]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/tidehunter/index.js
+register('tidehunter',{"fields":["tideAnchors"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,reserve,ref,stamp}){
+  if(raw.tideAnchors!==undefined){
+   if(!records(raw.tideAnchors))fail('tideAnchors');
+   const point=(x,y)=>x>0&&x<32768&&y>0&&y<32768,limit=Math.round(duration*1000)+1;
+   for(const [i,r] of raw.tideAnchors.entries()){
+    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isInteger)||!stamp(r[0])||!stamp(r[1])||
+       r[1]<=r[0]||r[1]>limit||(r[2]!==-1&&!ref(r[2],raw.casts))||!ref(r[3],raw.life)||!ref(r[4],raw.life)||
+       r[3]===r[4]||r[5]<=0||r[5]>=16777215||!point(r[6],r[7])||r[8]<0||r[8]>86500000||
+       r[9]<0||r[9]>15||r[10]<0||r[10]>15||!Array.isArray(r[11])||!r[11].length||r[11].length%5)
+     fail('tideAnchors',i);
+    const a=r[11];
+    if(!reserve(a.length/5))fail('tideAnchors',i);
+    for(let j=0,prev=r[0]-1;j<a.length;j+=5){
+     const t=a[j],px=a[j+1],py=a[j+2],m=a[j+3],hp=a[j+4];
+     if(!a.slice(j,j+5).every(Number.isInteger)||t<=prev||t>=r[1]||(j===0&&t!==r[0])||
+        !point(px,py)||m<0||m>15||hp<1||hp>16)fail('tideAnchors',i);
+     prev=t;
+    }
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/troll_warlord/index.js
+register('troll_warlord',{},()=>{
+
+ const validConnection=(skill,r)=>skill==='troll_warlord_battle_trance'&&r[5]>0&&r[6]>0&&r[8]===0;
+ return {validConnection};
+});
+
+// battle/heroes/undying/index.js
+register('undying',{"fields":["deathTombs"]},()=>{
+
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.deathTombs!==undefined){
+   if(!records(raw.deathTombs))fail('deathTombs');
+   const point=(x,y)=>x>0&&x<32768&&y>0&&y<32768;
+   for(const [i,r] of raw.deathTombs.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isInteger)||!stamp(r[0])||!stamp(r[1])||
+       r[1]<=r[0]||r[1]>Math.round(duration*1000)+1||r[2]<=0||!ref(r[3],raw.life)||r[4]<=0||r[4]>=16777215||
+       !point(r[5],r[6])||r[7]<=0||r[7]>86500000||r[8]<0||r[8]>15||r[9]<=0||!track(r[10],4))fail('deathTombs',i);
+    const a=r[10];
+    for(let j=0;j<a.length;j+=4)if(a[j]<r[0]||a[j]>=r[1]||!a.slice(j+1,j+4).every(Number.isInteger)||
+       !point(a[j+1],a[j+2])||a[j+3]<0||a[j+3]>15)fail('deathTombs',i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/venomancer/index.js
+register('venomancer',{"fields":["plagueWards","venomancerStates"]},()=>{
+ const venomGale='venomancer_venomous_gale';
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.plagueWards!==undefined){
+   const field='plagueWards',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,actor,handle,x,y,normal,mask,trigger,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(actor,raw.life)||
+       handle<=0||handle>=16777215||x<=0||x>=32768||y<=0||y>=32768||normal< -1||normal>86500000||
+       mask<0||mask>15||trigger<0||trigger>=16777215||!track(path,4)||
+       (id===-1?trigger!==0:!ref(id,raw.casts)||c[2]!==actor||raw.names[c[1]]!==venomGale||!(c[10]&4)||c[0]>from))
+     fail(field,i);
+    for(let j=0;j<path.length;j+=4)if(path[j]<from||path[j]>=end||!path.slice(j+1,j+4).every(Number.isInteger)||
+       path[j+1]<=0||path[j+1]>=32768||path[j+2]<=0||path[j+2]>=32768||path[j+3]<0||path[j+3]>15)fail(field,i);
+   }
+  }
+  if(raw.venomancerStates!==undefined){
+   const field='venomancerStates',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==13||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples,ability]=r;
+    if((!Number.isInteger(ability)||ability<=0||ability>=16777215))fail(field,i);
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>3||
+       !ref(target,raw.life)&&!(copy===1&&kind<3&&target===-1)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
+       normal< -1||normal>86500000||tm<0||tm>15||sm<0||sm>15||(copy!==0&&copy!==1)||
+       !track(samples,4)||Boolean(samples.length)!==Boolean(copy))fail(field,i);
+    for(let j=0;j<samples.length;j+=4)
+     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
+        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
+      fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/windrunner/index.js
+register('windrunner',{"fields":["windTargets"]},()=>{
+ const wrShackle='windrunner_shackleshot';
+ const focus='windrunner_focusfire';
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.windTargets!==undefined){
+   const rows=raw.windTargets,field='windTargets',handle=h=>h>0&&h<16777215;
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,type,a,j,first,b,k,second,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       !ref(c[2],raw.life)||type<0||type>2||raw.names[c[1]]!==(type===2?focus:wrShackle)||
+       !handle(a)||first<=0||j!==-1&&!ref(j,raw.life)||k!==-1&&!ref(k,raw.life)||
+       (type===0?b!==0||k!==-1:!handle(b)||a===b)||(type===1?second<=0:second!==0)||
+       (type===2?c[2]!==j||c[5]!==a||c[7]!==b||c[3]!==k:c[7]!==a||c[3]!==j)||
+       !track(path,7)||path[0]!==from)fail(field,i);
+    for(let n=0;n<path.length;n+=7)
+     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
+       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
+       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});
+
+// battle/heroes/wisp/index.js
+register('wisp',{"fields":["ioTethers"]},()=>{
+ const ioTether='wisp_tether';
+ function validateEvidence({raw,fail,records,stamp,track}){
+  if(raw.ioTethers!==undefined){
+   if(!records(raw.ioTethers))fail('ioTethers');
+   const confirmed=new Map((raw.connections||[]).filter(r=>raw.names[raw.casts[r[2]]?.[1]]===ioTether)
+    .map(r=>[r.slice(0,4).join(':'),r])),seen=new Set();
+   for(const [i,r] of raw.ioTethers.entries()){
+    if(!Array.isArray(r)||r.length!==7||!r.slice(0,5).every(Number.isInteger))fail('ioTethers',i);
+    const id=r.slice(0,4).join(':'),row=confirmed.get(id);
+    if(!row||seen.has(id)||r[4]<0||r[4]>2||!Array.isArray(r[5])||r[5].length%2||
+       !track(r[6],4)||row[4]!==-1&&r[6].length||!r[5].length&&!r[6].length)fail('ioTethers',i);
+    seen.add(id);
+    for(let j=0,end=r[0];j<r[5].length;j+=2){
+     const a=r[5][j],b=r[5][j+1];
+     if(!stamp(a)||!stamp(b)||a<end||b<=a||b>r[1])fail('ioTethers',i);
+     end=b;
+    }
+    for(let j=0;j<r[6].length;j+=4)if(r[6][j]<r[0]||r[6][j]>=r[1]||
+      !r[6].slice(j+1,j+4).every(Number.isInteger)||r[6][j+1]<=0||r[6][j+1]>=32768||
+      r[6][j+2]<=0||r[6][j+2]>=32768||r[6][j+3]<0||r[6][j+3]>15)fail('ioTethers',i);
+   }
+  }
+ }
+ const validConnection=(skill,r)=>skill==='wisp_tether'&&r[5]>0&&r[6]>0;
+ return {validateEvidence, validConnection};
+});
+
+// battle/items/item_aegis/index.js
+register('item_aegis',{"fields":["shields"],"globals":[1,5],"objectives":["shield","aegis"]},()=>{
+
+ function validateEvidence({raw,fail,records,stamp}){
+  if(raw.shields!==undefined){
+   const field='shields',rows=raw[field];
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==8||!stamp(r[0]))fail(field,i);
+
+   }
+  }
+ }
+ return {validateEvidence};
 });
  return modules;
 })();

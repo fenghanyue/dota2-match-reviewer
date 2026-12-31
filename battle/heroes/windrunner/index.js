@@ -1,0 +1,25 @@
+register('windrunner',{"fields":["windTargets"]},()=>{
+ const wrShackle='windrunner_shackleshot';
+ const focus='windrunner_focusfire';
+ function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
+  if(raw.windTargets!==undefined){
+   const rows=raw.windTargets,field='windTargets',handle=h=>h>0&&h<16777215;
+   if(!records(rows))fail(field);
+   for(const [i,r] of rows.entries()){
+    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
+    const [from,end,id,type,a,j,first,b,k,second,path]=r,c=raw.casts[id];
+    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
+       !ref(c[2],raw.life)||type<0||type>2||raw.names[c[1]]!==(type===2?focus:wrShackle)||
+       !handle(a)||first<=0||j!==-1&&!ref(j,raw.life)||k!==-1&&!ref(k,raw.life)||
+       (type===0?b!==0||k!==-1:!handle(b)||a===b)||(type===1?second<=0:second!==0)||
+       (type===2?c[2]!==j||c[5]!==a||c[7]!==b||c[3]!==k:c[7]!==a||c[3]!==j)||
+       !track(path,7)||path[0]!==from)fail(field,i);
+    for(let n=0;n<path.length;n+=7)
+     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
+       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
+       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
+   }
+  }
+ }
+ return {validateEvidence};
+});

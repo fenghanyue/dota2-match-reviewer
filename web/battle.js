@@ -256,6 +256,7 @@ const BattleIndex=(()=>{
  // source key always wins over the roster slot of the actual caster.
  const registrations=BattleModules;
  const owners=new Map(Object.entries(BattleOwnership)),streamOwners=new Map(),definitions=new Map();
+ const regionOwners=new Map(),globalOwners=new Map(),objectiveOwners=new Map();
  function route(map,key,id){
   if(map.has(key)&&map.get(key)!==id)throw Error('战斗模块重复注册 '+key);
   map.set(key,id);
@@ -264,6 +265,9 @@ const BattleIndex=(()=>{
   route(owners,id,id);
   for(const key of spec.aliases||[])route(owners,key,id);
   for(const field of spec.fields||[])route(streamOwners,field,id);
+  for(const n of spec.regionWidths||[])route(regionOwners,n,id);
+  for(const g of spec.globals||[])route(globalOwners,g,id);
+  for(const name of spec.objectives||[])route(objectiveOwners,name,id);
  }
  function owner(key){
   if(!validKey(key))return null;
@@ -284,10 +288,12 @@ const BattleIndex=(()=>{
  function definition(id){
   const spec=registrations.get(id);
   if(!spec)return null;
-  if(!definitions.has(id))definitions.set(id,Object.freeze({id,...spec.make()}));
+  if(!definitions.has(id))definitions.set(id,Object.freeze({id,...spec.make({
+   finite,validKey,owner,millis,allowed,visible,priority,category,timedState,sample,decode,last,Intervals,globals,globalNames,targetedChannels,chosen
+  })}));
   return definitions.get(id);
  }
- function involved(data){
+ function involved(data,publicEvents=[]){
   const result=new Set(),raw=data.battle;
   const seen=new Set();
   function use(k){
@@ -306,6 +312,14 @@ const BattleIndex=(()=>{
   if(raw)for(const field of Object.keys(raw)){
    const id=streamOwners.get(field);
    if(id&&raw[field]?.length)result.add(id);
+  }
+  for(const row of raw?.globals||[]){
+   const id=globalOwners.get(row[1]);
+   if(id)result.add(id);
+  }
+  for(const rows of [data.objectives||[],publicEvents])for(const e of rows){
+   const id=objectiveOwners.get(e[2]);
+   if(id)result.add(id);
   }
   for(const e of data.events||[]){use(e[5]);use(e[9]);use(e[13])}
   // Some older replays have no dictionaries. Include gear held at frame 0,
@@ -596,9 +610,9 @@ const BattleIndex=(()=>{
  function validate(raw,players,duration){
   const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};
   const widths={casts:[16,25],actions:[9,9],innates:[9,9],regions:[16,27],flights:[17,22],moves:[9,12],channels:[7,12],
-   hits:[8,14],links:[9,14],globals:[6,8],shields:[8,8],connections:[10,10],heroMarks:[4,4],swaps:[8,8]};
+   hits:[8,14],links:[9,14],globals:[6,8],connections:[10,10]};
   for(const field of ['names','paths','life',...Object.keys(widths)]){
-   if(['actions','shields','innates','connections','heroMarks','swaps'].includes(field)&&raw[field]===undefined)continue;
+   if(['actions','innates','connections'].includes(field)&&raw[field]===undefined)continue;
    if(!Array.isArray(raw[field]))fail(field);
   }
   if(raw.names.length>16384||raw.names.some(k=>!validKey(k)))fail('names');
@@ -620,20 +634,16 @@ const BattleIndex=(()=>{
    if(!track(raw.life[i],2))fail('life',i);
    if(!track(raw.paths[i],3))fail('paths',i);
   }
+  const records=rows=>Array.isArray(rows)&&(count+=rows.length)<=350000;
+  const reserve=n=>(points+=n)<=2600000;
+  const evidence={raw,duration,players,fail,records,reserve,ref,stamp,track};
   for(const [field,[min,max]] of Object.entries(widths)){
    const rows=raw[field]||[];
    if((count+=rows.length)>350000)fail(field);
    for(let i=0;i<rows.length;i++){
     const r=rows[i];
     if(!Array.isArray(r)||r.length<min||r.length>max||!stamp(r[0]))fail(field,i);
-    if(field==='heroMarks'){
-     if(!r.every(Number.isInteger)||!stamp(r[1])||r[1]<=r[0]||!ref(r[2],raw.life)||![0,1].includes(r[3]))fail(field,i);
-    }else if(field==='swaps'){
-     const c=raw.casts[r[2]];
-     if(!stamp(r[1])||r[1]<=r[0]||!ref(r[3],raw.life)||c?.[2]!==r[3]||
-        raw.names[c?.[1]]!==swap||r[0]<c[0]||r[1]-r[0]>1500||
-        !r.slice(4).every(x=>finite(x)&&x>0&&x<32768)||r[4]===r[6]&&r[5]===r[7])fail(field,i);
-    }else if(field==='innates'){
+    if(field==='innates'){
      if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[1]<=r[0]||!ref(r[2],raw.life)||
         r[3]<=0||r[3]>=16777215||r[4]<=0||r[4]>=16777215||
         !ref(r[5],raw.names)||!ref(r[6],raw.names)||r[7]<0)fail(field,i);
@@ -648,41 +658,21 @@ const BattleIndex=(()=>{
      if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[0]>=r[1]||!ref(r[2],raw.casts)||r[0]<c[0]||
         !ref(c[2],raw.life)||r[3]<=0||r[3]>=16777215||r[3]===c[5]||r[4]===c[2]||
         r[4]!==-1&&!ref(r[4],raw.life)||r[5]<0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
-        (k==='huskar_life_break'?r[5]<=0||r[6]!==0||!r[8]:
-         k==='lion_mana_drain'||k==='pudge_meat_hook'?r[6]<=0||r[8]!==0:
-         r[5]<=0||r[6]<=0||k!=='spirit_breaker_charge_of_darkness'&&k!=='wisp_tether'&&k!==trollTrance&&k!==mount||(k===trollTrance||k===mount)&&r[8]!==0||k===mount&&(r[4]<0||r[5]!==r[6])))
+        !definition(owner(k))?.validConnection?.(k,r))
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
-     // A generic Spring channel may serialize outcome 0 and no proof clock.
-     // A recorded outcome still needs a valid timestamp at or after the observed end.
-     if(field==='channels'&&raw.names[raw.casts[r[2]]?.[1]]===spring&&r[9]!=null&&
-        (![0,1,2,3].includes(r[9])||r[1]<=r[0]||r[10]!=null&&(!stamp(r[10])||r[9]!==0&&r[10]<r[1])))fail(field,i);
-     if(field==='regions'&&r.length===27&&(raw.names[r[25]]!=='dota_item_rune'||
-        !Number.isInteger(r[26])||r[26]< -1||r[26]>255))fail(field,i);
+     if(field==='channels'){
+      const k=raw.names[raw.casts[r[2]]?.[1]];
+      definition(owner(k))?.validateChannel?.(k,r,i,evidence);
+     }
+     if(field==='regions'&&regionOwners.has(r.length))
+      definition(regionOwners.get(r.length)).validateRegion(r,i,evidence);
      if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
     }else if(field==='flights'){
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||
         (r[6]!==-1&&!ref(r[6],raw.casts))||(r[5]===2?r.length<18:!track(r[13],3)))fail(field,i);
     }else if(field==='links'&&!ref(r[2],raw.names))fail(field,i);
-   }
-  }
-  if(raw.baneStates!==undefined){
-   const rows=raw.baneStates,field='baneStates',handle=h=>h>0&&h<16777215;
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==14||!r.slice(0,13).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,id,kind,target,unit,source,button,serial,normal,dx,dy,old,path]=r,c=raw.casts[id];
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
-       !ref(c[2],raw.life)||kind<0||kind>3||raw.names[c[1]]!==(kind<2?nightmare:grip)||
-       target!==-1&&!ref(target,raw.life)||![unit,source,button].every(handle)||serial<0||normal<=0||normal>86500000||
-       (kind===3?c[5]===source||c[6]===button||!((c[10]&2)):c[5]!==source||c[6]!==button)||
-       Math.abs(dx)>32768||Math.abs(dy)>32768||old<0||old>=16777215||old===unit||kind!==0&&(dx||dy||old)||
-       !track(path,7)||path[0]!==from)fail(field,i);
-    for(let n=0;n<path.length;n+=7)
-     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
-       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
-       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
    }
   }
   for(const field of ['replicas','phases']){
@@ -702,270 +692,17 @@ const BattleIndex=(()=>{
        r.slice(6,10).some(v=>v<0||v>32768)||r[10]<0||r[10]>15)fail(field,i);
    }
   }
-  if(raw.remnants!==undefined){
-   const rows=raw.remnants,field='remnants';
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==9||!r.slice(0,8).every(Number.isSafeInteger)||!stamp(r[0])||
-       !stamp(r[1])||r[1]<=r[0]||r[1]>Math.round(duration*1000)+1||!ref(r[2],raw.life)||
-       r[3]<=0||r[3]>=16777215||r[4]<=0||r[5]<=0||r[6]<0||r[6]>2||r[7]<0||r[7]>1||
-       !track(r[8],4)||r[8][0]!==r[0])fail(field,i);
-    const a=r[8];
-    for(let n=0;n<a.length;n+=4)if(a[n]>=r[1]||n&&a[n]<=a[n-4]||!Number.isInteger(a[n+3])||a[n+3]<0||a[n+3]>15)fail(field,i);
-   }
+  // Validate only extension streams in this recording. Empty arrays need
+  // no owner initialization. A malformed container must still be rejected.
+  const sources=new Set();
+  for(const field of Object.keys(raw)){
+   const id=streamOwners.get(field);
+   if(id&&raw[field]!==undefined&&(!Array.isArray(raw[field])||raw[field].length))sources.add(id);
   }
-  if(raw.sunders!==undefined){
-   const field='sunders',rows=raw[field];
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==14||!r.every(x=>Number.isSafeInteger(x)&&x>=0))fail(field,i);
-    const c=raw.casts[r[1]];
-    if(!stamp(r[0])||!c||raw.names[c[1]]!==tbSunder||r[0]<c[0]||!ref(c[2],raw.life)||
-       !r[2]||r[2]>=16777215||c[7]&&r[2]!==c[7]||!!r[3]!==!!(c[10]&128)||
-       !r[3]&&!ref(c[3],raw.life)||r[4]>15||r[5]>15)fail(field,i);
-   }
-  }
-  if(raw.seerUnits!==undefined){
-   const field='seerUnits',rows=raw[field];
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger)||
-       !stamp(r[0])||!stamp(r[1])||r[1]<=r[0]||r[2]<0||r[2]>6||!ref(r[3],raw.life)||
-       (r[2]===4?r[0]:r[1])>Math.round(duration*1000)+1||
-       !(r[4]===-1&&(r[2]===0||r[2]===4)||ref(r[4],raw.life))||
-       !r.slice(5,8).every(h=>h>0&&h<16777215)||r[8]<=0||r[9]<0||r[9]>=16777215||
-       r[2]===4&&(r[9]<1||r[9]>1000)||!track(r[10],4)||!r[10].length)fail(field,i);
-    for(let j=0;j<r[10].length;j+=4)if(r[10][j]<r[0]||r[10][j]>r[1]||
-        !Number.isInteger(r[10][j+3])||r[10][j+3]<0||r[10][j+3]>15)fail(field,i);
-   }
-  }
-  for(const [field,width,ability] of [['fadeBolts',12,fadeBolt],['spellSteals',6,steal]]){
-   const rows=raw[field];
-   if(rows===undefined)continue;
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   const handle=h=>h>0&&h<16777215;
-   for(let i=0;i<rows.length;i++){
-    const r=rows[i];
-    if(!Array.isArray(r)||r.length!==width||!r.every(x=>x===(x|0))||!stamp(r[0])||!ref(r[1],raw.casts))fail(field,i);
-    const c=raw.casts[r[1]];
-    if(raw.names[c[1]]!==ability||r[0]<c[0]||!handle(r[3]))fail(field,i);
-    if(ability===steal){
-     if(!ref(r[2],raw.names)||r[4]<=0||r[5]<=0)fail(field,i);
-    }else if(!handle(r[2])||r[2]===r[3]||r.slice(4,6).some(j=>j!==-1&&!ref(j,raw.life))||
-     r.slice(6,10).some(x=>x<=0||x>=32768)||r.slice(10).some(m=>m<0||m>15))fail(field,i);
-   }
-  }
-  if(raw.windTargets!==undefined){
-   const rows=raw.windTargets,field='windTargets',handle=h=>h>0&&h<16777215;
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,id,type,a,j,first,b,k,second,path]=r,c=raw.casts[id];
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
-       !ref(c[2],raw.life)||type<0||type>2||raw.names[c[1]]!==(type===2?focus:wrShackle)||
-       !handle(a)||first<=0||j!==-1&&!ref(j,raw.life)||k!==-1&&!ref(k,raw.life)||
-       (type===0?b!==0||k!==-1:!handle(b)||a===b)||(type===1?second<=0:second!==0)||
-       (type===2?c[2]!==j||c[5]!==a||c[7]!==b||c[3]!==k:c[7]!==a||c[3]!==j)||
-       !track(path,7)||path[0]!==from)fail(field,i);
-    for(let n=0;n<path.length;n+=7)
-     if(path[n]>=end||!path.slice(n+1,n+7).every(Number.isSafeInteger)||
-       [path[n+1],path[n+2],path[n+4],path[n+5]].some(v=>v<=0||v>=32768)||
-       path[n+3]<0||path[n+3]>15||path[n+6]<0||path[n+6]>15)fail(field,i);
-   }
-  }
-  if(raw.deathTombs!==undefined){
-   if(!Array.isArray(raw.deathTombs)||(count+=raw.deathTombs.length)>350000)fail('deathTombs');
-   const point=(x,y)=>x>0&&x<32768&&y>0&&y<32768;
-   for(const [i,r] of raw.deathTombs.entries()){
-    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isInteger)||!stamp(r[0])||!stamp(r[1])||
-       r[1]<=r[0]||r[1]>Math.round(duration*1000)+1||r[2]<=0||!ref(r[3],raw.life)||r[4]<=0||r[4]>=16777215||
-       !point(r[5],r[6])||r[7]<=0||r[7]>86500000||r[8]<0||r[8]>15||r[9]<=0||!track(r[10],4))fail('deathTombs',i);
-    const a=r[10];
-    for(let j=0;j<a.length;j+=4)if(a[j]<r[0]||a[j]>=r[1]||!a.slice(j+1,j+4).every(Number.isInteger)||
-       !point(a[j+1],a[j+2])||a[j+3]<0||a[j+3]>15)fail('deathTombs',i);
-   }
-  }
-  if(raw.ioTethers!==undefined){
-   if(!Array.isArray(raw.ioTethers)||(count+=raw.ioTethers.length)>350000)fail('ioTethers');
-   const confirmed=new Map((raw.connections||[]).filter(r=>raw.names[raw.casts[r[2]]?.[1]]===ioTether)
-    .map(r=>[r.slice(0,4).join(':'),r])),seen=new Set();
-   for(const [i,r] of raw.ioTethers.entries()){
-    if(!Array.isArray(r)||r.length!==7||!r.slice(0,5).every(Number.isInteger))fail('ioTethers',i);
-    const id=r.slice(0,4).join(':'),row=confirmed.get(id);
-    if(!row||seen.has(id)||r[4]<0||r[4]>2||!Array.isArray(r[5])||r[5].length%2||
-       !track(r[6],4)||row[4]!==-1&&r[6].length||!r[5].length&&!r[6].length)fail('ioTethers',i);
-    seen.add(id);
-    for(let j=0,end=r[0];j<r[5].length;j+=2){
-     const a=r[5][j],b=r[5][j+1];
-     if(!stamp(a)||!stamp(b)||a<end||b<=a||b>r[1])fail('ioTethers',i);
-     end=b;
-    }
-    for(let j=0;j<r[6].length;j+=4)if(r[6][j]<r[0]||r[6][j]>=r[1]||
-      !r[6].slice(j+1,j+4).every(Number.isInteger)||r[6][j+1]<=0||r[6][j+1]>=32768||
-      r[6][j+2]<=0||r[6][j+2]>=32768||r[6][j+3]<0||r[6][j+3]>15)fail('ioTethers',i);
-   }
-  }
-
-  for(const field of ['brewSpirits','brewPulls'])if(raw[field]!==undefined){
-   const rows=raw[field],pull=field==='brewPulls',seen=new Set();
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==(pull?12:6)||!r.slice(0,-1).every(Number.isInteger))fail(field,i);
-    const [from,end,id,a,b]=r,c=raw.casts[id],path=r.at(-1),stride=pull?7:2;
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(id,raw.casts)||from<c[0]||
-       raw.names[c[1]]!==(pull?brewPull:brewSplit)||!Array.isArray(path)||path[0]!==from||path.length%stride||
-       (points+=path.length/stride)>2600000||!path.every(Number.isSafeInteger))fail(field,i);
-    const token=pull?id:id+':'+a;
-    if(seen.has(token))fail(field,i);
-    seen.add(token);
-    if(pull){
-     if(c[2]!==-1||from!==c[0]||a<=0||b<=0||a===b||r[5]<0||r[5]>1||r[10]<0||r[10]>15||
-       r.slice(6,10).some(v=>v<0||v>=32768)||!r[6]!==!r[7]||!r[8]!==!r[9])fail(field,i);
-    }else if(!ref(c[2],raw.life)||a<=0||a>=16777215||b<0||b>3)fail(field,i);
-    for(let n=0;n<path.length;n+=stride){
-     if(n&&path[n]<=path[n-stride]||path[n]>=end)fail(field,i);
-     if(pull){
-      for(const j of [n+1,n+4])if(path[j]<=0||path[j]>=32768||path[j+1]<=0||path[j+1]>=32768||
-          path[j+2]<0||path[j+2]>15)fail(field,i);
-     }else if(path[n+1]<=0||path[n+1]>100)fail(field,i);
-    }
-   }
-  }
-  if(raw.spiritBears!==undefined){
-   const field='spiritBears',rows=raw[field],ends=new Map();
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==6||!r.slice(0,4).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,owner,handle,path,hp]=r;
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(owner,raw.life)||
-       from<ends.get(owner)||handle<=0||handle>=16777215||!track(path,4)||!Array.isArray(hp)||
-       !hp.length||hp.length%2||(points+=hp.length/2)>2600000)fail(field,i);
-    ends.set(owner,end);
-    for(let j=0;j<path.length;j+=4)if((j?path[j]<=path[j-4]:path[j]!==from)||path[j]>=end||
-      !path.slice(j+1,j+4).every(Number.isInteger)||path[j+1]<=0||path[j+1]>=32768||
-      path[j+2]<=0||path[j+2]>=32768||path[j+3]<0||path[j+3]>15)fail(field,i);
-    for(let j=0;j<hp.length;j+=2)if(!stamp(hp[j])||(j?hp[j]<=hp[j-2]:hp[j]!==from)||hp[j]>=end||
-      !Number.isInteger(hp[j+1])||hp[j+1]<1||hp[j+1]>100)fail(field,i);
-   }
-  }
-  if(raw.dazzleProjection!==undefined){
-   const field='dazzleProjection',rows=raw[field];
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==8||!r.slice(0,7).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,actor,body,soul,phase,normal,path]=r;
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(actor,raw.life)||
-       body<=0||body>=16777215||soul<=0||soul>=16777215||body===soul||phase<0||phase>2||
-       normal<=0||normal>86500000||!track(path,7)||!path.length||path[0]!==from)fail(field,i);
-    for(let j=0;j<path.length;j+=7)
-     if(path[j]>=end||!path.slice(j+1,j+7).every(Number.isSafeInteger)||
-       [path[j+1],path[j+2],path[j+4],path[j+5]].some(n=>n<=0||n>=32768)||
-       path[j+3]<0||path[j+3]>15||path[j+6]<0||path[j+6]>15)fail(field,i);
-   }
-  }
-  if(raw.plagueWards!==undefined){
-   const field='plagueWards',rows=raw[field];
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==11||!r.slice(0,10).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,id,actor,handle,x,y,normal,mask,trigger,path]=r,c=raw.casts[id];
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||!ref(actor,raw.life)||
-       handle<=0||handle>=16777215||x<=0||x>=32768||y<=0||y>=32768||normal< -1||normal>86500000||
-       mask<0||mask>15||trigger<0||trigger>=16777215||!track(path,4)||
-       (id===-1?trigger!==0:!ref(id,raw.casts)||c[2]!==actor||raw.names[c[1]]!==venomGale||!(c[10]&4)||c[0]>from))
-     fail(field,i);
-    for(let j=0;j<path.length;j+=4)if(path[j]<from||path[j]>=end||!path.slice(j+1,j+4).every(Number.isInteger)||
-       path[j+1]<=0||path[j+1]>=32768||path[j+2]<=0||path[j+2]>=32768||path[j+3]<0||path[j+3]>15)fail(field,i);
-   }
-  }
-  for(const [field,maxKind] of [['silencerStates',3],['brewStates',2],['venomancerStates',3]])if(raw[field]!==undefined){
-   const rows=raw[field],venom=field==='venomancerStates';
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==(venom?13:12)||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,copy,samples,ability]=r;
-    if(venom&&(!Number.isInteger(ability)||ability<=0||ability>=16777215))fail(field,i);
-    if(!stamp(from)||!stamp(end)||end<=from||end>Math.round(duration*1000)+1||kind<0||kind>maxKind||
-       !ref(target,raw.life)&&!(venom&&copy===1&&kind<3&&target===-1)||!ref(actor,raw.life)||target===actor||handle<=0||handle>=16777215||serial<0||
-       normal< -1||normal>86500000||tm<0||tm>15||sm<0||sm>15||(copy!==0&&copy!==1)||
-       !track(samples,4)||Boolean(samples.length)!==Boolean(copy))fail(field,i);
-    for(let j=0;j<samples.length;j+=4)
-     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
-        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
-      fail(field,i);
-   }
-  }
-  if(raw.tideAnchors!==undefined){
-   if(!Array.isArray(raw.tideAnchors)||(count+=raw.tideAnchors.length)>350000)fail('tideAnchors');
-   const point=(x,y)=>x>0&&x<32768&&y>0&&y<32768,limit=Math.round(duration*1000)+1;
-   for(const [i,r] of raw.tideAnchors.entries()){
-    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isInteger)||!stamp(r[0])||!stamp(r[1])||
-       r[1]<=r[0]||r[1]>limit||(r[2]!==-1&&!ref(r[2],raw.casts))||!ref(r[3],raw.life)||!ref(r[4],raw.life)||
-       r[3]===r[4]||r[5]<=0||r[5]>=16777215||!point(r[6],r[7])||r[8]<0||r[8]>86500000||
-       r[9]<0||r[9]>15||r[10]<0||r[10]>15||!Array.isArray(r[11])||!r[11].length||r[11].length%5)
-     fail('tideAnchors',i);
-    const a=r[11];
-    if((points+=a.length/5)>2600000)fail('tideAnchors',i);
-    for(let j=0,prev=r[0]-1;j<a.length;j+=5){
-     const t=a[j],px=a[j+1],py=a[j+2],m=a[j+3],hp=a[j+4];
-     if(!a.slice(j,j+5).every(Number.isInteger)||t<=prev||t>=r[1]||(j===0&&t!==r[0])||
-        !point(px,py)||m<0||m>15||hp<1||hp>16)fail('tideAnchors',i);
-     prev=t;
-    }
-   }
-  }
-  for(const id of new Set(Object.keys(raw).map(k=>streamOwners.get(k)).filter(Boolean)))
-   definition(id)?.validate?.(raw,players,duration,fail,track);
-  if(raw.earthSpiritStates!==undefined){
-   const field='earthSpiritStates',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==12||!r.slice(0,11).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,kind,target,actor,handle,serial,normal,tm,sm,flags,samples]=r;
-    const stone=kind===2&&!!(flags&4);
-    if(!stamp(from)||!stamp(end)||end<=from||end>maxEnd||kind<0||kind>3||
-       !ref(actor,raw.life)||handle<=0||handle>=16777215||serial<0||
-       normal<-1||normal>86500000||tm<0||tm>15||sm<0||sm>15||flags<0||flags>7||
-       !track(samples,4)||Boolean(samples.length)!==stone)fail(field,i);
-    if(stone){
-     if(target!==-1||flags!==4)fail(field,i);
-    }else{
-     if(!ref(target,raw.life))fail(field,i);
-     const ok=kind===0?(flags===0&&target!==actor||flags===2&&target===actor):
-      kind===1||kind===3?(target!==actor&&(flags===0||flags===1)):
-      kind===2?(flags===1&&target===actor||(flags===0||flags===2)&&target!==actor):false;
-     if(!ok)fail(field,i);
-    }
-    for(let j=0;j<samples.length;j+=4)
-     if(samples[j]<from||samples[j]>=end||!samples.slice(j+1,j+4).every(Number.isInteger)||
-        samples[j+1]<=0||samples[j+1]>=32768||samples[j+2]<=0||samples[j+2]>=32768||samples[j+3]<0||samples[j+3]>15)
-      fail(field,i);
-   }
-  }
-  if(raw.earthSpiritFlows!==undefined){
-   const field='earthSpiritFlows',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
-   const pt=(x,y)=>x>0&&x<32768&&y>0&&y<32768;
-   if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
-   for(const [i,r] of rows.entries()){
-    if(!Array.isArray(r)||r.length!==15||!r.slice(0,14).every(Number.isSafeInteger))fail(field,i);
-    const [from,end,cast,kind,actor,handle,prepEnd,stoneAt,outcome,mask,x0,y0,x1,y1,samples]=r;
-    if(!stamp(from)||!stamp(end)||end<=from||end>maxEnd||!ref(cast,raw.casts)||kind<0||kind>2||
-       !ref(actor,raw.life)||handle<=0||handle>=16777215||mask<0||mask>15||
-       !track(samples,4)||!samples.length)fail(field,i);
-    if(kind===0){
-     if(prepEnd<from||prepEnd>end||(stoneAt!==-1&&(stoneAt<from||stoneAt>end))||
-        outcome<0||outcome>4||!((x0===0&&y0===0)||pt(x0,y0))||
-        (stoneAt<0?(x1!==0||y1!==0):!pt(x1,y1)))fail(field,i);
-    }else{
-     if(prepEnd!==0||stoneAt!==0||![0,1,4].includes(outcome)||!pt(x0,y0)||!pt(x1,y1))fail(field,i);
-    }
-    let prev=from-1;
-    for(let j=0;j<samples.length;j+=4){
-     if(samples[j]<=prev||samples[j]>end||!samples.slice(j+1,j+4).every(Number.isInteger)||
-        !pt(samples[j+1],samples[j+2])||samples[j+3]<0||samples[j+3]>15)fail(field,i);
-     prev=samples[j];
-    }
-   }
+  for(const id of sources){
+   const module=definition(id);
+   module.validateEvidence?.(evidence);
+   module.validate?.(raw,players,duration,fail,track);
   }
  }
  function create(data,statuses,publicEvents,towers,invoked){
@@ -1010,7 +747,15 @@ const BattleIndex=(()=>{
   // Legacy files may only have combat log transitions for this indefinite status.
   if(!blurTimes.size&&data.heroNames.includes('phantom_assassin')){
    const starts=new Map();
-   for(const e of data.events||[])if(e[5]===blurred&&e[3]===e[4]){
+   for(const row of raw?.globals||[]){
+   const id=globalOwners.get(row[1]);
+   if(id)result.add(id);
+  }
+  for(const rows of [data.objectives||[],publicEvents])for(const e of rows){
+   const id=objectiveOwners.get(e[2]);
+   if(id)result.add(id);
+  }
+  for(const e of data.events||[])if(e[5]===blurred&&e[3]===e[4]){
     const j=data.heroNames.indexOf(Replay.key(e[4]));
     if(e[2]==='modifier_add'&&!starts.has(j))starts.set(j,millis(e[1]));
     if(e[2]==='modifier_remove'&&starts.has(j)){hide(j,starts.get(j),millis(e[1]));starts.delete(j)}
@@ -3051,7 +2796,8 @@ const BattleIndex=(()=>{
    immunity??=typeof recordedDebuffImmunity==='function'?recordedDebuffImmunity(b,statuses):[];
    return !!immunity[j]?.some(([from,end])=>from<=t&&t<end);
   }
-  const active=involved(data);
+  const active=involved(data,publicEvents);
+  const modules=new Set(Array.from(active).filter(id=>registrations.has(id)));
   const heroRules=Array.from(active,id=>registrations.get(id)).filter(s=>s?.drawOrder!=null)
    .sort((a,b)=>a.drawOrder-b.drawOrder).map(s=>definition(s.id));
   const scenes=b?heroRules.map(rule=>rule.create({
@@ -5524,7 +5270,7 @@ const BattleIndex=(()=>{
    });
    return missed===null?to:missed/1000;
   }
-  return {at,active,heroRules,hero,alive,known,disguiseStart,enhanced,stolen,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+  return {at,active,modules,heroRules,hero,alive,known,disguiseStart,enhanced,stolen,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
  return {create,owner,involved,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
 })();
