@@ -12,7 +12,7 @@ const fields=['match','beforeSha256','afterSha256','status','scenes','playbackQu
 function loader(files,source,tracing,settingsOnly=false){
  const storage=new Map();
  const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
- const ctx=vm.createContext({console,URLSearchParams,location:{search:''},localStorage,fetch:()=>new Promise(()=>{})});
+ const ctx=vm.createContext({console,performance,URLSearchParams,location:{search:''},localStorage,fetch:()=>new Promise(()=>{})});
  const run=src=>vm.runInContext(src,ctx);
  for(const file of files)vm.runInContext(source(file),ctx,{filename:file});
  if(settingsOnly)return run('({api:BattleIndex,effects:Replay.effect,keys:typeof BattleOwnership==="undefined"?[]:Object.keys(BattleOwnership)})');
@@ -132,6 +132,23 @@ function archiveLookup(){
  const sources=catalog(),lookup=resolver(sources);
  return {owners:sources.owners,read:data=>dependencies(data,sources,lookup)};
 }
+function requireProfile(trace,groups,result){
+ // A disabled or partial profiler cannot establish absence of unrelated calls.
+ const counts=new Map(trace.modules.map(metric=>[metric.name,metric.calls]));
+ if(counts.size!==trace.modules.length)throw Error('Duplicate profile entry');
+ for(const [name,expected] of Object.entries({
+  create:1,input:1,references:1,routing:1,dispatch:1,settings:1,
+  scene:result.scenes,timeline:result.scenes,choices:result.choices
+ })){
+  const calls=counts.get('index.'+name);
+  if(calls!==expected)throw Error('Profile index.'+name+' expected '+expected+' calls, saw '+calls);
+ }
+ const kinds={heroes:'hero',items:'item',units:'unit',events:'event'};
+ for(const [group,ids] of Object.entries(groups))for(const id of ids){
+  const name=kinds[group]+'.'+id+'.index';
+  if(!(counts.get(name)>0))throw Error('Missing profile '+name);
+ }
+}
 function verify(before,after,result,archive){
  const a=before.index,b=after.index,d=before.data;
  result.activeModules=b.modules.size;
@@ -189,6 +206,7 @@ function verify(before,after,result,archive){
   result.activeUnits=groups.units.length;
   result.activeEvents=groups.events.length;
   result.outsideRosterHeroes=groups.heroes.filter(id=>!d.heroNames.includes(id)).sort().join(',');
+  requireProfile(trace,groups,result);
   const possible=after.participants;
   for(const list of after.statuses)for(const state of list){
    possible.add(after.api.owner(state.sourceKey));
@@ -198,7 +216,7 @@ function verify(before,after,result,archive){
   result.inactiveHeroCalls=0;
   const unhandled=[],inactive=new Set();
   for(const metric of trace.modules){
-   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|validate)$/.exec(metric.name);
+   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|validate|status)$/.exec(metric.name);
    if(match&&(!b.modules.has(match[1])||!possible.has(match[1])||!evidence.has(match[1]))){
     inactive.add(match[1]);
     result.inactiveHeroCalls+=metric.calls;
@@ -269,4 +287,4 @@ function main(){
  process.exitCode=changed?1:rejected?2:0;
 }
 if(require.main===module)main();
-module.exports={same,schedule};
+module.exports={same,schedule,requireProfile};

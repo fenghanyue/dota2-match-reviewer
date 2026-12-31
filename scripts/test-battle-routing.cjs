@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {escapeLabels,compactScript}=require('./bundle-labels.cjs');
-const {same}=require('./compare-battle-index.cjs');
+const {same,requireProfile}=require('./compare-battle-index.cjs');
 
 function labels(){
  const input=`['状态', "计时", '路径/显示', 'emoji 💡', '引号\\\'测试']`;
@@ -28,6 +28,16 @@ function comparisons(){
   [{first:true,second:false},{second:false,first:true}],
   [new Int32Array([1]),new Uint32Array([1])]
  ])assert.throws(()=>same(left,right,'mismatch'),/mismatch/);
+ const groups={heroes:['alpha'],items:['item_tool'],events:['events_other'],units:['unit']};
+ const expected={scenes:3,choices:2};
+ const modules=['create','input','references','routing','dispatch','settings'].map(name=>({name:'index.'+name,calls:1}));
+ modules.push({name:'index.scene',calls:3},{name:'index.timeline',calls:3},{name:'index.choices',calls:2});
+ for(const origin of ['hero.alpha','item.item_tool','event.events_other','unit.unit'])modules.push({name:origin+'.index',calls:1});
+ requireProfile({modules},groups,expected);
+ for(const missing of modules)
+  assert.throws(()=>requireProfile({modules:modules.filter(m=>m!==missing)},groups,expected),/profile/i);
+ assert.throws(()=>requireProfile({modules:modules.concat(modules[0])},groups,expected),/duplicate profile/i);
+ assert.throws(()=>requireProfile({modules},groups,{scenes:4,choices:2}),/index.scene/);
 }
 
 function indentation(){
