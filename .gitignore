@@ -24,3 +24,5 @@ web/battle-index.js
 web/battle-status.js
 web/battle-draw.js
 web/battle-catalog.js
+web/player-controls.js
+web/common.js

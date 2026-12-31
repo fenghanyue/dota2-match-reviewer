@@ -1,4 +1,5 @@
 'use strict';
+require('./build-player.cjs').ensure();
 // Verify learning order against replay events, independent of the hero's level.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');

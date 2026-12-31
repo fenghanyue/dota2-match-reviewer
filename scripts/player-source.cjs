@@ -10,9 +10,9 @@ function files(mode='all'){
  switch(mode){
   case 'all':return scripts.slice();
   case 'battle':return scripts.filter(s=>!['battle-draw.js','battle-view.js','map-tiles.js'].includes(s));
-  case 'controls':return scripts.filter(s=>['replay-profile.js','data.js','common.js','battle-status.js','replay.js'].includes(s));
-  case 'panels':return scripts.filter(s=>['replay-profile.js','data.js','battle-status.js','replay.js'].includes(s));
-  case 'renderer':return scripts.filter(s=>['replay-profile.js','battle-status.js','replay.js'].includes(s));
+  case 'controls':return scripts.filter(s=>['replay-profile.js','data.js','common.js','battle-status.js','player-controls.js','replay.js'].includes(s));
+  case 'panels':return scripts.filter(s=>['replay-profile.js','data.js','battle-status.js','player-controls.js','replay.js'].includes(s));
+  case 'renderer':return scripts.filter(s=>['replay-profile.js','battle-status.js','player-controls.js','replay.js'].includes(s));
   default:throw Error('Unknown replay loader '+mode);
  }
 }

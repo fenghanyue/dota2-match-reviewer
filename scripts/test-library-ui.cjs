@@ -1,4 +1,5 @@
 'use strict';
+require('./build-player.cjs').ensure();
 // Exercise the shipped event handlers and markup without a browser or network.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

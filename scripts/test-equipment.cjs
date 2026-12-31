@@ -1,4 +1,5 @@
 'use strict';
+require('./build-player.cjs').ensure();
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const ctx=vm.createContext({location:{search:''},URLSearchParams});

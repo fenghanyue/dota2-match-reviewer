@@ -1,5 +1,5 @@
 register('events_structures',{
- aliases:['modifier_tower_aura_bonus','modifier_fountain_aura_buff'],
+ aliases:['modifier_tower_aura_bonus','modifier_fountain_aura_buff','modifier_fountain_invulnerability','modifier_fountain_fury_swipes_damage_increase'],
  auras:['modifier_tower_aura_bonus','modifier_fountain_aura_buff']
 },({entityHandle,key,valid,spell,effect})=>{
  const refreshedAuras=new Set(['modifier_tower_aura_bonus','modifier_fountain_aura_buff']);

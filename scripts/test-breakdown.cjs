@@ -1,4 +1,5 @@
 'use strict';
+require('./build-player.cjs').ensure();
 // Run with an optional exported match 9165034472 to verify real attribution.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

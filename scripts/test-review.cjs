@@ -1,4 +1,5 @@
 'use strict';
+require('./build-player.cjs').ensure();
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,13 +18,15 @@ function storage() {
 }
 const localStorage = storage();
 const nativeWrites = [];
-function openView(location = {search:''}) {
+function openView(location = {search:''}, input = null) {
   const ctx = vm.createContext({
     localStorage, sessionStorage: storage(), URL, URLSearchParams, location,
     DotaAndroid: {saveReplayPosition: (id,t) => nativeWrites.push([id,t])}
   });
   ctx.window = ctx;
   for (const script of sources) script.runInContext(ctx);
+  // Compact exports must use the same frame expansion as Replay.get().
+  if (input) vm.runInContext('Replay.expandFrames', ctx)(input);
   return vm.runInContext('Review', ctx);
 }
 
@@ -204,7 +207,7 @@ function milestones() {
 function bundledMatch(file) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.equal(data.id, '9165034472', 'pass the bundled replay.json');
-  const review = openView();
+  const review = openView(undefined, data);
   const events = (filter,focus=-1,windowAt=null) =>
     review.filterEvents(data, {filter,focus,windowAt});
   const ticks = rows => Array.from(rows, row => row[0]);
