@@ -21,7 +21,8 @@ function loader(files,source,tracing,settingsOnly=false){
   ctx.fixture=JSON.parse(raw);
   if(tracing)run('ReplayProfile.start()');
   const index=run('view="all";seekTime=0;idx=0;who=0;data=Replay.expandFrames(fixture);frames=data.frames;events=data.events;packState();'+
-   'highlights=Review.events(data);battle=BattleIndex.create(data,statuses,highlights,towers,invocations?.byCast);battle');
+   'highlights=Review.events(data);battle=BattleIndex.create(data,statuses,highlights,towers,'+
+   'typeof battleSupplement==="function"?battleSupplement:invocations?.byCast);battle');
   return {
    index,data:ctx.fixture,api:run('BattleIndex'),statuses:run('statuses'),
    participants:tracing?run('BattleIndex.involved(data,highlights)'):null,

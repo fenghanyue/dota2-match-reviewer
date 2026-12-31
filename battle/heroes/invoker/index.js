@@ -68,12 +68,15 @@ register('invoker', {}, ({validKey, finite}) => {
     facts,
     worldPoint,
     own,
-    invoked,
+    supplement,
     decode,
     last,
     sample,
     bearer
   }) {
+    // Older players pass the cast map directly. Current players publish
+    // per-source observations after finishing the status pass.
+    const invoked = typeof supplement === 'function' ? supplement('invoker') : supplement;
     policy.status((s, side) => s.kind !== ghostWalk || side === 'all' || same(s.target, side));
     const castDuration = () => 760;
     const switchEnds = new Map();

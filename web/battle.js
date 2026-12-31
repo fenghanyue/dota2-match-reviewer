@@ -6,7 +6,7 @@ const BattleIndex=(()=>{
  const {visible,worldPoint}=BattleVisibility;
  const {timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,
   targetedChannels,save,select,chosen,defaults}=BattleSettings;
- function initialize(data,statuses,publicEvents,towers,invoked){
+ function initialize(data,statuses,publicEvents,towers,supplement){
   const p=BattleSettings.preferences(),timeline=new BattleTimeline.Intervals();
   const input=BattleInput.open(data,p),{b,enhanced,cfg,castKey,stolen,paths,creeps,unitsAt}=input;
   const visibility=BattleVisibility.open({data,b,paths});
@@ -19,7 +19,7 @@ const BattleIndex=(()=>{
   const allowedKey=BattleSettings.permits({data,p,stolen});
   const {allowed}=BattleSettings;
   const inputs=Object.freeze({
-   data,frames:data.frames,statuses,publicEvents,towers,invoked,p,registerEffect,
+   data,frames:data.frames,statuses,publicEvents,towers,supplement,p,registerEffect,
    ...input,...visibility,...lookup,...BattleTimeline,visibleDuring:knownDuring,visible,worldPoint,
    allowed,allowedKey,category,priority,globals,globalNames,replicaKey:BattleSources.replicaKey
   });
@@ -36,10 +36,10 @@ const BattleIndex=(()=>{
   // the entire read-only feature table to the responsible source.
   return Object.defineProperty(model,'capabilities',{value:capabilities});
  }
- function create(data,statuses,publicEvents,towers,invoked){
-  if(!profile?.enabled)return initialize(data,statuses,publicEvents,towers,invoked);
+ function create(data,statuses,publicEvents,towers,supplement){
+  if(!profile?.enabled)return initialize(data,statuses,publicEvents,towers,supplement);
   const token=profile.enter('index.create');
-  try{return initialize(data,statuses,publicEvents,towers,invoked)}
+  try{return initialize(data,statuses,publicEvents,towers,supplement)}
   finally{profile.leave(token)}
  }
  return {create,owner,involved,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,
