@@ -12,11 +12,15 @@ const {plan} = require('./plan.cjs');
 const {stageInputs, digest} = require('./inputs.cjs');
 
 function registration() {
-  const registry = catalog({legacySuite: true});
+  const registry = catalog({legacySuite: true}), checkout = catalog();
   assert.deepEqual(['samples', 'units', 'extra'].map(k => registry.groups[k].length), [133, 14, 18]);
   const scripts = fs.readdirSync(path.join(root, 'scripts'))
     .filter(name => /^(test-battle(-.+)?|capture-.+)\.cjs$/.test(name) && name !== 'capture-battle-scenes.cjs');
-  const included = new Set(registry.suites.map(test => path.basename(test.script)));
+  const boundaries = new Set(registry.suites.map(test => test.fixtureRank).filter(Boolean));
+  for (let rank = 1; rank <= 47; rank++) assert(boundaries.has(rank), 'missing offline boundary case ' + rank);
+  const slices = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/battle/scenes.json')));
+  assert.ok(slices.length >= 62, 'incomplete archived scenes');
+  const included = new Set(checkout.suites.map(test => path.basename(test.script)));
   for (const script of scripts) assert(included.has(script), 'unregistered script ' + script);
   for (const suite of registry.suites) {
     for (const id of suite.owners || []) assert(registry.owners.has(id), 'unknown owner ' + id);
@@ -41,7 +45,7 @@ function registration() {
   const java = jobs => jobs.filter(job => job.variant === 'owners');
   assert.deepEqual(java(offline('--full').jobs).map(job => job.args), [['AlphaTest', 'BetaTest', 'AlphaAdditionalTest']]);
   assert.deepEqual(java(offline('--owner', owner).jobs).map(job => job.args), [['AlphaTest', 'AlphaAdditionalTest']]);
-  const current = plan(catalog(), parse(['--stage', 'offline', '--full', '--plan']));
+  const current = plan(checkout, parse(['--stage', 'offline', '--full', '--plan']));
   assert.equal(new Set(current.jobs.map(job => job.key)).size, current.jobs.length);
   const options = parse(['--stage', 'real', '--stage', 'measure', '--replays', '.', '--plan']);
   const all = plan(registry, options);

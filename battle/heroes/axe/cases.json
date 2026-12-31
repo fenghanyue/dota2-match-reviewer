@@ -1,4 +1,4 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-axe.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-axe.cjs","fixtureRank": 47},
   {"stage": "real","script": "scripts/test-battle-axe.cjs","samples": ["9165149911","9165559999","9167659854"],"args": ["{dir}"]}
 ]

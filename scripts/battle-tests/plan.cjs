@@ -57,6 +57,11 @@ function plan(catalog, options) {
     if (stage !== test.stage || (impact.module && test.module !== impact.module)) continue;
     if (options.only.length && !options.only.includes(path.basename(test.script))) continue;
     const direct = test.owners?.some(owner => impact.owners.includes(owner));
+    if (test.offlineSlices && !options.legacySuite && impact.owners.length) {
+      const needed = impact.owners.some(id => fs.existsSync(path.join(catalog.owners.get(id).owner, 'slices.cjs')) ||
+        suites.some(t => t.fixtureRank && t.owners?.includes(id)));
+      if (!needed) continue;
+    }
     if (!test.samples) {
       if (impact.full || impact.module || direct || (!test.owners && !test.module)) register(test, []);
       continue;

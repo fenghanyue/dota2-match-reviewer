@@ -28,6 +28,7 @@ function check(dir) {
   add('item_transferred');
   add('item_implicit', [], {globals: [27]});
   add('item_object', [], {objectives: ['object']});
+  add('item_flag', [], {objectiveFlag: 'flagged'});
   add('item_swapped');
   add('item_pocket');
   add('item_first');
@@ -41,7 +42,7 @@ function check(dir) {
     battle: {names: ['off_roster_ability', 'off_roster_ability'], tracks: [[1]], globals: [[9, 27]]},
     purchases: [[0, 0, 0, 'consumed'], [1, 0, 0, 'sale']], itemKeys: ['transferred'],
     events: [[0, 0, '', 'actor', 'caster', 'modifier_disguised', 0, 0, false, null, 0, null, 0, 'owned']],
-    objectives: [[2, 3, 'object']],
+    objectives: [[2, 3, 'object'], {flagged: true}],
     frames: [[0, 0, [{8: []}, [...Array(8), [['first', 1]], [['level_one']], ...Array(8), ['pocket']]]],
       [1, 0, [[...Array(8), ['swapped']]]]]
   };

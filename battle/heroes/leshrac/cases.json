@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-leshrac.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-leshrac.cjs","fixtureRank": 38},
   {"stage": "real","script": "scripts/test-battle-leshrac.cjs","samples": ["9167599490","9169526277","9170099985"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-leshrac.cjs","samples": ["9167599490","9169526277"],"args": ["{dir}","{out}"]}
 ]

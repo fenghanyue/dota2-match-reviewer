@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-jakiro.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-jakiro.cjs","fixtureRank": 32},
   {"stage": "real","script": "scripts/test-battle-jakiro.cjs","samples": ["9165769863","9166399977","9166522313","9166639742","9167530986","9168599919","9169239061","9169799865","9170099917","9170099995"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9165769863","9170099995"],"args": ["{dir}","{out}","jakiro"],"variant": "jakiro"}
 ]

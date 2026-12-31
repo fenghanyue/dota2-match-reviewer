@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-weaver.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-weaver.cjs","fixtureRank": 1},
   {"stage": "real","script": "scripts/test-battle-weaver.cjs","samples": ["9166249995","9166565166","9166909862","9169339888"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-weaver.cjs","samples": ["9166249995","9166565166","9169339888"],"args": ["{dir}","{out}"]}
 ]

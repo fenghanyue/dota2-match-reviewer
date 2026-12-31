@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-silencer.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-silencer.cjs","fixtureRank": 5},
   {"stage": "real","script": "scripts/test-battle-silencer.cjs","samples": ["9165149911","9168599941","9169499955"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-silencer.cjs","samples": ["9165149911","9168599941","9169499955"],"args": ["{dir}","{out}"]}
 ]

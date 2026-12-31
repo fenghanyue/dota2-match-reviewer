@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-phantom-assassin.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-phantom-assassin.cjs","fixtureRank": 13},
   {"stage": "real","script": "scripts/test-battle-phantom-assassin.cjs","samples": ["9165149911","9166249949","9169199960","9169949906"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9165149911","9166249949","9169199960","9169949906"],"args": ["{dir}","{out}","phantom_assassin"],"variant": "phantom_assassin"}
 ]

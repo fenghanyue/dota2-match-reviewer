@@ -8,13 +8,16 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../../battle');
 const loaded = new Map();
 
-function specialists(section) {
-  if (loaded.has(section)) return loaded.get(section);
+function specialists(section, only = []) {
+  const ownerIds = new Set(only);
+  const cacheKey = [section, ...[...ownerIds].sort()].join('/');
+  if (loaded.has(cacheKey)) return loaded.get(cacheKey);
   const byKey = new Map(), byId = new Map();
   for (const kind of ['heroes', 'items', 'units', 'events']) {
     const dir = path.join(root, kind);
     if (!fs.existsSync(dir)) continue;
     for (const id of fs.readdirSync(dir).sort()) {
+      if (ownerIds.size && kind !== 'events' && !ownerIds.has(id)) continue;
       const file = path.join(dir, id, section + '.cjs');
       if (!fs.existsSync(file)) continue;
       const manifest = kind === 'events' ? {id, skills: []} : require(path.join(dir, id, 'manifest.json'));
@@ -46,7 +49,7 @@ function specialists(section) {
     return {forOwner, forKey, requireStep};
   };
   const registry = {byId, byKey, bind};
-  loaded.set(section, registry);
+  loaded.set(cacheKey, registry);
   return registry;
 }
 

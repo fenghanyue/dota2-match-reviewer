@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-lone-druid.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-lone-druid.cjs","fixtureRank": 18},
   {"stage": "real","script": "scripts/test-battle-lone-druid.cjs","samples": ["9165559999","9168599941"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-lone-druid.cjs","samples": ["9165559999","9168599941"],"args": ["{dir}","{out}"]}
 ]

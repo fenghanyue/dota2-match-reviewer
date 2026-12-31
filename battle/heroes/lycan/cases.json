@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-lycan.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-lycan.cjs","fixtureRank": 39},
   {"stage": "real","script": "scripts/test-battle-lycan.cjs","samples": ["9166799960","9167229937","9167599490","9167618065","9167647966","9168299964","9169129975"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-lycan.cjs","samples": ["9166799960","9167599490","9167647966"],"args": ["{dir}","{out}"]}
 ]

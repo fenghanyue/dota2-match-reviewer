@@ -1,7 +1,7 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-brewmaster.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-brewmaster.cjs","fixtureRank": 30},
   {"stage": "real","script": "scripts/test-battle-brewmaster.cjs","samples": ["9169039960","9169799865","9169999913"],"args": ["{dir}"]},
-  {"stage": "offline","script": "scripts/test-battle-cinder.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-cinder.cjs","fixtureRank": 31},
   {"stage": "real","script": "scripts/test-battle-cinder.cjs","samples": ["9169039960","9169799865","9169999913"],"args": ["{dir}","{oldfile}"],"legacy": "cinder"},
   {"stage": "page","script": "scripts/capture-battle-brewmaster.cjs","samples": ["9169039960","9169799865","9169999913"],"args": ["{dir}","{out}"]}
 ]

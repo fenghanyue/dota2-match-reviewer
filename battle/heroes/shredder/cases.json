@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-shredder.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-shredder.cjs","fixtureRank": 6},
   {"stage": "real","script": "scripts/test-battle-shredder.cjs","samples": ["9166565166","9167699957"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9166565166"],"args": ["{dir}","{out}","shredder"],"variant": "shredder"}
 ]

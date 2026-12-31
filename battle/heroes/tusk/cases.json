@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-tusk.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-tusk.cjs","fixtureRank": 36},
   {"stage": "real","script": "scripts/test-battle-tusk.cjs","samples": ["9166999913","9168899930","9169129975"],"args": ["{dir}","{old}"],"legacy": "tusk"},
   {"stage": "page","script": "scripts/capture-battle-tusk.cjs","samples": ["9166999913","9168899930","9169129975"],"args": ["{dir}","{out}"]}
 ]

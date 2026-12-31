@@ -14,6 +14,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function resolver(catalog, names = aliases) {
   const {keys, owners} = catalog;
   const subscriptions = new Map(), events = new Map(), objectives = new Map(), alternate = new Map();
+  const objectiveFlags = new Map();
   const versions = [], registrations = new Map();
   // Read declarative subscriptions only. No replay or production handler
   // runs here, so a broken selector cannot erase its own test cases.
@@ -33,13 +34,14 @@ function resolver(catalog, names = aliases) {
       vm.runInContext(fs.readFileSync(index, 'utf8'), context, {filename: index});
       assert(registrations.has(id), 'missing index registration ' + id);
     }
-    const {fields = [], aliases = [], globals = [], objectives: labels = []} = registrations.get(id) || {};
+    const {fields = [], aliases = [], globals = [], objectives: labels = [], objectiveFlag} = registrations.get(id) || {};
     const streams = [...new Set([...fields, ...(fs.existsSync(vision) ? require(vision).raw || [] : [])])].sort();
-    versions.push([kind, id, manifest.skills, manifest.talents || [], streams, aliases, globals, labels]);
+    versions.push([kind, id, manifest.skills, manifest.talents || [], streams, aliases, globals, labels, objectiveFlag]);
     subscribe(subscriptions, streams, id);
     subscribe(events, globals, id);
     subscribe(objectives, labels, id);
     subscribe(alternate, aliases, id);
+    if (objectiveFlag) subscribe(objectiveFlags, [objectiveFlag], id);
   }
   const fingerprint = hash(JSON.stringify([versions, names]));
   const cache = new Map();
@@ -62,7 +64,7 @@ function resolver(catalog, names = aliases) {
     cache.set(raw, matches);
     return matches;
   }
-  return {fingerprint, resolve, subscriptions, events, objectives};
+  return {fingerprint, resolve, subscriptions, events, objectives, objectiveFlags};
 }
 
 function dependencies(data, catalog, lookup) {
@@ -96,6 +98,9 @@ function dependencies(data, catalog, lookup) {
   }
   for (const row of data.objectives || []) {
     for (const id of lookup.objectives.get(row[2]) || []) note(id, 'objectives');
+    for (const [flag, ids] of lookup.objectiveFlags) if (row[flag]) {
+      for (const id of ids) note(id, 'objectives.' + flag);
+    }
   }
   for (const key of b.names) word(key, 'battle.names');
   for (const row of b.diagnostics?.unassigned || []) {

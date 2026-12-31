@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-earth-spirit.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-earth-spirit.cjs","fixtureRank": 46},
   {"stage": "real","script": "scripts/test-battle-earth-spirit.cjs","samples": ["9166522945","9169039906","9169999992"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-earth-spirit.cjs","samples": ["9166522945","9169039906","9169999992"],"args": ["{dir}","{out}"]}
 ]

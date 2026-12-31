@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-undying.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-undying.cjs","fixtureRank": 4},
   {"stage": "real","script": "scripts/test-battle-undying.cjs","samples": ["9167091610","9168899930"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-undying.cjs","samples": ["9166249993","9168289932"],"args": ["{dir}","{out}"]}
 ]

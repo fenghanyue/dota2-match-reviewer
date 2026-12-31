@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-lina.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-lina.cjs","fixtureRank": 44},
   {"stage": "real","script": "scripts/test-battle-lina.cjs","samples": ["9166249993","9167229937","9167399887","9167618065","9167995867","9168299905","9168299983","9168711380","9168899966","9169987940"],"args": ["{dir}","{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-lina.cjs","samples": ["9167995867"],"args": ["{dir}","{out}","--extra"],"variant": "extra"},
   {"stage": "page","script": "scripts/capture-battle-lina.cjs","samples": ["9166249993","9168299905","9168299983"],"args": ["{dir}","{out}"]}

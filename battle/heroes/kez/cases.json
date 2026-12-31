@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-kez.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-kez.cjs","fixtureRank": 24},
   {"stage": "real","script": "scripts/test-battle-kez.cjs","samples": ["9166429977","9166828402","9167449899"],"args": ["{dir}","{old}"],"legacy": "kez"},
   {"stage": "raw","script": "scripts/test-battle-falcon.cjs","samples": "reference","args": ["{file}","{projectiles}","{falcon}"],"each": true,"streams": ["projectiles","falcon"],"when": {"keys": ["kez_falcon_rush"],"groups": ["units"]}},
   {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9166429977","9166828402"],"args": ["{dir}","{out}","kez"],"variant": "kez"}

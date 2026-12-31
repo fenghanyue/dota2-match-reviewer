@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-bane.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-bane.cjs","fixtureRank": 33},
   {"stage": "real","script": "scripts/test-battle-bane.cjs","samples": ["9166249957","9166799954"],"args": ["{dir}","{old}"],"legacy": "bane"},
   {"stage": "page","script": "scripts/capture-battle-bane.cjs","samples": ["9166249957","9166799954"],"args": ["{dir}","{out}"]}
 ]

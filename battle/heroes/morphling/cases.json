@@ -1,5 +1,5 @@
 [
-  {"stage": "offline","script": "scripts/test-battle-morphling.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-morphling.cjs","fixtureRank": 3},
   {"stage": "real","script": "scripts/test-battle-morphling.cjs","samples": ["9165199984","9166599963","9166799954","9168539206"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-morphling.cjs","samples": ["9165199984","9166599963","9168539206"],"args": ["{dir}","{out}"]}
 ]

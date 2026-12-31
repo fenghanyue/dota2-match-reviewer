@@ -1,0 +1,4 @@
+{
+  "paths": ["web/battle/", "web/battle.js", "scripts/bundle-battle-index.cjs", "scripts/test-battle-routing.cjs"],
+  "tests": [{"script": "scripts/test-battle-routing.cjs", "args": []}]
+}

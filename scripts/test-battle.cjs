@@ -34,7 +34,7 @@ function real(d){
 }
 
 function synthetic(owners=[]){
- const rules=specialists('construct');
+ const rules=specialists('construct',owners);
  for(const [owner,checks] of rules.byId){
   if(owners.length&&!owners.includes(owner)&&!owner.startsWith('events_'))continue;
   checks.check(load);
