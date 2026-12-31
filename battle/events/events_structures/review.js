@@ -1,6 +1,7 @@
 register(
   'events_structures',
   {
+    actorTags: ['_tower'],
     kinds: ['tower', 'tower_death', 'barracks'],
     raw: ['tower', 'tower_death'],
     objectives: ['barracks'],
@@ -86,6 +87,6 @@ register(
       label += '被摧毁';
       return {label, content};
     }
-    return {raw, objective, matches, report, view};
+    return {raw, objective, matches, report, view, actorLabel: towerLabel};
   }
 );

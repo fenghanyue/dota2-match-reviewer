@@ -27,3 +27,8 @@ web/battle-catalog.js
 web/player-controls.js
 web/common.js
 web/data.js
+web/report-player.js
+web/library.js
+web/equipment.js
+web/breakdown.js
+web/report.js

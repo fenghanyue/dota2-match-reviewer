@@ -6,7 +6,7 @@ register(
     publicRows: [0],
     respawns: ['buyback'],
     filters: [
-      {id: 'kill', order: 1, label: '击杀', hint: '击杀提前 10 秒', versus: true, credit: true},
+      {id: 'kill', order: 1, label: '击杀', hint: '击杀提前 10 秒', defaultHint: true, versus: true, credit: true},
       {id: 'death', order: 2, label: '阵亡', hint: '阵亡前 10 秒', versus: true},
       {id: 'buyback', order: 8, label: '买活', hint: '点事件看买活'}
     ]

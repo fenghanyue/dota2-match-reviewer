@@ -2,6 +2,7 @@ register(
   'events_world',
   {
     kinds: ['roshan'],
+    actorPrefixes: ['npc_dota_neutral_', 'npc_dota_creep_'],
     objectives: ['roshan'],
     filters: [{id: 'roshan', order: 5, label: '肉山', hint: '肉山被击杀', objective: true}]
   },
@@ -33,6 +34,7 @@ register(
     function matches(e, filter, focus) {
       return e[2] === filter && (focus < 0 || e.actor === focus);
     }
-    return {objective, matches, report, view: () => view};
+    const actorLabel = source => (source.startsWith('npc_dota_neutral_') ? '中立生物' : '小兵');
+    return {objective, matches, report, actorLabel, view: () => view};
   }
 );

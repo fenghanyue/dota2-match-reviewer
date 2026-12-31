@@ -32,6 +32,7 @@ function makeReview(registrations) {
     filterInfo: catalog.filterInfo,
     eventView: catalog.eventView,
     isDeath: catalog.isDeath,
+    actorLabel: catalog.actorLabel,
     eventReport: catalog.eventReport
   };
 }
