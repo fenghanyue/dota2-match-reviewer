@@ -69,6 +69,7 @@ final class BattleModifierPackets {
         && entry != null
         && old.serial() == entry.getSerialNum()
         && old.parent() == entry.getParent()) return;
+    tablesIn.recordEndpoint(k, entry);
     if (owner != null) tableEvents.birth(owner, k, entry);
     if (old != null) {
       String previousOwner = BattleProviders.modifierSource(old.name());
@@ -149,6 +150,7 @@ final class BattleModifierPackets {
   }
 
   void reset() {
+    tablesIn.clearEndpoints();
     intervals.timedMods.clear();
     intervals.timingOwners.clear();
     intervals.motionTimes.clear();
@@ -168,6 +170,7 @@ final class BattleModifierPackets {
   }
 
   void clearPacket() {
+    tablesIn.clearEndpoints();
     tablesIn.pendingMods.clear();
     tablesIn.endedMods.clear();
     tablesIn.newUnits.clear();

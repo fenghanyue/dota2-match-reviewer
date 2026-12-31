@@ -14,6 +14,7 @@ final class HeroTinkerChannel {
   private final BattleFeed game;
   private final BattleChannelIndex channelRows;
   private final BattleChannelEvents channelsIn;
+  private final BattleStatusInput tablesIn;
 
   static void install(BattleRegistry registry) {
     new HeroTinkerChannel(registry);
@@ -26,7 +27,9 @@ final class HeroTinkerChannel {
     game = registry.require(BattleFeed.class);
     channelRows = registry.require(BattleChannelIndex.class);
     channelsIn = registry.require(BattleChannelEvents.class);
+    tablesIn = registry.require(BattleStatusInput.class);
     registry.require(BattleChannelEvents.class).channelStart.on("tinker", this::channelStart);
+    channelsIn.ongoing.on("tinker", this::ongoing);
     registry.require(BattleChannelEvents.class).close.on("tinker", this::close);
     registry.require(BattleChannelEvents.class).mode.on("tinker", this::mode);
   }
@@ -43,15 +46,45 @@ final class HeroTinkerChannel {
     if (old != null && old.cast() == c) return;
     channelsIn.channelEnd(id);
     int normal = BattleCatalog.channel(k, c.level());
-    channelRows.openChannels.put(id, new Channel(c.time(), c, normal, null, input.packet()));
+    Teleport destination = null;
+    if ("tinker_keen_teleport".equals(k)) {
+      var entry = tablesIn.endpoint("modifier_teleporting", id);
+      if (entry != null) {
+        var v = entry.getVEnd();
+        destination =
+            new Teleport(
+                world(v.getX(), v.getY()), millis(entry.getDuration()), entry.getSerialNum());
+      }
+    }
+    channelRows.openChannels.put(id, new Channel(c.time(), c, normal, destination, input.packet()));
+  }
+
+  private void ongoing(int id, Channel ch) throws IOException {
+    if (ch.tp() != null && tablesIn.endedMods.contains(ch.tp().serial())) channelsIn.channelEnd(id);
   }
 
   private void close(int handle, Channel ch) throws IOException {
     int end = input.now;
     if (end <= ch.start()) return;
-    Point dest = null;
+    Point dest = ch.tp() == null ? null : ch.tp().destination();
     journal.add(
         journal.channels, ch.start(), end, ch.cast().id(), ch.normal(), handle, x(dest), y(dest));
+    Cast c = ch.cast();
+    if (dest == null || c.slot() < 0 || c.origin() == null) return;
+    Entity hero = game.hero(c.slot());
+    Point landed = position(hero);
+    if (landed != null && landed.distance(dest) < 300 && c.origin().distance(landed) > 300)
+      journal.add(
+          journal.moves,
+          end,
+          end,
+          c.id(),
+          c.slot(),
+          x(c.origin()),
+          y(c.origin()),
+          x(landed),
+          y(landed),
+          input.mask(hero));
   }
 
   private void mode(int handle, int source, int j, int tick, String k, Entity button)
