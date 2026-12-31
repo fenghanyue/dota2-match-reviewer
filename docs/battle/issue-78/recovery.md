@@ -52,3 +52,30 @@ python3 scripts/battle-tests/regression/report.py "$DEMS" "$WORK" "$WORK/receipt
 - `regression-games.tsv` 对应每个原件的摘要、导出及三视角观测时刻。两个 CPU 字段仅记录逐局验收所用的处理器秒数。实际播放与导入的配对测量在独立试验中进行。`regression-tables.tsv` 对应三组各 22 份表格。`regression-suites.tsv` 和 `regression-jobs.jsonl.gz` 保留阶段和单项原始结果。日志只登记摘要，避免将本地路径或大份实录打入仓库。
 - `regression-checkpoints.json` 在按组汇总前对每场完整比较 20 类中间数据，包括逐键计数、样本归属、最早时间和证据。保留新旧压缩分片的摘要，两边分别反序列化后做深度相等检查。这样即使两处归属错误使总数刚好相同也能定位到具体场次和类别。
 - 同一命令增加 `--check` 可以复核已生成的文件。失败和缺样会保留原始状态并使报告命令返回非零，即使额外专项反例或对照轮通过也一样。
+
+## 单局修正对整组断言的影响
+
+保留 `before-real` 与 `before-raw` 完整原始结果。在单独目录中复制原输入，按[凤凰原始字节检查](phoenix.md)核对后仅替换 9165190982。下面使用与[完整测试](trials.md)一致的环境和 `record` 数组，在两次调用中分别运行原来的逐局检查和完整多局检查。第二次同一脚本的另一组 133 局检查照常执行。
+
+```bash
+mkdir "$WORK/before-control"
+cp "$WORK"/before/*.json "$WORK/before-control/"
+python3 battle/heroes/phoenix/verify_sun_ray.py "$WORK/before/9165190982.json" "$WORK/exported/9165190982.json"
+cp "$WORK/exported/9165190982.json" "$WORK/before-control/"
+args=(--root "$OLD" --legacy-suite --round 1 --replays "$WORK/before-control" \
+  --legacy "$WORK/legacy" --raw "$WORK/raw" --stage real --stage raw)
+"${record[@]}" "${args[@]}" --out "$WORK/before-control-A" --id 9165190982 \
+  --only test-battle.cjs --only test-battle-falcon.cjs --only test-battle-blocks.cjs \
+  --only test-battle-aim.cjs --only test-battle-units.cjs --only test-battle-projectiles.cjs \
+  --only test-battle-objects.cjs
+"${record[@]}" "${args[@]}" --out "$WORK/before-control-B" \
+  --only test-battle-phoenix.cjs --only test-battle-curiosity.cjs \
+  --only test-battle-teleports.cjs --only test-battle-auras.cjs --only test-battle-item-controls.cjs
+node scripts/battle-tests/regression/test-repeats.cjs
+taskset -c 4 node scripts/battle-tests/regression/compare-repeats.cjs \
+  --match 9165190982 --replays "$WORK/exported" \
+  --original "$WORK/before-real" --original "$WORK/before-raw" \
+  --repeat "$WORK/before-control-A" --repeat "$WORK/before-control-B" > "$WORK/controls.json"
+```
+
+校验器读取直接运行的凭据，逐项检查版本、参数、轮次、原始输入和样本顺序。只有目标局的导出摘要可以变化，且须与独立的新导出完全相同。原始结果与复核结果分别列出。任何一项复核失败仍然返回非零状态。完整归并的 18 张单位相关表再使用这两个目录作为 `--retry` 输入。如果原有表格作业已通过，脚本还要求整份表格相同。
