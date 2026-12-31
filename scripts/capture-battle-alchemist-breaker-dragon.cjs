@@ -5,28 +5,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const [dir,out,batch='all']=process.argv.slice(2);
 if(!dir||!out)throw Error('Usage: node scripts/capture-battle-alchemist-breaker-dragon.cjs <exports> <screenshots> [ga|sb|dk]');
 const web=path.resolve(__dirname,'../web'),origin='http://localhost',errors=[];
-const cases=[
- ['ga','9166189874',43,'alchemist','acid','alchemist_acid_spray','areas'],
- ['ga','9166189874',167.933,'alchemist','full-brew','alchemist_unstable_concoction','channels'],
- ['ga','9166189874',168.32,'alchemist','late-bottle','alchemist_unstable_concoction_throw','flights'],
- ['ga','9166189874',168.66,'alchemist','late-impact','alchemist_unstable_concoction_throw','areas'],
- ['ga','9166189874',504.6,'alchemist','self-blast','alchemist_unstable_concoction','areas'],
- ['ga','9166189874',622.8,'alchemist','rage','alchemist_chemical_rage','skillTimers'],
- ['sb','9165249190',998.46,'spirit_breaker','charge-hit','spirit_breaker_charge_of_darkness','connections'],
- ['sb','9165539324',556.1,'spirit_breaker','charge-switch','spirit_breaker_charge_of_darkness','connections'],
- ['sb','9165249190',339.5,'spirit_breaker','bash','spirit_breaker_greater_bash','moves'],
- ['sb','9165249190',479.8,'spirit_breaker','nether-windup','spirit_breaker_nether_strike','channels'],
- ['sb','9165249190',480.35,'spirit_breaker','nether-step','spirit_breaker_nether_strike','moves'],
- ['sb','9166599844',2316.68,'spirit_breaker','planar','spirit_breaker_planar_pocket','connections'],
- ['dk','9165034472',147.17,'dragon_knight','fire','dragon_knight_breathe_fire','flights'],
- ['dk','9165034472',6.65,'dragon_knight','tail-human','dragon_knight_dragon_tail','areas'],
- ['dk','9165034472',514.05,'dragon_knight','tail-flight','dragon_knight_dragon_tail','flights'],
- ['dk','9165034472',508.6,'dragon_knight','green-dragon','dragon_knight_elder_dragon_form','skillTimers'],
- ['dk','9165034472',1180,'dragon_knight','red-dragon','dragon_knight_elder_dragon_form','skillTimers'],
- ['dk','9165034472',1684,'dragon_knight','blue-dragon','dragon_knight_elder_dragon_form','skillTimers'],
- ['dk','9165034472',2267,'dragon_knight','black-dragon','dragon_knight_elder_dragon_form','skillTimers'],
- ['dk','9168599941',1172,'dragon_knight','fireball','dragon_knight_fireball','areas'],
-].filter(r=>batch==='all'||batch===r[0]);
+const {specialists}=require('./battle-tests/specialists.cjs');
+const groups=[...specialists('page-trio').byId.values()].sort((a,b)=>a.rank-b.rank);
+const cases=groups.flatMap(test=>test.cases).filter(r=>batch==='all'||batch===r[0]);
 const report=[];
 fs.mkdirSync(out,{recursive:true});
 async function open(browser,id){
