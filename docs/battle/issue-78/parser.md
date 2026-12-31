@@ -131,6 +131,16 @@ python3 scripts/battle-tests/check_parser_isolation.py \
 
 在 9165249190 上执行上面的命令时，去掉两个未参与该局的英雄后剩余 836 项。桌面导出与 13d3fb0 的 16,009,242 字节完全相同，[原始结果](results/removed-owners.json)中含比较摘要。
 
+对保留祈求者的同一局，进一步移除帕吉、沉默术士、军团指挥官、深渊之刃和血精石。838 个可登记来源中仅保留 831 个，重新编译后的剩余单来源测试、启动与订阅测试、计时测试通过。该局导出仍为 16,009,242 字节，[摘要和移除名单](results/removed-with-invoker.json)与基线逐字节比较结果一并保留。需要同时存在多个参与方的交互测试在完整安装上另跑。
+
+```sh
+python3 scripts/battle-tests/check_parser_isolation.py \
+  --without pudge --without silencer --without legion_commander \
+  --without magnataur --without queenofpain \
+  --without item_abyssal_blade --without item_bloodstone \
+  --id 9165249190 --reference "$BEFORE" --dems "$DEMS"
+```
+
 ## 独立测试入口
 
 在仓库根目录执行单个 Java 类或指定多个类。测试会启用 Java 断言。设置 `REPLAY_TEST_CACHE` 后会按编译器、全部源代码和依赖的内容复用编译结果。校验代码每次都会执行。用 `node scripts/run-battle-tests.cjs --list --module parser-abilities` 查看对应的脚本、依赖文件和实录范围。
