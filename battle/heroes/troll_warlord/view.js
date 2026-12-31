@@ -3,7 +3,7 @@ register('troll_warlord',{
 },({color,art,title,clamp,switchText,switchName,tau})=>{
  const trollAxes='troll_warlord_whirling_axes_melee';
  const trollTrance='troll_warlord_battle_trance';
- function area({viewport:{px,unit,zoom,inView},paint:{circle,band,path,ctx},overlay:{label,unitGroups}},z){
+ function area({scene,viewport:{px,unit,zoom,inView},paint:{circle,band,path,ctx},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
     r = z.radius * unit,
@@ -31,6 +31,11 @@ register('troll_warlord',{
     }
     ctx.restore();
     if (zoom >= 2.1) label(k, [x, y], 5, -.6, art(k), title(k), tint, z.cast);
+    return;
+  }
+  if (z.replica) {
+    circle(x, y, 7, '#1f2633', '#ffda8a', 1.7);
+    if (!scene.casts.some(c => c.cast === z.cast)) label(k, [x, y], 2, 1.95, art(k), zoom >= 2 ? z.bearer + ' · ' + title(k) : '');
     return;
   }
   if (z.unit) {

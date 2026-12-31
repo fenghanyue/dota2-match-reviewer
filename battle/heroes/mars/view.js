@@ -51,6 +51,16 @@ register('mars',{},({color,art,title,switchText,switchName})=>{
     if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
  }
+ function move({viewport:{px},paint:{circle,arrow}},m){
+  const a = px(m.origin),
+    b = px(m.dest),
+    dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  if (dist < 4) return;
+  const stroke = '#ffda8a';
+  circle(...a, 4, null, stroke, 1.2);
+  arrow(a, b, '#ffd282ad', 1.3, true);
+  circle(...b, 4, stroke + '55', stroke);
+ }
  function cast({points,scene,time,viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
   if (c.superseded) return;
   const pin = points.find(q => q.i === c.actor),
@@ -134,5 +144,5 @@ register('mars',{},({color,art,title,switchText,switchName})=>{
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
  }
- return {area,cast,action,flight,flightLabel,hit};
+ return {area,move,cast,action,flight,flightLabel,hit};
 });

@@ -1,9 +1,60 @@
 register('rubick',{
  colors:{'rubick_telekinesis':'#baff77','rubick_fade_bolt':'#5aff86','rubick_spell_steal':'#c3ff91'}
-},({switchText,switchName,title,art,color,esc,Replay,tau})=>{
+},({color,art,title,switchText,switchName,esc,Replay,tau})=>{
  const steal='rubick_spell_steal';
  const lift='rubick_telekinesis';
  const bolt='rubick_fade_bolt';
+ function area({viewport:{px,unit,zoom,inView},paint:{band,path,ctx,circle},overlay:{label,unitGroups}},z){
+  const k = z.key,
+    [x, y] = px(z.point),
+    r = z.radius * unit,
+    tint = color(k);
+  if (z.axis) {
+    const end = px(z.axis);
+    if (r > 0) band([x, y], end, r, r, z.shape === 2 ? '#a0e8ff' : tint, z.shape === 2, z.warning, z.formation);else path([[x, y], end], '#ccacff', 2.5);
+    if (zoom >= 2.1) label(k, end, 5, -.65, art(k), title(k), tint, z.cast);
+    return;
+  }
+  if (!inView([x, y], r + 3)) return;
+  if (z.impact) {
+    ctx.save();
+    ctx.globalAlpha = 1 - z.phase * z.phase;
+    if (r > 0) {
+      circle(x, y, r, tint + '36', tint, 1.8, []);
+      circle(x, y, r * (.45 + .55 * z.phase), null, tint, 1.2);
+    } else {
+      path([[x - 4, y], [x + 4, y]], tint, 2);
+      path([[x, y - 4], [x, y + 4]], tint, 2);
+    }
+    ctx.restore();
+    if (zoom >= 2.1) label(k, [x, y], 5, -.6, art(k), title(k), tint, z.cast);
+    return;
+  }
+  if (z.unit) {
+    if (r > 0) circle(x, y, r, null, tint, 1.1, [4, 4]);
+    circle(x, y, 4, '#111e29', tint, 1.3);
+    path([[x - 2, y], [x + 2, y]], tint);
+    path([[x, y - 2], [x, y + 2]], tint);
+    if (zoom >= 2.5 && z.unitKey && inView([x, y], 8) && !unitGroups.has(z.cast)) {
+      // Keep at most one secondary caption for a group such as ten wards.
+      unitGroups.add(z.cast);
+      label(k, [x, y], 8, -.6, art(k), title(k));
+    }
+    return;
+  }
+  if (!z.radius) {
+    circle(x, y, 4, tint + '88', tint, 1.2);
+    if (zoom >= 2.1) label(k, [x, y], 5, -.6, art(k), z.warning ? '预警' : title(k), tint, z.warning ? null : z.cast);
+    return;
+  }
+  {
+    const band = z.shape === 1;
+    circle(x, y, r, band ? null : tint + (z.warning ? '0b' : '20'), tint, z.warning ? 1 : 1.4, z.warning ? [2, 5] : [6, 4]);
+    if (band && r > 4) circle(x, y, r - 4, null, tint + 'aa', 1);
+    const a = -.55;
+    if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
+  }
+ }
  function cast({points,scene,time,viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
   if (c.superseded) return;
   const pin = points.find(q => q.i === c.actor),
@@ -177,7 +228,7 @@ register('rubick',{
    }
   }
  }
- return {cast,action,flight,flightLabel,hit,timer,layers:[
+ return {area,cast,action,flight,flightLabel,hit,timer,layers:[
   {stage:'pins',order:260,on:['spellSteals'],draw:drawAcquired},
   {stage:'ground',order:40,on:['lifts'],draw:drawLifts},
   {stage:'ground',order:50,on:['fadeBolts'],draw:drawFadeBolts}
