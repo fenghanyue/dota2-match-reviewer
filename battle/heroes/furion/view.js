@@ -1,4 +1,4 @@
-register('furion',{},({color,art,title,switchText,switchName})=>{
+register('furion',{},({color,art,title,switchText,switchName,tau})=>{
  function area({viewport:{px,unit,zoom,inView},paint:{band,path,ctx,circle},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),
@@ -80,6 +80,56 @@ register('furion',{},({color,art,title,switchText,switchName})=>{
   const note = ['自动关', '自动开', '触发'][action.type];
   label(k, a, 7, -1.38, art(k), zoom >= 2 ? title(k) + ' · ' + note : note);
  }
+ function flight({viewport:{px,unit,zoom,inView},paint:{arrow,circle,band,path,ctx},overlay:{label,trails}},f){
+  const a = px(f.tail),
+    b = px(f.head),
+    tint = f.attack ? '#f8e5c7' : color(f.key);
+  if (f.reflected) {
+    arrow(a, b, '#f2beff', 2.4);
+    circle(...b, 4, '#f2beff', '#844bd1');
+    label(f.key, b, 1, -.85, art(f.key), '反弹', '#f2beff');
+    return;
+  }
+  if (f.cone) {
+    const near = f.cone[2] * unit,
+      far = f.cone[3] * unit;
+    if (near !== far) band(px(f.cone.slice(0, 2)), b, near, far, tint);else if (zoom >= 2 && Math.hypot(b[0] - a[0], b[1] - a[1]) > .5) {
+      // A narrow projectile only affects its moving front. Leave the
+      // space it has already passed clear, even on a long-range shot.
+      const d = Math.atan2(b[1] - a[1], b[0] - a[0]),
+        x = Math.sin(d) * far,
+        y = Math.cos(d) * far;
+      path([[b[0] - x, b[1] + y], [b[0] + x, b[1] - y]], tint + '95', 1.2, [3, 3]);
+    }
+  }
+  if (f.attack) {
+    path([a, b], tint + '88', .95);
+    circle(...b, 1.4, tint);
+    return;
+  }
+  {
+    ctx.save();
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = tint;
+    path([a, b], tint + '50', 6);
+    arrow(a, b, tint, 2.1);
+    circle(...b, 2.3, '#fff');
+    ctx.restore();
+  }
+  if (zoom >= 2 && inView(b, 8)) {
+    const group = trails.find(g => g.key === f.key && g.cast === f.cast && g.actor === f.actor && Math.hypot(g.point[0] - b[0], g.point[1] - b[1]) <= 64);
+    if (group) group.count++;else trails.push({
+      key: f.key,
+      cast: f.cast,
+      actor: f.actor,
+      point: b,
+      count: 1
+    });
+  }
+ }
+ function flightLabel({overlay:{label}},g){
+  label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
+ }
  function hit({scene,viewport:{px,inView,size,zoom},paint:{ctx,circle},overlay:{label}},hit){
   const [x, y] = px(hit.point),
     tint = color(hit.key);
@@ -92,5 +142,27 @@ register('furion',{},({color,art,title,switchText,switchName})=>{
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
  }
- return {area,move,cast,action,hit};
+ function channel({points,overlay:{label},paint:{ctx,circle},viewport:{size,px}},c){
+  const pin = points.find(q => q.i === c.actor);
+  if (c.interrupted) {
+    if (pin) label(c.key, [pin.u, pin.v], 2, -1, art(c.key), '提前结束');
+    return;
+  }
+  if (pin) {
+    if (c.truncated) label(c.key, [pin.u, pin.v], 1, -1, art(c.key), '录像结束');
+    const frac = c.normal > 0 ? Math.min(1, c.elapsed / c.normal) : .33;
+    const a = c.normal > 0 ? -Math.PI / 2 : c.elapsed / 200;
+    ctx.beginPath();
+    ctx.arc(pin.u, pin.v, size / 2 + 3, a, a + tau * frac);
+    ctx.strokeStyle = color(c.key);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  if (c.dest) {
+    const a = px(c.dest);
+    circle(...a, 10, '#7de9fb26', '#9cf1ff', 1.4, [3, 3]);
+    label(c.key, a, 5, -1, '', '传送');
+  }
+ }
+ return {area,move,cast,action,flight,flightLabel,hit,channel};
 });

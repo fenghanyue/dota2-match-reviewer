@@ -211,6 +211,28 @@ register('tidehunter',{
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
  }
+ function channel({points,overlay:{label},paint:{ctx,circle},viewport:{size,px}},c){
+  const pin = points.find(q => q.i === c.actor);
+  if (c.interrupted) {
+    if (pin) label(c.key, [pin.u, pin.v], 2, -1, art(c.key), '提前结束');
+    return;
+  }
+  if (pin) {
+    if (c.truncated) label(c.key, [pin.u, pin.v], 1, -1, art(c.key), '录像结束');
+    const frac = c.normal > 0 ? Math.min(1, c.elapsed / c.normal) : .33;
+    const a = c.normal > 0 ? -Math.PI / 2 : c.elapsed / 200;
+    ctx.beginPath();
+    ctx.arc(pin.u, pin.v, size / 2 + 3, a, a + tau * frac);
+    ctx.strokeStyle = color(c.key);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  if (c.dest) {
+    const a = px(c.dest);
+    circle(...a, 10, '#7de9fb26', '#9cf1ff', 1.4, [3, 3]);
+    label(c.key, a, 5, -1, '', '传送');
+  }
+ }
  function drawTideAnchors({scene,points,viewport:{px,inView,size},paint:{path,circle},overlay:{guides,pinAnnotation}}){
   for(const z of scene.tideAnchors??[]){
    const a=px(z.point),tint=color(tideDead);
@@ -269,7 +291,7 @@ register('tidehunter',{
  function drawReportedPurges({scene,overlay:{claimed}}){
   for(const q of scene.krakenPurges)claimed.add(q.actor);
  }
- return {area,cast,action,flight,flightLabel,hit,layers:[
+ return {area,cast,action,flight,flightLabel,hit,channel,layers:[
   {stage:'pins',order:150,on:['tideAnchors'],draw:drawTideAnchors},
   {stage:'pins',order:160,on:['krakenPurges'],draw:drawKrakenPurges},
   {stage:'afterHits',order:30,on:['krakenPurges'],draw:drawReportedPurges}

@@ -6,14 +6,6 @@ register('item_sheepstick',{
  function track({active,statuses,data,sourceLinks,sourceCasts,slots,append,heroIndex,hasStatus,quietPurge}){
   // These abilities apply immediately. Bind the actual modifier to a unique
   // cast in the same packet and on the same clock, never to a nearby click.
-  const itemControls=new Map([
-   ['modifier_sheepstick_debuff','item_sheepstick'],
-   ['modifier_eul_cyclone','item_cyclone'],
-   ['modifier_wind_waker','item_wind_waker'],
-   ['modifier_lion_voodoo','lion_voodoo'],
-   ['modifier_pudge_dismember','pudge_dismember']
-  ]);
-  const controlTags={item_sheepstick:'变羊',lion_voodoo:'妖术',pudge_dismember:'肢解'};
   function controlCasts(b){
    const packets=new Map(),items=new Set(itemControls.values());
    const handle=x=>Number.isInteger(x)&&x>0&&x<16777215;

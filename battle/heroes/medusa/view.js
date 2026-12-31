@@ -1,7 +1,7 @@
 register('medusa',{
  colors:{'medusa_cold_blooded':'#b6e97a'},
  details:['gorgon-root']
-},({color,art,title,switchText,switchName,esc,tau,spell})=>{
+},({color,art,title,switchText,switchName,tau,esc,spell})=>{
  const gaze='medusa_stone_gaze';
  const gazeSelf='modifier_medusa_stone_gaze';
  const stoneGlyph='<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.2 7.3 4.6 3l4.1-1 3.4 4.7-1.8 4.8H4zM4.6 3l2.5 4.8 5-1.1M7.1 7.8 4 11.5"/></svg>';
@@ -157,6 +157,28 @@ register('medusa',{
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
  }
+ function channel({points,overlay:{label},paint:{ctx,circle},viewport:{size,px}},c){
+  const pin = points.find(q => q.i === c.actor);
+  if (c.interrupted) {
+    if (pin) label(c.key, [pin.u, pin.v], 2, -1, art(c.key), '提前结束');
+    return;
+  }
+  if (pin) {
+    if (c.truncated) label(c.key, [pin.u, pin.v], 1, -1, art(c.key), '录像结束');
+    const frac = c.normal > 0 ? Math.min(1, c.elapsed / c.normal) : .33;
+    const a = c.normal > 0 ? -Math.PI / 2 : c.elapsed / 200;
+    ctx.beginPath();
+    ctx.arc(pin.u, pin.v, size / 2 + 3, a, a + tau * frac);
+    ctx.strokeStyle = color(c.key);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  if (c.dest) {
+    const a = px(c.dest);
+    circle(...a, 10, '#7de9fb26', '#9cf1ff', 1.4, [3, 3]);
+    label(c.key, a, 5, -1, '', '传送');
+  }
+ }
  function drawStoneGaze({scene,points,viewport:{px,inView,size},paint:{ctx},overlay:{pinAnnotation}}){
   for(const m of scene.medusaStates?.values()??[]){
    const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v}})():points.find(p=>p.i===m.target);
@@ -180,7 +202,7 @@ register('medusa',{
  function badge({},r){
   return {text:spell(r.skill)+' · 缠绕'};
  }
- return {area,cast,toggle,action,flight,flightLabel,hit,badge,layers:[
+ return {area,cast,toggle,action,flight,flightLabel,hit,channel,badge,layers:[
   {stage:'pins',order:190,on:['medusaStates'],draw:drawStoneGaze}
  ]};
 });

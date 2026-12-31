@@ -125,6 +125,56 @@ register('monkey_king',{
   const note = ['自动关', '自动开', '触发'][action.type];
   label(k, a, 7, -1.38, art(k), zoom >= 2 ? title(k) + ' · ' + note : note);
  }
+ function flight({viewport:{px,unit,zoom,inView},paint:{arrow,circle,band,path,ctx},overlay:{label,trails}},f){
+  const a = px(f.tail),
+    b = px(f.head),
+    tint = f.attack ? '#f8e5c7' : color(f.key);
+  if (f.reflected) {
+    arrow(a, b, '#f2beff', 2.4);
+    circle(...b, 4, '#f2beff', '#844bd1');
+    label(f.key, b, 1, -.85, art(f.key), '反弹', '#f2beff');
+    return;
+  }
+  if (f.cone) {
+    const near = f.cone[2] * unit,
+      far = f.cone[3] * unit;
+    if (near !== far) band(px(f.cone.slice(0, 2)), b, near, far, tint);else if (zoom >= 2 && Math.hypot(b[0] - a[0], b[1] - a[1]) > .5) {
+      // A narrow projectile only affects its moving front. Leave the
+      // space it has already passed clear, even on a long-range shot.
+      const d = Math.atan2(b[1] - a[1], b[0] - a[0]),
+        x = Math.sin(d) * far,
+        y = Math.cos(d) * far;
+      path([[b[0] - x, b[1] + y], [b[0] + x, b[1] - y]], tint + '95', 1.2, [3, 3]);
+    }
+  }
+  if (f.attack) {
+    path([a, b], tint + '88', .95);
+    circle(...b, 1.4, tint);
+    return;
+  }
+  {
+    ctx.save();
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = tint;
+    path([a, b], tint + '50', 6);
+    arrow(a, b, tint, 2.1);
+    circle(...b, 2.3, '#fff');
+    ctx.restore();
+  }
+  if (zoom >= 2 && inView(b, 8)) {
+    const group = trails.find(g => g.key === f.key && g.cast === f.cast && g.actor === f.actor && Math.hypot(g.point[0] - b[0], g.point[1] - b[1]) <= 64);
+    if (group) group.count++;else trails.push({
+      key: f.key,
+      cast: f.cast,
+      actor: f.actor,
+      point: b,
+      count: 1
+    });
+  }
+ }
+ function flightLabel({overlay:{label}},g){
+  label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
+ }
  function hit({scene,viewport:{px,inView,size,zoom},paint:{ctx,circle},overlay:{label}},hit){
   const [x, y] = px(hit.point),
     tint = color(hit.key);
@@ -211,7 +261,7 @@ register('monkey_king',{
    circle(...a,3.4,'#192627',tint,1.1);
   }
  }
- return {area,cast,action,hit,channel,layers:[
+ return {area,cast,action,flight,flightLabel,hit,channel,layers:[
   {stage:'pins',order:210,on:['heroMarks'],draw:drawHeroMarks},
   {stage:'afterMoves',order:20,on:['swaps'],draw:drawSwaps}
  ]};

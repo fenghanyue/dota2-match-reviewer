@@ -1,6 +1,6 @@
 register('rubick',{
  colors:{'rubick_telekinesis':'#baff77','rubick_fade_bolt':'#5aff86','rubick_spell_steal':'#c3ff91'}
-},({color,art,title,switchText,switchName,esc,Replay,tau})=>{
+},({color,art,title,switchText,switchName,tau,esc,Replay})=>{
  const steal='rubick_spell_steal';
  const lift='rubick_telekinesis';
  const bolt='rubick_fade_bolt';
@@ -54,6 +54,16 @@ register('rubick',{
     const a = -.55;
     if (zoom >= 2.1) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
+ }
+ function move({viewport:{px},paint:{circle,arrow}},m){
+  const a = px(m.origin),
+    b = px(m.dest),
+    dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  if (dist < 4) return;
+  const stroke = '#ffda8a';
+  circle(...a, 4, null, stroke, 1.2);
+  arrow(a, b, '#ffd282ad', 1.3, true);
+  circle(...b, 4, stroke + '55', stroke);
  }
  function cast({points,scene,time,viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
   if (c.superseded) return;
@@ -136,6 +146,28 @@ register('rubick',{
     if (zoom >= 2 && !scene.reflections?.some(m => m.aim && m.target === hit.target && m.spell === hit.key && m.at === hit.at)) label(hit.key, [x, y], 2, 1.4, '', '−' + hit.amount, '#ffbacb');
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
+ }
+ function channel({points,overlay:{label},paint:{ctx,circle},viewport:{size,px}},c){
+  const pin = points.find(q => q.i === c.actor);
+  if (c.interrupted) {
+    if (pin) label(c.key, [pin.u, pin.v], 2, -1, art(c.key), '提前结束');
+    return;
+  }
+  if (pin) {
+    if (c.truncated) label(c.key, [pin.u, pin.v], 1, -1, art(c.key), '录像结束');
+    const frac = c.normal > 0 ? Math.min(1, c.elapsed / c.normal) : .33;
+    const a = c.normal > 0 ? -Math.PI / 2 : c.elapsed / 200;
+    ctx.beginPath();
+    ctx.arc(pin.u, pin.v, size / 2 + 3, a, a + tau * frac);
+    ctx.strokeStyle = color(c.key);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  if (c.dest) {
+    const a = px(c.dest);
+    circle(...a, 10, '#7de9fb26', '#9cf1ff', 1.4, [3, 3]);
+    label(c.key, a, 5, -1, '', '传送');
+  }
  }
  function timer({points,overlay:{pinAnnotation}},m){
   const pin = points.find(p => p.i === m.target);
@@ -228,7 +260,7 @@ register('rubick',{
    }
   }
  }
- return {area,cast,action,flight,flightLabel,hit,timer,layers:[
+ return {area,move,cast,action,flight,flightLabel,hit,channel,timer,layers:[
   {stage:'pins',order:260,on:['spellSteals'],draw:drawAcquired},
   {stage:'ground',order:40,on:['lifts'],draw:drawLifts},
   {stage:'ground',order:50,on:['fadeBolts'],draw:drawFadeBolts}

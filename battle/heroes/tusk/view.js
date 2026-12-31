@@ -1,6 +1,6 @@
 register('tusk',{
  colors:{'tusk_snowball':'#87eaff','tusk_ice_shards':'#87eaff','tusk_walrus_punch':'#ffc371','tusk_walrus_kick':'#ffc371','tusk_drinking_buddies':'#85ffc3'}
-},({color,clamp,art,title,switchText,switchName,esc,img,name})=>{
+},({color,clamp,art,title,switchText,switchName,tau,esc,img,name})=>{
  const iceShards='tusk_ice_shards';
  const kick='tusk_walrus_kick';
  const buddies='tusk_drinking_buddies';
@@ -208,6 +208,28 @@ register('tusk',{
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
  }
+ function channel({points,overlay:{label},paint:{ctx,circle},viewport:{size,px}},c){
+  const pin = points.find(q => q.i === c.actor);
+  if (c.interrupted) {
+    if (pin) label(c.key, [pin.u, pin.v], 2, -1, art(c.key), '提前结束');
+    return;
+  }
+  if (pin) {
+    if (c.truncated) label(c.key, [pin.u, pin.v], 1, -1, art(c.key), '录像结束');
+    const frac = c.normal > 0 ? Math.min(1, c.elapsed / c.normal) : .33;
+    const a = c.normal > 0 ? -Math.PI / 2 : c.elapsed / 200;
+    ctx.beginPath();
+    ctx.arc(pin.u, pin.v, size / 2 + 3, a, a + tau * frac);
+    ctx.strokeStyle = color(c.key);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  if (c.dest) {
+    const a = px(c.dest);
+    circle(...a, 10, '#7de9fb26', '#9cf1ff', 1.4, [3, 3]);
+    label(c.key, a, 5, -1, '', '传送');
+  }
+ }
  function timer({points,overlay:{pinAnnotation}},m){
   const pin = points.find(p => p.i === m.target);
   if (!pin) return;
@@ -270,7 +292,7 @@ register('tusk',{
    if(zoom>=3&&air.key!==snow)label(air.key,[x,y],3,-1,art(air.key),air.label+' '+(air.remaining/1000).toFixed(1));
   });
  }
- return {area,move,cast,action,flight,flightLabel,hit,timer,timerGround,layers:[
+ return {area,move,cast,action,flight,flightLabel,hit,channel,timer,timerGround,layers:[
   {stage:'pins',order:60,on:['snowballs'],draw:drawSnowballs},
   {stage:'markers',order:30,on:['snowballs'],draw:drawRollingPortraits},
   {stage:'behindUnits',order:50,on:['tuskCreeps'],draw:drawAirborne}
