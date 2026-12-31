@@ -6,6 +6,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {escapeLabels}=require('./bundle-labels.cjs');
+const {same}=require('./compare-battle-index.cjs');
 
 function labels(){
  const input=`['状态', "计时", '路径/显示', 'emoji 💡', '引号\\\'测试']`;
@@ -15,6 +16,18 @@ function labels(){
  assert.equal(escapeLabels(result),result);
  for(const original of ['String.raw`标签`',"/'正则'/u.source",'const 状态 = 1;',"'\\转义'"])
   assert.equal(escapeLabels(original),original);
+}
+
+function comparisons(){
+ const value={meta:new Map([[1,new Set([3,4])]]),path:new Int32Array([7,8])};
+ same(value,structuredClone(value),'identical');
+ for(const [left,right] of [
+  [0,-0], [1,1+Number.EPSILON], [{a:undefined},{}], [[,],[undefined]],
+  [new Set([1,2]),new Set([2,1])],
+  [new Map([[1,0],[2,1]]),new Map([[2,1],[1,0]])],
+  [{first:true,second:false},{second:false,first:true}],
+  [new Int32Array([1]),new Uint32Array([1])]
+ ])assert.throws(()=>same(left,right,'mismatch'),/mismatch/);
 }
 
 function scenario(includeUnrelated,tracing){
@@ -148,6 +161,7 @@ function scenario(includeUnrelated,tracing){
  return frames;
 }
 labels();
+comparisons();
 const original=scenario(true,false);
 assert.deepEqual(original,scenario(false,false));
 assert.deepEqual(original,scenario(true,true));

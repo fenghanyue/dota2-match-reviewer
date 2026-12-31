@@ -6,9 +6,8 @@ const path=require('node:path');
 const vm=require('node:vm');
 const {createHash}=require('node:crypto');
 const {parseArgs}=require('node:util');
-const player=require('./player-source.cjs');
 const fields=['match','beforeSha256','afterSha256','status','scenes','playbackQueries','heroQueries','choices',
- 'activeModules','inactiveHeroCalls','detail'];
+ 'activeModules','activeHeroes','activeItems','activeUnits','activeEvents','outsideRosterHeroes','inactiveHeroCalls','detail'];
 
 function loader(files,source,tracing){
  const storage=new Map();
@@ -78,10 +77,20 @@ function schedule(data){
  const order=Array.from(times).sort((a,b)=>a*45680023%9871-b*45680023%9871);
  return order.concat(order.slice(0,10));
 }
-function verify(before,after,result){
+// Resolve archived evidence separately from the live player's dispatcher.
+// A bug in the dispatcher must not supply its own proof of participation.
+function archiveLookup(){
+ const {catalog}=require('./battle-tests/catalog.cjs');
+ const {resolver,dependencies}=require('./battle-tests/dependencies.cjs');
+ const sources=catalog(),lookup=resolver(sources);
+ return {owners:sources.owners,read:data=>dependencies(data,sources,lookup)};
+}
+function verify(before,after,result,archive){
  const a=before.index,b=after.index,d=before.data;
  result.activeModules=b.modules.size;
  same(before.statuses,after.statuses,'statuses');
+ for(const key of ['globals','globalNames','layers','unitLayers','categories','groupKeys','targetedChannels'])
+  same(before.api[key],after.api[key],'settings.'+key);
  for(const key of ['enhanced','hasMonkeyKing','hasCreeps','skills','effects','p'])same(a[key],b[key],key);
  const keys=new Set([...(d.battle?.names||[]),...a.effects.keys(),...[...a.skills.values()].flatMap(s=>[...s])]);
  for(const key of keys){
@@ -120,6 +129,19 @@ function verify(before,after,result){
  }
  if(after.profile){
   const trace=after.profile();
+  const evidence=archive.read(d);
+  const groups={heroes:[],items:[],units:[],events:[]};
+  for(const id of b.modules){
+   const kind=archive.owners.get(id)?.kind;
+   if(kind)groups[kind].push(id);
+   else if(id.startsWith('events_'))groups.events.push(id);
+   else throw Error('Unregistered active source '+id);
+  }
+  result.activeHeroes=groups.heroes.length;
+  result.activeItems=groups.items.length;
+  result.activeUnits=groups.units.length;
+  result.activeEvents=groups.events.length;
+  result.outsideRosterHeroes=groups.heroes.filter(id=>!d.heroNames.includes(id)).sort().join(',');
   const possible=after.participants;
   for(const list of after.statuses)for(const state of list){
    possible.add(after.api.owner(state.sourceKey));
@@ -127,13 +149,16 @@ function verify(before,after,result){
    possible.add(after.api.owner(state.skill));
   }
   result.inactiveHeroCalls=0;
-  const unhandled=[];
+  const unhandled=[],inactive=new Set();
   for(const metric of trace.modules){
-   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene)$/.exec(metric.name);
-   if(match&&(!b.modules.has(match[1])||!possible.has(match[1])))result.inactiveHeroCalls+=metric.calls;
+   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|validate)$/.exec(metric.name);
+   if(match&&(!b.modules.has(match[1])||!possible.has(match[1])||!evidence.has(match[1]))){
+    inactive.add(match[1]);
+    result.inactiveHeroCalls+=metric.calls;
+   }
    if(metric.name.includes('.unhandled.'))unhandled.push(metric.name+'='+metric.calls);
   }
-  if(result.inactiveHeroCalls)throw Error('An inactive index owner was called');
+  if(result.inactiveHeroCalls)throw Error('Inactive index sources '+[...inactive].join(','));
   if(unhandled.length)throw Error('Missing subscriptions '+unhandled.join(' '));
  }
 }
@@ -145,7 +170,7 @@ function diagnostic(error){
  const line=error?.stack?.split('\n').filter(s=>/\.js:\d+:\d+/.test(s)).slice(0,2).map(s=>s.trim()).join(' ');
  return (error?.message||'accepted')+(line?' '+line:'');
 }
-function compare(id,options,legacy,current){
+function compare(id,options,legacy,current,archive){
  const result={match:id,status:'DIFF',scenes:0,playbackQueries:0,heroQueries:0,choices:0,
   activeModules:'',inactiveHeroCalls:'',detail:''};
  try{
@@ -159,7 +184,7 @@ function compare(id,options,legacy,current){
    if(a.error&&b.error&&a.error.name===b.error.name&&a.error.message===b.error.message)
     result.status='BOTH_REJECTED';
   }else{
-   verify(a.model,b.model,result);
+   verify(a.model,b.model,result,archive);
    result.status='MATCH';
   }
  }catch(e){result.detail=e.message}
@@ -175,11 +200,13 @@ function main(){
  if(!ids.length||ids.some(id=>!/^\d+$/.test(id))||new Set(ids).size!==ids.length)throw Error('Expected distinct numeric match IDs');
  if(values.count!==undefined&&ids.length!==Number(values.count))throw Error('Expected '+values.count+' games, found '+ids.length);
  if(!values.out.endsWith('.tsv'))throw Error('Expected a .tsv output file');
+ const player=require('./player-source.cjs');
  const legacy=baselineLoader(values.baseline),current=loader(player.files('battle'),player.source,values.profile);
+ const archive=values.profile?archiveLookup():null;
  fs.writeFileSync(values.out,fields.join('\t')+'\n');
  let scenes=0,rejected=0,changed=0;
  for(const id of ids.sort()){
-  const row=compare(id,values,legacy,current);
+  const row=compare(id,values,legacy,current,archive);
   fs.appendFileSync(values.out,fields.map(k=>String(row[k]??'').replace(/[\n\r\t]/g,' ')).join('\t')+'\n');
   if(row.status==='BOTH_REJECTED')rejected++;
   if(row.status==='DIFF')changed++;
