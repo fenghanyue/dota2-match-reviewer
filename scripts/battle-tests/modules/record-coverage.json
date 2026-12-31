@@ -1,4 +1,10 @@
 {
-  "paths": ["scripts/battle-record-coverage.cjs", "scripts/test-battle-record-coverage.cjs"],
-  "tests": [{"script": "scripts/test-battle-record-coverage.cjs", "args": []}]
+  "paths": [
+    "scripts/battle-record-coverage.cjs", "scripts/test-battle-record-coverage.cjs",
+    "scripts/battle-tests/source-report.cjs", "scripts/battle-tests/test-source-report.cjs"
+  ],
+  "tests": [
+    {"script": "scripts/test-battle-record-coverage.cjs"},
+    {"script": "scripts/battle-tests/test-source-report.cjs"}
+  ]
 }

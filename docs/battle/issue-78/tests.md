@@ -16,7 +16,7 @@ node scripts/test-battle.cjs --owner sniper exports/9165034472.json
 
 - **13d3fb0 完整字面量** 依据旧 `BattleRules.java` 和 `BattleExport.java` 中的完整字符串逐个登记，共 415 个。旧统计表沿用[这份登记](../../../scripts/fixtures/battle/coverage-13d3fb0.json)，使两版导出的覆盖列可以直接比较。
 - **现行归属或天赋树** 来自各目录的 `manifest.json`。普通天赋可以出现在多棵树中。历史条目在当前版本缺少对应树时记作“—”。
-- **事件键归属** 按 `skills` 和 `eventTalents` 绑定单一来源。**原始记录键归属** 还收录原有专属天赋。当前登记 1,685 个技能和物品键，以及 1 个有命中记录的普通天赋。原始记录键共 2,605 个。原始记录数可用 `node scripts/battle-record-coverage.cjs exports > records.tsv` 重建。
+- **事件键归属** 按 `skills` 和 `eventTalents` 绑定单一来源。**原始记录键归属** 还收录原有专属天赋。当前登记 1,685 个技能和物品键，以及 1 个有命中记录的普通天赋。加上 919 个专属天赋，原始记录键共 2,605 个。`node scripts/battle-tests/test-source-report.cjs` 逐个对照 Java 构建登记，检查专属天赋名、状态名和阵容外选择。原始记录数可用 `node scripts/battle-record-coverage.cjs exports > records.tsv` 重建。
 - **逐图层实录断言** 列出 `比赛编号/图层`。每条来自旧版实际可见的字段和时间点。“—”表示该键缺少这类专门的逐图层记录。构造测试、解析器、原始包、手工专项、页面和通用信息安全测试另由 `--list` 查询。
 
 ```bash
