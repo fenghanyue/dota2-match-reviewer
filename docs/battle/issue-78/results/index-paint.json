@@ -1,0 +1,36 @@
+{
+  "indexSources": 386,
+  "viewSources": 382,
+  "statusSources": 383,
+  "writerSites": {
+    "push": 4425,
+    "add": 384,
+    "set": 436,
+    "assign": 55,
+    "aliasPush": 24
+  },
+  "sourceMethods": {
+    "action": 381,
+    "cast": 381,
+    "area": 381,
+    "channel": 381,
+    "flight": 382,
+    "flightLabel": 381,
+    "hit": 381,
+    "timer": 21,
+    "move": 49,
+    "connection": 10,
+    "trail": 4,
+    "blink": 3,
+    "toggle": 13,
+    "card": 2,
+    "control": 6,
+    "timerGround": 2,
+    "announcement": 7
+  },
+  "keyedRoutes": 17376,
+  "layerChecks": 464,
+  "privateFields": 8,
+  "switchProducers": 12,
+  "removedMethodRejected": true
+}
