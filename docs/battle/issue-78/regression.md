@@ -45,3 +45,16 @@
 ```sh
 bash scripts/test-parser.sh HeroShredderChainTest HeroTinkerChannelTest
 ```
+
+## 正式页面的烟幕倒计时
+
+9165841397 的 24:41.965，全局视角放大 7.2 倍。原测试只数内容恰好等于“烟幕”的文字节点，主线和迁移后的第一次运行都得到 0。两版页面实际都绘制了“烟幕 6.0秒”。主线的 [battle-view.js](https://github.com/fenghanyue/dota2-match-reviewer/blob/13d3fb0411a32e19add21643a75953ef4d528b49/web/battle-view.js#L1605-L1610)在放大 2.1 倍及以上时把名称与一位小数倒计时合成一个标签。实际剩余时间为 5,968 毫秒。
+
+[隐形刺客的页面验收](../../../battle/heroes/riki/page-effects.cjs)检查标签全集、施法编号 1507、实体句柄 15993127、起点、范围、半径和剩余毫秒。九个反例包括空标签、重复、仅名称、错误倒计时、错误编号、半径和一毫秒时间偏差。使用原有相机、筛选和截图步骤，把相同检查分别用在两版页面上，覆盖烟幕、山崩、冰霜新星和蛛纱陷阱。两次初跑与两次复测的三张对应截图分别逐字节一致。
+
+[原报错、逐图摘要与复核结果](results/smoke-caption.json) · [正式页面截图](results/smoke-caption.png)
+
+```sh
+node battle/heroes/riki/page-effects.cjs
+node scripts/capture-battle.cjs --effects "$WORK/check-effects" "$WORK/exported"
+```

@@ -1,0 +1,93 @@
+{
+  "key": "page-capture-battle-effects",
+  "inputs": [
+    {
+      "match": "9165539324",
+      "sha256": "611fd690f01fc423dae6b6bf118939d01ca0ed406a5ddd9322d1878751851e86"
+    },
+    {
+      "match": "9165841397",
+      "sha256": "6cd4e67f5c4fa884819ccf33fc2304fa17271909a80ffd9afaa6e33e6865f54d"
+    }
+  ],
+  "capture": {
+    "match": "9165841397",
+    "seconds": 1481.965,
+    "zoom": 7.2,
+    "center": [
+      10089.031,
+      13603.363
+    ],
+    "view": "all"
+  },
+  "initial": {
+    "before": {
+      "status": "failed",
+      "code": 1,
+      "ids": [
+        "9165539324",
+        "9165841397"
+      ],
+      "seconds": 56.542233171,
+      "cpu": {
+        "complete": true,
+        "ticksPerSecond": 100,
+        "runnerUserUs": 5260,
+        "runnerSystemUs": 315,
+        "childUserTicks": 556,
+        "childSystemTicks": 211,
+        "userSeconds": 5.565259999999999,
+        "systemSeconds": 2.110315,
+        "seconds": 7.675574999999999
+      },
+      "error": "AssertionError [ERR_ASSERTION]: 烟幕 cast and area share one label",
+      "comparison": "0 !== 1",
+      "stderrSha256": "f3e045331e9db89e7c10ce0ce8c4f8fd8f6488767e3bc07aaa6b080765a8747e"
+    },
+    "exported": {
+      "status": "failed",
+      "code": 1,
+      "ids": [
+        "9165539324",
+        "9165841397"
+      ],
+      "seconds": 47.79353685900004,
+      "cpu": {
+        "complete": true,
+        "ticksPerSecond": 100,
+        "runnerUserUs": 386,
+        "runnerSystemUs": 4594,
+        "childUserTicks": 805,
+        "childSystemTicks": 350,
+        "userSeconds": 8.050386000000001,
+        "systemSeconds": 3.504594,
+        "seconds": 11.55498
+      },
+      "error": "AssertionError [ERR_ASSERTION]: 烟幕 cast and area share one label",
+      "comparison": "0 !== 1",
+      "stderrSha256": "a442b9cc7d801ff4b6427ef7909ced7eece8ce4c0c99162b24c840b47112db43"
+    }
+  },
+  "recheck": {
+    "pre": "PASS separate casts, shared area/caster captions, overlapping radii and fog",
+    "current": "PASS separate casts, shared area/caster captions, overlapping radii and fog",
+    "testSha256": "c7ccf1ffdff45b62f2af25e12543884309f05f7268e34746b7b8d54b0f5d5cc2",
+    "images": [
+      {
+        "file": "radius-after.png",
+        "sha256": "f9400513d29ae96f4cb0aab94ab59918d6ccf2bd1ede31e3b81f650cbe6e7a6f",
+        "matchingFiles": 4
+      },
+      {
+        "file": "snare-all.png",
+        "sha256": "b29773c03b89c0d8b2c8a6863bef2f1e373c02118e9037651a5da46ef8806abc",
+        "matchingFiles": 4
+      },
+      {
+        "file": "snare-dire.png",
+        "sha256": "2f84775d1790d0873b087b6cb27d1eb749c796c26d8c095c0d114641096f85d3",
+        "matchingFiles": 4
+      }
+    ]
+  }
+}
