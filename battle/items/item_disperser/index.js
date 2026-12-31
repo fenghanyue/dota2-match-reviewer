@@ -40,7 +40,9 @@ register(
       own,
       slot,
       known,
-      bearer
+      bearer,
+      cfg,
+      visible
     }) {
       const castDuration = () => 1450;
       const switchEnds = new Map();
@@ -61,6 +63,9 @@ register(
         if (!Array.isArray(c) || !castKey(c)) return;
         const at = c[0];
         index.add('cast', c, at, at + castDuration(castKey(c)), i);
+      }
+      function onHits(r) {
+        index.add('hits', r, r[0], r[0] + 360);
       }
       function paintToggle(ev, frame) {
         const {row: r, extra} = ev;
@@ -178,16 +183,39 @@ register(
           }
         }
       }
+      function paintHits(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const named = cfg(r[1]),
+          k = named;
+        const reflected = facts.reflectedHit?.(r, k, side, t, from, end, out.hits);
+        if (reflected !== undefined) {
+          if (reflected) out.hits.push(reflected);
+          return;
+        }
+        if (!allowedKey(k) || !visible(r[4], side) || !known(r[3], from, side) || !known(r[3], t, side)) return;
+        if (side !== 'all' && (!known(r[2], from, side) || !known(r[2], t, side))) return;
+        out.hits.push({
+          key: k,
+          actor: r[2],
+          at: from,
+          target: r[3],
+          point: r.slice(5, 7),
+          phase: (t - from) / (end - from)
+        });
+      }
       return {
         on: {
           statuses: onStatuses,
-          casts: onCasts
+          casts: onCasts,
+          hits: onHits
         },
         paint: {
           toggle: paintToggle,
           state: paintState,
           purge: paintState,
-          cast: paintCast
+          cast: paintCast,
+          hits: paintHits
         }
       };
     }
