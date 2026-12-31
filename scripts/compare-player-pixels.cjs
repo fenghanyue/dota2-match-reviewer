@@ -124,12 +124,38 @@ function position({id, time, focus, mode, scale, side}) {
   }
 }
 
+// A fully opaque canvas can still hold smaller bitmaps from the previous
+// zoom. Observe only the terrain's own context. Keep every draw and return
+// value intact, and require each planned cell to have its new resolution.
+function observeTiles() {
+  const map = document.querySelector('#mapTiles');
+  const ctx = map.getContext('2d');
+  const clear = ctx.clearRect, draw = ctx.drawImage, widths = [];
+  ctx.clearRect = function (...args) {
+    const result = clear.apply(this, args);
+    widths.length = 0;
+    return result;
+  };
+  ctx.drawImage = function (...args) {
+    const result = draw.apply(this, args);
+    widths.push(args[0].width);
+    return result;
+  };
+  Object.defineProperty(map, 'tileResolution', {
+    value(scale) {
+      const {cells, size} = MapTiles.plan(map.width, map.height, scale, panX, panY);
+      if (!cells.length || widths.length !== cells.length || widths.some(width => width !== size)) return null;
+      return {count: cells.length, width: size};
+    }
+  });
+}
+
 function ready(scale) {
   if (document.querySelectorAll('#roster button').length !== 10) return false;
   for (const img of document.images) if (img.src && (!img.complete || !img.naturalWidth)) return false;
   const map = document.querySelector('#mapTiles');
   if (scale === 1) return map.hidden;
-  if (map.hidden || !map.width || !map.height) return false;
+  if (map.hidden || !map.width || !map.height || !map.tileResolution(scale)) return false;
   // The source tiles are opaque. A transparent hole is an outstanding tile,
   // even if the low-resolution background already looks complete.
   const colors = map.getContext('2d').getImageData(0, 0, map.width, map.height).data;
@@ -167,6 +193,7 @@ async function inspect() {
     boxes,
     labels: document.querySelectorAll('#battleLabels > *').length,
     pins: document.querySelectorAll('#dots button').length,
+    raster: terrain.hidden ? null : terrain.tileResolution(zoom),
     combat: document.querySelector('#battleCanvas').toDataURL(),
     tiles: terrain.hidden ? null : terrain.toDataURL()
   };
@@ -194,15 +221,16 @@ async function capture(browser, web, file, scene, receive) {
       const map = document.querySelector('.map-bg');
       return typeof data !== 'undefined' && data && map?.naturalWidth && document.querySelector('#roster button');
     });
+    await page.evaluate(observeTiles);
     for (const spec of schedule(scene)) {
       await page.evaluate(position, spec);
       await page.waitForLoadState('networkidle');
       await page.waitForFunction(ready, spec.scale, {polling: 100});
-      const {boxes, labels, pins, combat, tiles} = await page.evaluate(inspect);
+      const {boxes, labels, pins, combat, tiles, raster} = await page.evaluate(inspect);
       const screen = await page.screenshot({type: 'png', scale: 'device'});
       assert.deepEqual(errors, []);
       assert.ok(boxes.length > 0 && Boolean(tiles) === spec.scale > 1);
-      receive({spec, boxes, labels, pins, screen, combat: png(combat), tiles: png(tiles)});
+      receive({spec, boxes, labels, pins, raster, screen, combat: png(combat), tiles: png(tiles)});
     }
   } finally {
     try {
@@ -215,6 +243,7 @@ async function capture(browser, web, file, scene, receive) {
 
 function compare(before, after, read) {
   assert.deepEqual(before.spec, after.spec);
+  assert.deepEqual(before.raster, after.raster);
   const layout = layoutDifference(before.boxes, after.boxes);
   const layers = {};
   for (const name of ['screen', 'combat', 'tiles']) {
@@ -226,7 +255,7 @@ function compare(before, after, read) {
     }
     layers[name] = difference(a, b);
   }
-  return {spec: before.spec, layout, labels: [before.labels, after.labels], pins: [before.pins, after.pins], ...layers};
+  return {spec: before.spec, raster: before.raster, layout, labels: [before.labels, after.labels], pins: [before.pins, after.pins], ...layers};
 }
 
 function validate(row) {
@@ -235,6 +264,12 @@ function validate(row) {
   assert.equal(screen.pixels, viewport.width * viewport.height * dpr * dpr, where);
   assert.ok(layout.elements > 0 && combat.pixels > 0, where);
   assert.equal(tiles.pixels > 0, spec.scale > 1, where);
+  if (spec.scale === 1) assert.equal(row.raster, null, where);
+  else {
+    for (const k of ['count', 'width']) {
+      assert.ok(Number.isSafeInteger(row.raster?.[k]) && row.raster[k] > 0, where + ' missing tile ' + k);
+    }
+  }
   for (const [layer, data] of Object.entries({layout, screen, combat, tiles})) {
     if (layer === 'tiles' && spec.scale === 1) assert.equal(data.before, '');
     else assert.match(data.before, /^[a-f0-9]{64}$/, where);
@@ -365,4 +400,4 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = {difference, layoutDifference, scenes, schedule, summarize, validate};
+module.exports = {difference, layoutDifference, observeTiles, scenes, schedule, summarize, validate};

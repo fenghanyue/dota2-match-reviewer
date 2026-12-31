@@ -1,7 +1,32 @@
 // No browser dependencies for the image comparison's negative controls.
 'use strict';
 const assert = require('node:assert/strict');
-const {difference, layoutDifference, scenes, schedule, summarize} = require('./compare-player-pixels.cjs');
+const {difference, layoutDifference, observeTiles, scenes, schedule, summarize} = require('./compare-player-pixels.cjs');
+
+// An already opaque canvas can still be one bitmap short of the requested
+// resolution. Reproduce that state without any browser, images or timers.
+const context = {
+  clearRect: () => 'cleared',
+  drawImage: bitmap => bitmap.width
+};
+const canvas = {getContext: () => context, width: 714, height: 672};
+const sandbox = {
+  document: {querySelector: () => canvas},
+  MapTiles: {plan: () => ({cells: [{}, {}], size: 384})},
+  panX: 0,
+  panY: 0
+};
+require('node:vm').runInNewContext('(' + observeTiles.toString() + ')()', sandbox);
+assert.equal(context.clearRect(), 'cleared');
+assert.equal(context.drawImage({width: 384}), 384);
+assert.equal(canvas.tileResolution(4), null);
+assert.equal(context.drawImage({width: 256}), 256);
+assert.equal(canvas.tileResolution(4), null);
+context.clearRect();
+for (let i = 0; i < 2; i++) context.drawImage({width: 384});
+assert.deepEqual({...canvas.tileResolution(4)}, {count: 2, width: 384});
+context.drawImage({width: 384});
+assert.equal(canvas.tileResolution(4), null);
 
 const a = {width: 2, height: 2, data: Buffer.alloc(16)};
 const b = {...a, data: Buffer.from(a.data)};
@@ -38,6 +63,7 @@ assert.equal(matrix.length, 120);
 const all = matrix.map(spec => ({
   spec,
   browser: 'test',
+  raster: spec.scale === 1 ? null : {count: 2, width: 384},
   oldFile: same.before,
   newFile: same.after,
   layout: layoutDifference(boxes, boxes),
@@ -54,6 +80,7 @@ assert.throws(() => summarize([...all, all[0]]), /duplicate camera/);
 assert.throws(() => summarize(all.slice(1)), /Missing camera/);
 for (const change of [
   {browser: 'different'},
+  {raster: {count: 2, width: 384}},
   {oldFile: 'b'.repeat(64)},
   {layout: {...all[1].layout, changed: 1}},
   {labels: [1, 0]},
@@ -66,4 +93,9 @@ for (const change of [
   altered[1] = {...all[1], ...change};
   assert.throws(() => summarize(altered));
 }
-console.log('PASS RGBA differences, fractional layouts, visibility labels and complete replay screenshot matrix');
+for (const raster of [null, {count: 0, width: 384}, {count: 2, width: -1.1}]) {
+  const altered = all.slice();
+  altered[3] = {...all[3], raster};
+  assert.throws(() => summarize(altered), /missing tile/);
+}
+console.log('PASS tile resolution, RGBA differences, fractional layouts, visibility labels and complete replay screenshot matrix');

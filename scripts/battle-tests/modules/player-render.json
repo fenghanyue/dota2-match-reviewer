@@ -6,6 +6,7 @@
   "web/replay.js",
   "web/battle-view.js",
   "web/replay.html",
+  "web/map-tiles.js",
   "scripts/test-player-render.cjs",
   "scripts/bundle-battle-view.cjs",
   "scripts/player-source.cjs",
@@ -17,7 +18,8 @@
   "scripts/bundle-battle-styles.cjs",
   "scripts/test-player-styles.cjs",
   "scripts/compare-player-pixels.cjs",
-  "scripts/test-player-pixels.cjs"
+  "scripts/test-player-pixels.cjs",
+  "scripts/test-player-terrain.cjs"
  ],
  "tests": [
   {
@@ -62,6 +64,11 @@
     "{file}"
    ],
    "each": true
+  },
+  {
+   "script": "scripts/test-player-terrain.cjs",
+   "stage": "page",
+   "args": []
   }
  ]
 }
