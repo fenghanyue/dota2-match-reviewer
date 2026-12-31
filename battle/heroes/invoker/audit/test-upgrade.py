@@ -30,6 +30,19 @@ class Selection(unittest.TestCase):
         self.assertEqual(requests, [{19}] if pending else [])
         return dict(zip([*AUDIT['FIELDS'], 'detail'], values[1:], strict=True))
 
+    def test_original_packet_ledger(self):
+        owner = AUDIT['RULES']['invoker']
+        counts = {}
+        identities = set()
+        for match, row in owner['observations']():
+            number, tick, slot, unit, flag, orb = row.split('\t')
+            self.assertEqual(match, number)
+            self.assertEqual((flag, orb), ('true', '0'))
+            self.assertNotIn((number, tick, slot, unit), identities)
+            identities.add((number, tick, slot, unit))
+            counts[match] = counts.get(match, 0) + 1
+        self.assertEqual(counts, {'9166599963': 7, '9167099957': 4, '9168299909': 1, '9169499873': 2})
+
     def test_same_tick_and_selection_boundary(self):
         row = self.row({(19, 0, 42): ('true', '0')})
         self.assertEqual(row['祈求者待选'], 2)

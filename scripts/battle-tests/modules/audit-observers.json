@@ -14,7 +14,9 @@
     "scripts/battle-tests/test-audits.py",
     "scripts/battle-tests/test-audits.sh",
     "scripts/InnateAudit.java",
-    "scripts/audit-battle-innates.py"
+    "scripts/audit-battle-innates.py",
+    "scripts/battle-tests/test-upgrade-ledger.py",
+    "docs/battle/7.42/upgrades.tsv"
   ],
   "tests": [
     {
@@ -22,6 +24,17 @@
       "script": "scripts/battle-tests/test-audits.sh",
       "args": [],
       "ownerFile": "audit/observer.json"
+    },
+    {
+      "command": "python3",
+      "script": "scripts/battle-tests/test-upgrade-ledger.py",
+      "stage": "real",
+      "select": "involved",
+      "ownerFile": "audit/upgrade.py",
+      "samples": "samples",
+      "args": [
+        "{files}"
+      ]
     }
   ]
 }

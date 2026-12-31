@@ -149,6 +149,17 @@ python3 scripts/audit-battle-innates.py --edda --raw raw "$DEMS" results/edda-pa
 
 真实回放的旧版对照按 [legacy.csv](../../../scripts/fixtures/battle/legacy.csv) 列出的提交生成，放到 `legacy/脚本名/比赛编号.json`。35 个脚本与比赛的配对保留各自的原始输入。地图升级另用 v0.7.0 对前 133 局生成 `legacy/map-upgrade/比赛编号.json`。
 
+### 神杖与魔晶逐次核对
+
+[祈求者专项](../../../battle/heroes/invoker/audit/upgrade.py)保留了四局[原始帧证据](../../../battle/heroes/invoker/audit/choices.tsv)。两版观察器订阅同一份原始数据，16 次施放对应 14 个独立录像帧。9166599963 在第 49580、49606 帧各有两次施放。按 9166599963、9167099957、9168299909、9169499873 的顺序分别取到 7、4、1、2 帧，逐行核对角色槽位、实体句柄、神杖标记与待选球编号。
+
+`--stage real --only test-upgrade-ledger.py` 会用实录导出的时间线重建原 133 局的每一列，再逐行核对[已发布表](../7.42/upgrades.tsv)。从头重读时，`samples` 只放这 133 局。沿用前面编译的测试类可以复核原始帧并保存取证结果。
+
+```bash
+python3 scripts/audit-battle-upgrades.py "$DEMS" results/upgrades.tsv samples \
+  --classpath "$WORK/classes:$CLARITY_DEPS_DIR/*" --proof results/upgrade-proof
+```
+
 ## 完整回归与恢复
 
 ```bash
