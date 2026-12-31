@@ -65,7 +65,7 @@ function load(recording){
   view='all';seekTime=0;idx=0;who=0;detail=false;zoom=1;panX=panY=0;
   data=Replay.expandFrames(fixture);frames=data.frames;events=data.events??[];packState();
   highlights=Review.events(data);
-  battle=BattleIndex.create(data,statuses,highlights,towers,invocations?.byCast);
+  battle=BattleIndex.create(data,statuses,highlights,towers,battleSupplement);
   for(const k of ['skill','item','state','global'])BattleIndex.select(battle.p,k,'all');
   for(const k in battle.p.layers)battle.p.layers[k]=true;
   mapUI=BattleView.mount(battle,data,review,renderMap,()=>[seekTime,view]);

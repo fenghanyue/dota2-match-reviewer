@@ -10,9 +10,9 @@ function battleLayer(cursor, selection) {
     String(Math.floor(Math.abs(t) * 1000 + 1e-6) % 1000)
       .padStart(3, '0')
       .slice(0, battle?.enhanced ? 3 : 1);
-  function connect(data, statuses, highlights, towers, invocations, renderMap) {
+  function connect(data, statuses, highlights, towers, supplement, renderMap) {
     if (typeof BattleIndex !== 'undefined') {
-      battle = BattleIndex.create(data, statuses, highlights, towers, invocations?.byCast);
+      battle = BattleIndex.create(data, statuses, highlights, towers, supplement);
       if (typeof BattleView !== 'undefined')
         mapUI = BattleView.mount(battle, data, review, renderMap, () => [cursor.time, selection.side]);
     }

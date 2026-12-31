@@ -65,6 +65,24 @@ module.exports = {
     }
   },
   'test-replay-controls': {
+    opened({real}) {
+      const supplement = real.read("battleSupplement('invoker')");
+      assert.ok(Object.isFrozen(supplement));
+      assert.equal(supplement.set, undefined);
+      assert.equal(real.read("battleSupplement('unrelated')"), undefined);
+      const snapshot = real.read('invocations');
+      assert.ok(snapshot.byCast.size > 0);
+      for (const [cast, skill] of snapshot.byCast) {
+        assert.ok(supplement.has(cast));
+        assert.equal(supplement.get(cast), skill);
+      }
+      const [cast, skill] = snapshot.byCast.entries().next().value;
+      snapshot.byCast.clear();
+      snapshot.history.length = 0;
+      assert.equal(supplement.get(cast), skill);
+      assert.equal(real.read('invocations').byCast.get(cast), skill);
+      assert.ok(real.read('invocations').history.length > 0);
+    },
     fog({real}) {
       // Real out-of-vision upgrades and reappearances in both directions.
       const [side, j, tick, seen, before, after] = ['dire', 0, 79455, 80512, /魔晶未生效/, /魔晶已生效 · 雷系/];

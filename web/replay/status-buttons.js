@@ -1,14 +1,14 @@
 // The two side masks and the raw source-visibility checks are mandatory.
 // Individual owners can further restrict their own records. They see only
 // eligible rows when combining concurrent icons.
-function renderStatuses(j,view,seekTime,side,battle,statuses,invocations,panelState,prettyTime){
- if(!ReplayProfile.enabled)return statusBar(j,view,seekTime,side,battle,statuses,invocations,panelState,prettyTime);
+function renderStatuses(j,view,seekTime,side,battle,statuses,panelState,prettyTime){
+ if(!ReplayProfile.enabled)return statusBar(j,view,seekTime,side,battle,statuses,panelState,prettyTime);
  const token=ReplayProfile.enter('view.statusBar');
- try{return statusBar(j,view,seekTime,side,battle,statuses,invocations,panelState,prettyTime)}
+ try{return statusBar(j,view,seekTime,side,battle,statuses,panelState,prettyTime)}
  finally{ReplayProfile.leave(token)}
 }
 
-function statusBar(j,view,seekTime,side,battle,statuses,invocations,panelState,prettyTime){
+function statusBar(j,view,seekTime,side,battle,statuses,panelState,prettyTime){
  const {name,asset,item,spell,img,esc}=Replay;
  const valid=Number.isFinite,integer=n=>valid(n)?Math.round(n):'—';
  const k=view==='rad'?1:2;
@@ -16,7 +16,7 @@ function statusBar(j,view,seekTime,side,battle,statuses,invocations,panelState,p
  const entitled=view==='all'||side===view;
  const readable=m=>entitled||allowed(m);
  const ms=Math.floor(seekTime*1000+.000001);
- const {source,hero,ability}=panelState;
+ const {source,ability}=panelState;
  const entries=[],groups=new Map();
  for(const o of panelState.at(statuses[j],seekTime)){
   if(!readable(o.mask))continue;
@@ -48,7 +48,7 @@ function statusBar(j,view,seekTime,side,battle,statuses,invocations,panelState,p
   innates.push('<button class="statusIcon innate" data-status="'+esc(JSON.stringify(meta))+'" data-label="'+label+'" aria-label="'+label+'">'+
    img('spell',key)+(count&&count<10000?'<em>'+integer(count)+'</em>':'')+'<small aria-hidden="true">先</small></button>');
  }
- const extra=entitled?hero(j)?.lastInvoke?.(invocations,j,seekTime):null;
+ const extra=entitled?panelState.extra(j,seekTime):null;
  if(!a.length&&!innates.length&&!extra)return '';
  function button({o,st,rule,healing}){
   const count=st&&st[0]<=seekTime&&readable(st[2])?st[1]:null;
@@ -79,6 +79,6 @@ function statusBar(j,view,seekTime,side,battle,statuses,invocations,panelState,p
   const token=ReplayProfile.owner(entry.rule.id,'status');
   try{buttons.push(button(entry))}finally{ReplayProfile.leave(token)}
  }
- if(extra)buttons.splice(a.filter(entry=>entry.priority<=1).length,0,extra);
+ if(extra)buttons.splice(a.filter(entry=>entry.priority<=extra.after).length,0,extra.html);
  return '<div class="effects" aria-label="当前增益和减益">'+buttons.join('')+innates.join('')+'</div>';
 }

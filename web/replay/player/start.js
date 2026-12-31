@@ -79,7 +79,7 @@ function createPlayer(record, host) {
       markers.restoreContext(state);
       bookmarks.load();
     }
-    world.connect(data, panel.statuses, markers.highlights, buildings.towers, panel.invocations, redraw);
+    world.connect(data, panel.statuses, markers.highlights, buildings.towers, panel.supplement, redraw);
     const t = state?.t ?? Number(new URLSearchParams(location.search).get('t'));
     terrain.loadMap();
     bindTransport(transport, cursor, seek, timeline, render, resume);

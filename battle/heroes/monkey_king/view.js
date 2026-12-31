@@ -9,7 +9,7 @@ register('monkey_king',{
  const transfigure='monkey_king_transfiguration';
  const channelOutcomes={'early':'提前跃出','complete':'蓄满跃出','interrupted':'蓄力打断'};
  const heroMarkArt=[['树上','#a5efaa','<path d="M7 2 3.9 6.2h1.5L2.3 10h9.4L8.6 6.2h1.5L7 2ZM7 10v2"/>'],['出神入化','#f5d690','<path d="M2 5h9.5M9 2.5 11.5 5 9 7.5M12 9H2.5M5 6.5 2.5 9 5 11.5"/>']];
- function area({playback:{heroNames,hasMonkeyKing,stolen,castList},viewport:{px,unit,zoom,inView},paint:{ctx,path,circle,band},overlay:{label,unitGroups}},z){
+ function area({playback:{heroNames,capabilities:{hasMonkeyKing}={},stolen,castList},viewport:{px,unit,zoom,inView},paint:{ctx,path,circle,band},overlay:{label,unitGroups}},z){
   const water=actor=>Replay.key(heroNames[actor])==='morphling';
   const monkey=actor=>hasMonkeyKing&&Replay.key(heroNames[actor])==='monkey_king';
   const monkeyBasics=(actor,id)=>monkey(actor)||hasMonkeyKing&&
@@ -98,7 +98,7 @@ register('monkey_king',{
     if (zoom >= 2.1 && !(k === army && monkey(z.actor))) label(k, [x + Math.cos(a) * r * .94, y + Math.sin(a) * r * .94], 4, a, '', (z.warning ? '预警 · ' : '') + title(k), tint, z.cast);
   }
  }
- function cast({points,scene,time,playback:{heroNames,hasMonkeyKing,stolen,castList},viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
+ function cast({points,scene,time,playback:{heroNames,capabilities:{hasMonkeyKing}={},stolen,castList},viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
   const water=actor=>Replay.key(heroNames[actor])==='morphling';
   const monkey=actor=>hasMonkeyKing&&Replay.key(heroNames[actor])==='monkey_king';
   const monkeyBasics=(actor,id)=>monkey(actor)||hasMonkeyKing&&
@@ -187,7 +187,7 @@ register('monkey_king',{
   } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
   ctx.restore();
  }
- function channel({points,overlay:{pinAnnotation,label},viewport:{size,px},playback:{heroNames,hasMonkeyKing,stolen,castList},paint:{ctx,circle}},c){
+ function channel({points,overlay:{pinAnnotation,label},viewport:{size,px},playback:{heroNames,capabilities:{hasMonkeyKing}={},stolen,castList},paint:{ctx,circle}},c){
   function channelBar(pin,c){
    const state=c.outcome||(c.interrupted?'interrupted':null);
    const end=Object.hasOwn(channelOutcomes,state)?channelOutcomes[state]:c.truncated?'录像结束':'';

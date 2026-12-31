@@ -17,7 +17,7 @@ function createCard(record, selection, cursor, observations, life, iconsView, pa
         ? items.map((k, i) => (k && cooldowns.has(i + offset) ? [k, null, cooldowns.get(i + offset)] : k))
         : null;
     const items = Array.isArray(shown[8]) ? shown[8] : null;
-    const skills = panel.invokedSkills(selection.who, shown[9], record.frames[cursor.index][0], cursor.time, own);
+    const skills = panel.projectSkills(selection.who, shown[9], record.frames[cursor.index][0], cursor.time, own);
     body +=
       '<div class="slotrow skills">' +
       (missing

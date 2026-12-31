@@ -45,7 +45,8 @@ function legacyPanel(host, panel, match, life, vision, nearbyFeed, buildings) {
   legacyAccess(host, 'last', () => vision.last);
   legacyAccess(host, 'slots', () => match.slots);
   legacyAccess(host, 'statuses', () => panel.statuses);
-  legacyAccess(host, 'invocations', () => panel.invocations);
+  legacyAccess(host, 'battleSupplement', () => panel.supplement);
+  legacyAccess(host, 'invocations', () => panel.legacy('invocations'));
   legacyAccess(host, 'feed', () => nearbyFeed.feed);
   legacyAccess(host, 'towers', () => buildings.towers);
   Object.assign(host, {
@@ -55,7 +56,7 @@ function legacyPanel(host, panel, match, life, vision, nearbyFeed, buildings) {
     canDraw: vision.canDraw,
     respawnLabel: life.respawnLabel,
     statusIcons: panel.statusIcons,
-    invokedSkills: panel.invokedSkills,
+    invokedSkills: panel.projectSkills,
     packTowers: buildings.packTowers,
     tower: buildings.tower,
     refreshedAuras: ReplayPanels.refreshedAuras,

@@ -1,6 +1,6 @@
 register('rubick',{
  colors:{'rubick_telekinesis':'#baff77','rubick_fade_bolt':'#5aff86','rubick_spell_steal':'#c3ff91'}
-},({color,art,title,switchText,switchName,tau,esc,Replay})=>{
+},({color,art,title,switchText,switchName,tau,esc,Replay,lookup})=>{
  const steal='rubick_spell_steal';
  const lift='rubick_telekinesis';
  const bolt='rubick_fade_bolt';
@@ -184,8 +184,8 @@ register('rubick',{
    const hero=points.find(p=>p.i===m.actor);
    if(!hero)continue;
    const name=title(m.key),tint=color(steal),pin={u:hero.u,v:hero.v,anchorColor:tint+'a8'};
-   // Miner's Slam has a local pickaxe symbol but no 7.42 spell texture.
-   const icon=m.key==='eimermole_miners_slam'?Replay.statusArtwork('modifier_'+m.key+'_slow',m.key):art(m.key);
+   const status=lookup(m.key,'acquiredIcons');
+   const icon=status?Replay.statusArtwork(status,m.key):art(m.key);
    const text='<span>'+icon+'<b>'+esc(name)+'</b></span>';
    if(!pinAnnotation(pin,Math.min(148,27+name.length*11),22,'battleHeroMark battleStatusTimer spellAcquired',
     text,'--mark-color:'+tint+';',true,true))label(m.key,[pin.u,pin.v],1,-1.57,icon,name,tint);

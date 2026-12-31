@@ -38,7 +38,7 @@ function trackStatuses(data,frames,events,slots){
   const id=owner(skill);
   return !!(id&&registrations.get(id).metadata.purge&&track(id).quietPurge(skill));
  };
- let invocations;
+ const panels=new Map();
  function track(id){
   if(tracks.has(id))return tracks.get(id);
   const module=use(id),privateRows=ordered.map(()=>[]),active=statusStore(id,route,track);
@@ -52,7 +52,7 @@ function trackStatuses(data,frames,events,slots){
   stores.push(privateRows);
   tracks.set(id,rule);
   for(const step of rule.steps)steps.push({id,order:step.order,run:step.run});
-  if(rule.invocations)invocations=rule.invocations;
+  if(rule.panel)panels.set(id,Object.freeze(rule.panel));
   return rule;
  }
  function deliver(id,hook,e,j){
@@ -118,16 +118,39 @@ function trackStatuses(data,frames,events,slots){
  const statuses=ordered.map(list=>list.filter(state=>keep.has(state)));
  // An unbounded unpaired interval cannot be used as a current status.
  for(const list of statuses)for(const v of list)if(!Number.isFinite(v.end)&&!v.stackOnly)v.end=v.from;
- return panelOutput(statuses,invocations,source,owner,use,data.heroNames);
+ return panelOutput(statuses,panels,source,owner,use,data.heroNames);
 }
 
 // Retain only published rows, source identity, and presentation methods.
 // Tracker maps, native link lists and transient event queues can be released.
-function panelOutput(statuses,invocations,source,owner,use,heroes){
+function panelOutput(statuses,panels,source,owner,use,heroes){
  const ability=k=>use(owner(k)||'events_status');
- const hero=j=>use(owner(Replay.key(heroes[j])));
+ const actor=j=>owner(Replay.key(heroes[j]));
+ const hero=j=>use(actor(j));
+ const supplement=id=>panels.get(id)?.supplement;
+ function legacy(key){
+  for(const panel of panels.values()){
+   if(panel.legacy&&Object.hasOwn(panel.legacy,key))return panel.legacy[key]();
+  }
+ }
+ function projectSkills(j,rows,tick,time,own){
+  if(!panels.size)return rows;
+  const id=actor(j),project=panels.get(id)?.skills;
+  if(!project)return rows;
+  if(!ReplayProfile.enabled)return project(j,rows,tick,time,own);
+  const token=ReplayProfile.owner(id,'status');
+  try{return project(j,rows,tick,time,own)}finally{ReplayProfile.leave(token)}
+ }
+ function extra(j,time){
+  if(!panels.size)return;
+  const id=actor(j),draw=panels.get(id)?.extra;
+  if(!draw)return;
+  if(!ReplayProfile.enabled)return draw(j,time);
+  const token=ReplayProfile.owner(id,'status');
+  try{return draw(j,time)}finally{ReplayProfile.leave(token)}
+ }
  const unknownSource=o=>use('events_status').unknownSource(o);
- return {statuses,invocations,source,ability,hero,unknownSource,at:createTimeWindow()};
+ return {statuses,supplement,legacy,projectSkills,extra,source,ability,hero,unknownSource,at:createTimeWindow()};
 }
 
 function projectFacts(name,b,states){

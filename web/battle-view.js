@@ -6,7 +6,7 @@ const BattleView=(()=>{
   const {catalog,dispatch,markerStyles,createBadgeView,mountLayerControls,mountPins,mountCanvas}=BattleDraw;
   const routes=dispatch(model.active);
   const playback={heroNames:data.heroNames,teams:data.teams,castList:data.battle?.casts,
-   hasMonkeyKing:model.hasMonkeyKing,stolen:model.stolen};
+   capabilities:model.capabilities,stolen:model.stolen};
   const {quick,settings}=mountLayerControls(model,data,review,render,clock,catalog);
   const $=s=>document.querySelector(s);
   const updatePins=mountPins($('#dots'));

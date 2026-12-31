@@ -1,4 +1,7 @@
-register('eimermole_miners_slam',{},({color,art,title,switchText,switchName,tau})=>{
+register('eimermole_miners_slam',{
+ // A locally drawn pickaxe replaces the missing 7.42 spell texture.
+ acquiredIcons:{eimermole_miners_slam:'modifier_eimermole_miners_slam_slow'}
+},({color,art,title,switchText,switchName,tau})=>{
  function area({viewport:{px,unit,zoom,inView},paint:{band,path,ctx,circle},overlay:{label,unitGroups}},z){
   const k = z.key,
     [x, y] = px(z.point),

@@ -274,7 +274,7 @@ register('invoker',{
     if(valid(death))s.end=Math.min(s.end,death);
    }
   }
-  return {record,replace,ability:tracker?.record,invocations:tracker?.state,reserves,steps:[
+  return {record,replace,ability:tracker?.record,panel:tracker&&projection(tracker.state),reserves,steps:[
     {order:0,run:finishLog},
     {order:10,run:finishSerial},
     {order:300,run:stopAtDeath}
@@ -300,6 +300,26 @@ register('invoker',{
   const from=counts.length===1?counts[0].at:Math.max(...current.map(r=>r.at));
   const meta={title,innate:true,from,count,states:current.length};
   return {title,count,meta};
+ }
+ // Publish only lookup operations to the battle index. The old developer
+ // console alias receives a detached copy when requested. Keeping these
+ // closures outside track() lets the native queues go after compilation.
+ function projection(state){
+  const {byCast}=state;
+  return {
+   supplement:Object.freeze({has:key=>byCast.has(key),get:key=>byCast.get(key)}),
+   skills:(j,rows,tick,time,own)=>invokedSkills(state,j,rows,tick,time,own),
+   extra(j,time){
+    const html=lastInvoke(state,j,time);
+    return html?{after:1,html}:null;
+   },
+   legacy:{
+    invocations(){
+     const history=state.history.map(([t,spell,orbs,hand,tick])=>[t,spell,orbs,hand&&hand.slice(),tick]);
+     return {slot:state.slot,history,byCast:new Map(byCast),opening:state.opening&&state.opening.slice()};
+    }
+   }
+  };
  }
  const orbLabel={Q:'冰',W:'雷',E:'火'};
  function lastInvoke(invocations,j,seekTime){
@@ -346,5 +366,5 @@ register('invoker',{
   if(!meta.combo)return;
   return {title:'上次祈唤',jump:'定位到这次祈唤',fields:[['祈唤时的元素',meta.combo],['祈唤时间',prettyTime(meta.from)]]};
  }
- return {track,sheet,statusRemaining,innate,lastInvoke,invokedSkills,visible,priority,customButton};
+ return {track,sheet,statusRemaining,innate,visible,priority,customButton};
 });
