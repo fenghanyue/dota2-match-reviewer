@@ -1,0 +1,190 @@
+// Compare two trusted player checkouts against the same exported games.
+// See docs/battle/issue-78/index.md for the query schedule and exit codes.
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const {createHash}=require('node:crypto');
+const {parseArgs}=require('node:util');
+const player=require('./player-source.cjs');
+const fields=['match','beforeSha256','afterSha256','status','scenes','playbackQueries','heroQueries','choices',
+ 'activeModules','inactiveHeroCalls','detail'];
+
+function loader(files,source,tracing){
+ const storage=new Map();
+ const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+ const ctx=vm.createContext({console,URLSearchParams,location:{search:''},localStorage,fetch:()=>new Promise(()=>{})});
+ const run=src=>vm.runInContext(src,ctx);
+ for(const file of files)vm.runInContext(source(file),ctx,{filename:file});
+ return raw=>{
+  storage.clear();
+  ctx.fixture=JSON.parse(raw);
+  if(tracing)run('ReplayProfile.start()');
+  const index=run('view="all";seekTime=0;idx=0;who=0;data=Replay.expandFrames(fixture);frames=data.frames;events=data.events;packState();'+
+   'highlights=Review.events(data);battle=BattleIndex.create(data,statuses,highlights,towers,invocations?.byCast);battle');
+  return {
+   index,data:ctx.fixture,api:run('BattleIndex'),statuses:run('statuses'),
+   participants:tracing?run('BattleIndex.involved(data,highlights)'):null,
+   profile:tracing?()=>run('ReplayProfile.stop()'):null
+  };
+ };
+}
+function baselineLoader(root){
+ const source=file=>fs.readFileSync(path.resolve(root,'web',file),'utf8');
+ const scripts=Array.from(source('replay.html').matchAll(/<script src="([a-z0-9.-]+\.js)"><\/script>/g),m=>m[1]);
+ const files=scripts.filter(file=>!['battle-draw.js','battle-view.js','map-tiles.js'].includes(file));
+ if(!files.includes('battle.js')||!files.includes('replay.js'))throw Error('Expected a baseline replay.html');
+ return loader(files,source,false);
+}
+
+// Compare across VM realms. Keep undefined, array holes, property order,
+// map insertion order, numeric precision, and the distinction between 0 and -0.
+function same(a,b,where){
+ if(Object.is(a,b))return;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'){
+  const show=v=>Object.is(v,-0)?'-0':String(v).slice(0,160);
+  throw Error(where+' old='+show(a)+' new='+show(b));
+ }
+ const tag=Object.prototype.toString.call(a);
+ if(tag!==Object.prototype.toString.call(b))throw Error(where+' type changed');
+ if(tag==='[object Map]'||tag==='[object Set]'){
+  same(a.size,b.size,where+'.size');
+  return same([...a],[...b],where+'.entries');
+ }
+ if(Array.isArray(a)||ArrayBuffer.isView(a))same(a.length,b.length,where+'.length');
+ const keys=Object.keys(a),other=Object.keys(b);
+ same(keys.length,other.length,where+'.keys.length');
+ for(let i=0;i<keys.length;i++){
+  const k=keys[i];
+  if(k!==other[i])throw Error(where+'.keys['+i+'] old='+k+' new='+other[i]);
+  if(!Object.is(a[k],b[k]))same(a[k],b[k],where+'.'+k);
+ }
+}
+function schedule(data){
+ const duration=Math.round(data.duration*1000);
+ const times=new Set([0,1,512,1000,5001,12001,duration-2,duration,duration+5]);
+ const starts=[];
+ for(const rows of Object.values(data.battle||{})){
+  if(!Array.isArray(rows)||!Array.isArray(rows[0]))continue;
+  for(const r of rows)if(Number.isInteger(r?.[0])&&r[0]>=0&&r[0]<duration)starts.push(r[0]);
+ }
+ starts.sort((a,b)=>a-b);
+ const offsets=[-1,1,0,120,327,661];
+ for(let i=0;i<240;i++){
+  const start=starts[Math.floor(starts.length*i/240)]||0;
+  times.add(start+offsets[i%offsets.length]);
+  times.add(Math.round(duration*(i+.5)/240));
+ }
+ const order=Array.from(times).sort((a,b)=>a*45680023%9871-b*45680023%9871);
+ return order.concat(order.slice(0,10));
+}
+function verify(before,after,result){
+ const a=before.index,b=after.index,d=before.data;
+ result.activeModules=b.modules.size;
+ same(before.statuses,after.statuses,'statuses');
+ for(const key of ['enhanced','hasMonkeyKing','hasCreeps','skills','effects','p'])same(a[key],b[key],key);
+ const keys=new Set([...(d.battle?.names||[]),...a.effects.keys(),...[...a.skills.values()].flatMap(s=>[...s])]);
+ for(const key of keys){
+  for(const group of ['item','skill','state'])
+   same(before.api.chosen(a.p,group,key),after.api.chosen(b.p,group,key),group+'.'+key);
+  for(const method of ['category','priority','timedState'])
+   same(before.api[method](key),after.api[method](key),method+'.'+key);
+ }
+ const times=schedule(d),duration=Math.round(d.duration*1000),sides=['all','rad','dire'];
+ for(const side of sides)for(const t of [0,duration-1,Math.round(duration/2)]){
+  same(a.choices(t/1000,side),b.choices(t/1000,side),'choices.'+side+'.'+t);
+  result.choices++;
+ }
+ for(const mode of ['default','all']){
+  if(mode==='all')for(const model of [a,b]){
+   for(const group of ['global','skill','state','item'])model.p[group+'Mode']='all';
+   model.p.layers.attacks=true;
+  }
+  for(const side of sides)for(const t of times){
+   const prefix=mode+'.'+side+'.'+t,seconds=t/1000;
+   const old=a.at(seconds,side),next=b.at(seconds,side);
+   same(old,next,prefix);
+   result.scenes++;
+   same(a.playbackTime((t-1000)/1000,seconds,side),b.playbackTime((t-1000)/1000,seconds,side),prefix+'.playbackTime');
+   result.playbackQueries++;
+   if(mode==='default'){
+    for(let j=0;j<d.heroNames.length;j++){
+     for(const method of ['hero','known','disguiseStart','alive'])
+      same(a[method](j,t,side),b[method](j,t,side),prefix+'.'+method+'.'+j);
+     same(a.innates(j,seconds,side),b.innates(j,seconds,side),prefix+'.innates.'+j);
+     result.heroQueries+=5;
+    }
+   }
+   if(side==='all'&&a.hasCreeps)same(a.unitsAt(t,old.flights),b.unitsAt(t,next.flights),prefix+'.unitsAt');
+  }
+ }
+ if(after.profile){
+  const trace=after.profile();
+  const possible=after.participants;
+  for(const list of after.statuses)for(const state of list){
+   possible.add(after.api.owner(state.sourceKey));
+   possible.add(after.api.owner(state.kind));
+   possible.add(after.api.owner(state.skill));
+  }
+  result.inactiveHeroCalls=0;
+  for(const metric of trace.modules){
+   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene)$/.exec(metric.name);
+   if(match&&(!b.modules.has(match[1])||!possible.has(match[1])))result.inactiveHeroCalls+=metric.calls;
+  }
+  if(result.inactiveHeroCalls)throw Error('An inactive index owner was called');
+ }
+}
+function digest(raw){return createHash('sha256').update(raw).digest('hex')}
+function loadOne(load,raw){
+ try{return {model:load(raw)}}catch(e){return {error:e}}
+}
+function diagnostic(error){
+ const line=error?.stack?.split('\n').filter(s=>/\.js:\d+:\d+/.test(s)).slice(0,2).map(s=>s.trim()).join(' ');
+ return (error?.message||'accepted')+(line?' '+line:'');
+}
+function compare(id,options,legacy,current){
+ const result={match:id,status:'DIFF',scenes:0,playbackQueries:0,heroQueries:0,choices:0,
+  activeModules:'',inactiveHeroCalls:'',detail:''};
+ try{
+  const old=fs.readFileSync(path.join(options.input,id+'.json'),'utf8');
+  const next=options.after?fs.readFileSync(path.join(options.after,id+'.json'),'utf8'):old;
+  result.beforeSha256=digest(old);
+  result.afterSha256=digest(next);
+  const a=loadOne(legacy,old),b=loadOne(current,next);
+  if(a.error||b.error){
+   result.detail='old '+diagnostic(a.error)+' | new '+diagnostic(b.error);
+   if(a.error&&b.error&&a.error.name===b.error.name&&a.error.message===b.error.message)
+    result.status='BOTH_REJECTED';
+  }else{
+   verify(a.model,b.model,result);
+   result.status='MATCH';
+  }
+ }catch(e){result.detail=e.message}
+ return result;
+}
+function main(){
+ const {values,positionals}=parseArgs({allowPositionals:true,options:{
+  baseline:{type:'string'},input:{type:'string'},after:{type:'string'},out:{type:'string'},
+  count:{type:'string'},profile:{type:'boolean'}
+ }});
+ if(!values.baseline||!values.input||!values.out)throw Error('Supply --baseline DIR --input DIR --out FILE.tsv [--count N] [--profile] [id ...]');
+ const ids=positionals.length>0?positionals:fs.readdirSync(values.input).filter(f=>/^\d+\.json$/.test(f)).map(f=>f.slice(0,-5));
+ if(!ids.length||ids.some(id=>!/^\d+$/.test(id))||new Set(ids).size!==ids.length)throw Error('Expected distinct numeric match IDs');
+ if(values.count!==undefined&&ids.length!==Number(values.count))throw Error('Expected '+values.count+' games, found '+ids.length);
+ if(!values.out.endsWith('.tsv'))throw Error('Expected a .tsv output file');
+ const legacy=baselineLoader(values.baseline),current=loader(player.files('battle'),player.source,values.profile);
+ fs.writeFileSync(values.out,fields.join('\t')+'\n');
+ let scenes=0,rejected=0,changed=0;
+ for(const id of ids.sort()){
+  const row=compare(id,values,legacy,current);
+  fs.appendFileSync(values.out,fields.map(k=>String(row[k]??'').replace(/[\n\r\t]/g,' ')).join('\t')+'\n');
+  if(row.status==='BOTH_REJECTED')rejected++;
+  if(row.status==='DIFF')changed++;
+  scenes+=row.scenes;
+  console.log(id,row.status,row.scenes,row.detail);
+ }
+ console.log('Games',ids.length,'scenes',scenes,'changed',changed,'rejected by both',rejected);
+ process.exitCode=changed?1:rejected?2:0;
+}
+if(require.main===module)main();
+module.exports={same,schedule};

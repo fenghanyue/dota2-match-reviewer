@@ -1,0 +1,124 @@
+// Exercise only transport, registration, ordering and lifecycle. No real
+// character's effects or timing assertions belong in this harness.
+'use strict';
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+
+function scenario(includeUnrelated,tracing){
+ const calls=[],inputs=[],frames=[];
+ const modules=new Map();
+ const bindings={alpha_key:'alpha',foreign_action:'foreign',item_tool:'item_tool',item_start:'item_start'};
+ const declare=(id,metadata={})=>{
+  modules.set(id,{id,...metadata,make(){
+   calls.push('load.'+id);
+   return {
+    open({rows,index,facts,refine}){
+     calls.push('open.'+id);
+     let count=0;
+     if(id==='foreign'){
+      assert.deepEqual(Array.from(rows.castEntries,pair=>pair[0]),[0,2]);
+      assert.equal(rows.hits.length,1);
+      assert.equal(rows.links.length,1);
+      assert.throws(()=>refine.append(0,{skill:'alpha_key'}),/归属/);
+     }
+     const receive=(name,row,i)=>{
+      assert.ok(Object.isFrozen(facts));
+      inputs.push([id,name,i]);
+      if(name==='casts'){
+       count++;
+       assert.equal(facts.readOnly(),true);
+       index.add('row',row,row[0],row[0]+10,i);
+      }else if(name==='channels')index.add('short',row,row[0],row[1]);
+     };
+     const on={};
+     for(const name of ['statuses','casts','channels','hits','publicEvents'])
+      on[name]=(r,i)=>receive(name,r,i);
+     return {
+      on,
+      queries:id==='foreign'?{readOnly:()=>true}:undefined,
+      missed:{short:()=>true},
+      paint:{
+       row(e,frame){frame.out.push([id,count,e.extra,e.row[2]])},
+       short(e,frame){frame.out.push([id,'short'])}
+      }
+     };
+    }
+   };
+  }});
+ };
+ declare('alpha');
+ declare('foreign',{aliases:['modifier_alias']});
+ declare('item_tool',{objectiveFlag:'attached'});
+ declare('item_start');
+ if(includeUnrelated)declare('unused',{fields:['unobserved']});
+ const ctx=vm.createContext({
+  modules,bindings,Replay:{key:k=>k},performance,
+  location:{search:tracing?'?profile=1':''},URLSearchParams
+ });
+ const read=name=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/'+name+'.js'),'utf8'),ctx,{filename:name+'.js'});
+ read('replay-profile');
+ read('battle/registry');
+ vm.runInContext('const BattleSources=buildBattleSources(modules,bindings);',ctx);
+ read('battle/timeline');
+ read('battle/dispatch');
+ const {BattleSources,BattleTimeline,BattleDispatch,ReplayProfile}=vm.runInContext('({BattleSources,BattleTimeline,BattleDispatch,ReplayProfile})',ctx);
+ assert.equal(BattleSources.owner('modifier_foreign_action_suffix'),'foreign');
+ assert.equal(BattleSources.owner('modifier_alias'),'foreign');
+ assert.equal(BattleSources.owner('missing_key'),null);
+ assert.equal(BattleSources.owner({}),null);
+ assert.deepEqual(calls,[]);
+ function mount(){
+  const b={
+   names:['alpha_key','foreign_action','item_tool'],
+   casts:[[100,1,0],[100,0,0],[100,1,1],[100,2,-1]],hits:[[101,1]],
+   links:[[100,0,-1,0,0,0,0,0,1]],channels:[[200,206,1]],unobserved:[]
+  };
+  const data={heroNames:['alpha','other'],frames:[[0,0,[[0,0,0,0,0,0,0,0,['start']]]]],battle:b};
+  const cfg=n=>b.names[n],castKey=c=>cfg(c?.[1]);
+  const statuses=[[{sourceKey:'foreign_action',skill:'alpha_key'},{kind:'modifier_alias'}]];
+  const timeline=new BattleTimeline.Intervals();
+  const dispatch=BattleDispatch.open({data,b,publicEvents:[{attached:true}],statuses,cfg,castKey,timeline});
+  dispatch.run(Object.freeze({policy:()=>Object.freeze({})}));
+  dispatch.attach({},new Map());
+  assert.equal(timeline.missed(199,208,'all'),200);
+  assert.equal(timeline.missed(210,199,'all'),null);
+  assert.ok(!dispatch.modules.has('unused'));
+  assert.ok(dispatch.modules.has('item_start'));
+  return t=>{
+   const out=[];
+   dispatch.scene({t,out,side:'all'});
+   return out;
+  };
+ }
+ const first=mount();
+ assert.deepEqual(inputs,[
+  ['foreign','statuses',0],['foreign','statuses',0],['item_tool','publicEvents',0],
+  ['foreign','casts',0],['alpha','casts',1],['foreign','casts',2],['item_tool','casts',3],
+  ['alpha','channels',0],['foreign','hits',0]
+ ]);
+ const expected=[['foreign',2,0,0],['alpha',1,1,0],['foreign',2,2,1],['item_tool',1,3,-1]];
+ assert.deepEqual(first(99),[]);
+ assert.deepEqual(first(100),expected);
+ assert.deepEqual(first(110),[]);
+ const second=mount();
+ for(const read of [first,second,first]){
+  assert.deepEqual(read(203),[['alpha','short']]);
+  frames.push(read(100));
+ }
+ assert.ok(calls.every(s=>!s.endsWith('.unused')));
+ assert.equal(calls.filter(s=>s==='load.foreign').length,1);
+ assert.equal(calls.filter(s=>s==='open.foreign').length,2);
+ const profile=ReplayProfile.stop();
+ if(tracing){
+  assert.ok(profile.modules.some(m=>m.name==='index.timeline'&&m.calls>0));
+  assert.ok(profile.modules.some(m=>m.name==='item.item_tool.scene'&&m.calls===4));
+  assert.ok(profile.modules.every(m=>!m.name.includes('.unused.')));
+ }else assert.equal(profile.modules.length,0);
+ return frames;
+}
+const original=scenario(true,false);
+assert.deepEqual(original,scenario(false,false));
+assert.deepEqual(original,scenario(true,true));
+console.log('PASS source routing, external origins, ordering, isolated replay instances, seeks and profiling');
