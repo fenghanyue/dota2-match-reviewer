@@ -1,0 +1,202 @@
+{
+  "paths": [
+    "web/replay/player/",
+    "web/battle-view/",
+    "web/replay.html",
+    "scripts/test-replay-controls.cjs",
+    "scripts/test-replay-backpack.cjs",
+    "scripts/test-replay-cooldown.cjs",
+    "scripts/test-replay-tp.cjs",
+    "scripts/test-replay-towers.cjs",
+    "scripts/test-mobile-layout.cjs",
+    "scripts/test-respawn.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/test-replay-controls.cjs",
+      "owners": [
+        "item_boots",
+        "item_black_king_bar",
+        "item_blink",
+        "sniper",
+        "item_magic_wand",
+        "item_ultimate_scepter",
+        "item_aghanims_shard",
+        "item_aegis",
+        "juggernaut",
+        "item_ward_sentry",
+        "item_boots_of_elves",
+        "invoker"
+      ],
+      "events": [
+        "events_inventory"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-replay-controls.cjs",
+      "owners": [
+        "item_boots",
+        "item_black_king_bar",
+        "item_blink",
+        "sniper",
+        "item_magic_wand",
+        "item_ultimate_scepter",
+        "item_aghanims_shard",
+        "item_aegis",
+        "juggernaut",
+        "item_ward_sentry",
+        "item_boots_of_elves",
+        "invoker"
+      ],
+      "events": [
+        "events_inventory"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-replay-backpack.cjs",
+      "owners": [
+        "item_blink",
+        "item_branches",
+        "item_boots",
+        "item_wraith_band",
+        "juggernaut"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-replay-backpack.cjs",
+      "owners": [
+        "item_blink",
+        "item_branches",
+        "item_boots",
+        "item_wraith_band",
+        "juggernaut"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-replay-cooldown.cjs",
+      "owners": [
+        "item_blink",
+        "item_black_king_bar",
+        "item_pogo_stick",
+        "item_tpscroll"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-replay-cooldown.cjs",
+      "owners": [
+        "item_blink",
+        "item_black_king_bar",
+        "item_pogo_stick",
+        "item_tpscroll"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-replay-tp.cjs",
+      "owners": [
+        "item_tpscroll"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-replay-tp.cjs",
+      "owners": [
+        "item_tpscroll"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-replay-towers.cjs",
+      "events": [
+        "events_structures"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-replay-towers.cjs",
+      "events": [
+        "events_structures"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-mobile-layout.cjs",
+      "owners": [
+        "faceless_void",
+        "invoker",
+        "item_blink",
+        "item_sheepstick",
+        "item_cyclone",
+        "item_wind_waker",
+        "item_aegis"
+      ],
+      "events": [
+        "events_world",
+        "events_structures"
+      ],
+      "select": "player",
+      "stage": "page",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-respawn.cjs",
+      "args": []
+    }
+  ]
+}

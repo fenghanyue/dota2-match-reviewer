@@ -1,0 +1,260 @@
+{
+  "paths": [
+    "web/replay/report/",
+    "web/replay/equipment/",
+    "web/replay/common/",
+    "web/replay/profiles/",
+    "web/replay/breakdown/",
+    "web/replay/library/",
+    "web/index.html",
+    "web/library.html",
+    "scripts/test-review.cjs",
+    "scripts/test-gear-row.cjs",
+    "scripts/test-equipment.cjs",
+    "scripts/test-skill-board.cjs",
+    "scripts/test-breakdown.cjs",
+    "scripts/test-report.cjs",
+    "scripts/test-library-ui.cjs",
+    "scripts/test-replay-library-route.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/test-review.cjs",
+      "owners": [
+        "item_aegis",
+        "item_blink",
+        "invoker",
+        "shadow_demon"
+      ],
+      "events": [
+        "events_map",
+        "events_structures",
+        "events_inventory",
+        "events_world"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-review.cjs",
+      "owners": [
+        "item_aegis",
+        "item_blink",
+        "invoker",
+        "shadow_demon"
+      ],
+      "events": [
+        "events_map",
+        "events_structures",
+        "events_inventory",
+        "events_world"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-gear-row.cjs",
+      "owners": [
+        "item_blink",
+        "item_pogo_stick",
+        "item_ultimate_scepter",
+        "item_aghanims_shard",
+        "legion_commander",
+        "invoker"
+      ],
+      "events": [
+        "events_inventory"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-gear-row.cjs",
+      "owners": [
+        "item_blink",
+        "item_pogo_stick",
+        "item_ultimate_scepter",
+        "item_aghanims_shard",
+        "legion_commander",
+        "invoker"
+      ],
+      "events": [
+        "events_inventory"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-equipment.cjs",
+      "owners": [
+        "item_gauntlets",
+        "item_boots",
+        "item_blink",
+        "item_ward_observer",
+        "item_bfury"
+      ],
+      "events": [
+        "events_inventory"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-equipment.cjs",
+      "owners": [
+        "item_gauntlets",
+        "item_boots",
+        "item_blink",
+        "item_ward_observer",
+        "item_bfury"
+      ],
+      "events": [
+        "events_inventory"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-skill-board.cjs",
+      "owners": [
+        "juggernaut"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-skill-board.cjs",
+      "owners": [
+        "juggernaut"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-breakdown.cjs",
+      "owners": [
+        "item_blink",
+        "invoker",
+        "zuus",
+        "juggernaut",
+        "faceless_void"
+      ],
+      "events": [
+        "events_world"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-breakdown.cjs",
+      "owners": [
+        "item_blink",
+        "invoker",
+        "zuus",
+        "juggernaut",
+        "faceless_void"
+      ],
+      "events": [
+        "events_world"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-report.cjs",
+      "owners": [
+        "item_aghanims_shard",
+        "item_ultimate_scepter",
+        "item_moon_shard",
+        "silencer",
+        "legion_commander",
+        "pudge",
+        "item_aegis",
+        "item_smoke_of_deceit",
+        "item_blink",
+        "juggernaut"
+      ],
+      "events": [
+        "events_world",
+        "events_structures",
+        "events_map",
+        "events_inventory"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-report.cjs",
+      "owners": [
+        "item_aghanims_shard",
+        "item_ultimate_scepter",
+        "item_moon_shard",
+        "silencer",
+        "legion_commander",
+        "pudge",
+        "item_aegis",
+        "item_smoke_of_deceit",
+        "item_blink",
+        "juggernaut"
+      ],
+      "events": [
+        "events_world",
+        "events_structures",
+        "events_map",
+        "events_inventory"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-library-ui.cjs",
+      "args": []
+    },
+    {
+      "script": "scripts/test-replay-library-route.cjs",
+      "args": []
+    }
+  ]
+}

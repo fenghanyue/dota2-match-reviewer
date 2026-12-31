@@ -1,0 +1,94 @@
+{
+  "paths": [
+    "web/replay/status-",
+    "web/battle-status.js",
+    "scripts/test-status-stacks.cjs",
+    "scripts/test-status-visibility.cjs",
+    "scripts/test-stun-sources.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/test-status-stacks.cjs",
+      "owners": [
+        "juggernaut",
+        "faceless_void",
+        "tidehunter"
+      ],
+      "events": [
+        "events_status"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-status-stacks.cjs",
+      "owners": [
+        "juggernaut",
+        "faceless_void",
+        "tidehunter"
+      ],
+      "events": [
+        "events_status"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-status-visibility.cjs",
+      "owners": [
+        "shadow_demon",
+        "legion_commander",
+        "item_smoke_of_deceit",
+        "item_ring_of_basilius",
+        "item_headdress",
+        "doom_bringer",
+        "item_phase_boots"
+      ],
+      "events": [
+        "events_structures"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-status-visibility.cjs",
+      "owners": [
+        "shadow_demon",
+        "legion_commander",
+        "item_smoke_of_deceit",
+        "item_ring_of_basilius",
+        "item_headdress",
+        "doom_bringer",
+        "item_phase_boots"
+      ],
+      "events": [
+        "events_structures"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-stun-sources.cjs",
+      "owners": [
+        "doom_bringer",
+        "beastmaster"
+      ],
+      "select": "player",
+      "args": []
+    }
+  ]
+}

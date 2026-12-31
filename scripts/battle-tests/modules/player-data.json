@@ -1,0 +1,114 @@
+{
+  "paths": [
+    "web/replay/records/",
+    "web/data.js",
+    "web/talents.js",
+    "scripts/test-skills.cjs",
+    "scripts/test-talents.cjs",
+    "scripts/test-art.cjs",
+    "scripts/test-inventory-slots.cjs",
+    "scripts/test-frame-deltas.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/test-skills.cjs",
+      "owners": [
+        "juggernaut",
+        "doom_bringer",
+        "rubick",
+        "invoker",
+        "chaos_knight"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-talents.cjs",
+      "owners": [
+        "juggernaut",
+        "antimage",
+        "razor",
+        "invoker",
+        "tinker",
+        "naga_siren",
+        "faceless_void"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-talents.cjs",
+      "owners": [
+        "juggernaut",
+        "antimage",
+        "razor",
+        "invoker",
+        "tinker",
+        "naga_siren",
+        "faceless_void"
+      ],
+      "select": "player",
+      "stage": "real",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}"
+      ],
+      "each": true
+    },
+    {
+      "script": "scripts/test-art.cjs",
+      "owners": [
+        "bex",
+        "beastmaster",
+        "item_arcane_boots",
+        "item_pogo_stick",
+        "item_gunpowder_gauntlets",
+        "item_enhancement_alert",
+        "item_recipe_bloodslinger",
+        "juggernaut",
+        "eimermole_miners_aura",
+        "black_drake_magic_amplification_aura",
+        "ogre_seal_pup_disapproval_aura",
+        "ancient_rock_golem_weakening_aura",
+        "bounty_hunter",
+        "windrunner",
+        "eimermole_miners_slam",
+        "frogmen_arm_of_the_deep",
+        "ice_shaman_incendiary_bomb",
+        "giant_wolf_intimidate",
+        "odobenus_blight",
+        "ogre_seal_flop",
+        "radigull_eggstremism",
+        "roshan_revengeroar",
+        "roshan_bash",
+        "earthshaker",
+        "chaos_knight",
+        "zuus",
+        "item_blink"
+      ],
+      "events": [
+        "events_world",
+        "events_runes",
+        "events_status",
+        "events_structures"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-inventory-slots.cjs",
+      "owners": [
+        "item_boots",
+        "item_magic_wand"
+      ],
+      "select": "player",
+      "args": []
+    },
+    {
+      "script": "scripts/test-frame-deltas.cjs",
+      "args": []
+    }
+  ]
+}
