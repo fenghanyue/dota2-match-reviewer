@@ -264,13 +264,19 @@ register(
       const castDuration = () => 760;
       const switchEnds = new Map();
       const firstConnection = new Map();
-      function windTrails(j, start, now, side) {
+      function chargeTrails(j, start, now, side) {
         const path = paths?.[j];
         if (!path?.length || (side !== 'all' && !same(j, side))) return [];
         const at = sample(path, start),
           trails = at ? [[at]] : [];
         for (let i = last(path, start, 4) + 4; i < path.length && path[i] <= now; i += 4) {
-          if (path[i + 3] || !trails.length) trails.push([]);
+          // A charge can exceed the walking threshold between two consecutive
+          // observed positions. Do not connect a teleport or a longer gap.
+          const fast =
+            i >= 4 &&
+            path[i] - path[i - 4] <= 70 &&
+            Math.hypot(path[i + 1] - path[i - 3], path[i + 2] - path[i - 2]) <= 520;
+          if ((path[i + 3] && !fast) || !trails.length) trails.push([]);
           trails.at(-1).push([path[i + 1], path[i + 2]]);
         }
         if (trails.length && path[last(path, now, 4)] < now) trails.at(-1).push(sample(path, now));
@@ -374,7 +380,7 @@ register(
             remaining
           });
         if (key === sbRun && p.layers.flights && own(actor, side)) {
-          const trail = windTrails(actor, Math.max(from, t - 450), t, side, true).at(-1) || [];
+          const trail = chargeTrails(actor, Math.max(from, t - 450), t, side).at(-1) || [];
           if (trail.length > 1)
             out.trails.push({
               key: sbCharge,
