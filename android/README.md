@@ -4,10 +4,11 @@ The APK contains a local WebView frontend and offline artwork. The app opens a p
 
 ## Build
 
-Use Python 3, JDK 21 or newer and Android SDK platform 35 plus build-tools 35.0.0. Run these commands from the repository root. They prepare the local artwork, build the APK and check the packaged assets. The build takes the web directory and output path as its two arguments.
+Use Python 3, Node.js 22 or later, JDK 21 or newer and Android SDK platform 35 plus build-tools 35.0.0. Run these commands from the repository root. They prepare the local artwork, build the APK and check the packaged assets. The build takes the web directory and output path as its two arguments. The checked-in [battle sources](../battle) feed both the WebView bundles and the Java registry. From a clean checkout, build the player before serving web pages or running direct browser tests.
 
 ```sh
 export ANDROID_HOME=/path/to/Android/sdk
+node scripts/build-player.cjs --check
 python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
 bash android/build-apk.sh web dist/Dota2-Replay.apk
 python3 scripts/verify-assets.py --apk dist/Dota2-Replay.apk

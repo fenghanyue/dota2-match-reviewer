@@ -65,7 +65,7 @@
 <details>
 <summary>在电脑上解析录像，以及文件大小和地图版本限制</summary>
 
-准备 JDK 21 或更高版本、`curl`、`shasum`，以及录像所需的 `zstd` 或 `bzip2`。在仓库根目录运行下面的命令，首次运行会下载并校验依赖。将生成的 `replay.json` 传到手机即可导入。
+准备 Python 3、JDK 21 或更高版本、`curl`、`shasum`，以及录像所需的 `zstd` 或 `bzip2`。在仓库根目录运行下面的命令，首次运行会下载并校验依赖。将生成的 `replay.json` 传到手机即可导入。
 
 ```sh
 bash parser/export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
@@ -162,15 +162,16 @@ Android 14 及以上可在比赛卡片的「…」里选择「用本地文件重
 
 ## 构建与测试
 
-[产品设计](docs/REPLAY_PRD.md) · [安卓构建](android/README.md) · [桌面解析器](parser/README.md) · [离线图标目录](docs/offline-icon-catalog.md) · [自动发布](android/ci/README.md)
+[产品设计](docs/REPLAY_PRD.md) · [安卓构建](android/README.md) · [桌面解析器](parser/README.md) · [模块、专项和回归](docs/battle/issue-78/README.md) · [离线图标目录](docs/offline-icon-catalog.md) · [自动发布](android/ci/README.md)
 
 <details>
 <summary>从源码构建安卓安装包</summary>
 
-准备 Python 3、`zip`、`unzip`、JDK 21 或更高版本、Android SDK Platform 35 和 Build Tools 35.0.0。在仓库根目录运行以下命令，按本机路径替换 `ANDROID_HOME`。构建不需要提供比赛录像。
+准备 Python 3、Node.js 22 或更高版本、`zip`、`unzip`、JDK 21 或更高版本、Android SDK Platform 35 和 Build Tools 35.0.0。在仓库根目录运行以下命令，按本机路径替换 `ANDROID_HOME`。构建不需要提供比赛录像。
 
 ```sh
 export ANDROID_HOME=/path/to/Android/sdk
+node scripts/build-player.cjs --check
 python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
 bash android/build-apk.sh web dist/Dota2-Replay.apk
 python3 scripts/verify-assets.py --apk dist/Dota2-Replay.apk
@@ -188,6 +189,8 @@ python3 scripts/verify-assets.py --apk dist/Dota2-Replay.apk
 用当前桌面解析器将该局原始录像导出到 `data/replay.json`。准备好 Python 3 和 Node.js 后，在仓库根目录执行以下命令。最后一项竖屏布局测试还需要 Chrome 和离线图标。
 
 ```sh
+node scripts/build-player.cjs --check
+node scripts/test-battle-inventory.cjs
 python3 parser/verify-sample.py data/replay.json
 node scripts/test-library-ui.cjs
 node scripts/test-report.cjs

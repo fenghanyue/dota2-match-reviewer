@@ -1,10 +1,12 @@
 # Replay export (build-time desktop helper)
 
-The desktop and Android exporters use the open-source [Clarity](https://github.com/skadistats/clarity) JVM parser. Match 9165034472 is a test fixture, excluded from the APK. To create an export on a computer, use JDK 21+, curl, shasum, zstd or bzip2 as needed.
+The desktop and Android exporters use the open-source [Clarity](https://github.com/skadistats/clarity) JVM parser. Match 9165034472 is a test fixture, excluded from the APK. To create an export on a computer, use Python 3, JDK 21+, curl, shasum, zstd or bzip2 as needed.
 
 ```sh
 bash export-replay.sh /path/to/replay.dem.bz2 /path/to/replay.json
 ```
+
+The desktop and Android builds both use [sources.py](sources.py) to discover the checked-in source manifests, emit an immutable dispatch table and produce compiler inputs. See the [parser module guide](../docs/battle/issue-78/parser.md) for lifecycle, tests, profiling and selective builds.
 
 A file's magic determines compression. The test sample has a `.bz2` suffix but stores Zstandard. If the pinned dependencies are already downloaded, use `CLARITY_DEPS_DIR` to point at their directory. Java libraries are retrieved from Maven Central and checked against pinned SHA-256 values.
 

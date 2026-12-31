@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Standalone Android SDK build. Requires platform 35, build-tools 35, JDK 21+, Python 3, unzip and zip.
+# Standalone Android SDK build. Requires platform 35, build-tools 35, JDK 21+, Python 3, Node.js 22+, unzip and zip.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 if [ "$#" != 2 ]; then

@@ -94,7 +94,7 @@
 - 视角切换时按事件发生时与查询时的视野重新取值。缺少阵营证据的飞行只给全图。守卫位置、蛛纱陷阱、自动施法开关、忍术和霹雳之手的触发提示限己方与全图。敌方装备和等级沿用最后一次可见记录。敌方从未露头时保持未知。
 - 阵亡、破盾、掉塔、掉兵营、击杀肉山、拿盾、买活按公共事件处理。地图使用事件发生处，位置待确认时在边缘提示。旧数据只记到第一次持有不朽盾时显示「首次持有」。地上出现、持有、复活触发和其他移除分别记录。
 
-解析入口见 [ReplayExport](../parser/ReplayExport.java)、[战斗导出](../parser/BattleExport.java)、[7.42 规则](../parser/BattleRules.java)和[版本参数](../parser/BattleCatalog.java)。播放器的[时刻查询](../web/battle.js)与[地图绘制](../web/battle-view.js)分开。安卓入库时[逐项检查紧凑帧与战斗数据](../android/src/io/github/fenghanyue/dotareplay/ReplayEncoding.java)。
+按英雄、物品及其他技能来源定位实现和验收规则，请看[模块和专项清单](battle/issue-78/README.md)。解析入口见 [ReplayExport](../parser/ReplayExport.java)、[战斗导出](../parser/BattleExport.java)、[7.42 规则](../parser/BattleRules.java)和[版本参数](../parser/BattleCatalog.java)。播放器的[时刻查询](../web/battle.js)与[地图绘制](../web/battle-view.js)分开。安卓入库时[逐项检查紧凑帧与战斗数据](../android/src/io/github/fenghanyue/dotareplay/ReplayEncoding.java)。
 
 ## 从哪一张表查问题
 
