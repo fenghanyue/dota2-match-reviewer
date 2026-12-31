@@ -11,12 +11,13 @@ const loaded = new Map();
 function specialists(section) {
   if (loaded.has(section)) return loaded.get(section);
   const byKey = new Map(), byId = new Map();
-  for (const kind of ['heroes', 'items', 'units']) {
+  for (const kind of ['heroes', 'items', 'units', 'events']) {
     const dir = path.join(root, kind);
+    if (!fs.existsSync(dir)) continue;
     for (const id of fs.readdirSync(dir).sort()) {
       const file = path.join(dir, id, section + '.cjs');
       if (!fs.existsSync(file)) continue;
-      const manifest = require(path.join(dir, id, 'manifest.json'));
+      const manifest = kind === 'events' ? {id, skills: []} : require(path.join(dir, id, 'manifest.json'));
       assert.equal(id, manifest.id);
       const test = require(file);
       byId.set(id, test);
@@ -30,7 +31,10 @@ function specialists(section) {
     const sessions = new Map();
     const forOwner = id => {
       if (!byId.has(id)) return;
-      if (!sessions.has(id)) sessions.set(id, byId.get(id).begin(context));
+      if (!sessions.has(id)) {
+        const rule = byId.get(id);
+        sessions.set(id, rule.begin ? rule.begin(context) : rule);
+      }
       return sessions.get(id);
     };
     const forKey = key => forOwner(byKey.get(key));
