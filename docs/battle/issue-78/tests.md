@@ -102,6 +102,26 @@ node --expose-gc docs/battle/issue-78/trace-preflight.cjs --replays before \
   --id 9165539324 --id 9169499873
 ```
 
+### 四件缺少实录施放证据的物品
+
+[7.42 清单](../7.42/inventory.tsv)把以下四件物品列为缺样。用构造导入验证旧版已有的表现。每件物品各自给出原始事件、预期场景、图层开关和错误输入。以 13d3fb0 和本分支分别加载相同文件，通过正式播放器和正式 `replay.html` 各检查一遍。这里的证据单列为构造验证。
+
+| 独立入口 | 关键边界 | 每版播放器检查 | 每版页面绘制 |
+| --- | --- | ---: | ---: |
+| [原力鞋](observations/item_force_boots/construct.cjs) | 1,200 毫秒天辉失去目标视野，1,800 毫秒恢复。全图位移在 1,400 毫秒到达终点，2,850 毫秒消失 | 216 | 216 |
+| [占卜之铲](observations/item_ofrenda_shovel/construct.cjs) | 1,000 毫秒正常引导，夜魇视角隐藏目标点 | 132 | 132 |
+| [先哲之石](observations/item_seer_stone/construct.cjs) | 半径 800，中心、相位、遮蔽与结束前后 1 毫秒 | 132 | 132 |
+| [可靠铁铲](observations/item_trusty_shovel/construct.cjs) | 1,740 毫秒时中断，引导图标切换为持续 700 毫秒的中断提示 | 192 | 192 |
+
+按[每层的原始计数与输入摘要](results/item-constructions.tsv)合计，每版 672 组播放器观察和 672 次页面绘制。每个时刻都覆盖全图、天辉、夜魇及逆向回拖。运行器只搭建场景和读取结果，物品目录各自校验字段、可见性和反例。
+
+```bash
+export CHROME_BIN=/usr/bin/chromium
+node docs/battle/issue-78/observations/constructed.cjs --baseline ../baseline
+node docs/battle/issue-78/observations/constructed.cjs
+node docs/battle/issue-78/observations/constructed.cjs --owner item_force_boots --mode player
+```
+
 ## 选局与失效
 
 固定样本由 [133 局](../../../scripts/fixtures/battle/samples.csv)、[14 局](../../../scripts/fixtures/battle/units.csv)和[18 局补充样本](../../../scripts/fixtures/battle/extra.csv)组成。目录 `exports` 中每局为 `比赛编号.json`。用已验证的原样本构造依赖表。
