@@ -57,8 +57,12 @@ git show "$BASELINE_COMMIT:scripts/assets-7.42.json" > "$work/assets.json"
 python3 android/ci/seed_sample.py "$work/seed.apk" "$work/assets.json" "$work/dem"
 python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
 old=4c16377b9df244a39c0f4b03a3b753d15123c1de
-if [[ $mode =~ ^[0-9]{10}$ ]]; then old=13d3fb0411a32e19add21643a75953ef4d528b49; fi
-git archive "$old" android parser web | tar -xC "$work/old"
+old_paths=(android parser web)
+if [[ $mode =~ ^[0-9]{10}$ ]]; then
+  old=13d3fb0411a32e19add21643a75953ef4d528b49
+  old_paths+=(scripts/fixtures/battle/{connections,blocks,aim,stances}.json)
+fi
+git archive "$old" "${old_paths[@]}" | tar -xC "$work/old"
 mkdir -p "$work/old/web/assets"
 cp -a web/assets/. "$work/old/web/assets/"
 export REPLAY_KEYSTORE="$work/check.p12" REPLAY_STORE_PASSWORD_FILE="$work/pw"

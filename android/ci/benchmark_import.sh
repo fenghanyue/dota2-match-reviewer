@@ -41,14 +41,19 @@ for round in 1 2 3; do
   if (( round == 2 )); then versions=(new old); fi
   if [[ $kind == baseline ]]; then versions=(old); fi
   for variant in "${versions[@]}"; do
+    # Assertions call the corresponding player API (e.g. packSourceToggles
+    # on the baseline, ReplayPanels on the branch). Import and playback
+    # use the same timing boundaries, sample, device and six-second window.
+    driver=android/test/run-battle-device.sh
+    if [[ $variant == old ]]; then driver="$work/old/$driver"; fi
     echo "MEASURE id=$id round=$round variant=$variant bytes=$(stat -c %s "$work/$variant.apk")"
     adb install --no-streaming --no-incremental -r "$work/$variant.apk"
     adb shell pm clear io.github.fenghanyue.dotareplay | grep -q Success
     adb logcat -c
-    BATTLE_IMPORT_ONLY=true BATTLE_EXPECTED_SHA256=${digest%% *} bash android/test/run-battle-device.sh "$demo"
+    BATTLE_IMPORT_ONLY=true BATTLE_EXPECTED_SHA256=${digest%% *} bash "$driver" "$demo"
     # Read every point even when native parsing emitted more than 30 messages.
     adb logcat -d -s ReplayTest:I | sed -n '/start DEM\|validate [0-9]\|replay sha256\|published /p'
     adb logcat -c
-    BATTLE_START_SECONDS=$start bash android/test/run-battle-device.sh "stored:$id"
+    BATTLE_START_SECONDS=$start bash "$driver" "stored:$id"
   done
 done

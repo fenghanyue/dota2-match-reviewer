@@ -11,3 +11,16 @@
 流水线从固定的 v0.1.0 APK 恢复测试录像和已有美术资源，校验 APK 与录像哈希，再运行当前的 Clarity 解析器。比赛 `9165034472` 用于解析、战报、复盘和竖屏交互测试。打包命令 `bash android/build-apk.sh web dist/Dota2-Replay.apk` 只接收前端目录与输出路径。签名后运行 `scripts/verify-assets.py` 校验网页和图标，并拦截混入安装包的录像与复盘数据。
 
 每次构建保存 APK、校验和与构建记录，发布也附这三件。构建记录包含提交 ID、签名证书指纹和测试录像的 SHA-256。`test_replay_sha256` 用于复现测试，发布包不含该录像。
+
+## #78 的模拟器对照
+
+仅在开发分支手动触发，使用临时签名和独立的 Android 14 模拟器。五场比赛各使用一台模拟器，每台运行新旧版本各三轮，第二轮交换顺序。每次覆盖安装后清空应用数据。两版分别使用各自提交的页面测试入口和四份相同的构造数据，导入与六秒播放的计时逻辑保持相同。每局先比较桌面导出的完整内容，再要求设备导出的摘要一致。
+
+```bash
+gh workflow run dota-replay-android.yml --ref "$BRANCH" -f publish=false -f battle_benchmark=compare
+gh run view "$RUN_ID" --log > device.log
+python3 android/ci/read_benchmark.py --compare device.log > device.jsonl
+python3 -m unittest discover -s android/ci -p test_read_benchmark.py
+```
+
+`importMs` 为开始读取原始录像至完成校验、保存和索引的时间，排除测试文件复制。`readyMs` 为已有本地录像进入播放页至十人阵容栏可用的耗时。`importPeakSamplePssKiB` 和 `pagePeakSamplePssKiB` 分别来自两次独立的测试进程，取所有进度打点中按比例分摊共享内存的驻留大小（PSS）最大值。两次打点之间也可能出现更高的瞬时占用。`frameP95Ms` 取六秒播放中每次更新含布局耗时的第 95 百分位，`updatesPerSecond` 取实际更新数除以观测时长。额外的八倍全选播放单列在 `zoom8All` 中。
