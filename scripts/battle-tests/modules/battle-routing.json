@@ -2,7 +2,12 @@
   "paths": [
     "web/battle/", "web/battle.js", "scripts/bundle-battle-index.cjs",
     "scripts/bundle-labels.cjs", "scripts/compare-battle-index.cjs",
-    "scripts/test-battle-routing.cjs"
+    "scripts/test-battle-routing.cjs", "scripts/audit-battle-fallback.cjs",
+    "scripts/audit-battle-idle.cjs"
   ],
-  "tests": [{"script": "scripts/test-battle-routing.cjs", "args": []}]
+  "tests": [
+    {"script": "scripts/test-battle-routing.cjs", "args": []},
+    {"script": "scripts/audit-battle-fallback.cjs", "args": ["--self-test"]},
+    {"script": "scripts/audit-battle-idle.cjs", "args": ["--self-test"]}
+  ]
 }
