@@ -272,6 +272,37 @@ CHROME_BIN=/usr/bin/chromium node docs/battle/issue-78/check-player-assertions.c
   "$prior" "$REPLAYS/9165034472.json" "$SUPPLEMENT/9165234123.json" player-assertions.json.gz
 ```
 
+### 一次只加载一个来源的页面测试
+
+[独立加载演练](check-player-isolation.cjs)从四组播放器测试登记中取出所有带 `select: "player"` 的入口，逐一设置 `PLAYER_TEST_OWNERS`。每次新建一个 Node.js 进程，调用原脚本，退出时用单独的管道读取该进程实际加载的 `player.cjs` 路径。原脚本要成功退出，路径列表也必须严格等于只含目标文件的一项数组。切换来源不会沿用上一次加载的模块缓存。
+
+| 阶段 | 来源数 | 单独执行次数 |
+| --- | ---: | ---: |
+| 离线构造 | 70 | 133 |
+| `9165034472` 实录 | 45 | 92 |
+| 移动页面 | 10 | 10 |
+| 合计（来源去重） | 73 | 235 |
+
+[逐次结果](results/player-isolation.jsonl)列出入口、来源、样本与唯一加载的规则文件。一个来源在多份脚本下分别运行。作为反例，在压制之刃的单独检查中通过 `NODE_OPTIONS` 预加载火枪的 `player.cjs`，即使原断言通过，探针仍能检测到多出的第二份规则。这里核对的是规则文件的加载范围，页面自己的生产代码仍按本局全部相关事件工作。
+
+```sh
+# 只读已提交的全部结果
+node docs/battle/issue-78/check-player-isolation.cjs --read \
+  docs/battle/issue-78/results/player-isolation.jsonl
+
+# 单独跑压制之刃的离线规则
+node docs/battle/issue-78/check-player-isolation.cjs --stage offline --owner item_quelling_blade
+
+# 重新采样并验证完整集合。每个浏览器都在前一次退出后再启动
+CHROME_BIN=/usr/bin/chromium node docs/battle/issue-78/check-player-isolation.cjs \
+  --replays "$REPLAYS" > player-isolation.jsonl
+node docs/battle/issue-78/check-player-isolation.cjs --read player-isolation.jsonl
+
+# 反例。额外预载火枪，预期断言列出两份文件并以退出码 1 拒绝
+NODE_OPTIONS=--require=./battle/heroes/sniper/player.cjs \
+  node docs/battle/issue-78/check-player-isolation.cjs --stage offline --owner item_quelling_blade
+```
+
 ## 两版页面对照方法
 
 [`scripts/compare-player.cjs`](../../../scripts/compare-player.cjs) 按各自 `replay.html` 的实际依赖顺序加载基线和当前页面，给两个独立的 JavaScript 环境提供相同资源、尺寸、测字与画笔记录。使用同一份输入时，先分别展开帧、配对状态并建立场景索引。显式的 `--after` 也可比较不同的导出目录。输入 JSON 文件以比赛编号命名，两份输入各自记录 256 位安全散列算法（Secure Hash Algorithm，SHA-256）的文件摘要。
