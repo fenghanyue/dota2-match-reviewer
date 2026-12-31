@@ -29,4 +29,12 @@ catalog.push(' },', ' ultimates: new Set(' + JSON.stringify(ultimates.sort()) + 
 const file = path.join(root,'web/battle-catalog.js'), data = catalog.join('\n');
 if (process.argv.includes('--check')) {
   if (fs.readFileSync(file, 'utf8') !== data) throw Error('Out of date ' + file);
-} else fs.writeFileSync(file, data);
+} else {
+  const temp = file + '.' + process.pid;
+  try {
+    fs.writeFileSync(temp, data);
+    fs.renameSync(temp, file);
+  } finally {
+    fs.rmSync(temp, {force: true});
+  }
+}
