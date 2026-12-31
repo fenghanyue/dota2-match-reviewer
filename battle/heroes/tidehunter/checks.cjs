@@ -71,6 +71,8 @@ function fixture(){
  // 4.5s: Leviathan's Catch innate stack + eating fish (must stay off map!).
  cast(4500,fish,-1,0,15);
  cast(4500,innate,-1,0,15);
+ events.push([tick(4500),4.5,'modifier_add',tide,tide,'modifier_'+fish,0,.3,null,fish,15,null,0],
+             [tick(4800),4.8,'modifier_remove',tide,tide,'modifier_'+fish,0,.3,null,fish,15,null,0]);
  // 6.0s: Ravage fixed center (12000,13000), radius 1310 (Shiva's), travel 1807ms (6000..7807).
  // Tidehunter walks to (12800,13000) by 6.5s — shockwave center MUST remain (12000,13000).
  const ravCast=cast(6000,ravage,-1,0,15,12000,13000);
@@ -156,6 +158,14 @@ function synthetic(){
  const menu=index.choices(5,'all');
  assert.ok(!menu.items.has(fish),'fish excluded from item filter');
  assert.ok(!menu.groups.get(0)?.has(innate),'innate excluded from skill filter');
+ const saved=JSON.stringify(p);
+ for(const kind of ['state','item','skill'])run('BattleIndex').select(p,kind,'all');
+ for(const side of ['all','rad','dire'])for(const t of [4.5,4.799,4.8,4.5]){
+  const choices=index.choices(t,side);
+  assert.ok(!choices.items.has(fish)&&!choices.states.has('modifier_'+fish),'eating fish stays out of filters');
+  assert.ok(!at(t,side).badges.get(0)?.some(b=>b.kind==='modifier_'+fish||b.key===fish),'fish state stays off map');
+ }
+ Object.assign(p,JSON.parse(saved));
  // 5. Ravage fixed-center shockwave + per-hero staggered stuns + BKB immunity + early dispel + no geometric inference.
  const r6=of(at(6.0).areas,ravage);
  assert.equal(r6.length,1);assert.equal(r6[0].ravage,true);assert.equal(r6[0].radius,1310);
