@@ -68,5 +68,6 @@ compose('battle-draw.js','BattleDraw','web/battle-view','view',[
  ' return {catalog,dispatch,markerStyles,createBadgeView,mountLayerControls,mountPins,mountCanvas};'
 ]);
 compose('battle-status.js','ReplayPanels','web/replay','status',[
- ' return {createPortraitLayout};'
+ ' const catalog=statusCatalog(registrations);',
+ ' return {createPortraitLayout,compileStatuses,projectFacts,refreshedAuras:catalog.auras,renderStatuses};'
 ]);
