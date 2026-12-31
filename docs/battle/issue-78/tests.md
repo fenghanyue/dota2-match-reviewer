@@ -295,6 +295,13 @@ python3 scripts/measure-map-units.py results/map-work results/map
 
 迁移时另用构造数据复现完整 147 局结构，逐字节对比 `13d3fb0` 和新脚本输出的 18 张表，并对错误的数量、时间边界、位置、重叠判定和错误来源等 33 组改动确认两版均拒绝。真实对局的运行记录单列。
 
+[两版汇总器对照](check-map-tables.py)从 `sources.json` 找回每份执行计划、原始结果和工作目录文件，并复核其摘要。对同一批输入分别调用 13d3fb0 和本分支的汇总脚本，检查 18 张表的完整文件名、每行列数和逐字节内容。提供第二批输入后，再对比两批表。运行后可在 `tables.tsv` 中查看行数、列数、字节及两侧 SHA-256。每批的 `proof.json` 单列来源、比赛数和补测状态。
+
+```bash
+python3 docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
+  --before results/map-work-before --current results/map-work --out results/map-pair
+```
+
 ### 旧版兵野飞行核对中的替代图层
 
 `13d3fb0` 的 `scripts/test-battle-units.cjs` 第 108 行会检查每条追踪兵野的飞行，要求中点时在最终的 `flights` 数组中恰有一条。两种已确认的表现会把这条记录换到其他图层。
