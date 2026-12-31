@@ -1,0 +1,82 @@
+// These fake descriptors have no Dota identifiers or business assertions.
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const os = require('node:os');
+const fs = require('node:fs');
+const {columns, resolver, row, selectRows} = require('./dependencies.cjs');
+
+function check(dir) {
+  const id = '1234567890', keys = new Map(), owners = new Map();
+  function add(name, skills = [], metadata = {}) {
+    const owner = path.join(dir, name);
+    fs.mkdirSync(owner);
+    const kind = name.startsWith('item_') ? 'items' : 'heroes';
+    owners.set(name, {owner, kind, manifest: {id: name, skills}});
+    fs.writeFileSync(path.join(owner, 'index.js'), 'register(' + JSON.stringify(name) + ',' +
+      JSON.stringify(metadata) + ',()=>{throw Error("must not instantiate production handlers")})');
+    for (const key of [name, ...skills]) keys.set(key, new Set([name]));
+  }
+  add('actor');
+  add('caster');
+  add('off_roster', ['off_roster_ability']);
+  add('replacement', ['level_one']);
+  add('hidden', [], {aliases: ['modifier_disguised']});
+  add('controlled', ['owned']);
+  add('remnant', [], {fields: ['tracks']});
+  add('item_consumed');
+  add('item_transferred');
+  add('item_implicit', [], {globals: [27]});
+  add('item_object', [], {objectives: ['object']});
+  add('item_swapped');
+  add('item_pocket');
+  add('item_first');
+  add('item_sale');
+  add('item_new');
+  const registry = {groups: {all: [id]}, byId: new Map([[id, {sha256: 'abc'}]]), owners, keys};
+  const names = {ability: {}, hero: {}, item: {}};
+  const lookup = resolver(registry, names);
+  const data = {
+    id, heroNames: ['actor', 'caster'],
+    battle: {names: ['off_roster_ability', 'off_roster_ability'], tracks: [[1]], globals: [[9, 27]]},
+    purchases: [[0, 0, 0, 'consumed'], [1, 0, 0, 'sale']], itemKeys: ['transferred'],
+    events: [[0, 0, '', 'actor', 'caster', 'modifier_disguised', 0, 0, false, null, 0, null, 0, 'owned']],
+    objectives: [[2, 3, 'object']],
+    frames: [[0, 0, [{8: []}, [...Array(8), [['first', 1]], [['level_one']], ...Array(8), ['pocket']]]],
+      [1, 0, [[...Array(8), ['swapped']]]]]
+  };
+  const file = path.join(dir, id + '.json');
+  fs.writeFileSync(file, JSON.stringify(data));
+  const record = row(id, dir, registry, lookup);
+  const expected = [...owners.keys()].filter(k => k !== 'item_new').sort();
+  assert.deepEqual(record[2].split(','), expected);
+  assert.match(record[5], /off_roster=battle.names:off_roster_ability/);
+  const ledger = [columns.join('\t'), record.join('\t')].join('\n');
+  function read(owner, text = ledger, registrations = lookup) {
+    return selectRows(text, registry, new Set([owner]), dir, registrations);
+  }
+  assert.deepEqual(read('off_roster'), {ids: [id], changed: []});
+  assert.throws(() => read('item_new'), /unknown sample impact/);
+  assert.throws(() => read('actor', columns.join('\t')), /unknown sample impact/);
+  assert.throws(() => read('caster', ledger + '\n' + record.join('\t')), /invalid sample/);
+  assert.throws(() => read('actor', ledger.replace('\tabc\t', '\txyz\t')), /invalid sample/);
+  assert.throws(() => read('actor', ledger, {...lookup, fingerprint: 'stale'}), /ownership changed/);
+  data.itemKeys = ['new'];
+  data.battle.names = [];
+  fs.writeFileSync(file, JSON.stringify(data));
+  // Both the removed and newly observed dependencies must still be tested.
+  for (const owner of ['off_roster', 'item_transferred', 'item_new']) {
+    assert.deepEqual(read(owner), {ids: [id], changed: [id]});
+  }
+  fs.writeFileSync(file, '{');
+  assert.throws(() => read('actor'), SyntaxError);
+  fs.unlinkSync(file);
+  assert.deepEqual(read('off_roster').ids, [id]);
+}
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'battle-dependencies-'));
+try {
+  check(dir);
+  console.log('PASS independent roster, off-roster sources, substitutions, stale and mutated inputs');
+} finally {
+  fs.rmSync(dir, {recursive: true, force: true});
+}

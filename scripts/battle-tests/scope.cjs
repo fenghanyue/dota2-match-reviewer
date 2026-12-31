@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {fixture, root} = require('./catalog.cjs');
+const {resolver, selectRows} = require('./dependencies.cjs');
 
 function scope(catalog, options) {
   const {owners, groups, suites, modules} = catalog;
@@ -33,20 +34,11 @@ function scope(catalog, options) {
   // Losing a skill in the changed parser must never remove its own test.
   const index = fixture('dependencies.tsv');
   if (!fs.existsSync(index)) return full('sample dependencies unavailable');
-  const pending = new Set(groups.all);
-  const observed = new Set();
-  for (const row of fs.readFileSync(index, 'utf8').trim().split(/\r?\n/).slice(1)) {
-    const [id, digest, list] = row.split('\t');
-    if (!pending.delete(id) || !list || digest !== catalog.byId.get(id)?.sha256) {
-      return full('incomplete or stale sample dependency ' + id);
-    }
-    const involved = list.split(',');
-    if (involved.some(owner => !owners.has(owner))) return full('unresolved dependency ' + id);
-    if (involved.some(owner => selected.has(owner))) result.ids.push(id);
-    for (const owner of involved) observed.add(owner);
+  try {
+    return {...result, ...selectRows(fs.readFileSync(index, 'utf8'), catalog, selected, options.replays, resolver(catalog))};
+  } catch (error) {
+    return full('invalid or stale dependencies: ' + error.message);
   }
-  if (pending.size || [...selected].some(owner => !observed.has(owner))) return full('unknown impact');
-  return result;
 }
 
 module.exports = {scope};

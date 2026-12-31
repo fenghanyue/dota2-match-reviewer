@@ -21,14 +21,19 @@ function plan(catalog, options) {
   const tests = [...suites, ...measures(impact.full && !options.ids.length)];
   tests.push({stage: 'bytes', script: 'byte-comparison', samples: 'all', each: true});
   const jobs = [], names = new Set(), active = new Set(impact.ids);
+  const predicates = [...new Set(tests.flatMap(test => test.when?.keys || []))];
+  const observed = new Map();
   const matches = (test, id) => {
     if (test.when?.groups?.includes(byId.get(id).group)) return true;
     if (!test.when?.keys) return true;
     const file = path.join(options.replays, id + '.json');
     // Missing inputs must surface as missing, never as an empty selection.
     if (!fs.existsSync(file)) return true;
-    const text = fs.readFileSync(file, 'utf8');
-    return test.when.keys.some(key => text.includes(JSON.stringify(key)));
+    if (!observed.has(id)) {
+      const text = fs.readFileSync(file, 'utf8');
+      observed.set(id, new Set(predicates.filter(key => text.includes(JSON.stringify(key)))));
+    }
+    return test.when.keys.some(key => observed.get(id).has(key));
   };
   const register = (test, ids) => {
     const basename = path.basename(test.script, path.extname(test.script));
