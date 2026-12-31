@@ -7,9 +7,12 @@ const fs = require('node:fs'),
 const {execFileSync} = require('node:child_process');
 const {withWriter, busy} = require('./build-player-lock.cjs');
 const root = path.resolve(__dirname, '..');
-const steps = ['bundle-battle-catalog.cjs', 'bundle-battle-index.cjs', 'bundle-battle-view.cjs'].filter(s =>
-  fs.existsSync(path.join(__dirname, s))
-);
+const steps = [
+  'bundle-battle-catalog.cjs',
+  'bundle-battle-index.cjs',
+  'bundle-battle-view.cjs',
+  'bundle-battle-styles.cjs'
+].filter(s => fs.existsSync(path.join(__dirname, s)));
 const outputs = ['battle-catalog.js', 'battle-index.js'];
 if (steps.includes('bundle-battle-view.cjs'))
   outputs.push(
@@ -24,6 +27,7 @@ if (steps.includes('bundle-battle-view.cjs'))
     'battle-status.js',
     'player-controls.js'
   );
+if (steps.includes('bundle-battle-styles.cjs')) outputs.push(...require('./bundle-battle-styles.cjs').sheets);
 const stamp = path.join(root, '.battle-player-cache');
 
 function digest(files) {
@@ -48,7 +52,7 @@ function sourcesDigest() {
         // Ownership, labels and scene layout affect the browser bundle.
         // Replay assertions and parser-only signal lists do not.
         const manifest = entry.name === 'manifest.json' || entry.name === 'metadata.json';
-        if (file.endsWith('.js') || manifest || file === 'web/battle/layout.json') inputs.push(file);
+        if (file.endsWith('.js') || file.endsWith('.css') || manifest || file === 'web/battle/layout.json') inputs.push(file);
       }
     }
   }

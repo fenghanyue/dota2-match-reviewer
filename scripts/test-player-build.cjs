@@ -112,7 +112,15 @@ async function exercise(tmp) {
   await run();
   assert.equal(read('calls'), repaired, 'isolated parser and test data');
   let expected = repaired;
-  for (const file of ['battle/example/manifest.json', 'battle/example/metadata.json', 'web/battle/layout.json']) {
+  fs.mkdirSync(path.join(tmp, 'battle/example/styles'));
+  fs.mkdirSync(path.join(tmp, 'web/replay/styles'), {recursive: true});
+  for (const file of [
+    'battle/example/manifest.json',
+    'battle/example/metadata.json',
+    'web/battle/layout.json',
+    'battle/example/styles/battle.8000-icon.css',
+    'web/replay/styles/replay.1000-panel.css'
+  ]) {
     put(file, '{}');
     await run();
     expected += 'catalog finished\nindex finished\n';

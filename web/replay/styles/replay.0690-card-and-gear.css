@@ -1,0 +1,63 @@
+.portrait b{position:absolute;bottom:0;right:0;border-radius:4px 0 0 0;font:bold 10.5px/12px Arial;padding:0 2px;min-width:14px;text-align:center;color:white;background:#060b13e8}
+.portrait.dead img{filter:grayscale(1) brightness(.42)}
+.portrait em{display:grid;position:absolute;inset:0 14px 0 0;place-items:center;font:bold clamp(10px,3.25vw,15px)/1 Arial;color:white;text-shadow:0 1px 3px #000,0 1px 6px #000}
+.lamp{position:absolute;right:2px;top:2px;width:var(--lamp);height:var(--lamp);background:#111722;box-shadow:0 0 0 1.2px #040c13,0 1px 3px #0009;border-radius:50%;border:1px solid #8794a1}
+.lamp.green{background:radial-gradient(circle at 35% 30%,#ceffb3 3%,#68ff77 45%,#15b448 90%);border-color:#96ff99;box-shadow:0 0 0 1.3px #020e0d,0 0 5px #45ff8799}
+.lamp.blue{background:radial-gradient(circle at 36% 31%,#508ef4,#1844c0 55%,#0c2679);border-color:#7daaff;box-shadow:0 0 0 1.3px #020711,0 0 4px #4587ff99}
+.lamp.off{background:radial-gradient(circle,#070c13,#131c27);border-color:#7d8896}
+.lamp.unknown{display:grid;place-content:center;color:#d3dfeb;font:bold 9px/1 Arial}
+.vitals{display:grid;gap:3px;background:#0a1119;border-radius:2px}
+.vitals span{display:block;background:#080f18;height:4px;border-radius:1px;overflow:hidden}
+.vitals i{display:block;height:100%;background:#68cc8c}
+.vitals span+span i{background:#5e9cec}
+.kit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:4px;min-width:0;height:calc(var(--unit-height) + .55px)}
+.piece{position:relative;min-width:0;min-height:0;border-radius:3px;background:#0c1420;overflow:hidden}
+.piece::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #ffffff1e;pointer-events:none;border-radius:inherit}
+.piece.cooling img{filter:brightness(.73)}
+.piece em{position:absolute;bottom:0;right:0;background:#060912e6;color:white;text-shadow:0 1px 2px black;font:bold 12px/1.12 Arial;border-radius:3px 0 0 0;padding:0 2px}
+.lastSeen img,.lastSeen .agh-pair{filter:grayscale(.55) brightness(.7)}
+.unknownbar{font-size:9px;line-height:12px;color:#acb8c8;text-align:center;background:#121b26;border-radius:2px}
+
+/* A selected hero replaces the roster in place. Long skill/effect lists
+   scroll horizontally without resizing the card or shrinking the map. */
+.heroCard{display:flex;flex-direction:column;gap:clamp(7px,1.65vh,16px);gap:clamp(7px,1.65dvh,16px);padding:clamp(10px,1.9vh,18px) 13px;overflow-y:auto;background:linear-gradient(135deg,#1c2937,#151d29);border:1px solid #ffffff1c;border-radius:9px}
+.heroCard>*{flex:none}
+.herohead{min-height:29px;gap:7px}
+.identity{min-width:0}
+.identity strong{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.facebox{width:39px;height:29px;flex:none;border-radius:5px;box-shadow:0 0 0 1px var(--team,#ffffff26)}
+.facebox .replay-art{width:100%;height:100%}
+.lvl{font-size:12px;color:#bfcadb;white-space:nowrap}
+#all{display:flex;align-items:center;flex:none;font-size:12px;color:var(--gold);font-weight:550;gap:5px;border:1px solid #f2c5864d;padding:0 9px;height:30px;border-radius:6px;background:#f2c5860a}
+#all .ic{width:15px;height:15px}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center}
+.meter{height:clamp(18px,2.9vh,26px);border-radius:4px;overflow:hidden;background:#0d151f;position:relative;display:grid;place-items:center;font:bold 12px Arial;text-shadow:0 1px 3px #0009}
+.meter b{position:absolute;inset:0 auto 0 0;background:linear-gradient(#4a9b78,#326e58)}
+.meter:nth-child(2) b{background:linear-gradient(#477eb8,#325f9a)}
+.meter span{position:relative}
+.deadBadge{color:#ff9d90;font-size:13px}
+.lastKnown{color:var(--gold);font-size:12px}
+.slotrow,.slots,.backpack-gear,.neutral-gear,.effects{display:flex;align-items:center;gap:5px}
+.slotrow,.effects{min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding:1px}
+.slotrow>small,.slotrow .lbl,.effects small{font-size:12px;color:#a5b5c9;flex:none}
+.slotrow>small:first-child:not(:only-child){width:26px}
+.slot{position:relative;display:grid;place-items:center;overflow:hidden;flex:none;outline:1px solid #ffffff28;outline-offset:-1px;border-radius:4px;background:#0c1520;font-size:11px}
+.skills .slot{width:clamp(30px,5vh,46px);aspect-ratio:1}
+.slot:has(em) img{filter:brightness(.72)}
+.slot .dots{display:flex;gap:1.5px;position:absolute;top:2px;left:2px;right:2px}
+.slot .dots i{border-radius:1px;width:4px;height:3px;background:#f7d38e;box-shadow:0 0 1px #000,0 1px 2px #000}
+.gear .slots{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.gear .lbl{grid-column:span 3}
+.gear .slot{height:clamp(24px,4.45vh,42px)}
+.backpack-gear,.neutral-gear{margin:0;flex:none}
+.backpack-gear+.neutral-gear{margin-left:auto}
+.other .neutral-gear .lbl span{display:none}
+.other .slot{width:clamp(29px,9vw,44px);height:clamp(22px,3.45vh,33px)}
+.other .neutral-gear .slot{border-radius:50%;width:clamp(22px,3.45vh,33px)}
+.other .agh-pair{height:clamp(24px,4.15vh,38px);width:24px;flex:none;margin-left:auto}
+.effects{border-top:1px solid #ffffff17;padding-top:clamp(7px,1.2vh,13px);min-height:36px;gap:6px}
+.effects:empty::before{content:"暂无增益或减益";font-size:12px;color:var(--dim)}
+.statusIcon{display:grid;place-items:center;position:relative;flex:none;width:clamp(28px,4.2vh,40px);aspect-ratio:1;border-radius:5px;overflow:hidden;border:1px solid #8695a9;background:#182331;font-size:12px}
+.statusIcon.innate{border-color:#d0ae71}
+.statusIcon.innate small,.statusIcon.orb small,.statusIcon.toggleOn small{position:absolute;right:0;bottom:0;background:#201707e8;color:#ffe0a2;padding:0 2px;border-radius:3px 0 0;font:600 10px/1.25 sans-serif}
+.statusIcon.toggleOn small{color:#93ffcb;background:#04271ff2}

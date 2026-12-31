@@ -1,0 +1,4 @@
+.statusIcon.orb small{color:#fff;background:#070d19e8}
+.lastInvoke{display:flex;align-items:center;gap:5px;flex:none;height:clamp(28px,4.2vh,40px);border:1px solid #a08aa8;border-radius:5px;overflow:hidden;background:#251d32;padding-right:6px;font:600 12px/1.1 sans-serif;text-align:left;color:#f5edff}
+.lastInvoke .replay-art{height:100%;width:auto;aspect-ratio:1}
+.effects .lastInvoke small{display:block;font-size:10px;color:#d4bbeb}

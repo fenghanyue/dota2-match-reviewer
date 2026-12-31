@@ -1,0 +1,3 @@
+
+/* Weaver: only fade the portrait, keeping HP and control badges legible. */
+.marker.battleShukuchi>.mapPortrait{opacity:.56}

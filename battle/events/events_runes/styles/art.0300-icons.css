@@ -1,0 +1,7 @@
+/* Give related runes a shared diamond outline but distinct glyphs and hues. */
+.statusIcon [data-symbol="runeArcane"] { color:#d7a6ff; }
+.statusIcon [data-symbol="runeDamage"] { color:#99c9ff; }
+.statusIcon [data-symbol="runeHaste"] { color:#ff938c; }
+.statusIcon [data-symbol="runeInvis"] { color:#ed8de8; }
+.statusIcon [data-symbol="runeRegen"] { color:#a5dfa9; }
+.statusIcon [data-symbol="runeShield"] { color:#efd387; }

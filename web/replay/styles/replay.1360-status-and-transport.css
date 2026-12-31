@@ -1,0 +1,89 @@
+.statusIcon.good{border-color:var(--rad);background:#14282c}
+.statusIcon.bad{border-color:var(--dire);background:#432c36}
+.statusIcon em,.statusTimer,.slot em{position:absolute;bottom:0;right:0;background:#030711db;color:#fff;padding:1px 2px;font:600 11px Arial;border-radius:3px 0 0 0}
+.statusIcon em{left:0;right:auto;bottom:auto;top:0;border-radius:0 0 3px 0;font-size:10px}
+
+.ctrl{flex:none;padding:3px 3px 5px}
+.controlHead{display:flex;justify-content:space-between;align-items:center;font-size:12px;gap:4px}
+.controlHead .ic{width:15px;height:15px}
+#jump{font-size:13px;gap:4px;height:33px;white-space:nowrap}
+#jump time{margin-left:8px}
+#skip{gap:0}
+#skip:empty{display:none}
+#skip button{width:33px;height:33px;text-align:center}
+.scrub{height:20px;margin-top:4px;position:relative;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.track{--time:0%;height:4px;background:#344154;border-radius:4px;position:relative;flex:1;margin:0 2px}
+.track .progress{background:var(--gold);position:absolute;height:100%;border-radius:4px;left:0;width:var(--time)}
+.track i{position:absolute;top:-7px;height:4px;width:2px;background:var(--team);border-radius:2px;opacity:.86}
+.track .thumb{position:absolute;transform:translate(-50%,-50%);top:50%;left:var(--time);height:14px;width:14px;border-radius:50%;background:var(--gold);border:2px solid #fff2dc;box-shadow:0 0 0 4px #e7b06121,0 2px 4px #0005}
+.track .tick{height:5px;top:5px;width:1px;background:#a3abb769}
+.scrub input{opacity:0;position:absolute;inset:-4px 0;width:100%;height:28px;margin:0;cursor:pointer;touch-action:none}
+.scrub:has(input:focus-visible) .thumb{box-shadow:0 0 0 4px #f3d39266}
+.trackCaption{position:relative;min-height:18px;font:12px/1.15 Arial;color:#a5b4c8}
+#rangeToggle{position:absolute;left:50%;transform:translateX(-50%);height:22px;min-width:70px;border-radius:20px;padding:0 9px;gap:5px;font-size:11.5px;white-space:nowrap;border:1px solid #ffffff21;background:#1a2532;color:#bfcbdb}
+#rangeToggle::after{content:"";position:absolute;inset:-2px -3px -4px}
+#rangeToggle.on{background:#f0bd7718;color:var(--gold);border-color:#f3ca8859}
+#rangeToggle .ic{width:15px;height:15px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:1px;margin-top:4px;height:46px}
+.toolbar button{display:flex;align-items:center;justify-content:center;position:relative;height:44px;min-width:36px;border-radius:8px}
+.toolbar .ico{color:#d9e1eb}
+.toolbar .ic{width:22px;height:22px}
+#play{width:42px;height:42px;border-radius:50%;color:#23190f}
+#play::after{content:"";position:absolute;inset:-2px}
+.speed{font:bold 15px Arial;color:var(--gold)}
+#events{color:var(--dim);flex-flow:column;gap:0;font-size:10px}
+#events .ic{height:19px}
+
+/* Playback controls and individual status, skill and item sheets. */
+.speedpicker{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.speedpicker .btn{padding:0}
+.sheetplayer{display:flex;align-items:center;gap:12px;margin:5px 0 16px;overflow-wrap:anywhere}
+.sheetplayer .face{width:78px;height:50px;border-radius:6px}
+.sheetplayer small{display:block;margin-top:5px}
+.detailArt{display:grid;place-items:center;background:#ffffff0a;overflow:hidden;border-radius:7px;flex:none}
+.detailArt,.detailArt .replay-art{width:54px;height:54px}
+.detailArt svg{width:32px;height:32px}
+.kv{min-width:0;overflow-wrap:anywhere}
+.nearEvt{width:100%;min-height:47px;border-bottom:1px solid var(--border);gap:9px;font-size:13px}
+.nearEvt time{color:#b8c4d3}
+.nearEvt.involved time{color:var(--gold)}
+.nearEvt .evIcon{width:28px;height:25px;border-radius:4px}
+.nearEvt .ic{width:16px;height:16px;color:var(--dim)}
+.nearEvt .fill{overflow-wrap:anywhere}
+.nearList{position:relative;max-height:58vh;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain}
+
+@media(max-width:365px){
+ .unit{grid-template-columns:calc(31% + 2px) minmax(0,1fr);gap:6px;padding:0 5px 0 7px}
+ .heroBrief{grid-template-columns:calc(42% - 2.1px) minmax(0,1fr) 16px;gap:5px}
+ .kit{gap:3px}
+ .piece em{font-size:11px}
+ .portrait b{font-size:9.5px;line-height:11px}
+ .unknownbar{font-size:8px}
+ .heroCard{padding:10px 8px}
+ .slotrow,.slots,.backpack-gear,.neutral-gear{gap:4px}
+ .identity strong{font-size:14px}
+ .identity{gap:4px}
+ #jump{font-size:12px;gap:2px}
+ #jump time{margin-left:4px}
+ #skip button{width:29px}
+}
+@media(max-width:345px){
+ .viewer{--edge:7px}
+ .kit,.vitals{gap:2px}
+ .modes button{min-width:56px}
+ .score>span{gap:4px;padding:0 7px}
+ .score time{min-width:78px}
+ .other .slot{width:28px;height:22px}
+ .other .neutral-gear .slot{width:22px}
+ #all{padding:0 5px}
+ .toolbar button{min-width:33px}
+}
+@media(max-height:725px){
+ .marker{border-width:1.5px}
+ #zoomMap{right:4px;bottom:4px;min-height:27px;min-width:27px}
+ #vision{top:4px;left:4px;height:25px}
+ .heroCard{gap:8px}
+}
+@media(max-height:610px){
+ .ctrl{position:sticky;bottom:0;background:var(--base);z-index:10}
+}

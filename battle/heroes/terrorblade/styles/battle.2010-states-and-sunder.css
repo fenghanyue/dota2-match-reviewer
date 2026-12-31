@@ -1,0 +1,6 @@
+.mapState.mapStateDetail-tb-copy{width:12px;height:12px;left:-4px;top:-5px}
+.mapState.mapStateDetail-tb-form,.mapState.mapStateDetail-tb-copy{border-color:#8ce7ff;background:#112d48}
+.mapState.mapStateDetail-tb-fear{top:12px;border-color:#d2b4ff;background:#3f2255}
+.mapState.mapStateDetail-tb-slow{border-color:#73e3ff;background:#204761}
+.mapState[class*="mapStateDetail-tb-"] small{right:13px;font-weight:bold}
+.battleSunder{position:absolute;text-align:center;background:#0d1927ed;border:1px solid var(--sunder);color:var(--sunder);font:700 11px/15px Arial;border-radius:4px;white-space:nowrap}

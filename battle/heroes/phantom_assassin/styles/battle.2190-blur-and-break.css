@@ -1,0 +1,4 @@
+
+.marker.battleBlur>:is(.mapIcon,.mapPortrait,.replay-art){opacity:.44}
+.mapState.mapStateDetail-pa-blur{border-color:#a4ffff;background:#113547}
+.mapState.mapStateDetail-pa-break{left:auto;right:-6px;top:12px;border-color:#ffd7a9;background:#762e40;z-index:2}

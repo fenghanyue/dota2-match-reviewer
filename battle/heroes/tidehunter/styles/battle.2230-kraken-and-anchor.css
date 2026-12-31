@@ -1,0 +1,10 @@
+
+.mapState.mapStateDetail-tide-kraken{top:13px;border-color:#6af2dd;background:#10474b;z-index:1}
+.mapState.mapStateDetail-tide-ravage{top:-6px;border-color:#6cf7e6;background:#0f454d;z-index:2}
+.mapStateDetail-tide-ravage small,.mapStateDetail-tide-kraken small{right:14px}
+.battleKrakenPurge span{padding:0 4px;font-weight:700}
+.battleTideAnchor span{display:flex;align-items:center;gap:3px;padding:0 4px}
+.battleTideAnchorHp{display:inline-flex;gap:1.5px;align-items:center}
+.battleTideAnchorHp i{display:block;width:4px;height:6px;border-radius:1px;background:#1d333b;border:1px solid #598996}
+.battleTideAnchorHp i.on{background:#7cf6e8;border-color:#bffef7}
+.battleTideAnchorHp i.half{background:linear-gradient(90deg,#7cf6e8 50%,#1d333b 50%);border-color:#93e3db}

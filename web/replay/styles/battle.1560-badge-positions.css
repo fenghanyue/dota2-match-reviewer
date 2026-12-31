@@ -1,0 +1,4 @@
+.mapState.mapStateDetail.stormLower{top:13px}
+.mapState.mapStateDetail.stormAbove,.mapState.mapStateDetail.stormBelow{left:calc(50% - 16px);top:-20px}
+.mapState.mapStateDetail.stormBelow{top:calc(100% + 8px)}
+.mapState.mapStateDetail:is(.stormAbove,.stormBelow) small{right:auto;left:13px}

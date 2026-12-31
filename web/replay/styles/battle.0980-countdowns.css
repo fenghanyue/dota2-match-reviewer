@@ -1,0 +1,8 @@
+.battleWardTimer{position:absolute;border:1px solid #2f4344;border-radius:4px;background:#131d25;z-index:4;pointer-events:none}
+.battleWardTimer span{display:grid;place-items:center;position:relative;height:100%;color:var(--mark-color);font-size:10px;line-height:11px}
+.battleWardTimer b{font-variant-numeric:tabular-nums}
+.battleWardTimer i{position:absolute;bottom:1px;left:2px;width:var(--channel-progress);max-width:calc(100% - 4px);height:2px;background:var(--mark-color)}
+
+.battleRelocatePrep span{position:relative;display:flex;align-items:center;gap:3px;justify-content:center;padding-bottom:3px}
+.battleRelocatePrep img{width:13px;height:13px;border-radius:2px}
+.battleRelocatePrep b{font-variant-numeric:tabular-nums}

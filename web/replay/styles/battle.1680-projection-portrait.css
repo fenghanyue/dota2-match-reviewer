@@ -1,0 +1,5 @@
+
+/* Independently tracked projection; a dashed map outline distinguishes it from the body. */
+.dazzleSpiritPortrait { position:absolute; opacity:.74; pointer-events:none; }
+.dazzleSpiritPortrait span,.dazzleSpiritPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
+.dazzleSpiritPortrait img { object-fit:cover; filter:saturate(.6) brightness(1.14); }

@@ -34,3 +34,7 @@ web/library.js
 web/equipment.js
 web/breakdown.js
 web/report.js
+web/art.css
+web/battle.css
+web/battle-kez.css
+web/replay.css

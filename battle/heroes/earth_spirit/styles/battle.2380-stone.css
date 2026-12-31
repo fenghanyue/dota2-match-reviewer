@@ -1,0 +1,13 @@
+
+/* Earth Spirit: keep petrified hero portrait legible inside carved jade-stone frame. */
+.marker.battlePetrified>.mapPortrait,.marker.battlePetrified>img{filter:saturate(.26) contrast(1.1) brightness(1.06)}
+.marker.battlePetrified::after{content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;border:2px solid #8ff0cc;background:linear-gradient(135deg,#e2fff540 0%,#539c8326 48%,#13282352 100%);box-shadow:0 0 0 1.5px #10201c,0 0 7px #5ce8b599}
+.esTimer em{position:absolute;left:0;bottom:-1px;font:normal bold 8px/9px sans-serif;padding:0 1px;color:#fff;background:#263932;border-radius:3px}
+.esTimer0 em{color:#0d251b;background:#8bffba}
+.esTimer1 em{background:#762aa1}
+.esTimer2 em{color:#10221c;background:#b9e8d7}
+.esTimer3 em{color:#2a1b08;background:#ffd97d}
+.battleEsPrep span{position:relative;display:flex;align-items:center;gap:3px;justify-content:center;padding-bottom:3px}
+.battleEsPrep img{width:13px;height:13px;border-radius:2px}
+.battleEsPrep b{font-variant-numeric:tabular-nums}
+.battleEsPrep i{position:absolute;left:2px;bottom:1px;height:2px;width:var(--channel-progress);max-width:calc(100% - 4px);background:var(--mark-color);border-radius:1px}

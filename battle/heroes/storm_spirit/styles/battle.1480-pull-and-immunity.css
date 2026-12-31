@@ -1,0 +1,8 @@
+
+.mapState.mapStateDetail-storm-pull{border-color:#bdabff;background:#403c90;z-index:1}
+.mapStateDetail-storm-pull small{right:13px;background:#201947;color:#eee6ff;font-weight:bold}
+.mapState.mapStateDetail-storm-immune{border-color:#d1d5df;background:#303744;z-index:1}
+.mapStateDetail-storm-immune .replay-art{filter:grayscale(1);opacity:.45}
+.mapStateDetail-storm-immune:after{content:"免";position:absolute;color:white;text-shadow:0 1px 2px #001}
+.mapStateDetail-storm-immune small{right:13px;background:#293440;color:#e9eff9}
+.marker:has(>.mapStateDetail-storm-pull,>.mapStateDetail-storm-immune){z-index:3}

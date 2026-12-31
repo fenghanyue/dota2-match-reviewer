@@ -1,0 +1,3 @@
+.spiritBearPortrait { position:absolute; pointer-events:none; }
+.spiritBearPortrait span,.spiritBearPortrait img { display:block; width:100%; height:100%; border-radius:50%; }
+.spiritBearPortrait span { box-shadow:0 0 0 1.5px var(--team),0 1px 4px 2px #101820; }

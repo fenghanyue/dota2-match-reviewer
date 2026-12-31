@@ -1,0 +1,7 @@
+.mapState.mapStateDetail-wr-shackle{border-color:#ffd772;background:#593718}
+.mapState.mapStateDetail-wr-stun{border-radius:50%;background:#af4232;color:#fff4cf}
+.mapState.mapStateDetail-wr-run{top:13px;border-color:#9df587;background:#1a541e}
+.mapStateDetail-wr-run small{color:#b5ffa4}
+.mapState.mapStateDetail-wr-focus{border-color:#ff7160;background:#7e2118}
+.mapStateDetail-wr-focus small{color:#ffd8c8}
+.mapState[class*="mapStateDetail-wr-"] small{right:13px;font-weight:bold}

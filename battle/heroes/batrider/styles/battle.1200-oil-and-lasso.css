@@ -1,0 +1,6 @@
+
+.mapState.mapStateDetail-bat-oil{top:13px;border-color:#f5d56b;background:#593914}
+.mapState.mapStateDetail-bat-oil small{color:#ffe899;font-weight:bold}
+.mapState.mapStateDetail-bat-lasso{border-color:#ffac42;background:#823213}
+.mapStateDetail-bat-lasso~.mapState.mapStateDetail-bat-oil{left:auto;right:-5px}
+.mapStateDetail-bat-lasso~.mapState.mapStateDetail-bat-oil small{left:9px;right:auto}

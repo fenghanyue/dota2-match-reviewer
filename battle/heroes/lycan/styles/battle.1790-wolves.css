@@ -1,0 +1,4 @@
+.wolfPortrait { padding-top:6px; box-sizing:border-box; }
+.wolfPortrait span { position:relative; }
+.spiritBearPortrait.wolfPortrait.concealed span { outline:1.5px dashed var(--team); box-shadow:0 1px 4px 2px #101820; }
+.wolfPortrait.concealed img { opacity:.72; }

@@ -1,0 +1,10 @@
+
+/* Shadow Demon: the orb wraps the portrait only; health and controls stay legible. */
+.marker.battleDisruption>.mapPortrait{opacity:.52}
+.marker.battleDisruption::after{content:"";position:absolute;inset:-4px;border-radius:50%;pointer-events:none;border:1.5px solid #dca2ff;background:radial-gradient(circle at 30% 24%,#e1aff72b,#8137c14d 60%,#d490ff71);box-shadow:0 0 6px #b65affb0}
+.mapState.mapStateDetail-sd-disrupt{border-color:#dc9dff;z-index:1}
+.mapState.mapStateDetail-sd-poison{top:12px;border-color:#95f374;z-index:1}
+.mapState.mapStateDetail-sd-purge,.mapState.mapStateDetail-sd-cleanse{top:29px;z-index:1}
+.mapState.mapStateDetail-sd-purge{border-color:#e190ff}
+.mapState.mapStateDetail-sd-cleanse{border-color:#79f5a4}
+.mapState.mapStateDetail-sd-break{left:auto;right:-6px;top:12px;border-color:#e6b49e;z-index:1}

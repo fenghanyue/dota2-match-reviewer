@@ -1,0 +1,6 @@
+
+/* Death Ward markers are short-lived map pins; no range overlay. */
+.battleWardMarker{position:absolute;z-index:3;width:20px;height:20px;display:grid;place-items:center;pointer-events:none}
+.battleWardMarker span{width:17px;height:17px;display:grid;place-items:center;border:1px solid var(--ward-ink);border-radius:3px;background:#17191d;transform:rotate(var(--ward-angle))}
+.battleWardMarker img{width:13px;height:13px;transform:rotate(calc(-1 * var(--ward-angle)))}
+.marker.battleWardForm{--team:#91dfd1;border-radius:6px}

@@ -1,0 +1,67 @@
+/* Keep the two detail states the same height so the map never jumps. */
+.viewer{
+ --edge:clamp(9px,2.8vw,13px);
+ --gap:clamp(5px,.95vh,10px);
+ --gap:clamp(5px,.95dvh,10px);
+ --row:clamp(25px,3.75vh,36px);
+ --row:clamp(25px,3.75dvh,36px);
+ --unit-height:calc(var(--row) - 5px);
+ --lamp:clamp(8px,2.48vw,11px);
+ display:flex;flex-direction:column;height:100%;min-height:0;padding:0 var(--edge);
+ overflow-y:auto;background:linear-gradient(180deg,#121d29,#0d141d 18%);
+}
+.viewer .top{display:grid;grid-template-columns:1fr auto 1fr;margin:0 calc(5px - var(--edge));padding:0;min-height:38px}
+.viewer .top .ico{min-height:38px;min-width:37px}
+.viewer .top .ico:first-child{margin:0}
+#back{justify-self:start}
+.viewer .top .group{gap:0;justify-self:end}
+.modes{display:flex;align-self:stretch;gap:5px}
+.modes button{min-width:65px;text-align:center;font-size:15px;font-weight:600;letter-spacing:1px;color:#91a1b4;position:relative}
+.modes [aria-current]{font-weight:700;color:var(--gold)}
+.modes [aria-current]::after{content:"";position:absolute;bottom:0;left:calc(50% - 13px);width:26px;height:2px;border-radius:3px;background:currentColor}
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:32px;flex:none;margin:4px 0 var(--gap);background:linear-gradient(92deg,#1a3735,#172330 44%,#172330 56%,#39242e);border-radius:7px;box-shadow:inset 0 0 0 1px #ffffff0b}
+.score>span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:650;padding:0 10px}
+.score .dire{flex-direction:row-reverse}
+.score b{margin-left:auto;font:bold 19px Arial}
+.score .dire b{margin:0 auto 0 0}
+.score time{font:bold 17px/1.1 Arial;letter-spacing:.03em;text-align:center;min-width:82px;border-inline:1px solid #ffffff20}
+.score .crest{width:17px;height:17px}
+
+/* The map uses its measured area, independent of the replay's hero/gear state. */
+.mapwrap{display:flex;align-items:center;justify-content:center;flex:1;min-height:153px;container-type:size}
+.map{width:100%;width:min(100cqw,106.24cqh);aspect-ratio:2400/2259;position:relative;isolation:isolate;overflow:hidden;background:#152325;border-radius:9px;touch-action:none}
+.mapLayer,.pinline,.map-bg,#mapTiles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mapLayer{transform-origin:0 0;z-index:-1}
+#mapTiles{z-index:-1}
+.map-bg,#mapTiles{filter:brightness(.87) saturate(.92)}
+.unmapped .mapLayer{background:repeating-linear-gradient(0deg,#1d3031 0 20px,#21393b 20px 21px)}
+.map::after{content:"";pointer-events:none;position:absolute;inset:0;box-shadow:inset 0 0 20px #0007;z-index:1}
+#zoomMap,#vision{position:absolute;z-index:5;border-radius:7px;color:#e7edf5;background:#09131fe6;border:1px solid #d4dfeb46;display:flex;align-items:center;justify-content:center}
+#zoomMap::after,#vision::after{content:"";position:absolute;inset:-4px}
+#zoomMap{bottom:7px;right:7px;min-height:32px;min-width:32px}
+#zoomMap .ic{width:17px}
+#vision{left:7px;top:7px;gap:5px;padding:0 8px;font-size:12px;font-weight:550;height:29px}
+#vision .ic{width:15px;height:15px}
+#vision .ic:last-child{width:12px}
+#mapNote{position:absolute;right:7px;top:7px;max-width:calc(100% - 118px);z-index:5;font-size:11px;background:#0c121cd9;color:#d9e1eb;padding:4px 6px;border-radius:5px;pointer-events:none}
+#mapNote:empty{display:none}
+.marker{position:absolute;width:var(--size);height:var(--size);border-radius:50%;border:2px solid var(--team);box-shadow:0 0 0 1.5px #0b151b,0 3px 5px #000c;transform:translate(-50%,-50%);background:#151c27;z-index:2}
+.marker:active{transform:translate(-50%,-50%)}
+.marker .replay-art{border-radius:50%}
+.marker>img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.marker>.mapPortrait{border-radius:50%;object-fit:cover}
+.marker.chosen{outline:2px solid #ffda89;outline-offset:2px;box-shadow:0 0 13px 5px #ffb85260;z-index:3}
+.marker.chosen::before{content:"";position:absolute;top:-13px;left:50%;transform:translateX(-50%);border-style:solid;border-color:#fbd088 transparent transparent;border-width:6px 6px 0}
+.tower{position:absolute;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 1px #121b23,0 1px 3px #000a;background:var(--tower);border-radius:1px}
+
+/* Two teams of five; reserve the same six inventory slots for every hero. */
+.roster,.heroCard{height:calc(10 * var(--row) + 6px);margin-top:var(--gap);flex:none}
+.roster{display:grid;grid-template-rows:1fr 1fr;gap:6px}
+.camp{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));border-radius:8px;overflow:hidden;position:relative;background:#151f2c;background:linear-gradient(100deg,color-mix(in srgb,var(--team) 10%,#131c27),#151f2c 65%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--team) 19%,transparent)}
+.camp::before{content:"";position:absolute;pointer-events:none;width:2.5px;left:0;inset-block:0;background:var(--team);opacity:.85}
+.unit{display:grid;align-items:center;grid-template-columns:calc(31% + 5px) minmax(0,1fr);gap:clamp(3px,1.55vw,7px);padding:0 clamp(5px,1.7vw,8px) 0 clamp(7px,2.1vw,10px);min-width:0}
+.unit+.unit{box-shadow:inset 0 1px 0 #d5e3ff17}
+.unit:active{background:#ffffff12;transform:none}
+.heroBrief{display:grid;grid-template-columns:calc(42% - 2.1px) minmax(0,1fr) 18px;grid-template-rows:1fr;align-items:center;height:var(--unit-height);gap:6px}
+.portrait,.facebox{position:relative;min-height:0;height:100%;overflow:hidden;border-radius:4px;box-shadow:0 0 0 1px #d9e6ec20}
+.portrait img{object-position:50% 40%}

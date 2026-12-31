@@ -1,0 +1,3 @@
+.agh-pair.invoker{grid-template-rows:repeat(2,minmax(0,1fr))}
+.agh-pair.invoker .aghLight{display:flex;justify-content:center;align-items:center}
+.agh-pair.invoker svg{min-width:0;flex:1}

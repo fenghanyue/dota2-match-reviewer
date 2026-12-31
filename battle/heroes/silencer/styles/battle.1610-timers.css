@@ -1,0 +1,7 @@
+
+/* A gold clock means pending; a violet crossed corner means actually silent. */
+.battleLabel.battleSpellAlert{font-size:13px;background:#2c152bef;border:1px solid #ff9fc7;box-shadow:0 2px 9px #1b071acc}
+.battleSpellAlert .replay-art{width:19px;height:19px}
+.silencerTimer em{position:absolute;left:0;bottom:-1px;font:normal bold 9px/9px sans-serif;color:#fff;background:#49334b;border-radius:3px}
+.silencerTimer0 em{color:#261a0c;background:#ffdc8f}
+.silencerTimer1 em{background:#762aa1}

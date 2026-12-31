@@ -13,9 +13,15 @@
   "web/common.js",
   "scripts/test-player-modules.cjs",
   "scripts/compare-player.cjs",
-  "scripts/test-player-compare.cjs"
+  "scripts/test-player-compare.cjs",
+  "scripts/bundle-battle-styles.cjs",
+  "scripts/test-player-styles.cjs"
  ],
  "tests": [
+  {
+   "script": "scripts/test-player-styles.cjs",
+   "args": []
+  },
   {
    "script": "scripts/test-player-render.cjs",
    "args": []

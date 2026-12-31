@@ -1,0 +1,4 @@
+.mapState.mapStateDetail-shaker-stun{background:#93432b;border-color:#ffdb83;color:#fff3b6;z-index:2}
+.mapStateDetail-shaker-stun small{right:13px;background:#592717;color:white;font-weight:bold}
+.mapState.mapStateDetail-totem{border-color:#ffcd78;top:13px}
+.marker.battleLeap>:is(.mapPortrait,.mapIcon){filter:drop-shadow(0 3px 3px #201109);outline:2px solid #ffd177}
