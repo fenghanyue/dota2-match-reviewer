@@ -1,0 +1,23 @@
+{
+  "paths": [
+    "scripts/measure-map-units.py",
+    "scripts/battle-tests/map_units/",
+    "scripts/collect-map-unit-results.py",
+    "scripts/battle-tests/test-map-reports.py"
+  ],
+  "tests": [
+    {
+      "command": "python3",
+      "script": "scripts/measure-map-units.py",
+      "ownerFile": "audit/map_units.py",
+      "select": "owners",
+      "args": [
+        "--self-test"
+      ]
+    },
+    {
+      "command": "python3",
+      "script": "scripts/battle-tests/test-map-reports.py"
+    }
+  ]
+}

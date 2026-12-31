@@ -205,6 +205,24 @@ done
 
 旧版在各次命令同时传入 `--root ../baseline --legacy-suite`，用 `before` 作输入并指定另一套结果目录。旧程序按固定摘要校验，保留其逐局断言和输出函数。分片按局写入 `.v8.gz`、同名元数据和追加式运行日志。`sources.lock` 记录脚本、数据文件、注册信息、播放器及 Node.js 版本。用 `--list --sources` 可预查。恢复时重跑同一分片，会验证中间文件、原导出摘要和代码。遇到缺局、重复局、输入变化或文件损坏时停止归并。测试程序或输入调整后用独立目录保存新证据。
 
+### 重建地图验收表
+
+[地图验收](../full-map/README.md#复测方法)使用首批 133 局及追加 14 局。先按前面的命令采集原始证据、执行 `raw`、`historical`、`real` 和汇总统计，再从各自的日志取回单局结果。19 个来源的业务断言和自测放在各自的 `audit/map_units.py`。每个来源收到独立的证据副本，返回要追加的行或自己负责的列。表格层检查重复列、缺列、命中数、输入身份和两组样本完整性。
+
+```bash
+node scripts/run-battle-tests.cjs --module map-reports --out results/map-self-test
+python3 scripts/measure-map-units.py --self-test --owner item_phase_boots
+python3 scripts/collect-map-unit-results.py --samples results/tables/samples \
+  --units results/tables/units --results results/current --out results/map-work
+python3 scripts/measure-map-units.py results/map-work results/map
+```
+
+分开运行各阶段时，分别传 `--results results/raw --results results/historical --results results/real`。收集器根据 `cases.json` 与 `integration.json` 的 `mapOutput` 核对计划、实际比赛、脚本路径、退出码和原始输出，再生成每局的 `.pass` 文件及两组表格。`sources.json` 保留命令清单、结果日志和各文件的 SHA-256。旧版与本版采用独立目录。脚本拒绝混用版本、遗漏登记的比赛、截断日志、重复结果或用成功标记覆盖错误退出码。
+
+原有失败通过单独的 `--retry 复跑目录` 保留原始状态和复跑状态。复跑必须保持原工作项的全部比赛，已通过的项再次出现时核对全部输出字节。每个输入目录中的原始 `summary.json`、失败记录和错误输出独立保留。汇总会拒绝仍有失败、缺失或组别不符的地图证据。
+
+迁移时另用构造数据复现完整 147 局结构，逐字节对比 `13d3fb0` 和新脚本输出的 18 张表，并对错误的数量、时间边界、位置、重叠判定和错误来源等 33 组改动确认两版均拒绝。真实对局的运行记录单列。
+
 ## 修改一项测试
 
 1. 在对应来源的 `test.cjs` 或 `*Test.java` 中加入单独构造和故意错误的反例。已有脚本可保留命令行，在同一目录的 `checks*.cjs` 中修改断言。

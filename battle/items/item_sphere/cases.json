@@ -1,5 +1,5 @@
 [
   {"stage": "offline","script": "scripts/test-battle-blocks.cjs"},
-  {"stage": "raw","script": "scripts/test-battle-blocks.cjs","samples": "reference","args": ["{file}","{shields}"],"each": true,"streams": ["shields"]},
+  {"stage": "raw","script": "scripts/test-battle-blocks.cjs","samples": "reference","args": ["{file}","{shields}"],"each": true,"streams": ["shields"],"mapOutput": "blocks"},
   {"stage": "page","script": "scripts/capture-battle.cjs","samples": ["9165539324"],"args": ["--blocks","{out}","{dir}"],"variant": "blocks","owners": ["item_sphere","spirit_breaker"]}
 ]
