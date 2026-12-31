@@ -153,6 +153,7 @@ module.exports=function real(
    const cached=read(old,id);
    const damage=d=>d.battle.hits.filter(h=>h[2]===actor&&d.battle.names[h[1]]===spear).map(h=>[h[0],...h.slice(2,13)]);
    assert.deepEqual(damage(d),damage(cached));
+   if (+id === 9165559999) require('./legacy-spears.cjs').check(d, cached);
    const previous=load(cached).at;
    assert.equal(shots(previous((flights[0][0]+flights[0][1])/2000)).length,1);
    assert(!one(previous(raises[0]?.[0]/1000||1),'shield'));

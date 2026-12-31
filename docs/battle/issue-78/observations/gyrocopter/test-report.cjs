@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {read, table} = require('./report.cjs');
-const reference = require('./reference.json');
+const reference = require('../../../../../battle/heroes/gyrocopter/history.json');
 const legacy = [], real = [];
 for (const [id, row] of Object.entries(reference)) {
   legacy.push(JSON.stringify({id, sha256:row.e56506a6, ms:221250, missiles:1}));

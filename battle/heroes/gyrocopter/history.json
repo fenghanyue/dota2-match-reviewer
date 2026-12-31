@@ -46,6 +46,10 @@
         "dazzle_shallow_grave": 8,
         "rattletrap_hookshot": 11
       }
+    },
+    "tables": {
+      "e56506a6": "9ee9bb33398b95168b5ef380fc4122af9e281a4cb2e526ead9b5191322c06e6a",
+      "13d3fb0": "7430424d4bb4f23eb757f882e0f9556eef3b1bfbe4528cb8c12ca2ea42c824fd"
     }
   },
   "9168899965": {
@@ -72,6 +76,10 @@
       "only13d3fb0": {
         "shadow_shaman_shackles": 7
       }
+    },
+    "tables": {
+      "e56506a6": "64c0e39e938dae89705e557fd392fcfe9e6a1775aefa32793f0fac343343857a",
+      "13d3fb0": "ceeea043058639d8736df2c4fef7b3704f893739e56b918c3f05c393a38fcda8"
     }
   },
   "9168934050": {
@@ -100,6 +108,10 @@
       "only13d3fb0": {
         "clinkz_burning_barrage": 129
       }
+    },
+    "tables": {
+      "e56506a6": "438a5f4a658dba68645bc27e6be191510e5955a8c1cd670b39e5faf7a26a8afa",
+      "13d3fb0": "80d894ad918b966dc782369320f1e73793362f723f808b4ea1ce5d886cd008b5"
     }
   },
   "9168999782": {
@@ -128,6 +140,10 @@
         "ringmaster_impalement": 46,
         "ringmaster_wheel": 12
       }
+    },
+    "tables": {
+      "e56506a6": "841d9ff665e613480364998bdc34df790969b649413ba95c97183a5a5410e47d",
+      "13d3fb0": "e95c10db6bcc0cde7420f01eac3f9311e2cd06baf1897d5b4566e5d246580527"
     }
   },
   "9169499971": {
@@ -155,6 +171,10 @@
         "axe_culling_blade": 5,
         "clinkz_burning_barrage": 74
       }
+    },
+    "tables": {
+      "e56506a6": "8731eb722bc2eddeb12dd7ec04968d47c6c503db13cdea00a8b8df45cdfb9d88",
+      "13d3fb0": "b08baed86bc0018b147f7368c813e556e2c7667bb0f6c9aa014295efec85f408"
     }
   },
   "9170099896": {
@@ -202,6 +222,10 @@
         "dazzle_shallow_grave": 3,
         "tidehunter_gush": 11
       }
+    },
+    "tables": {
+      "e56506a6": "e1e6933133c14c52cb9c81ec11f4497814336e9fdd87eaf8e8da6a125c0f493b",
+      "13d3fb0": "962f53cfc1302b6696c67a8bc6f0537c53886b400ed8365b2187fc69b9bba4af"
     }
   },
   "9170099920": {
@@ -226,6 +250,10 @@
       "only13d3fb0": {
         "clinkz_burning_barrage": 212
       }
+    },
+    "tables": {
+      "e56506a6": "a80c0dae602eb2c5c63e64beb94af4f832154276b41f1fbd6f8db18de9087cf9",
+      "13d3fb0": "8f210ab3d91eb4a860a2b940f8c22b348156b58ce4641869f339d65d38886236"
     }
   }
 }

@@ -68,6 +68,12 @@ def report(a, b, key, skills):
     }
 
 
+def tables(pack):
+    data = [pack[name] for name in ("names", "casts", "hits")]
+    content = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
 def measure(match, old, before, skills):
     old_digest, historic = old
     digest, baseline = before
@@ -82,12 +88,13 @@ def measure(match, old, before, skills):
             assert pack["names"][actor] == "arc_warden"
     return {
         "e56506a6": old_digest, "13d3fb0": digest,
+        "tables": {"e56506a6": tables(historic), "13d3fb0": tables(baseline)},
         **{k: report(historic, baseline, k, skills) for k in ("casts", "hits")},
     }
 
 
 def verify(legacy, before, current):
-    expected = json.loads((HERE / "reference.json").read_text(encoding="utf-8"))
+    expected = json.loads((ROOT / "battle/heroes/gyrocopter/history.json").read_text(encoding="utf-8"))
     assert list(expected) == fixtures()
     manifest = ROOT / "battle/heroes/gyrocopter/manifest.json"
     skills = set(json.loads(manifest.read_text(encoding="utf-8"))["skills"])

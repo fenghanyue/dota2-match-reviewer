@@ -12,8 +12,8 @@ for(const id of ids){
  const model=load(d),{at,index,run}=model,key=r=>b.names[r?.[1]],c=r=>b.casts[r[2]],side=j=>d.teams[j]===2?'rad':'dire';
  const p=index.p, atMs=(ms,v='all')=>at(ms/1000,v);
  if(baseline){
-  const old=JSON.parse(fs.readFileSync(path.join(baseline,id+'.json'))),n=(rows,dict,col)=>rows?.map(r=>r.map((v,i)=>i===col?dict[v]:v));
-  for(const k of ['casts','hits'])assert.deepEqual(n(b[k],b.names,1),n(old.battle[k],old.battle.names,1),id+' original '+k);
+  const old=JSON.parse(fs.readFileSync(path.join(baseline,id+'.json')));
+  require('./history.cjs').checkHistory(id,b,old.battle);
   const scene=load(old).at(221.25);
   if(id===ids[0])assert.ok(scene.missiles.length,'existing tracked missile supports legacy export');
  }

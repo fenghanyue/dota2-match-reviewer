@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {parseArgs} = require('node:util');
-const reference = require('./reference.json');
+const reference = require('../../../../../battle/heroes/gyrocopter/history.json');
 const lines = file => fs.readFileSync(file, 'utf8').trimEnd().split(/\r?\n/);
 
 function read(legacy, current) {

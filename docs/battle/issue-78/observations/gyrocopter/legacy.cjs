@@ -8,7 +8,7 @@ const path = require('node:path');
 const {parseArgs} = require('node:util');
 const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
-const reference = require('./reference.json');
+const reference = require('../../../../../battle/heroes/gyrocopter/history.json');
 
 function check(root, dir, id) {
   const {load} = require(path.resolve(root, 'scripts/test-battle.cjs'));

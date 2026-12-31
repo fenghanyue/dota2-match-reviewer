@@ -133,6 +133,20 @@ node docs/battle/issue-78/observations/constructed.cjs
 node docs/battle/issue-78/observations/constructed.cjs --owner item_force_boots --mode player
 ```
 
+## 35 份历史兼容输入
+
+[登记表](../../../scripts/fixtures/battle/legacy.csv)中 16 项原有测试依赖 35 份历史导出，覆盖 30 个不同编号。它们随 `--stage real` 使用 `--legacy` 下的各自子目录。133 局地图升级验证另走 `--stage historical`。
+
+独立字段核验将施法或命中第 1 列还原为技能键，扩展施法第 23 列还原为实体名，列号从 0 起算。所有其余原始字段保持原值。历史差异按每行完整内容和出现次数统计，另列同序比较结果。根据来源目录的键再比较该来源的施法和命中。所有本次导出还须与重构起点的文件摘要、阵容、施法、命中逐一相同。
+
+```bash
+python3 docs/battle/issue-78/check-legacy-events.py --self-test
+python3 docs/battle/issue-78/check-legacy-events.py --legacy legacy --before before --current exported > legacy-events.new.tsv
+node battle/heroes/mars/legacy-spears.cjs exported/9165559999.json legacy/mars/9165559999.json
+```
+
+玛尔斯原历史脚本核对六局长矛攻击中玛尔斯本人的 1,735 条伤害记录。以技能键单独统计有 1,740 条，多出的 5 条来自 9165559999 的变体精灵。[长矛归属反例](../../../battle/heroes/mars/legacy-spears.cjs)逐项核对这局 6 次复制施法和 5 次命中的时刻、来源与目标、实体句柄、坐标、伤害和视野。实际施法者是录像槽位 3 的变体精灵，控制者的 `m_iPlayerID` 是 6，伤害归属槽位是 3，长矛机制归玛尔斯。两边都核对，并验证 14 组错误数据会被拒绝。
+
 ## 直升机的七份老录像
 
 [独立复核](observations/gyrocopter/README.md)保留原双参数命令、两列字典、历史差异、直升机自身精确行序、旧导弹和七局完整地图视野入口。
