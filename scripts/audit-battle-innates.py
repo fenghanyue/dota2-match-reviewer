@@ -53,8 +53,7 @@ def main():
         params = [k + '=' + hero for k, hero in sorted(keys.items())]
     output = []
     with tempfile.TemporaryDirectory() as tmp:
-        sources = [PARSER / (k + '.java') for k in ['ReplayExport', 'FrameDelta']]
-        sources.extend(sorted(PARSER.glob('Battle*.java')))
+        sources = [runpy.run_path(str(PARSER / 'sources.py'))['write_args'](tmp)]
         subprocess.run(['javac', '-proc:none', '-cp', deps, '-d', tmp, *sources,
                         HERE / (probe + '.java')], check=True)
         demo = Path(tmp) / 'sample.dem'

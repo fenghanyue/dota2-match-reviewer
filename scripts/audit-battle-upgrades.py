@@ -23,8 +23,7 @@ def raw_choices(folder, sample, ticks, tmp):
     """Return the selected Invoker's Scepter status and orb ID at each requested tick."""
     deps = Path(os.environ['CLARITY_DEPS_DIR']).resolve() / '*'
     if not (tmp / 'io/github/fenghanyue/dotareplay/UpgradeAudit.class').exists():
-        sources = [PARSER / 'ReplayExport.java', PARSER / 'FrameDelta.java',
-                   *sorted(PARSER.glob('Battle*.java')), HERE / 'UpgradeAudit.java']
+        sources = [runpy.run_path(str(PARSER / 'sources.py'))['write_args'](tmp), HERE / 'UpgradeAudit.java']
         subprocess.run(['javac', '-proc:none', '-cp', deps, '-d', tmp, *sources], check=True)
     locate = runpy.run_path(str(HERE / 'export-battle-samples.py'))['locate']
     src = locate(folder, sample)

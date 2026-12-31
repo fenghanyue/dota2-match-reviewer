@@ -1,4 +1,5 @@
-"""Generate the small offline lookups and a versioned index of map behaviours.
+"""Regenerate the upstream inventory used for coverage and provenance only.
+Runtime lookups live in the individual manifests and are never overwritten.
 
 python3 scripts/build-battle-catalog.py /path/to/valve-cache [--check]
 The cache follows build-talents.py. The item list and per-item digests are
@@ -21,8 +22,6 @@ LOCK = HERE / f'battle-items-{PATCH}.json'
 ITEM_URL = 'https://www.dota2.com/datafeed/itemdata?item_id={}&language=schinese'
 RADII = set('radius area_of_effect aoe area_radius aoe_radius effect_radius impact_radius trap_radius '
             'explosion_radius damage_radius strike_radius blast_radius field_radius cloud_radius stun_radius'.split())
-CONTROL = re.compile(r'眩晕|缠绕|沉默|妖术|禁锢|催眠|恐惧|嘲讽|缴械|击飞|压制')
-NOISE = {'invoker_quas', 'invoker_wex', 'invoker_exort', 'invoker_invoke'}
 DYNAMIC = re.compile(r'width|length|angle|radius|duration|channel|projectile|wave|distance|targets|range|delay|aoe|area_of_effect|speed|bounce|count', re.I)
 
 
@@ -91,30 +90,9 @@ def variants(a):
 # Reviewed against the pinned 7.42 descriptions. These change another
 # parameter without emitting a separate map event. Always yield to an
 # observed activation, hit, status or flight in the recording.
-STAT_PASSIVES = {
-    'centaur_horsepower': '力量换算移速',
-    'dark_seer_aggrandize': '智力换算攻速及升级属性',
-    'dark_willow_pixie_dust': '不可选取期间的生命魔法恢复',
-    'dragon_knight_dragon_blood': '生命恢复与护甲随形态变化',
-    'furion_spirit_of_the_forest': '周围树木修正基础攻击力',
-    'huskar_berserkers_blood': '按已损生命修正攻速、魔抗与恢复',
-    'huskar_blood_magic': '生命消耗替代魔法消耗',
-    'keeper_of_the_light_bright_speed': '智力换算移速',
-    'largo_encore': '延长已有增益的持续时间',
-    'leshrac_defilement': '智力修正技能范围',
-    'life_stealer_ghoul_frenzy': '攻击速度加成',
-    'magnataur_solid_core': '减速抗性',
-    'morphling_ebb_and_flow': '力量修正施法距离与范围',
-    'ogre_magi_dumb_luck': '力量换算魔法值与魔法恢复',
-    'phantom_assassin_immaterial': '闪避率修正',
-    'razor_unstable_current': '移动速度加成',
-    'rubick_arcane_supremacy': '施法距离与技能增强',
-    'sven_wrath_of_god': '力量换算攻击力',
-    'tinker_eureka': '智力换算物品冷却缩减',
-    'tiny_insurmountable': '力量换算抗性',
-    'ursa_maul': '当前生命换算攻击力',
-    'void_spirit_intrinsic_edge': '属性换算攻击力',
-}
+REFERENCE = {k: v for path in sorted((ROOT / 'battle').glob('*/*/manifest.json'))
+             for k, v in json.loads(path.read_text()).get('reference', {}).items()}
+STAT_PASSIVES = {k: v['passive'] for k, v in REFERENCE.items() if 'passive' in v}
 # Parameter names are an allow-list. An additional active parameter in
 # any future revision removes the classification automatically.
 STAT_FIELDS = set("""
@@ -151,33 +129,18 @@ def traits(a):
     if a['name'] in STAT_PASSIVES and int(a['behavior']) & 2:
         flags.append('属性换算·' + STAT_PASSIVES[a['name']])
     if (a['name'].startswith('item_') and int(a['behavior']) == 2 and fields and fields <= STAT_FIELDS
-            and (not a['desc_loc'].strip() or a['name'] == 'item_boots')):
+            and (not a['desc_loc'].strip() or REFERENCE.get(a['name'], {}).get('statOnly'))):
         flags.append('纯属性')
     return flags
 
 
 def build(heroes, abilities, items):
-    ult = sorted(k for k, a in abilities.items() if a['type'] == 1)
-    special_recommended = {'dazzle_poison_touch', 'dazzle_shallow_grave',
-                           'dazzle_shadow_wave', 'dazzle_through_the_realm'}
-    default = sorted(k for k, a in abilities.items() if k not in NOISE and
-                     (k in special_recommended or a['type'] == 1 or CONTROL.search(a['desc_loc'])))
     variants_by_name = {}
-    radii, channels, bonuses = {}, {}, {}
-    # Confirmed non-standard fields have a corresponding particle/thinker
-    # rule. Placement distance, target acquisition and vision are distinct.
-    special = {'lina_light_strike_array': 'light_strike_array_aoe',
-               'dark_willow_bramble_maze': 'latch_range',
-               'item_dust': 'radius', 'windrunner_gale_force': 'radius',
-               'lone_druid_entangle': 'active_radius', 'lich_ice_spire': 'aura_radius',
-               'monkey_king_wukongs_command': 'second_radius',
-               'tinker_deploy_turrets': 'drop_aoe_radius'}
+    special = {k: v['radiusField'] for k, v in REFERENCE.items() if 'radiusField' in v}
     for k, a in sorted({**abilities, **items}.items()):
         assert re.fullmatch(r'[a-z0-9_]+', k), k
         behaviour = int(a['behavior'])
         variants_by_name[k] = [a['behavior'], a['max_level'], a['ability_is_innate'], variants(a), traits(a)]
-        if any(a['channel_times']):
-            channels[k] = [round(s * 1000) for s in a['channel_times']]
         # Require a *separate* observed effect and matching particle radius.
         # Do not interpret sight range or cast range as an area of effect.
         if not (behaviour & 32) and k not in special:
@@ -186,46 +149,8 @@ def build(heroes, abilities, items):
         fields = [f for f in a['special_values'] if f['name'] in allowed and any(f['values_float'])]
         if len(fields) == 1:
             f = fields[0]
-            radii[k] = [round(n) for n in f['values_float']]
-            variants_by_name[k].append([f['name'], radii[k]])
-            for b in f['bonuses']:
-                if b['operation'] == 0 and re.fullmatch('special_bonus_[a-z0-9_]+', b['name']):
-                    bonuses.setdefault(k, []).append((b['name'], round(b['value'])))
-    js = ['// Generated by scripts/build-battle-catalog.py, Valve ' + PATCH + '.',
-          'const BattleCatalog = {', ' heroes: {']
-    js.extend('  ' + k + ':' + compact(v) + ',' for k, v in heroes.items())
-    js.extend([' },', ' ultimates: new Set(' + compact(ult) + '),',
-               ' recommended: new Set(' + compact(default) + '),',
-               ' items: ' + compact(sorted(items)) + ',', '};', ''])
-    java = ['package io.github.fenghanyue.dotareplay;', '',
-            '// Generated by scripts/build-battle-catalog.py, Valve ' + PATCH + '.',
-            'final class BattleCatalog {']
-    java.extend(['    static String innateOwner(String key) {',
-                 '        if (key == null) return null;', '        return switch (key) {'])
-    for hero, keys in heroes.items():
-        for key in keys:
-            if abilities[key]['ability_is_innate']:
-                java.append('            case "' + key + '" -> "' + hero + '";')
-    java.extend(['            default -> null;', '        };', '    }'])
-    for table, name in [(radii, 'radius'), (channels, 'channel')]:
-        java.extend(['    static int ' + name + '(String key, int level) {',
-                     '        if (key == null || level < 1) return 0;', '        return switch (key) {'])
-        for k, values in table.items():
-            if len(set(values)) == 1:
-                code = str(values[0])
-            else:
-                code = 'level <= %d ? new int[]{%s}[level-1] : 0' % (len(values), ','.join(map(str, values)))
-            java.append('            case "' + k + '" -> ' + code + ';')
-        java.extend(['            default -> 0;', '        };', '    }'])
-    java.extend(['    static int radiusBonus(String key, java.util.Set<String> learned) {',
-                 '        if (learned == null) return 0;', '        return switch (key) {'])
-    for k, effects in bonuses.items():
-        code = ' + '.join('(learned.contains("' + name + '") ? ' + str(value) + ' : 0)'
-                          for name, value in effects)
-        java.append('            case "' + k + '" -> ' + code + ';')
-    java.extend(['            default -> 0;', '        };', '    }', '}', ''])
-    return {'web/battle-catalog.js': '\n'.join(js), 'parser/BattleCatalog.java': '\n'.join(java),
-            'scripts/battle-behavior-' + PATCH + '.json': '{\n' +
+            variants_by_name[k].append([f['name'], [round(n) for n in f['values_float']]])
+    return {'scripts/battle-behavior-' + PATCH + '.json': '{\n' +
             ',\n'.join(compact(k) + ':' + compact(v) for k, v in variants_by_name.items()) + '\n}\n'}
 
 

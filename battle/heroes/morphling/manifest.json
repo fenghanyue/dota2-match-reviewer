@@ -5,5 +5,6 @@
   "ultimates": ["morphling_replicate"],
   "recommended": ["morphling_adaptive_strike_agi","morphling_replicate"],
   "talents": ["special_bonus_agility_15","special_bonus_attack_range_75","special_bonus_magic_resistance_15","special_bonus_strength_35","special_bonus_unique_morphling_1","special_bonus_unique_morphling_7","special_bonus_unique_morphling_8","special_bonus_unique_morphling_waveform_cooldown"],
-  "parameters": {"morphling_replicate":{"activeUltimate":true},"morphling_ebb_and_flow":{"innate":true}}
+  "parameters": {"morphling_replicate":{"activeUltimate":true},"morphling_ebb_and_flow":{"innate":true}},
+  "reference": {"morphling_ebb_and_flow":{"passive":"力量修正施法距离与范围"}}
 }

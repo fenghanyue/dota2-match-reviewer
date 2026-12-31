@@ -5,5 +5,6 @@
   "ultimates": ["magnataur_reverse_polarity"],
   "recommended": ["magnataur_horn_toss","magnataur_reverse_polarity"],
   "talents": ["special_bonus_mp_regen_150","special_bonus_unique_magnus","special_bonus_unique_magnus_2","special_bonus_unique_magnus_5","special_bonus_unique_magnus_6","special_bonus_unique_magnus_7","special_bonus_unique_magnus_reverse_polarity_stats","special_bonus_unique_magnus_skewer_damage_distance"],
-  "parameters": {"magnataur_solid_core":{"innate":true},"magnataur_reverse_polarity":{"activeUltimate":true}}
+  "parameters": {"magnataur_solid_core":{"innate":true},"magnataur_reverse_polarity":{"activeUltimate":true}},
+  "reference": {"magnataur_solid_core":{"passive":"减速抗性"}}
 }

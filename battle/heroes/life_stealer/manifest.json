@@ -5,5 +5,6 @@
   "ultimates": ["life_stealer_infest"],
   "recommended": ["life_stealer_infest"],
   "talents": ["special_bonus_all_stats_4","special_bonus_movement_speed_15","special_bonus_unique_lifestealer","special_bonus_unique_lifestealer_3","special_bonus_unique_lifestealer_4","special_bonus_unique_lifestealer_6","special_bonus_unique_lifestealer_infest_damage","special_bonus_unique_lifestealer_infest_target_bonus"],
-  "parameters": {"life_stealer_ghoul_frenzy":{"innate":true},"life_stealer_infest":{"activeUltimate":true}}
+  "parameters": {"life_stealer_ghoul_frenzy":{"innate":true},"life_stealer_infest":{"activeUltimate":true}},
+  "reference": {"life_stealer_ghoul_frenzy":{"passive":"攻击速度加成"}}
 }

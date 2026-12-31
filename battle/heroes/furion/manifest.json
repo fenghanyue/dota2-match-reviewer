@@ -5,5 +5,6 @@
   "ultimates": ["furion_wrath_of_nature"],
   "recommended": ["furion_wrath_of_nature"],
   "talents": ["special_bonus_hp_300","special_bonus_unique_furion","special_bonus_unique_furion_2","special_bonus_unique_furion_3","special_bonus_unique_furion_5","special_bonus_unique_furion_6","special_bonus_unique_furion_7","special_bonus_unique_furion_force_of_nature_treants"],
-  "parameters": {"furion_force_of_nature":{"radius":[150,225,300,375],"talentRadius":{"special_bonus_unique_furion_force_of_nature_treants":50}},"furion_spirit_of_the_forest":{"innate":true},"furion_wrath_of_nature":{"activeUltimate":true}}
+  "parameters": {"furion_force_of_nature":{"radius":[150,225,300,375],"talentRadius":{"special_bonus_unique_furion_force_of_nature_treants":50}},"furion_spirit_of_the_forest":{"innate":true},"furion_wrath_of_nature":{"activeUltimate":true}},
+  "reference": {"furion_spirit_of_the_forest":{"passive":"周围树木修正基础攻击力"}}
 }

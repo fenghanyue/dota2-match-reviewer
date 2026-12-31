@@ -5,5 +5,6 @@
   "ultimates": ["ursa_enrage"],
   "recommended": ["ursa_enrage"],
   "talents": ["special_bonus_mp_regen_175","special_bonus_unique_ursa","special_bonus_unique_ursa_2","special_bonus_unique_ursa_3","special_bonus_unique_ursa_4","special_bonus_unique_ursa_7","special_bonus_unique_ursa_8","special_bonus_unique_ursa_maul_health"],
-  "parameters": {"ursa_maul":{"innate":true},"ursa_enrage":{"activeUltimate":true}}
+  "parameters": {"ursa_maul":{"innate":true},"ursa_enrage":{"activeUltimate":true}},
+  "reference": {"ursa_maul":{"passive":"当前生命换算攻击力"}}
 }

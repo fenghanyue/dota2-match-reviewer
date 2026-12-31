@@ -5,5 +5,6 @@
   "ultimates": ["monkey_king_wukongs_command"],
   "recommended": ["monkey_king_boundless_strike","monkey_king_tree_dance","monkey_king_wukongs_command"],
   "talents": ["special_bonus_unique_monkey_king_10","special_bonus_unique_monkey_king_11","special_bonus_unique_monkey_king_2","special_bonus_unique_monkey_king_3","special_bonus_unique_monkey_king_6","special_bonus_unique_monkey_king_7","special_bonus_unique_monkey_king_8","special_bonus_unique_monkey_king_9"],
-  "parameters": {"monkey_king_mischief":{"innate":true},"monkey_king_wukongs_command":{"radius":750,"activeUltimate":true},"monkey_king_primal_spring":{"channel":1750}}
+  "parameters": {"monkey_king_mischief":{"innate":true},"monkey_king_wukongs_command":{"radius":750,"activeUltimate":true},"monkey_king_primal_spring":{"channel":1750}},
+  "reference": {"monkey_king_wukongs_command":{"radiusField":"second_radius"}}
 }

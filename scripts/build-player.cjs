@@ -4,8 +4,8 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
-const steps=['bundle-battle-index.cjs','bundle-battle-view.cjs'].filter(s=>fs.existsSync(path.join(__dirname,s)));
-const outputs=['battle-index.js'];
+const steps=['bundle-battle-catalog.cjs','bundle-battle-index.cjs','bundle-battle-view.cjs'].filter(s=>fs.existsSync(path.join(__dirname,s)));
+const outputs=['battle-catalog.js','battle-index.js'];
 if(steps.includes('bundle-battle-view.cjs'))outputs.push('battle-draw.js','battle-status.js');
 const stamp=path.join(root,'.battle-player-cache');
 function digest(){

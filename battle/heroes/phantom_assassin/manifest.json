@@ -5,5 +5,6 @@
   "ultimates": ["phantom_assassin_coup_de_grace"],
   "recommended": ["phantom_assassin_coup_de_grace"],
   "talents": ["special_bonus_unique_phantom_assassin","special_bonus_unique_phantom_assassin_2","special_bonus_unique_phantom_assassin_3","special_bonus_unique_phantom_assassin_4","special_bonus_unique_phantom_assassin_5","special_bonus_unique_phantom_assassin_6","special_bonus_unique_phantom_assassin_7","special_bonus_unique_phantom_assassin_strike_aspd"],
-  "parameters": {"phantom_assassin_blur":{"innate":true},"phantom_assassin_coup_de_grace":{"passiveUltimate":true}}
+  "parameters": {"phantom_assassin_blur":{"innate":true},"phantom_assassin_coup_de_grace":{"passiveUltimate":true}},
+  "reference": {"phantom_assassin_immaterial":{"passive":"闪避率修正"}}
 }

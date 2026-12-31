@@ -5,5 +5,6 @@
   "ultimates": ["lich_chain_frost"],
   "recommended": ["lich_chain_frost"],
   "talents": ["special_bonus_unique_lich_1","special_bonus_unique_lich_2","special_bonus_unique_lich_3","special_bonus_unique_lich_4","special_bonus_unique_lich_5","special_bonus_unique_lich_6","special_bonus_unique_lich_7","special_bonus_unique_lich_8"],
-  "parameters": {"lich_frost_nova":{"radius":200,"talentRadius":{"special_bonus_unique_lich_6":125}},"lich_sinister_gaze":{"channel":[1100,1400,1700,2000]},"lich_ice_spire":{"radius":550},"lich_death_charge":{"innate":true},"lich_chain_frost":{"activeUltimate":true}}
+  "parameters": {"lich_frost_nova":{"radius":200,"talentRadius":{"special_bonus_unique_lich_6":125}},"lich_sinister_gaze":{"channel":[1100,1400,1700,2000]},"lich_ice_spire":{"radius":550},"lich_death_charge":{"innate":true},"lich_chain_frost":{"activeUltimate":true}},
+  "reference": {"lich_ice_spire":{"radiusField":"aura_radius"}}
 }

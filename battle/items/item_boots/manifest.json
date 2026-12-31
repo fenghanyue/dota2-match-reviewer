@@ -1,4 +1,5 @@
 {
   "id": "item_boots",
-  "skills": ["item_boots"]
+  "skills": ["item_boots"],
+  "reference": {"item_boots":{"statOnly":true}}
 }

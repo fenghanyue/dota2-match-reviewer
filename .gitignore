@@ -23,3 +23,4 @@ web/assets/catalog.json
 web/battle-index.js
 web/battle-status.js
 web/battle-draw.js
+web/battle-catalog.js

@@ -5,5 +5,6 @@
   "ultimates": ["dark_willow_bedlam","dark_willow_terrorize"],
   "recommended": ["dark_willow_bramble_maze","dark_willow_cursed_crown","dark_willow_bedlam","dark_willow_terrorize"],
   "talents": ["special_bonus_intelligence_12","special_bonus_unique_dark_willow_1","special_bonus_unique_dark_willow_2","special_bonus_unique_dark_willow_3","special_bonus_unique_dark_willow_4","special_bonus_unique_dark_willow_6","special_bonus_unique_dark_willow_7","special_bonus_unique_dark_willow_bedlam_targets"],
-  "parameters": {"dark_willow_bramble_maze":{"radius":90},"dark_willow_bedlam":{"activeUltimate":true},"dark_willow_pixie_dust":{"innate":true},"dark_willow_terrorize":{"activeUltimate":true}}
+  "parameters": {"dark_willow_bramble_maze":{"radius":90},"dark_willow_bedlam":{"activeUltimate":true},"dark_willow_pixie_dust":{"innate":true},"dark_willow_terrorize":{"activeUltimate":true}},
+  "reference": {"dark_willow_pixie_dust":{"passive":"不可选取期间的生命魔法恢复"},"dark_willow_bramble_maze":{"radiusField":"latch_range"}}
 }

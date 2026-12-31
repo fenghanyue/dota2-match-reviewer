@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import statistics
+import runpy
 import subprocess
 import tempfile
 import time
@@ -18,10 +19,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def compile_exporter(source, classes, deps):
-    files = [source / 'ReplayExport.java', source / 'FrameDelta.java',
-             *sorted(source.glob('Battle*.java'))]
+    if (source / 'sources.py').exists():
+        files = [runpy.run_path(str(source / 'sources.py'))['write_args'](classes)]
+    else:
+        files = [source / 'ReplayExport.java', source / 'FrameDelta.java',
+                 *sorted(source.glob('Battle*.java'))]
+        files = [p for p in files if p.exists()]
     subprocess.run(['javac', '-proc:none', '--release', '17', '-cp', deps, '-d', classes,
-                    *(p for p in files if p.exists())], check=True)
+                    *files], check=True)
 
 
 def measure(classes, deps, raw, output, compact):

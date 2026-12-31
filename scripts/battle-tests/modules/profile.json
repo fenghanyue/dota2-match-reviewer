@@ -1,0 +1,7 @@
+{
+  "paths":["parser/replay/ReplayProfile.java","web/replay-profile.js","scripts/test-replay-profile.cjs","parser/tests/ReplayProfileTest.java"],
+  "tests":[
+    {"command":"bash","script":"scripts/test-parser.sh","args":["ReplayProfileTest"]},
+    {"script":"scripts/test-replay-profile.cjs","args":[]}
+  ]
+}

@@ -5,5 +5,6 @@
   "ultimates": ["razor_eye_of_the_storm"],
   "recommended": ["razor_eye_of_the_storm"],
   "talents": ["special_bonus_armor_4","special_bonus_strength_12","special_bonus_unique_razor","special_bonus_unique_razor_2","special_bonus_unique_razor_4","special_bonus_unique_razor_plasmafield_second_ring","special_bonus_unique_razor_static_link_aspd","special_bonus_unique_razor_storm_surge_damage_and_slow"],
-  "parameters": {"razor_unstable_current":{"innate":true},"razor_eye_of_the_storm":{"activeUltimate":true}}
+  "parameters": {"razor_unstable_current":{"innate":true},"razor_eye_of_the_storm":{"activeUltimate":true}},
+  "reference": {"razor_unstable_current":{"passive":"移动速度加成"}}
 }

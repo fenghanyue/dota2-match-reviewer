@@ -1,5 +1,6 @@
 {
   "id": "item_dust",
   "skills": ["item_dust"],
-  "parameters": {"item_dust":{"radius":1050}}
+  "parameters": {"item_dust":{"radius":1050}},
+  "reference": {"item_dust":{"radiusField":"radius"}}
 }

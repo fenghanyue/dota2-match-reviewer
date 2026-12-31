@@ -5,5 +5,6 @@
   "ultimates": ["leshrac_pulse_nova"],
   "recommended": ["leshrac_split_earth","leshrac_greater_lightning_storm","leshrac_pulse_nova"],
   "talents": ["special_bonus_armor_4","special_bonus_mp_regen_150","special_bonus_unique_leshrac_1","special_bonus_unique_leshrac_3","special_bonus_unique_leshrac_4","special_bonus_unique_leshrac_6","special_bonus_unique_leshrac_7","special_bonus_unique_leshrac_pulse_nova_lightning"],
-  "parameters": {"leshrac_split_earth":{"radius":[150,170,190,210]},"leshrac_defilement":{"innate":true},"leshrac_pulse_nova":{"activeUltimate":true}}
+  "parameters": {"leshrac_split_earth":{"radius":[150,170,190,210]},"leshrac_defilement":{"innate":true},"leshrac_pulse_nova":{"activeUltimate":true}},
+  "reference": {"leshrac_defilement":{"passive":"智力修正技能范围"}}
 }

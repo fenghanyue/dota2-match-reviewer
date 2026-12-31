@@ -5,5 +5,6 @@
   "ultimates": ["ogre_magi_multicast"],
   "recommended": ["ogre_magi_fireblast","ogre_magi_unrefined_fireblast","ogre_magi_multicast"],
   "talents": ["special_bonus_attack_damage_80","special_bonus_strength_25","special_bonus_unique_ogre_magi","special_bonus_unique_ogre_magi_2","special_bonus_unique_ogre_magi_3","special_bonus_unique_ogre_magi_4","special_bonus_unique_ogre_magi_dumb_luck_mana","special_bonus_unique_ogre_magi_multicast_chance"],
-  "parameters": {"ogre_magi_dumb_luck":{"innate":true},"ogre_magi_multicast":{"passiveUltimate":true}}
+  "parameters": {"ogre_magi_dumb_luck":{"innate":true},"ogre_magi_multicast":{"passiveUltimate":true}},
+  "reference": {"ogre_magi_dumb_luck":{"passive":"力量换算魔法值与魔法恢复"}}
 }

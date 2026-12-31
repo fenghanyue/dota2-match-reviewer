@@ -5,5 +5,6 @@
   "ultimates": ["largo_amphibian_rhapsody"],
   "recommended": ["largo_frogstomp","largo_amphibian_rhapsody"],
   "talents": ["special_bonus_unique_largo_1","special_bonus_unique_largo_2","special_bonus_unique_largo_3","special_bonus_unique_largo_4","special_bonus_unique_largo_5","special_bonus_unique_largo_6","special_bonus_unique_largo_7","special_bonus_unique_largo_8"],
-  "parameters": {"largo_frogstomp":{"radius":350},"largo_encore":{"innate":true},"largo_amphibian_rhapsody":{"activeUltimate":true}}
+  "parameters": {"largo_frogstomp":{"radius":350},"largo_encore":{"innate":true},"largo_amphibian_rhapsody":{"activeUltimate":true}},
+  "reference": {"largo_encore":{"passive":"延长已有增益的持续时间"}}
 }

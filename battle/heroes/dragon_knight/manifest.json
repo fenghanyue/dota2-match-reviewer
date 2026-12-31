@@ -5,5 +5,6 @@
   "ultimates": ["dragon_knight_elder_dragon_form"],
   "recommended": ["dragon_knight_dragon_tail","dragon_knight_elder_dragon_form"],
   "talents": ["special_bonus_attack_damage_12","special_bonus_hp_300","special_bonus_unique_dragon_knight","special_bonus_unique_dragon_knight_2","special_bonus_unique_dragon_knight_3","special_bonus_unique_dragon_knight_7","special_bonus_unique_dragon_knight_9","special_bonus_unique_dragon_knight_wyrms_wrath_damage"],
-  "parameters": {"dragon_knight_fireball":{"radius":275},"dragon_knight_dragon_blood":{"innate":true},"dragon_knight_elder_dragon_form":{"activeUltimate":true}}
+  "parameters": {"dragon_knight_fireball":{"radius":275},"dragon_knight_dragon_blood":{"innate":true},"dragon_knight_elder_dragon_form":{"activeUltimate":true}},
+  "reference": {"dragon_knight_dragon_blood":{"passive":"生命恢复与护甲随形态变化"}}
 }

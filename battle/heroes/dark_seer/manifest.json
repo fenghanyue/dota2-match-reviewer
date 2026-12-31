@@ -5,5 +5,6 @@
   "ultimates": ["dark_seer_wall_of_replica"],
   "recommended": ["dark_seer_normal_punch","dark_seer_wall_of_replica"],
   "talents": ["special_bonus_armor_4","special_bonus_unique_dark_seer","special_bonus_unique_dark_seer_13","special_bonus_unique_dark_seer_14","special_bonus_unique_dark_seer_2","special_bonus_unique_dark_seer_3","special_bonus_unique_dark_seer_6","special_bonus_unique_dark_seer_7"],
-  "parameters": {"dark_seer_vacuum":{"radius":[325,400,475,550]},"dark_seer_aggrandize":{"innate":true},"dark_seer_wall_of_replica":{"activeUltimate":true}}
+  "parameters": {"dark_seer_vacuum":{"radius":[325,400,475,550]},"dark_seer_aggrandize":{"innate":true},"dark_seer_wall_of_replica":{"activeUltimate":true}},
+  "reference": {"dark_seer_aggrandize":{"passive":"智力换算攻速及升级属性"}}
 }
