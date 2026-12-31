@@ -61,7 +61,7 @@ function inventory(root, prior) {
     files.add('scripts/fixtures/battle/coverage-13d3fb0.json');
     include('web', /(?:\/(?:manifest|metadata|layout)\.json|^replay\.html)$/);
     include('scripts', /^(?:build-player(?:-lock)?|bundle-(?:battle-.+|labels))\.cjs$/);
-    include('scripts/battle-tests', /^(?:(?:measure|vision)\/.*|player|specialists|records)\.cjs$/);
+    include('scripts/battle-tests', /^(?:(?:measure|vision)\/.*|player|specialists|event-keys|records)\.cjs$/);
     include('battle', /\/(?:(?:manifest|metadata)\.json|(?:mechanics|vision|measure|evidence)\.cjs|[^/]+\.js)$/);
   }
   const hash = createHash('sha256').update(process.version);

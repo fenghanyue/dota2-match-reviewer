@@ -1,6 +1,7 @@
 // Load the test descriptions from the current checkout, even when the subject
 // under test is a historical checkout without a test manifest.
 'use strict';
+const {eventKeys, register} = require('./event-keys.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -40,6 +41,7 @@ function samples() {
 }
 
 function catalog({legacySuite = false} = {}) {
+  const declared = new Map();
   const owners = new Map(), keys = new Map(), suites = [], java = new Map(), android = new Map();
   for (const kind of ['heroes', 'items', 'units']) {
     const dir = path.join(root, 'battle', kind);
@@ -50,7 +52,9 @@ function catalog({legacySuite = false} = {}) {
       assert.equal(manifest.id, id);
       assert(!owners.has(id), 'duplicate owner ' + id);
       owners.set(id, {kind, owner, manifest});
-      for (const key of [id, ...manifest.skills, ...(manifest.talents || [])]) {
+      const events = eventKeys(manifest);
+      for (const key of events) register(declared, key, id);
+      for (const key of [id, ...events, ...(manifest.talents || [])]) {
         if (!keys.has(key)) keys.set(key, new Set());
         keys.get(key).add(id);
       }

@@ -20,6 +20,12 @@ function check(dir) {
   add('actor');
   add('caster');
   add('off_roster', ['off_roster_ability']);
+  add('effect_owner');
+  const talent = 'special_bonus_shared';
+  keys.set(talent, new Set(['actor', 'effect_owner']));
+  owners.get('actor').manifest.talents = [talent];
+  owners.get('effect_owner').manifest.talents = [talent];
+  owners.get('effect_owner').manifest.eventTalents = [talent];
   add('replacement', ['level_one']);
   add('hidden', [], {aliases: ['modifier_disguised']});
   add('controlled', ['owned']);
@@ -41,9 +47,17 @@ function check(dir) {
   const registry = {groups: {all: [id]}, byId: new Map([[id, {sha256: 'abc'}]]), owners, keys};
   const names = {ability: {}, hero: {}, item: {}};
   const lookup = resolver(registry, names);
+  assert.deepEqual([...lookup.resolve(talent)], ['effect_owner']);
+  assert.deepEqual([...lookup.resolve('modifier_' + talent)], ['effect_owner']);
+  owners.get('actor').manifest.eventTalents = [talent];
+  assert.throws(() => resolver(registry, names), /duplicate source key/);
+  delete owners.get('actor').manifest.eventTalents;
+  delete owners.get('effect_owner').manifest.eventTalents;
+  assert.notEqual(resolver(registry, names).fingerprint, lookup.fingerprint);
+  owners.get('effect_owner').manifest.eventTalents = [talent];
   const data = {
     id, heroNames: ['actor', 'caster'],
-    battle: {names: ['off_roster_ability', 'off_roster_ability'], tracks: [[1]], globals: [[9, 27]]},
+    battle: {names: ['off_roster_ability', 'off_roster_ability', talent], tracks: [[1]], globals: [[9, 27]]},
     purchases: [[0, 0, 0, 'consumed'], [1, 0, 0, 'sale']], itemKeys: ['transferred'],
     events: [[0, 0, '', 'actor', 'caster', 'modifier_disguised', 0, 0, false, null, 0, null, 0, 'owned']],
     objectives: [[2, 3, 'object'], {flagged: true}],

@@ -49,6 +49,7 @@ function describe(registry, options) {
     }
     if (details) {
       entry.skills = manifest.skills;
+      entry.eventTalents = manifest.eventTalents || [];
       entry.classes = [...java].filter(([, source]) => source === id).map(([name]) => name);
       entry.tests = tests;
       entry.traces = projections.get(id) || [];

@@ -2,6 +2,7 @@
 // runtime selector being checked. Each call to bind creates a replay-local
 // instance only when the first relevant record is observed.
 'use strict';
+const {eventKeys, register} = require('./event-keys.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,10 +25,7 @@ function specialists(section, only = []) {
       assert.equal(id, manifest.id);
       const test = require(file);
       byId.set(id, test);
-      for (const key of manifest.skills) {
-        assert(!byKey.has(key), 'duplicate ' + section + ' test for ' + key);
-        byKey.set(key, id);
-      }
+      for (const key of eventKeys(manifest)) register(byKey, key, id);
     }
   }
   const bind = context => {

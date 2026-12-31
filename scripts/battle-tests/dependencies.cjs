@@ -1,6 +1,7 @@
 // Index the archived export separately from the subject under test. A stolen
 // spell can occur outside the draft. A consumed item can leave no final slot.
 'use strict';
+const {eventKeys, register} = require('./event-keys.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -14,7 +15,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function resolver(catalog, names = aliases) {
   const {keys, owners} = catalog;
   const subscriptions = new Map(), events = new Map(), objectives = new Map(), alternate = new Map();
-  const objectiveFlags = new Map();
+  const objectiveFlags = new Map(), declared = new Map();
   const versions = [], registrations = new Map();
   // Read declarative subscriptions only. No replay or production handler
   // runs here, so a broken selector cannot erase its own test cases.
@@ -36,7 +37,9 @@ function resolver(catalog, names = aliases) {
     }
     const {fields = [], aliases = [], globals = [], objectives: labels = [], objectiveFlag} = registrations.get(id) || {};
     const streams = [...new Set([...fields, ...(fs.existsSync(vision) ? require(vision).raw || [] : [])])].sort();
-    versions.push([kind, id, manifest.skills, manifest.talents || [], streams, aliases, globals, labels, objectiveFlag]);
+    const eventNames = eventKeys(manifest);
+    for (const key of eventNames) register(declared, key, id);
+    versions.push([kind, id, eventNames, manifest.talents || [], streams, aliases, globals, labels, objectiveFlag]);
     subscribe(subscriptions, streams, id);
     subscribe(events, globals, id);
     subscribe(objectives, labels, id);
@@ -51,6 +54,10 @@ function resolver(catalog, names = aliases) {
     let key = raw.toLowerCase().replace(/^(?:modifier_|npc_dota_hero_|npc_dota_)/, '');
     // Longer names take priority over parent names with a shared prefix.
     while (key) {
+      if (key.startsWith('special_bonus_') && declared.has(key)) {
+        matches.add(declared.get(key));
+        break;
+      }
       const compact = key.replaceAll('_', '');
       const item = key.startsWith('item_') && names.item[compact.slice(4)];
       const candidates = [key, names.ability[compact], names.hero[compact]];

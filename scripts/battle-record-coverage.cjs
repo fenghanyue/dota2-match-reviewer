@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const {eventKeys, register} = require('./battle-tests/event-keys.cjs');
 const fields = ['casts', 'actions', 'hits', 'flights', 'links', 'phases', 'replicas',
   'regions', 'moves', 'channels', 'connections', 'innates'];
 
@@ -17,11 +18,11 @@ function declared(root) {
       const file = path.join(directory, owner, 'manifest.json');
       if (!fs.existsSync(file)) continue;
       const data = JSON.parse(fs.readFileSync(file));
-      const talents = (data.talents || []).filter(key => key.startsWith('special_bonus_unique_'));
-      for (const key of [...data.skills, ...talents]) {
-        assert(!ids.has(key), 'duplicate source key ' + key);
-        ids.set(key, owner);
-      }
+      const keys = eventKeys(data);
+      const unique = (data.talents || []).filter(key => key.startsWith('special_bonus_unique_'));
+      assert.equal(new Set(unique).size, unique.length, 'duplicate unique talent for ' + owner);
+      const implicit = unique.filter(key => !data.eventTalents?.includes(key));
+      for (const key of [...keys, ...implicit]) register(ids, key, owner);
     }
   }
   return ids;
