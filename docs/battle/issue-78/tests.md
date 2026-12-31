@@ -28,11 +28,13 @@ diff -u docs/battle/issue-78/test-coverage.tsv test-coverage.new.tsv
 
 [选择器核验](check-test-owners.cjs)先查目录里的文件，再调用命令行使用的参数解析器和计划器。针对 128 位英雄、566 个物品、144 个其他来源，逐一比较 `--stage offline --owner` 与相应 `--changed` 的全部参数、环境变量、受影响来源及任务顺序。两组计划在 838 个来源上全部相同。[逐来源结果](results/owner-selection.tsv)中 776 条用现有文件，另 62 条以将来添加私有 `test.cjs` 的路径检查选择规则，用第 4 列的 0 标出。
 
-核验还对照了 583 个解析器测试类、27 个来源的 28 个 Android 录像库测试类和 566 个独立物品栏文件。Android 以 `--stage library --owner` 单独列计划。改变公共文件、未知路径和来源清单都会恢复完整测试计划。故意漏掉解析器类、错报物品栏测试和重复派发同一任务均会被拒绝。此表只统计选中的任务，实际执行结果见各阶段的运行记录。
+核验还对照了 583 个解析器测试类、27 个来源的 28 个 Android 录像库测试类和 566 个独立物品栏文件。Android 以 `--stage library --owner` 单独列计划。改变公共文件、未知路径和来源清单都会恢复完整测试计划。故意漏掉解析器类、错报物品栏测试和重复派发同一任务均会被拒绝。此表只统计选中的任务，实际执行结果见各阶段的运行记录。另有 4 个跨来源测试类在 `battle/events`。世界状态、地图建筑和神符由 [parser-world-events](../../../scripts/battle-tests/modules/parser-world-events.json) 登记，物品永久加成交互由 [parser-permanent-interactions](../../../scripts/battle-tests/modules/parser-permanent-interactions.json) 登记。
 
 ```bash
 node docs/battle/issue-78/check-test-owners.cjs > owner-selection.new.tsv
 diff -u docs/battle/issue-78/results/owner-selection.tsv owner-selection.new.tsv
+node scripts/run-battle-tests.cjs --module parser-world-events --module parser-permanent-interactions \
+  --stage offline --out results/event-tests
 ```
 
 ## 依赖与职责
@@ -151,7 +153,7 @@ node battle/heroes/mars/legacy-spears.cjs exported/9165559999.json legacy/mars/9
 | --- | --- | --- |
 | [发条技师](observations/rattletrap/history_fields.py) | `62d056ec` | 9165149911 的命中 273 → 275。核对 15 条原有钩爪记录第 12 列的碰撞或抵达标志，逐列核对 1,196,233 和 1,843,734 毫秒的新增命中。去掉已核实的新行和新增标志，再按原顺序核对全部 273 条。 |
 | [军团指挥官](observations/legion_commander/history_fields.py) | `b6e8703d` | 9165034472 的 94 条施法中，10 条压倒性优势调整圆心。第 13 和 14 列分别有 8 和 9 个值变化。固定每对新旧坐标，再用粒子区域的原始圆心、施法索引、发生时刻、施法者、半径、视野和证据位核对。 |
-| [玛尔斯](observations/mars/history_fields.py) | `5608b4c1` | 六局 2,180 条命中按原序核对。661 条第 13 列从 `-1` 变为施法索引，分为 222 条长矛、201 条神之遣戮、238 条热血竞技场。逐条回查同一施法者、同一技能、起时，并核对完整有序记录摘要。 |
+| [玛尔斯](observations/mars/history_fields.py) | `5608b4c1` | 六局 2,180 条命中按原序核对。661 条第 13 列从 `-1` 变为施法索引，分为 222 条战神迅矛、201 条神之谴戒、238 条热血竞技场。逐条回查同一施法者、同一技能、起时，并核对完整有序记录摘要。 |
 
 玛尔斯原历史脚本核对六局长矛攻击中玛尔斯本人的 1,735 条伤害记录。以技能键单独统计有 1,740 条，多出的 5 条来自 9165559999 的变体精灵。[长矛归属反例](../../../battle/heroes/mars/legacy-spears.cjs)逐项核对这局 6 次复制施法和 5 次命中的时刻、来源与目标、实体句柄、坐标、伤害和视野。实际施法者是录像槽位 3 的变体精灵，控制者的 `m_iPlayerID` 是 6，伤害归属槽位是 3，长矛机制归玛尔斯。两边都核对，并验证 14 组错误数据会被拒绝。
 
