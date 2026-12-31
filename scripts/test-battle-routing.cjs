@@ -8,6 +8,33 @@ const assert=require('node:assert/strict');
 const {escapeLabels,compactScript}=require('./bundle-labels.cjs');
 const {same,requireProfile}=require('./compare-battle-index.cjs');
 
+const {addManifest}=require('./bundle-battle-index.cjs');
+
+function manifests(){
+ const common='special_bonus_shared',native='special_bonus_unique_alpha';
+ const alpha={id:'alpha',skills:['alpha_skill'],talents:[native,common]};
+ const beta={id:'beta',skills:['beta_skill'],talents:[common]};
+ const add=(spec,keys=Object.create(null),family='heroes')=>{
+  addManifest(keys,family,spec.id,spec);
+  return keys;
+ };
+ const keys=add(alpha);
+ assert.equal(keys[native],'alpha');
+ assert.equal(keys[common],undefined);
+ add({...beta,eventTalents:[common]},keys);
+ assert.equal(keys[common],'beta');
+ assert.equal(keys.beta_skill,'beta');
+ const direct={id:'item_tool',skills:['item_tool']};
+ assert.equal(add(direct,undefined,'items').item_tool,'item_tool');
+ for(const eventTalents of [null,common,[common,common],['special_bonus_other'],[4]])
+  assert.throws(()=>add({...alpha,eventTalents}),/eventTalents/);
+ assert.throws(()=>add({...alpha,eventTalents:[common]},undefined,'units'),/eventTalents/);
+ assert.throws(()=>add({...alpha,skills:[native]}),/Duplicate combat key/);
+ const already=add({...alpha,eventTalents:[common]});
+ assert.throws(()=>add({...beta,eventTalents:[common]},already),/Multiple owners/);
+ assert.throws(()=>add({...beta,skills:['alpha_skill']},keys),/Multiple owners/);
+}
+
 function labels(){
  const input=`['状态', "计时", '路径/显示', 'emoji 💡', '引号\\\'测试']`;
  const result=escapeLabels(input);
@@ -245,6 +272,7 @@ function scenario(includeUnrelated,tracing){
  assert.equal(api.read,raw);
  return frames;
 }
+manifests();
 labels();
 indentation();
 comparisons();

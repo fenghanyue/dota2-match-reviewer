@@ -1,7 +1,6 @@
 // Pure time conversion, sample decoding, interpolation and time buckets.
 const BattleTimeline = (() => {
   'use strict';
-  const finite = Number.isFinite;
   const millis = t => Math.floor(t * 1000 + 0.000001);
   function last(list, time, stride = 2) {
     let lo = 0,

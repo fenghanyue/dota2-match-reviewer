@@ -1150,9 +1150,6 @@ register(
         },
         missed: {
           channels: acceptChannel
-        },
-        queries: {
-          asSummon: c => brewCast.has(c)
         }
       };
     }
