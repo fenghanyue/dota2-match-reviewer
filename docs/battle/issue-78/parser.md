@@ -104,3 +104,40 @@ cmp game.json profiled.json
 - `installed` 只列出成功进入专项工厂的键，单局对同一键最多一次。
 - `executed` 列出安装以外有计时调用的键。按阶段和归属检查次数时可用 `modules`。
 - `active` 是上述安装或执行过的键。`inactive` 是登记集合的补集。未知历史事件的耗时单列在 `event.legacy`，不占英雄或物品名额。
+
+## 隔离验证
+
+每个专项在自己的清单里声明技能及天赋。数值天赋可能属于多位英雄。对有独立事件证据的键，在本英雄已列出的 `talents` 中选出并填入 `eventTalents`。上古巨神的 `special_bonus_cleave_40` 是一个例子。重复归属会使构建失败。来源与实际施法者仍然分开。
+
+`check_parser_isolation.py` 检查 Java 代码对其他来源类型的直接引用，跳过注释和原始事件名称。附加 `--without` 后在临时目录创建独立的文件树，仅链接保留的专项目录，重新生成注册表和编译代码，运行所有剩余专项的构造测试、注册、调度及计时测试。传入无关录像和基线导出时还逐字节核对该局。工作区原文件保持原样。
+
+```bash
+python3 scripts/battle-tests/check_parser_isolation.py
+python3 scripts/battle-tests/check_parser_isolation.py \
+  --without queenofpain --without magnataur \
+  --dems "$DEMS" --reference "$BEFORE" --id 9165249190
+```
+
+## Android 录像库
+
+Android 8 及以上设备可直接读取 JSON。每份文件创建独立的流式校验会话。验证和摘要读取不加载 Clarity。下表的类在 `android/src/io/github/fenghanyue/dotareplay` 或其 `library` 目录下。
+
+| 模块 | 输入 | 责任与输出 |
+| --- | --- | --- |
+| ReplayDemImporter | DEM、BZip2 或 Zstandard | 大小限制、解压、Source 读入和取消，复用一次解析 |
+| ReplayFileValidator、ReplayJson | JSON 字符流 | 字段、类型、嵌套深度及安全边界 |
+| ReplayEncoding、ReplayChecks | 一份文件的记录及前向引用 | 按原错误顺序复核总时长、记录数、采样点与索引 |
+| ReplayFrameEncoding、ReplayCreepEncoding | 原始帧、压缩差量与单位轨迹 | 行宽、重复、掩码、生命区间和位置 |
+| ReplayBattleEncoding、ReplayMapPickups | 战斗通用字段和地图拾取字典 | 引用有效性、基本行结构和字典绑定，按字段分派可选表 |
+| 专项子目录 `android/` | `encoding.json` 与逐行读取器 | 该来源的行结构、边界及降级保护标识。例如熊灵的多段存活区间由德鲁伊读取 |
+| ReplayPeople、ReplayUpgradesEncoding、ReplayFeatures | 选手、战绩、升级与目标记录 | 紧凑卡片所需字段和可用功能标识 |
+| ReplayIndexReader、ReplayCard | 已校验的导出文件 | 目录卡片及原生版本，保留导入时间 |
+| ReplayLibrary | 待发布文件、已存文件和本机偏好 | 原子替换、去重、升级保护、收藏库索引和播放进度 |
+
+`android/replay_sources.py` 按目录生成构建期字段分发表。APK 和设备测试读取相同的声明，测试类仅在 `--tests` 时加入。旧版不含可选表的录像仍按原流程导入。设置 `ANDROID_TEST_RUNTIME_JAR` 为脚本所列 Android 14 Robolectric 运行库，脚本在编译前校验 SHA-256。
+
+```bash
+bash android/test/run.sh
+bash android/test/run-library.sh --owner sniper --owner item_aegis
+bash android/test/run-library.sh "$AFTER/9165034472.json" "$AFTER/9165559999.json"
+```

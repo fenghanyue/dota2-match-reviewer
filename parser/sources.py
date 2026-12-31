@@ -214,10 +214,21 @@ def providers(directory, rows):
     return target
 
 
-def owner_tests(directory, targets):
+def owner_tests(directory, targets, rows):
     runner = directory / 'BattleOwnerTest.java'
-    lines = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleOwnerTest {',
-             '    public static void main(String[] args) throws Exception {']
+    # Registration and profiling probes use live providers. Removing a particular
+    # hero or item must not require editing an unrelated infrastructure test.
+    heroes = [key for key, (kind, folder, meta) in rows.items()
+              if kind == 'hero' and len(meta['skills']) > 1 and components(folder)]
+    item = next(key for key, (kind, folder, meta) in rows.items()
+                if kind == 'item' and meta['skills'] and components(folder))
+    first, foreign, temporary = heroes[0], heroes[-1], heroes[1]
+    fixtures = dict(ROSTER=first, FOREIGN=foreign, COPY=temporary, ITEM=item,
+                    FOREIGN_A=rows[foreign][2]['skills'][0], FOREIGN_B=rows[foreign][2]['skills'][1],
+                    ITEM_KEY=rows[item][2]['skills'][0])
+    lines = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleOwnerTest {']
+    lines.extend(f'    static final String {name} = {identifier(key)};' for name, key in fixtures.items())
+    lines.append('    public static void main(String[] args) throws Exception {')
     for target in targets:
         if not re.fullmatch('[a-zA-Z][a-zA-Z0-9]*Test', target.stem):
             raise ValueError(f'Invalid test class {target}')
@@ -236,7 +247,7 @@ def sources(directory, tests=False):
         files.extend(p for p in sorted(folder.glob('*.java')) if tests or not p.name.endswith('Test.java'))
     files.extend(sorted((BATTLE / 'events' / 'events_legacy').glob('Unknown*.java')))
     if tests:
-        files.append(owner_tests(directory, [p for p in files if p.name.endswith('Test.java')]))
+        files.append(owner_tests(directory, [p for p in files if p.name.endswith('Test.java')], rows))
         files += [HERE / 'ReplayReportTest.java', *sorted((HERE / 'tests').rglob('*.java'))]
     files.append(providers(directory, rows))
     return files
