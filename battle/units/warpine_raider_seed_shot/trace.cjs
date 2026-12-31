@@ -1,0 +1,38 @@
+// 7.42 playback at 13d3fb0. Rows are [ms, all, Radiant, Dire].
+'use strict';
+const assert=require('node:assert/strict');
+const {fields}=require('../../../scripts/battle-tests/trace.cjs');
+module.exports={
+ '9165679765':[
+  ['warpine_raider_seed_shot','badges',({at,statuses})=>{
+   const rows=(ms,side='all')=>(at(ms/1000,side).badges.get(0)||[]).filter(r=>r.key==="modifier_warpine_raider_seed_shot_slow");
+   const status=statuses[0].find(s=>s.skill==="warpine_raider_seed_shot" && s.kind==="modifier_warpine_raider_seed_shot_slow" && s.from===845.033);
+   assert.ok(status);
+   const interval={"from":845.033,"end":846.033,"target":0,"expectedEnd":846.033,"kind":"modifier_warpine_raider_seed_shot_slow","skill":"warpine_raider_seed_shot","mask":5,"flags":0,"removed":846.033};
+   assert.deepEqual(fields(status,interval),interval);
+   const expected={"key":"modifier_warpine_raider_seed_shot_slow","skill":"warpine_raider_seed_shot","rank":5,"benefit":null};
+   const verify=row=>assert.deepEqual(fields(row,expected),expected);
+   const [badge]=rows(845033);
+   assert.ok(badge);
+   verify(badge);
+   assert.throws(()=>verify({...badge,skill:"missing_source"}),assert.AssertionError);
+   const views=[[845032,0,0,0],[845033,1,0,0],[846032,1,0,0],[846033,0,0,0]];
+   for(const [ms,...counts] of [...views,...views.slice().reverse()]){
+    assert.deepEqual(['all','rad','dire'].map(side=>rows(ms,side).length),counts,String(ms));
+   }
+  }],
+  ['warpine_raider_seed_shot','hits',({at})=>{
+   const rows=(ms,side='all')=>at(ms/1000,side).hits.filter(r=>r.key==="warpine_raider_seed_shot" && r.at===845033 && r.actor===-1 && r.target===0);
+   const expected={"key":"warpine_raider_seed_shot","actor":-1,"at":845033,"target":0,"point":[12784,20708],"phase":0};
+   const verify=row=>assert.deepEqual(fields(row,expected),expected);
+   const [hit]=rows(845033);
+   assert.ok(hit);
+   verify(hit);
+   assert.throws(()=>verify({...hit,point:[12785,20708]}),assert.AssertionError);
+   const views=[[845032,0,0,0],[845033,1,0,0],[845392,1,0,0],[845393,0,0,0]];
+   for(const [ms,...counts] of [...views,...views.slice().reverse()]){
+    assert.deepEqual(['all','rad','dire'].map(side=>rows(ms,side).length),counts,String(ms));
+   }
+  }]
+ ]
+};

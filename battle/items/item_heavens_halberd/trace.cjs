@@ -1,0 +1,25 @@
+// 7.42 playback at 13d3fb0. Rows are [ms, all, Radiant, Dire].
+'use strict';
+const assert=require('node:assert/strict');
+const {fields}=require('../../../scripts/battle-tests/trace.cjs');
+module.exports={
+ '9166249993':[
+  ['item_heavens_halberd','badges',({at,statuses})=>{
+   const rows=(ms,side='all')=>(at(ms/1000,side).badges.get(6)||[]).filter(r=>r.key==="modifier_heavens_halberd_debuff");
+   const status=statuses[6].find(s=>s.skill==="item_heavens_halberd" && s.kind==="modifier_heavens_halberd_debuff" && s.from===1659.7);
+   assert.ok(status);
+   const interval={"from":1659.7,"end":1661.967,"target":6,"expectedEnd":1662.7,"kind":"modifier_heavens_halberd_debuff","skill":"item_heavens_halberd","mask":15,"flags":0,"removed":1661.967};
+   assert.deepEqual(fields(status,interval),interval);
+   const expected={"key":"modifier_heavens_halberd_debuff","skill":"item_heavens_halberd","rank":5,"benefit":null};
+   const verify=row=>assert.deepEqual(fields(row,expected),expected);
+   const [badge]=rows(1659700);
+   assert.ok(badge);
+   verify(badge);
+   assert.throws(()=>verify({...badge,skill:"missing_source"}),assert.AssertionError);
+   const views=[[1659699,0,0,0],[1659700,1,1,1],[1661966,1,1,1],[1661967,0,0,0]];
+   for(const [ms,...counts] of [...views,...views.slice().reverse()]){
+    assert.deepEqual(['all','rad','dire'].map(side=>rows(ms,side).length),counts,String(ms));
+   }
+  }]
+ ]
+};

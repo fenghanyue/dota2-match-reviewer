@@ -18,6 +18,15 @@ function describe(registry, options) {
   if (options.module && !modules.has(options.module)) throw Error('Unknown test module ' + options.module);
   for (const id of options.owners) if (!owners.has(id)) throw Error('Unknown owner ' + id);
   const standalone = [], specialists = [], details = options.owners.length > 0;
+  const projections = new Map();
+  if (details && !options.legacySuite) {
+    for (const [sample, rows] of require('./trace.cjs').byReplay(options.owners)) {
+      for (const {id, key, layer} of rows) {
+        if (!projections.has(id)) projections.set(id, []);
+        projections.get(id).push({sample, key, layer});
+      }
+    }
+  }
   if (!details) for (const [name, module] of modules) {
     if (options.module && options.module !== name) continue;
     const stages = [...new Set(module.tests.map(test => test.stage || 'offline'))];
@@ -42,6 +51,7 @@ function describe(registry, options) {
       entry.skills = manifest.skills;
       entry.classes = [...java].filter(([, source]) => source === id).map(([name]) => name);
       entry.tests = tests;
+      entry.traces = projections.get(id) || [];
       entry.samples = scope(registry, {...options, owners: [id], stages: ['real']});
       entry.replay = example(name, ['real', 'raw', 'page', 'measure'], id + '-replays');
     }

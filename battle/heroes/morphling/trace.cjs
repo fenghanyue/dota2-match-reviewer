@@ -1,0 +1,9 @@
+'use strict';
+const {sources}=require('../../../scripts/battle-tests/trace.cjs');
+module.exports=sources(
+  require('./trace-badges.cjs'),
+  require('./trace-casts.cjs'),
+  require('./trace-flights.cjs'),
+  require('./trace-hits.cjs'),
+  require('./trace-moves.cjs')
+);

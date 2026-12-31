@@ -20,6 +20,9 @@
     },
     {
       "script": "scripts/battle-tests/test-parts.cjs"
+    },
+    {
+      "script": "scripts/battle-tests/test-traces.cjs"
     }
   ]
 }

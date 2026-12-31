@@ -10,7 +10,7 @@ const by=(rows,key)=>rows.filter(r=>r.key===key);
 const match=(a,b,tol=1)=>assert.ok(Math.abs(a-b)<=tol,a+' outside '+b+' ±'+tol);
 const snapshot=s=>JSON.stringify({...s,badges:[...s.badges]});
 
-function real(d){
+function real(d,owners=[]){
  const model=load(d),{index,at,run}=model,b=d.battle;
  assert.ok(index.enhanced);
  const checked=checkFields(d,model);
@@ -23,7 +23,9 @@ function real(d){
  const key=c=>b.names[c[1]],ref=r=>key(b.casts[r[2]]);
  const logs=d.events.filter(e=>e[1]>=0&&e[1]<=d.duration);
  const context={report:{},d,model,...model,b,key,ref,casts:k=>b.casts.filter(c=>key(c)===k),logs,marks,by,match,snapshot};
- const rules=specialists('replays');
+ const count=require('./battle-tests/trace.cjs').checkTrace(d,model,owners);
+ if(count)console.log('PASS',d.id,count,'recorded playback cases in three views and reverse');
+ const rules=specialists('replays',owners);
  for(const cases of rules.byId.values())cases.all?.(context);
  for(const [owner,cases] of rules.byId){
   if(!Object.hasOwn(cases,d.id))continue;
@@ -51,7 +53,7 @@ async function main(){
  }
  synthetic(owners);
  for(const file of args){
-  real(JSON.parse(fs.readFileSync(file,'utf8')));
+  real(JSON.parse(fs.readFileSync(file,'utf8')),owners);
   await new Promise(resolve=>setImmediate(resolve));
  }
 }
