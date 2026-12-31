@@ -1,5 +1,5 @@
 'use strict';
-function begin({d,scene,fail,point}){
+function begin({d,b,cells,scene,fail,point}){
  function area(k,z,r,cell){
   const [a,end,i]=z;
   if(z[9]&(1024|2048)){
@@ -20,6 +20,15 @@ function begin({d,scene,fail,point}){
   if(scene(end).areas.some(same))
    throw Error(d.id+' '+k+' region survives its end '+end);
  }
- return {area};
+ function move(k,m,r){
+  const i=m[2];
+  // The first visible result must have both the log and packet.
+  const arrival=Math.max(m[0],m[1],b.casts[i][0]);
+  const actor=m[3];
+  const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===actor&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
+  if(x)r.counts[8]++;
+  else{fail(r,arrival,'位移终点');cells[i].errors.push('位移终点')}
+ }
+ return {area,move};
 }
 module.exports={begin};
