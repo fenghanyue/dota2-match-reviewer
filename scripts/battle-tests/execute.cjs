@@ -4,7 +4,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {withCache} = require('./build-cache.cjs');
-const {stageInputs, digest} = require('./inputs.cjs');
+const {stageInputs, digest, checkIdentity} = require('./inputs.cjs');
 
 function execute(test, options, catalog, cache) {
   const out = path.join(options.out, test.key);
@@ -14,8 +14,16 @@ function execute(test, options, catalog, cache) {
     const task = stageInputs(test, options, catalog, tmp, out);
     if (task.missing.length) return {status: 'missing', missing: task.missing};
     if (test.stage === 'bytes') {
-      const before = digest(task.original), after = digest(task.current);
-      return {status: before === after ? 'passed' : 'failed', before, after};
+      assert.equal(test.ids.length, 1, 'compare one export at a time');
+      checkIdentity(task.original, test.ids[0]);
+      if (test.script === 'byte-comparison') {
+        const before = digest(task.original), after = digest(task.current);
+        return {status: before === after ? 'passed' : 'failed', before, after};
+      }
+      // A source can establish the precise expected difference. Always
+      // retain the ordinary comparison as a separate, strict result.
+      task.args = [task.original, task.current];
+      task.legacyMissing = [];
     }
     const script = path.resolve(options.root, test.script);
     assert(script.startsWith(options.root + path.sep), 'script must be in selected checkout');
@@ -83,4 +91,4 @@ function runJobs(plan, options, catalog, cache) {
   console.log(JSON.stringify(summary.stages));
   return summary;
 }
-module.exports = {run};
+module.exports = {run, execute};
