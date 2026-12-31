@@ -4,12 +4,29 @@ const assert=require('node:assert/strict');
 const {fields}=require('../../../scripts/battle-tests/trace.cjs');
 module.exports={
  '9165539324':[
-  ['item_red_ledger','badges',{"at":678666,"views":[[569032,0,0,0],[569033,0,0,0],[678666,1,1,1],[678667,0,0,0]],"slot":1},({at,statuses},{at:probe,views})=>{
+  ['item_red_ledger','badges',{"at":678666,"views":[[569032,0,0,0],[569033,0,0,0],[569034,0,0,0],[678666,1,1,1],[678667,0,0,0],[678668,0,0,0]],"slot":1},({at,statuses},{at:probe,views})=>{
    const rows=(ms,side='all')=>(at(ms/1000,side).badges.get(1)||[]).filter(r=>r.key==="modifier_item_red_ledger_bounty");
-   const status=statuses[1].find(s=>s.skill==="item_red_ledger" && s.kind==="modifier_item_red_ledger_bounty" && s.from===569.033);
-   assert.ok(status);
+   // Three refreshes share the same tick. Only the last application survives.
+   const simultaneous = Array.from(statuses[1]).filter(s => s.skill === 'item_red_ledger' &&
+     s.kind === 'modifier_item_red_ledger_bounty' && s.from === 569.033);
    const interval={"from":569.033,"end":678.667,"target":1,"expectedEnd":null,"kind":"modifier_item_red_ledger_bounty","skill":"item_red_ledger","mask":15,"flags":0,"removed":678.667};
-   assert.deepEqual(fields(status,interval),interval);
+   const verifyIntervals = rows => {
+    assert.deepEqual(rows.map(s => [s.actor, s.end, Object.hasOwn(s, 'removed')]), [
+     ['furion', 569.033, false], ['furion', 569.033, false], ['furion', 678.667, true]
+    ]);
+    const discarded = {...interval, end:569.033};
+    delete discarded.removed;
+    assert.deepEqual(fields(rows[0], discarded), discarded);
+    assert.deepEqual(fields(rows[1], discarded), discarded);
+    assert.deepEqual(fields(rows[2], interval), interval);
+   };
+   verifyIntervals(simultaneous);
+   const [first, second, last] = simultaneous;
+   assert.throws(() => verifyIntervals([first, last]), assert.AssertionError);
+   assert.throws(() => verifyIntervals([first, {...second, end:last.end}, last]), assert.AssertionError);
+   const missing = {...last};
+   delete missing.removed;
+   assert.throws(() => verifyIntervals([first, second, missing]), assert.AssertionError);
    const expected={"key":"modifier_item_red_ledger_bounty","skill":"item_red_ledger","rank":5,"benefit":null};
    const verify=row=>assert.deepEqual(fields(row,expected),expected);
    const [badge]=rows(probe);

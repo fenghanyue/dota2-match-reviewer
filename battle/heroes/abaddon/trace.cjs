@@ -106,12 +106,25 @@ module.exports={
     assert.deepEqual(['all','rad','dire'].map(side=>rows(ms,side).length),counts,String(ms));
    }
   }],
-  ['abaddon_withering_mist','badges',{"at":487933,"views":[[487932,0,0,0],[487933,1,1,1]],"slot":5},({at,statuses},{at:probe,views})=>{
+  ['abaddon_withering_mist','badges',{"at":487933,"views":[[487932,0,0,0],[487933,1,1,1],[487934,1,1,1],[492932,1,0,1],[492933,0,0,0],[492934,0,0,0]],"slot":5},({at,statuses},{at:probe,views})=>{
    const rows=(ms,side='all')=>(at(ms/1000,side).badges.get(5)||[]).filter(r=>r.key==="modifier_abaddon_withering_mist_debuff");
-   const status=statuses[5].find(s=>s.skill==="abaddon_withering_mist" && s.kind==="modifier_abaddon_withering_mist_debuff" && s.from===487.933);
-   assert.ok(status);
+   // Same-tick refresh. Preserve the discarded row and verify the live one separately.
+   const simultaneous = Array.from(statuses[5]).filter(s => s.skill === 'abaddon_withering_mist' &&
+     s.kind === 'modifier_abaddon_withering_mist_debuff' && s.from === 487.933);
    const interval={"from":487.933,"end":487.933,"target":5,"expectedEnd":492.933,"kind":"modifier_abaddon_withering_mist_debuff","skill":"abaddon_withering_mist","mask":15,"flags":0};
-   assert.deepEqual(fields(status,interval),interval);
+   const active = {...interval, actor:'abaddon', end:492.933, removed:492.933};
+   const verifyPair = rows => {
+    assert.equal(rows.length, 2);
+    assert.deepEqual(fields(rows[0], interval), interval);
+    assert.equal(rows[0].actor, 'abaddon');
+    assert(!Object.hasOwn(rows[0], 'removed'));
+    assert.deepEqual(fields(rows[1], active), active);
+   };
+   verifyPair(simultaneous);
+   const [discarded, refreshed] = simultaneous;
+   assert.throws(() => verifyPair([refreshed]), assert.AssertionError);
+   assert.throws(() => verifyPair([refreshed, discarded]), assert.AssertionError);
+   assert.throws(() => verifyPair([discarded, {...refreshed, removed:492.932}]), assert.AssertionError);
    const expected={"key":"modifier_abaddon_withering_mist_debuff","skill":"abaddon_withering_mist","rank":5,"benefit":null};
    const verify=row=>assert.deepEqual(fields(row,expected),expected);
    const [badge]=rows(probe);
