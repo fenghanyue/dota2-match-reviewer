@@ -4,7 +4,7 @@ const BattleDispatch=(()=>{
  'use strict';
  const {owner,registered,definition,involved,profile,overlayOrder}=BattleSources;
  const order=['phases','statuses','publicEvents','casts','actions','connections','regions','channels','flights','moves','hits'];
- function open({data,b,publicEvents,statuses,cfg,castKey,timeline}){
+ function createRoutes({data,b,publicEvents,statuses,cfg,castKey,timeline}){
   const active=involved(data,publicEvents),modules=new Set(),instances=new Map();
   const facts=Object.create(null),later=new Map(),routes=Object.create(null);
   const begin=[],finish=[],afterwards=[],overlays=[],inputs=Object.create(null);
@@ -36,7 +36,10 @@ const BattleDispatch=(()=>{
    flights:r=>keyed(cfg(r[2]),r[5]===0?'events_attack':null),
    moves:r=>keyed(castKey(b.casts[r[2]])),
    hits:r=>keyed(cfg(r[1])),
-   links:r=>keyed(cfg(r[8]),keyed(cfg(r[2]))),
+   links:r=>{
+    const skill=owner(cfg(r[8])),state=owner(cfg(r[2]));
+    return registered(skill)?skill:registered(state)?state:null;
+   },
    replicas:r=>keyed(cfg(r[7]),keyed(data.heroNames[r[3]],'events_replicas')),
    publicEvents:r=>BattleSources.objective(r)||'events_world'
   };
@@ -44,7 +47,11 @@ const BattleDispatch=(()=>{
    const key=source[name],bindings=routes[name]=order.includes(name)?new Array(rows.length):null;
    inputs[name]=rows;
    for(let i=0;i<rows.length;i++){
-    const row=rows[i],entry=instance(key(row));
+    const row=rows[i],id=key(row);
+    // Unclaimed links stay accessible by raw serial in the correspondence
+    // table. They do not need a synthetic display instance.
+    if(id===null)continue;
+    const entry=instance(id);
     if(bindings)bindings[i]=entry;
     entry.rows[name].push(row);
     if(name==='casts')entry.rows.castEntries.push([i,row]);
@@ -65,7 +72,7 @@ const BattleDispatch=(()=>{
   // A source can publish queries returning observations, never writable
   // maps. The surface closes before any of the raw streams are delivered.
   function connect(entry,tools){
-   const {id,rows}=entry,module=definition(id);
+   const {id,rows}=entry;
    function add(kind,row,from,end,extra){
     const cue=entry.api.paint[kind];
     if(!cue)throw Error(id+' 缺少场景处理 '+kind);
@@ -81,6 +88,7 @@ const BattleDispatch=(()=>{
    }
    const token=profile?.enabled?profile.owner(id,'index',0):null;
    try{
+    const module=definition(id);
     const index=Object.freeze({add,before});
     const policy=tools.policy(id);
     const refine=Object.freeze({
@@ -103,13 +111,18 @@ const BattleDispatch=(()=>{
   }
   function deliver(entry,name,row,i,tracing){
    const fn=entry.api.on?.[name];
-   if(!fn)return;
+   if(!fn){
+    // Optional phase rows may be consumed during open() as evidence.
+    // The other streams used to have an always-present reader.
+    if(tracing&&name!=='phases')profile.leave(profile.owner(entry.id,'unhandled.'+name));
+    return;
+   }
    if(!tracing)return fn(row,i);
    const token=profile.owner(entry.id,'index');
    try{fn(row,i)}
    finally{profile.leave(token)}
   }
-  function run(tools){
+  function deliverAll(tools){
    const tracing=profile?.enabled;
    for(const entry of instances.values())connect(entry,tools);
    Object.freeze(facts);
@@ -131,6 +144,12 @@ const BattleDispatch=(()=>{
     delete routes[name];
     delete inputs[name];
    }
+  }
+  function run(tools){
+   if(!profile?.enabled)return deliverAll(tools);
+   const token=profile.enter('index.dispatch');
+   try{return deliverAll(tools)}
+   finally{profile.leave(token)}
   }
   function attach(tools,effects){
    const tracing=profile?.enabled;
@@ -204,6 +223,12 @@ const BattleDispatch=(()=>{
    }
   }
   return Object.freeze({active,modules,facts,run,attach,first,last,after,scene,overlay,summary,replica,replicas,heroRules:()=>overlays.map(e=>definition(e.id))});
+ }
+ function open(inputs){
+  if(!profile?.enabled)return createRoutes(inputs);
+  const token=profile.enter('index.routing');
+  try{return createRoutes(inputs)}
+  finally{profile.leave(token)}
  }
  return Object.freeze({open});
 })();

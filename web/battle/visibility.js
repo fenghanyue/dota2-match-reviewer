@@ -7,7 +7,7 @@ const BattleVisibility=(()=>{
   return Number.isInteger(mask)&&(mask&both)===both;
  }
 
- const {last,sample,Intervals,millis}=BattleTimeline,{owner}=BattleSources;
+ const {last,sample,Intervals,millis}=BattleTimeline,{owner,profile}=BattleSources;
  const finite=Number.isFinite;
  const worldPoint=point=>point.every(n=>finite(n)&&n>0&&n<32768);
  function open({data,b,paths}){
@@ -92,7 +92,7 @@ const BattleVisibility=(()=>{
    }
    if(out.anonymous.size)out.replicas.sort((a,b)=>a.model-b.model||a.point[0]-b.point[0]||a.point[1]-b.point[1]);
   }
-  function hero(j,t,side){
+  function locate(j,t,side){
    if(!slot(j)||!known(j,t,side)||!alive(j,t)||occluded(j,t)||vanished(j,t)||hiddenPins.get(j)?.at(t).length)return null;
    const row=rowAt(j,t);
    const replace=markers.get(j)?.(j,t,side);
@@ -109,6 +109,12 @@ const BattleVisibility=(()=>{
     }
    }
    return sample(path,t)??(row&&finite(row[0])&&finite(row[1])?row.slice(0,2):null);
+  }
+  function hero(j,t,side){
+   if(!profile?.enabled)return locate(j,t,side);
+   const token=profile.enter('index.visibility');
+   try{return locate(j,t,side)}
+   finally{profile.leave(token)}
   }
   function showCast(c,side,t){
    if(!c||c[0]>t)return false;

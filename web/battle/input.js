@@ -2,15 +2,21 @@
 const BattleInput=(()=>{
  'use strict';
  const {decode,millis,Intervals}=BattleTimeline;
- const {definition}=BattleSources;
- function open(data,p){
+ const {definition,profile}=BattleSources;
+ function decodeInput(data,p){
   const raw=data.battle,enhanced=raw?.version===1;
   if(raw!=null&&!enhanced)throw Error('战斗数据版本暂不支持，请更新播放器');
   if(enhanced)BattleEvidence.validate(raw,data.heroNames.length,data.duration);
   const b=enhanced?raw:null,paths=b?.paths.map(decode);
   if(enhanced&&paths.some(t=>!t))throw Error('英雄轨迹或存活时段损坏，请重新解析');
   const creeps=data.creeps==null?null:BattleUnits.creepIndex(data.creeps,data.duration);
-  const unitsAt=(ms,flights)=>creeps?creeps(ms,p.layers,flights):[];
+  function unitsAt(ms,flights){
+   if(!creeps)return [];
+   if(!profile?.enabled)return creeps(ms,p.layers,flights);
+   const token=profile.enter('index.units');
+   try{return creeps(ms,p.layers,flights)}
+   finally{profile.leave(token)}
+  }
   const cfg=k=>Number.isInteger(k)?b?.names[k]:null;
   const castKey=c=>cfg(c?.[1]);
   const stolen=c=>!!c&&!!definition(data.heroNames[c[2]])?.isStolen?.(c);
@@ -20,7 +26,13 @@ const BattleInput=(()=>{
   }
   return Object.freeze({b,enhanced,paths,creeps,unitsAt,cfg,castKey,stolen,bearer});
  }
- function references({data,b,statuses,cfg,slot,alive,same,globals}){
+ function open(data,p){
+  if(!profile?.enabled)return decodeInput(data,p);
+  const token=profile.enter('index.input');
+  try{return decodeInput(data,p)}
+  finally{profile.leave(token)}
+ }
+ function collect({data,b,statuses,cfg,slot,alive,same,globals}){
   const correspondence=new Map();
   for(const r of b?.links||[]){
    if(!Array.isArray(r)||!slot(r[1]))continue;
@@ -58,6 +70,12 @@ const BattleInput=(()=>{
    return !!immunity[j]?.some(([from,end])=>from<=t&&t<end);
   }
   return Object.freeze({where,correspondence,innates,immune});
+ }
+ function references(inputs){
+  if(!profile?.enabled)return collect(inputs);
+  const token=profile.enter('index.references',inputs.b?.links?.length||0);
+  try{return collect(inputs)}
+  finally{profile.leave(token)}
  }
  return Object.freeze({open,references});
 })();

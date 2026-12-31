@@ -127,11 +127,14 @@ function verify(before,after,result){
    possible.add(after.api.owner(state.skill));
   }
   result.inactiveHeroCalls=0;
+  const unhandled=[];
   for(const metric of trace.modules){
    const match=/^hero\.([a-z0-9_]+)\.(?:index|scene)$/.exec(metric.name);
    if(match&&(!b.modules.has(match[1])||!possible.has(match[1])))result.inactiveHeroCalls+=metric.calls;
+   if(metric.name.includes('.unhandled.'))unhandled.push(metric.name+'='+metric.calls);
   }
   if(result.inactiveHeroCalls)throw Error('An inactive index owner was called');
+  if(unhandled.length)throw Error('Missing subscriptions '+unhandled.join(' '));
  }
 }
 function digest(raw){return createHash('sha256').update(raw).digest('hex')}

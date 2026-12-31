@@ -73,7 +73,7 @@ const BattleSettings=(()=>{
   return (module?.defaultSkill??definition('events_legacy').defaultSkill)(k,mode,flags);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
- function menu(data,b,effects,contributions){
+ function compileMenu(data,b,effects,contributions){
   const skills=new Map();
   for(const row of catalog)if(row.condition!=='actor'||data.heroNames.includes(row.id))contributions.push(row);
   for(const [key,value] of Object.entries(Replay.effect))if(!omitEffects.has(key))contributions.push({order:10,key,value});
@@ -84,6 +84,12 @@ const BattleSettings=(()=>{
    skills.set(slot,keys);
   }
   return skills;
+ }
+ function menu(data,b,effects,contributions){
+  if(!profile?.enabled)return compileMenu(data,b,effects,contributions);
+  const token=profile.enter('index.settings',data.heroNames.length);
+  try{return compileMenu(data,b,effects,contributions)}
+  finally{profile.leave(token)}
  }
  function permits({data,p,stolen}){
   return function allowedKey(k,j,c){
