@@ -6,7 +6,8 @@ const {save} = require('./battle-tests/ledger.cjs');
 const path = require('node:path');
 const {parseArgs} = require('node:util');
 const {catalog} = require('./battle-tests/catalog.cjs');
-const {resolver, columns, row} = require('./battle-tests/dependencies.cjs');
+const {resolver} = require('./battle-tests/dependencies.cjs');
+const {columns, row} = require('./battle-tests/participation.cjs');
 
 const {values: {replays, out}} = parseArgs({options: {replays: {type: 'string'}, out: {type: 'string'}}});
 if (!replays || !out) throw Error('node scripts/index-battle-samples.cjs --replays DIR --out dependencies.tsv');

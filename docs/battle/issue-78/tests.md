@@ -190,6 +190,10 @@ node scripts/run-battle-tests.cjs --stage library --full --replays exports --out
 
 `plan.json` 保留选择理由和实际场次。`results.ndjson` 逐条记录完整命令、输入编号、耗时、状态和退出码。每项都有独立目录，进程的输出在 `stdout.log` 和 `stderr.log` 中。`summary.json` 汇总各阶段。退出码 0 表示通过，1 表示断言或执行失败，2 表示缺少输入。失败与缺样并存时退出码取 1。字节比对中的差异逐场保留，另查原始事实和画面。
 
+增量计划中的 `impact.ids` 只列实际参赛或有事件证据的场次。`impact.groupInputs` 逐局记录哪些作业还需要同组样本。例如拉比克偷技能的 42 局总数和交互仍整组验证。组内的其余比赛只供对应断言使用。可独立按文件处理的百戏大王、暗影恶魔、暗影萨满、祈求者和莱恩在其他来源触发时仅接收相关场次，直接选中本人时仍读全部指定样本。
+
+依赖表保留原始名称匹配和 `diagnostic_only`，便于追查飞行诊断。9166249949 的裂魂人和 9165190982 的宙斯各有一条 `ringmaster_pie_consumable_projectile`，只出现在未分配飞行记录里。仅凭名称前缀不会触发百戏大王专项。若同一局实际出现该英雄、登记技能、别名、其他有效事件或对应的显式反例，依赖仍然成立。独立测试见 [百戏大王](../../../battle/heroes/ringmaster/dependencies.cjs)和[增量选择反例](../../../scripts/battle-tests/test-participation.cjs)。
+
 逐作业和整次执行均记录 `cpu`。原来的 `seconds` 是墙钟时间，`cpu.seconds` 是启动器及其已回收进程的用户态与系统态用时之和。启动器的 `runnerUserUs` 和 `runnerSystemUs` 以微秒计。Linux 用 `getconf CLK_TCK` 得到每秒计时单位数，再从 `/proc/self/stat` 第 16、17 项取差值。这样能计入子进程及其等待回收的下级进程。脱离进程树的后台任务超出统计范围。平台缺少该计数器时记录 `complete: false`，进程树合计值为空。独立运行 `node scripts/battle-tests/test-cpu.cjs` 可以核对两层子进程、空任务及计数器缺失情形。
 
 完整统计可用 `node scripts/run-battle-tests.cjs --full --stage measure --replays exports --out results/measure`，也可按局保存中间结果。前 133 局沿用 `--full`，后两组沿用 `REPLAY_BOUNDARY_VISION=1`。下面按奇偶分两份，归并时恢复原文件名顺序并执行全部跨局条件。

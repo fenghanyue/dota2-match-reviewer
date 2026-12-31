@@ -15,6 +15,9 @@
       "args": []
     },
     {
+      "script": "scripts/battle-tests/test-participation.cjs"
+    },
+    {
       "script": "scripts/battle-tests/test-dependencies.cjs",
       "args": []
     },

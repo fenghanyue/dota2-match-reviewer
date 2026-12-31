@@ -4,16 +4,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {fixture, root} = require('./catalog.cjs');
-const {resolver, selectRows} = require('./dependencies.cjs');
+const {resolver} = require('./dependencies.cjs');
+const {selectRows} = require('./participation.cjs');
 const ledger = require('./ledger.cjs');
-const {belongsTo} = require('./selectors.cjs');
 
-function* declared(catalog, selected, legacy) {
-  const owners = [...selected];
-  for (const test of catalog.suites) {
-    if (!Array.isArray(test.samples) || !owners.some(id => belongsTo(test, catalog, id))) continue;
-    for (const id of test.samples) yield [id, test.script];
-  }
+// Test groups are private inputs. Only standalone replay assertions need to
+// extend the shared per-replay checks, e.g. an intentionally absent event.
+function* declared(selected, legacy) {
   if (legacy) return;
   const {byReplay} = require('./trace.cjs');
   for (const [id, rows] of byReplay(selected)) yield [id, rows[0].id + '/trace.cjs'];
@@ -62,8 +59,9 @@ function scope(catalog, options) {
   if (!fs.existsSync(index)) return full('sample dependencies unavailable');
   try {
     const actual = selectRows(ledger.read(index), catalog, selected, options.replays, resolver(catalog));
-    const evidence = declared(catalog, selected, options.legacySuite);
-    return {...result, ...ledger.includeEvidence(actual, groups.all, evidence)};
+    const evidence = declared(selected, options.legacySuite);
+    const {evidence: explicit} = ledger.includeEvidence(actual, groups.all, evidence);
+    return {...result, ...actual, evidence:explicit};
   } catch (error) {
     return full('invalid or stale dependencies: ' + error.message);
   }

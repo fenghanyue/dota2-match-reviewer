@@ -26,3 +26,4 @@ for (const row of [{2: 0}, {3: 2}, {7: 56}, {12: 0, 13: 0}, {16: 1321}, {16: 0}]
 for (const row of [{5: 1}, {20: 0}]) assert.throws(() => inspect({row}), /native box flag/);
 assert.throws(() => inspect({cast: [920, 1, 4, -1, 0, 55]}), /box dagger/);
 console.log('PASS Escape Act radial Impalement daggers');
+require('./dependencies.cjs');

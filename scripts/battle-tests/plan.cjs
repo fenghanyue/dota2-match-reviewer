@@ -17,9 +17,9 @@ function measures(full) {
   });
 }
 
-function plan(catalog, options) {
+function plan(catalog, options, selected = scope(catalog, options)) {
+  const impact = {...selected};
   const {suites, byId, history, groups} = catalog;
-  const impact = scope(catalog, options);
   const tests = [...suites, ...measures(impact.full && !options.ids.length)];
   const classes = [...catalog.java].filter(([, id]) => impact.full || impact.owners.includes(id));
   if (classes.length) {
@@ -75,6 +75,14 @@ function plan(catalog, options) {
     names.add(key);
     const old = test.legacy === 'map-upgrade' ? ids : (history.get(test.legacy) || []).map(r => r.id);
     assert(!test.legacy || old.length, 'unregistered legacy data ' + key);
+    if (impact.owners.length) {
+      // Extra fixtures complete this assertion only. They must never turn
+      // into independent interactions for unrelated tests in the same plan.
+      for (const id of ids) if (!active.has(id)) {
+        const extra = impact.groupInputs ||= {};
+        (extra[id] ||= []).push(key);
+      }
+    }
     jobs.push({...test, key, ids, old});
   };
   for (const stage of options.stages) for (const test of tests) {
@@ -98,9 +106,12 @@ function plan(catalog, options) {
     assert(ids?.length && ids.every(id => byId.has(id)), 'unknown samples for ' + test.script);
     assert.equal(new Set(ids).size, ids.length, 'duplicate samples for ' + test.script);
     if (options.ids.length && !ids.some(id => options.ids.includes(id))) continue;
-    if (test.stage !== 'library' && !impact.full && !impact.modules && !direct && !ids.some(id => active.has(id))) continue;
+    const declared = direct && Array.isArray(test.samples);
+    const needed = id => impact.full || impact.modules || active.has(id) || declared ||
+      test.samples === 'traces' || (test.replayEvidence && impact.evidence?.[id]);
+    if (test.stage !== 'library' && !direct && !ids.some(needed)) continue;
     if (test.each || test.select === 'involved') {
-      ids = ids.filter(id => (impact.full || impact.modules || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
+      ids = ids.filter(id => needed(id) && (!options.ids.length || options.ids.includes(id)));
     }
     if (test.each) {
       for (const id of ids) if (matches(test, id)) register(test, [id]);

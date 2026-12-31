@@ -1,5 +1,5 @@
 [
   {"stage": "offline","script": "scripts/test-battle-shadow-demon.cjs"},
-  {"stage": "real","script": "scripts/test-battle-shadow-demon.cjs","samples": ["9165034472","9166909862","9167647966","9168079939","9169499873","9169723650"],"args": ["{files}"]},
+  {"stage": "real","script": "scripts/test-battle-shadow-demon.cjs","select": "involved","samples": ["9165034472","9166909862","9167647966","9168079939","9169499873","9169723650"],"args": ["{files}"]},
   {"stage": "page","script": "scripts/capture-shadow-demon.cjs","samples": ["9165034472","9166909862","9169499873"],"args": ["{dir}","{out}"]}
 ]

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
-const components = ['catalog.cjs', 'dependencies.cjs', 'event-keys.cjs', 'inputs.cjs', '../index-battle-samples.cjs'];
+const components = ['catalog.cjs', 'dependencies.cjs', 'participation.cjs', 'event-keys.cjs', 'inputs.cjs', '../index-battle-samples.cjs'];
 const hash = value => createHash('sha256').update(value).digest('hex');
 
 function identity(text) {
