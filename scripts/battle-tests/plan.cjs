@@ -78,7 +78,7 @@ function plan(catalog, options) {
     jobs.push({...test, key, ids, old});
   };
   for (const stage of options.stages) for (const test of tests) {
-    if (stage !== test.stage || (impact.module && test.module !== impact.module)) continue;
+    if (stage !== test.stage || (impact.modules && !impact.modules.includes(test.module))) continue;
     if (options.only.length && !options.only.includes(path.basename(test.script))) continue;
     const direct = impact.owners.some(owner => belongsTo(test, catalog, owner));
     if (test.offlineSlices && !options.legacySuite && impact.owners.length) {
@@ -87,7 +87,7 @@ function plan(catalog, options) {
       if (!needed) continue;
     }
     if (!test.samples) {
-      if (impact.full || impact.module || direct || (!test.owners && !test.module)) register(test, []);
+      if (impact.full || impact.modules || direct || (!test.owners && !test.module)) register(test, []);
       continue;
     }
     let ids = Array.isArray(test.samples) ? test.samples : groups[test.samples];
@@ -98,9 +98,9 @@ function plan(catalog, options) {
     assert(ids?.length && ids.every(id => byId.has(id)), 'unknown samples for ' + test.script);
     assert.equal(new Set(ids).size, ids.length, 'duplicate samples for ' + test.script);
     if (options.ids.length && !ids.some(id => options.ids.includes(id))) continue;
-    if (test.stage !== 'library' && !impact.full && !impact.module && !direct && !ids.some(id => active.has(id))) continue;
+    if (test.stage !== 'library' && !impact.full && !impact.modules && !direct && !ids.some(id => active.has(id))) continue;
     if (test.each || test.select === 'involved') {
-      ids = ids.filter(id => (impact.full || impact.module || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
+      ids = ids.filter(id => (impact.full || impact.modules || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
     }
     if (test.each) {
       for (const id of ids) if (matches(test, id)) register(test, [id]);

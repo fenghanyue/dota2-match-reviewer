@@ -10,13 +10,14 @@ const {run} = require('./battle-tests/execute.cjs');
 function parse(args) {
   const string = {type: 'string'}, flag = {type: 'boolean'}, list = {...string, multiple: true, default: []};
   const {values: v} = parseArgs({args, options: {
-    root: string, out: string, replays: string, legacy: string, raw: string, baseline: string, module: string,
+    root: string, out: string, replays: string, legacy: string, raw: string, baseline: string, module: list,
     owner: list, changed: list, stage: list, only: list, id: list,
     'legacy-suite': flag, list: flag, plan: flag, full: flag, synthetic: flag, help: flag
   }});
   if (v.help) {
     console.log(`node scripts/run-battle-tests.cjs --out DIR [--stage STAGE ...]
-  --full | --owner ID ... | --changed PATH ... | --module MODULE
+  --full | --owner ID ... | --changed PATH ... | --module MODULE ...
+  Repeat --module or --stage to select the union. Each test runs once.
   --replays DIR  exported <id>.json files
   --legacy DIR   prior <suite>/<id>.json exports
   --raw DIR      evidence collected by scripts/collect-battle-evidence.py
@@ -29,12 +30,12 @@ function parse(args) {
   --only FILE.cjs | --id MATCH   diagnostic selection, retains asserted groups`);
     return;
   }
-  if (v.module && (v.owner.length || v.changed.length)) throw Error('Choose a module or an impact selection');
+  if (v.module.length && (v.owner.length || v.changed.length)) throw Error('Choose a module or an impact selection');
   if (v.list && (v.plan || v.changed.length || v.only.length || v.id.length || v.out || v.full)) {
     throw Error('--list accepts --module or --owner filters. Use --plan for execution selection.');
   }
   const stages = new Set(v.stage);
-  if (v.synthetic || (v.module || v.list) && !stages.size) stages.add('offline');
+  if (v.synthetic || (v.module.length || v.list) && !stages.size) stages.add('offline');
   if (!stages.size) for (const name of ['offline', 'real', 'raw', 'page', 'measure']) stages.add(name);
   if (v.baseline) stages.add('bytes');
   for (const name of stages) {
@@ -42,7 +43,7 @@ function parse(args) {
       throw Error('Unknown stage ' + name);
     }
   }
-  if (v.full && (v.owner.length || v.changed.length || v.module || v.only.length || v.id.length)) {
+  if (v.full && (v.owner.length || v.changed.length || v.module.length || v.only.length || v.id.length)) {
     throw Error('--full cannot be combined with a subset selection');
   }
   if (!v.list && !v.plan && !v.out) throw Error('Use --out with an empty result directory');
@@ -51,7 +52,9 @@ function parse(args) {
   if ([...stages].some(s => s !== 'offline' && !(libraryChecks && s === 'library')) && !v.replays) throw Error('Set --replays to the exported JSON directory');
   if (stages.has('bytes') && !v.baseline) throw Error('Set --baseline for byte comparison');
   const replays = path.resolve(v.replays || '.');
-  return {stages: [...stages], libraryChecks, root: path.resolve(v.root || root), replays, module: v.module,
+  const modules = [...new Set(v.module)];
+  return {stages: [...stages], libraryChecks, root: path.resolve(v.root || root), replays, modules,
+    module: modules.length === 1 ? modules[0] : undefined,
     raw: path.resolve(v.raw || path.join(replays, '../raw')), legacy: path.resolve(v.legacy || path.join(replays, '../legacy')),
     out: v.out && path.resolve(v.out), baseline: v.baseline && path.resolve(v.baseline),
     owners: v.owner, changed: v.changed, ids: v.id, only: v.only, legacySuite: !!v['legacy-suite'], plan: !!v.plan, list: !!v.list};

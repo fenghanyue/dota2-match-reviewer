@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {root} = require('./catalog.cjs');
 const {belongsTo} = require('./selectors.cjs');
-const {scope} = require('./scope.cjs');
+const {scope, selectedModules} = require('./scope.cjs');
 
 function example(selector, stages, output) {
   const flags = stages.map(name => '--stage ' + name);
@@ -16,7 +16,7 @@ function example(selector, stages, output) {
 
 function describe(registry, options) {
   const {owners, suites, modules, java, groups} = registry;
-  if (options.module && !modules.has(options.module)) throw Error('Unknown test module ' + options.module);
+  const selected = selectedModules(registry, options);
   for (const id of options.owners) if (!owners.has(id)) throw Error('Unknown owner ' + id);
   const standalone = [], specialists = [], details = options.owners.length > 0;
   const projections = new Map();
@@ -29,11 +29,11 @@ function describe(registry, options) {
     }
   }
   if (!details) for (const [name, module] of modules) {
-    if (options.module && options.module !== name) continue;
+    if (selected.size && !selected.has(name)) continue;
     const stages = [...new Set(module.tests.map(test => test.stage || 'offline'))];
     standalone.push({name, ...module, run: example('--module ' + name, stages, name)});
   }
-  if (!options.module) for (const [id, {kind, owner, manifest}] of owners) {
+  if (!selected.size) for (const [id, {kind, owner, manifest}] of owners) {
     if (details && !options.owners.includes(id)) continue;
     const files = fs.readdirSync(owner).filter(file => /(?:\.cjs|Test\.java|^verify_\d{10}\.py|^cases\.json)$/.test(file)).sort();
     const library = registry.android.get(id);

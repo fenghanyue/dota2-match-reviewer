@@ -92,6 +92,22 @@ function registration() {
   assert.deepEqual(realModule[1].args, ['{file}']);
   const {describe} = require('./describe.cjs');
   const [name] = checkout.modules.keys();
+  const union = ['--module', player.module, '--module', name, '--module', player.module];
+  const both = describe(fake, parse(['--list', ...union]));
+  assert.deepEqual(both.modules.map(m => m.name), [name, player.module]);
+  assert.deepEqual(both.owners, []);
+  const combined = {...fake, suites: [...fake.suites, {...player, module: name}]};
+  const optionsBoth = parse(['--plan', ...union, '--stage', 'real', '--stage', 'offline',
+    '--stage', 'real', '--replays', '.']);
+  assert.deepEqual(optionsBoth.stages, ['real', 'offline']);
+  const multi = plan(combined, optionsBoth);
+  assert.deepEqual(multi.impact.modules, [player.module, name]);
+  assert.equal(multi.jobs.length, groups.extra.length + 2);
+  assert.deepEqual(multi.jobs.slice(-2).map(job => job.module), [player.module, name]);
+  assert.deepEqual(multi.jobs.slice(0, -2).flatMap(job => job.ids), groups.extra);
+  assert.throws(() => selectedJobs('--module', 'absent', ...union), /Unknown test module/);
+  assert.throws(() => describe(fake, parse(['--list', '--module', 'absent', ...union])), /Unknown test module/);
+  assert.throws(() => parse(['--full', '--plan', ...union]), /subset/);
   const modules = describe(checkout, parse(['--list', '--module', name]));
   assert.deepEqual(modules.modules.map(m => m.name), [name]);
   assert.equal(modules.owners.length, 0);

@@ -26,12 +26,18 @@ function* declared(catalog, selected, legacy) {
   }
 }
 
+function selectedModules(catalog, options) {
+  const selected = new Set(options.modules || (options.module ? [options.module] : []));
+  for (const name of selected) if (!catalog.modules.has(name)) throw Error('Unknown test module ' + name);
+  return selected;
+}
+
 function scope(catalog, options) {
-  const {owners, groups, suites, modules} = catalog;
+  const {owners, groups, suites} = catalog;
   const full = reason => ({full: true, reason, ids: groups.all, owners: []});
-  if (options.module) {
-    if (!modules.has(options.module)) throw Error('Unknown test module ' + options.module);
-    return {full: false, module: options.module, ids: [], owners: []};
+  const modules = [...selectedModules(catalog, options)];
+  if (modules.length) {
+    return {full: false, modules, module: modules.length === 1 ? modules[0] : undefined, ids: [], owners: []};
   }
   const selected = new Set(options.owners);
   for (const id of selected) if (!owners.has(id)) throw Error('Unknown owner ' + id);
@@ -63,4 +69,4 @@ function scope(catalog, options) {
   }
 }
 
-module.exports = {scope};
+module.exports = {scope, selectedModules};

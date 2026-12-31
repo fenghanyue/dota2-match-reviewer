@@ -102,6 +102,7 @@ node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
 
 - 修改来源私有代码或断言优先检查这个来源、相关实录及交互用例。来源明确登记的反例和交互场次也会加入范围，可在 `impact.evidence` 查看额外纳入的依据。一次接收一组录像且断言组合计数的脚本保留整组。
 - 改动公共代码、清单、测试依赖声明、无法归属的路径，或者发现依赖表缺行、注册摘要失效、来源从未观察到等情况，回退到所请求阶段的全量计划。原因见 `impact.reason`。
+- 重复传入 `--module`、`--stage` 或 `--owner` 时，各自取并集并去重。例如 `--module parser-isolation --module parser-world-events --stage offline` 一次执行两个模块的离线测试。模块可以组合，和 `--owner` 或 `--changed` 分开选。单选模块时默认运行离线测试，`--list` 会列出该模块所有阶段的命令。
 - `--module`、`--id` 和 `--only` 用于独立复现。传 `--full` 会拒绝混用这些局部选择。默认阶段为 `offline`、`real`、`raw`、`page` 和 `measure`。有历史数据和 Android 依赖时分别加入 `historical` 与 `library`。传 `--baseline` 会追加逐局字节比对。
 
 ## 单个来源的复测耗时
