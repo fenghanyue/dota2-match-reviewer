@@ -3,7 +3,7 @@
   {"stage": "offline","script": "scripts/test-battle-aim.cjs","owners": ["lion","monkey_king","rubick"]},
   {"stage": "offline","script": "scripts/test-battle-auras.cjs","owners": ["pudge","morphling","leshrac","largo","winter_wyvern","doom_bringer","muerta","item_armlet","item_berserkers_sabatons"]},
   {"stage": "offline","script": "scripts/test-battle-connections.cjs","owners": ["spirit_breaker","huskar","wisp"]},
-  {"stage": "offline","script": "scripts/test-battle-coverage.cjs"},
+  {"stage": "offline","script": "scripts/test-battle-coverage.cjs","select": "owners"},
   {"stage": "offline","script": "scripts/test-battle-fixtures.cjs","select": "owners","offlineSlices": true},
   {"stage": "offline","script": "scripts/test-battle-item-controls.cjs","owners": ["item_sheepstick","item_cyclone","item_wind_waker","item_sphere"]},
   {"stage": "offline","script": "scripts/test-battle-lancer-ember-chaos.cjs","owners": ["phantom_lancer","ember_spirit","chaos_knight"],"fixtureRank": 34},
