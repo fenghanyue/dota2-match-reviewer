@@ -1310,7 +1310,7 @@ const BattleView=(()=>{
     arrow(step(.43),step(Math.max(.58,1-(size/2+6)/len)), '#ffedff',2);
    }
    const unitGroups=new Set(),rainCenters=new Map();
-   for(const rule of BattleIndex.heroRules)rule.draw({
+   for(const rule of model.heroRules)rule.draw({
     scene,points,ctx,path,circle,px,unit,size,pinAnnotation,art,label,clamp,inView,
     arrow,band,place,reserve,zoom,time,free,w,h,drawHookHead,drawChain
    });
