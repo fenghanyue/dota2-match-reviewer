@@ -1,4 +1,5 @@
 [
+  {"stage": "real","command": "python3","script": "parser/verify-sample.py","samples": ["9165034472"],"each": true,"args": ["{file}"],"ownerFile": "verify_9165034472.py","select": "owners"},
   {"stage": "real","script": "scripts/audit-battle-ga-sb-dk.cjs","samples": ["9166189874","9167099938","9168709901","9169799865","9169999913","9165249190","9165424925","9165539324","9165679289","9165841397","9166249949","9166522882","9166565166","9166599844","9166599965","9166609865","9167091610","9167530986","9167659854","9168341861","9168349947","9169039960","9169499971","9169499983","9165034472","9168599941"],"args": ["{dir}"],"owners": ["alchemist","spirit_breaker","dragon_knight"]},
   {"stage": "offline","script": "scripts/test-battle.cjs","select": "owners"},
   {"stage": "offline","script": "scripts/test-battle-aim.cjs","owners": ["lion","monkey_king","rubick"]},

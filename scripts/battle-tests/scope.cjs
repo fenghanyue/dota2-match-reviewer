@@ -6,10 +6,12 @@ const path = require('node:path');
 const {fixture, root} = require('./catalog.cjs');
 const {resolver, selectRows} = require('./dependencies.cjs');
 const ledger = require('./ledger.cjs');
+const {belongsTo} = require('./selectors.cjs');
 
 function* declared(catalog, selected, legacy) {
+  const owners = [...selected];
   for (const test of catalog.suites) {
-    if (!Array.isArray(test.samples) || !test.owners?.some(id => selected.has(id))) continue;
+    if (!Array.isArray(test.samples) || !owners.some(id => belongsTo(test, catalog, id))) continue;
     for (const id of test.samples) yield [id, test.script];
   }
   if (legacy) return;

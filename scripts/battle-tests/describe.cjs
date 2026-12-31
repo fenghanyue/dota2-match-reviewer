@@ -35,7 +35,7 @@ function describe(registry, options) {
   }
   if (!options.module) for (const [id, {kind, owner, manifest}] of owners) {
     if (details && !options.owners.includes(id)) continue;
-    const files = fs.readdirSync(owner).filter(file => /(?:\.cjs|Test\.java|^cases\.json)$/.test(file)).sort();
+    const files = fs.readdirSync(owner).filter(file => /(?:\.cjs|Test\.java|^verify_\d{10}\.py|^cases\.json)$/.test(file)).sort();
     const library = registry.android.get(id);
     if (library) files.push(...library);
     const audit = path.join(owner, 'audit');
