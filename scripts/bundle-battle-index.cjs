@@ -2,7 +2,7 @@
 // existing hand-editable modules. It never writes an owner directory.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const {escapeLabels}=require('./bundle-labels.cjs');
+const {compactScript}=require('./bundle-labels.cjs');
 const root=path.join(__dirname,'..');
 const target=path.join(root,'web/battle-index.js');
 const lines=[
@@ -62,7 +62,7 @@ for(const role of ['registry','timeline','settings','visibility','units','valida
 const layout=[...columns.values()].sort((a,b)=>a.order-b.order).map(c=>c.code).join(',');
 lines.push('function emptyBattleScene(){return {'+layout+'}}','');
 lines.splice(1,0,'const BattleOwnership=Object.freeze('+JSON.stringify(keys)+');');
-const output=escapeLabels(lines.join('\n'),target);
+const output=compactScript(lines.join('\n'),target);
 // Validate the assembled registry too. A duplicate route can span files,
 // and a literal key must outrank a shorter modifier or ability prefix.
 const registry=new vm.Script(output+'\nBattleSources;',{filename:target}).runInNewContext();

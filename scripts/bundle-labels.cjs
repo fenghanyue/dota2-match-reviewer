@@ -20,4 +20,12 @@ function escapeLabels(source,filename='bundle.js'){
  catch(error){if(error instanceof SyntaxError)return source;throw error}
  return escaped;
 }
-module.exports={escapeLabels};
+function compactScript(source,filename){
+ // Only the generated copy loses indentation. Keep every line and all
+ // spaces within strings and regular expressions. Raw template
+ // text, line continuations and Unicode line separators can make leading
+ // space significant, so retain those scripts byte for byte.
+ if(/[\x60\u2028\u2029]|\\[\r\n]/.test(source))return source;
+ return escapeLabels(source,filename).replace(/^[\t ]+/gm,'');
+}
+module.exports={escapeLabels,compactScript};

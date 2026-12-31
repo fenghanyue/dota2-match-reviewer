@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const {escapeLabels}=require('./bundle-labels.cjs');
+const {escapeLabels,compactScript}=require('./bundle-labels.cjs');
 const {same}=require('./compare-battle-index.cjs');
 
 function labels(){
@@ -28,6 +28,18 @@ function comparisons(){
   [{first:true,second:false},{second:false,first:true}],
   [new Int32Array([1]),new Uint32Array([1])]
  ])assert.throws(()=>same(left,right,'mismatch'),/mismatch/);
+}
+
+function indentation(){
+ const source="  [\n \t'  label',\n    /  x/.test('  x'),\r\n  ]";
+ const output=compactScript(source);
+ assert.equal(output,"[\n'  label',\n/  x/.test('  x'),\r\n]");
+ assert.deepEqual(Array.from(vm.runInNewContext(output)),Array.from(vm.runInNewContext(source)));
+ assert.equal(compactScript("  '状态'"),escapeLabels("'状态'"));
+ assert.equal(compactScript(output),output);
+ for(const text of [
+  '  String.raw`a\n   b`',"  'a\\\n   b'","  'a\\\r\n   b'","  'a\u2028   b'","  'a\u2029   b'"
+ ])assert.equal(compactScript(text),text);
 }
 
 function scenario(includeUnrelated,tracing){
@@ -172,6 +184,7 @@ function scenario(includeUnrelated,tracing){
  return frames;
 }
 labels();
+indentation();
 comparisons();
 const original=scenario(true,false);
 assert.deepEqual(original,scenario(false,false));
