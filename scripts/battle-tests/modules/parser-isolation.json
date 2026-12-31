@@ -1,4 +1,7 @@
 {
-  "paths": ["scripts/battle-tests/check_parser_isolation.py", "parser/sources.py", "android/replay_sources.py"],
-  "tests": [{"command":"python3","script":"scripts/battle-tests/check_parser_isolation.py","args":[]}]
+  "paths": ["scripts/battle-tests/check_parser_isolation.py", "scripts/battle-tests/check_runtime_boundaries.py", "parser/sources.py", "android/replay_sources.py"],
+  "tests": [
+    {"command": "python3", "script": "scripts/battle-tests/check_parser_isolation.py", "args": []},
+    {"command": "python3", "script": "scripts/battle-tests/check_runtime_boundaries.py", "args": []}
+  ]
 }

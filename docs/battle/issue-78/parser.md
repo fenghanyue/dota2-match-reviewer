@@ -241,3 +241,7 @@ bash scripts/test-parser.sh WorldRunesFeedTest WorldStructuresFeedTest WorldStat
 ```
 
 `InventoryInteractionsTest` 按旧套件的同一组输入验证六种并存的永久记录、神杖赠送与消耗、祈求者的两个选择以及普通英雄状态。单项断言只依赖自己的输入，交互断言在完整集成和相应来源的增量测试中执行。
+
+### 防止规则回流
+
+`node scripts/run-battle-tests.cjs --module parser-isolation --stage offline --out "$WORK/isolation"` 同时运行两项静态检查。第一项核对 Java 类是否跨专项互相引用。第二项从各专项目录提取英雄、技能、物品、事件天赋和相应修饰器的完整键，在公共 Java 和 JavaScript 运行文件内查找写死的字符串。构建产物、静态天赋数据、测试夹具和纯原始格式标识分别用构建检查、天赋校验和测试用例核对。拼接出来的名字与只涉及数值的判定仍需要代码复查、删除演练及真实录像验证。
