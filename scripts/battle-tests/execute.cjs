@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
+const {meter} = require('./cpu.cjs');
 const {withCache} = require('./build-cache.cjs');
 const {pairInputs} = require('./pairs.cjs');
 const {stageInputs, digest, checkIdentity} = require('./inputs.cjs');
@@ -69,9 +70,10 @@ function run(plan, options, catalog) {
 function runJobs(plan, options, catalog, cache) {
   const results = path.join(options.out, 'results.ndjson');
   const summary = {jobs: plan.jobs.length, passed: 0, failed: 0, missing: 0, stages: {}, issues: []};
-  const started = performance.now();
+  const cpu = meter();
+  const suite = cpu(), started = performance.now();
   for (const [index, test] of plan.jobs.entries()) {
-    const start = performance.now();
+    const read = cpu(), start = performance.now();
     let outcome;
     try {
       outcome = execute(test, options, catalog, cache);
@@ -79,7 +81,7 @@ function runJobs(plan, options, catalog, cache) {
       outcome = {status: 'failed', error: error.stack};
     }
     const seconds = (performance.now() - start) / 1000;
-    const row = {key: test.key, stage: test.stage, ids: test.ids, seconds, ...outcome};
+    const row = {key: test.key, stage: test.stage, ids: test.ids, seconds, cpu: read(), ...outcome};
     fs.appendFileSync(results, JSON.stringify(row) + '\n');
     summary[row.status]++;
     const stage = summary.stages[row.stage] ??= {passed: 0, failed: 0, missing: 0, seconds: 0};
@@ -89,6 +91,7 @@ function runJobs(plan, options, catalog, cache) {
     console.log(index + 1 + '/' + summary.jobs, row.status, row.key, seconds.toFixed(3) + 's');
   }
   summary.seconds = (performance.now() - started) / 1000;
+  summary.cpu = suite();
   fs.writeFileSync(path.join(options.out, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
   console.log(JSON.stringify(summary.stages));
   return summary;

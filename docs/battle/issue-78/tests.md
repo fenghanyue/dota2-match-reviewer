@@ -190,6 +190,8 @@ node scripts/run-battle-tests.cjs --stage library --full --replays exports --out
 
 `plan.json` 保留选择理由和实际场次。`results.ndjson` 逐条记录完整命令、输入编号、耗时、状态和退出码。每项都有独立目录，进程的输出在 `stdout.log` 和 `stderr.log` 中。`summary.json` 汇总各阶段。退出码 0 表示通过，1 表示断言或执行失败，2 表示缺少输入。失败与缺样并存时退出码取 1。字节比对中的差异逐场保留，另查原始事实和画面。
 
+逐作业和整次执行均记录 `cpu`。原来的 `seconds` 是墙钟时间，`cpu.seconds` 是启动器及其已回收进程的用户态与系统态用时之和。启动器的 `runnerUserUs` 和 `runnerSystemUs` 以微秒计。Linux 用 `getconf CLK_TCK` 得到每秒计时单位数，再从 `/proc/self/stat` 第 16、17 项取差值。这样能计入子进程及其等待回收的下级进程。脱离进程树的后台任务超出统计范围。平台缺少该计数器时记录 `complete: false`，进程树合计值为空。独立运行 `node scripts/battle-tests/test-cpu.cjs` 可以核对两层子进程、空任务及计数器缺失情形。
+
 完整统计可用 `node scripts/run-battle-tests.cjs --full --stage measure --replays exports --out results/measure`，也可按局保存中间结果。前 133 局沿用 `--full`，后两组沿用 `REPLAY_BOUNDARY_VISION=1`。下面按奇偶分两份，归并时恢复原文件名顺序并执行全部跨局条件。
 
 ```bash

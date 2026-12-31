@@ -8,6 +8,9 @@
   ],
   "tests": [
     {
+      "script": "scripts/battle-tests/test-cpu.cjs"
+    },
+    {
       "script": "scripts/battle-tests/test-runner.cjs",
       "args": []
     },
