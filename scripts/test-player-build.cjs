@@ -8,6 +8,65 @@ const {execFile, execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const execute = require('node:util').promisify(execFile);
 
+// Use the real packager with two tiny owners. It should reject a second
+// global claim even when activation order would hide the ambiguity.
+// Local style names and evidence from multiple sources remain independent.
+async function checkOwnership(tmp) {
+  const put = (file, source) => fs.writeFileSync(path.join(tmp, file), source);
+  for (const script of ['bundle-battle-view.cjs', 'bundle-labels.cjs']) {
+    fs.copyFileSync(path.join(__dirname, script), path.join(tmp, 'scripts', script));
+  }
+  for (const dir of [
+    'web/battle-view',
+    'battle/heroes/first',
+    'battle/items/item_second',
+    ...['player', 'common', 'records', 'profiles', 'library', 'equipment', 'breakdown', 'report'].map(
+      s => 'web/replay/' + s
+    )
+  ]) {
+    fs.mkdirSync(path.join(tmp, dir), {recursive: true});
+  }
+  const run = () => execute(process.execPath, ['scripts/bundle-battle-view.cjs'], {cwd: tmp});
+  function both(type, metadata) {
+    for (const [folder, id] of [
+      ['heroes', 'first'],
+      ['items', 'item_second']
+    ]) {
+      put(
+        'battle/' + folder + '/' + id + '/' + type + '.js',
+        "register('" + id + "'," + JSON.stringify(metadata) + ',()=>({}));'
+      );
+    }
+  }
+  const accepted = {
+    view: {boundDetails: ['same-style']},
+    status: {auras: ['same-aura'], provides: ['shared-fact']},
+    review: {},
+    hud: {}
+  };
+  for (const [type, metadata] of Object.entries(accepted)) both(type, metadata);
+  await run();
+  for (const [type, field, value] of [
+    ['view', 'details', ['same-style']],
+    ['view', 'anonymous', ['shared-key']],
+    ['view', 'globals', ['global-event']],
+    ['view', 'portraits', {shape: 1}],
+    ['status', 'aliases', ['modifier_same']],
+    ['status', 'fields', ['same-column']],
+    ['review', 'publicRows', [0]],
+    ['review', 'filters', [{id: 'same-filter'}]],
+    ['hud', 'permanent', ['same-benefit']],
+    ['hud', 'container', true],
+    ['hud', 'legacyProfile', true],
+    ['hud', 'upgrade', 'same-indicator']
+  ]) {
+    both(type, {[field]: value});
+    await assert.rejects(run(), new RegExp('Duplicate ' + type + ' ' + field + ' .*heroes/first/.*items/item_second/'));
+    both(type, accepted[type]);
+  }
+  console.log('PASS duplicate route rejection and independent source-bound styles in offline bundles');
+}
+
 async function exercise(tmp) {
   const root = path.join(tmp, 'scripts');
   for (const folder of ['scripts', 'battle', 'web']) fs.mkdirSync(path.join(tmp, folder));
@@ -79,6 +138,7 @@ async function exercise(tmp) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'player-build-'));
   try {
     await exercise(tmp);
+    await checkOwnership(tmp);
   } finally {
     fs.rmSync(tmp, {recursive: true, force: true});
   }

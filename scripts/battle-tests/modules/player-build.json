@@ -1,4 +1,14 @@
 {
-  "paths": ["scripts/build-player.cjs", "scripts/build-player-lock.cjs", "scripts/test-player-build.cjs"],
-  "tests": [{"script": "scripts/test-player-build.cjs", "args": []}]
+  "paths": [
+    "scripts/build-player.cjs",
+    "scripts/build-player-lock.cjs",
+    "scripts/bundle-battle-view.cjs",
+    "scripts/test-player-build.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/test-player-build.cjs",
+      "args": []
+    }
+  ]
 }
