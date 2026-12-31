@@ -1,26 +1,2 @@
 'use strict';
-const id='9166189909',late='9166249957',wyvern='winter_wyvern',pivot=[18600,10900],curse=[14900,13800];
-require('./capture-battle-scenes.cjs')([
- [id,100.867,'01-flight',8,wyvern],
- [id,108.867,'02-land',8,wyvern],
- [id,500.1,'03-ball',8,pivot],
- [id,500.205,'04-shards',8,pivot],
- [id,500.34,'05-first-hit',8,pivot],
- [id,500.46,'06-both-hit',8,pivot],
- [id,918.68,'07-curse',8,curse],
- [id,921.7,'08-before',8,'void_spirit'],
- [id,921.8,'09-join',8,'void_spirit'],
- [id,923.567,'10-thaw',8,'void_spirit'],
- [id,923.61,'11-free',8,'void_spirit'],
- [id,1375.4,'12-ally',8,'life_stealer'],
- [id,1378.4,'13-ally-end',8,'life_stealer'],
- [id,1562.4,'14-on',8,wyvern],
- [id,1567.967,'15-off',8,wyvern],
- [id,1576.4,'16-again',8,wyvern],
- [late,2778.2,'17-self',8,wyvern],
- [late,2781,'18-self-end',8,wyvern],
- [late,4631.57,'19-talent',8,[22600,21500]],
- [late,4631.86,'20-stun',8,['kunkka','techies']],
- [late,4632.37,'21-both',8,['kunkka','techies']],
- [late,4632.75,'22-techies',8,['kunkka','techies']],
-]);
+module.exports=require('../battle/heroes/winter_wyvern/page.cjs');
