@@ -110,6 +110,9 @@ async function inspect({enabled, base, focus, scale, samples}) {
     active: [...battle.modules].sort()
   };
 }
+function catalog(report) {
+  return report.active.concat(report.inactive).sort();
+}
 function validate(stats, enabled) {
   const {startup, controls, trace, frames} = stats;
   assert.equal(stats.roster, 10);
@@ -119,6 +122,7 @@ function validate(stats, enabled) {
   for (const report of [startup, controls, trace]) {
     assert.equal(new Set(report.modules.map(s => s.name)).size, report.modules.length);
     assert.equal(new Set(report.active.concat(report.inactive)).size, report.active.length + report.inactive.length);
+    assert.deepEqual(catalog(report), catalog(startup), 'Source catalog changed during playback');
     if (!enabled) {
       assert.deepEqual(report.modules, []);
       assert.deepEqual(report.active, []);
@@ -127,7 +131,10 @@ function validate(stats, enabled) {
     }
     assert.ok(report.active.length && report.inactive.length && report.profiledMs > 0);
     assert.ok(Math.abs(report.modules.reduce((n, m) => n + m.share, 0) - 1) < 1e-9);
+    const active = new Set(report.active);
     for (const {name, calls, events, selfMs, totalMs} of report.modules) {
+      const owner = /^(?:hero|item|unit|event)\.([a-z0-9_]+)\./.exec(name);
+      if (owner) assert.ok(active.has(owner[1]), name + ' missing from active sources');
       assert.ok(Number.isSafeInteger(calls) && calls > 0 && Number.isSafeInteger(events) && events >= 0, name);
       assert.ok(Number.isFinite(totalMs) && selfMs >= -1e-6 && selfMs <= totalMs + 1e-6, name);
     }
@@ -207,6 +214,7 @@ function audit(rows) {
     assert.equal(row.round, 1 + Math.floor(i / 2));
     assert.equal(row.enabled, i % 4 === 1 || i % 4 === 2);
     validate(row, row.enabled);
+    assert.deepEqual(catalog(row.startup), catalog(rows[0].startup), 'Source catalog changed between trials');
     for (const key of [
       'id',
       'hash',

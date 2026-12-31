@@ -7,7 +7,7 @@ function scope(counts) {
   const active = counts ? ['first'] : [];
   return {
     active,
-    inactive: ['second'],
+    inactive: counts ? ['second'] : ['first', 'second'],
     profiledMs: counts ? 1 : 0,
     elapsedMs: counts ? 2 : 0,
     modules: Object.entries(counts ?? {}).map(([name, calls]) => ({
@@ -51,6 +51,9 @@ for (const alter of [
   r => (r.trace.modules[1].share += 0.1),
   r => (r.trace.modules[1].totalMs = 0),
   r => r.trace.inactive.push('first'),
+  r => r.trace.inactive.push('extra'),
+  r => (r.trace.inactive[0] = 'replaced'),
+  r => (r.trace.modules[0].name = 'event.second.view'),
   r => r.controls.modules.shift(),
   r => r.startup.modules.push({...r.startup.modules[0]})
 ]) {
@@ -84,7 +87,7 @@ const record = [false, true, true, false, false, true].map((enabled, i) => ({
   ...fixture(enabled),
   round: Math.floor(i / 2) + 1,
   enabled,
-  active: ['a'],
+  active: ['first'],
   readyMs: 1,
   hash: 'first'
 }));
@@ -96,6 +99,9 @@ assert.equal(extended.off.readyMs, 25);
 assert.equal(extended.on.readyMs, 50);
 assert.throws(() => audit(record.slice(1)));
 assert.throws(() => audit(record.toReversed()));
+const missing = structuredClone(record);
+for (const k of ['startup', 'controls', 'trace']) missing[0][k].inactive.shift();
+assert.throws(() => audit(missing), /Source catalog/);
 record[5].hash = 'other';
 assert.throws(() => audit(record), /hash/);
 console.log('PASS player profile completeness, off switch, altered samples and per-round medians');
