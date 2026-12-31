@@ -2,7 +2,7 @@
 // The generated files contain no dynamic evaluation or network imports.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const {escapeLabels}=require('./bundle-labels.cjs');
+const {escapeLabels,compactScript}=require('./bundle-labels.cjs');
 const root=path.join(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8').trimEnd();
 const folders=['heroes','items','units','events'];
@@ -96,7 +96,8 @@ function compose(file,globalName,dir,type,exports,extra=[]){
   code.push('','// '+input,read(input));
  }
  code.push('',...exports,'})();','');
- const output=escapeLabels(code.join('\n'),file);
+ const pack=type==='view'||type==='status'?compactScript:escapeLabels;
+ const output=pack(code.join('\n'),file);
  new vm.Script(output,{filename:file});
  if(process.argv.includes('--check')){
   if(!fs.existsSync(target)||output!==fs.readFileSync(target,'utf8'))throw Error('Run node scripts/bundle-battle-view.cjs');
