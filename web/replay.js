@@ -1695,7 +1695,10 @@ function project(x,y){
  const [u,v]=pos(x,y);
  return [u*zoom+panX*100,v*zoom+panY*100];
 }
-const layoutPortraits=ReplayPanels.createPortraitLayout({$,color,canDraw,clamp});
+const portraits=ReplayPanels.createPortraitLayout({$,color,canDraw,clamp});
+function spreadPins(points,w,h,size,anonymous){
+ return portraits.spreadPins(points,w,h,size,anonymous,mapUI,detail,who,view);
+}
 function renderMap(){
  const m=$('.map'),w=m.clientWidth,h=m.clientHeight;
  if(!w||!h||!frames.length)return;
@@ -1714,7 +1717,7 @@ function renderMap(){
  terrain?.update(w,h,zoom,panX,panY);
  const towerRows=new Map((frame[3]??[]).filter(Array.isArray).map(r=>[r[0],r]));
  const fixed=towers.map(t=>tower(t,towerRows)).join('');
- const portraitLayout=layoutPortraits(rows,{project,w,h,size,zoom},{mapUI,battle,scene,time,heroNames:data.heroNames},{detail,who,view});
+ const portraitLayout=portraits.layout(rows,{project,w,h,size,zoom},{mapUI,battle,scene,time,heroNames:data.heroNames},{detail,who,view});
  const {points,pins}=portraitLayout,background=fixed+portraitLayout.background;
  if(mapUI)mapUI.updatePins(background,pins);
  else setMarkup('#dots',background+pins.map(p=>'<button class="'+p.cls+'" data-pick="'+p.i+

@@ -119,5 +119,5 @@ function createPortraitLayout({$,color,canDraw,clamp}){
   });
   return {points,pins,background:(styles?.background??'')+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>'};
  }
- return layout;
+ return {layout,spreadPins};
 }
