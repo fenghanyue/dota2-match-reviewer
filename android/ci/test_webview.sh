@@ -3,7 +3,7 @@
 # key nor a production package is used. Keep all test fixtures on the runner.
 set -euo pipefail
 mode=${1:?Expected webview or import}
-[[ $mode == webview || $mode == import ]] || exit 2
+[[ $mode == webview || $mode == import || $mode =~ ^[0-9]{10}$ ]] || exit 2
 : "${RUNNER_TEMP:?}" "${ANDROID_HOME:?}" "${BASELINE_COMMIT:?}"
 export JAVA_HOME="${JAVA_HOME_21_X64:?}"
 tools=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
@@ -56,7 +56,9 @@ curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v0
 git show "$BASELINE_COMMIT:scripts/assets-7.42.json" > "$work/assets.json"
 python3 android/ci/seed_sample.py "$work/seed.apk" "$work/assets.json" "$work/dem"
 python3 scripts/fetch-assets.py --seed-apk scripts/vendor/dota7.42-verified-icons-seed.zip
-git archive 4c16377b9df244a39c0f4b03a3b753d15123c1de android parser web | tar -xC "$work/old"
+old=4c16377b9df244a39c0f4b03a3b753d15123c1de
+if [[ $mode =~ ^[0-9]{10}$ ]]; then old=13d3fb0411a32e19add21643a75953ef4d528b49; fi
+git archive "$old" android parser web | tar -xC "$work/old"
 mkdir -p "$work/old/web/assets"
 cp -a web/assets/. "$work/old/web/assets/"
 export REPLAY_KEYSTORE="$work/check.p12" REPLAY_STORE_PASSWORD_FILE="$work/pw"
@@ -64,7 +66,13 @@ openssl rand -hex 24 > "$work/pw"
 keytool -genkeypair -keystore "$REPLAY_KEYSTORE" -storepass:file "$work/pw" -alias dota-replay \
   -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 2 -dname CN=LocalTest
 bash "$work/old/android/build-apk.sh" "$work/old/web" "$work/old.apk"
-bash android/build-apk.sh web "$work/new.apk"
+if [[ ${BATTLE_BENCHMARK:-off} != baseline ]]; then
+  bash android/build-apk.sh web "$work/new.apk"
+fi
+if [[ $mode =~ ^[0-9]{10}$ ]]; then
+  bash android/ci/benchmark_import.sh "$work" "$mode" "$BATTLE_BENCHMARK"
+  exit
+fi
 
 # Extra public matches expire on Valve's replay servers. Require exact pinned
 # digests before using them. The baseline match is mandatory and reproducible.
