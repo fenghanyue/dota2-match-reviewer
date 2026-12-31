@@ -62,10 +62,11 @@ def manifests():
     return rows
 
 
-def catalog(rows):
+def catalog(rows, factories):
     for key, (kind, folder, data) in rows.items():
         owner = identifier(key)
-        yield f'catalog.register({owner}, "{kind}", {strings(source_keys(data))});'
+        present = 'true' if factories[key] else 'false'
+        yield f'catalog.register({owner}, "{kind}", {strings(source_keys(data))}, {present});'
         for name, meta in data.get('parameters', {}).items():
             parameters = (identifier(name), owner if meta.get('innate') else 'null',
                           values(meta.get('radius')), values(meta.get('channel')),
@@ -110,14 +111,24 @@ def enum_constant(label):
     return label
 
 
-def installations(rows):
+def components(folder):
+    # Resolve once for both the metadata index and the lazy switch.
+    files = sorted(p.stem for p in folder.glob('*.java'))
+    result = []
+    for suffix in ('Events', 'Release', 'Region', 'Observed', 'Channel', 'Contact',
+                   'Tracker', 'LinearTrace', 'ControlPoints', 'Effect'):
+        found = [name for name in files if name.endswith(suffix)]
+        if len(found) > 1:
+            raise ValueError(f'Ambiguous {suffix} providers in {folder}: {found}')
+        result.extend(found)
+    return result
+
+
+def installations(rows, factories):
     """A factory is referenced only by a matching source. Never construct the entire catalog."""
     def install(key, folder, data):
-        calls = []
-        for component in ('Events', 'Release', 'Region', 'Observed', 'Channel', 'Contact', 'Tracker', 'LinearTrace', 'ControlPoints', 'Effect'):
-            if any(folder.glob('*' + component + '.java')):
-                calls.append(provider(folder, component) + '.install(registry);')
-        if calls:
+        if factories[key]:
+            calls = [name + '.install(registry);' for name in factories[key]]
             yield identifier(key), ' '.join(calls) + ' return;'
 
     yield from lookup(rows, 'void install(String id,BattleRegistry registry)', 'id', install, 'return;')
@@ -188,9 +199,10 @@ def replay(rows):
 def providers(directory, rows):
     target = directory / 'BattleProviders.java'
     source = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleProviders {']
-    source.extend(sections('load', 'BattleCatalog catalog', 'catalog', catalog(rows)))
+    factories = {key: components(folder) for key, (_, folder, _) in rows.items()}
+    source.extend(sections('load', 'BattleCatalog catalog', 'catalog', catalog(rows, factories)))
     source.extend(replay(rows))
-    source.extend(installations(rows))
+    source.extend(installations(rows, factories))
     source.extend(runpy.run_path(str(HERE / "source_routes.py"))["routes"](rows))
     target.write_text('\n'.join(source + ['}', '']), encoding='utf8')
     return target

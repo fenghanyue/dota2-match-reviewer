@@ -40,6 +40,8 @@ final class BattleRegistry {
 
   void enable(String owner) {
     if (owner == null || !BattleCatalog.contains(owner) || !started.add(owner)) return;
+    profile.activate(owner);
+    if (!BattleCatalog.subscribes(owner)) return;
     try (var scope = profile.owner(owner, "install", 0)) {
       installer.install(owner, this);
     }
@@ -52,6 +54,6 @@ final class BattleRegistry {
   }
 
   boolean active(String id) {
-    return started.contains(id);
+    return started.contains(id) && BattleCatalog.subscribes(id);
   }
 }

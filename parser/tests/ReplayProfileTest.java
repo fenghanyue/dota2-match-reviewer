@@ -38,6 +38,32 @@ final class ReplayProfileTest {
     assert hero.get("totalMs").equals(5.0) && hero.get("selfMs").equals(3.0);
     assert hero.get("calls").equals(2L) && hero.get("events").equals(4L);
     assert hero.get("share").equals(0.3);
+    assert result.get("executed").equals(Set.of("sniper"));
+    assert result.get("installed").equals(Set.of());
+    var next = new ReplayProfile(() -> now[0] * 1_000_000L);
+    next.activate("axe");
+    try (var whole = next.owner("sniper", "install", 0)) {
+      now[0] = 11;
+      try (var cross = next.owner("item_blink", "one", 1)) {
+        now[0] = 12;
+        try (var reentry = next.owner("sniper", "two", 1)) {
+          now[0] = 14;
+        }
+        now[0] = 15;
+      }
+      now[0] = 18;
+    }
+    var nested = next.snapshot(Set.of("sniper", "axe", "item_blink"));
+    assert nested.get("observed").equals(Set.of("axe", "item_blink", "sniper"));
+    assert nested.get("installed").equals(Set.of("sniper"));
+    assert nested.get("executed").equals(Set.of("item_blink", "sniper"));
+    assert nested.get("inactive").equals(Set.of("axe"));
+    var grouped = (List<?>) nested.get("owners");
+    var source = (Map<?, ?>) grouped.get(1);
+    assert source.get("name").equals("hero.sniper");
+    assert source.get("totalMs").equals(8.0) && source.get("selfMs").equals(6.0);
+    assert source.get("calls").equals(2L) && source.get("events").equals(1L);
+    assert source.get("share").equals(.75);
     var first = profiler.enter("outer", 0);
     var inner = profiler.enter("inner", 0);
     try {

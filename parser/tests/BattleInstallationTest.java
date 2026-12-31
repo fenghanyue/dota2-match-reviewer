@@ -14,9 +14,14 @@ final class BattleInstallationTest {
       battle.enable(id);
     }
     var data = profile.snapshot(BattleCatalog.owners());
-    assert data.get("active").equals(BattleCatalog.owners());
-    assert data.get("inactive").equals(Set.of());
-    assert ((List<?>) data.get("modules")).size() == BattleCatalog.owners().size();
+    assert data.get("observed").equals(BattleCatalog.owners());
+    assert data.get("active").equals(BattleCatalog.providers());
+    assert data.get("installed").equals(BattleCatalog.providers());
+    assert data.get("executed").equals(Set.of());
+    var unused = new TreeSet<>(BattleCatalog.owners());
+    unused.removeAll(BattleCatalog.providers());
+    assert data.get("inactive").equals(unused);
+    assert ((List<?>) data.get("modules")).size() == BattleCatalog.providers().size();
     for (Object row : (List<?>) data.get("modules")) {
       Map<?, ?> counter = (Map<?, ?>) row;
       assert ((String) counter.get("name")).endsWith(".install");

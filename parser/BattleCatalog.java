@@ -9,13 +9,16 @@ final class BattleCatalog {
   private final Map<String, Values> data = new HashMap<>();
   private final Set<String> active = new HashSet<>(), passive = new HashSet<>();
 
+  private final Set<String> providers = new LinkedHashSet<>();
+
   private record Values(String innate, int[] radius, int[] channel) {}
 
   private BattleCatalog() {
     BattleProviders.load(this);
   }
 
-  void register(String owner, String kind, String[] skills) {
+  void register(String owner, String kind, String[] skills, boolean subscribes) {
+    if (subscribes) providers.add(owner);
     groups.put(owner, kind);
     for (String skill : skills) owners.put(skill, owner);
   }
@@ -38,6 +41,14 @@ final class BattleCatalog {
 
   static Set<String> owners() {
     return Collections.unmodifiableSet(INDEX.groups.keySet());
+  }
+
+  static Set<String> providers() {
+    return Collections.unmodifiableSet(INDEX.providers);
+  }
+
+  static boolean subscribes(String id) {
+    return INDEX.providers.contains(id);
   }
 
   static boolean contains(String id) {
