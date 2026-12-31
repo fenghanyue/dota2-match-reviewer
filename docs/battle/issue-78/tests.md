@@ -24,6 +24,17 @@ node scripts/battle-tests/source-report.cjs > test-coverage.new.tsv
 diff -u docs/battle/issue-78/test-coverage.tsv test-coverage.new.tsv
 ```
 
+## 按来源逐份核对计划
+
+[选择器核验](check-test-owners.cjs)先查目录里的文件，再调用命令行使用的参数解析器和计划器。针对 128 位英雄、566 个物品、144 个其他来源，逐一比较 `--stage offline --owner` 与相应 `--changed` 的全部参数、环境变量、受影响来源及任务顺序。两组计划在 838 个来源上全部相同。[逐来源结果](results/owner-selection.tsv)中 776 条用现有文件，另 62 条以将来添加私有 `test.cjs` 的路径检查选择规则，用第 4 列的 0 标出。
+
+核验还对照了 583 个解析器测试类、27 个来源的 28 个 Android 录像库测试类和 566 个独立物品栏文件。Android 以 `--stage library --owner` 单独列计划。改变公共文件、未知路径和来源清单都会恢复完整测试计划。故意漏掉解析器类、错报物品栏测试和重复派发同一任务均会被拒绝。此表只统计选中的任务，实际执行结果见各阶段的运行记录。
+
+```bash
+node docs/battle/issue-78/check-test-owners.cjs > owner-selection.new.tsv
+diff -u docs/battle/issue-78/results/owner-selection.tsv owner-selection.new.tsv
+```
+
 ## 依赖与职责
 
 ```mermaid
