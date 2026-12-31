@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 const {columns, resolver, row, selectRows} = require('./dependencies.cjs');
+const archived = require('./ledger.cjs');
 
 function check(dir) {
   const id = '1234567890', keys = new Map(), owners = new Map();
@@ -76,6 +77,23 @@ function check(dir) {
     return selectRows(text, registry, new Set([owner]), dir, registrations);
   }
   assert.deepEqual(read('off_roster'), {ids: [id], changed: []});
+  const table = path.join(dir, 'deps.tsv');
+  archived.save(table, ledger);
+  assert.equal(archived.read(table), ledger);
+  assert.throws(() => archived.save(table, ledger), /metadata exists/);
+  fs.writeFileSync(table, ledger.replace('off_roster', 'other'));
+  assert.throws(() => archived.read(table), /table or extractor changed/);
+  fs.writeFileSync(table, ledger);
+  fs.writeFileSync(table + '.meta.json', '{}');
+  assert.throws(() => archived.read(table), /table or extractor changed/);
+  fs.unlinkSync(table + '.meta.json');
+  assert.throws(() => archived.read(table), /ENOENT/);
+  const negative = '1234567891';
+  const raw = read('off_roster');
+  assert.deepEqual(archived.includeEvidence(raw, [negative, id], [[id, 'test']]), raw);
+  assert.deepEqual(archived.includeEvidence(raw, [negative, id], [[negative, 'absence'], [negative, 'detail']]),
+    {ids:[negative, id], changed:[], evidence:{[negative]:'absence'}});
+  assert.throws(() => archived.includeEvidence(raw, [id], [[negative, 'missing']]), /unregistered test/);
   assert.throws(() => read('item_new'), /unknown sample impact/);
   assert.throws(() => read('actor', columns.join('\t')), /unknown sample impact/);
   assert.throws(() => read('caster', ledger + '\n' + record.join('\t')), /invalid sample/);

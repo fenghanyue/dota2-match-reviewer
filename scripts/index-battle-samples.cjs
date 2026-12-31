@@ -2,7 +2,7 @@
 // Build the dependency ledger from the complete verified reference corpus.
 // A partial directory cannot replace a complete ledger.
 'use strict';
-const fs = require('node:fs');
+const {save} = require('./battle-tests/ledger.cjs');
 const path = require('node:path');
 const {parseArgs} = require('node:util');
 const {catalog} = require('./battle-tests/catalog.cjs');
@@ -15,6 +15,7 @@ const rows = [columns.join('\t')];
 for (const id of registry.groups.all) {
   const data = row(id, path.resolve(replays), registry, lookup);
   rows.push(data.join('\t'));
+  global.gc?.();
 }
-fs.writeFileSync(out, rows.join('\n') + '\n', {flag: 'wx'});
+save(out, rows.join('\n') + '\n');
 console.log('Indexed', rows.length - 1, 'replays, registry SHA-256', lookup.fingerprint);

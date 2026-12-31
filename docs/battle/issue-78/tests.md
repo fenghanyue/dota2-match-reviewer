@@ -57,6 +57,7 @@ flowchart LR
 | 来源下的 `*Test.java`、`test.cjs`、`construct.cjs`、`checks*.cjs`、`slices.cjs` | 独立构造、故意错误记录和保留的实录片段 | `--stage offline --owner ID`。也可用 `bash scripts/test-parser.sh HeroSniperReleaseTest` 单独验证解析规则 |
 | `coverage/` 与来源下的 `coverage.cjs` | 7.42 版本表、字段、跨表关联与私有条件 | `node scripts/test-battle-coverage.cjs --owner sniper` |
 | `player.cjs`、`trace.cjs` 和 `vision/` | 正式页面脚本、导出及 `trace*.cjs`、`replays.cjs`、`vision.cjs` | 以比赛编号索引断言。按原始边界与前 1 毫秒核对三视角。回放断言再按倒序重复，并拒绝刻意改坏的字段 |
+| 来源下的 `rule-audit.cjs`、`native-audit.cjs` | 功能开关前后两组导出及原 26 局本体施法证据 | `--module source-audits` 运行反例。`--stage real --only audit-battle-ga-sb-dk.cjs` 保留炼金术士 5 局、裂魂人 19 局与龙骑士 2 局的联合计数 |
 | 来源下的 `audit/`、`orders.cjs`、`auras.cjs` 等 | 独立 Clarity 观察流、同一局导出和固定表格 | `--module audit-observers` 检查构建和登记，`--stage raw` 做逐项对账 |
 | `measure/` 与来源下的 `measure.cjs`、`evidence.cjs`、`mechanics.cjs` | 原始记录、实际画面、时间及视野检查 | `--stage measure` 输出覆盖、归属、形态、误差和三视角等 22 张表。`parts/` 提供按局恢复 |
 | `page/` 与来源下的 `page*.cjs`、`player.cjs` | 正式页面、浏览器、已登记比赛和交互脚本 | `--stage page` 保留截图、检查点和原有顺序。控件、回放、数据及战报可由 `--module player-controls` 等分别验证 |
@@ -83,17 +84,20 @@ node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --r
 固定样本由 [133 局](../../../scripts/fixtures/battle/samples.csv)、[14 局](../../../scripts/fixtures/battle/units.csv)和[18 局补充样本](../../../scripts/fixtures/battle/extra.csv)组成。目录 `exports` 中每局为 `比赛编号.json`。用已验证的原样本构造依赖表。
 
 ```bash
-node scripts/index-battle-samples.cjs --replays before --out dependencies.new.tsv
+node --expose-gc scripts/index-battle-samples.cjs --replays before --out dependencies.new.tsv
 diff -u scripts/fixtures/battle/dependencies.tsv dependencies.new.tsv
+diff -u scripts/fixtures/battle/dependencies.tsv.meta.json dependencies.new.tsv.meta.json
 node scripts/run-battle-tests.cjs --plan --changed battle/heroes/sniper/index.js \
   --stage real --stage raw --replays exports --raw raw
 node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
   --replays exports --raw raw --legacy legacy --out results/sniper
 ```
 
+依赖表与同名的 `.meta.json` 一起提交。元数据固定整张表和提取代码的 SHA-256。若有行被改写、提取器发生变化或元数据缺失，运行器会选回完整样本。
+
 每局记录录像摘要、导出摘要、阵容、命中来源、阵容外线索和订阅规则摘要。技能字典、状态别名、复制、阵容外来源、特殊附表、原始事件、购买、持有、转移和最后可见装备都会参与选局。当前导出变化时取旧、新依赖并集。这样即使改动使某项输出消失，原来的样本也会继续运行。
 
-- 修改来源私有代码或断言优先检查这个来源、相关实录及交互用例。一次接收一组录像且断言组合计数的脚本保留整组。
+- 修改来源私有代码或断言优先检查这个来源、相关实录及交互用例。来源明确登记的反例和交互场次也会加入范围，可在 `impact.evidence` 查看额外纳入的依据。一次接收一组录像且断言组合计数的脚本保留整组。
 - 改动公共代码、清单、测试依赖声明、无法归属的路径，或者发现依赖表缺行、注册摘要失效、来源从未观察到等情况，回退到所请求阶段的全量计划。原因见 `impact.reason`。
 - `--module`、`--id` 和 `--only` 用于独立复现。传 `--full` 会拒绝混用这些局部选择。默认阶段为 `offline`、`real`、`raw`、`page` 和 `measure`。有历史数据和 Android 依赖时分别加入 `historical` 与 `library`。传 `--baseline` 会追加逐局字节比对。
 

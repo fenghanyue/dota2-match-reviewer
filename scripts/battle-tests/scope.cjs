@@ -5,6 +5,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {fixture, root} = require('./catalog.cjs');
 const {resolver, selectRows} = require('./dependencies.cjs');
+const ledger = require('./ledger.cjs');
+
+function* declared(catalog, selected, legacy) {
+  for (const test of catalog.suites) {
+    if (!Array.isArray(test.samples) || !test.owners?.some(id => selected.has(id))) continue;
+    for (const id of test.samples) yield [id, test.script];
+  }
+  if (legacy) return;
+  const {byReplay} = require('./trace.cjs');
+  for (const [id, rows] of byReplay(selected)) yield [id, rows[0].id + '/trace.cjs'];
+  const {specialists} = require('./specialists.cjs');
+  for (const [owner, tests] of specialists('replays', selected).byId) {
+    if (!selected.has(owner)) continue;
+    for (const id of Object.keys(tests)) {
+      if (/^\d{10}$/.test(id)) yield [id, owner + '/replays.cjs'];
+    }
+  }
+}
 
 function scope(catalog, options) {
   const {owners, groups, suites, modules} = catalog;
@@ -35,7 +53,9 @@ function scope(catalog, options) {
   const index = fixture('dependencies.tsv');
   if (!fs.existsSync(index)) return full('sample dependencies unavailable');
   try {
-    return {...result, ...selectRows(fs.readFileSync(index, 'utf8'), catalog, selected, options.replays, resolver(catalog))};
+    const actual = selectRows(ledger.read(index), catalog, selected, options.replays, resolver(catalog));
+    const evidence = declared(catalog, selected, options.legacySuite);
+    return {...result, ...ledger.includeEvidence(actual, groups.all, evidence)};
   } catch (error) {
     return full('invalid or stale dependencies: ' + error.message);
   }
