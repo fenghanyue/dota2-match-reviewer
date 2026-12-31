@@ -105,12 +105,7 @@ final class HeroSilencerEvents {
   }
 
   private boolean refresh(int id, String k, CDOTAModifierBuffTableEntry entry, Modifier old) {
-    if (entry != null
-        && ("modifier_#SIL_LAST#".equals(k)
-            || "modifier_#SIL_LAST#_disarm".equals(k)
-            || "modifier_#SIL_GLOBAL#".equals(k)
-            || "modifier_#SIL_CURSE#".equals(k))
-        && entry.hasCreationTime()) {
+    if (entry != null && silencerKind(k) >= 0 && entry.hasCreationTime()) {
       Float before = targetCreation.put(entry.getSerialNum(), entry.getCreationTime());
       // Refresh of an existing entity can keep its serial. A newer
       // creation time, not a stack packet, restarts the advertised clock.

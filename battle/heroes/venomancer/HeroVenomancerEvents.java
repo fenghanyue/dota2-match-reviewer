@@ -300,12 +300,7 @@ final class HeroVenomancerEvents {
   }
 
   private boolean refresh(int id, String k, CDOTAModifierBuffTableEntry entry, Modifier old) {
-    if (entry != null
-        && ("modifier_#PLAGUE#_primary".equals(k)
-            || "modifier_#PLAGUE#_contagious".equals(k)
-            || "modifier_#PLAGUE#_secondary".equals(k)
-            || "modifier_#GALE#".equals(k))
-        && entry.hasCreationTime()) {
+    if (entry != null && venomKind(k) >= 0 && entry.hasCreationTime()) {
       Float before = targetCreation.put(entry.getSerialNum(), entry.getCreationTime());
       // Refresh of an existing entity can keep its serial. A newer
       // creation time, not a stack packet, restarts the advertised clock.

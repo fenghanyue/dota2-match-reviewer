@@ -60,7 +60,11 @@ public final class BattleExport {
   private final BattleSummary summary;
 
   BattleExport(BattleFeed game, String build) {
-    registry = new BattleRegistry(game.profile);
+    this(game, build, new BattleRegistry(game.profile));
+  }
+
+  BattleExport(BattleFeed game, String build, BattleRegistry registry) {
+    this.registry = registry;
     this.game = registry.offer(game);
     innates = registry.offer(new BattleInnates());
     registry.offer(new BattleRules(build, game.profile));
