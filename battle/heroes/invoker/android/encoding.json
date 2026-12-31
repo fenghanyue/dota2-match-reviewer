@@ -1,10 +1,6 @@
 {
   "class": "HeroInvokerEncoding",
   "fields": {},
-  "upgradeOwners": [
-    "invoker",
-    "npc_dota_hero_invoker"
-  ],
   "upgradeStates": [
     "quas",
     "wex",

@@ -23,7 +23,7 @@ final class ReplayIndexReader {
   static <T extends ReplayCard> T prepare(T entry, File data, int revision) throws IOException {
     JSONArray ids = null, summary = new JSONArray(), kda = null;
     ArrayList<String[]> upgrades = null;
-    int[] aghTracks = null, ultTracks = null;
+    ReplayUpgradesEncoding.Tracks aghTracks = null, ultTracks = null;
     int nameCount = -1;
     try (JsonReader j =
         new JsonReader(

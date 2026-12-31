@@ -39,7 +39,7 @@ def table(signature, subject, entries, fallback):
 def write(out, tests=False):
     out.mkdir(parents=True, exist_ok=True)
     files = sorted((APP / 'library').glob('*.java'))
-    readers, features, objectives, upgrades, choices, checks = {}, {}, {}, {}, {}, {}
+    readers, features, objectives, upgrades, checks = {}, {}, {}, {}, {}
     if tests:
         files.extend(sorted((HERE / 'test/library').glob('*.java')))
     for folder in sorted(BATTLE.glob('*/*/android')):
@@ -69,9 +69,7 @@ def write(out, tests=False):
                     raise ValueError(f'Invalid library capability {capability} in {file}')
                 features[field] = f'return "{capability}";'
         for value in data.get('upgradeStates', []):
-            register(upgrades, value, f'return {reader}.upgradeState(state);', file)
-        for hero in data.get('upgradeOwners', []):
-            register(choices, hero, f'return {reader}.choice(hero);', file)
+            register(upgrades, value, f'return {reader}.INSTANCE;', file)
         for objective in data.get('objectives', []):
             register(objectives, objective, f'return {reader}.detail(detail);', file)
 
@@ -80,8 +78,7 @@ def write(out, tests=False):
          'field', readers, 'throw ReplayJson.invalid("battle." + field);'),
         ('String feature(String field)', 'field', features, 'return null;'),
         ('boolean objective(String kind, String detail)', 'kind', objectives, 'return false;'),
-        ('boolean upgrade(String state)', 'state', upgrades, 'return false;'),
-        ('boolean choice(String hero)', 'hero', choices, 'return false;'),
+        ('ReplayUpgradeDetail upgrade(String state)', 'state', upgrades, 'return null;'),
     ]
     if tests:
         cases = {k: ' '.join(t + '.check();' for t in v) + ' return true;'

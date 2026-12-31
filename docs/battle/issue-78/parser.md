@@ -187,5 +187,18 @@ Android 8 及以上设备可直接读取 JSON。每份文件创建独立的流�
 ```bash
 bash android/test/run.sh
 bash android/test/run-library.sh --owner sniper --owner item_aegis
+bash android/test/run-library.sh --module stream --module frames --owner invoker
 bash android/test/run-library.sh "$AFTER/9165034472.json" "$AFTER/9165559999.json"
 ```
+
+`--module` 与 `--owner` 可以重复和组合。每次只编译一次 Android 录像库。省略两个选项会执行全部构造测试，文件路径参数会追加逐份导入、重启、恢复进度和单局删除校验。
+
+| 独立入口 | 关注点 |
+| --- | --- |
+| `--module stream` | 流式 JSON 深度、非法标识、时间上限的错误顺序、前向引用、35 万条记录及 260 万个采样点的边界 |
+| `--module frames` | 原帧与差量帧、单位轨迹、错误输入、版本范围、升级与降级保护 |
+| `--module metadata` | 选手、战绩、队名及比赛索引保真，已知字段的修正与保护 |
+| `--module storage` | 旧目录迁移、写入失败、重启恢复、去重与单局操作 |
+| `--owner invoker` | 祈求者最终选择和过程记录，包括先读到升级后读到英雄名的情况 |
+
+`ReplayUpgradeDetail` 仅声明验证方法与索引标识的返回值。可选升级状态由相应的 `android/encoding.json` 登记。遇到祈求者的特殊状态时，`HeroInvokerEncoding` 验证英雄名并返回原有精度标识。通用读入器按槽位暂存验证器引用，等到英雄表、升级表都到齐后再做交叉校验。

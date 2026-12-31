@@ -22,16 +22,23 @@ final class ReplayUpgradesEncoding {
       case "active":
         return state;
       default:
-        if (ReplayExtras.upgrade(state)) return state;
+        if (ReplayExtras.upgrade(state) != null) return state;
         throw new IOException("unknown upgrade state");
     }
   }
 
+  static final class Tracks {
+    final int[] flags = new int[32];
+    final ReplayUpgradeDetail[] details = new ReplayUpgradeDetail[32];
+    int count;
+  }
+
   // Stream sparse change records. Only retain which heroes have usable
   // observations, since heroNames can occur after the tracks in the JSON.
-  static int[] changes(JsonReader j, boolean agh) throws IOException {
+  static Tracks changes(JsonReader j, boolean agh) throws IOException {
     if (j.peek() != JsonToken.BEGIN_ARRAY) throw new IOException("expected hero tracks");
-    int[] flags = new int[32];
+    Tracks tracks = new Tracks();
+    int[] flags = tracks.flags;
     int slot = 0;
     j.beginArray();
     while (j.hasNext()) {
@@ -51,7 +58,13 @@ final class ReplayUpgradesEncoding {
             String value = upgradeState(j);
             if (value == null) continue;
             flags[slot] |= 1 << item;
-            if (!value.equals("active") && !value.equals("none")) flags[slot] |= 4 << item;
+            if (!value.equals("active") && !value.equals("none")) {
+              ReplayUpgradeDetail detail = ReplayExtras.upgrade(value);
+              if (tracks.details[slot] != null && tracks.details[slot] != detail)
+                throw new IOException("conflicting upgrade sources");
+              tracks.details[slot] = detail;
+              flags[slot] |= 4 << item;
+            }
           }
         } else if (j.peek() == JsonToken.NULL) j.nextNull();
         else {
@@ -74,17 +87,18 @@ final class ReplayUpgradesEncoding {
       slot++;
     }
     j.endArray();
-    return java.util.Arrays.copyOf(flags, slot);
+    tracks.count = slot;
+    return tracks;
   }
 
-  static void indexChanges(ReplayCard entry, String key, int[] flags) throws IOException {
-    if (flags == null) return;
+  static void indexChanges(ReplayCard entry, String key, Tracks tracks) throws IOException {
+    if (tracks == null) return;
+    int[] flags = tracks.flags;
     JSONArray heroes = entry.card.optJSONArray("heroNames");
-    if (flags.length != heroes.length()) throw new IOException("hero track count mismatch");
-    for (int slot = 0; slot < flags.length; slot++) {
-      String hero = heroes.optString(slot);
-      if ((flags[slot] & 12) != 0 && !ReplayExtras.choice(hero))
-        throw new IOException("orb track on another hero");
+    if (tracks.count != heroes.length()) throw new IOException("hero track count mismatch");
+    for (int slot = 0; slot < tracks.count; slot++) {
+      if (tracks.details[slot] != null)
+        tracks.details[slot].capability(heroes.optString(slot), true);
       for (int bit = 1; bit <= 8; bit <<= 1)
         if ((flags[slot] & bit) != 0) entry.capabilities.add(key + ":" + slot + ":" + bit);
     }
@@ -110,8 +124,7 @@ final class ReplayUpgradesEncoding {
     return rows;
   }
 
-  // Track the precision of each item separately. A newly identified orb
-  // can replace a generic activation, and a reparse can correct the orb.
+  // Track the precision of each item separately across reparses.
   static void indexUpgrades(ReplayCard e, ArrayList<String[]> rows) throws IOException {
     JSONArray heroes = e.card.optJSONArray("heroNames");
     if (rows.size() != heroes.length()) throw new IOException("upgrade count mismatch");
@@ -126,8 +139,7 @@ final class ReplayUpgradesEncoding {
         e.capabilities.add(key + ":active");
         if (state.equals("active")) continue;
         String hero = heroes.optString(slot);
-        if (!ReplayExtras.choice(hero)) throw new IOException("orb upgrade on another hero");
-        e.capabilities.add(key + ":orb");
+        e.capabilities.add(key + ":" + ReplayExtras.upgrade(state).capability(hero, false));
       }
     }
   }
