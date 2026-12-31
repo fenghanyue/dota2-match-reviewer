@@ -31,6 +31,10 @@ function check(dir) {
   add('item_flag', [], {objectiveFlag: 'flagged'});
   add('item_swapped');
   add('item_pocket');
+  add('item_memory');
+  add('item_neutral');
+  add('item_enchantment');
+  add('item_slot');
   add('item_first');
   add('item_sale');
   add('item_new');
@@ -44,7 +48,8 @@ function check(dir) {
     events: [[0, 0, '', 'actor', 'caster', 'modifier_disguised', 0, 0, false, null, 0, null, 0, 'owned']],
     objectives: [[2, 3, 'object'], {flagged: true}],
     frames: [[0, 0, [{8: []}, [...Array(8), [['first', 1]], [['level_one']], ...Array(8), ['pocket']]]],
-      [1, 0, [[...Array(8), ['swapped']]]]]
+      [1, 0, [[...Array(8), ['swapped']]]],
+      [2, 0, [[...Array(18), [null, [80, 6, [['memory', 1]], ['neutral','enchantment']]], ['slot']]]]]
   };
   const file = path.join(dir, id + '.json');
   fs.writeFileSync(file, JSON.stringify(data));

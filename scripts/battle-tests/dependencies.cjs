@@ -118,9 +118,18 @@ function dependencies(data, catalog, lookup) {
   for (const [, , players] of data.frames || []) if (Array.isArray(players)) {
     for (const player of players) {
       if (!Array.isArray(player)) continue;
-      for (const i of [8, 18, 19]) if (Array.isArray(player[i])) {
-        for (const key of player[i]) item(Array.isArray(key) ? key[0] : key, 'inventory');
+      const inventory = list => {
+        if (!Array.isArray(list)) return;
+        for (const key of list) item(Array.isArray(key) ? key[0] : key, 'inventory');
+      };
+      inventory(player[8]);
+      if (Array.isArray(player[18])) for (const seen of player[18]) {
+        if (Array.isArray(seen)) {
+          inventory(seen[2]);
+          inventory(seen[3]);
+        } else item(seen, 'inventory');
       }
+      inventory(player[19]);
       item(player[20]?.[0], 'inventory');
       if (Array.isArray(player[9])) for (const row of player[9]) word(Array.isArray(row) ? row[0] : row, 'skills');
     }
