@@ -1,6 +1,6 @@
 // Specialized 7.42 Phoenix cues. Geometry follows recorded packets; no
 // forecast of the rest of a dive, egg break or Sun Ray target is painted.
-const BattlePhoenix=(()=>{
+register('phoenix',{drawOrder:40,fields:['phoenixCues']},()=>{
  'use strict';
  const dive='phoenix_icarus_dive', ray='phoenix_sun_ray', egg='phoenix_supernova',
   fire='phoenix_fire_spirits', launch='phoenix_launch_fire_spirit', stun='modifier_stunned';
@@ -182,4 +182,4 @@ const BattlePhoenix=(()=>{
   }
  }
  return {skills,validate,create,draw,specialState};
-})();
+});

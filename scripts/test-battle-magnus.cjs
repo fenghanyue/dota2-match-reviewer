@@ -146,7 +146,7 @@ function synthetic(){
   const marks=[],labels=[];
   const noop=()=>{},px=([x,y])=>[(x-12000)*.18,500-(y-13000)*.18];
   const points=data.heroNames.map((_,i)=>({i,u:180,v:170}));
-  const draw=t=>BattleMagnus.draw({scene:battle.at(t,'all'),points,px,size:24,unit:.18,zoom:8,
+  const draw=t=>battle.heroRules.find(r=>r.id==="magnataur").draw({scene:battle.at(t,'all'),points,px,size:24,unit:.18,zoom:8,
    path:noop,circle:noop,arrow:noop,reserve:noop,art:k=>k,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),inView:()=>true,
    pinAnnotation:(_p,_w,_h,cls,html)=>{marks.push({cls,html});return !cls.includes('magnusToss')},
    label:(_k,_p,_r,_tilt,_art,text)=>labels.push(text)});
@@ -173,7 +173,7 @@ function synthetic(){
  assert.ok(!at(9.5).casts.some(s=>s.key===empower));
  prefs.overrides['skill:'+empower]=true;assert.ok(at(9.5).casts.some(s=>s.key===empower));
  prefs.overrides={};prefs.skillMode='all';assert.ok(at(9.5).casts.some(s=>s.key===empower));
- assert.ok(!run("BattleMagnus.skills.includes('magnataur_solid_core')"));
+ assert.ok(!run("battle.heroRules.find(r=>r.id==='magnataur').skills.includes('magnataur_solid_core')"));
 
  const dead=fixture();dead.battle.life[1]=[0,1,4300,0,4410,1];
  const death=load(dead);

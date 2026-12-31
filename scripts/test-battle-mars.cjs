@@ -190,7 +190,7 @@ function synthetic(){
  const overlap=make();
  overlap.battle.regions[1][4]=12000;
  const same=load(overlap),labels=[];
- same.run('BattleMars.draw')({scene:same.at(4),points:[],px:p=>p,unit:.1,zoom:8,size:32,
+ same.run('battle.heroRules.find(r=>r.id==="mars").draw')({scene:same.at(4),points:[],px:p=>p,unit:.1,zoom:8,size:32,
   inView:()=>true,label:(...args)=>labels.push(args),circle:()=>{},art:()=>'',clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),
   ctx:{beginPath(){},arc(){},stroke(){}}});
  assert.equal(labels.length,2);
@@ -213,7 +213,7 @@ function synthetic(){
  for(const length of [4,22]){
   const segments=[],landings=[];
   const m={kind:'push',key:rebuke,origin:[100,100+length],dest:[100,100],target:2,ended:true,phase:0};
-  same.run('BattleMars.draw')({scene:{mars:[m],areas:[],flights:[]},points:[{i:2,u:100,v:100}],
+  same.run('battle.heroRules.find(r=>r.id==="mars").draw')({scene:{mars:[m],areas:[],flights:[]},points:[{i:2,u:100,v:100}],
    px:p=>p,size:32,ctx:{save(){},restore(){}},path:s=>segments.push(s),circle:(...a)=>landings.push(a)});
   const head=segments.find(s=>s.length===3);
   assert(head[1][1]>120&&head[0][1]>head[1][1]&&head[2][1]>head[1][1]);

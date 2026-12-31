@@ -1,6 +1,6 @@
 // Kez uses both sets of buttons in one fight. Build independent timelines
 // for weapon, modifier, particle and motion evidence once per replay.
-const BattleKez=(()=>{
+register('kez',{drawOrder:50},()=>{
  'use strict';
  const swap='kez_switch_weapons',echo='kez_echo_slash',claw='kez_grappling_claw',rush='kez_falcon_rush',
   dance='kez_raptor_dance',veil='kez_ravens_veil',blade='kez_kazurai_katana',sai='kez_shodo_sai',
@@ -276,4 +276,4 @@ const BattleKez=(()=>{
   }
  }
  return {skills,create,draw,replaces};
-})();
+});

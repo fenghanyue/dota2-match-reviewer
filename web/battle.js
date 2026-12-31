@@ -251,18 +251,77 @@ const BattleIndex=(()=>{
   'bloodthorn orchid diffusal_blade disperser refresher refresher_shard meteor_hammer abyssal_blade dust '+
   'glimmer_cape nullifier guardian_greaves cheese shivas_guard invis_sword silver_edge aeon_disk').split(' ').map(k=>'item_'+k));
  const ioSpirits='wisp_spirits', ioRadiusButtons=new Set(['wisp_spirits_in','wisp_spirits_out']);
- // Standalone consumers can load the generic index without the hero renderers.
- const heroRules=[
-  // Reserve archer positions before placing hero countdowns.
-  typeof BattleClinkz!=='undefined'&&BattleClinkz,
-  typeof BattleMarciEnchantressEnigma!=='undefined'&&BattleMarciEnchantressEnigma,
-  typeof BattleLegion!=='undefined'&&BattleLegion,
-  typeof BattlePhoenix!=='undefined'&&BattlePhoenix,
-  typeof BattleKez!=='undefined'&&BattleKez,
-  typeof BattleLuna!=='undefined'&&BattleLuna,
-  typeof BattleMagnus!=='undefined'&&BattleMagnus,
-  typeof BattleMars!=='undefined'&&BattleMars
- ].filter(Boolean);
+ // A definition owns no replay state. Its factory runs on first use, and
+ // create() below makes an isolated instance for each replay. The original
+ // source key always wins over the roster slot of the actual caster.
+ const registrations=BattleModules;
+ const owners=new Map(Object.entries(BattleOwnership)),streamOwners=new Map(),definitions=new Map();
+ function route(map,key,id){
+  if(map.has(key)&&map.get(key)!==id)throw Error('战斗模块重复注册 '+key);
+  map.set(key,id);
+ }
+ for(const [id,spec] of registrations){
+  route(owners,id,id);
+  for(const key of spec.aliases||[])route(owners,key,id);
+  for(const field of spec.fields||[])route(streamOwners,field,id);
+ }
+ function owner(key){
+  if(!validKey(key))return null;
+  const direct=owners.get(key);
+  if(direct)return direct;
+  // Imported files can carry a generated suffix, a modifier prefix or
+  // an ability learned after the original roster became known.
+  let name=key.startsWith('modifier_')?key.slice(9):key;
+  for(;name;){
+   const id=owners.get(name);
+   if(id)return id;
+   const pivot=name.lastIndexOf('_');
+   if(pivot<0)break;
+   name=name.slice(0,pivot);
+  }
+  return null;
+ }
+ function definition(id){
+  const spec=registrations.get(id);
+  if(!spec)return null;
+  if(!definitions.has(id))definitions.set(id,Object.freeze({id,...spec.make()}));
+  return definitions.get(id);
+ }
+ function involved(data){
+  const result=new Set(),raw=data.battle;
+  const seen=new Set();
+  function use(k){
+   if(!k||seen.has(k))return;
+   seen.add(k);
+   const id=owner(k);
+   if(id)result.add(id);
+  }
+  function gear(k){
+   if(typeof k==='string'&&k)use(k.startsWith('item_')?k:'item_'+k);
+  }
+  for(const name of data.heroNames||[])use(Replay.key(name));
+  for(const name of data.itemKeys||[])gear(name);
+  for(const name of data.skillKeys||[])use(name);
+  if(Array.isArray(raw?.names))for(const key of raw.names)use(key);
+  if(raw)for(const field of Object.keys(raw)){
+   const id=streamOwners.get(field);
+   if(id&&raw[field]?.length)result.add(id);
+  }
+  for(const e of data.events||[]){use(e[5]);use(e[9]);use(e[13])}
+  // Some older replays have no dictionaries. Include gear held at frame 0,
+  // temporary gear, neutral slots and ability replacements between casts.
+  if(!Array.isArray(data.itemKeys)||!Array.isArray(data.skillKeys)){
+   const visited=new WeakSet();
+   for(const f of data.frames||[])for(const row of f[2]||[]){
+    if(!Array.isArray(row)||visited.has(row))continue;
+    visited.add(row);
+    for(const k of Array.isArray(row[8])?row[8]:[])gear(Array.isArray(k)?k[0]:k);
+    for(const s of Array.isArray(row[9])?row[9]:[])use(Array.isArray(s)?s[0]:s);
+    for(const i of [18,19,20])gear(row[i]?.[0]);
+   }
+  }
+  return result;
+ }
  const breath='jakiro_dual_breath',icePath='jakiro_ice_path',pyre='jakiro_macropyre',
   iceStun='modifier_jakiro_ice_path_stun',pyreBurn='modifier_jakiro_macropyre_burn',iceSlow='modifier_jakiro_macropyre_ice_edge_slow';
  const jakiroAxis=k=>k===breath||k===icePath||k===pyre;
@@ -297,7 +356,6 @@ const BattleIndex=(()=>{
  for(const k of [vsMissile,vsWave,vsSwap,vsShade])importantSkills.add(k);
  for(const k of [earth,edict,lightning,nihil,nova])importantSkills.add(k);
  for(const k of [lick,frog,rhapsody,...songs])importantSkills.add(k);
- for(const rule of heroRules)for(const k of rule.skills)importantSkills.add(k);
  for(const k of [torrent,xMark,ship,tidal])importantSkills.add(k);
  for(const k of [lift,fadeBolt,steal])importantSkills.add(k);
  for(const k of [wrShackle,windrun,gale,focus])importantSkills.add(k);
@@ -407,13 +465,13 @@ const BattleIndex=(()=>{
   if(g==='global')return true;
   if(g==='item')return recommendedItems.has(k);
   if(g==='state'&&plagueMods.includes(k))return true;
-  if(g==='state'&&heroRules.some(rule=>rule.recommendedStates?.has(k)))return true;
+  if(g==='state'&&definition(owner(k))?.recommendedStates?.has(k))return true;
   if(g==='state'&&(k===pyreBurn||k===iceSlow))return true;
   if(g==='state')return k===wet||k===grenadeSlow||k===tbSlow||k==='modifier_kez_ravens_veil_blind'||clockMarks.has(k)||k===dzGraveMod||k===silKinds[0]||k===esKinds[0]||k===oilState||k===spearState||k===swarmState||k===stampState||k===cartState||k===mountState||ssDetailed.has(k)||sdBadges.has(k)||rmBadges.has(k)||k===coldSnap||k===maledictMod||category(k,flags)!=='other';
   if(mode==='ultimate')return isLapse(k)||BattleCatalog.ultimates.has(k);
   if(g==='skill'&&flags===true)return true; // a visible stolen cast, never the held spell
   if(k===silGlaives||k==='silencer_brain_drain')return false;
-  return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||BattleCatalog.recommended.has(k);
+  return k===maledict||undyingSkills.has(k)||importantSkills.has(k)||definition(owner(k))?.skills?.includes(k)||BattleCatalog.recommended.has(k);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
  function visible(mask,side){
@@ -856,7 +914,8 @@ const BattleIndex=(()=>{
     }
    }
   }
-  if(typeof BattlePhoenix!=='undefined')BattlePhoenix.validate(raw,players,duration,fail,track);
+  for(const id of new Set(Object.keys(raw).map(k=>streamOwners.get(k)).filter(Boolean)))
+   definition(id)?.validate?.(raw,players,duration,fail,track);
   if(raw.earthSpiritStates!==undefined){
    const field='earthSpiritStates',rows=raw[field],maxEnd=Math.round(duration*1000)+1;
    if(!Array.isArray(rows)||(count+=rows.length)>350000)fail(field);
@@ -2992,6 +3051,9 @@ const BattleIndex=(()=>{
    immunity??=typeof recordedDebuffImmunity==='function'?recordedDebuffImmunity(b,statuses):[];
    return !!immunity[j]?.some(([from,end])=>from<=t&&t<end);
   }
+  const active=involved(data);
+  const heroRules=Array.from(active,id=>registrations.get(id)).filter(s=>s?.drawOrder!=null)
+   .sort((a,b)=>a.drawOrder-b.drawOrder).map(s=>definition(s.id));
   const scenes=b?heroRules.map(rule=>rule.create({
    data,b,statuses,cfg,castKey,Intervals,hero,known,own,visible,showCast,allowedKey,allowed,p,
    millis,alive,effects,last,worldPoint,stateAllowed,sourceKnown,paths,sample,priority,category,visibleDuring:knownDuring,immune
@@ -4051,7 +4113,7 @@ const BattleIndex=(()=>{
       out.skillTimers.set(r.target+':'+rhapsody,{key:rhapsody,label:'演奏',caption:true,target:r.target,from});
      continue;
     }
-    if(kind==='state'&&typeof BattleKez!=='undefined'&&BattleKez.replaces(r))continue;
+    if(kind==='state'&&definition(owner(r.skill)||owner(r.kind))?.replaces?.(r))continue;
     if(kind==='state'&&r.skill===lift){
      const state=r.kind===liftMod+'_stun'?liftMod:r.kind;
      if((state===liftMod||state==='modifier_stunned')&&p.layers.states&&allowedKey(lift)&&
@@ -4143,9 +4205,7 @@ const BattleIndex=(()=>{
         spec&&r.skill===spec[0]&&(clockLinks.has(r.target+':'+r.kind+':'+r.skill)||!allowedKey(r.skill)))continue;
     }
     if(kind==='state'||kind==='purge'||kind==='controlEnd'){
-     if(heroRules.some(rule=>rule.specialState?.(r)))continue;
-     if(r.kind.startsWith('modifier_clinkz_')&&typeof BattleClinkz!=='undefined'&&
-        !r.stolen&&Replay.key(r.actor)==='clinkz')continue;
+     if(definition(owner(r.kind)||owner(r.skill))?.specialState?.(r))continue;
      const pulling=r.kind===pull&&r.skill===vortex&&!r.stolen&&Replay.key(r.actor)==='storm_spirit';
      if(pulling&&!allowedKey(vortex))continue;
      if(!pulling&&!r.stolen&&r.kind.startsWith('modifier_storm_spirit_')&&p.stateMode==='default'&&
@@ -5464,7 +5524,7 @@ const BattleIndex=(()=>{
    });
    return missed===null?to:missed/1000;
   }
-  return {at,hero,alive,known,disguiseStart,enhanced,stolen,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
+  return {at,active,heroRules,hero,alive,known,disguiseStart,enhanced,stolen,hasMonkeyKing,hasCreeps:!!creeps,unitsAt,innates,stateAllowed,sourceKnown,p,skills,effects,choices,playbackTime};
  }
- return {create,heroRules,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
+ return {create,owner,involved,timedState,category,priority,generic,globals,globalNames,layers,unitLayers,categories,groupKeys,targetedChannels,save,select,chosen,defaults,visible};
 })();

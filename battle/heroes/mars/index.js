@@ -1,6 +1,6 @@
 // A spear has one projectile, but each passenger has a separate controller,
 // landing and stun. Periodic Shard damage never establishes another contact.
-const BattleMars=(()=>{
+register('mars',{drawOrder:80},()=>{
  'use strict';
  const spear='mars_spear',rebuke='mars_gods_rebuke',shield='mars_bulwark',arena='mars_arena_of_blood';
  const impale='modifier_'+spear+'_impale',pin='modifier_'+spear+'_stun',active='modifier_'+shield+'_active';
@@ -382,4 +382,4 @@ const BattleMars=(()=>{
   }
  }
  return {skills,specialState,create,draw};
-})();
+});

@@ -1,6 +1,6 @@
 // Skeleton Walk starts before native invisibility. Both kinds of archers
 // have their own visibility history, independent of the summoner's.
-const BattleClinkz=(()=>{
+register('clinkz',{drawOrder:10},()=>{
  'use strict';
  const walk='clinkz_wind_walk',army='clinkz_burning_army',strafe='clinkz_strafe',
   barrage='clinkz_burning_barrage',archer='npc_dota_clinkz_skeleton_archer',state='modifier_'+walk;
@@ -178,5 +178,6 @@ const BattleClinkz=(()=>{
    reserve(x-r-2,y-r-2,2*r+4,2*r+4);
   }
  }
- return {skills,create,draw};
-})();
+ const specialState=s=>s.kind.startsWith('modifier_clinkz_')&&!s.stolen&&Replay.key(s.actor)==='clinkz';
+ return {skills,create,draw,specialState};
+});

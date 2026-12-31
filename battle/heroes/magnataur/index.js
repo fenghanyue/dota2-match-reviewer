@@ -1,6 +1,6 @@
 // The projectile, motion controller and stun have separate lifetimes. In
 // particular damage ticks and the slow left by Skewer cannot start a carry.
-const BattleMagnus=(()=>{
+register('magnataur',{drawOrder:70},()=>{
  'use strict';
  const heroKey='magnataur',wave=heroKey+'_shockwave',skewer=heroKey+'_skewer',
   toss=heroKey+'_horn_toss',rp=heroKey+'_reverse_polarity';
@@ -366,4 +366,4 @@ const BattleMagnus=(()=>{
   }
  }
  return {skills,create,draw};
-})();
+});

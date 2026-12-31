@@ -68,7 +68,7 @@ function synthetic(){
  }
  const {at,index,run}=load(d);
  assert.ok(index.choices(0,'all').groups.get(0).has(blade));
- const paint=run('BattleKez.draw'),placed=[];
+ const paint=run('battle.heroRules.find(r=>r.id==="kez").draw'),placed=[];
  for(const x of [-2,99,102]){
   const pin={x,y:50,u:x,v:50,i:0};
   paint({scene:at(.01),points:[pin],w:100,h:100,size:20,free:()=>true,place:(...args)=>placed.push(args),reserve(){}});

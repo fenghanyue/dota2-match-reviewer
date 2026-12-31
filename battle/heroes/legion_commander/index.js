@@ -1,6 +1,6 @@
 // The caster, the two duel participants and the recipient of Duel damage
 // have independent evidence. No cast, death or kill alone establishes a win.
-const BattleLegion=(()=>{
+register('legion_commander',{drawOrder:30},()=>{
  'use strict';
  const lc='legion_commander',odds=lc+'_overwhelming_odds',press=lc+'_press_the_attack',duel=lc+'_duel';
  const buff='modifier_'+press,fight='modifier_'+duel,boost=fight+'_damage_boost';
@@ -180,4 +180,4 @@ const BattleLegion=(()=>{
   }
  }
  return {skills,specialState,create,draw};
-})();
+});

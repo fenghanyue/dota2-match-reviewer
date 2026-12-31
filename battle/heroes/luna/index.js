@@ -1,6 +1,6 @@
-// Moon Glaives stays entirely on the shared flight path. The active spells
+// Moon Glaives keeps its own recorded flight path. The active spells
 // use independent clocks, including a Lucent Beam fired during Eclipse.
-const BattleLuna=(()=>{
+register('luna',{drawOrder:60},()=>{
  'use strict';
  const beam='luna_lucent_beam',orbit='luna_lunar_orbit',eclipse='luna_eclipse';
  const shield='modifier_luna_moon_glaive_shield',night='modifier_'+eclipse;
@@ -273,4 +273,4 @@ const BattleLuna=(()=>{
   }
  }
  return {skills,specialState,create,draw};
-})();
+});
