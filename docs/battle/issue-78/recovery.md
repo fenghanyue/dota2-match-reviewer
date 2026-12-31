@@ -8,9 +8,9 @@
 git worktree add --detach "$OLD" 13d3fb0411a32e19add21643a75953ef4d528b49
 python3 scripts/export-battle-samples.py "$DEMS" --all
 python3 scripts/export-battle-samples.py "$DEMS" "$WORK/before" --root "$OLD" --all --resume
-python3 scripts/export-battle-samples.py "$DEMS" "$WORK/after" --all --resume
+python3 scripts/export-battle-samples.py "$DEMS" "$WORK/exported" --all --resume
 node scripts/run-battle-tests.cjs --stage bytes --full --baseline "$WORK/before" \
-  --replays "$WORK/after" --out "$WORK/bytes"
+  --replays "$WORK/exported" --out "$WORK/bytes"
 ```
 
 - 默认选择原 133 局。`--all` 加上地图组 14 局与专项组 18 局。`--id` 可重复指定，或使用 `--group`。每个压缩包的 SHA-256 必须与 `scripts/fixtures/battle` 中的样本表一致。
@@ -27,11 +27,27 @@ node scripts/run-battle-tests.cjs --stage bytes --full --baseline "$WORK/before"
 for group in samples units extra; do
   for shard in 1/2 2/2; do
     node --expose-gc scripts/measure-battle-parts.cjs --group "$group" \
-      --replays "$WORK/after" --parts "$WORK/parts" --shard "$shard"
+      --replays "$WORK/exported" --parts "$WORK/measure-exported-parts" --shard "$shard"
   done
   node --expose-gc scripts/measure-battle-parts.cjs --group "$group" \
-    --replays "$WORK/after" --parts "$WORK/parts" --merge "$WORK/output-$group"
+    --replays "$WORK/exported" --parts "$WORK/measure-exported-parts" --merge "$WORK/measure-exported-$group"
 done
 ```
 
 每个分片记录自己的输入摘要和逐局时间。脚本签名变化时切换到新的分片目录，保留旧记录做对照。汇总要求完整分母。实录、原始证据、页面、Android 及历史样本仍走各自的验收入口。
+
+
+## 逐局报告
+
+每版每阶段用独立的输出目录。下例使用 [tests.md](tests.md#完整回归与恢复) 的 `--full` 和完整样本选择。旧版用 `before-<阶段>`，新版用 `exported-<阶段>`。阶段包括 `offline`、`real`、`raw`、`historical`、`page`、`library`。字节检查只需一份，目录名为 `bytes`。旧版三视角分片存在 `measure-before-parts`，汇总目录为 `measure-before-<组名>`。首次严格比较使用原件，另一个目录保留按专项证据重建的对照组。
+
+```bash
+node scripts/run-battle-tests.cjs --module parser-results --out "$WORK/receipt-tests"
+python3 scripts/battle-tests/regression/report.py "$DEMS" "$WORK" "$WORK/receipts" \
+  --directory exported-bytes=bytes --control units
+```
+
+- `--control units` 只用于已按[凤凰的逐项核验](phoenix.md)建立独立对照的地图组。旧版在 `before-control` 下读取等价输入，分片与汇总分别为 `measure-before-control-parts` 和 `measure-before-control-units`。只允许存在差异的组使用此选项。两版对照输入需逐字节相同。原始输出大小、摘要和严格比较状态始终保留。
+- 使用 `--repeat 阶段` 附加 `before-control-<阶段>` 的整组重测，`--directory 名称=目录` 指向独立的归档位置。各版计划须包含完整范围。报告逐行核对顺序、输入、进程返回值、CPU 时间、总数和问题清单。
+- `regression-games.tsv` 对应每个原件的摘要、导出及三视角观测时刻。两个 CPU 字段仅记录逐局验收所用的处理器秒数。实际播放与导入的配对测量在独立试验中进行。`regression-tables.tsv` 对应三组各 22 份表格。`regression-suites.tsv` 和 `regression-jobs.jsonl.gz` 保留阶段和单项原始结果。日志只登记摘要，避免将本地路径或大份实录打入仓库。
+- 同一命令增加 `--check` 可以复核已生成的文件。失败和缺样会保留原始状态并使报告命令返回非零，即使额外专项反例或对照轮通过也一样。
