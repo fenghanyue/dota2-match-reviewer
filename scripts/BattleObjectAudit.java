@@ -16,6 +16,7 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * entity lifetimes and landing gestures without pairing any combat logs. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class BattleObjectAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
     private Entity rules;
@@ -61,7 +62,7 @@ public final class BattleObjectAudit {
     }
     private void emit(int tick,int elapsed,Event s,Entity e,String type) {
         Float x=e==null?null:coord(e,"X"),y=e==null?null:coord(e,"Y");
-        System.out.println(tick+" "+elapsed+" "+s.kind+" "+s.parent+" "+s.caster+" "+s.ability+" "+
+        output.println(tick+" "+elapsed+" "+s.kind+" "+s.parent+" "+s.caster+" "+s.ability+" "+
             s.serial+" "+type+" "+(x==null?0:x)+" "+(y==null?0:y));
     }
     @UsesStringTable("UnitNames") @OnTickEnd public void observe(Context c,boolean synthetic) {
@@ -93,9 +94,13 @@ public final class BattleObjectAudit {
             }
         }finally{signals.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if(!finished||output.checkError())throw new java.io.IOException("Incomplete DEM observation");
+    }
+
     public static void main(String[] args)throws Exception{
         BattleObjectAudit audit=new BattleObjectAudit();
         try(var raw=new MappedFileSource(args[0])){new SimpleRunner(raw).runWith(audit);}
-        if(!audit.finished||System.out.checkError())throw new java.io.IOException("Incomplete DEM observation");
+        audit.verifyComplete();
     }
 }

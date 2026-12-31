@@ -12,6 +12,7 @@ import skadistats.clarity.source.MappedFileSource;
 // The book has neither a regular cast log nor a persistent self modifier.
 // Read the selected hero's inventory, skill levels and point budget directly.
 public final class EddaAudit {
+    java.io.PrintStream output = System.out;
     private final ReplayExport game;
     private static final String HERO = "winter_wyvern", BOOK = "eldwurms_edda";
     private static final List<String> SKILLS = List.of(HERO + "_" + BOOK, HERO + "_arctic_burn",
@@ -51,7 +52,11 @@ public final class EddaAudit {
             "" + n(hero, "m_flIntellect"), "" + n(hero, "m_flIntellectTotal"));
         if (values.equals(previous)) return;
         previous = values;
-        System.out.println(game.id + "\t" + ctx.getTick() + "\t" + Math.round(1000 * game.estimatedClock) + "\t" + values);
+        output.println(game.id + "\t" + ctx.getTick() + "\t" + Math.round(1000 * game.estimatedClock) + "\t" + values);
+    }
+
+    void verifyComplete() throws IOException {
+        if (game.endTick < 0 || previous.isEmpty()) throw new IOException("Incomplete replay or missing hero");
     }
 
     public static void main(String[] args) throws Exception {
@@ -65,6 +70,6 @@ public final class EddaAudit {
         try (var src = new MappedFileSource(args[0])) {
             new SimpleRunner(src).runWith(game, audit);
         }
-        if (game.endTick < 0 || audit.previous.isEmpty()) throw new IOException("Incomplete replay or missing hero");
+        audit.verifyComplete();
     }
 }

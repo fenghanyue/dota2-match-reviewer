@@ -17,6 +17,7 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * packet boundaries. Independent of the combat log and spell recipes. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class InvokerAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
     private Entity rules,resource;
@@ -74,7 +75,7 @@ public final class InvokerAudit {
         for(Orb m:ordered.values())line.append(' ').append(m.serial).append(':').append(m.ability).append(':').append(m.kind);
         String state=line.toString();
         done=real(n(rules,"m_pGameRules.m_flGameEndTime"),0)>0;
-        if(done||!state.equals(last))System.out.println(c.getTick()+" "+state);
+        if(done||!state.equals(last))output.println(c.getTick()+" "+state);
         last=state;
     }
     public static void main(String[] args)throws Exception {

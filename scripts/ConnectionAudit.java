@@ -17,6 +17,7 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * Do not consume combat logs, orders, or the exporter's associations. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class ConnectionAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
     private Entity rules;
@@ -69,14 +70,18 @@ public final class ConnectionAudit {
             int ms=(int)Math.round((tick-first-total+base)*(double)c.getMillisPerTick());
             for(var e:changes) {
                 var r=e.state;
-                System.out.println(tick+" "+ms+" "+(e.added?"start":"end")+" "+r.name+" "+r.serial
+                output.println(tick+" "+ms+" "+(e.added?"start":"end")+" "+r.name+" "+r.serial
                     +" "+r.parent+" "+r.caster+" "+r.ability+" "+info(r.parent)+" "+info(r.caster));
             }
         } finally {changes.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if(!done||output.checkError())throw new IOException("Incomplete connection observation");
+    }
+
     public static void main(String[] args)throws Exception {
         var audit=new ConnectionAudit();
         try(var src=new MappedFileSource(args[0])){new SimpleRunner(src).runWith(audit);}
-        if(!audit.done||System.out.checkError())throw new IOException("Incomplete connection observation");
+        audit.verifyComplete();
     }
 }

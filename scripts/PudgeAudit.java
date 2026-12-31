@@ -21,6 +21,7 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * directly from raw DEM messages without using BattleExport associations. */
 @UsesResources @UsesEntities @UsesStringTable("ModifierNames")
 public final class PudgeAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
     @Insert private Resources resources;
@@ -155,7 +156,7 @@ public final class PudgeAudit {
                         if (x!=null && y!=null) {h.ox=x;h.oy=y;h.hasOrigin=true;}
                     }
                     if (h.hasOrigin) {
-                        System.out.printf(Locale.ROOT,"HOOK %d %d launch %d %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f%n",
+                        output.printf(Locale.ROOT,"HOOK %d %d launch %d %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f%n",
                             tick,ms,h.id,h.caster,h.ox,h.oy,h.ex,h.ey,h.speed,h.maxDist,h.width);
                         h.emittedLaunch=true;
                     }
@@ -166,20 +167,20 @@ public final class PudgeAudit {
                         Float x=ve==null?null:coord(ve,"X"),y=ve==null?null:coord(ve,"Y");
                         if (x!=null && y!=null) {h.cx=x;h.cy=y;h.hasCatch=true;}
                     }
-                    System.out.printf(Locale.ROOT,"HOOK %d %d turn %d %d %d %.1f %.1f %s%n",
+                    output.printf(Locale.ROOT,"HOOK %d %d turn %d %d %d %.1f %.1f %s%n",
                         tick,ms,h.id,h.caught?1:0,h.victim,h.hasCatch?h.cx:h.ex,h.hasCatch?h.cy:h.ey,
                         h.caught?unitInfo(h.victim):"- 0 0");
                     h.emittedTurn=true;
                 }
                 if (h.ended) {
-                    System.out.printf(Locale.ROOT,"HOOK %d %d end %d %d %.1f %.1f%n",
+                    output.printf(Locale.ROOT,"HOOK %d %d end %d %d %.1f %.1f%n",
                         tick,ms,h.id,h.hasAnchor?1:0,h.ax,h.ay);
                     it.remove();
                 }
             }
             for (var ev:modEvents) {
                 Mod r=ev.mod;
-                System.out.printf(Locale.ROOT,"MOD %d %d %s %s %d %d %d %d %.3f %d %s %s%n",
+                output.printf(Locale.ROOT,"MOD %d %d %s %s %d %d %d %d %.3f %d %s %s%n",
                     tick,ms,ev.op,r.name,r.serial,r.parent,r.caster,r.ability,r.duration,r.stacks,
                     unitInfo(r.parent),unitInfo(r.caster));
             }

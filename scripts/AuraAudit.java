@@ -17,11 +17,20 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * Neither the combat log nor the player's pairing decisions are inputs. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class AuraAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     private Entity rules,resource;
     private int first=-1,base;
     private boolean done;
     private boolean itemControls;
+    // The CLI still supports either feed separately. A second observer can
+    // subscribe to the same raw events with its own live-serial table.
+    private AuraAudit controls;
+    void includeControls(java.io.PrintStream stream) {
+        controls = new AuraAudit();
+        controls.itemControls = true;
+        controls.output = stream;
+    }
     private static final Set<String> CONTROLS=Set.of("modifier_sheepstick_debuff",
         "modifier_eul_cyclone","modifier_wind_waker");
     private record Status(String name,int serial,int parent,int caster,int ability,int aura) {}
@@ -32,6 +41,7 @@ public final class AuraAudit {
     private final Set<Integer> enabled=new HashSet<>();
 
     @OnEntityCreated public void create(Entity e) {
+        if (controls != null) controls.create(e);
         if(name(e).endsWith("GamerulesProxy"))rules=e;
         if(name(e).equals("CDOTA_PlayerResource"))resource=e;
     }
@@ -41,17 +51,19 @@ public final class AuraAudit {
         for(int i=0;i<count;i++)if("m_bToggleState".equals(e.getNameForFieldPath(paths[i]))){
             boolean on=Boolean.TRUE.equals(e.getPropertyForFieldPath(paths[i]));
             if(on)enabled.add(e.getHandle());else enabled.remove(e.getHandle());
-            System.out.println(ctx.getTick()+" "+(on?"on":"off")+" "+e.getHandle());
+            output.println(ctx.getTick()+" "+(on?"on":"off")+" "+e.getHandle());
         }
     }
     @OnEntityDeleted public void deleted(Context ctx,Entity e) {
-        if(!done&&enabled.remove(e.getHandle()))System.out.println(ctx.getTick()+" lost "+e.getHandle());
+        if(!done&&enabled.remove(e.getHandle()))output.println(ctx.getTick()+" lost "+e.getHandle());
     }
     @OnStringTableClear public void clear() {
+        if (controls != null) controls.clear();
         live.clear();heroes.clear();changes.clear();enabled.clear();
     }
     @OnStringTableEntry("ActiveModifiers")
     public void sample(StringTable table,int i,String label,skadistats.clarity.protobuf.ByteString data)throws IOException {
+        if (controls != null) { controls.tables = tables; controls.sample(table, i, label, data); }
         if(done)return;
         var x=data==null||data.isEmpty()?null:CDOTAModifierBuffTableEntry.parseFrom(data);
         Status old=live.get(i);
@@ -70,6 +82,7 @@ public final class AuraAudit {
         changes.add(new Change(s,true));
     }
     @OnTickEnd public void tick(Context c,boolean synthetic) {
+        if (controls != null) controls.tick(c, synthetic);
         try {
             if(done||resource==null||rules==null||real(n(rules,"m_pGameRules.m_flGameStartTime"),0)<=0)return;
             int total=integer(n(rules,"m_pGameRules.m_nTotalPausedTicks"),0),tick=c.getTick();
@@ -96,15 +109,20 @@ public final class AuraAudit {
                 // share a hero's combat-log name but has a different handle.
                 int j=heroes.getOrDefault(r.parent,-1);
                 if(j<0&&!itemControls)continue;
-                System.out.println(tick+" "+(change.added?"+":"-")+" "+ms+" "+j+" "+r.name+" "+r.serial+
+                output.println(tick+" "+(change.added?"+":"-")+" "+ms+" "+j+" "+r.name+" "+r.serial+
                     " "+r.parent+" "+r.caster+" "+r.ability+" "+r.aura);
             }
         } finally {changes.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if (controls != null) controls.verifyComplete();
+        if(!done||output.checkError())throw new IOException("Incomplete aura observation");
+    }
+
     public static void main(String[] args)throws Exception {
         var audit=new AuraAudit();
         audit.itemControls=args.length==2&&args[1].equals("--item-controls");
         try(var file=new MappedFileSource(args[0])){new SimpleRunner(file).runWith(audit);}
-        if(!audit.done||System.out.checkError())throw new IOException("Incomplete aura observation");
+        audit.verifyComplete();
     }
 }

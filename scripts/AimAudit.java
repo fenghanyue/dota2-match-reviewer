@@ -17,13 +17,14 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
  * a tick to emit every selected unit's inputs, including moves and stops. */
 @UsesEntities
 public final class AimAudit {
+    java.io.PrintStream output = System.out;
     @Insert private Entities entities;
     private final int tick,source,ability,target;
     private int unitTick=-1,groundTick=-1;
     private double clickX,clickY;
     private final List<CDOTAUserMsg_CreateLinearProjectile> launches=new ArrayList<>();
 
-    private AimAudit(int tick,int source,int ability,int target) {
+    AimAudit(int tick,int source,int ability,int target) {
         this.tick=tick;this.source=source;this.ability=ability;this.target=target;
     }
     private int handle(int index) {
@@ -36,7 +37,7 @@ public final class AimAudit {
         if(tick<0){
             for(int i=0;i<o.getUnitsCount();i++){
                 int actor=handle(o.getUnits(i));
-                if(actor!=0)System.out.println(t+" "+actor+" "+handle(o.getAbilityId())+" "+o.getOrderType()
+                if(actor!=0)output.println(t+" "+actor+" "+handle(o.getAbilityId())+" "+o.getOrderType()
                     +" "+handle(o.getTargetIndex())+" "+o.getUnitsCount()+" "+(o.getQueue()?1:0)
                     +" "+(o.hasPosition()?1:0)+" "+o.getSequenceNumber());
             }
@@ -70,7 +71,7 @@ public final class AimAudit {
             var v=m.getVelocity();
             double angle=Math.atan2(v.getY(),v.getX());
             double ox=m.getOrigin().getX()+16384,oy=m.getOrigin().getY()+16384;
-            System.out.printf(Locale.ROOT,"%d %d %d %.3f %.3f%n",unitTick,groundTick,tick,
+            output.printf(Locale.ROOT,"%d %d %d %.3f %.3f%n",unitTick,groundTick,tick,
                 gap(angle,x-ox,y-oy),gap(angle,clickX-ox,clickY-oy));
         }
     }

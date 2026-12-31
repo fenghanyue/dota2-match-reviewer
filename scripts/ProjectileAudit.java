@@ -20,6 +20,7 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
  * can come from other units, including the previous target of a ricochet. */
 @UsesEntities @UsesResources
 public final class ProjectileAudit {
+    java.io.PrintStream output = System.out;
     @Insert private Entities entities;
     @Insert private Resources resources;
     private Entity rules,players;
@@ -66,7 +67,7 @@ public final class ProjectileAudit {
             target.startsWith("npc_dota_creep_badguys_")||target.startsWith("npc_dota_goodguys_siege")||
             target.startsWith("npc_dota_badguys_siege")||target.startsWith("npc_dota_neutral_")||
             target.equals("npc_dota_roshan")||target.equals("npc_dota_miniboss"));
-        System.out.println("damage "+effect+" "+(unit?1:0));
+        output.println("damage "+effect+" "+(unit?1:0));
     }
     private String resource(long h) {
         var entry=resources.getEntryForResourceHandle(h);
@@ -95,15 +96,19 @@ public final class ProjectileAudit {
                 int[] last=removed.get(m.source);
                 boolean ended=last!=null&&x==null;
                 if(ended){x=(float)last[0];y=(float)last[1];}
-                System.out.println(c.getTick()+" "+ms+" "+m.id+" "+m.source+" "+m.target+" "+m.ability+" "+
+                output.println(c.getTick()+" "+ms+" "+m.id+" "+m.source+" "+m.target+" "+m.ability+" "+
                     m.speed+" "+(m.attack?0:1)+" "+(x==null?0:Math.round(x))+" "+(y==null?0:Math.round(y))+
                     " "+(ended?"removed":m.x!=null?"position":"entity")+" "+(m.attack?"-":resource(m.particle)));
             }
         }finally{shots.clear();removed.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if(!finished||output.checkError())throw new IOException("Incomplete projectile observation");
+    }
+
     public static void main(String[] args)throws Exception {
         var audit=new ProjectileAudit();
         try(var raw=new MappedFileSource(args[0])){new SimpleRunner(raw).runWith(audit);}
-        if(!audit.finished||System.out.checkError())throw new IOException("Incomplete projectile observation");
+        audit.verifyComplete();
     }
 }

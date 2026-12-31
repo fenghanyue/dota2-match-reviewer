@@ -22,6 +22,7 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * directly from raw DEM messages without using BattleExport associations. */
 @UsesResources @UsesEntities @UsesStringTable("ModifierNames")
 public final class LionAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
     @Insert private Resources resources;
@@ -141,14 +142,14 @@ public final class LionAudit {
             if (real(n(rules,"m_pGameRules.m_flGameEndTime"),0)>0) done=true;
             int ms=(int)Math.round((tick-first-total+base)*(double)c.getMillisPerTick());
             for (var l:lineStarts)
-                System.out.printf(Locale.ROOT,"IMPALE %d %d start %d %d %.1f %.1f %.1f %.1f %.1f%n",
+                output.printf(Locale.ROOT,"IMPALE %d %d start %d %d %.1f %.1f %.1f %.1f %.1f%n",
                     tick,ms,l.id,l.source,l.speed,l.dist,l.fowRadius,l.x,l.y);
             for (int id:lineEnds)
-                System.out.println("IMPALE "+tick+" "+ms+" end "+id);
+                output.println("IMPALE "+tick+" "+ms+" end "+id);
             for (var it=fingerParts.values().iterator();it.hasNext();) {
                 FingerPart p=it.next();
                 if (!p.emitted && p.binding>0 && p.victim>0 && p.chain>0) {
-                    System.out.println("FINGER_PART "+tick+" "+ms+" "+p.id+" "+p.binding+" "+p.victim+" "+p.chain
+                    output.println("FINGER_PART "+tick+" "+ms+" "+p.id+" "+p.binding+" "+p.victim+" "+p.chain
                         +" "+unitInfo(p.binding)+" "+unitInfo(p.victim)+" "+unitInfo(p.chain));
                     p.emitted=true;
                 }
@@ -156,7 +157,7 @@ public final class LionAudit {
             }
             for (var ev:modEvents) {
                 Mod r=ev.mod;
-                System.out.printf(Locale.ROOT,"MOD %d %d %s %s %d %d %d %d %.3f %d %s %s%n",
+                output.printf(Locale.ROOT,"MOD %d %d %s %s %d %d %d %d %.3f %d %s %s%n",
                     tick,ms,ev.op,r.name,r.serial,r.parent,r.caster,r.ability,r.duration,r.stacks,
                     unitInfo(r.parent),unitInfo(r.caster));
             }
@@ -164,9 +165,13 @@ public final class LionAudit {
             lineStarts.clear();lineEnds.clear();modEvents.clear();
         }
     }
+    void verifyComplete() throws java.io.IOException {
+        if (!done || output.checkError()) throw new IOException("Incomplete Lion observation");
+    }
+
     public static void main(String[] args) throws Exception {
         var audit=new LionAudit();
         try (var src=new MappedFileSource(args[0])) {new SimpleRunner(src).runWith(audit);}
-        if (!audit.done || System.out.checkError()) throw new IOException("Incomplete Lion observation");
+        audit.verifyComplete();
     }
 }

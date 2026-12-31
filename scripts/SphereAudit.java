@@ -22,6 +22,7 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * In particular Roshan uses the same particle. Never read the exported battle records here. */
 @UsesResources @UsesEntities @UsesStringTable("ModifierNames")
 public final class SphereAudit {
+    java.io.PrintStream output = System.out;
     private static final Pattern EFFECT=Pattern.compile("(.*/)?immunity_sphere(\\..*)?");
     @Insert private StringTables tables;
     @Insert private Entities entities;
@@ -85,7 +86,7 @@ public final class SphereAudit {
                 var table=tables.forName("UnitNames");
                 int i=integer(n(e,"m_iUnitNameStringTableIndex"),-1);
                 String unit=table!=null&&i>=0&&table.hasIndex(i)?table.getNameByIndex(i):"-";
-                System.out.println(tick+" "+ms+" fx "+fx.getKey()+" "+owner+" "+slot+" "+unit);
+                output.println(tick+" "+ms+" fx "+fx.getKey()+" "+owner+" "+slot+" "+unit);
             }
             for (var entry:items.entrySet()) {
                 Entity item=entry.getKey();
@@ -101,14 +102,18 @@ public final class SphereAudit {
                         owner=h;slot=j;cell=i;
                     }
                 }
-                System.out.println(tick+" "+ms+" cd "+id+" "+owner+" "+slot+" "+cell+" "
+                output.println(tick+" "+ms+" cd "+id+" "+owner+" "+slot+" "+cell+" "
                     +previous+" "+cd+" "+status(owner,id));
             }
         } finally {effects.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if (!done||output.checkError()) throw new IOException("Incomplete spell block observation");
+    }
+
     public static void main(String[] args)throws Exception {
         var audit=new SphereAudit();
         try (var src=new MappedFileSource(args[0])) {new SimpleRunner(src).runWith(audit);}
-        if (!audit.done||System.out.checkError()) throw new IOException("Incomplete spell block observation");
+        audit.verifyComplete();
     }
 }

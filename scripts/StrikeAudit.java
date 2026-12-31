@@ -18,6 +18,7 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * from the click, read an exported radius or look at the damage recipients. */
 @UsesEntities @UsesResources
 public final class StrikeAudit {
+    java.io.PrintStream output = System.out;
     private static final Pattern STRIKE=Pattern.compile("(.*/)?monkey_king_strike(_slow_impact)?(\\..*)?");
     @Insert private Entities entities;
     @Insert private Resources resources;
@@ -38,7 +39,7 @@ public final class StrikeAudit {
     public void order(Context ctx,CDOTAUserMsg_SpectatorPlayerUnitOrders o) {
         if(o.getOrderType()!=5||!o.hasPosition())return;
         var pos=o.getPosition();
-        for(int index:o.getUnitsList())System.out.println("O "+ctx.getTick()+" "+handle(index)+" "+
+        for(int index:o.getUnitsList())output.println("O "+ctx.getTick()+" "+handle(index)+" "+
             handle(o.getAbilityId())+" "+pos.getX()+" "+pos.getY());
     }
     @OnMessage(CUserMsg_ParticleManager.class)
@@ -64,7 +65,7 @@ public final class StrikeAudit {
             var t=m.getUpdateParticleEnt();
             if(t.getControlPoint()==0&&t.hasFallbackPosition()){
                 var p=t.getFallbackPosition();
-                System.out.println("H "+ctx.getTick()+" "+contacts.remove(id)+" "+t.getEntityHandle()+
+                output.println("H "+ctx.getTick()+" "+contacts.remove(id)+" "+t.getEntityHandle()+
                     " "+p.getX()+" "+p.getY());
             }
         }
@@ -89,7 +90,7 @@ public final class StrikeAudit {
         }
     }
     @OnTickEnd public void finish(Context ctx,boolean synthetic) {
-        for(var s:packet.values())System.out.println("S "+ctx.getTick()+" "+s.owner+" "+s.controls+" "+
+        for(var s:packet.values())output.println("S "+ctx.getTick()+" "+s.owner+" "+s.controls+" "+
             s.xy[0]+" "+s.xy[1]+" "+s.xy[2]+" "+s.xy[3]+" "+s.radius+" "+s.facing);
         contacts.clear();
         packet.clear();

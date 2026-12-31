@@ -20,6 +20,7 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * caster modifier and damage evidence separate until the replay is checked. */
 @UsesEntities @UsesResources @UsesStringTable("ModifierNames")
 public final class FalconAudit {
+    java.io.PrintStream output = System.out;
     @Insert private Resources resources;
     @Insert private StringTables tables;
     @Insert private Entities entities;
@@ -69,11 +70,11 @@ public final class FalconAudit {
         int idx=e.getModifierClass();
         if(names==null||idx<0||!names.hasIndex(idx)||!"modifier_kez_falcon_rush".equals(names.getNameByIndex(idx)))return;
         if(e.getParent()==e.getCaster()&&activated.add(e.getSerialNum()))
-            System.out.println("buff "+c.getTick()+" "+e.getCaster()+" "+e.getAbility());
+            output.println("buff "+c.getTick()+" "+e.getCaster()+" "+e.getAbility());
     }
     @OnCombatLogEntry public void damage(Context c,CombatLogEntry e) {
         if(live&&e.hasType()&&e.getType().name().equals("DOTA_COMBATLOG_DAMAGE")&&e.hasValue()&&e.getValue()>0&&
-                e.hasInflictorName()&&"kez_falcon_rush".equals(e.getInflictorName()))System.out.println("damage "+c.getTick());
+                e.hasInflictorName()&&"kez_falcon_rush".equals(e.getInflictorName()))output.println("damage "+c.getTick());
     }
     @OnTickEnd public void tick(Context c,boolean synthetic) {
         try{
@@ -83,20 +84,24 @@ public final class FalconAudit {
             for(var m:launches){
                 var dest=entities.getByHandle(m.getTarget());
                 var pos=m.getSourceLoc();
-                System.out.println("shot "+t+" "+m.getHandle()+" "+m.getTarget()+" "+(pos.getX()+16384)+" "+
+                output.println("shot "+t+" "+m.getHandle()+" "+m.getTarget()+" "+(pos.getX()+16384)+" "+
                     (pos.getY()+16384)+" "+(dest==null?"- -":coord(dest,"X")+" "+coord(dest,"Y")));
             }
             for(var pair:effects.entrySet()){
                 Echo e=pair.getValue();
-                System.out.println("particle "+t+" "+pair.getKey()+" "+e.owner+" "+e.anchor+" "+
+                output.println("particle "+t+" "+pair.getKey()+" "+e.owner+" "+e.anchor+" "+
                     e.x+" "+e.y+" "+e.aimX+" "+e.aimY);
             }
             if(real(n(rules,"m_pGameRules.m_flGameEndTime"),0)>0){live=false;finished=true;}
         }finally{effects.clear();launches.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if(!finished)throw new IllegalStateException("Incomplete replay");
+    }
+
     public static void main(String[] args)throws Exception {
         FalconAudit observer=new FalconAudit();
         try(var f=new MappedFileSource(args[0])){new SimpleRunner(f).runWith(observer);}
-        if(!observer.finished)throw new IllegalStateException("Incomplete replay");
+        observer.verifyComplete();
     }
 }

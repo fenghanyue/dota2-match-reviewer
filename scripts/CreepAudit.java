@@ -17,6 +17,7 @@ import skadistats.clarity.source.MappedFileSource;
  */
 @UsesEntities @UsesStringTable("UnitNames")
 public final class CreepAudit {
+    java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     private final Set<Entity> population = new LinkedHashSet<>();
     private final Set<Entity> moved = new HashSet<>();
@@ -76,9 +77,13 @@ public final class CreepAudit {
                     .append(',').append(moved.contains(e)?1:0)
                     .append(',').append(Boolean.TRUE.equals(p(e,"m_bIsAncient"))?1:0);
             }
-            System.out.println(line);
+            output.println(line);
         } finally {moved.clear();}
     }
+    void verifyComplete() throws java.io.IOException {
+        if (!finished||lastSecond<1) throw new IOException("Missing complete match");
+    }
+
     public static void main(String[] args) throws Exception {
         CreepAudit audit=new CreepAudit();
         try(var source=new MappedFileSource(args[0])) {
@@ -89,6 +94,6 @@ public final class CreepAudit {
                 }
             } else new SimpleRunner(source).runWith(audit);
         }
-        if (!audit.finished||audit.lastSecond<1) throw new IOException("Missing complete match");
+        audit.verifyComplete();
     }
 }
