@@ -12,11 +12,13 @@ function statusCatalog(registry) {
   function identify(value) {
     if (!value || typeof value !== 'string') return;
     if (aliases.has(value)) return aliases.get(value);
+    let name = value.startsWith('modifier_') ? value.slice(9) : value;
+    // Internal event IDs are reachable only through explicit aliases.
+    if (name.startsWith('events_')) return;
     if (typeof BattleIndex !== 'undefined') {
       const id = BattleIndex.owner?.(value);
       if (registry.has(id)) return id;
     }
-    let name = value.startsWith('modifier_') ? value.slice(9) : value;
     while (name) {
       if (registry.has(name)) return name;
       const split = name.lastIndexOf('_');
