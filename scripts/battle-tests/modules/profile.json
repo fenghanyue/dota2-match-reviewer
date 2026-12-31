@@ -1,7 +1,27 @@
 {
-  "paths":["parser/replay/ReplayProfile.java","web/replay-profile.js","scripts/test-replay-profile.cjs","parser/tests/ReplayProfileTest.java"],
-  "tests":[
-    {"command":"bash","script":"scripts/test-parser.sh","args":["ReplayProfileTest"]},
-    {"script":"scripts/test-replay-profile.cjs","args":[]}
+  "paths": [
+    "parser/replay/ReplayProfile.java",
+    "web/replay-profile.js",
+    "scripts/test-replay-profile.cjs",
+    "parser/tests/ReplayProfileTest.java",
+    "scripts/profile-player.cjs",
+    "scripts/test-profile-player.cjs"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "ReplayProfileTest"
+      ]
+    },
+    {
+      "script": "scripts/test-replay-profile.cjs",
+      "args": []
+    },
+    {
+      "script": "scripts/test-profile-player.cjs",
+      "args": []
+    }
   ]
 }
