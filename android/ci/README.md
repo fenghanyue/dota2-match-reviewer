@@ -37,3 +37,5 @@ node scripts/run-battle-tests.cjs --module android-camera
 ```
 
 `android/test/camera` 仅随临时测试 APK 安装。与原始 DEM 导入计时分开运行，镜头测量范围从已保存录像进入播放页后开始。测试开启标准内存回收，按照每一轮的实际样本求 P95，再取三轮中位数。导入任务沿用原有脚本的 P95 下标 `floor(0.95 × (n - 1))`，镜头任务与桌面播放测试统一用 `min(n - 1, floor(0.95 × n))`，均从零开始。
+
+镜头测试的渲染进程由系统服务采集。API 34 的 `dumpsys meminfo --local PID` 读取内核统计并在系统进程打印同一项 `TOTAL PSS`。这样可以避免默认详细报告请求 WebView 沙箱进程回传堆细节。每次读数前后都查唯一的渲染进程号，发生替换、无进程、多进程或读不到 PSS 时该轮失败。应用进程单独读取 `Debug.getPss()`。两版使用同一个测试 APK 驱动，采样点位于播放和跳转计时之外。

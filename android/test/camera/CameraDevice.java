@@ -77,7 +77,11 @@ public final class CameraDevice extends Instrumentation {
 
   private JSONObject memory() throws Exception {
     if (renderer != rendererPid()) throw new IOException("WebView process changed");
-    String report = shell("dumpsys meminfo " + renderer);
+    // Ask system_server for the same process PSS. The default dump calls
+    // back into the sandboxed WebView through Binder for heap details and
+    // crashes its renderer on the API 34 test image (WebView 113).
+    String report = shell("dumpsys meminfo --local " + renderer);
+    if (renderer != rendererPid()) throw new IOException("Renderer changed during PSS sample");
     Matcher total = Pattern.compile("TOTAL PSS:\\s*([0-9,]+)").matcher(report);
     if (!total.find()) throw new IOException("No renderer PSS");
     long rendererKiB = Long.parseLong(total.group(1).replace(",", ""));
