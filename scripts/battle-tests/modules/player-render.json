@@ -15,9 +15,15 @@
   "scripts/compare-player.cjs",
   "scripts/test-player-compare.cjs",
   "scripts/bundle-battle-styles.cjs",
-  "scripts/test-player-styles.cjs"
+  "scripts/test-player-styles.cjs",
+  "scripts/compare-player-pixels.cjs",
+  "scripts/test-player-pixels.cjs"
  ],
  "tests": [
+  {
+   "script": "scripts/test-player-pixels.cjs",
+   "args": []
+  },
   {
    "script": "scripts/test-player-styles.cjs",
    "args": []
