@@ -141,6 +141,12 @@ python3 scripts/collect-battle-evidence.py "$DEMS" raw \
 
 [构建脚本](../../../scripts/build-battle-audits.py)只在测试专用参数文件中加入各自的观察类，编译时校验它们与正式解析器输入的隔离。用 `node scripts/run-battle-tests.cjs --module audit-observers --out results/audits` 检查 14 个观察器、147 局登记、39 份追加记录和台账表头。三局取证复核使用同一份归档，9165034472、9166189909、9166599927 分别为 12、12、13 路，重组前后 37 份 gzip 文件的 SHA-256 全部一致。
 
+天生技能的 27 局核对沿用 `python3 scripts/audit-battle-innates.py "$DEMS" report`，其中 `report` 是含 `inventory.tsv` 的统计目录。寒冬飞龙的[古龙诗集专项](../../../battle/items/item_eldwurms_edda/audit/innate.py)单独声明九局、字段与验收条件。使用下列入口可直接复用同一次原始包采集。每局先检查比赛编号、原始录像和证据流摘要，再验证 17 列的变化记录。九个文件共 515 行，与各自原始流解压后逐字节一致。
+
+```bash
+python3 scripts/audit-battle-innates.py --edda --raw raw "$DEMS" results/edda-packets
+```
+
 真实回放的旧版对照按 [legacy.csv](../../../scripts/fixtures/battle/legacy.csv) 列出的提交生成，放到 `legacy/脚本名/比赛编号.json`。35 个脚本与比赛的配对保留各自的原始输入。地图升级另用 v0.7.0 对前 133 局生成 `legacy/map-upgrade/比赛编号.json`。
 
 ## 完整回归与恢复

@@ -12,7 +12,9 @@
     "scripts/battle-tests/audits.json",
     "scripts/battle-tests/audits.py",
     "scripts/battle-tests/test-audits.py",
-    "scripts/battle-tests/test-audits.sh"
+    "scripts/battle-tests/test-audits.sh",
+    "scripts/InnateAudit.java",
+    "scripts/audit-battle-innates.py"
   ],
   "tests": [
     {

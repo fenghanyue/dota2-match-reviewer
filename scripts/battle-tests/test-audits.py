@@ -1,6 +1,8 @@
 """Validate raw observers against the fixed corpus without parsing a DEM."""
 import bz2
 import csv
+import gzip
+import json
 from pathlib import Path
 import runpy
 import tempfile
@@ -51,4 +53,34 @@ for invalid in ([line.replace('id', 'other')], [line.replace('19', '20')], [line
     except ValueError:
         continue
     raise AssertionError('Conflicting or unrelated tick observation accepted')
+innate = runpy.run_path(str(root / 'scripts/audit-battle-innates.py'))
+with tempfile.TemporaryDirectory() as stage:
+    folder = Path(stage)
+    sample = {'id': 'sample', 'sha256': 'expected digest'}
+    directory = folder / sample['id']
+    directory.mkdir()
+    archive = directory / 'test.gz'
+    archive.write_bytes(gzip.compress(b'row'))
+    info = {'id': sample['id'], 'dem': sample['sha256'],
+            'sha256': {archive.name: innate['RAW']['digest'](archive)}}
+    receipt = directory / 'evidence.json'
+    receipt.write_text(json.dumps(info))
+    assert innate['recorded'](folder, sample, 'test') == 'row'
+    for key in ['id', 'dem']:
+        receipt.write_text(json.dumps({**info, key: 'wrong'}))
+        try:
+            innate['recorded'](folder, sample, 'test')
+        except ValueError:
+            continue
+        raise AssertionError(f'Altered receipt {key} accepted')
+    receipt.write_text(json.dumps(info))
+    archive.write_bytes(gzip.compress(b'other row'))
+    try:
+        innate['recorded'](folder, sample, 'test')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Altered packet archive accepted')
+for reader in innate['diagnostics']().values():
+    reader['test']()
 print(f'PASS {len(observers)} observers, {len(samples)} replays, {sum(map(len, optional.values()))} ledger observations')
