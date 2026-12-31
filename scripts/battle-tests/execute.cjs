@@ -4,6 +4,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {withCache} = require('./build-cache.cjs');
+const {pairInputs} = require('./pairs.cjs');
 const {stageInputs, digest, checkIdentity} = require('./inputs.cjs');
 
 function execute(test, options, catalog, cache) {
@@ -11,9 +12,10 @@ function execute(test, options, catalog, cache) {
   fs.mkdirSync(out);
   const tmp = fs.mkdtempSync(path.join(out, 'work-'));
   try {
-    const task = stageInputs(test, options, catalog, tmp, out);
+    const stage = test.pair ? pairInputs : stageInputs;
+    const task = stage(test, options, catalog, tmp, out);
     if (task.missing.length) return {status: 'missing', missing: task.missing};
-    if (test.stage === 'bytes') {
+    if (test.stage === 'bytes' && !test.pair) {
       assert.equal(test.ids.length, 1, 'compare one export at a time');
       checkIdentity(task.original, test.ids[0]);
       if (test.script === 'byte-comparison') {

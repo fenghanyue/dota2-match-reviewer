@@ -40,6 +40,28 @@ try {
   assert.throws(() => check(expected), /wrong replay/);
   fs.unlinkSync(before);
   assert.deepEqual(check(expected).missing, [before]);
+  const group = 'compare-group.cjs';
+  fs.writeFileSync(path.join(root, group), `
+    const fs = require('node:fs'), assert = require('node:assert/strict');
+    const rows = process.argv.slice(2).map(dir =>
+      fs.readdirSync(dir).sort().map(file => JSON.parse(fs.readFileSync(require('path').join(dir,file))).v));
+    assert.deepEqual(rows, [[1,2],[3,4]]);
+  `);
+  const second = '1234567891';
+  const next = path.join(options.replays, second + '.json');
+  const pair = (order = ['baseline','current']) => execute({
+    key:'group-' + serial++, script:group, stage:'bytes', ids:[id, second], old:[], pair:order
+  }, options, {});
+  fs.writeFileSync(before, record(1));
+  fs.writeFileSync(path.join(options.baseline, second + '.json'), JSON.stringify({id:second,v:2}));
+  fs.writeFileSync(path.join(options.replays, 'unrelated.json'), record(10));
+  assert.deepEqual(pair().missing, [next]);
+  fs.writeFileSync(next, record(4));
+  assert.throws(() => pair(), /wrong replay/);
+  fs.writeFileSync(next, JSON.stringify({id:second,v:4}));
+  assert.equal(pair().status, 'passed');
+  assert.equal(pair(['current','baseline']).status, 'failed');
+  assert.throws(() => pair(['current','current']), assert.AssertionError);
   console.log('PASS strict raw comparison, independent proof, malformed, missing and altered pairs');
 } finally {
   fs.rmSync(root, {recursive:true, force:true});

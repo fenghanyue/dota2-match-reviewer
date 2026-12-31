@@ -176,6 +176,8 @@ node scripts/run-battle-tests.cjs --stage bytes --baseline before --replays expo
 
 `bytes` 对每局执行严格的 SHA-256 比较。即使某个来源已经解释差异，原始比较仍保留 `failed` 和两个摘要，命令返回非零。9165190982 另有[凤凰专项核对](../../../battle/heroes/phoenix/verify_sun_ray.py)。它先锁定原始导出，核对 7 个光束与施法时间的关系，逐字节验证唯一变化为 7 个晚到的引用改成 `-1`。两条结果独立，记录在各自的日志与 `results.ndjson` 中。用 `--id 9165190982` 可以单独复现。
 
+同一 `bytes` 阶段还运行[祈求者](../../../battle/heroes/invoker/audit/specialty.py)与[巫医麻痹药剂](../../../battle/heroes/witch_doctor/audit/cask.cjs)的两组原始对照，分别需要 17 和 25 局。共 165 个逐局摘要、1 个凤凰专项和 2 个整组对照。每组按脚本原有的参数顺序隔离两个输入目录，命中其中一局时保留整组。漏局、文件名与内容不同、目录顺序反转均由运行器反例覆盖。分别传 `--only byte-comparison`、`--only verify_sun_ray.py`、`--only audit-invoker-specialty.py`、`--only audit-witch-doctor-cask.cjs` 可逐项复现。`--stage real` 中另有巫医 25 局状态与守卫统计。
+
 `--root` 指向独立的旧检出。两个版本都需要同一组离线资源和各自对应的页面脚本。正式页面沿用原来的截图条件、筛选、缩放和移动端检查。额外使用 Android 运行时的复测可独立进行。
 
 ```bash
