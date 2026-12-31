@@ -1,0 +1,6 @@
+{
+  "paths": ["scripts/audit-battle-models.cjs"],
+  "tests": [
+    {"script": "scripts/audit-battle-models.cjs", "args": []}
+  ]
+}
