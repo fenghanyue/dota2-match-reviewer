@@ -4,10 +4,22 @@ import sys
 import unittest
 
 sys.dont_write_bytecode = True
-from verify import ORIGINAL, git, ledger, observations, same_clock
+from verify import ORIGINAL, git, ledger, observations, per_match, same_clock
 
 
 class CheckClock(unittest.TestCase):
+    def test_samples(self):
+        content = git('show', ORIGINAL + ':docs/battle/7.42/innates.tsv')
+        reports = per_match(content)
+        self.assertEqual((len(reports), sum(r['rows'] for r in reports)), (27, 272))
+        self.assertEqual(len({r['rawSHA256'] for r in reports}), 27)
+        with self.assertRaisesRegex(ValueError, 'Incomplete raw rows'):
+            per_match(content[:-1])
+        with self.assertRaisesRegex(ValueError, 'Incomplete raw rows'):
+            per_match(content.replace(b'\n', b'\r\n'))
+        with self.assertRaisesRegex(ValueError, 'Unregistered raw rows'):
+            per_match(content + b'unknown\textra\n')
+
     def test_ledger(self):
         content = git('show', ORIGINAL + ':docs/battle/7.42/innates.tsv')
         self.assertEqual(len(ledger(content)), 272)

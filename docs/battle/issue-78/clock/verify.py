@@ -22,6 +22,21 @@ def ledger(content):
     return indexed
 
 
+def per_match(content):
+    """Preserve delimiters, empty trailing fields and each row's terminating LF."""
+    rows = content.splitlines(keepends=True)[1:]
+    reports = []
+    for match in AUDIT['SAMPLES']:
+        selected = [r for r in rows if r.startswith((match + '\t').encode())]
+        if not selected or any(not r.endswith(b'\n') or b'\r' in r for r in selected):
+            raise ValueError('Incomplete raw rows for ' + match)
+        reports.append({'id': match, 'demSHA256': SAMPLES[match]['sha256'], 'rows': len(selected),
+                        'rawSHA256': sha256(b''.join(selected)).hexdigest()})
+    if sum(r['rows'] for r in reports) != len(rows):
+        raise ValueError('Unregistered raw rows')
+    return reports
+
+
 def elapsed(values):
     tick, start, paused = (int(values[i]) for i in (2, 3, 4))
     return int((Decimal(tick - start - paused) * Decimal(values[8])).quantize(
@@ -99,7 +114,8 @@ def compare(before_bytes, current_bytes, observe):
         'archiveSha256': sha256(archived_bytes).hexdigest(),
         'beforeSha256': sha256(before_bytes).hexdigest(), 'currentSha256': sha256(current_bytes).hexdigest(),
         'matches': len(AUDIT['SAMPLES']), 'rows': len(before), 'keys': len({k[1] for k in before}),
-        'differentArchiveRows': sum(map(len, changed.values())), 'proofs': proofs
+        'differentArchiveRows': sum(map(len, changed.values())), 'proofs': proofs,
+        'beforeSamples': per_match(before_bytes), 'currentSamples': per_match(current_bytes)
     }
 
 
