@@ -23,6 +23,8 @@ function execute(test, options, catalog) {
     const invocation = command === 'node' ? [process.execPath, '--expose-gc', script] : [command, script];
     const args = invocation.slice(1).concat(task.args);
     const env = {...process.env};
+    // An outer player smoke run must never narrow the recorded suite.
+    delete env.PLAYER_TEST_OWNERS;
     if (test.stage === 'page') {
       // Keep the complete production-page route even if a local shell is
       // configured for single-shot previews.

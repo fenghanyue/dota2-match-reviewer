@@ -1,4 +1,4 @@
 {
   "paths": ["scripts/battle-tests/", "scripts/run-battle-tests.cjs", "scripts/index-battle-samples.cjs", "scripts/fixtures/battle/"],
-  "tests": [{"script": "scripts/battle-tests/test-runner.cjs", "args": []}, {"script":"scripts/battle-tests/test-dependencies.cjs", "args": []}]
+  "tests": [{"script": "scripts/battle-tests/test-runner.cjs", "args": []}, {"script":"scripts/battle-tests/test-dependencies.cjs", "args": []}, {"script": "scripts/battle-tests/test-page.cjs"}]
 }
