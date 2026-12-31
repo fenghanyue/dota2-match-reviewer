@@ -29,3 +29,18 @@
 | 9165539324 `item_red_ledger` | [新版实录检查初跑](results/trace-first.json)中有 1 项失败。09:29.033 连续 3 条状态开始，前两条当刻结束，第三条到 11:18.667 移除。初版新增检查取了第一条去查第三条的移除时间。两版导出及三个状态对象、全选时结束前的图标逐字段一致。 | [本物品验收](../../../battle/items/item_red_ledger/trace.cjs) |
 
 [五个独立实录例子](examples.md)和[测试模块说明](tests.md)提供定点复核命令。版本比较中，原有显示规则优先。新增的观测、计时与反例只用于验收。历史清单中的证据不足项与迁移验证分别记录在[逐项清单](migration.tsv)。
+
+## 逐字节检查发现的迁移回归
+
+下面两项来自迁移中间版的解析器。先比较完整导出，再按每行的施法编号回查对应技能。保留这次失败发现的行数，便于复查修复范围。
+
+| 比赛 | 中间版与主线相比 | 处理和反例 |
+| --- | --- | --- |
+| 9167815374 | 1,768 条飞行记录中缺 60 条、360 条位移中缺 56 条，均属 `shredder_timber_chain`。第 1 号槽位的路径也发生变化。 | [伐木机](../../../battle/heroes/shredder/HeroShredderEvents.java)在等待第一个控制点重新绑定时落入了第四次快照的清理逻辑。恢复原有的接触、销毁与超时条件。[独立断言](../../../battle/heroes/shredder/HeroShredderChainTest.java)覆盖第十次更新后的未命中、重复回调、1,200 毫秒边界和销毁。 |
+| 9169499983 | `tinker_keen_teleport` 缺 147 条位移，另有 207 条引导记录不同。第一次出现在 403.133 秒开始的第 294 号施法。 | [原始状态](../../../parser/battle/BattleStatusInput.java)在本包内按状态名和完整技能句柄提供原始终点字段。[修补匠](../../../battle/heroes/tinker/HeroTinkerChannel.java)独立判定传送结束与实际落点。[独立断言](../../../battle/heroes/tinker/HeroTinkerChannelTest.java)加入同名不同句柄、同句柄不同状态、另一施法先结束、缺到达证据、下一包和清表。 |
+
+两项新断言分别在修复前的 Java 类上触发失败，在修复后的类上通过。测试可一起运行，也可只传入一个类名。
+
+```sh
+bash scripts/test-parser.sh HeroShredderChainTest HeroTinkerChannelTest
+```
