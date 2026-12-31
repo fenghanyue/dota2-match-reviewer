@@ -1,0 +1,20 @@
+{
+  "paths": [
+    "scripts/compare-battle-rules.cjs",
+    "scripts/audit-battle-ga-sb-dk.cjs"
+  ],
+  "tests": [
+    {
+      "script": "scripts/compare-battle-rules.cjs",
+      "select": "owners",
+      "ownerFile": "rule-audit.cjs",
+      "args": ["--self-test"]
+    },
+    {
+      "script": "scripts/audit-battle-ga-sb-dk.cjs",
+      "select": "owners",
+      "ownerFile": "native-audit.cjs",
+      "args": ["--self-test"]
+    }
+  ]
+}
