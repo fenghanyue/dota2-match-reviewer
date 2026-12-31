@@ -3,6 +3,7 @@ import argparse
 import csv
 import hashlib
 import json
+import runpy
 import sys
 from collections import Counter
 from pathlib import Path
@@ -53,6 +54,7 @@ def read(directory, match):
     return {
         "sha": hashlib.sha256(data).hexdigest(),
         "roster": document["heroNames"],
+        "regions": battle.get("regions", []),
         "casts": resolve(battle, "casts"),
         "hits": resolve(battle, "hits"),
     }
@@ -79,12 +81,44 @@ def verify(old, before, current):
     assert before == current, "export digest, roster or exact ordered events changed"
 
 
+def field_checks():
+    handlers = {}
+    for source in Path(__file__).resolve().parent.glob("observations/*/history_fields.py"):
+        spec = runpy.run_path(str(source))
+        for match, table in spec["TARGETS"]:
+            key = source.parent.name, match, table
+            assert key not in handlers
+            handlers[key] = spec["check"]
+    return handlers
+
+
+def check_cells(handlers, owner, match, table, keys, old, prior):
+    left = [r for r in old[table] if r[1] in keys]
+    right = [r for r in prior[table] if r[1] in keys]
+    verify_fields = handlers.pop((owner, match, table), None)
+    if not verify_fields:
+        assert left == right, (owner, match, table, "inspect historical event difference")
+        return "-"
+    assert left != right
+    result = verify_fields(match, table, left, right, prior)
+    # A missing row, repeated row or changed timestamp must never check out.
+    altered = [(right[0][0] + 1, *right[0][1:]), *right[1:]]
+    for wrong in [right[:-1], [*right, right[-1]], altered]:
+        try:
+            verify_fields(match, table, left, wrong, prior)
+        except AssertionError:
+            continue
+        raise AssertionError((owner, match, table, "accepted corrupted historical event"))
+    return result
+
+
 def inspect(legacy, before, current):
+    handlers = field_checks()
     tests, fixtures = registrations()
     columns = [
         "历史任务", "来源", "比赛", "历史提交", "历史文件 SHA-256", "两版共同文件 SHA-256",
         "事件", "历史行", "13d3fb0 行", "内容相同行", "全体同序相等",
-        "来源历史行", "来源13d3fb0 行", "来源同序相等", "来源仅旧侧", "来源仅 13d3fb0",
+        "来源历史行", "来源13d3fb0 行", "来源同序相等", "来源仅旧侧", "来源仅 13d3fb0", "已核对历史变化",
     ]
     rows = []
     for item in fixtures:
@@ -98,7 +132,9 @@ def inspect(legacy, before, current):
             rows.append([
                 script, owner, match, item["commit"], old["sha"], prior["sha"],
                 field, *delta(old[field], prior[field], keys),
+                check_cells(handlers, owner, match, field, keys, old, prior),
             ])
+    assert not handlers, list(handlers)
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(columns)
     writer.writerows(rows)
@@ -107,6 +143,9 @@ def inspect(legacy, before, current):
 def test():
     tests, fixtures = registrations()
     assert len(tests) == 16 and len(fixtures) == 35
+    registered = {(owner, match) for owner, _, ids in tests.values() for match in ids}
+    for owner, match, field in field_checks():
+        assert field in ("hits", "casts") and (owner, match) in registered
     row = [120, 0, -1] + [0] * 20 + [1, 2]
     first = resolve({"names": ["key", "actor"], "casts": [row]}, "casts")
     other = row.copy()
