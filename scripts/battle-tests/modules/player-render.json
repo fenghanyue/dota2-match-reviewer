@@ -1,0 +1,1 @@
+{"paths":["web/battle-view/","web/battle-draw.js","web/replay/","web/replay.js","web/battle-view.js","web/replay.html","scripts/test-player-render.cjs","scripts/bundle-battle-view.cjs","scripts/player-source.cjs"],"tests":[{"script":"scripts/test-player-render.cjs","args":[]}]}

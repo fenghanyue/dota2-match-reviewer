@@ -1695,56 +1695,7 @@ function project(x,y){
  const [u,v]=pos(x,y);
  return [u*zoom+panX*100,v*zoom+panY*100];
 }
-function spreadPins(points,w,h,size,anonymous){
- const half=size/2+3, gap=size+(mapUI?8:4);
- // Prefer keeping the selected hero in place. Equal coordinates use a
- // deterministic direction so a dense group stays stable on reverse seek.
- for(let step=0;step<24;step++){
-  let moved=false;
-  for(let i=0;i<points.length;i++){
-   const p=points[i];
-   for(let j=0;j<i;j++){
-    const q=points[j],dx=p.u-q.u,dy=p.v-q.v,dist=Math.hypot(dx,dy);
-    if(dist>=gap-.01)continue;
-    const a=dist?dx/dist:Math.cos(i+j),b=dist?dy/dist:Math.sin(i+j);
-    const delta=gap-dist,share=detail&&!anonymous?.has(who)&&p.i===who ? .14 : detail&&!anonymous?.has(who)&&q.i===who ? .86 : .5;
-    p.u+=a*delta*share;p.v+=b*delta*share;
-    q.u-=a*delta*(1-share);q.v-=b*delta*(1-share);
-    moved=true;
-   }
-  }
-  for(const p of points){
-   p.u=clamp(p.u,half,w-half);p.v=clamp(p.v,half+3,h-half-4);
-   if(mapUI){
-    const strip=$('#quickLayers').hidden?41:79;
-    const left=view==='all'?83:108;
-    if(p.v<41+half&&p.u<left+half)p.v=41+half;
-    if(p.v<strip+half&&p.u>w-(strip===41?82:215)-half)p.v=strip+half;
-   }
-  }
-  if(!moved)break;
- }
- // At a corner, pushing both pins apart and clamping can keep sending
- // them to exactly the same position. Re-place only unresolved neighbours
- // on the nearest available ring. Leave world anchors x/y untouched.
- if(!mapUI)return;
- const placed=[],strip=$('#quickLayers').hidden?41:79;
- const free=(x,y)=>x>=half&&x<=w-half&&y>=half+3&&y<=h-half-4&&
-  !(y<41+half&&x<(view==='all'?83:108)+half)&&!(y<strip+half&&x>w-(strip===41?82:215)-half)&&
-  placed.every(q=>Math.hypot(x-q.u,y-q.v)>=size+1);
- for(const pin of points){
-  if(!free(pin.u,pin.v)){
-   search:for(let ring=1;ring<=12;ring++){
-    const radius=ring*gap/2;
-    for(let i=0;i<ring*8;i++){
-     const a=i*Math.PI/(ring*4),x=pin.u+radius*Math.cos(a),y=pin.v+radius*Math.sin(a);
-     if(free(x,y)){pin.u=x;pin.v=y;break search}
-    }
-   }
-  }
-  placed.push(pin);
- }
-}
+const layoutPortraits=ReplayPanels.createPortraitLayout({$,color,canDraw,clamp});
 function renderMap(){
  const m=$('.map'),w=m.clientWidth,h=m.clientHeight;
  if(!w||!h||!frames.length)return;
@@ -1763,87 +1714,8 @@ function renderMap(){
  terrain?.update(w,h,zoom,panX,panY);
  const towerRows=new Map((frame[3]??[]).filter(Array.isArray).map(r=>[r[0],r]));
  const fixed=towers.map(t=>tower(t,towerRows)).join('');
- const points=[];
- rows.forEach((r,i)=>{
-  const ward=scene?.wardForms?.get(i),egg=scene?.phoenixEggForms?.get(i);
-  if(egg&&!egg.enabled)return;
-  if(ward?!ward.enabled:!egg&&(!r||!valid(r[0])||!valid(r[1])||!canDraw(i,r)))return;
-  const location=egg?egg.point:ward?ward.point:battle?.enhanced?battle.hero(i,time,view):r[2]>0?r.slice(0,2):null;
-  if(!location)return;
-  const [u,v]=project(...location);
-  const x=u*w/100,y=v*h/100;
-  // Displacement can briefly push a live hero just past the bottom of
-  // the artwork. Keep intersecting pins selectable in the full-map view.
-  // The world point and the manually cropped viewport stay unchanged.
-  const edge=battle?.enhanced&&zoom===1?size/2:0;
-  if(x< -edge||x>w+edge||y< -edge||y>h+edge)return;
-  // Leave a clear gap around the attack anchor and the ends of short
-  // chains. Only the label moves, never the world coordinates.
-  let dy=0;
-  if(zoom>=3){
-   if(scene?.sleight?.actor===i)dy=size*1.22;
-   else if(scene?.chains.some(c=>c.target===i))dy=-size*.87;
-   else if(scene?.rifts.some(c=>c.target===i))dy=(i===scene.rifts[0].actor?1:-1)*size*1.35;
-   else if(scene?.remnants.some(r=>{const [a,b]=project(...r.point);return Math.hypot(a*w/100-x,b*h/100-y)<size*.92}))dy=size*1.08;
-  }
-  points.push({x,y,u:x,v:y+dy,i,ward,egg});
- });
- const allies=[];
- for(const [n,r] of (scene?.replicas||[]).entries()){
-  const [u,v]=project(...r.point),x=u*w/100,y=v*h/100;
-  if(x<0||x>w||y<0||y>h)continue;
-  const pin={x,y,u:x,v:y,i:r.model,copy:r,id:r.anonymous?'fog'+n:'copy'+r.handle+'-'+r.serial};
-  if(r.anonymous)points.push(pin);else allies.push(pin);
- }
- spreadPins(points,w,h,size,scene?.anonymous);
- // Smaller friendly copies keep their own anchor. Move only the portrait
- // if it would cover another portrait, then draw a leader back to the unit.
- const small=zoom<2?10:zoom<3?16:22;
- for(const pin of allies){
-  search:for(let ring=0;ring<=5;ring++){
-   for(let step=0;step<Math.max(1,ring*8);step++){
-    const angle=step*Math.PI/(4*ring||1),d=ring*small*.6;
-    const x=pin.x+d*Math.cos(angle),y=pin.y+d*Math.sin(angle);
-    if(scene.rifts.some(r=>{
-     const [a,b]=project(...r.dest);
-     return Math.hypot(x-a*w/100,y-b*h/100)<size*1.1;
-    }))continue;
-    if(x<small/2||y<small/2||x>w-small/2||y>h-small/2||
-       points.some(q=>Math.hypot(x-q.u,y-q.v)<(small+(q.small||size))/2+2))continue;
-    pin.u=x;pin.v=y;break search;
-   }
-  }
-  pin.small=small;points.push(pin);
- }
- const lines=points.filter(p=>Math.hypot(p.u-p.x,p.v-p.y)>size*.35).map(p=>
-  '<g style="color:'+color(p.i)+'"><path d="M'+p.x+' '+p.y+'L'+p.u+' '+p.v+'" stroke="currentColor" stroke-width="1.4"/><circle cx="'+p.x+'" cy="'+p.y+'" r="2.3" fill="currentColor"/></g>'
- ).join('');
- const pins=points.map(p=>{
-  const r=rows[p.i],marks=p.ward||p.egg||p.copy?null:scene?.badges.get(p.i);
-  if(p.copy){
-   const {anonymous,hp}=p.copy,venge=p.copy.key==='vengefulspirit_command_aura';
-   const bar=hp&&(anonymous||venge||zoom>=3||data.heroNames[p.i]==='terrorblade')?'<span class="pinHealth"><i style="width:'+hp+'%"></i></span>':'';
-   return {i:p.i,id:p.id,cls:'marker'+(anonymous?'':' battleReplica'),label:'选择'+name(data.heroNames[p.i])+(anonymous?'':venge?' · 神杖幻象':' · 幻象'),
-    layout:'--team:'+color(p.i)+';--size:'+(p.small||size)+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px',
-    html:Replay.minimapIcon(data.heroNames[p.i])+bar+
-     (p.copy.meta?'<span class="mapState mapStateIcon mapStateDetail mapStateDetail-tb-copy" aria-label="魔化">'+img('spell','terrorblade_metamorphosis')+'</span>':'')};
-  }
-  const hp=!p.ward&&!p.egg&&r[3]>0&&r[2]>0?'<span class="pinHealth"><i style="width:'+clamp(Math.round(r[2]/r[3]*100),1,100)+'%"></i></span>':'';
-  const mark=marks?.length?BattleView.badge(marks,scene,p,points,size,w,h):'';
-  const state=marks?.length?' · '+(Replay.effect[marks[0].key]?.[0]||BattleIndex.generic(marks[0].rank)):'';
-  const waving=scene?.moves.some(m=>m.actor===p.i&&m.key==='morphling_waveform'&&!m.ended);
-  const flying=scene?.moves.some(m=>m.actor===p.i&&m.key==='storm_spirit_ball_lightning'&&!m.ended);
-  const jumping=scene?.moves.some(m=>m.actor===p.i&&m.key==='earthshaker_enchant_totem');
-  const petrified=!!scene?.earthSpiritStates&&[...scene.earthSpiritStates.values()].some(m=>m.mode===2&&!m.stone&&m.target===p.i);
-  const cls='marker '+(marks?.some(m=>m.detail==='pa-blur')?'battleBlur ':'')+(jumping?'battleLeap ':'')+(flying?'battleLightning ':'')+(waving?'battleWaveform ':'')+(petrified?'battlePetrified ':'')+(p.ward?'battleWardForm ':'')+(marks?.some(m=>m.detail==='sd-disrupt')?'battleDisruption ':'')+(marks?.some(m=>m.detail==='weaver-shukuchi'||m.detail==='pl-invisible'||m.detail==='riki-fade')?'battleShukuchi ':'')+(detail&&p.i===who?'chosen':''),label=p.egg?'选择凤凰 · 超新星':p.ward?'选择巫医 · 魔晶守卫':'选择'+name(data.heroNames[p.i])+state;
-  const layout='--team:'+color(p.i)+';--size:'+size+'px;left:'+p.u.toFixed(2)+'px;top:'+p.v.toFixed(2)+'px';
-  const rolling=scene?.snowballs?.some(m=>m.actor===p.i);
-  const html=(p.egg?img('spell','phoenix_supernova'):rolling?img('spell','tusk_snowball'):p.ward?img('spell','witch_doctor_death_ward'):Replay.minimapIcon(data.heroNames[p.i]))+hp+mark;
-  return {i:p.i,cls,label,layout,html};
- });
- const anchor=scene?.sleight?.point,xy=anchor?project(...anchor):null;
- const spark=xy?'<i class="fistAnchor" aria-hidden="true" style="left:'+xy[0]+'%;top:'+xy[1]+'%"></i>':'';
- const background=fixed+spark+'<svg class="pinline" aria-hidden="true">'+lines+'</svg>';
+ const portraitLayout=layoutPortraits(rows,{project,w,h,size,zoom},{mapUI,battle,scene,time,heroNames:data.heroNames},{detail,who,view});
+ const {points,pins}=portraitLayout,background=fixed+portraitLayout.background;
  if(mapUI)mapUI.updatePins(background,pins);
  else setMarkup('#dots',background+pins.map(p=>'<button class="'+p.cls+'" data-pick="'+p.i+
   '" aria-label="'+esc(p.label)+'" style="'+p.layout+'">'+p.html+'</button>').join(''));

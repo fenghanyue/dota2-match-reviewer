@@ -1,0 +1,120 @@
+register('silencer',{
+ colors:{'silencer_last_word':'#e6a3ff','silencer_global_silence':'#ff9fc7','silencer_curse_of_the_silent':'#be9dff'}
+},({switchText,switchName,title,art,color,esc})=>{
+ function cast({points,scene,time,viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
+  if (c.superseded) return;
+  const pin = points.find(q => q.i === c.actor),
+    k = c.key;
+  const unit = scene.areas.find(z => z.replica && z.cast === c.cast);
+  const a = pin && !c.spirit && !c.inFlight ? [pin.u, pin.v] : px(unit?.point ?? c.point);
+  if (c.aim && c.origin[0] > 0 && time - c.at < 500) arrow(px(c.origin), px(c.aim), '#e1f7ffbb', 1.1, true);
+  if (scene.flights.some(f => f.cast === c.cast && f.key === k)) return;
+  if (scene.channels.some(ch => ch.bar && !ch.interrupted && ch.cast === c.cast && ch.key === k)) return;
+  const suffix = c.interrupted ? ' · 中断' : c.toggle === 8 || c.toggle === 16 ? ' · ' + switchText(k, c.toggle === 8) : c.trigger ? ' · 触发' : '';
+  const caption = '' + (c.toggle ? switchName(k) : title(k)) + suffix;
+  label(k, a, 6, -1.1, art(k), zoom >= 2 || c.interrupted ? caption : '', color(k), suffix || unit ? null : c.cast);
+ }
+ function action({points,viewport:{px,zoom},overlay:{label}},action){
+  const pin = points.find(q => q.i === action.actor),
+    k = action.key;
+  const a = pin ? [pin.u, pin.v] : px(action.point);
+  const note = ['自动关', '自动开', '触发'][action.type];
+  label(k, a, 7, -1.38, art(k), zoom >= 2 ? title(k) + ' · ' + note : note);
+ }
+ function flight({viewport:{px,unit,zoom,inView},paint:{arrow,circle,band,path,ctx},overlay:{label,trails}},f){
+  const a = px(f.tail),
+    b = px(f.head),
+    tint = f.attack ? '#f8e5c7' : color(f.key);
+  if (f.reflected) {
+    arrow(a, b, '#f2beff', 2.4);
+    circle(...b, 4, '#f2beff', '#844bd1');
+    label(f.key, b, 1, -.85, art(f.key), '反弹', '#f2beff');
+    return;
+  }
+  if (f.cone) {
+    const near = f.cone[2] * unit,
+      far = f.cone[3] * unit;
+    if (near !== far) band(px(f.cone.slice(0, 2)), b, near, far, tint);else if (zoom >= 2 && Math.hypot(b[0] - a[0], b[1] - a[1]) > .5) {
+      // A narrow projectile only affects its moving front. Leave the
+      // space it has already passed clear, even on a long-range shot.
+      const d = Math.atan2(b[1] - a[1], b[0] - a[0]),
+        x = Math.sin(d) * far,
+        y = Math.cos(d) * far;
+      path([[b[0] - x, b[1] + y], [b[0] + x, b[1] - y]], tint + '95', 1.2, [3, 3]);
+    }
+  }
+  if (f.attack) {
+    path([a, b], tint + '88', .95);
+    circle(...b, 1.4, tint);
+    return;
+  }
+  {
+    ctx.save();
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = tint;
+    path([a, b], tint + '50', 6);
+    arrow(a, b, tint, 2.1);
+    circle(...b, 2.3, '#fff');
+    ctx.restore();
+  }
+  if (zoom >= 2 && inView(b, 8)) {
+    const group = trails.find(g => g.key === f.key && g.cast === f.cast && g.actor === f.actor && Math.hypot(g.point[0] - b[0], g.point[1] - b[1]) <= 64);
+    if (group) group.count++;else trails.push({
+      key: f.key,
+      cast: f.cast,
+      actor: f.actor,
+      point: b,
+      count: 1
+    });
+  }
+ }
+ function flightLabel({overlay:{label}},g){
+  label(g.key,g.point,3,-.9,'',title(g.key)+(g.count>1?' ×'+g.count:''));
+ }
+ function hit({scene,viewport:{px,inView,size,zoom},paint:{ctx,circle},overlay:{label}},hit){
+  const [x, y] = px(hit.point),
+    tint = color(hit.key);
+  if (!inView([x, y], 20)) return;
+  ctx.save();
+  ctx.globalAlpha = 1 - hit.phase * .9;
+  if (hit.amount > 0 && hit.countered) {
+    circle(x, y, size / 2 + 4 + hit.phase * 13, '#d072ff28', '#ffbcfb', 2.2);
+    if (zoom >= 2 && !scene.reflections?.some(m => m.aim && m.target === hit.target && m.spell === hit.key && m.at === hit.at)) label(hit.key, [x, y], 2, 1.4, '', '−' + hit.amount, '#ffbacb');
+  } else circle(x, y, 5 + hit.phase * 15, null, tint, 1.4);
+  ctx.restore();
+ }
+ function drawSpellAlerts({scene,viewport:{w},overlay:{place,reserve}}){
+  // A non-positional announcement stays at the top of the viewport,
+  // independent of camera zoom, and does not carry hero coordinates.
+  for(const notice of scene.spellAlerts??[]){
+   const bw=130,bh=29,x=(w-bw)/2,y=8;
+   place('battleLabel battleSpellAlert',x,y,art(notice.key)+'<b>'+esc(title(notice.key))+'</b>',
+    'width:'+bw+'px;height:'+bh+'px;--accent:'+color(notice.key));
+   reserve(x,y,bw,bh);
+  }
+ }
+ function drawIndicators({scene,points,viewport:{px,inView},overlay:{copyAnchors,pinAnnotation},paint:{circle}}){
+  for(const m of scene.silencerStates.values()){
+   const tint=['#f2d49a','#e6a3ff','#ff9fc7'][m.mode];
+   const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v,anchorColor:tint+'a8'}})():points.find(p=>p.i===m.target);
+   if(!pin||!inView([pin.u,pin.v],19))continue;
+   const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
+
+   const desc=m.label+(m.copy?m.target<0?' · 单位':' · 米波分身':'')+(clock?' '+clock+'秒':'');
+   const glyph=m.mode===0?'◷':m.mode===1?'×':'';
+   const markup=show=>'<span aria-label="'+esc(desc)+'">'+art(m.key)+(glyph?'<em aria-hidden="true">'+glyph+'</em>':'')+
+     (show&&clock?'<b>'+clock+'</b>':'')+'</span>';
+   const cls='battleHeroMark battleStatusTimer '+('silencerTimer silencerTimer'+m.mode),ink='--mark-color:'+tint+';';
+   if(m.copy&&!copyAnchors.has(m.handle)){
+    copyAnchors.add(m.handle);
+    circle(pin.u,pin.v,5,'#281938dd',tint,1.5);
+   }
+   if(!pinAnnotation(pin,clock?42:18,18,cls,markup(true),ink,true,true))
+    pinAnnotation(pin,18,18,cls,markup(false),ink,true,true);
+  }
+ }
+ return {cast,action,flight,flightLabel,hit,layers:[
+  {stage:'pins',order:220,on:['spellAlerts'],draw:drawSpellAlerts},
+  {stage:'afterTimers',order:30,on:['silencerStates'],draw:drawIndicators}
+ ]};
+});
