@@ -1,4 +1,4 @@
-register('phantom_lancer', {}, ({validKey, finite}) => {
+register('phantom_lancer', {replicaKey: 'phantom_lancer_juxtapose'}, ({validKey, finite}) => {
   const lance = 'phantom_lancer_spirit_lance';
   const rush = 'phantom_lancer_phantom_edge';
   const doppel = 'phantom_lancer_doppelwalk';
@@ -110,7 +110,7 @@ register('phantom_lancer', {}, ({validKey, finite}) => {
       const key = cfg(r[7]),
         model = r[2],
         owner = r[3];
-      const skill = key || replicaKey(data.heroNames[owner]) || replicaKey('events_replicas');
+      const skill = key || replicaKey(data.heroNames[owner]);
       if (!p.layers.areas || !allowedKey(skill)) return;
       const meta = facts.replicaTag?.(r, from, t);
       out.replicas.push({

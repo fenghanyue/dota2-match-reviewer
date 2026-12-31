@@ -122,7 +122,7 @@ register(
         const key = cfg(r[7]),
           model = r[2],
           owner = r[3];
-        const skill = key || replicaKey(data.heroNames[owner]) || replicaKey('events_replicas');
+        const skill = key || replicaKey(data.heroNames[owner]);
         if (!p.layers.areas || !allowedKey(skill)) return;
         const meta = facts.replicaTag?.(r, from, t);
         out.replicas.push({

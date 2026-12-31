@@ -21,7 +21,9 @@ function buildBattleSources(registrations, ownership) {
     map.set(key, id);
   }
   for (const [id, spec] of registrations) {
-    route(owners, id, id);
+    // System IDs select lifecycle handlers, never raw ability names. Keep
+    // explicit subscriptions below, including historical modifier aliases.
+    if (!id.startsWith('events_')) route(owners, id, id);
     for (const [feature, field] of Object.entries(spec.capabilities || {})) {
       if (presence.has(feature)) throw Error('战斗模块重复注册 ' + feature);
       presence.set(feature, field);

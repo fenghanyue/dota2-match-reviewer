@@ -61,7 +61,12 @@ const BattleDispatch = (() => {
           state = owner(cfg(r[2]));
         return registered(skill) ? skill : registered(state) ? state : null;
       },
-      replicas: r => keyed(cfg(r[7]), keyed(data.heroNames[r[3]], 'events_replicas')),
+      // A missing skill selects its owner's declared wire default. A
+      // historical row with neither value keeps its own compatibility path.
+      replicas: r => {
+        const key = cfg(r[7]) || BattleSources.replicaKey(data.heroNames[r[3]]);
+        return keyed(key, 'events_replicas');
+      },
       publicEvents: r => BattleSources.objective(r) || 'events_world'
     };
     function group(name, rows) {

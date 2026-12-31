@@ -54,7 +54,6 @@ register(
       frames,
       same,
       showCast,
-      replicaKey,
       facts,
       enhanced,
       index,
@@ -216,8 +215,7 @@ register(
         const key = cfg(r[7]),
           model = r[2],
           owner = r[3];
-        const skill = key || replicaKey(data.heroNames[owner]) || replicaKey('events_replicas');
-        if (!p.layers.areas || !allowedKey(skill)) return;
+        if (!p.layers.areas || !allowedKey(key)) return;
         const meta = facts.replicaTag?.(r, from, t);
         out.replicas.push({
           ...value,

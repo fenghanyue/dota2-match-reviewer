@@ -61,7 +61,6 @@ register('morphling', {}, ({validKey, finite}) => {
     castKey,
     showCast,
     cfg,
-    replicaKey,
     p,
     facts,
     enhanced,
@@ -116,8 +115,7 @@ register('morphling', {}, ({validKey, finite}) => {
       const key = cfg(r[7]),
         model = r[2],
         owner = r[3];
-      const skill = key || replicaKey(data.heroNames[owner]) || replicaKey('events_replicas');
-      if (!p.layers.areas || !allowedKey(skill)) return;
+      if (!p.layers.areas || !allowedKey(key)) return;
       const meta = facts.replicaTag?.(r, from, t);
       out.replicas.push({
         ...value,
