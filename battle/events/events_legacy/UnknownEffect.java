@@ -11,6 +11,7 @@ import java.util.*;
 /** Map evidence, ownership decisions and particle lifetime for legacy. */
 final class UnknownEffect {
   private static final int ORDER_TICKS = 90;
+  private final BattleParticleEvents particlesIn;
   private final BattleInput input;
   private final BattleJournal journal;
   private final BattleCommands commands;
@@ -33,7 +34,8 @@ final class UnknownEffect {
     effects = registry.require(BattleParticles.class);
     areaRows = registry.require(BattleRegions.class);
     traits = registry.require(BattleAttributes.class);
-    registry.require(BattleParticleEvents.class).advance.on("legacy", this::advanceParticle);
+    particlesIn = registry.require(BattleParticleEvents.class);
+    particlesIn.advance.on("legacy", this::advanceParticle);
   }
 
   private boolean confirmedPoint(Cast c, Point p) {
@@ -150,6 +152,37 @@ final class UnknownEffect {
   }
 
   private boolean advanceParticle(int id, Particle p, int tick) throws IOException {
+    // The resource alone was anonymous. Recheck it against the few live
+    // handles before interpreting it as a legacy, unregistered effect.
+    if (p.dirty) {
+      String exact = null;
+      if (p.origin != null || BattleRules.attached(p.name)) {
+        for (Area area : areaRows.active.values()) {
+          if (rules.particle(p.name, area.cast.key())) {
+            exact = area.cast.key();
+            break;
+          }
+        }
+        if (exact == null && p.rx > 0 && good(p.caster)) {
+          for (var itCast = castIndex.recent.descendingIterator(); itCast.hasNext(); ) {
+            Cast c = itCast.next();
+            if (input.now - c.time() <= 3000
+                && c.source() == p.caster
+                && rules.particle(p.name, c.key())) {
+              exact = c.key();
+              break;
+            }
+          }
+        }
+      }
+      if (exact != null) {
+        String next = particlesIn.identified(exact);
+        if (!next.equals(p.provider)) {
+          p.provider = next;
+          return particlesIn.advance(next, id, p, tick);
+        }
+      }
+    }
     if (effects.endedParticles.contains(id)) {
       return true;
     }

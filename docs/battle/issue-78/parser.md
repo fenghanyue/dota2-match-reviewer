@@ -60,3 +60,38 @@ cmp game.json profiled.json
 | BattleLaunchInput、BattleStatusInput | 原始发射、线性运动、状态表、移除序号和新建实体 |
 | BattleCastIndex | 按按钮查找已观察释放，记录同一句柄已学习的天赋 |
 | BattleJournal | 旧格式字典、事件数组、诊断计数、点数和总记录数上限 |
+
+## 战斗消息的顺序
+
+`BattleExport` 仍是 Clarity 监听器。它保留原注解和参数，将消息按类型交给以下独立对象。每个处理对象在本局初始化时拿到所需的端口。事件处理期间使用直接引用。表格按包内依赖排序，跨包只保留未结束的观测、有限时窗和输出所需的序列。
+
+| 模块 | 输入 | 输出与生命周期 |
+| --- | --- | --- |
+| BattleOrderPackets | 单位命令、按钮自动施放和备用状态位 | 原始指令队列、待选点和按钮变化。释放专项决定某条命令是否可作为证据 |
+| BattleCombatPackets | 开局、进行中和结束包的日志 | 暂存原时间和可见位，按原日志顺序分派释放、伤害、治疗、死亡和状态 |
+| BattleObjectiveLog | 建筑及肉山实体、生命变化、死亡记录 | 唯一匹配时写入坐标。保留歧义计数，包尾保存上次生命值 |
+| BattleCopyPackets | 父句柄、创建者、实际操作者、模型和阵营 | 分派创建、采样与结束，原有幻象和阶段行保持顺序 |
+| BattleChannelPackets | 引导字段变化、已删除句柄 | 仅对变化按钮和打开状态投递开始、进行和结束通知 |
+| BattleLinkDispatch、BattleModifierPackets | 完整状态表、回收的索引、已结束序号 | 端点证据按原两遍顺序处理。相同状态序号的关闭先于新状态生效 |
+| BattleEntityPackets、BattleMotionDispatch | 单位创建、删除、变化、声音、运动观测 | 在发射消息处理后才清除同包已删除实体的最后位置 |
+| BattleParticlePackets、BattleRegionDispatch | 粒子编号、控制点、单位位置和可见位 | 包内顺序为采样、移除通知、控制点投递、发射处理、关闭记录。专项掌握判断和结束时刻 |
+| BattleProjectilePackets、BattleLaunchDispatch | 发射、原点、速度、躲避和移除消息 | 按技能、资源或原单位标识派发。每个打开句柄仅调用创建者的更新和关闭方法 |
+| BattleObjectDispatch | 同一 tick 的事件队列与有序订阅 | 依次协调上面各阶段，最后清空已投递的队列 |
+| BattlePositionPackets | 十名英雄的位置、视野、生命及装备槽读数 | 记录轨迹和生命变化，遵循原有装备观察节奏 |
+| BattleSummary | 打开记录、原始日志、输出缓冲、字典 | 收尾一次，按原有次序写出字典和可选字段 |
+
+## 专项文件
+
+`manifest.json` 登记键和参数，`signals.json` 登记资源和原始订阅。各专项按需包含下列类。需要共享同一份私有证据的处理函数可在本专项 `Events` 内实现。构建器按源码后缀发现入口。跨专项只传递事实和带来源的事件。
+
+| 后缀 | 本专项决定的内容 |
+| --- | --- |
+| Definition、Panel | 版本对应的证据、测量、范围、天赋、先天及大招展示 |
+| Release、Channel | 订单匹配、实际施法者、延迟指令窗口、引导与中断 |
+| Observed、Region | 状态与地图单位绑定、范围的开始、每次采样、终止或截断 |
+| Tracker、LinearTrace | 发射证据、追踪或直线运动、消失、命中和落点 |
+| ControlPoints、Effect、Contact | 粒子控制点、创建和消失、伤害及治疗日志归属 |
+| Events | 该来源特有的状态机、衍生事件和交互 |
+| ReleaseTest、ReplayTest 等 | 该来源的构造、边界、反例和旧规则断言 |
+
+没有可识别键的原始观测与历史键进入 `battle/events/events_legacy`。例如粒子刚出现时只有资源名，若后续控制点和在场证据识别出来源，后续投递转到实际专项。保留缺失证据的读取行为，避免用阵容猜施法者。
