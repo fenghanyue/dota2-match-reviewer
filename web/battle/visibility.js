@@ -95,7 +95,7 @@ const BattleVisibility=(()=>{
   function locate(j,t,side){
    if(!slot(j)||!known(j,t,side)||!alive(j,t)||occluded(j,t)||vanished(j,t)||hiddenPins.get(j)?.at(t).length)return null;
    const row=rowAt(j,t);
-   const replace=markers.get(j)?.(j,t,side);
+   const replace=markers.get(j)?.read(j,t,side);
    if(replace!==undefined)return replace;
    const path=paths?.[j];
    // The portrait and attached effects must stop together at fog. Never
@@ -119,14 +119,14 @@ const BattleVisibility=(()=>{
   function showCast(c,side,t){
    if(!c||c[0]>t)return false;
    const check=casterRules.get(data.heroNames[c[24]]);
-   const override=check?.(c,side,t);
+   const override=check?.read(c,side,t);
    if(override!==undefined)return override;
    return side==='all'||slot(c[2])&&
     (same(c[2],side)||visible(c[4],side)&&known(c[2],c[0],side)&&known(c[2],t,side));
   }
   function stateAllowed(s,side,t){
    const check=stateRules.get(owner(s.sourceKey))||stateRules.get(owner(s.kind))||stateRules.get(owner(s.skill));
-   if(check&&!check(s,side,t))return false;
+   if(check&&!check.read(s,side,t))return false;
    return alive(s.target,t)&&known(s.target,t,side)&&
     (side==='all'||same(s.target,side)||visible(s.mask,side)&&known(s.target,millis(s.from),side));
   }
@@ -135,17 +135,18 @@ const BattleVisibility=(()=>{
   function sourceKnown(s,side,t){
    const actor=data.heroNames.indexOf(Replay.key(s.actor));
    const rule=originRules.get(owner(s.sourceKey))||originRules.get(owner(s.skill))||originRules.get(owner(s.kind));
-   const result=rule?.(s,actor,side,t);
+   const result=rule?.read(s,actor,side,t);
    if(result!==undefined)return result;
    const source=originRules.get(data.heroNames[actor]);
    if(source&&source!==rule){
-    const override=source(s,actor,side,t);
+    const override=source.read(s,actor,side,t);
     if(override!==undefined)return override;
    }
    return side==='all'||slot(actor)&&(same(actor,side)||
     visible(s.mask,side)&&known(actor,millis(s.from),side)&&known(actor,t,side));
   }
   function policy(id){
+   const bind=fn=>Object.defineProperty({},'read',BattleSources.callback(id,'visibility',fn));
    return Object.freeze({
     conceal:(j,from,end,priority=0)=>interval(privateTimes,j,from,end,priority),
     exclude:(j,from,end)=>interval(masked,j,from,end),
@@ -153,11 +154,11 @@ const BattleVisibility=(()=>{
     vanish:(j,from,end)=>interval(missing,j,from,end),
     hideMarker:(j,from,end)=>interval(hiddenPins,j,from,end),
     marker:fn=>{
-     for(const [j,name] of data.heroNames.entries())if(name===id)markers.set(j,fn);
+     for(const [j,name] of data.heroNames.entries())if(name===id)markers.set(j,bind(fn));
     },
-    caster:fn=>casterRules.set(id,fn),
-    status:fn=>stateRules.set(id,fn),
-    source:fn=>originRules.set(id,fn)
+    caster:fn=>casterRules.set(id,bind(fn)),
+    status:fn=>stateRules.set(id,bind(fn)),
+    source:fn=>originRules.set(id,bind(fn))
    });
   }
   const replicaFor=(handle,t)=>replicaLives.at(t).find(e=>e.row[5]===handle)?.row;

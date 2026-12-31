@@ -226,7 +226,7 @@ function verify(before,after,result,archive){
   result.inactiveHeroCalls=0;
   const unhandled=[],inactive=new Set();
   for(const metric of trace.modules){
-   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|validate|status)$/.exec(metric.name);
+   const match=/^hero\.([a-z0-9_]+)\.(?:index|scene|validate|status|query|visibility)$/.exec(metric.name);
    if(match&&(!b.modules.has(match[1])||!possible.has(match[1])||!evidence.has(match[1]))){
     inactive.add(match[1]);
     result.inactiveHeroCalls+=metric.calls;

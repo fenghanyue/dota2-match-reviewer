@@ -36,6 +36,15 @@ const BattleEvidence=(()=>{
   const records=rows=>Array.isArray(rows)&&(count+=rows.length)<=350000;
   const reserve=n=>(points+=n)<=2600000;
   const evidence={raw,duration,players,fail,records,reserve,ref,stamp,track};
+  const tracing=profile?.enabled;
+  function measured(id,read,...args){
+   const token=profile.owner(id,'validate');
+   try{return read(...args)}finally{profile.leave(token)}
+  }
+  function validConnection(key,row){
+   const id=owner(key),check=definition(id)?.validConnection;
+   return check&&(tracing?measured(id,check,key,row):check(key,row));
+  }
   for(const [field,[min,max]] of Object.entries(widths)){
    const rows=raw[field]||[];
    if((count+=rows.length)>350000)fail(field);
@@ -57,16 +66,23 @@ const BattleEvidence=(()=>{
      if(!r.every(x=>x===(x|0))||!stamp(r[1])||r[0]>=r[1]||!ref(r[2],raw.casts)||r[0]<c[0]||
         !ref(c[2],raw.life)||r[3]<=0||r[3]>=16777215||r[3]===c[5]||r[4]===c[2]||
         r[4]!==-1&&!ref(r[4],raw.life)||r[5]<0||r[7]<c[8]||r[7]>500000||r[8]<0||r[9]<0||r[9]>1||
-        !definition(owner(k))?.validConnection?.(k,r))
+        !validConnection(k,r))
       fail(field,i);
     }else if(field==='regions'||field==='channels'||field==='moves'){
      if(!ref(r[2],raw.casts)||!stamp(r[1]))fail(field,i);
      if(field==='channels'){
-      const k=raw.names[raw.casts[r[2]]?.[1]];
-      definition(owner(k))?.validateChannel?.(k,r,i,evidence);
+      const k=raw.names[raw.casts[r[2]]?.[1]],id=owner(k),check=definition(id)?.validateChannel;
+      if(check){
+       if(tracing)measured(id,check,k,r,i,evidence);
+       else check(k,r,i,evidence);
+      }
      }
-     if(field==='regions'&&extendedRegion(r.length))
-      definition(extendedRegion(r.length)).validateRegion(r,i,evidence);
+     const region=field==='regions'&&extendedRegion(r.length);
+     if(region){
+      const check=definition(region).validateRegion;
+      if(tracing)measured(region,check,r,i,evidence);
+      else check(r,i,evidence);
+     }
      if(field==='regions'&&(!track(r[11],4)||!track(r[12],4)||(r[9]&32768||r.length>25)&&!ref(r[25],raw.names)))fail(field,i);
     }else if(field==='flights'){
      if(!stamp(r[1])||![0,1,2].includes(r[5])||(r[5]!==0&&!ref(r[2],raw.names))||

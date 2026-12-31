@@ -51,6 +51,22 @@ function buildBattleSources(registrations,ownership){
    definitions.set(id,Object.freeze({id,...spec.make({finite:Number.isFinite,validKey})}));
   return definitions.get(id);
  }
+ // A query may run inside a different source's callback. Charge the work
+ // to its provider, including when recording starts after the replay loads.
+ // With timing off the accessor returns the original function directly.
+ function callback(id,stage,read){
+  if(!profile)return {value:read};
+  let measured;
+  return {get(){
+   if(!profile.enabled)return read;
+   if(!measured)measured=function(...args){
+    const token=profile.owner(id,stage);
+    try{return Reflect.apply(read,this,args)}
+    finally{profile.leave(token)}
+   };
+   return measured;
+  }};
+ }
  function objective(row){
   for(const [flag,id] of objectiveFlags)if(row[flag])return id;
   return objectiveOwners.get(row[2]);
@@ -125,7 +141,7 @@ function buildBattleSources(registrations,ownership){
   finally{profile.leave(token)}
  }
  return Object.freeze({
-  profile,owner,validKey,definition,involved,capabilities,objective,
+  profile,owner,validKey,definition,callback,involved,capabilities,objective,
   replicaKey:id=>replicaKeys.get(id),
   registered:id=>registrations.has(id),
   overlayOrder:id=>registrations.get(id)?.drawOrder,

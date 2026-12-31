@@ -115,7 +115,7 @@ const BattleDispatch=(()=>{
     entry.api=module.open?.(Object.freeze({...tools,rows,index,facts,policy,refine,registerEffect}))||{};
     for(const [name,read] of Object.entries(entry.api.queries||{})){
      if(Object.hasOwn(facts,name)||typeof read!=='function')throw Error('战斗查询接口冲突 '+name);
-     Object.defineProperty(facts,name,{value:read});
+     Object.defineProperty(facts,name,BattleSources.callback(id,'query',read));
     }
     if(entry.api.begin)begin.push(entry);
     if(overlayOrder(id)!=null)overlays.push(entry);
@@ -247,7 +247,11 @@ const BattleDispatch=(()=>{
   // Menu rules can depend on a source's own record associations. Keep
   // those associations private and expose just the per-cast decision.
   function hideButton(key,c){
-   return !!instances.get(owner(key))?.api.hideButton?.(key,c);
+   const entry=instances.get(owner(key));
+   if(!entry?.api.hideButton)return false;
+   if(!profile?.enabled)return !!entry.api.hideButton(key,c);
+   const token=profile.owner(entry.id,'query');
+   try{return !!entry.api.hideButton(key,c)}finally{profile.leave(token)}
   }
   return Object.freeze({active,modules,hideButton,run,attach,first,last,after,scene,overlay,summarize,replica,replicas,heroRules:()=>overlays.map(e=>definition(e.id))});
  }

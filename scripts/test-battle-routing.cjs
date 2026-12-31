@@ -60,6 +60,10 @@ function scenario(includeUnrelated,tracing){
   modules.set(id,{id,...metadata,make(){
    calls.push('load.'+id);
    return {
+    validateChannel:id==='foreign'?(key,row,i,refs)=>{
+     assert.equal(key,'foreign_action');
+     assert.equal(row,refs.raw.channels[i]);
+    }:undefined,
     open({rows,index,facts,refine,registerEffect}){
      calls.push('open.'+id);
      assert.ok(Object.isFrozen(rows));
@@ -114,7 +118,7 @@ function scenario(includeUnrelated,tracing){
  for(const id of observations)declare(id);
  if(includeUnrelated)declare('unused',{fields:['unobserved']});
  const ctx=vm.createContext({
-  modules,bindings,Replay:{key:k=>k},performance,
+  modules,bindings,Replay:{key:k=>k,frameIndex:()=>0},performance,
   location:{search:tracing?'?profile=1':''},URLSearchParams
  });
  const read=name=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/'+name+'.js'),'utf8'),ctx,{filename:name+'.js'});
@@ -128,13 +132,20 @@ function scenario(includeUnrelated,tracing){
  assert.throws(()=>register(modules,{modifier_alias:'alpha'}),/重复注册/);
  vm.runInContext('const BattleSources=buildBattleSources(modules,bindings);',ctx);
  read('battle/timeline');
+ read('battle/visibility');
+ read('battle/validation');
  read('battle/dispatch');
  const {BattleSources,BattleTimeline,BattleDispatch,ReplayProfile}=vm.runInContext('({BattleSources,BattleTimeline,BattleDispatch,ReplayProfile})',ctx);
+ const {BattleVisibility,BattleEvidence}=vm.runInContext('({BattleVisibility,BattleEvidence})',ctx);
  assert.equal(BattleSources.owner('modifier_foreign_action_suffix'),'foreign');
  assert.equal(BattleSources.owner('modifier_alias'),'foreign');
  assert.equal(BattleSources.owner('missing_key'),null);
  assert.equal(BattleSources.owner({}),null);
  assert.deepEqual(calls,[]);
+ BattleEvidence.validate({
+  names:['foreign_action'],casts:[[100,0,...Array(14).fill(0)]],paths:[[]],life:[[0,1]],
+  channels:[[100,101,0,400,91,0,0]],regions:[],moves:[],flights:[],hits:[],globals:[],links:[]
+ },1,1);
  function mount(){
   const b={
    names:['alpha_key','foreign_action','item_tool'],
@@ -149,6 +160,17 @@ function scenario(includeUnrelated,tracing){
   const data={heroNames:['alpha','other'],frames:[[0,0,[first]]],battle:b,
    purchases:[[1,0,0,'paid'],[1,0,1,'item_paid']],skillUpgrades:[[2,0,0,'learnt']],
    extraDamage:[[3,0,0,1,'pulse']]};
+  b.life=[[0,1],[0,1]];
+  const visibility=BattleVisibility.open({data,b});
+  const rules=visibility.policy('alpha');
+  rules.marker(()=>[3,5]);
+  rules.status(()=>false);
+  rules.caster(()=>true);
+  rules.source(()=>true);
+  assert.deepEqual([...visibility.hero(0,100,'all')],[3,5]);
+  assert.equal(visibility.stateAllowed({skill:'alpha_key'},'dire',100),false);
+  assert.equal(visibility.showCast({0:100,24:0},'dire',100),true);
+  assert.equal(visibility.sourceKnown({actor:'alpha',skill:'alpha_key'},'dire',100),true);
   const cfg=n=>b.names[n],castKey=c=>cfg(c?.[1]);
   const statuses=[[{sourceKey:'foreign_action',skill:'alpha_key'},{kind:'modifier_alias'}]];
   const timeline=new BattleTimeline.Intervals();
@@ -199,9 +221,19 @@ function scenario(includeUnrelated,tracing){
  if(tracing){
   assert.ok(profile.modules.some(m=>m.name==='index.timeline'&&m.calls>0));
   assert.ok(profile.modules.some(m=>m.name==='item.item_tool.scene'&&m.calls===4));
+  assert.equal(profile.modules.find(m=>m.name==='unit.foreign.validate').calls,1);
+  assert.equal(profile.modules.find(m=>m.name==='unit.foreign.query').calls,12);
+  assert.equal(profile.modules.find(m=>m.name==='unit.alpha.visibility').calls,8);
   assert.ok(profile.modules.every(m=>!m.name.includes('.unused.')));
   for(const id of observations)assert.ok(profile.modules.every(m=>!m.name.endsWith('.'+id+'.scene')));
  }else assert.equal(profile.modules.length,0);
+ const raw=value=>value;
+ const api=Object.defineProperty({},'read',BattleSources.callback('alpha','query',raw));
+ assert.equal(api.read,raw);
+ ReplayProfile.start();
+ assert.equal(api.read(83),83);
+ assert.equal(ReplayProfile.stop().modules.find(m=>m.name==='unit.alpha.query').calls,1);
+ assert.equal(api.read,raw);
  return frames;
 }
 labels();
