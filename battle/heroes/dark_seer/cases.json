@@ -1,4 +1,5 @@
 [
+  {"stage": "real","script": "battle/heroes/dark_seer/evidence-replay.cjs","samples": ["9169591961"],"args": ["{file}"],"each": true,"variant": "dark_seer","currentOnly": true},
   {"stage": "offline","script": "scripts/test-battle-dark-seer.cjs","fixtureRank": 10},
   {"stage": "real","script": "scripts/test-battle-dark-seer.cjs","samples": ["9166522313","9166909862","9167699873","9169999913"],"args": ["{dir}"]},
   {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9166522313","9166909862","9167699873","9169999913"],"args": ["{dir}","{out}","dark_seer"],"variant": "dark_seer"}
