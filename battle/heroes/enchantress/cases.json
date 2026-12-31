@@ -1,0 +1,3 @@
+[
+  {"stage": "real","script": "battle/heroes/enchantress/evidence-replay.cjs","samples": ["9167699894"],"args": ["{file}"],"each": true,"variant": "enchantress","currentOnly": true}
+]
