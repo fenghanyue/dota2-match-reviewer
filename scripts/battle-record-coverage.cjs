@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const fields = ['casts', 'actions', 'hits', 'flights', 'links', 'phases', 'replicas',
-  'regions', 'moves', 'channels', 'connections'];
+  'regions', 'moves', 'channels', 'connections', 'innates'];
 
 function declared(root) {
   const ids = new Map();
@@ -37,6 +37,7 @@ function collect(battle, record) {
   rows('links', row => key(row[8]));
   rows('phases', row => key(row[3]));
   rows('replicas', row => key(row[7]));
+  rows('innates', row => key(row[5]));
   for (const field of ['regions', 'moves', 'channels', 'connections']) {
     rows(field, row => cast(row[2]));
   }

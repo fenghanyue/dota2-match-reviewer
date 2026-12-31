@@ -1,5 +1,6 @@
 """Share exactly matching compiled classes. Always rerun assertions."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -22,8 +23,11 @@ def compile_tests(work, deps):
     if not target.is_dir():
         with tempfile.TemporaryDirectory(dir=cache) as temp:
             classes = Path(temp) / 'classes'
+            argfile = Path(temp) / 'test.args'
+            argfile.write_text(''.join(json.dumps(str(p), ensure_ascii=False) + '\n'
+                                       for p in inputs), encoding='utf8')
             subprocess.run(['javac', '-proc:none', '--release', '17', '-encoding', 'UTF-8',
-                            '-classpath', str(deps / '*'), '-d', classes, *inputs], check=True)
+                            '-classpath', str(deps / '*'), '-d', classes, '@' + str(argfile)], check=True)
             try:
                 classes.rename(target)
             except OSError:
