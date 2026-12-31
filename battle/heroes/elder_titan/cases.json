@@ -1,0 +1,3 @@
+[
+  {"stage":"real","script":"battle/heroes/elder_titan/cleave-hits.cjs","samples":["9166599963"],"args":["{file}"],"each":true,"currentOnly":true}
+]
