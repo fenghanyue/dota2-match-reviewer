@@ -118,6 +118,33 @@ python3 scripts/battle-tests/check_parser_isolation.py \
   --dems "$DEMS" --reference "$BEFORE" --id 9165249190
 ```
 
+在 9165249190 上执行上面的命令时，去掉两个未参与该局的英雄后剩余 836 项。桌面导出与 13d3fb0 的 16,009,242 字节完全相同，[原始结果](results/removed-owners.json)中含比较摘要。
+
+## 独立测试入口
+
+在仓库根目录执行单个 Java 类或指定多个类。测试会启用 Java 断言。设置 `REPLAY_TEST_CACHE` 后会按编译器、全部源代码和依赖的内容复用编译结果。校验代码每次都会执行。用 `node scripts/run-battle-tests.cjs --list --module parser-abilities` 查看对应的脚本、依赖文件和实录范围。
+
+```bash
+bash scripts/test-parser.sh ReplayAbilitiesTest ReplaySkillLevelsTest
+bash scripts/test-parser.sh ItemAghanimsShardTableTest
+node scripts/run-battle-tests.cjs --module parser-modifiers --stage offline --out results/modifiers
+```
+
+| 模块参数 | 独立测试 | 关注的边界 |
+| --- | --- | --- |
+| parser-roster | ReplayRosterTest | 实体索引复用、别名、阵营和选中回调 |
+| parser-buildings | ReplayBuildingsTest | 建筑身份、稀疏快照、位置、可见位和顺序 |
+| parser-respawn | ReplayRespawnTest | 买活瞬间、重复更新、复活倒计时延迟 |
+| parser-objectives | ReplayObjectivesTest | 比赛前后、同刻多条日志和多个同名角色 |
+| parser-abilities | ReplayAbilitiesTest | 阵容外按钮、隐藏槽和冷却变化 |
+| parser-skill-levels | ReplaySkillLevelsTest | 实际更新字段、技能点证据和开局前学习时间 |
+| parser-frames | ReplayFramesTest | 首末帧、跳过采样、压缩掩码、空槽和数组长度变化 |
+| parser-combat | ReplayCombatTest | 偷取标志、隐藏状态、可见位和开局前 90 秒边界 |
+| parser-purchases | ReplayPurchasesTest | 购买值名称、重复合成、实际攻击者和控制者 |
+| parser-modifiers | ReplayModifiersTest | 缺失词典、损坏的二进制记录、空值恢复和索引复用 |
+
+`ReplayPackets` 提供稀疏的 Clarity 输入，测试使用实际 Source 2 字段路径和二进制状态记录。神杖、神杖福佑、魔晶、银月之晶、军团指挥官、帕吉、沉默术士的永久效果断言分别保存在各自目录的 `*TableTest.java` 中。
+
 ## Android 录像库
 
 Android 8 及以上设备可直接读取 JSON。每份文件创建独立的流式校验会话。验证和摘要读取不加载 Clarity。下表的类在 `android/src/io/github/fenghanyue/dotareplay` 或其 `library` 目录下。

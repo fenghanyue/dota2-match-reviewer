@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "parser/replay/ReplayReport.java",
+    "parser/tests/ReplayPurchasesTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "ReplayPurchasesTest"
+      ]
+    }
+  ]
+}

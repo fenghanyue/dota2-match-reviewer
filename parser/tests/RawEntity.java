@@ -2,9 +2,21 @@ package io.github.fenghanyue.dotareplay;
 
 import java.util.*;
 import skadistats.clarity.model.Entity;
+import skadistats.clarity.model.FieldPath;
 
 /** A sparse property source, retaining every read to catch accidental polling changes. */
 final class RawEntity extends Entity {
+  private final Map<String, FieldPath> fields = new HashMap<>();
+
+  void field(String name, FieldPath path) {
+    fields.put(name, path);
+  }
+
+  @Override
+  public FieldPath getFieldPathForName(String name) {
+    return fields.get(name);
+  }
+
   private final Map<String, Object> properties = new HashMap<>();
   final List<String> requests = new ArrayList<>();
 

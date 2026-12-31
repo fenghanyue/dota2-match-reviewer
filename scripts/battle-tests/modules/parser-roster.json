@@ -1,0 +1,16 @@
+{
+  "paths": [
+    "parser/replay/ReplayRoster.java",
+    "parser/replay/ReplayEntities.java",
+    "parser/tests/ReplayRosterTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "ReplayRosterTest"
+      ]
+    }
+  ]
+}
