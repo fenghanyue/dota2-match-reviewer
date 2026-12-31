@@ -89,4 +89,4 @@ function catalog({legacySuite = false} = {}) {
   const ownerRunner = legacySuite ? null : 'BattleOwnerTest';
   return {owners, keys, suites, java, modules, ownerRunner, ...samples()};
 }
-module.exports = {catalog, fixture, root, json};
+module.exports = {catalog, fixture, root, json, samples};

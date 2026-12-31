@@ -99,5 +99,6 @@ function inspect(file,full,ctx){
   summonRows.push([id,group,x.name,x.type,x.start,x.casts.size,x.units.size,x.total,x.moved,x.events,x.ms,x.clipped]);
  }
  if(full&&text.length>64*1024*1024)errors.push([id,'size',text.length]);
+ return {rows,earliest,evidence};
 }
 module.exports={inspect};
