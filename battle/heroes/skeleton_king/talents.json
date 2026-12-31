@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_wraith_king_facet_1", "+2秒 冥火爆击减速"],
+    ["unique_wraith_king_2", "+8% 吸血灵魂吸血"],
+    ["hp_300", "+300 生命"],
+    ["unique_wraith_king_11", "+0.4秒 冥火爆击眩晕"],
+    ["unique_wraith_king_facet_3", "+5 白骨护卫骷髅兵数量"],
+    ["attack_speed_40", "+40 攻击速度"],
+    ["unique_wraith_king_4", "绝冥再生施放冥火爆击"],
+    ["unique_wraith_king_10", "-2秒 本命一击冷却"]
+  ]
+}

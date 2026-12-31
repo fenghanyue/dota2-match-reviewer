@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_clockwerk_hookshot_damage", "+75 发射钩爪伤害"],
+    ["unique_clockwerk_battery_assault_duration", "+2.5秒 弹幕冲击持续时间"],
+    ["unique_clockwerk_3", "+25 弹幕冲击伤害"],
+    ["unique_clockwerk_5", "-8秒 发射钩爪冷却"],
+    ["unique_clockwerk_2", "+80 能量齿轮魔法损失"],
+    ["unique_clockwerk_4", "照明火箭具有真实视域"],
+    ["unique_clockwerk", "-0.25秒 弹幕冲击间隔"],
+    ["unique_clockwerk_rocket_flare_charges", "3 照明火箭能量点数"]
+  ]
+}

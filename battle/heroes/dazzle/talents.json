@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_dazzle_shadow_wave_cast_range", "+100 暗影波施法距离"],
+    ["unique_dazzle_1", "+15% 剧毒之触减速"],
+    ["unique_dazzle_2", "+45 暗影波治疗/伤害"],
+    ["unique_dazzle_3", "+50 剧毒之触每秒伤害"],
+    ["unique_dazzle_nothl_projection_cooldown", "-15秒 虚无投影冷却"],
+    ["unique_dazzle_shallow_grave_cooldown", "-3秒 薄葬冷却"],
+    ["unique_dazzle_shallow_grave_duration", "+1秒 薄葬持续时间"],
+    ["unique_dazzle_poison_touch_undispellable", "剧毒之触不可驱散"]
+  ]
+}

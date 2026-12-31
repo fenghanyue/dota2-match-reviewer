@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_200", "+200 生命"],
+    ["unique_zeus", "+1 神圣一跳目标"],
+    ["unique_zeus_6", "-20% 弧形闪电魔耗/冷却"],
+    ["unique_zeus_4", "+65 雷神之怒伤害"],
+    ["unique_zeus_3", "+0.5秒 雷击眩晕"],
+    ["unique_zeus_2", "+60 弧形闪电伤害"],
+    ["unique_zeus_jump_charges", "3 神圣一跳能量点数"],
+    ["unique_zeus_5", "325 范围型雷击"]
+  ]
+}

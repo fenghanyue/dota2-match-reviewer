@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["armor_4", "+4 护甲"],
+    ["unique_dark_seer_7", "+15% 复制之墙幻象攻击力"],
+    ["unique_dark_seer_6", "-1.5秒 奔腾冷却"],
+    ["unique_dark_seer_2", "-4秒 真空冷却"],
+    ["unique_dark_seer", "+50 离子外壳伤害"],
+    ["unique_dark_seer_13", "-40秒 复制之墙冷却"],
+    ["unique_dark_seer_3", "350 范围型奔腾"],
+    ["unique_dark_seer_14", "2 离子外壳能量点数"]
+  ]
+}

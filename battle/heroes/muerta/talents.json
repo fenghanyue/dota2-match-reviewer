@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["attack_speed_20", "+20 攻击速度"],
+    ["unique_muerta_dead_shot_range", "+300 弹无虚发施法距离"],
+    ["intelligence_15", "+15 智力"],
+    ["unique_muerta_the_calling_num_revenants", "唤魂额外召唤2个亡魂"],
+    ["unique_muerta_the_calling_slow", "+20% 唤魂减速"],
+    ["unique_muerta_pierce_the_veil_duration", "+2秒 越界持续时间"],
+    ["unique_muerta_dead_shot_charges", "2 弹无虚发能量点数"],
+    ["unique_muerta_gunslinger_double_shot_chance", "+15% 神枪在手几率"]
+  ]
+}

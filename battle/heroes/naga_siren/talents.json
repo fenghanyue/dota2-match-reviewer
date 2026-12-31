@@ -1,0 +1,18 @@
+{
+  "hidden": [
+    [
+      1008,
+      "21c505fc1a441e11991c432c1d7c749e09e46521466bdd7fe60dbc87a72d36bb"
+    ]
+  ],
+  "choices": [
+    ["unique_naga_siren_2", "+30% 激流伤害"],
+    ["unique_naga_siren_reel_in_speed", "+125 捕捞速度"],
+    ["unique_naga_siren_eelskin_evasion", "+3% 每个娜迦提供鳗鱼皮闪避"],
+    ["unique_naga_siren_4", "+10% 镜像攻击力"],
+    ["unique_naga_siren_6", "-6秒 镜像冷却"],
+    ["unique_naga_siren_5", "-25秒 海妖之歌冷却"],
+    ["agility_25", "+25 敏捷"],
+    ["unique_naga_siren", "+1 镜像幻象"]
+  ]
+}

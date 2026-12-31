@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_magnus_6", "+1.25秒 巨角冲撞减速"],
+    ["mp_regen_150", "+1.5 魔法恢复"],
+    ["unique_magnus_7", "-5秒 巨角冲撞冷却"],
+    ["unique_magnus_reverse_polarity_stats", "两极反转每击中一名英雄+14 全属性"],
+    ["unique_magnus_skewer_damage_distance", "+15% 巨角冲撞行进距离伤害"],
+    ["unique_magnus", "+125 震荡波伤害"],
+    ["unique_magnus_5", "+0.8秒 两极反转眩晕"],
+    ["unique_magnus_2", "震荡波回归马格纳斯"]
+  ]
+}

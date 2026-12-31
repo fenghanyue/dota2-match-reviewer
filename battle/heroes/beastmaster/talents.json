@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_beastmaster_9", "+1.5% 野性之斧每次伤害加深"],
+    ["armor_4", "+4 护甲"],
+    ["unique_beastmaster_4", "+200 原始咆哮施法距离"],
+    ["unique_beastmaster_5", "兽王及其召唤物+15 移速"],
+    ["unique_beastmaster_6", "兽王及其召唤物+300 生命"],
+    ["unique_beastmaster_2", "兽王及其召唤物+30 攻击力"],
+    ["unique_beastmaster_7", "-20秒 原始咆哮冷却"],
+    ["unique_beastmaster_wild_axe_cooldown", "野性之斧无冷却"]
+  ]
+}

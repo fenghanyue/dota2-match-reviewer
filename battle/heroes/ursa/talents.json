@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_regen_175", "+1.75 魔法恢复"],
+    ["unique_ursa_4", "+9秒 怒意狂击重置时间"],
+    ["unique_ursa_8", "+25% 激怒状态抗性"],
+    ["unique_ursa_maul_health", "+0.5% 暴烈之爪生命值转为攻击力"],
+    ["unique_ursa", "+6 怒意狂击伤害"],
+    ["unique_ursa_2", "+300 震撼大地范围"],
+    ["unique_ursa_7", "+3 超强力量攻击次数"],
+    ["unique_ursa_3", "2 震撼大地能量点数"]
+  ]
+}

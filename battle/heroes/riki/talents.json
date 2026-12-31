@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_riki_8", "+10% 刀光谍影移动速度"],
+    ["unique_riki_7", "+50 烟幕范围"],
+    ["unique_riki_3", "-3秒 烟幕冷却"],
+    ["unique_riki_tricks_dmg", "绝杀秘技+15% 力丸攻击伤害"],
+    ["unique_riki_5", "-1秒 闪烁突袭冷却"],
+    ["unique_riki_1", "+0.3 背刺敏捷系数"],
+    ["unique_riki_9", "+500 闪烁突袭施法距离"],
+    ["unique_riki_6", "-4秒 绝杀秘技冷却"]
+  ]
+}

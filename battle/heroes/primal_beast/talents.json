@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_primal_beast_trample_magic_resist", "踏期间+25% 魔法抗性"],
+    ["attack_damage_25", "+25 攻击力"],
+    ["unique_primal_beast_uproar_armor", "+6 咤每层叠加护甲"],
+    ["unique_primal_beast_trample_cooldown", "-5秒 踏冷却"],
+    ["unique_primal_beast_roar_dispells", "施放咤时弱驱散自身"],
+    ["unique_primal_beast_trample_attack_damage", "+20% 踏攻击力系数"],
+    ["unique_primal_beast_pulverize_duration", "+67% 捶持续时间"],
+    ["unique_primal_beast_colossal_trample", "踏期间庞为2倍加成"]
+  ]
+}

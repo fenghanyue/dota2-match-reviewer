@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_spectre_2", "+10 荒芜伤害"],
+    ["unique_spectre", "-3秒 幽鬼之刃冷却"],
+    ["unique_spectre_6", "+80 幽鬼之刃伤害"],
+    ["unique_spectre_shadow_step_duration", "+0.75秒 如影随形持续时间"],
+    ["unique_spectre_3", "+12% 幽鬼之刃减速/加速"],
+    ["hp_300", "+300 生命"],
+    ["unique_spectre_5", "+4% 折射"],
+    ["unique_spectre_4", "+12% 所有幽鬼幻象攻击力"]
+  ]
+}

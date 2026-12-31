@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_175", "+175 生命"],
+    ["unique_slardar_7", "+2秒 守卫冲刺持续时间"],
+    ["unique_slardar_5", "-3 侵蚀雾霭护甲"],
+    ["unique_slardar_4", "-1.5秒 鱼人碎击冷却"],
+    ["unique_slardar_6", "+16% 汪洋前哨攻击力"],
+    ["unique_slardar", "+125 鱼人碎击伤害"],
+    ["unique_slardar_3", "侵蚀雾霭不可驱散"],
+    ["unique_slardar_2", "+200 深海重击伤害"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["strength_7", "+7 力量"],
+    ["unique_queen_of_pain_1", "攻击暗影突袭下单位+35 攻速"],
+    ["attack_damage_35", "+35 攻击力"],
+    ["unique_queen_of_pain_4", "-1秒 暗影突袭伤害间隔"],
+    ["unique_queen_of_pain_3", "-40秒 超声冲击波冷却"],
+    ["unique_queen_of_pain_2", "+100 痛苦尖叫伤害"],
+    ["unique_queen_of_pain_7", "+215 超声冲击波伤害"],
+    ["unique_queen_of_pain_6", "-2秒 闪烁冷却"]
+  ]
+}

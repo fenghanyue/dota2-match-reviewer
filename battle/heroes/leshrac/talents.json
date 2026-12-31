@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["armor_4", "+4 护甲"],
+    ["mp_regen_150", "+1.5 魔法恢复"],
+    ["unique_leshrac_4", "+10% 脉冲新星期间承伤降低"],
+    ["unique_leshrac_6", "+80 闪电风暴伤害"],
+    ["unique_leshrac_3", "+30 脉冲新星伤害"],
+    ["unique_leshrac_1", "+10 恶魔敕令爆炸次数"],
+    ["unique_leshrac_pulse_nova_lightning", "脉冲新星触发闪电风暴"],
+    ["unique_leshrac_7", "恶魔敕令额外击中一个目标"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_snapfire_5", "+30 蜥蜴绝吻烧灼每秒伤害"],
+    ["unique_snapfire_7", "+70 电光石火伤害"],
+    ["cast_range_125", "+125 施法距离"],
+    ["unique_snapfire_2", "+2 霹雳铁手攻击次数"],
+    ["unique_snapfire_scatterblast_knockback", "+1秒 电光石火基础减速和击退"],
+    ["unique_snapfire_8", "+2 霹雳铁手目标"],
+    ["unique_snapfire_1", "+6 蜥蜴绝吻喷吐"],
+    ["unique_snapfire_6", "+60% 霹雳铁手攻击伤害"]
+  ]
+}

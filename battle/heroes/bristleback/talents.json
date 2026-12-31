@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_regen_150", "+1.5 魔法恢复"],
+    ["attack_speed_25", "+25 攻击速度"],
+    ["unique_bristleback_6", "+8/4% 钢毛后背背面/侧面减伤"],
+    ["unique_bristleback_5", "+250 粘稠鼻液施法距离"],
+    ["unique_bristleback_2", "+20 刺针叠加伤害"],
+    ["hp_regen_25", "+25 生命恢复"],
+    ["unique_bristleback_3", "+18 战意叠加攻击力"],
+    ["unique_bristleback", "-35 钢毛后背伤害临界值"]
+  ]
+}

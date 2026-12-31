@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_keeper_of_the_light_illuminate_cooldown", "-2秒 冲击波冷却"],
+    ["unique_keeper_of_the_light_8", "+40% 致盲之光落空"],
+    ["unique_keeper_of_the_light_5", "+90 致盲之光伤害"],
+    ["unique_keeper_of_the_light_11", "+25% 灵魂形态光明速度加成"],
+    ["unique_keeper_of_the_light_3", "+8% 炎阳之缚降低魔抗"],
+    ["unique_keeper_of_the_light_2", "+15秒 灵魂形态持续时间"],
+    ["unique_keeper_of_the_light", "+175 冲击波伤害"],
+    ["unique_keeper_of_the_light_14", "查克拉魔法施加强驱散"]
+  ]
+}

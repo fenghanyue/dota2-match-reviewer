@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_necrophos_heartstopper_regen_duration", "+2秒 施虐之心叠加时间"],
+    ["unique_necrophos_6", "-2.5秒 幽魂护罩冷却"],
+    ["unique_necrophos_4", "+60 死亡脉冲治疗"],
+    ["unique_necrophos_3", "+15% 幽魂护罩减速"],
+    ["unique_necrophos_5", "+20% 竭心光环降低生命恢复"],
+    ["spell_aoe_50", "+50 技能作用范围"],
+    ["unique_necrophos", "-2.5秒 死亡脉冲冷却"],
+    ["unique_necrophos_reaper_scythe_damage_per_health", "+0.3 死神镰刀伤害系数"]
+  ]
+}

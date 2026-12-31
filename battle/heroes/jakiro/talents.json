@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_jakiro_6", "+100 冰封路径伤害"],
+    ["unique_jakiro_4", "+30 液态火降低攻击速度"],
+    ["unique_jakiro_dualbreath_cooldown", "-3.5秒 冰火交加冷却"],
+    ["attack_range_175", "+175 攻击距离"],
+    ["unique_jakiro_7", "+25 烈焰焚身伤害"],
+    ["unique_jakiro", "+0.4秒 冰封路径眩晕"],
+    ["unique_jakiro_3", "+3.5%液态冰/火最大生命值伤害"],
+    ["unique_jakiro_2", "+100% 冰火交加伤害/距离"]
+  ]
+}

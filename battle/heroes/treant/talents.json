@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["attack_base_damage_50", "+50 基础攻击力"],
+    ["unique_treant_8", "+3秒 活体护甲持续时间"],
+    ["unique_treant_9", "+25 自然卷握伤害"],
+    ["unique_treant_3", "+10% 寄生种子伤害转为治疗"],
+    ["unique_treant_2", "+80 寄生种子额外伤害"],
+    ["unique_treant_13", "+20 活体护甲伤害格挡"],
+    ["unique_treant_7", "450 范围型活体护甲"],
+    ["unique_treant_14", "-5秒 寄生种子冷却"]
+  ]
+}

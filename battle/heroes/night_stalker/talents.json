@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_night_stalker_crippling_fear_damage", "+15 伤残恐惧每秒伤害"],
+    ["unique_night_stalker_4", "-1秒 虚空冷却"],
+    ["unique_night_stalker_hunter_status_resist", "暗夜猎影20% 状态抗性"],
+    ["unique_night_stalker_3", "+25 黑暗飞升攻击力"],
+    ["strength_15", "+15 力量"],
+    ["unique_night_stalker_crippling_fear_radius", "+75 伤残恐惧作用范围"],
+    ["unique_night_stalker", "-35秒 黑暗飞升冷却"],
+    ["unique_night_stalker_2", "+100 午夜盛宴吸血"]
+  ]
+}

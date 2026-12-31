@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reproduce web/talents.js from the locked Valve 7.42 Simplified Chinese feed.
 
-Run python3 scripts/build-talents.py --cache DIR [--check] with DIR outside
+Use --local [--check] for the per-hero labels. Use --cache DIR [--check] with DIR outside
 the repository. Missing inputs are fetched from Valve. If live data changed,
 supply the original <hero-id>.json and skill-<ability-id>.json snapshots.
 The Android build and tests use only the committed output, never the live feed.
@@ -17,12 +17,8 @@ from urllib.request import urlopen
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE.parent / 'web/talents.js'
 COVERAGE = json.loads((HERE / 'skills-coverage-7.42.json').read_text(encoding='utf-8'))
-# These two hidden subabilities are absent from the corresponding hero page.
+HEROES = HERE.parent / 'battle/heroes'
 ABILITY = 'https://www.dota2.com/datafeed/abilitydata?ability_id={}&language=schinese'
-EXTRA = {
-    'naga_siren': (1008, '21c505fc1a441e11991c432c1d7c749e09e46521466bdd7fe60dbc87a72d36bb'),
-    'tinker': (4646, '0905450436a5f3240e72b33e1c5b0f71ee576635543f2cc92d3d25a06e9c76b5'),
-}
 
 
 def read(path, url, digest, field, expected_id):
@@ -41,7 +37,7 @@ def read(path, url, digest, field, expected_id):
     return record
 
 
-def talent(row, abilities):
+def talent(row, abilities, aliases):
     key = row['name']
     if not key.startswith('special_bonus_'):
         raise ValueError(key)
@@ -53,9 +49,9 @@ def talent(row, abilities):
             for bonus in field['bonuses']:
                 if bonus['name'] == key:
                     values.setdefault('bonus_' + field['name'], set()).add(bonus['value'])
-    if key == 'special_bonus_unique_invoker_forged_spirit_armor_reduction':
-        # Valve's Chinese string still refers to the previous field name.
-        values['bonus_armor_removed'] = values['bonus_armor_per_attack']
+    # Localized text can still use field names from an earlier patch.
+    for target, source in aliases.get(key, {}).items():
+        values[target] = values[source]
 
     def number(match):
         choices = values.get(match[1], set())
@@ -70,26 +66,53 @@ def talent(row, abilities):
     return [key.removeprefix('special_bonus_'), label]
 
 
+def hero_file(key):
+    folder = HEROES / key
+    data = json.loads((folder / 'talents.json').read_text(encoding='utf-8'))
+    manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+    choices = data['choices']
+    tree = {'special_bonus_' + name for name, _ in choices}
+    if (len(choices) != 8 or len(tree) != 8 or tree != set(manifest['talents'])
+            or any(not text.strip() or re.search('[{}]', text) for _, text in choices)
+            or set(data.get('fields', {})) - tree):
+        raise ValueError(f'Talent tree differs from {key} manifest')
+    return data
+
+
+def from_feed(key, spec, cache):
+    id_, digest = COVERAGE['heroDetailsSha256'][key]
+    url = COVERAGE['detailSource'].format(id=id_)
+    data = read(cache / f'{id_}.json', url, digest, 'heroes', id_)
+    if data['name'] != 'npc_dota_hero_' + key or len(data['talents']) != 8:
+        raise ValueError(f'Unexpected talent tree for {key}')
+    abilities = list(data['abilities'])
+    for extra, digest in spec.get('hidden', []):
+        abilities.append(read(cache / f'skill-{extra}.json', ABILITY.format(extra),
+                              digest, 'abilities', extra))
+    # Valve lists the right talent first for each tier. Use in-game order.
+    return [talent(data['talents'][i], abilities, spec.get('fields', {}))
+            for i in (1, 0, 3, 2, 5, 4, 7, 6)]
+
+
+def entry(key, ordered):
+    return '  ' + json.dumps(key) + ':' + json.dumps(ordered, ensure_ascii=False, separators=(',', ':'))
+
+
+def hero_keys(cache):
+    if cache is not None:
+        return sorted(COVERAGE['heroDetailsSha256'])
+    return sorted(p.parent.name for p in HEROES.glob('*/manifest.json')
+                  if 'talents' in json.loads(p.read_text(encoding='utf-8')))
+
+
 def build(cache):
     def hero(key):
-        id_, digest = COVERAGE['heroDetailsSha256'][key]
-        url = COVERAGE['detailSource'].format(id=id_)
-        data = read(cache / f'{id_}.json', url, digest, 'heroes', id_)
-        if data['name'] != 'npc_dota_hero_' + key or len(data['talents']) != 8:
-            raise ValueError(f'Unexpected talent tree for {key}')
-        abilities = data['abilities']
-        if key in EXTRA:
-            extra, digest = EXTRA[key]
-            abilities.append(read(cache / f'skill-{extra}.json', ABILITY.format(extra),
-                                  digest, 'abilities', extra))
-        # Valve lists the right talent first for each tier. Store left first
-        # to match the in-game visual order. Checked against the full tree at
-        # https://www.dotabuff.com/heroes/juggernaut/abilities
-        ordered = [talent(data['talents'][i], abilities) for i in (1, 0, 3, 2, 5, 4, 7, 6)]
-        return '  ' + json.dumps(key) + ':' + json.dumps(ordered, ensure_ascii=False, separators=(',', ':'))
+        spec = hero_file(key)
+        ordered = spec['choices'] if cache is None else from_feed(key, spec, cache)
+        return entry(key, ordered)
 
     with ThreadPoolExecutor(6) as pool:
-        rows = ',\n'.join(pool.map(hero, sorted(COVERAGE['heroDetailsSha256'])))
+        rows = ',\n'.join(pool.map(hero, hero_keys(cache)))
     return """// Generated by scripts/build-talents.py from Valve's 7.42 hero and ability feeds.
 const TalentData = (()=>{
  'use strict';
@@ -108,14 +131,17 @@ const TalentData = (()=>{
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cache', type=Path, required=True)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--cache', type=Path)
+    inputs.add_argument('--local', action='store_true', help='Read the locked labels in each hero folder')
     parser.add_argument('--check', action='store_true', help='Compare without rewriting the generated JS')
     args = parser.parse_args()
-    args.cache.mkdir(parents=True, exist_ok=True)
+    if args.cache is not None:
+        args.cache.mkdir(parents=True, exist_ok=True)
     generated = build(args.cache)
     if args.check:
         if OUTPUT.read_text(encoding='utf-8') != generated:
             raise SystemExit(f'{OUTPUT.name} is out of date')
     else:
         OUTPUT.write_text(generated, encoding='utf-8')
-    print(f'{len(COVERAGE["heroDetailsSha256"])} hero trees generated from the locked feeds')
+    print(f'{len(hero_keys(args.cache))} hero trees generated from the locked feeds')

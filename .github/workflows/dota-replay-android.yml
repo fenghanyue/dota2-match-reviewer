@@ -110,6 +110,7 @@ jobs:
           node scripts/test-replay-library-route.cjs
           node scripts/test-art.cjs
           node scripts/test-skills.cjs
+          python3 scripts/battle-tests/test_talent_sources.py
 
       - name: Prepare Android toolchain, verified replay and artwork
         run: |

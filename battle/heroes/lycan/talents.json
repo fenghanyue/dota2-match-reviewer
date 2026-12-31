@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_lycan_3", "+14 精灵狼攻击力"],
+    ["unique_lycan_howl_armor", "+3 嗥叫护甲降低"],
+    ["unique_lycan_8", "-15秒 变身冷却"],
+    ["unique_lycan_7", "+375 召狼生命"],
+    ["unique_lycan_4", "+2% 狼群猎手每层额外伤害"],
+    ["unique_lycan_1", "+7秒 变身持续时间"],
+    ["unique_lycan_2", "-25% 召狼基础攻击间隔"],
+    ["unique_lycan_5", "嗥叫降低总攻击力"]
+  ]
+}

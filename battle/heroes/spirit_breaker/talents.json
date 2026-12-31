@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["armor_4", "+4 护甲"],
+    ["night_vision_500", "+500 夜间视野"],
+    ["unique_spirit_breaker_increased_charge_speed", "+50 暗影冲刺移速加成"],
+    ["unique_spirit_breaker_2", "-3秒 威吓冷却"],
+    ["unique_spirit_breaker_shield", "威吓提供375 全伤害护盾"],
+    ["unique_bull_rush_movement_increase", "+8%/+2% 神行太保移速加成"],
+    ["unique_spirit_breaker_4", "-4秒 暗影冲刺冷却"],
+    ["unique_spirit_breaker_3", "+20% 巨力重击伤害"]
+  ]
+}

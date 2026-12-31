@@ -27,3 +27,4 @@
 - 在仓库根目录执行 `node scripts/build-player.cjs --check`。用 `node scripts/run-battle-tests.cjs --list --owner sniper` 或 `--list --module parser-clock` 查看对应入口，用 `bash scripts/test-parser.sh` 执行解析测试。专项变更按实录证据验证本专项和实际交互，共用底层变更或影响范围不明时做全量回归。保留原样本、精度、边界、反例、三视角、回拖和正式页面断言，报告每项差异的依据。性能采样默认关闭，计时同时区分自身和含子调用耗时。
 - 样式由专项目录下的 `styles/<目标>.<四位层号>-<名称>.css` 提供，目标选 `art`、`battle`、`battle-kez` 或 `replay`。同一目录同一目标的层号唯一。通用布局放在 `web/replay/styles`。构建器按层号和目录排序，保留页面的样式加载顺序。
 - 物品名称、图标、战报提示、装备排序和筛选用同目录的 `inventory.cjs` 核对，含离线目录和错误输入。用 `node scripts/test-battle-inventory.cjs --owner item_blink` 单独运行。Android 的专项校验与测试放在本项目录内的 `android/` 下。开发机的播放器构建和 Android 打包需要 Node.js，桌面与 Android 解析器的登记代码由 Python 3 在构建时生成。
+- 英雄天赋各自维护 `talents.json` 的左右顺序、文本、遗漏子技能的来源校验和旧字段名。用 `python3 scripts/build-talents.py --local` 生成现有静态目录 `web/talents.js`，用 `python3 scripts/battle-tests/test_talent_sources.py --owner invoker` 验证单个来源。

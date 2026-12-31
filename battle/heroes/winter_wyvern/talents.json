@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["attack_damage_30", "+30 攻击力"],
+    ["unique_winter_wyvern_5", "+15 极寒之拥基础每秒治疗"],
+    ["unique_winter_wyvern_2", "+175 碎裂冲击碎裂范围"],
+    ["unique_winter_wyvern_6", "+3秒 严寒烧灼负面效果"],
+    ["unique_winter_wyvern_7", "+90 碎裂冲击伤害"],
+    ["unique_winter_wyvern_1", "+10% 严寒烧灼减速"],
+    ["unique_winter_wyvern_4", "碎裂冲击造成1秒眩晕"],
+    ["unique_winter_wyvern_3", "+60 寒冬诅咒攻击速度"]
+  ]
+}

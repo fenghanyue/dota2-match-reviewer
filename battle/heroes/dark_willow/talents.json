@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["intelligence_12", "+12 智力"],
+    ["unique_dark_willow_6", "+1秒 作祟持续时间"],
+    ["unique_dark_willow_7", "-20秒 恐吓冷却"],
+    ["unique_dark_willow_4", "+30 作祟伤害"],
+    ["unique_dark_willow_3", "-7秒 荆棘迷宫冷却"],
+    ["unique_dark_willow_1", "+1.5秒 暗影之境持续时间"],
+    ["unique_dark_willow_2", "500 恐吓击中伤害"],
+    ["unique_dark_willow_bedlam_targets", "+2 作祟攻击目标"]
+  ]
+}

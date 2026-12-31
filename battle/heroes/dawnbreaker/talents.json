@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_dawnbreaker_celestial_hammer_targets_allies", "上界重锤路径向友军提供移速加成"],
+    ["unique_dawnbreaker_luminosity_crit", "+20% 熠熠生辉暴击伤害"],
+    ["unique_dawnbreaker_solar_guardian_cooldown", "-20秒 天光现世冷却"],
+    ["unique_dawnbreaker_celestial_hammer_damage", "+40% 上界重锤路径/战锤伤害"],
+    ["unique_dawnbreaker_luminosity_attack_count", "-1 熠熠生辉所需攻击次数"],
+    ["unique_dawnbreaker_solar_guardian_radius", "+150 天光现世范围"],
+    ["unique_dawnbreaker_celestial_hammer_cast_range", "+80% 上界重锤距离/速度"],
+    ["unique_dawnbreaker_fire_wreath_cooldown", "-4秒 星破天惊冷却"]
+  ]
+}

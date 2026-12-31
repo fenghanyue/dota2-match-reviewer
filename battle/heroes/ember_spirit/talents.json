@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_ember_spirit_1", "+165 烈火罩护盾数值"],
+    ["attack_damage_12", "+12 攻击力"],
+    ["unique_ember_spirit_2", "+0.8秒 炎阳索持续时间"],
+    ["unique_ember_spirit_3", "+70% 烈火罩每秒伤害"],
+    ["unique_ember_spirit_chains_dps", "+50 炎阳索伤害"],
+    ["unique_ember_spirit_6", "+45 无影拳对英雄伤害"],
+    ["unique_ember_spirit_5", "-12秒 残焰充能"],
+    ["unique_ember_spirit_4", "2 无影拳能量点数"]
+  ]
+}

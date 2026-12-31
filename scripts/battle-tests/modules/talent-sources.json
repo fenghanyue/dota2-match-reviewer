@@ -1,0 +1,6 @@
+{
+  "paths": ["scripts/build-talents.py", "scripts/battle-tests/test_talent_sources.py"],
+  "tests": [
+    {"command": "python3", "script": "scripts/battle-tests/test_talent_sources.py", "ownerFile": "talents.json", "select": "owners"}
+  ]
+}

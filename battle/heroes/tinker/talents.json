@@ -1,0 +1,18 @@
+{
+  "hidden": [
+    [
+      4646,
+      "0905450436a5f3240e72b33e1c5b0f71ee576635543f2cc92d3d25a06e9c76b5"
+    ]
+  ],
+  "choices": [
+    ["mana_reduction_10", "+10% 魔法消耗/损失降低"],
+    ["unique_tinker_march_duration", "+1秒 机械行军持续时间"],
+    ["unique_tinker", "+50 激光伤害"],
+    ["unique_tinker_deploy_turrets_knockback", "+100 部署炮塔击退修补匠"],
+    ["unique_tinker_5", "-0.5秒 基恩载具持续施法"],
+    ["unique_tinker_deploy_turrets_missile_damage", "+45 部署炮塔导弹伤害"],
+    ["unique_tinker_rearm_channel_time", "-0.25秒 再装填所需时间"],
+    ["unique_tinker_4", "300 范围型激光"]
+  ]
+}

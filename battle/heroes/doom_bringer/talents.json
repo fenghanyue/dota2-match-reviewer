@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_doom_4", "+0.2秒 阎刃眩晕"],
+    ["magic_resistance_10", "+10% 魔法抗性"],
+    ["unique_doom_1", "+1.5% 阎刃最大生命值伤害"],
+    ["unique_doom_6", "+7% 焦土移动速度"],
+    ["attack_damage_66", "+66 攻击力"],
+    ["unique_doom_9", "-10秒 末日冷却"],
+    ["unique_doom_11", "永久焦土，66伤害"],
+    ["unique_doom_10", "末日施加锁闭"]
+  ]
+}

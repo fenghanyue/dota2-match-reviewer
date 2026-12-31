@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_medusa_8", "+12% 石化凝视额外物理伤害"],
+    ["unique_medusa_gorgons_grasp_duration", "+0.4秒 罗网箭阵持续时间"],
+    ["unique_medusa_5", "-4秒 秘术异蛇冷却"],
+    ["unique_medusa_gorgons_grasp_radius", "+50 罗网箭阵初始范围"],
+    ["unique_medusa_2", "+12% 分裂箭伤害输出"],
+    ["unique_medusa_snake_damage", "+40% 秘术异蛇伤害/魔法获取"],
+    ["intelligence_40", "+40 智力"],
+    ["unique_medusa", "+3秒 石化凝视持续时间"]
+  ]
+}

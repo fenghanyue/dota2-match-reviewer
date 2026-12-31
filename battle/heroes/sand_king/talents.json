@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_sand_king_caustic_finale_radius", "+100 腐尸毒范围"],
+    ["unique_sand_king_3", "+12% 尾螫减速"],
+    ["unique_sand_king_8", "-15秒 地震冷却"],
+    ["unique_sand_king_2", "+25 沙尘暴每秒伤害"],
+    ["unique_sand_king", "+6 地震波数"],
+    ["unique_sand_king_7", "-3秒 掘地穿刺冷却"],
+    ["unique_sand_king_4", "35% 沙尘暴减速和致盲"],
+    ["unique_sand_king_scorpion_strike_damage", "+125 尾螫伤害"]
+  ]
+}

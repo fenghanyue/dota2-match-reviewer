@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_skywrath_6", "+125 奥法鹰隼施法距离"],
+    ["unique_skywrath_scion_shield_barrier", "+5 天裔之盾护盾"],
+    ["unique_skywrath_concussive_shot_slow", "+25% 震荡光弹减速"],
+    ["unique_skywrath", "-5秒 上古封印冷却"],
+    ["unique_skywrath_3", "+8% 上古封印加深魔法伤害"],
+    ["unique_skywrath_4", "全屏震荡光弹"],
+    ["unique_skywrath_5", "+350 神秘之耀伤害"],
+    ["unique_skywrath_2", "+1.5 奥法鹰隼智力系数"]
+  ]
+}

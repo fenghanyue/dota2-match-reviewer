@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_drow_ranger_2", "+1 数箭齐发每波箭矢"],
+    ["unique_drow_ranger_7", "-18% 霜冻之箭魔法消耗"],
+    ["unique_drow_ranger_6", "-6秒 数箭齐发冷却"],
+    ["attack_range_75", "+75 攻击距离"],
+    ["unique_drow_ranger_1", "+25% 数箭齐发伤害"],
+    ["unique_drow_ranger_gust_selfmovespeed", "50% 狂风自身移速加成"],
+    ["unique_drow_ranger_8", "+2 数箭齐发波数"],
+    ["unique_drow_ranger_3", "+8% 射手天赋几率"]
+  ]
+}

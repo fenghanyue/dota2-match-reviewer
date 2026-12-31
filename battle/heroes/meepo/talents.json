@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_meepo_3", "-1.5秒 地之束缚冷却"],
+    ["strength_6", "+6 力量"],
+    ["unique_meepo_2", "+40 忽悠伤害"],
+    ["evasion_15", "+15% 闪避"],
+    ["unique_meepo_6", "+6 洗劫窃取生命"],
+    ["unique_meepo_4", "攻击地之束缚目标具有克敌机先"],
+    ["unique_meepo_poof_cast_point", "-0.75秒 忽悠施法"],
+    ["hp_400", "+400 生命"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_bane_11", "+20% 虚弱降低施法距离"],
+    ["unique_bane_8", "+125 蚀脑施法距离"],
+    ["unique_bane_9", "+5% 魔爪吸取最大魔法值"],
+    ["unique_bane_10", "+13 虚弱每秒伤害"],
+    ["movement_speed_30", "+30 移动速度"],
+    ["unique_bane_5", "-3秒 噩梦冷却"],
+    ["unique_bane_3", "+3秒 魔爪持续时间"],
+    ["unique_bane_2", "+275 蚀脑伤害/治疗"]
+  ]
+}

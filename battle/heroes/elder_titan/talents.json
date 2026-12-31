@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_elder_titan_2", "+65 回音重踏伤害"],
+    ["cleave_40", "+40% 分裂"],
+    ["unique_elder_titan_4", "+210 回音重踏唤醒伤害"],
+    ["unique_elder_titan_bonus_spirit_speed", "+3.5% 灵体游魂触碰英雄移速"],
+    ["unique_elder_titan_5", "+150 自然秩序范围"],
+    ["unique_elder_titan", "+30 灵体游魂触碰英雄攻击力"],
+    ["unique_elder_titan_momentum_attack_speed", "40%移速加成转为攻速"],
+    ["unique_elder_titan_3", "-60秒 裂地沟壑冷却"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_tiny_6", "+3 抓树攻击次数"],
+    ["unique_tiny_4", "+150 山崩施法距离"],
+    ["unique_tiny", "+90 山崩伤害"],
+    ["strength_10", "+10 力量"],
+    ["unique_tiny_5", "投掷不需要目标"],
+    ["unique_tiny_7", "+60 抓树基础攻击力"],
+    ["unique_tiny_2", "2 投掷能量点数"],
+    ["unique_tiny_3", "-8秒 山崩冷却"]
+  ]
+}

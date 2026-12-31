@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_earth_spirit_4", "+150 巨石翻滚距离"],
+    ["unique_earth_spirit_7", "-2秒 巨石冲击冷却"],
+    ["unique_earth_spirit_6", "+80 巨石冲击伤害"],
+    ["unique_earth_spirit_rolling_boulder_stun", "+0.4秒 巨石翻滚眩晕"],
+    ["unique_earth_spirit_5", "+225 地磁之握残岩伤害"],
+    ["unique_earth_spirit_8", "+35 磁化每秒伤害"],
+    ["unique_earth_spirit", "+250% 巨石翻滚力量值伤害"],
+    ["unique_earth_spirit_2", "大地之灵磁化自身"]
+  ]
+}

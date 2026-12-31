@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_broodmother_6", "+20% 极度饥渴吸血"],
+    ["unique_broodmother_3", "+80 孵化蜘蛛伤害"],
+    ["unique_broodmother_4", "+15% 麻痹之咬减速/落空"],
+    ["unique_broodmother_2", "+5 麻痹之咬额外攻击伤害"],
+    ["unique_broodmother_7", "+350 小蜘蛛生命"],
+    ["unique_broodmother_5", "-6秒 织网充能"],
+    ["unique_broodmother_web_speed", "+7% 织网移动速度并突破移速上限"],
+    ["unique_broodmother_1", "极度饥渴期间-0.15秒基础攻击间隔"]
+  ]
+}

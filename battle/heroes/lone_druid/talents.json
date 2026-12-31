@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_lone_druid_1", "+20 缠绕之根每秒缠绕伤害"],
+    ["unique_lone_druid_2", "+5秒 真熊形态持续时间"],
+    ["agility_12", "+12 敏捷"],
+    ["unique_lone_druid_4", "-4秒 野蛮咆哮冷却"],
+    ["attack_speed_55", "+55 攻击速度"],
+    ["unique_lone_druid_savage_roar_aoe", "+125 野蛮咆哮作用范围"],
+    ["unique_lone_druid_entangle_duration", "+0.6秒 缠绕之根缠绕时间"],
+    ["unique_lone_druid_8", "真熊形态提供70% 减速抗性"]
+  ]
+}

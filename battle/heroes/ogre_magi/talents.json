@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_ogre_magi_dumb_luck_mana", "+3/0.01 傻福力量提供魔法/魔法恢复"],
+    ["unique_ogre_magi_4", "+10 引燃燃烧伤害"],
+    ["unique_ogre_magi", "+20/35 嗜血术/自身攻速"],
+    ["attack_damage_80", "+80 攻击力"],
+    ["unique_ogre_magi_2", "+125 火焰爆轰伤害"],
+    ["strength_25", "+25 力量"],
+    ["unique_ogre_magi_multicast_chance", "+10% 多重施法几率"],
+    ["unique_ogre_magi_3", "攻击有17%几率触发火焰爆轰"]
+  ]
+}

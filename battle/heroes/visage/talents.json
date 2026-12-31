@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_visage_7", "+6 维萨吉和佣兽基础攻击力"],
+    ["unique_visage_soul_assumption_cooldown", "-1秒 灵魂超度冷却"],
+    ["unique_visage_3", "灵魂超度攻击3个目标"],
+    ["unique_visage_grave_chill_duration", "+2秒 黄泉颤抖持续时间"],
+    ["unique_visage_1", "+1 维萨吉和佣兽削弱护甲"],
+    ["unique_visage_4", "+30 灵魂超度每点灵魂伤害"],
+    ["unique_visage_6", "+1 佣兽"],
+    ["unique_visage_cloak_recovery_time", "-2秒 陵卫斗篷恢复时间"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["movement_speed_20", "+20 移动速度"],
+    ["unique_lion_6", "+10% 法力吸取减速"],
+    ["unique_lion_11", "+45 法力吸取每秒魔法"],
+    ["unique_lion_5", "-2秒 妖术冷却"],
+    ["unique_lion_10", "裂地尖刺为30º锥形范围"],
+    ["unique_lion_8", "+20 死亡之指每次击杀伤害"],
+    ["unique_lion_2", "+600 裂地尖刺施法/行进距离"],
+    ["unique_lion_4", "+250 范围型妖术"]
+  ]
+}

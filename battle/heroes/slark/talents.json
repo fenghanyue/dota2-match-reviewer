@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_slark", "+0.5秒 突袭束缚"],
+    ["unique_slark_6", "-0.75秒 黑暗契约冷却"],
+    ["unique_slark_8", "+30 暗影之舞生命恢复"],
+    ["unique_slark_2", "+70 黑暗契约伤害"],
+    ["unique_slark_7", "+100 暗影之舞攻击速度"],
+    ["unique_slark_4", "+20秒 能量转移持续时间"],
+    ["unique_slark_5", "+1 能量转移敏捷获取/失去"],
+    ["unique_slark_3", "+1.25秒 暗影之舞持续时间"]
+  ]
+}

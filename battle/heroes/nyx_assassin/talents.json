@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_nyx_3", "+0.2秒 穿刺眩晕"],
+    ["unique_nyx_4", "+25% 尖刺外壳伤害反弹"],
+    ["unique_nyx_jolt_cooldown", "-2秒 神智爆裂冷却"],
+    ["unique_nyx_vendetta_damage", "+50 复仇伤害"],
+    ["unique_nyx_2", "+140 穿刺伤害"],
+    ["unique_nyx_6", "+0.6秒 尖刺外壳眩晕"],
+    ["agility_80", "+80 敏捷"],
+    ["unique_nyx_assassin_scarab_metabolism", "永久2倍圣甲虫代谢"]
+  ]
+}

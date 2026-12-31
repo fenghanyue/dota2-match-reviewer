@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_clinkz_10", "-4秒 骨隐步冷却"],
+    ["unique_clinkz_1", "+1秒 扫射持续时间"],
+    ["unique_clinkz_8", "+300 死亡契约额外生命"],
+    ["attack_range_50", "+50 攻击距离"],
+    ["unique_clinkz_skeletons", "+2 骨隐步骷髅数量"],
+    ["unique_clinkz_7", "+40 扫射攻击速度"],
+    ["unique_clinkz_3", "灼热之箭齐射"],
+    ["unique_clinkz_4", "-9秒 扫射冷却"]
+  ]
+}

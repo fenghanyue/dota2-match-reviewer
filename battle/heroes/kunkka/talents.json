@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_kunkka_tidebringer_slow", "潮汐使者施加1秒60%减速"],
+    ["unique_kunkka_rum_duration", "+1秒 统帅朗姆酒持续时间"],
+    ["unique_kunkka_2", "+80 潮汐使者攻击力"],
+    ["unique_kunkka_7", "+25% 洪流伤害/升空时间"],
+    ["unique_kunkka_4", "+80% 潮汐使者分裂伤害"],
+    ["unique_kunkka_torrent_cooldown", "-4秒 洪流冷却"],
+    ["unique_kunkka_tidebringer_armor_pierce", "潮汐使者无视25%护甲"],
+    ["spell_aoe_75", "+75 技能作用范围"]
+  ]
+}

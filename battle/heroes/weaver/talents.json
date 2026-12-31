@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_weaver_threads_of_fate_damage", "+5% 命运之线每根伤害"],
+    ["unique_weaver_shukuchi_movespeed", "+50 缩地移动速度"],
+    ["unique_weaver_4", "+1 虫群生命格数"],
+    ["unique_weaver_1", "+90 缩地伤害"],
+    ["unique_weaver_3", "+0.5 虫群削弱护甲"],
+    ["unique_weaver_2", "+60 连击额外伤害"],
+    ["unique_weaver_5", "+1 连击"],
+    ["unique_weaver_6", "-3秒 缩地冷却"]
+  ]
+}

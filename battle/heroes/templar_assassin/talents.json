@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_templar_assassin_3", "+15% 灵能陷阱减速"],
+    ["unique_templar_assassin_meld_duration", "+1.5秒 隐匿负面效果"],
+    ["unique_templar_assassin_6", "+3 灵能陷阱"],
+    ["unique_templar_assassin_meld_attack_range_bonus", "+225 隐匿攻击距离"],
+    ["unique_templar_assassin_8", "+4 隐匿降低护甲"],
+    ["unique_templar_assassin_4", "折光带驱散"],
+    ["unique_templar_assassin", "+4 折光次数"],
+    ["unique_templar_assassin_7", "0.8秒 隐匿造成击晕"]
+  ]
+}

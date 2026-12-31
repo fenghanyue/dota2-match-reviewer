@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_marci_rebound_radius", "+50 回身踢落地范围"],
+    ["unique_marci_dispose_slow", "+1.5秒 过肩摔减速"],
+    ["unique_marci_guardian_damage", "+12% 护卫术攻击力"],
+    ["unique_marci_grapple_damage", "+115 过肩摔伤害"],
+    ["unique_marci_unleash_speed", "+15% 怒拳破移动速度"],
+    ["unique_marci_grapple_stun_duration", "+0.75秒 回身踢眩晕"],
+    ["unique_marci_guardian_strong_dispel", "护卫术强驱散"],
+    ["unique_marci_unleash_extend_duration", "怒拳破击杀后延长6秒"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_200", "+200 生命"],
+    ["attack_damage_20", "+20 攻击力"],
+    ["unique_death_prophet_5", "-8秒 吸魂巫术充能"],
+    ["unique_death_prophet_silence_aoe", "+125 沉默魔法范围"],
+    ["unique_death_prophet_crypt_swarm_damage", "+110 地穴虫群伤害"],
+    ["unique_death_prophet", "+6 驱使恶灵数量"],
+    ["unique_death_prophet_2", "+1 巫术精研恶灵"],
+    ["unique_death_prophet_4", "驱使恶灵期间不会减速"]
+  ]
+}

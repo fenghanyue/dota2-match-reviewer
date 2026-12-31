@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_silencer_brain_drain_damage", "+7% 默默受苦被沉默目标伤害"],
+    ["attack_speed_25", "+25 攻击速度"],
+    ["unique_silencer_arcane_curse_duration", "+2/+1秒 奥术诅咒基础/惩罚时间"],
+    ["unique_silencer_7", "-15秒 全领域静默冷却"],
+    ["unique_silencer_4", "250 范围型遗言"],
+    ["unique_silencer_5", "+40秒 智慧之刃智力窃取"],
+    ["unique_silencer_global_duration", "+2秒 全领域静默持续时间"],
+    ["unique_silencer_3", "+30% 智慧之刃伤害"]
+  ]
+}

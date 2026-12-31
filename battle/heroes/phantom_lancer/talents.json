@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_phantom_lancer_doppelwalk_cast_range", "+125 神行百变施法距离"],
+    ["unique_phantom_lancer_lance_slow_duration", "+1秒 灵魂之矛减速"],
+    ["unique_phantom_lancer_juxtapose_illusio_proc_chance", "+4% 并列幻象触发几率"],
+    ["unique_phantom_lancer_lance_damage", "+80 灵魂之矛伤害"],
+    ["unique_phantom_lancer_juxtapose_damage_in", "-70% 并列幻象承受伤害"],
+    ["unique_phantom_lancer_illusion_lances", "40% 幻象灵魂之矛伤害"],
+    ["unique_phantom_lancer_illusory_armaments_duration", "+2秒 灵幻兵械持续时间"],
+    ["unique_phantom_lancer_4", "-3秒 神行百变冷却"]
+  ]
+}

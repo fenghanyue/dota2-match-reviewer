@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["armor_4", "+4 护甲"],
+    ["unique_razor_4", "+0.75秒 等离子场减速"],
+    ["strength_12", "+12 力量"],
+    ["unique_razor", "+6 静电连接攻击力吸取"],
+    ["unique_razor_2", "-0.1秒 风暴之眼打击间隔"],
+    ["unique_razor_storm_surge_damage_and_slow", "+35% 风暴涌动减速和伤害"],
+    ["unique_razor_static_link_aspd", "静电连接吸取攻击速度"],
+    ["unique_razor_plasmafield_second_ring", "0.8秒后产生第二个等离子场"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_void_spirit_4", "+40 共鸣脉冲伤害"],
+    ["mp_regen_150", "+1.5 魔法恢复"],
+    ["unique_void_spirit_2", "+65 残阴伤害"],
+    ["unique_void_spirit_resonant_pulse_barrier", "+20% 共鸣脉冲护盾"],
+    ["unique_void_spirit_1", "-3秒 太虚之径充能"],
+    ["unique_void_spirit_dissimilate_outerring", "异化增加部分外圈"],
+    ["unique_void_spirit_3", "异化造成2秒缠绕"],
+    ["unique_void_spirit_8", "140% 太虚之径暴击"]
+  ]
+}

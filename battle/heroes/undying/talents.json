@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_undying_7", "-15秒 墓碑冷却"],
+    ["unique_undying_8", "+30 腐朽伤害"],
+    ["unique_undying", "+20 僵尸攻击力"],
+    ["unique_undying_6", "+12 噬魂伤害/治疗"],
+    ["unique_undying_5", "+4 墓碑生命格数"],
+    ["unique_undying_2", "-2秒 腐朽冷却"],
+    ["unique_undying_3", "死亡时召唤墓碑"],
+    ["unique_undying_4", "+50% 血肉傀儡额外力量"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_pudge_4", "+10% 腐烂减速"],
+    ["armor_5", "+5 护甲"],
+    ["unique_pudge_7", "+150 肉钩伤害"],
+    ["spell_lifesteal_8", "+8% 技能吸血"],
+    ["unique_pudge_5", "-4秒 肉钩冷却"],
+    ["unique_pudge_6", "+0.75秒 肢解持续时间"],
+    ["unique_pudge_1", "1.5倍 腐肉堆积和肉盾加成"],
+    ["unique_pudge_3", "1.5倍 肢解伤害/治疗"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_sniper_headshot_damage", "+30 爆头伤害"],
+    ["unique_sniper_5", "+50 瞄准被动攻击距离"],
+    ["unique_sniper_1", "+150 暗杀伤害"],
+    ["unique_sniper_6", "+45 瞄准期间攻击速度"],
+    ["unique_sniper_shrapnel_damage", "+30% 榴霰弹伤害"],
+    ["unique_sniper_4", "+2秒 瞄准持续时间"],
+    ["unique_sniper_3", "+50 最高爆头击退距离"],
+    ["unique_sniper_2", "-30秒 榴霰弹充能"]
+  ]
+}

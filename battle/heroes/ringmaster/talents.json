@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_ringmaster_whip_radius", "+75 驯兽术作用范围"],
+    ["unique_ringmaster_dagger_charge", "+1 尖刀戏能量点数"],
+    ["unique_ringmaster_whip_debuff_immunity", "驯兽术持续施法时减益免疫"],
+    ["unique_ringmaster_dagger_penetrates", "尖刀戏会穿过一个目标"],
+    ["unique_ringmaster_whip_damage", "+75/+300 驯兽术最低/最高伤害"],
+    ["unique_ringmaster_dagger_bleed_and_slow_duration", "+2秒 尖刀戏流血和减速时间"],
+    ["unique_ringmaster_the_box_strong_dispel_and_flying", "逃生技提供强驱散和飞行状态"],
+    ["unique_ringmaster_wheel_radius", "+150 奇观轮范围和距离"]
+  ]
+}

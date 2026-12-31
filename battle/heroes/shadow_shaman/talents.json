@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_regen_175", "+1.75 魔法恢复"],
+    ["unique_shadow_shaman_6", "+170 枷锁总伤害"],
+    ["unique_shadow_shaman_7", "妖术施加破坏"],
+    ["unique_shadow_shaman_8", "+160 群蛇守卫攻击距离"],
+    ["unique_shadow_shaman_1", "+50% 群蛇守卫最大生命"],
+    ["unique_shadow_shaman_2", "+1.5秒 枷锁持续时间"],
+    ["unique_shadow_shaman_4", "+1 守卫攻击目标"],
+    ["unique_shadow_shaman_3", "+250 苍穹震击伤害"]
+  ]
+}

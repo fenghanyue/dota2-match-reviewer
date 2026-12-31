@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_bex_eldritch_grasp_radius", "+50 邪异之握范围"],
+    ["unique_bex_cosmic_horrors_cooldown", "-2秒 寰宇魔物冷却"],
+    ["unique_bex_howling_mass_cooldown", "-15秒 神嚎之沌冷却"],
+    ["unique_bex_cosmic_horrors_health", "+175 寰宇魔物生命"],
+    ["unique_bex_engorge_shield_per_hero", "鲸吞一名英雄增加350 神嚎之沌护盾"],
+    ["unique_bex_madness_magic_resist_debuff_per_stack", "每点疯狂值-0.2% 魔法抗性"],
+    ["unique_bex_madness_debuff_duration", "+1秒 疯狂值持续时间"],
+    ["unique_bex_horror_haste", "+100/100 寰宇魔物移速/攻速"]
+  ]
+}

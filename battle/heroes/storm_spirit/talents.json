@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_regen_150", "+1.5 魔法恢复"],
+    ["hp_175", "+175 生命"],
+    ["unique_storm_spirit_5", "+60 残影伤害"],
+    ["unique_storm_spirit_overload_aspd", "+60/25% 超负荷降低攻速/移速"],
+    ["unique_storm_spirit_8", "-1.25秒 残影冷却"],
+    ["unique_storm_spirit", "+0.2秒 电子涡流持续时间"],
+    ["unique_storm_spirit_4", "球状闪电每450距离释放残影"],
+    ["unique_storm_spirit_7", "超负荷攻击弹射2次"]
+  ]
+}

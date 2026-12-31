@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_morphling_8", "+12秒 变形持续时间"],
+    ["magic_resistance_15", "+15% 魔法抗性"],
+    ["attack_range_75", "+75 攻击距离"],
+    ["unique_morphling_1", "+250 波浪形态距离"],
+    ["agility_15", "+15 敏捷"],
+    ["unique_morphling_7", "-3秒 变体打击冷却"],
+    ["strength_35", "+35 力量"],
+    ["unique_morphling_waveform_cooldown", "-40% 波浪形态冷却"]
+  ]
+}

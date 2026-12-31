@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_abaddon_7", "+125 迷雾缠绕施法距离"],
+    ["unique_abaddon_5", "+20 魔霭诅咒每秒伤害"],
+    ["unique_abaddon_borrowed_time_cd", "-10秒 回光返照冷却"],
+    ["unique_abaddon_6", "+10% 凋零迷雾降低生命回复"],
+    ["unique_abaddon_4", "+2秒 回光返照持续时间"],
+    ["unique_abaddon", "+80 无光之盾护盾数值"],
+    ["unique_abaddon_2", "2 无光之盾能量点数"],
+    ["unique_abaddon_3", "+50 魔霭诅咒攻速加成"]
+  ]
+}

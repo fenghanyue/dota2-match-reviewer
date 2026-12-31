@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_earthshaker_4", "+75 沟壑伤害"],
+    ["attack_base_damage_25", "+25 基础攻击力"],
+    ["unique_earthshaker_6", "+50 余震伤害"],
+    ["unique_earthshaker_3", "+200 沟壑距离"],
+    ["unique_earthshaker_totem_damage", "+65% 强化图腾攻击力"],
+    ["unique_earthshaker_2", "+45 回音击回音伤害"],
+    ["unique_earthshaker", "-1.5秒 强化图腾冷却"],
+    ["unique_earthshaker_echo_cd", "-50% 回音击冷却"]
+  ]
+}

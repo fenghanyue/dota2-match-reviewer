@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_enchantress_6", "自然之助期间+30移动速度"],
+    ["unique_enchantress_enchant_armor", "魅惑魔女及其单位+5 护甲"],
+    ["unique_enchantress_5", "+8 自然之助治疗"],
+    ["unique_enchantress_enchant_attackspeed", "魅惑魔女及其单位+30 攻速"],
+    ["unique_enchantress_enchant_health_damage", "魅惑魔女及其单位+200 生命/+30 攻击力"],
+    ["unique_enchantress_2", "+9 自然之助小精灵"],
+    ["unique_enchantress_3", "+80 不可侵犯降低攻速"],
+    ["unique_enchantress_4", "+6.5% 推进伤害"]
+  ]
+}

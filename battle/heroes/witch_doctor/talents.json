@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_175", "+175 生命"],
+    ["unique_witch_doctor_4", "-25% 巫毒疗法每秒消耗魔法"],
+    ["unique_witch_doctor_7", "+4秒 巫蛊咒术持续时间"],
+    ["unique_witch_doctor_6", "-3秒 麻痹药剂冷却"],
+    ["unique_witch_doctor_2", "巫毒疗法+1% 目标最大生命值治疗"],
+    ["unique_witch_doctor_maledict_spread", "巫蛊咒术爆发在800范围内造成75%伤害"],
+    ["unique_witch_doctor_5", "+35 死亡守卫攻击力"],
+    ["unique_witch_doctor_3", "+6 麻痹药剂弹跳"]
+  ]
+}

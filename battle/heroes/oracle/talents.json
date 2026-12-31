@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_oracle_9", "+8 虚妄之诺护甲"],
+    ["unique_oracle_2", "+0.5秒 气运之末持续时间"],
+    ["unique_oracle_8", "+25% 涤罪之焰对敌人伤害"],
+    ["unique_oracle_3", "+100 气运之末作用范围"],
+    ["unique_oracle_5", "-1秒 涤罪之焰冷却"],
+    ["unique_oracle_6", "-20秒 虚妄之诺冷却"],
+    ["unique_oracle", "+1.5秒 虚妄之诺持续时间"],
+    ["unique_oracle_7", "气运之末持续驱散"]
+  ]
+}

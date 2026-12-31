@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_200", "+200 生命"],
+    ["unique_hoodwink_bushwhack_damage", "+50 野地奇袭伤害"],
+    ["agility_15", "+15 敏捷"],
+    ["unique_hoodwink_scurry_charges", "+1 密林奔走能量点数"],
+    ["unique_hoodwink_acorn_shot_bounces", "+2 爆栗出击弹射"],
+    ["unique_hoodwink_sharpshooter_vision", "一箭穿心蓄力期间提供视野"],
+    ["unique_hoodwink_acorn_shot_charges", "2 爆栗出击能量点数"],
+    ["unique_hoodwink_sharpshooter_damage", "+350 一箭穿心最大伤害"]
+  ]
+}

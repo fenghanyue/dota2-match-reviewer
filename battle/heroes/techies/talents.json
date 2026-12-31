@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_150", "+150 魔法"],
+    ["unique_techies_6", "+1 感应地雷最大能量点数"],
+    ["unique_techies_tazer_duration", "+25% 活性电击加成/缴械时间"],
+    ["unique_techies", "+175 爆破起飞！伤害"],
+    ["unique_techies_5", "-15秒 爆破起飞！冷却"],
+    ["unique_techies_2", "+160 粘性炸弹伤害"],
+    ["unique_techies_4", "粘性炸弹爆炸时眩晕1.5秒"],
+    ["attack_damage_253", "+253 攻击力"]
+  ]
+}

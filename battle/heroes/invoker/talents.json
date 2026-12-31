@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "special_bonus_unique_invoker_forged_spirit_armor_reduction": {
+      "bonus_armor_removed": "bonus_armor_per_attack"
+    }
+  },
+  "choices": [
+    ["unique_invoker_3", "-5秒 强袭飓风冷却"],
+    ["unique_invoker_ice_wall_dps", "+40 寒冰之墙每秒伤害"],
+    ["unique_invoker_9", "-6秒 急速冷却冷却"],
+    ["unique_invoker_5", "+25 灵动迅捷攻击力/攻速"],
+    ["unique_invoker_forged_spirit_armor_reduction", "+50% 熔炉精灵护甲减少"],
+    ["unique_invoker_13", "2倍 冰/雷/火活跃效果"],
+    ["unique_invoker_additional_chaos_meteors", "+2 混沌陨石"],
+    ["unique_invoker_2", "环形超震声波"]
+  ]
+}

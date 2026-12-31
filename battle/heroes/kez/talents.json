@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_kez_raptor_dance_radius", "+50 猛禽之舞范围"],
+    ["unique_kez_switch_weapons_swap_bonus", "+6% 流派变换加成"],
+    ["unique_kez_raptor_dance_strikes", "+1 猛禽之舞斩击"],
+    ["unique_kez_falcon_rush_duration", "+2秒 天隼冲击持续时间"],
+    ["unique_kez_falcon_rush_attack_speed", "40 天隼冲击期间额外攻速"],
+    ["unique_kez_kazura_katana_bleed_damage", "+3.5% 影武长刀每秒伤害"],
+    ["unique_kez_echo_slash_strike_count", "+1 回音重斩攻击"],
+    ["unique_kez_mark_damage", "+80% 翔影之钗致命一击"]
+  ]
+}

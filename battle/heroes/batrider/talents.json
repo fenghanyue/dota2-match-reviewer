@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_batrider_smoldering_resin_ticks", "+1秒 闷烧树脂持续时间"],
+    ["unique_batrider_3", "+5% 火焰飞行最高移速加成"],
+    ["unique_batrider_7", "+2% 粘性燃油每层减速"],
+    ["unique_batrider_4", "+30 火焰飞行每秒伤害"],
+    ["unique_batrider_5", "-6秒 烈焰破击冷却"],
+    ["unique_batrider_6", "攻击施加1层粘性燃油"],
+    ["unique_batrider_2", "烈焰破击施加3层粘性燃油"],
+    ["unique_batrider_1", "+0.75秒 燃烧枷锁持续时间"]
+  ]
+}

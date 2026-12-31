@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_warlock_7", "暗言术提升8% 移速"],
+    ["unique_warlock_5", "+4% 致命连接伤害"],
+    ["unique_warlock_shadow_word_damage", "+15 暗言术伤害/治疗"],
+    ["unique_warlock_10", "剧变每秒向友军提供+8 攻速"],
+    ["unique_warlock_3", "+50 剧变伤害"],
+    ["unique_warlock_1", "25% 地狱火伤害减免"],
+    ["unique_warlock_fatal_bonds_count", "+5 致命连接目标"],
+    ["unique_warlock_4", "死亡时召唤地狱火"]
+  ]
+}

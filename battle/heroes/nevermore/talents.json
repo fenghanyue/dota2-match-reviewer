@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_nevermore_frenzy_max_collection_count", "+2 灵魂盛宴每名英雄收集灵魂"],
+    ["unique_nevermore_7", "+30 毁灭阴影连中伤害"],
+    ["unique_nevermore_frenzy_heal_per_soul", "灵魂盛宴治疗25点生命/灵魂"],
+    ["unique_nevermore_3", "+1/2% 魔王降临降低护甲/魔抗"],
+    ["unique_nevermore_6", "+0.5秒 魂之挽歌恐惧和减速"],
+    ["unique_nevermore_1", "+5 支配死灵灵魂上限"],
+    ["unique_nevermore_raze_procsattacks", "毁灭阴影施加攻击伤害"],
+    ["unique_nevermore_frenzy_castspeed", "灵魂盛宴+30% 施法速度"]
+  ]
+}

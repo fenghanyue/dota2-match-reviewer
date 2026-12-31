@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_chaos_knight_2", "+225 实相裂隙牵引距离"],
+    ["unique_chaos_knight_6", "+30% 混沌一击吸血"],
+    ["strength_10", "+10 力量"],
+    ["unique_chaos_knight_8", "-3秒 混乱之箭冷却"],
+    ["unique_chaos_knight", "实相裂隙无视减益免疫"],
+    ["unique_chaos_knight_3", "+0.6秒 混乱之箭最短/最长眩晕"],
+    ["unique_chaos_knight_7", "-125% 混沌之军幻象承受伤害"],
+    ["unique_chaos_knight_5", "+10% 混沌一击几率"]
+  ]
+}

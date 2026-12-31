@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_underlord_8", "+15秒 衰退光环持续时间"],
+    ["unique_underlord_7", "+5% 侵略大军移速加成/护盾"],
+    ["unique_underlord_5", "-5秒 火焰风暴冷却"],
+    ["unique_underlord_6", "怨念深渊造成20%减速"],
+    ["unique_underlord_3", "+10% 衰退光环降低/获得攻击力"],
+    ["unique_underlord_4", "+0.6% 火焰风暴烧灼伤害"],
+    ["unique_underlord_9", "恶魔之扉对700范围内造成每秒160伤害"],
+    ["unique_underlord", "+0.4秒 怨念深渊缠绕"]
+  ]
+}

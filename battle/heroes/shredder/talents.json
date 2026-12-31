@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_regen_150", "+1.5 魔法恢复"],
+    ["unique_timbersaw_reactive_armor_regen_per_stack", "+0.25 活性护甲生命恢复"],
+    ["unique_timbersaw_2", "+6/+1 活性护甲最大/英雄攻击叠加"],
+    ["unique_timbersaw_5", "+2% 死亡旋风属性损失"],
+    ["unique_timbersaw_4", "+6% 锯齿飞轮减速"],
+    ["unique_timbersaw_exposure_therapy_health", "暴露疗法每摧毁一棵树木回复12点生命"],
+    ["unique_timbersaw_3", "+75% 伐木锯链距离/发射速度"],
+    ["unique_timbersaw", "+65 死亡旋风树倒额外伤害"]
+  ]
+}

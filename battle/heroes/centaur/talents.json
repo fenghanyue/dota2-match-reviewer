@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["movement_speed_15", "+15 移动速度"],
+    ["hp_regen_4_5", "+4.5 生命恢复"],
+    ["unique_centaur_4", "+25% 双刃剑力量伤害"],
+    ["strength_10", "+10 力量"],
+    ["unique_centaur_5", "-30秒 奔袭冲撞冷却"],
+    ["unique_centaur_3", "+45 反伤伤害"],
+    ["unique_centaur_2", "+1秒 马蹄践踏眩晕"],
+    ["unique_centaur_1", "反伤变成光环"]
+  ]
+}

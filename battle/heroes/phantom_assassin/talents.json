@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_phantom_assassin_7", "-2.5秒 窒碍短匕冷却"],
+    ["unique_phantom_assassin_4", "+0.5秒 幻影突袭持续时间"],
+    ["unique_phantom_assassin_5", "+20% 窒碍短匕伤害"],
+    ["unique_phantom_assassin_3", "+15% 飘忽不定闪避"],
+    ["unique_phantom_assassin_strike_aspd", "+60 幻影突袭攻击速度"],
+    ["unique_phantom_assassin_6", "+200 幻影突袭施法距离"],
+    ["unique_phantom_assassin", "+2 窒碍短匕掷出"],
+    ["unique_phantom_assassin_2", "+10% 恩赐解脱几率"]
+  ]
+}

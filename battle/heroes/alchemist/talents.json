@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_alchemist", "+150 不稳定化合物范围"],
+    ["unique_alchemist_weaponry_power", "+1% 腐蚀兵械每层叠加减速/降低攻击力"],
+    ["unique_alchemist_7", "每层贪魔的贪婪+3 攻击力"],
+    ["unique_alchemist_5", "+1 酸性喷雾护甲降低"],
+    ["unique_alchemist_2", "+400 不稳定化合物最高伤害"],
+    ["unique_alchemist_8", "-0.1秒 化学狂暴基础攻击间隔"],
+    ["unique_alchemist_4", "+50 化学狂暴恢复"],
+    ["unique_alchemist_6", "+50 化学狂暴移动速度"]
+  ]
+}

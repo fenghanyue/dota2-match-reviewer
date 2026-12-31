@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_200", "+200 生命"],
+    ["unique_arc_warden_5", "+200 乱流施法距离"],
+    ["unique_arc_warden_3", "+25 磁场攻击速度"],
+    ["unique_arc_warden_4", "+20% 乱流减速"],
+    ["all_stats_7", "+7 全属性"],
+    ["unique_arc_warden_7", "+30秒 闪光幽魂持续时间"],
+    ["unique_arc_warden", "+240 闪光幽魂伤害"],
+    ["unique_arc_warden_9", "-4秒 磁场冷却"]
+  ]
+}

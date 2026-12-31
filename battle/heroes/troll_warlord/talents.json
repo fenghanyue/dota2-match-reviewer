@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_troll_warlord_2", "+20 狂战士之怒移速"],
+    ["unique_troll_warlord_whirling_axes_debuff_duration", "+2.5秒 旋风飞斧负面效果"],
+    ["unique_troll_warlord", "+1秒 战斗专注持续时间"],
+    ["unique_troll_warlord_5", "+4 热血战魂每层攻速"],
+    ["unique_troll_warlord_3", "+160 旋风飞斧伤害"],
+    ["unique_troll_warlord_battle_trance_movespeed", "友军获得战斗专注攻击速度"],
+    ["unique_troll_warlord_4", "战斗专注带强驱散"],
+    ["unique_troll_warlord_6", "旋风飞斧无视减益免疫"]
+  ]
+}

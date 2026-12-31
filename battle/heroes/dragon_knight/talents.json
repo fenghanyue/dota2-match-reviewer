@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_dragon_knight_3", "-2秒 火焰气息冷却"],
+    ["attack_damage_12", "+12 攻击力"],
+    ["hp_300", "+300 生命"],
+    ["unique_dragon_knight_2", "+0.3秒 神龙摆尾眩晕"],
+    ["unique_dragon_knight_9", "+180 火焰气息伤害"],
+    ["unique_dragon_knight_7", "+125 古龙形态攻击距离"],
+    ["unique_dragon_knight_wyrms_wrath_damage", "+50% 飞龙之怒加成"],
+    ["unique_dragon_knight", "+12 神龙之血生命恢复/护甲"]
+  ]
+}

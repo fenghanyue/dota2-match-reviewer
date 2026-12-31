@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_windranger_4", "+0.75秒 风行持续时间"],
+    ["unique_windranger_powershot_slow", "+1秒 强力击减速"],
+    ["unique_windranger_3", "-15% 强力击减少效果"],
+    ["unique_windranger_5", "+40 一路顺风最高移速"],
+    ["unique_windranger_8", "-8% 集中火力降低攻击力"],
+    ["unique_windranger_6", "+0.75秒 束缚击眩晕"],
+    ["unique_windranger_2", "集中火力击杀后减16秒冷却"],
+    ["unique_windranger_7", "强力击斩杀16%血量下敌方英雄"]
+  ]
+}

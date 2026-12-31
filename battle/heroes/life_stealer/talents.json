@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["movement_speed_15", "+15 移动速度"],
+    ["all_stats_4", "+4 全属性"],
+    ["unique_lifestealer_4", "对撕裂伤口目标+50攻速"],
+    ["unique_lifestealer_infest_damage", "+175 感染伤害"],
+    ["unique_lifestealer_6", "+25% 撕裂伤口吸取生命"],
+    ["unique_lifestealer_infest_target_bonus", "+12% 感染目标移速/生命"],
+    ["unique_lifestealer", "+1秒 狂暴持续时间"],
+    ["unique_lifestealer_3", "+1% 盛宴治疗/伤害"]
+  ]
+}

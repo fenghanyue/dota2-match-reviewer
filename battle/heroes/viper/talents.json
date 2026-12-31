@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_viper_1", "+15 腐蚀皮肤每秒伤害"],
+    ["unique_viper_4", "+1秒 蝮蛇突袭持续时间"],
+    ["unique_viper_7", "+15% 毒性攻击减速/伤害"],
+    ["unique_viper_3", "+20/50 幽冥剧毒最低/最高伤害"],
+    ["unique_viper_predator_damage", "每缺失1%生命造成掠食伤害+0.35"],
+    ["unique_viper_2", "+70 蝮蛇突袭每秒伤害"],
+    ["unique_viper_8", "-50% 蝮蛇突袭魔耗/冷却"],
+    ["unique_viper_nethertoxin_radius", "幽冥剧毒每0.5秒提升25范围"]
+  ]
+}

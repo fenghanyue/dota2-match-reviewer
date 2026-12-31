@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_antimage_mana_break_damage", "+10% 法力损毁魔法值伤害系数"],
+    ["unique_antimage_counterspell_reflect_duration", "+25% 法术反制反弹技能减益持续时间"],
+    ["unique_antimage_4", "+10% 法术反制魔法抗性"],
+    ["unique_antimage_5", "+9%/18% 绝人之路最低/最高减速"],
+    ["unique_antimage_8", "+0.8秒 法力虚空眩晕"],
+    ["unique_antimage_3", "+125 闪烁施法距离"],
+    ["unique_antimage_2", "-50秒 法力虚空冷却"],
+    ["unique_antimage", "-1秒 闪烁冷却"]
+  ]
+}

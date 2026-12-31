@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_legion_commander_outfight_them_armor", "+1 迎难而战！护甲"],
+    ["unique_legion_commander_overwhelming_odds_attack_speed", "+30 压倒性优势攻速"],
+    ["unique_legion_commander_4", "+35 压倒性优势英雄提供伤害"],
+    ["unique_legion_commander_6", "+40 强攻生命恢复"],
+    ["unique_legion_commander_3", "-1 勇气之霎触发需攻击次数"],
+    ["unique_legion_commander_duel_duration", "+0.75秒 决斗持续时间"],
+    ["unique_legion_commander_duel_refresh_on_victory", "决斗胜利时减少25秒冷却"],
+    ["unique_legion_commander_moment_of_courage_crit", "勇气之霎具有180%暴击"]
+  ]
+}

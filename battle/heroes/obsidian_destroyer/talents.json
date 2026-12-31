@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["mp_200", "+200 魔法"],
+    ["unique_outworld_devourer_astral_castrange", "+100 星体禁锢施法距离"],
+    ["unique_outworld_devourer_3", "+0.8% 当前魔法作为移速"],
+    ["unique_outworld_devourer_flux_restore", "+5% 精华变迁魔法值回复"],
+    ["unique_outworld_devourer_4", "+12% 星体禁锢魔法值窃取"],
+    ["unique_outworld_devourer_barrier", "-7秒 责难冷却"],
+    ["unique_outworld_devourer_5", "-60秒 神智之蚀冷却"],
+    ["unique_outworld_devourer", "+1.5% 奥术天球伤害"]
+  ]
+}

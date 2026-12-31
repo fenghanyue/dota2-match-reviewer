@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_200", "+200 生命"],
+    ["unique_pugna_4", "-1秒 幽冥爆轰冷却"],
+    ["unique_pugna_6", "-3秒 生命汲取冷却"],
+    ["unique_pugna_decrepify_ally_movespeed", "+30% 衰老对友军移动速度"],
+    ["unique_pugna_5", "+1.5秒 衰老持续时间"],
+    ["unique_pugna_1", "+50 生命汲取每秒吸取"],
+    ["unique_pugna_3", "+1.9 幽冥守卫伤害系数"],
+    ["unique_pugna_2", "+200 幽冥爆轰伤害"]
+  ]
+}

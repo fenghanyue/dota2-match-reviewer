@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_tidehunter_5", "+20% 巨浪减速"],
+    ["unique_tidehunter_3", "+10% 锚击降低攻击力"],
+    ["unique_tidehunter_ravage_cooldown", "-15秒 毁灭冷却"],
+    ["unique_tidehunter_2", "+90 巨浪伤害"],
+    ["unique_tidehunter", "-4 巨浪降低护甲"],
+    ["unique_tidehunter_smash_on_blubber", "海妖外壳净化触发锚击"],
+    ["unique_tidehunter_10", "锚击可作用建筑"],
+    ["unique_tidehunter_7", "+1秒 毁灭眩晕"]
+  ]
+}

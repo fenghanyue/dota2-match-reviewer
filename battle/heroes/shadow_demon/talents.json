@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["strength_8", "+8 力量"],
+    ["unique_shadow_demon_4", "+15% 暗影剧毒伤害"],
+    ["unique_shadow_demon_3", "-1秒 暗影剧毒冷却"],
+    ["movement_speed_20", "+20 移动速度"],
+    ["unique_shadow_demon_9", "-20秒 邪恶净化冷却"],
+    ["unique_shadow_demon_disseminate_damage", "+15% 散播共享伤害"],
+    ["unique_shadow_demon_7", "2 崩裂禁锢能量点数"],
+    ["unique_shadow_demon_purge_poison", "邪恶净化施加暗影剧毒"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_terrorblade_4", "-2秒 惑幻冷却"],
+    ["unique_terrorblade_2", "+1秒 倒影持续时间"],
+    ["unique_terrorblade_sunder_hp_threshold", "-25% 魂断后最低生命值"],
+    ["unique_terrorblade_metamorphosis_cooldown", "-10秒 魔化冷却"],
+    ["unique_terrorblade_5", "+8秒 惑幻持续时间"],
+    ["all_stats_10", "+10 全属性"],
+    ["unique_terrorblade_3", "+30秒 魔化持续时间"],
+    ["unique_terrorblade", "-30秒 魂断冷却"]
+  ]
+}

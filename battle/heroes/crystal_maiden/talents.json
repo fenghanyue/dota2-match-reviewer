@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["intelligence_12", "+12 智力"],
+    ["hp_200", "+200 生命"],
+    ["unique_crystal_maiden_5", "-4.5秒 冰霜新星冷却"],
+    ["unique_crystal_maiden_frostbite_castrange", "+100 冰封禁制施法距离"],
+    ["unique_crystal_maiden_3", "+45 极寒领域伤害"],
+    ["unique_crystal_maiden_glacial_guard_mana_multiplier", "+20% 冰川护体魔法转为护盾"],
+    ["unique_crystal_maiden_2", "+300 冰霜新星伤害"],
+    ["unique_crystal_maiden_1", "+1秒 冰封禁制持续时间"]
+  ]
+}

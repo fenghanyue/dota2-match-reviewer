@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_axe_8", "每个战斗饥渴+8% 移速"],
+    ["unique_axe_culling_blade_speed_duration", "+3秒 淘汰之刃斩杀后效果"],
+    ["unique_axe_7", "+10 狂战士之吼护甲"],
+    ["unique_axe", "+8 战斗饥渴每秒伤害"],
+    ["unique_axe_4", "+40 反击螺旋伤害"],
+    ["strength_15", "+15 力量"],
+    ["unique_axe_5", "+150 淘汰之刃伤害"],
+    ["unique_axe_2", "+70 狂战士之吼范围"]
+  ]
+}

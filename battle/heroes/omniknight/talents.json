@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["attack_base_damage_30", "+30 基础攻击力"],
+    ["unique_omniknight_2", "+200 驱逐施法距离"],
+    ["unique_omniknight_7", "-20秒 守护天使冷却"],
+    ["unique_omniknight_3", "-0.5秒 纯洁之锤冷却"],
+    ["unique_omniknight_6", "-3秒 洗礼冷却"],
+    ["unique_omniknight_degen_aura_radius", "+150 退化光环作用范围"],
+    ["unique_omniknight_4", "+75% 纯洁之锤基础攻击力伤害"],
+    ["unique_omniknight_1", "+160 洗礼伤害/治疗"]
+  ]
+}

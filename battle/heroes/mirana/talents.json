@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_mirana_6", "+150 跳跃距离"],
+    ["unique_mirana_3", "-2秒 群星风暴冷却"],
+    ["unique_mirana_1", "+100 跳跃攻击速度"],
+    ["unique_mirana_5", "月之暗面提供+20% 闪避"],
+    ["unique_mirana_quiver_damage", "+50 天界箭袋伤害"],
+    ["unique_mirana_7", "+150 群星风暴伤害"],
+    ["unique_mirana_4", "-30秒 月之暗面冷却"],
+    ["unique_mirana_2", "+2 月神之箭齐发"]
+  ]
+}

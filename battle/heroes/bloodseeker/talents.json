@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_bloodseeker_5", "+30 血怒攻击速度"],
+    ["hp_200", "+200 生命"],
+    ["unique_bloodseeker_2", "+100 血祭伤害"],
+    ["unique_bloodseeker", "-0.7% 血怒每秒最大生命值伤害"],
+    ["agility_15", "+15 敏捷"],
+    ["unique_bloodseeker_3", "+400 割裂施法距离"],
+    ["unique_bloodseeker_4", "+15% 焦渴最大移速"],
+    ["unique_bloodseeker_7", "+3秒 血祭沉默"]
+  ]
+}

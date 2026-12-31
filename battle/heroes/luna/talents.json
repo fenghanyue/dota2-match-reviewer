@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_luna_4", "+0.5秒 月光眩晕"],
+    ["unique_luna_7", "-5% 月刃伤害衰减"],
+    ["unique_luna_1", "+80 月光伤害"],
+    ["unique_luna_lunar_orbit_glaive_count", "+1 环月战刃"],
+    ["unique_luna_lunar_orbit_speed_damage", "1.5倍 月盾伤害/速度"],
+    ["unique_luna_6", "-40秒 月蚀冷却"],
+    ["unique_luna_5", "月光额外击中2 目标"],
+    ["unique_luna_3", "+25/50 月之祝福友军/自身攻击力"]
+  ]
+}

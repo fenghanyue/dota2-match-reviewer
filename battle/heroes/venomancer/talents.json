@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_venomancer_poisonsting_regen_reduction", "毒刺降低15% 生命恢复"],
+    ["unique_venomancer_3", "-5秒 瘴气冷却"],
+    ["unique_venomancer_2", "+10% 毒刺减速"],
+    ["unique_venomancer_plague_spread", "+75 恶性瘟疫传播范围"],
+    ["unique_venomancer_8", "-2秒 瘟疫守卫冷却"],
+    ["unique_venomancer_5", "毒蛇撕咬不可驱散"],
+    ["unique_venomancer", "2.5倍 瘟疫守卫生命/攻击力"],
+    ["unique_venomancer_plague_damage", "+2% 恶性瘟疫最大生命值伤害"]
+  ]
+}

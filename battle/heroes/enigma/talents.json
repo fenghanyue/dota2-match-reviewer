@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_enigma_6", "+40 黑洞每秒伤害"],
+    ["unique_enigma_4", "+10 虚灵攻击速度"],
+    ["unique_enigma_5", "+100 事件视界作用范围"],
+    ["hp_250", "+250 生命"],
+    ["unique_enigma_3", "+25 虚灵攻击力"],
+    ["unique_enigma_9", "+200 午夜凋零范围"],
+    ["unique_enigma", "+4 恶魔召唤虚灵数量"],
+    ["unique_enigma_2", "+4 憎恶触发次数"]
+  ]
+}

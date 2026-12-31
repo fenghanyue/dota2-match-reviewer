@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_brewmaster_brewed_up_duration", "+2/1秒 醉拳浸酒/延长持续时间"],
+    ["unique_brewmaster_2", "+10 元素战士基础攻击力"],
+    ["unique_brewmaster", "+600 元素战士生命"],
+    ["unique_brewmaster_5", "+40% 余烬佳酿伤害/持续时间"],
+    ["attack_speed_110", "+110 攻击速度"],
+    ["unique_brewmaster_primal_split_cooldown", "-12秒 元素分离冷却"],
+    ["unique_brewmaster_4", "余烬佳酿点燃时施加恐惧"],
+    ["unique_brewmaster_drunken_brawler_stance_bonus", "1.5倍 醉拳拳法加成"]
+  ]
+}

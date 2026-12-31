@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_grimstroke_7", "-4秒 墨涌冷却"],
+    ["unique_grimstroke_8", "+65 戾影每秒伤害"],
+    ["unique_grimstroke_6", "+15% 墨涌移动速度"],
+    ["unique_grimstroke_soul_chain_reflect_damage", "缚魂下技能伤害+25%"],
+    ["unique_grimstroke_4", "+1 戾影生命格数"],
+    ["unique_grimstroke_2", "+70% 绝笔伤害"],
+    ["unique_grimstroke_3", "+70% 绝笔速度和距离"],
+    ["unique_grimstroke_1", "+150 墨涌范围"]
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_ancient_apparition_cold_feet_distance", "+150 寒霜之足失效距离"],
+    ["unique_ancient_apparition_7", "+300 极寒之触攻击距离"],
+    ["unique_ancient_apparition_2", "+65 极寒之触伤害"],
+    ["unique_ancient_apparition_bone_chill", "刺骨严寒减速2%"],
+    ["unique_ancient_apparition_3", "寒霜之足束缚目标"],
+    ["unique_ancient_apparition_ice_vortex_duration", "+4秒 冰晶爆轰寒霜诅咒"],
+    ["unique_ancient_apparition_5", "+4% 冰晶爆轰斩杀血量上限"],
+    ["unique_ancient_apparition_1", "450 范围型寒霜之足"]
+  ]
+}

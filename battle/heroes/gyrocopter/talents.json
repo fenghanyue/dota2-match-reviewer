@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["hp_175", "+175 生命"],
+    ["unique_gyrocopter_homing_missile_damage", "+25% 追踪导弹伤害"],
+    ["unique_gyrocopter_5", "-10秒 召唤飞弹冷却"],
+    ["unique_gyrocopter_6", "+0.3秒 追踪导弹眩晕"],
+    ["unique_gyrocopter_3", "+14 火箭弹幕伤害"],
+    ["unique_gyrocopter_2", "+3 高射火炮攻击次数"],
+    ["unique_gyrocopter_4", "2倍 加力燃烧器移速"],
+    ["unique_gyrocopter_1", "-6秒 高射火炮冷却"]
+  ]
+}

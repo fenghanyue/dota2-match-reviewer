@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_juggernaut_3", "-1秒 剑心效果获得间隔"],
+    ["unique_juggernaut_5", "-12秒 治疗守卫冷却"],
+    ["unique_juggernaut_blade_fury_movespeed", "剑刃风暴期间+45 移动速度"],
+    ["unique_juggernaut_omnislash_cooldown", "-15秒 无敌斩冷却"],
+    ["unique_juggernaut_blade_fury_cooldown", "-3秒 剑刃风暴冷却"],
+    ["unique_juggernaut_4", "+15% 剑舞致命一击伤害"],
+    ["unique_juggernaut_blade_dance_lifesteal", "+40% 剑舞吸血"],
+    ["unique_juggernaut_omnislash_duration", "+1秒 无敌斩持续时间"]
+  ]
+}

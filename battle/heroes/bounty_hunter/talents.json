@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["attack_damage_30", "+30 攻击力"],
+    ["unique_bounty_hunter_5", "+0.35秒 投掷飞镖减速"],
+    ["unique_bounty_hunter_3", "+50 追踪术金钱"],
+    ["unique_bounty_hunter_9", "-20% 暗影步期间承受伤害"],
+    ["unique_bounty_hunter", "+50 忍术窃取金钱"],
+    ["unique_bounty_hunter_2", "+160 投掷飞镖伤害"],
+    ["unique_bounty_hunter_jinada_no_cooldown", "忍术无冷却"],
+    ["unique_bounty_hunter_8", "追踪术提供共享视野"]
+  ]
+}

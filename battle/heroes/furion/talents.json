@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_furion_5", "+30 自然之怒基础伤害"],
+    ["unique_furion_6", "-10秒 自然感召冷却"],
+    ["hp_300", "+300 生命"],
+    ["unique_furion_2", "+50 自然感召树人移速"],
+    ["unique_furion_force_of_nature_treants", "+2 自然感召树人"],
+    ["unique_furion_7", "-20秒 自然之怒冷却"],
+    ["unique_furion", "3倍 树人生命/攻击力"],
+    ["unique_furion_3", "传送无冷却"]
+  ]
+}

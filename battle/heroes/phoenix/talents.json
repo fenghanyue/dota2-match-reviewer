@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_phoenix_dying_light_damage", "+1% 消逝之光缺失生命值伤害"],
+    ["unique_phoenix_6", "+25% 凤凰冲击减速"],
+    ["hp_regen_25", "+25 生命恢复"],
+    ["unique_phoenix_3", "+20 烈火精灵每秒伤害"],
+    ["unique_phoenix_2", "+0.6秒 超新星眩晕"],
+    ["unique_phoenix_5", "+1.25% 烈日炙烤最大生命值伤害"],
+    ["unique_phoenix_4", "+1000 凤凰冲击施法距离"],
+    ["unique_phoenix_1", "+2 超新星生命格数"]
+  ]
+}

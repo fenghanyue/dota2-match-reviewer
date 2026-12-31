@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_puck_7", "+1.25秒 新月之痕沉默"],
+    ["unique_puck_orb_damage", "+35 幻象法球伤害"],
+    ["unique_puck_6", "+60 新月之痕伤害"],
+    ["unique_puck_5", "+2% 顽皮克敌生命/魔法回复"],
+    ["unique_puck_coil_damage", "+200 梦境缠绕初始/破碎伤害"],
+    ["unique_puck_2", "-2秒 新月之痕冷却"],
+    ["unique_puck_rift_radius", "+350 新月之痕范围/最大距离"],
+    ["unique_puck", "-30秒 梦境缠绕冷却"]
+  ]
+}

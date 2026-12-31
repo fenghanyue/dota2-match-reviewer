@@ -1,0 +1,12 @@
+{
+  "choices": [
+    ["unique_lina_1", "-3秒 龙破斩冷却"],
+    ["unique_lina_4", "+100 光击阵施法距离"],
+    ["unique_lina_3", "+110 光击阵伤害"],
+    ["attack_damage_30", "+30 攻击力"],
+    ["unique_lina_2", "+10/1% 炽魂每次叠加"],
+    ["unique_lina_6", "-20秒 神灭斩冷却"],
+    ["unique_lina_crit_debuff", "对慢热作用下目标+150% 暴击"],
+    ["unique_lina_7", "+1秒 慢热持续时间"]
+  ]
+}
