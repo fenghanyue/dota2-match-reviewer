@@ -2,6 +2,7 @@
 // existing hand-editable modules. It never writes an owner directory.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {escapeLabels}=require('./bundle-labels.cjs');
 const root=path.join(__dirname,'..');
 const target=path.join(root,'web/battle-index.js');
 const lines=[
@@ -61,7 +62,7 @@ for(const role of ['registry','timeline','settings','visibility','units','valida
 const layout=[...columns.values()].sort((a,b)=>a.order-b.order).map(c=>c.code).join(',');
 lines.push('function emptyBattleScene(){return {'+layout+'}}','');
 lines.splice(1,0,'const BattleOwnership=Object.freeze('+JSON.stringify(keys)+');');
-const output=lines.join('\n');
+const output=escapeLabels(lines.join('\n'),target);
 new vm.Script(output,{filename:target});
 if(process.argv.includes('--check')){
  if(output!==fs.readFileSync(target,'utf8'))throw Error('Run node scripts/bundle-battle-index.cjs');

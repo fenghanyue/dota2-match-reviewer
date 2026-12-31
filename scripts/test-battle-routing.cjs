@@ -5,6 +5,17 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const assert=require('node:assert/strict');
+const {escapeLabels}=require('./bundle-labels.cjs');
+
+function labels(){
+ const input=`['状态', "计时", '路径/显示', 'emoji 💡', '引号\\\'测试']`;
+ const result=escapeLabels(input);
+ assert.doesNotMatch(result,/[^\x00-\xff]/);
+ assert.deepEqual(Array.from(vm.runInNewContext(result)),Array.from(vm.runInNewContext(input)));
+ assert.equal(escapeLabels(result),result);
+ for(const original of ['String.raw`标签`',"/'正则'/u.source",'const 状态 = 1;',"'\\转义'"])
+  assert.equal(escapeLabels(original),original);
+}
 
 function scenario(includeUnrelated,tracing){
  const calls=[],inputs=[],frames=[];
@@ -118,6 +129,7 @@ function scenario(includeUnrelated,tracing){
  }else assert.equal(profile.modules.length,0);
  return frames;
 }
+labels();
 const original=scenario(true,false);
 assert.deepEqual(original,scenario(false,false));
 assert.deepEqual(original,scenario(true,true));

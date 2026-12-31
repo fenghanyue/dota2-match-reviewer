@@ -7,6 +7,7 @@ register('events_world', {
     [6, 'buyback', '买活', 6, 'name']
   ]
 }, () => {
+  const lost = new RegExp('被摧毁$');
   function open({globalNames, millis, where, data, towers, index, allowed, p}) {
     function onPublicEvents(e) {
       const g = e[2];
@@ -31,7 +32,7 @@ register('events_world', {
         const matching = towers.filter(s => s.publicDeath === e[1]);
         if (matching.length === 1) point = [matching[0].x, matching[0].y];
       }
-      const title = g === 'barracks' ? e.caption.replace(/被摧毁$/, '') : globalNames[g];
+      const title = g === 'barracks' ? e.caption.replace(lost, '') : globalNames[g];
       index.add('global', e, at, at + 2100, {
         g,
         h,

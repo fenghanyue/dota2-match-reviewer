@@ -23,7 +23,7 @@ function digest(){
    else if(entry.isFile()&&/\.(js|json)$/.test(file))add(file);
   }
  }
- for(const file of [...steps,'build-player.cjs'])add('scripts/'+file);
+ for(const file of [...steps,'build-player.cjs','bundle-labels.cjs'])add('scripts/'+file);
  for(const dir of ['battle','web/battle','web/battle-view','web/replay'])visit(dir);
  for(const out of outputs)add('web/'+out);
  return h.digest('hex');
