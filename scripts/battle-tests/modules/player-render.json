@@ -66,6 +66,30 @@
    "each": true
   },
   {
+   "script": "battle/heroes/spirit_breaker/paint.cjs",
+   "owners": [
+    "spirit_breaker"
+   ],
+   "variant": "spirit-breaker",
+   "args": []
+  },
+  {
+   "script": "battle/heroes/spirit_breaker/paint-replay.cjs",
+   "owners": [
+    "spirit_breaker"
+   ],
+   "variant": "spirit-breaker",
+   "stage": "real",
+   "samples": [
+    "9165249190",
+    "9165424925"
+   ],
+   "args": [
+    "{file}"
+   ],
+   "each": true
+  },
+  {
    "script": "scripts/test-player-terrain.cjs",
    "stage": "page",
    "args": []
