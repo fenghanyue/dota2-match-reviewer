@@ -1,4 +1,4 @@
-register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"]},()=>{
+register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"],"aliases":["modifier_earthspirit_petrify"]},()=>{
 
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
   if(raw.earthSpiritStates!==undefined){
@@ -53,5 +53,16 @@ register('earth_spirit',{"fields":["earthSpiritStates","earthSpiritFlows"]},()=>
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["earth_spirit_boulder_smash","earth_spirit_geomagnetic_grip","earth_spirit_magnetize","earth_spirit_petrify","earth_spirit_rolling_boulder","earth_spirit_stone_caller"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_earth_spirit_geomagnetic_grip_debuff")return 'silence';
+  if(k==="modifier_earthspirit_petrify")return 'stun';
+ }
+ const defaultState=k=>k==="modifier_earth_spirit_magnetize";
+ return {validateEvidence, defaultSkill, stateCategory, defaultState};
 });

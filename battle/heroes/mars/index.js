@@ -1,6 +1,8 @@
+register('mars',{"drawOrder":80,"aliases":["modifier_special_mars_spear_burning_trail_burn"]},()=>{
+
 // A spear has one projectile, but each passenger has a separate controller,
 // landing and stun. Periodic Shard damage never establishes another contact.
-register('mars',{drawOrder:80},()=>{
+ const overlay=(()=>{
  'use strict';
  const spear='mars_spear',rebuke='mars_gods_rebuke',shield='mars_bulwark',arena='mars_arena_of_blood';
  const impale='modifier_'+spear+'_impale',pin='modifier_'+spear+'_stun',active='modifier_'+shield+'_active';
@@ -382,4 +384,18 @@ register('mars',{drawOrder:80},()=>{
   }
  }
  return {skills,specialState,create,draw};
+ })();
+ const recommended=new Set(["mars_arena_of_blood","mars_bulwark","mars_gods_rebuke","mars_spear"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_mars_bulwark_active")return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_mars_spear_stun")return 'stun';
+ }
+ return {...overlay, defaultSkill, stateCategory};
 });

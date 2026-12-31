@@ -14,5 +14,15 @@ register('ember_spirit',{"fields":["remnants"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["ember_spirit_activate_fire_remnant","ember_spirit_fire_remnant","ember_spirit_flame_guard","ember_spirit_searing_chains","ember_spirit_sleight_of_fist"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_ember_spirit_flame_guard")return 'buff';
+  if(k==="modifier_ember_spirit_searing_chains")return 'root';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

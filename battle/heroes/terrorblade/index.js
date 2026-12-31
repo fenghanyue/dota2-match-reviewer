@@ -13,5 +13,23 @@ register('terrorblade',{"fields":["sunders"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["terrorblade_conjure_image","terrorblade_metamorphosis","terrorblade_reflection","terrorblade_sunder","terrorblade_terror_wave"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(["modifier_terrorblade_metamorphosis","modifier_terrorblade_metamorphosis_transform_aura"].includes(k))return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_terrorblade_fear")return 'stun';
+ }
+ const defaultState=k=>k==="modifier_terrorblade_reflection_slow";
+ const timersBySkill=new Map([["terrorblade_reflection",{"kind":"modifier_terrorblade_reflection_slow","detail":"tb-slow","label":"倒影"}],["terrorblade_terror_wave",{"kind":"modifier_terrorblade_fear","detail":"tb-fear","label":"恐惧","stun":true}]]);
+ function timedState(skill,kind){
+  const spec=timersBySkill.get(skill);
+  return spec?.kind===kind?spec:null;
+ }
+ return {validateEvidence, defaultSkill, stateCategory, defaultState, timedState};
 });

@@ -19,5 +19,17 @@ register('rubick',{"fields":["fadeBolts","spellSteals"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["rubick_fade_bolt","rubick_spell_steal","rubick_telekinesis"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_rubick_telekinesis")return 'control';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_rubick_telekinesis_stun")return 'stun';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

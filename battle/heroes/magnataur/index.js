@@ -1,6 +1,8 @@
+register('magnataur',{"drawOrder":70},()=>{
+
 // The projectile, motion controller and stun have separate lifetimes. In
 // particular damage ticks and the slow left by Skewer cannot start a carry.
-register('magnataur',{drawOrder:70},()=>{
+ const overlay=(()=>{
  'use strict';
  const heroKey='magnataur',wave=heroKey+'_shockwave',skewer=heroKey+'_skewer',
   toss=heroKey+'_horn_toss',rp=heroKey+'_reverse_polarity';
@@ -366,4 +368,17 @@ register('magnataur',{drawOrder:70},()=>{
   }
  }
  return {skills,create,draw};
+ })();
+ const recommended=new Set(["magnataur_horn_toss","magnataur_reverse_polarity","magnataur_shockwave","magnataur_skewer"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_magnataur_reverse_polarity_stun")return 'stun';
+ }
+ return {...overlay, defaultSkill, stateCategory};
 });

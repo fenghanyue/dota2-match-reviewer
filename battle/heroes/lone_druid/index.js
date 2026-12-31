@@ -19,5 +19,19 @@ register('lone_druid',{"fields":["spiritBears"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["lone_druid_entangle","lone_druid_savage_roar","lone_druid_savage_roar_bear","lone_druid_spirit_bear","lone_druid_spirit_bear_return","lone_druid_true_form"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==='modifier_lone_druid_spirit_bear_entangle')return flags&2?'root':flags&4?'silence':'other';
+  if(k==="modifier_lone_druid_savage_roar")return 'stun';
+  if(k==="modifier_lone_druid_true_form")return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(["modifier_lone_druid_entangle","modifier_lone_druid_spirit_bear_entangle_effect","lone_druid_entangle","lone_druid_spirit_bear_entangle"].includes(k))return 'root';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

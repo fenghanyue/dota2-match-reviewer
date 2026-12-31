@@ -23,5 +23,11 @@ register('wisp',{"fields":["ioTethers"]},()=>{
   }
  }
  const validConnection=(skill,r)=>skill==='wisp_tether'&&r[5]>0&&r[6]>0;
- return {validateEvidence, validConnection};
+ const recommended=new Set(["wisp_overcharge","wisp_relocate","wisp_spirits","wisp_tether"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ return {validateEvidence, validConnection, defaultSkill};
 });

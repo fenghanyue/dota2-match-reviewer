@@ -1,4 +1,4 @@
-register('dark_seer',{"fields":["seerUnits"]},()=>{
+register('dark_seer',{"fields":["seerUnits"],"aliases":["modifier_darkseer_normal_punch_illusion","modifier_darkseer_wallofreplica_illusion"]},()=>{
 
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
   if(raw.seerUnits!==undefined){
@@ -16,5 +16,19 @@ register('dark_seer',{"fields":["seerUnits"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["dark_seer_ion_shell","dark_seer_normal_punch","dark_seer_surge","dark_seer_vacuum","dark_seer_wall_of_replica"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(["modifier_dark_seer_ion_shell","modifier_dark_seer_surge"].includes(k))return 'buff';
+ }
+ const timersBySkill=new Map([["dark_seer_surge",{"kind":"modifier_dark_seer_surge","detail":"surge","label":"奔腾","buff":true}],["dark_seer_ion_shell",{"kind":"modifier_dark_seer_ion_shell","detail":"shell","label":"离子外壳","buff":true}],["dark_seer_normal_punch",{"kind":"modifier_stunned","detail":"punch-stun","label":"普通一拳 · 眩晕","stun":true}]]);
+ function timedState(skill,kind){
+  const spec=timersBySkill.get(skill);
+  return spec?.kind===kind?spec:null;
+ }
+ return {validateEvidence, defaultSkill, stateCategory, timedState};
 });

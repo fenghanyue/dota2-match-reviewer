@@ -1,6 +1,8 @@
+register('kez',{"drawOrder":50},()=>{
+
 // Kez uses both sets of buttons in one fight. Build independent timelines
 // for weapon, modifier, particle and motion evidence once per replay.
-register('kez',{drawOrder:50},()=>{
+ const overlay=(()=>{
  'use strict';
  const swap='kez_switch_weapons',echo='kez_echo_slash',claw='kez_grappling_claw',rush='kez_falcon_rush',
   dance='kez_raptor_dance',veil='kez_ravens_veil',blade='kez_kazurai_katana',sai='kez_shodo_sai',
@@ -276,4 +278,20 @@ register('kez',{drawOrder:50},()=>{
   }
  }
  return {skills,create,draw,replaces};
+ })();
+ const recommended=new Set(["kez_echo_slash","kez_falcon_rush","kez_grappling_claw","kez_kazurai_katana","kez_raptor_dance","kez_ravens_veil","kez_shodo_sai","kez_switch_weapons","kez_talon_toss"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(["modifier_kez_falcon_rush","modifier_kez_ravens_veil_buff"].includes(k))return 'buff';
+  if(k==="modifier_kez_katana_shard_debuff")return 'stun';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_kez_talon_toss_silence")return 'silence';
+ }
+ const defaultState=k=>k==="modifier_kez_ravens_veil_blind";
+ return {...overlay, defaultSkill, stateCategory, defaultState};
 });

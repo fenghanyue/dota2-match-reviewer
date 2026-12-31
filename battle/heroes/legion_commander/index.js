@@ -1,6 +1,8 @@
+register('legion_commander',{"drawOrder":30},()=>{
+
 // The caster, the two duel participants and the recipient of Duel damage
 // have independent evidence. No cast, death or kill alone establishes a win.
-register('legion_commander',{drawOrder:30},()=>{
+ const overlay=(()=>{
  'use strict';
  const lc='legion_commander',odds=lc+'_overwhelming_odds',press=lc+'_press_the_attack',duel=lc+'_duel';
  const buff='modifier_'+press,fight='modifier_'+duel,boost=fight+'_damage_boost';
@@ -180,4 +182,18 @@ register('legion_commander',{drawOrder:30},()=>{
   }
  }
  return {skills,specialState,create,draw};
+ })();
+ const recommended=new Set(["legion_commander_duel","legion_commander_overwhelming_odds","legion_commander_press_the_attack"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_legion_commander_press_the_attack")return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(["modifier_legion_commander_duel","legion_commander_duel"].includes(k))return 'stun';
+ }
+ return {...overlay, defaultSkill, stateCategory};
 });

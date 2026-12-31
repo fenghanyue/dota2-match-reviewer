@@ -34,5 +34,12 @@ register('venomancer',{"fields":["plagueWards","venomancerStates"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["venomancer_noxious_plague","venomancer_plague_ward","venomancer_venomous_gale"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ const defaultState=k=>["modifier_venomancer_noxious_plague_contagious","modifier_venomancer_noxious_plague_primary","modifier_venomancer_noxious_plague_secondary"].includes(k);
+ return {validateEvidence, defaultSkill, defaultState};
 });

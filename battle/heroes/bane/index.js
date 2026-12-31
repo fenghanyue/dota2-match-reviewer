@@ -1,4 +1,4 @@
-register('bane',{"fields":["baneStates"]},()=>{
+register('bane',{"fields":["baneStates"],"targetedChannels":{"bane_fiends_grip":{"label":"魔爪","color":"#e5a5ff"}}},()=>{
  const nightmare='bane_nightmare';
  const grip='bane_fiends_grip';
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
@@ -21,5 +21,17 @@ register('bane',{"fields":["baneStates"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["bane_fiends_grip","bane_nightmare"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(["modifier_bane_fiends_grip_cast_illusion","modifier_bane_nightmare_invulnerable"].includes(k))return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(["modifier_bane_fiends_grip","modifier_bane_nightmare","bane_nightmare","bane_fiends_grip"].includes(k))return 'stun';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

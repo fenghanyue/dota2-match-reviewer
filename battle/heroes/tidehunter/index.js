@@ -21,5 +21,18 @@ register('tidehunter',{"fields":["tideAnchors"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["tidehunter_anchor_smash","tidehunter_dead_in_the_water","tidehunter_gush","tidehunter_kraken_shell","tidehunter_ravage"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_tidehunter_kraken_shell_boost")return 'buff';
+  if(k==="modifier_tidehunter_ravage")return 'stun';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="tidehunter_ravage")return 'stun';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

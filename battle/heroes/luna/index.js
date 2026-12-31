@@ -1,6 +1,8 @@
+register('luna',{"drawOrder":60},()=>{
+
 // Moon Glaives keeps its own recorded flight path. The active spells
 // use independent clocks, including a Lucent Beam fired during Eclipse.
-register('luna',{drawOrder:60},()=>{
+ const overlay=(()=>{
  'use strict';
  const beam='luna_lucent_beam',orbit='luna_lunar_orbit',eclipse='luna_eclipse';
  const shield='modifier_luna_moon_glaive_shield',night='modifier_'+eclipse;
@@ -273,4 +275,17 @@ register('luna',{drawOrder:60},()=>{
   }
  }
  return {skills,specialState,create,draw};
+ })();
+ const recommended=new Set(["luna_eclipse","luna_lucent_beam","luna_lunar_orbit"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ const timersBySkill=new Map([["luna_lucent_beam",{"kind":"modifier_stunned","detail":"luna-stun","label":"月光 · 眩晕","stun":true}]]);
+ function timedState(skill,kind){
+  const spec=timersBySkill.get(skill);
+  return spec?.kind===kind?spec:null;
+ }
+ return {...overlay, defaultSkill, timedState};
 });

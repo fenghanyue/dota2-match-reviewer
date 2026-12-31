@@ -1,4 +1,6 @@
-register('marci',{drawOrder:20},()=>{
+register('marci',{"drawOrder":20},()=>{
+
+ const overlay=(()=>{
  'use strict';
  // Distinguish each companion leg by its motion serial.
  const dispose='marci_grapple',rebound='marci_companion_run',guard='marci_bodyguard',unleash='marci_unleash';
@@ -169,4 +171,18 @@ register('marci',{drawOrder:20},()=>{
   }
  }
  return {skills,recommendedStates,specialState,create,draw};
+ })();
+ const recommended=new Set(["marci_bodyguard","marci_companion_run","marci_grapple","marci_unleash"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_marci_unleash")return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_marci_unleash_pulse_silence")return 'silence';
+ }
+ return {...overlay, defaultSkill, stateCategory};
 });

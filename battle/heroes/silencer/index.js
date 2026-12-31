@@ -1,5 +1,5 @@
 register('silencer',{"fields":["silencerStates"]},()=>{
-
+ const silGlaives='silencer_glaives_of_wisdom';
  function validateEvidence({raw,duration,fail,records,ref,stamp,track}){
   if(raw.silencerStates!==undefined){
    const field='silencerStates',rows=raw[field];
@@ -18,5 +18,19 @@ register('silencer',{"fields":["silencerStates"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["silencer_curse_of_the_silent","silencer_global_silence","silencer_last_word"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  if(k===silGlaives||k==='silencer_brain_drain')return false;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(["modifier_silencer_global_silence","modifier_silencer_last_word_disarm"].includes(k))return 'silence';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(["silencer_global_silence","silencer_oppressive_silence","modifier_silencer_oppressive_silence"].includes(k))return 'silence';
+ }
+ const defaultState=k=>k==="modifier_silencer_last_word";
+ return {validateEvidence, defaultSkill, stateCategory, defaultState};
 });

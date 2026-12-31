@@ -1,6 +1,8 @@
+register('phoenix',{"drawOrder":40,"fields":["phoenixCues"]},()=>{
+
 // Specialized 7.42 Phoenix cues. Geometry follows recorded packets; no
 // forecast of the rest of a dive, egg break or Sun Ray target is painted.
-register('phoenix',{drawOrder:40,fields:['phoenixCues']},()=>{
+ const overlay=(()=>{
  'use strict';
  const dive='phoenix_icarus_dive', ray='phoenix_sun_ray', egg='phoenix_supernova',
   fire='phoenix_fire_spirits', launch='phoenix_launch_fire_spirit', stun='modifier_stunned';
@@ -182,4 +184,12 @@ register('phoenix',{drawOrder:40,fields:['phoenixCues']},()=>{
   }
  }
  return {skills,validate,create,draw,specialState};
+ })();
+ const recommended=new Set(["phoenix_fire_spirits","phoenix_icarus_dive","phoenix_sun_ray","phoenix_supernova"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ return {...overlay, defaultSkill};
 });

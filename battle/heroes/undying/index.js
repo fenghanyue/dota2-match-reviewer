@@ -14,5 +14,15 @@ register('undying',{"fields":["deathTombs"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["undying_bite","undying_ceaseless_dirge","undying_decay","undying_flesh_golem","undying_soul_rip","undying_tombstone"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_undying_bite_zombie")return 'silence';
+  if(["modifier_undying_ceaseless_dirge_buff","modifier_undying_flesh_golem","modifier_undying_tombstone_bunker"].includes(k))return 'buff';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

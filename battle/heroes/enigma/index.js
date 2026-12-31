@@ -1,4 +1,6 @@
-register('enigma',{drawOrder:22},()=>{
+register('enigma',{"drawOrder":22,"groupControl":{"modifier_enigma_black_hole_pull":"enigma_black_hole"}},()=>{
+
+ const overlay=(()=>{
  'use strict';
  // The inner disable and the outer pull have separate clocks.
  const malefice='enigma_malefice',pulse='enigma_midnight_pulse',hole='enigma_black_hole';
@@ -116,4 +118,16 @@ register('enigma',{drawOrder:22},()=>{
   }
  }
  return {skills,recommendedStates,specialState,create,draw};
+ })();
+ const recommended=new Set(["enigma_black_hole","enigma_malefice","enigma_midnight_pulse"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_enigma_black_hole_pull")return 'control';
+ }
+ const defaultState=k=>["modifier_enigma_black_hole_pull_scepter","modifier_enigma_malefice"].includes(k);
+ return {...overlay, defaultSkill, stateCategory, defaultState};
 });

@@ -1,4 +1,4 @@
-register('item_aegis',{"fields":["shields"],"globals":[1,5],"objectives":["shield","aegis"]},()=>{
+register('item_aegis',{"fields":["shields"],"globals":[1,5],"objectives":["shield","aegis"],"aliases":["modifier_aegis_regen"]},()=>{
 
  function validateEvidence({raw,fail,records,stamp}){
   if(raw.shields!==undefined){

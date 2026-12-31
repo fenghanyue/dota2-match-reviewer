@@ -44,5 +44,18 @@ register('brewmaster',{"fields":["brewSpirits","brewPulls","brewStates"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["brewmaster_cinder_brew","brewmaster_earth_hurl_boulder","brewmaster_fire_pull","brewmaster_primal_split","brewmaster_storm_cyclone","brewmaster_thunder_clap"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(k==="modifier_brewmaster_storm_cyclone")return 'stun';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="brewmaster_storm_cyclone")return 'stun';
+ }
+ const defaultState=k=>k==="modifier_brewmaster_cinder_brew";
+ return {validateEvidence, defaultSkill, stateCategory, defaultState};
 });

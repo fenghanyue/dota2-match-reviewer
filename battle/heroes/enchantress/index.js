@@ -1,4 +1,6 @@
-register('enchantress',{drawOrder:21},()=>{
+register('enchantress',{"drawOrder":21},()=>{
+
+ const overlay=(()=>{
  'use strict';
  // A Sproink arrow needs an attack flight and its own Impetus hit.
  const enchant='enchantress_enchant',hop='enchantress_bunny_hop',friends='enchantress_little_friends',impetus='enchantress_impetus';
@@ -132,4 +134,13 @@ register('enchantress',{drawOrder:21},()=>{
   }
  }
  return {skills,recommendedStates,specialState,create,draw};
+ })();
+ const recommended=new Set(["enchantress_bunny_hop","enchantress_enchant","enchantress_little_friends"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ const defaultState=k=>["modifier_enchantress_enchant_slow","modifier_enchantress_little_friends_aura"].includes(k);
+ return {...overlay, defaultSkill, defaultState};
 });

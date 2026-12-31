@@ -21,5 +21,17 @@ register('windrunner',{"fields":["windTargets"]},()=>{
    }
   }
  }
- return {validateEvidence};
+ const recommended=new Set(["windrunner_focusfire","windrunner_gale_force","windrunner_powershot","windrunner_shackleshot","windrunner_windrun"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(["modifier_windrunner_focusfire","modifier_windrunner_windrun"].includes(k))return 'buff';
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(["modifier_windrunner_shackle_shot","modifier_windrunner_shackleshot","windrunner_shackleshot"].includes(k))return 'stun';
+ }
+ return {validateEvidence, defaultSkill, stateCategory};
 });

@@ -27,5 +27,16 @@ register('monkey_king',{"fields":["heroMarks","swaps"]},({finite})=>{
   if(k===spring&&r[9]!=null&&(![0,1,2,3].includes(r[9])||r[1]<=r[0]||
      r[10]!=null&&(!stamp(r[10])||r[9]!==0&&r[10]<r[1])))fail('channels',i);
  }
- return {validateEvidence, validateChannel};
+ const recommended=new Set(["monkey_king_primal_spring","monkey_king_transfiguration","monkey_king_tree_dance"]);
+ function defaultSkill(k,mode,stolen){
+  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
+  if(stolen===true)return true;
+  return recommended.has(k)||BattleCatalog.recommended.has(k);
+ }
+ function stateCategory(k,flags){
+  if(flags&2)return 'root';
+  if(flags&4)return 'silence';
+  if(k==="modifier_monkey_king_unperched_stunned")return 'stun';
+ }
+ return {validateEvidence, validateChannel, defaultSkill, stateCategory};
 });
