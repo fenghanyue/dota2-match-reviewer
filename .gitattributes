@@ -1,0 +1,3 @@
+# An empty diagnostic_only field ends the eight-column row with a tab.
+# docs/battle/issue-78/check-dependencies.cjs verifies exact delimiters and file hashes.
+scripts/fixtures/battle/dependencies.tsv text eol=lf whitespace=-blank-at-eol

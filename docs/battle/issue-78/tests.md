@@ -139,6 +139,7 @@ node docs/battle/issue-78/observations/constructed.cjs --owner item_force_boots 
 
 ```bash
 node --expose-gc scripts/index-battle-samples.cjs --replays before --out dependencies.new.tsv
+node docs/battle/issue-78/check-dependencies.cjs --file dependencies.new.tsv --replays before
 diff -u scripts/fixtures/battle/dependencies.tsv dependencies.new.tsv
 diff -u scripts/fixtures/battle/dependencies.tsv.meta.json dependencies.new.tsv.meta.json
 node scripts/run-battle-tests.cjs --plan --changed battle/heroes/sniper/index.js \
@@ -146,6 +147,8 @@ node scripts/run-battle-tests.cjs --plan --changed battle/heroes/sniper/index.js
 node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
   --replays exports --raw raw --legacy legacy --out results/sniper
 ```
+
+第八列 `diagnostic_only` 为空时一行以制表符结束。仓库只为这一张表保留行尾的空单元格和 LF 换行。[依赖表核验](check-dependencies.cjs)逐行验证列数、空白、场次顺序、录像和导出摘要、来源以及阵容外证据。加 `--self-test` 可以单独验证 13 组损坏数据，包含行尾空格、多余制表符、缺少末列和错误摘要。
 
 依赖表与同名的 `.meta.json` 一起提交。元数据固定整张表和提取代码的 SHA-256。若有行被改写、提取器发生变化或元数据缺失，运行器会选回完整样本。
 
