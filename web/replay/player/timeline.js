@@ -13,6 +13,10 @@ function createTimeline(record, match, cursor, selection, markers, world) {
     return localRange || [record.frames[0][1], match.endTime()];
   }
   function syncRange() {
+    if (!ReplayProfile.enabled) return renderRange();
+    return ReplayProfile.measure('view.timelineRange', markers.highlights.length, renderRange);
+  }
+  function renderRange() {
     const [lo, hi] = rangeBounds(),
       range = $('#seek'),
       toggle = $('#rangeToggle');
@@ -64,6 +68,10 @@ function createTimeline(record, match, cursor, selection, markers, world) {
     localRange = null;
   }
   function renderTime() {
+    if (!ReplayProfile.enabled) return updateClock();
+    return ReplayProfile.measure('view.timeline', 1, updateClock);
+  }
+  function updateClock() {
     setText('#clock', fmt(cursor.time));
     setText('#decimal', world.prettyTime(cursor.time));
     const range = $('#seek'),

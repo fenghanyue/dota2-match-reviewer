@@ -3,6 +3,10 @@ function createSight(record, match, selection, cursor, world) {
   const {visible, fmt} = Replay;
   const last = {};
   function prepare() {
+    if (!ReplayProfile.enabled) return indexSight();
+    return ReplayProfile.measure('player.visibility', record.frames.length * record.data.heroNames.length * 2, indexSight);
+  }
+  function indexSight() {
     for (const side of ['rad', 'dire']) {
       last[side] = record.data.heroNames.map(() => new Int32Array(record.frames.length).fill(-1));
       for (let j = 0; j < record.data.heroNames.length; j++) {

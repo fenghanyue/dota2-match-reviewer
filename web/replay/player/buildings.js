@@ -93,9 +93,17 @@ function towerLayer(record, cursor, selection, camera) {
     );
   }
   function prepare() {
+    if (!ReplayProfile.enabled) return indexBuildings();
+    return ReplayProfile.measure('player.buildings', record.frames.length + record.events.length, indexBuildings);
+  }
+  function indexBuildings() {
     towers = packTowers(record.data.towers, record.frames, record.events);
   }
   function draw(frame) {
+    if (!ReplayProfile.enabled) return renderBuildings(frame);
+    return ReplayProfile.measure('view.buildings', towers.length, renderBuildings, frame);
+  }
+  function renderBuildings(frame) {
     const towerRows = new Map((frame[3] ?? []).filter(Array.isArray).map(r => [r[0], r]));
     return towers.map(t => tower(t, towerRows)).join('');
   }

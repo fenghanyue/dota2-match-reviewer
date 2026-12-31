@@ -1,6 +1,10 @@
 // Switch the player or the side. Invalidate hidden content before letting the new side render.
 function createPerspective(selection, camera, world, roster, nearbyFeed, markers, timeline, resume, transport, render) {
   function selectHero(j) {
+    if (!ReplayProfile.enabled) return pickHero(j);
+    return ReplayProfile.measure('view.selectHero', 1, pickHero, j);
+  }
+  function pickHero(j) {
     selection.setDetail(j !== null);
     if (selection.detail) {
       selection.setHero(j);
@@ -27,6 +31,10 @@ function createPerspective(selection, camera, world, roster, nearbyFeed, markers
     );
   }
   function setView(side) {
+    if (!ReplayProfile.enabled) return switchView(side);
+    return ReplayProfile.measure('view.side', 1, switchView, side);
+  }
+  function switchView(side) {
     if (!['rad', 'dire', 'all'].includes(side)) return;
     if (selection.side !== side) {
       nearbyFeed.clear();

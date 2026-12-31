@@ -1,6 +1,10 @@
 // Resolve private cooldowns, ultimate signal and upgrades at the observation tick.
 function heroInformation(record, vision, panel) {
   function observedHero(j, row) {
+    if (!ReplayProfile.enabled) return observe(j, row);
+    return ReplayProfile.measure('view.heroInformation', 1, observe, j, row);
+  }
+  function observe(j, row) {
     const {shown, missing, own, tick, at, hist} = vision.observe(j, row);
     const cooldowns = new Map();
     if (own && Array.isArray(shown?.[21]))

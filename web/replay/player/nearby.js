@@ -4,6 +4,10 @@ function createNearby(record, match, selection, cursor, world, markers) {
   let nearbyRows = [],
     feed = [];
   function prepare() {
+    if (!ReplayProfile.enabled) return indexFeed();
+    return ReplayProfile.measure('player.nearby', record.events.length, indexFeed);
+  }
+  function indexFeed() {
     feed = record.events.filter(
       e =>
         e[1] >= 0 &&
@@ -40,6 +44,10 @@ function createNearby(record, match, selection, cursor, world, markers) {
     return actor + ' · ' + (e[2] === 'item' ? item(e[5]) : spell(e[5]));
   }
   function nearby(stop) {
+    if (!ReplayProfile.enabled) return renderNearby(stop);
+    return ReplayProfile.measure('view.nearby', markers.highlights.length + feed.length, renderNearby, stop);
+  }
+  function renderNearby(stop) {
     stop();
     // Combine public deaths, objectives and buybacks with only
     // casts confirmed visible to the currently selected side.

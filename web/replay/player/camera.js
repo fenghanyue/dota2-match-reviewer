@@ -40,6 +40,10 @@ function createCamera(redraw, selectHero, selection) {
     }
   }
   function setZoom(z) {
+    if (!ReplayProfile.enabled) return changeZoom(z);
+    return ReplayProfile.measure('view.zoom', 1, changeZoom, z);
+  }
+  function changeZoom(z) {
     zoom = clampZoom(z);
     follow = true;
     manualCamera = false;

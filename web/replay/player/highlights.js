@@ -11,6 +11,10 @@ function createHighlights(record, match, selection) {
   // The selected event is independent of the playhead. A nearby kill must
   // never silently replace it while scrubbing or switching sides.
   function restoreContext(state) {
+    if (!ReplayProfile.enabled) return restoreSelection(state);
+    return ReplayProfile.measure('player.highlights', record.events.length, restoreSelection, state);
+  }
+  function restoreSelection(state) {
     const hasHero = h => Number.isInteger(h) && h >= 0 && h < record.data.heroNames.length;
     selection.restore(state, hasHero);
     filter = state.filter || 'all';
@@ -36,6 +40,10 @@ function createHighlights(record, match, selection) {
   const visiblePlaylist = () =>
     review?.filterInfo(filter).private && selection.side !== 'all' ? playlist.filter(allowedAnchor) : playlist;
   function syncAnchor() {
+    if (!ReplayProfile.enabled) return renderAnchor();
+    return ReplayProfile.measure('view.anchor', playlist.length, renderAnchor);
+  }
+  function renderAnchor() {
     const list = visiblePlaylist(),
       index = list.indexOf(anchor);
     let text = '附近事件';

@@ -3,6 +3,10 @@ function heroRespawn(record, cursor, vision) {
   const {frameIndex} = Replay;
   let respawns = [];
   function prepare() {
+    if (!ReplayProfile.enabled) return readTimers();
+    return ReplayProfile.measure('player.respawns', record.data.respawnEvents?.length ?? 0, readTimers);
+  }
+  function readTimers() {
     respawns = record.data.heroNames.map(() => []);
     for (const e of record.data.respawnEvents ?? [])
       if (

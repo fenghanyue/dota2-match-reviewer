@@ -103,6 +103,46 @@ async function load(data, search, android) {
 }
 
 (async () => {
+  const timed = await load(testData, '?profile=1&t=10&h=0&v=rad');
+  timed.read('selectHero(1)');
+  timed.click('events');
+  timed.read("Review.closeSheet();setView('all');seek(10)");
+  const trace = timed.read('ReplayProfile.stop()');
+  const byName = new Map(trace.modules.map(row => [row.name, row]));
+  for (const name of [
+    'player.prepare',
+    'player.roster',
+    'player.visibility',
+    'player.respawns',
+    'player.buildings',
+    'player.highlights',
+    'player.nearby',
+    'view.selectHero',
+    'view.nearby'
+  ]) {
+    assert.equal(byName.get(name)?.calls, 1, 'one call to ' + name);
+  }
+  for (const name of [
+    'player.seek',
+    'view.timeline',
+    'view.timelineRange',
+    'view.side',
+    'view.zoom',
+    'view.buildings',
+    'view.portraits',
+    'view.anchor',
+    'view.heroInformation'
+  ]) {
+    assert.ok(byName.get(name)?.calls > 0, 'profile includes ' + name);
+  }
+  assert.equal(byName.get('player.nearby').events, testData.events.length);
+  assert.equal(byName.get('player.visibility').events, testData.heroNames.length * testData.frames.length * 2);
+  timed.read("setView('dire');seek(15)");
+  assert.equal(
+    timed.read("ReplayProfile.snapshot().modules.find(row=>row.name==='player.seek').calls"),
+    byName.get('player.seek').calls,
+    'stopped profile stays fixed'
+  );
   const stale = await load(testData, '?t=10&h=1', {});
   assert.equal(stale.read('location.href'), 'library.html');
   assert.equal(stale.read('data'), null, 'stale replay never starts or writes progress');

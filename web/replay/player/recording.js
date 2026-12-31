@@ -7,6 +7,10 @@ function recordingIndex(record) {
   const teamOf = j => record.data.teams?.[j] ?? (j < 5 ? 2 : 3);
   const color = j => (teamOf(j) === 2 ? 'var(--rad)' : 'var(--dire)');
   function indexRoster() {
+    if (!ReplayProfile.enabled) return readSlots();
+    return ReplayProfile.measure('player.roster', record.data.heroNames.length, readSlots);
+  }
+  function readSlots() {
     slots.clear();
     for (let i = 0; i < record.data.heroNames.length; i++) slots.set(key(record.data.heroNames[i]), i);
   }
