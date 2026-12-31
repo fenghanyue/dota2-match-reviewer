@@ -84,6 +84,9 @@ function catalog({legacySuite = false} = {}) {
       for (const test of descriptor.tests) suites.push({stage: 'offline', ...test, module: name});
     }
   }
-  return {owners, keys, suites, java, modules, ...samples()};
+  // parser/sources.py builds the dispatcher from the same owner directories.
+  // The per-class list stays in the plan for audit and incremental invocations.
+  const ownerRunner = legacySuite ? null : 'BattleOwnerTest';
+  return {owners, keys, suites, java, modules, ownerRunner, ...samples()};
 }
 module.exports = {catalog, fixture, root, json};

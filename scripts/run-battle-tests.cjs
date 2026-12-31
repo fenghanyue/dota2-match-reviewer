@@ -12,7 +12,7 @@ function parse(args) {
   const {values: v} = parseArgs({args, options: {
     root: string, out: string, replays: string, legacy: string, raw: string, baseline: string, module: string,
     owner: list, changed: list, stage: list, only: list, id: list,
-    'legacy-suite': flag, plan: flag, full: flag, synthetic: flag, help: flag
+    'legacy-suite': flag, list: flag, plan: flag, full: flag, synthetic: flag, help: flag
   }});
   if (v.help) {
     console.log(`node scripts/run-battle-tests.cjs --out DIR [--stage STAGE ...]
@@ -23,12 +23,17 @@ function parse(args) {
   --baseline DIR compare each export byte for byte with its prior export
   --root DIR --legacy-suite   run the original suite against a prior checkout
   --stage offline | real | raw | page | measure | historical | bytes
+  --list         inventory with commands, filter by --module or --owner
   --plan         emit the dependency plan without running the scripts
   --only FILE.cjs | --id MATCH   diagnostic selection, retains asserted groups`);
     return;
   }
+  if (v.module && (v.owner.length || v.changed.length)) throw Error('Choose a module or an impact selection');
+  if (v.list && (v.plan || v.changed.length || v.only.length || v.id.length || v.out || v.full)) {
+    throw Error('--list accepts --module or --owner filters. Use --plan for execution selection.');
+  }
   const stages = new Set(v.stage);
-  if (v.synthetic || v.module) stages.add('offline');
+  if (v.synthetic || (v.module || v.list) && !stages.size) stages.add('offline');
   if (!stages.size) for (const name of ['offline', 'real', 'raw', 'page', 'measure']) stages.add(name);
   if (v.baseline) stages.add('bytes');
   for (const name of stages) {
@@ -39,20 +44,24 @@ function parse(args) {
   if (v.full && (v.owner.length || v.changed.length || v.module || v.only.length || v.id.length)) {
     throw Error('--full cannot be combined with a subset selection');
   }
-  if (!v.plan && !v.out) throw Error('Use --out with an empty result directory');
+  if (!v.list && !v.plan && !v.out) throw Error('Use --out with an empty result directory');
   if ([...stages].some(s => s !== 'offline') && !v.replays) throw Error('Set --replays to the exported JSON directory');
   if (stages.has('bytes') && !v.baseline) throw Error('Set --baseline for byte comparison');
   const replays = path.resolve(v.replays || '.');
   return {stages: [...stages], root: path.resolve(v.root || root), replays, module: v.module,
     raw: path.resolve(v.raw || path.join(replays, '../raw')), legacy: path.resolve(v.legacy || path.join(replays, '../legacy')),
     out: v.out && path.resolve(v.out), baseline: v.baseline && path.resolve(v.baseline),
-    owners: v.owner, changed: v.changed, ids: v.id, only: v.only, legacySuite: !!v['legacy-suite'], plan: !!v.plan};
+    owners: v.owner, changed: v.changed, ids: v.id, only: v.only, legacySuite: !!v['legacy-suite'], plan: !!v.plan, list: !!v.list};
 }
 
 function main(args) {
   const options = parse(args);
   if (!options) return;
   const registry = catalog(options);
+  if (options.list) {
+    const {describe} = require('./battle-tests/describe.cjs');
+    return process.stdout.write(JSON.stringify(describe(registry, options), null, 2) + '\n');
+  }
   for (const id of options.ids) if (!registry.byId.has(id)) throw Error('Unknown sample ' + id);
   const result = {...plan(registry, options), options};
   const text = JSON.stringify(result, null, 2) + '\n';

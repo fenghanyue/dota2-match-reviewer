@@ -24,7 +24,7 @@ function scope(catalog, options) {
       continue;
     }
     const assigned = suites.filter(test => test.script === relative);
-    if (!assigned.length || assigned.some(test => !test.owners?.length)) return full('public or unknown path ' + relative);
+    if (!assigned.length || assigned.some(test => test.module || !test.owners?.length)) return full('public or unknown path ' + relative);
     for (const test of assigned) for (const id of test.owners) selected.add(id);
   }
   if (!selected.size) return full('all samples requested');

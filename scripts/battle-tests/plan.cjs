@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {scope} = require('./scope.cjs');
+const {root} = require('./catalog.cjs');
 
 function measures(full) {
   return ['samples', 'units', 'extra'].map(group => {
@@ -20,10 +21,15 @@ function plan(catalog, options) {
   const impact = scope(catalog, options);
   const tests = [...suites, ...measures(impact.full && !options.ids.length)];
   const classes = [...catalog.java].filter(([, id]) => impact.full || impact.owners.includes(id));
-  if (classes.length) tests.push({
-    stage: 'offline', variant: 'owners', command: 'bash', script: 'scripts/test-parser.sh',
-    args: classes.map(([name]) => name), owners: [...new Set(classes.map(([, id]) => id))]
-  });
+  if (classes.length) {
+    const checks = classes.map(([name]) => name);
+    const aggregate = impact.full && catalog.ownerRunner && options.root === root;
+    tests.push({
+      stage: 'offline', variant: 'owners', command: 'bash', script: 'scripts/test-parser.sh',
+      args: aggregate ? [catalog.ownerRunner] : checks, checks,
+      owners: [...new Set(classes.map(([, id]) => id))]
+    });
+  }
   tests.push({stage: 'bytes', script: 'byte-comparison', samples: 'all', each: true});
   const jobs = [], names = new Set(), active = new Set(impact.ids);
   const predicates = [...new Set(tests.flatMap(test => test.when?.keys || []))];
@@ -41,8 +47,14 @@ function plan(catalog, options) {
     return test.when.keys.some(key => observed.get(id).has(key));
   };
   const register = (test, ids) => {
-    if (test.select === 'owners' && !options.legacySuite && impact.owners.length) {
-      test = {...test, args: impact.owners.flatMap(owner => ['--owner', owner])};
+    if (!options.legacySuite && impact.owners.length) {
+      if (test.select === 'owners') {
+        const flags = impact.owners.flatMap(owner => ['--owner', owner]);
+        test = {...test, args: [...flags, ...test.args || []]};
+      }
+      if (test.select === 'player') {
+        test = {...test, env: {...test.env, PLAYER_TEST_OWNERS: impact.owners.join(',')}};
+      }
     }
     const basename = path.basename(test.script, path.extname(test.script));
     const key = [test.stage, basename, test.module, test.variant, test.each ? ids[0] : null].filter(Boolean).join('-');
@@ -70,9 +82,9 @@ function plan(catalog, options) {
     assert(ids?.length && ids.every(id => byId.has(id)), 'unknown samples for ' + test.script);
     assert.equal(new Set(ids).size, ids.length, 'duplicate samples for ' + test.script);
     if (options.ids.length && !ids.some(id => options.ids.includes(id))) continue;
-    if (!impact.full && !direct && !ids.some(id => active.has(id))) continue;
+    if (!impact.full && !impact.module && !direct && !ids.some(id => active.has(id))) continue;
     if (test.each || test.select === 'involved') {
-      ids = ids.filter(id => (impact.full || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
+      ids = ids.filter(id => (impact.full || impact.module || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
     }
     if (test.each) {
       for (const id of ids) if (matches(test, id)) register(test, [id]);

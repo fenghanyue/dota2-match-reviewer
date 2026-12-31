@@ -47,6 +47,55 @@ function registration() {
   assert.deepEqual(java(offline('--owner', owner).jobs).map(job => job.args), [['AlphaTest', 'AlphaAdditionalTest']]);
   const current = plan(checkout, parse(['--stage', 'offline', '--full', '--plan']));
   assert.equal(new Set(current.jobs.map(job => job.key)).size, current.jobs.length);
+  if (checkout.java.size) {
+    const [batch] = java(current.jobs);
+    assert.deepEqual(batch.args, ['BattleOwnerTest']);
+    assert.deepEqual(batch.checks, [...checkout.java.keys()]);
+    const [owner] = checkout.java.values();
+    const single = plan(checkout, parse(['--stage', 'offline', '--owner', owner, '--plan']));
+    const [batchForOwner] = java(single.jobs);
+    assert.deepEqual(batchForOwner.args, [...checkout.java].filter(([, id]) => id === owner).map(([c]) => c));
+    assert.deepEqual(batchForOwner.checks, batchForOwner.args);
+  }
+  const player = {
+    script: 'player.test', owners: [owner], stage: 'offline', module: 'sample-player', select: 'player',
+    env: {KEEP_ME: 'unchanged'}, args: ['--input']
+  };
+  const {groups} = checkout;
+  const modulesForPlayer = new Map(checkout.modules).set(player.module, {tests: [player]});
+  const fake = {...checkout, modules: modulesForPlayer, suites: [
+    player, {...player, stage: 'real', each: true, samples: groups.extra, args: ['{file}']},
+    {...player, script: 'owner.test', module: undefined, select: 'owners'}
+  ]};
+  const selectedJobs = (...args) => plan(fake, parse(['--plan', '--stage', 'offline', ...args])).jobs;
+  const [selected, ownersJob] = selectedJobs('--owner', owner);
+  assert.deepEqual(selected.args, player.args);
+  assert.deepEqual(selected.env, {KEEP_ME: 'unchanged', PLAYER_TEST_OWNERS: owner});
+  assert.deepEqual(ownersJob.args, ['--owner', owner, '--input']);
+  assert.deepEqual(selectedJobs('--full')[0].env, player.env);
+  assert.deepEqual(selectedJobs('--module', player.module)[0].env, player.env);
+  const realModule = selectedJobs('--module', player.module, '--stage', 'real', '--replays', '.');
+  assert.deepEqual(realModule.slice(1).flatMap(test => test.ids), groups.extra);
+  assert.deepEqual(realModule[1].args, ['{file}']);
+  const {describe} = require('./describe.cjs');
+  const [name] = checkout.modules.keys();
+  const modules = describe(checkout, parse(['--list', '--module', name]));
+  assert.deepEqual(modules.modules.map(m => m.name), [name]);
+  assert.equal(modules.owners.length, 0);
+  assert.ok(modules.modules[0].run.includes('--module ' + name));
+  const details = describe(checkout, parse(['--list', '--owner', owner]));
+  assert.deepEqual(details.owners.map(m => m.id), [owner]);
+  assert.ok(details.owners[0].run.includes('--owner ' + owner));
+  assert.equal(details.modules.length, 0);
+  assert.throws(() => parse(['--list', '--owner', owner, '--module', name]));
+  assert.throws(() => parse(['--list', '--plan']));
+  for (const test of checkout.suites.filter(t => t.currentOnly && t.stage === 'offline')) {
+    assert.ok(!registry.suites.some(old => old.script === test.script));
+    for (const owner of test.owners) {
+      const result = plan(checkout, parse(['--stage', 'offline', '--owner', owner, '--plan']));
+      assert.ok(result.jobs.some(job => job.script === test.script), 'interaction not selected for ' + owner);
+    }
+  }
   const options = parse(['--stage', 'real', '--stage', 'measure', '--replays', '.', '--plan']);
   const all = plan(registry, options);
   assert.equal(all.jobs.filter(test => test.stage === 'measure' && test.args.includes('--full')).length, 1);
