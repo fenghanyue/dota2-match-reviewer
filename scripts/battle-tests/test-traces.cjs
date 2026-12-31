@@ -30,4 +30,8 @@ assert.notDeepEqual(fields(obj, {p:[]}), {p:[1,0]});
 assert.notDeepEqual(fields(obj, {p:[]}), {p:[0]});
 assert.notDeepEqual(fields(obj, {n:null}), {n:null});
 assert.throws(() => fields(obj, {missing:null}), /missing/);
+const [, ...rows] = require('./source-report.cjs').report();
+const published = require('../fixtures/battle/coverage-13d3fb0.json');
+assert.equal(rows.reduce((sum, row) => sum + row[2], 0), published.explicit.length);
+assert.equal(rows.reduce((sum, row) => sum + (row[6] === '—' ? 0 : row[6].split(',').length), 0), count);
 console.log('PASS', count, 'recorded checks in', replays.size, 'replays, realm and owner isolation');

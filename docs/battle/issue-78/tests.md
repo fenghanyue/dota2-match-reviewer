@@ -1,0 +1,149 @@
+# #78 专项测试与复测
+
+在仓库根目录运行以下命令。以狙击手为例，第一条列出其私有文件、Java 测试类、原始证据依赖、场次、按毫秒记录的地图图层以及独立命令。后两条分别运行独立构造和指定录像。
+
+```bash
+node scripts/run-battle-tests.cjs --list --owner sniper
+node scripts/run-battle-tests.cjs --owner sniper --stage offline --out results/sniper-offline
+node scripts/test-battle.cjs --owner sniper exports/9165034472.json
+```
+
+物品使用完整键，例如 `--owner item_blink`。每个 `--out` 目录保存一轮原始结果，须用空目录。Java 构造用例需要 Java 17 或以上及 Python 3。可以把 `CLARITY_DEPS_DIR` 指向已校验的依赖目录，并设置 `REPLAY_TEST_CACHE` 保存编译结果。每次都会重新执行断言。
+
+## 看懂清单
+
+[测试覆盖表](test-coverage.tsv)由 [source-report.cjs](../../../scripts/battle-tests/source-report.cjs) 生成。基线包含 3,189 行，另列实录补充的莲花池和经验神龛。各列独立计数。
+
+- **13d3fb0 完整字面量** 依据旧 `BattleRules.java` 和 `BattleExport.java` 中的完整字符串逐个登记，共 415 个。旧统计表沿用[这份登记](../../../scripts/fixtures/battle/coverage-13d3fb0.json)，使两版导出的覆盖列可以直接比较。
+- **现行归属或天赋树** 来自各目录的 `manifest.json`。普通天赋可以出现在多棵树中。历史条目在当前版本缺少对应树时记作“—”。
+- **事件键归属** 按 `skills` 和 `eventTalents` 绑定单一来源。**原始记录键归属** 还收录原有专属天赋。当前登记 1,685 个技能和物品键，以及 1 个有命中记录的普通天赋。原始记录键共 2,605 个。原始记录数可用 `node scripts/battle-record-coverage.cjs exports > records.tsv` 重建。
+- **逐图层实录断言** 列出 `比赛编号/图层`。每条来自旧版实际可见的字段和时间点。“—”表示该键缺少这类专门的逐图层记录。构造测试、解析器、原始包、手工专项、页面和通用信息安全测试另由 `--list` 查询。
+
+```bash
+node scripts/battle-tests/source-report.cjs > test-coverage.new.tsv
+diff -u docs/battle/issue-78/test-coverage.tsv test-coverage.new.tsv
+```
+
+## 依赖与职责
+
+```mermaid
+flowchart LR
+  C[文件变更或指定来源] --> R[登记与范围选择]
+  D[原录像摘要和依赖表] --> R
+  R --> P[可审计计划]
+  P --> A[独立构造与反例]
+  P --> B[真实录像与三视角]
+  P --> V[正式页面与 Android]
+  P --> M[逐时刻全量统计]
+  S[来源目录内独立断言] --> A
+  S --> B
+  S --> V
+  S --> M
+  DEM[原始录像] --> T[独立 Clarity 取证]
+  T --> B
+  A --> O[逐项结果和耗时]
+  B --> O
+  V --> O
+  M --> O
+```
+
+共享调度代码位于 [scripts/battle-tests](../../../scripts/battle-tests)。每个来源目录位于 `battle/heroes`、`battle/items` 或 `battle/units` 下。独立地图事件位于 `battle/events`。表中同一行的多个文件按需存在。
+
+| 入口 | 输入与依赖 | 产出及独立运行方法 |
+| --- | --- | --- |
+| `catalog.cjs`、`event-keys.cjs`、`specialists.cjs`、`describe.cjs` | 来源清单、各自的 `cases.json`、跨来源的 `integration.json` 和 [模块登记](../../../scripts/battle-tests/modules) | 注册、唯一事件键和测试类。用 `--list` 或 `--list --module runner` 查看命令 |
+| `dependencies.cjs`、`scope.cjs`、`plan.cjs` | 固定样本、原导出依赖、变更路径和现有导出 | 生成 `--plan`。运行 `node scripts/battle-tests/test-dependencies.cjs` 验证阵容外技能、替换、消费及陈旧依赖 |
+| `inputs.cjs`、`execute.cjs` | 已选命令、文件身份、原始证据及历史版本 | 隔离输入，保留标准输出、错误和退出码。用 `--module runner` 检查调度、输入变造和恢复 |
+| 来源下的 `*Test.java`、`test.cjs`、`construct.cjs`、`checks*.cjs`、`slices.cjs` | 独立构造、故意错误记录和保留的实录片段 | `--stage offline --owner ID`。也可用 `bash scripts/test-parser.sh HeroSniperReleaseTest` 单独验证解析规则 |
+| `coverage/` 与来源下的 `coverage.cjs` | 7.42 版本表、字段、跨表关联与私有条件 | `node scripts/test-battle-coverage.cjs --owner sniper` |
+| `player.cjs`、`trace.cjs` 和 `vision/` | 正式页面脚本、导出及 `trace*.cjs`、`replays.cjs`、`vision.cjs` | 以比赛编号索引断言。按原始边界与前 1 毫秒核对三视角。回放断言再按倒序重复，并拒绝刻意改坏的字段 |
+| 来源下的 `audit/`、`orders.cjs`、`auras.cjs` 等 | 独立 Clarity 观察流、同一局导出和固定表格 | `--module audit-observers` 检查构建和登记，`--stage raw` 做逐项对账 |
+| `measure/` 与来源下的 `measure.cjs`、`evidence.cjs`、`mechanics.cjs` | 原始记录、实际画面、时间及视野检查 | `--stage measure` 输出覆盖、归属、形态、误差和三视角等 22 张表。`parts/` 提供按局恢复 |
+| `page/` 与来源下的 `page*.cjs`、`player.cjs` | 正式页面、浏览器、已登记比赛和交互脚本 | `--stage page` 保留截图、检查点和原有顺序。控件、回放、数据及战报可由 `--module player-controls` 等分别验证 |
+| 来源下的 `android/*Test.java` 和 `device.cjs` | Android 运行时或真实设备、同版导出 | `--stage library` 运行导入检查。`--module device` 校验设备脚本装配。设备实测使用 [run-battle-device.sh](../../../android/test/run-battle-device.sh) |
+
+共享测试读取原始字段、维护时间顺序、核对视野遮蔽、数据格式和重复记录。具体显示时间、技能归属、状态解除、范围、轨迹和断言放在来源目录。一个例子是 [暗杀的实录](../../../battle/heroes/sniper/trace.cjs)与[飞行及目标可见性](../../../battle/heroes/sniper/vision.cjs)。改动单个来源时可在其目录中继续增加独立条件。
+
+## 选局与失效
+
+固定样本由 [133 局](../../../scripts/fixtures/battle/samples.csv)、[14 局](../../../scripts/fixtures/battle/units.csv)和[18 局补充样本](../../../scripts/fixtures/battle/extra.csv)组成。目录 `exports` 中每局为 `比赛编号.json`。用已验证的原样本构造依赖表。
+
+```bash
+node scripts/index-battle-samples.cjs --replays before --out dependencies.new.tsv
+diff -u scripts/fixtures/battle/dependencies.tsv dependencies.new.tsv
+node scripts/run-battle-tests.cjs --plan --changed battle/heroes/sniper/index.js \
+  --stage real --stage raw --replays exports --raw raw
+node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
+  --replays exports --raw raw --legacy legacy --out results/sniper
+```
+
+每局记录录像摘要、导出摘要、阵容、命中来源、阵容外线索和订阅规则摘要。技能字典、状态别名、复制、阵容外来源、特殊附表、原始事件、购买、持有、转移和最后可见装备都会参与选局。当前导出变化时取旧、新依赖并集。这样即使改动使某项输出消失，原来的样本也会继续运行。
+
+- 修改来源私有代码或断言优先检查这个来源、相关实录及交互用例。一次接收一组录像且断言组合计数的脚本保留整组。
+- 改动公共代码、清单、测试依赖声明、无法归属的路径，或者发现依赖表缺行、注册摘要失效、来源从未观察到等情况，回退到所请求阶段的全量计划。原因见 `impact.reason`。
+- `--module`、`--id` 和 `--only` 用于独立复现。传 `--full` 会拒绝混用这些局部选择。默认阶段为 `offline`、`real`、`raw`、`page` 和 `measure`。有历史数据和 Android 依赖时分别加入 `historical` 与 `library`。传 `--baseline` 会追加逐局字节比对。
+
+## 录像与独立取证
+
+复现时用 `before` 和 `exports` 分别存放 13d3fb0 和本分支的紧凑导出，`DEMS` 指向按比赛编号命名的归档目录。[取证脚本](../../../scripts/collect-battle-evidence.py)先核对每个归档的 SHA-256，再按文件头选择解压方式。原始证据针对前两组的 147 局。取证属于单独的测试工作，生产导出和播放各自沿用原入口。
+
+```bash
+export CLARITY_DEPS_DIR="$PWD/deps"
+export REPLAY_TEST_CACHE="$PWD/test-cache"
+WORK=$(mktemp -d)
+bash parser/desktop-deps.sh "$CLARITY_DEPS_DIR"
+python3 scripts/build-battle-audits.py "$WORK"
+javac -proc:none --release 17 -encoding UTF-8 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" @"$WORK/audits.args"
+python3 scripts/collect-battle-evidence.py "$DEMS" raw \
+  --classpath "$WORK/classes:$CLARITY_DEPS_DIR/*"
+```
+
+同一场的所有观察器订阅同一遍 Clarity 包流。来源的 `audit/observer.json` 声明接收的原始实体、状态、日志名和可选样本表。`BattleAuditRun` 读一次匹配信息、分发包、收尾、检查输出完整性。单局目录中保留每路压缩输出及 `evidence.json`，其中含归档和各输出流摘要。续跑时重复 `--id` 传入缺失的比赛编号。收集器拒绝覆盖已有场次。
+
+真实回放的旧版对照按 [legacy.csv](../../../scripts/fixtures/battle/legacy.csv) 列出的提交生成，放到 `legacy/脚本名/比赛编号.json`。35 个脚本与比赛的配对保留各自的原始输入。地图升级另用 v0.7.0 对前 133 局生成 `legacy/map-upgrade/比赛编号.json`。
+
+## 完整回归与恢复
+
+```bash
+export CHROME_BIN=/usr/bin/chromium
+node scripts/run-battle-tests.cjs --full --stage offline --stage real --stage raw \
+  --stage page --stage historical --replays exports --raw raw --legacy legacy \
+  --out results/current
+node scripts/run-battle-tests.cjs --full --root ../baseline --legacy-suite \
+  --stage offline --stage real --stage raw --stage page --stage historical \
+  --replays before --raw raw --legacy legacy --out results/previous
+node scripts/run-battle-tests.cjs --stage bytes --baseline before --replays exports \
+  --out results/bytes
+```
+
+`--root` 指向独立的旧检出。两个版本都需要同一组离线资源和各自对应的页面脚本。正式页面沿用原来的截图条件、筛选、缩放和移动端检查。额外使用 Android 运行时的复测可独立进行。
+
+```bash
+export ANDROID_TEST_RUNTIME_JAR=/path/to/android-all.jar
+node scripts/run-battle-tests.cjs --stage library --owner sniper --out results/android-sniper
+node scripts/run-battle-tests.cjs --stage library --full --replays exports --out results/android
+```
+
+`plan.json` 保留选择理由和实际场次。`results.ndjson` 逐条记录完整命令、输入编号、耗时、状态和退出码。每项都有独立目录，进程的输出在 `stdout.log` 和 `stderr.log` 中。`summary.json` 汇总各阶段。退出码 0 表示通过，1 表示断言或执行失败，2 表示缺少输入。失败与缺样并存时退出码取 1。字节比对中的差异逐场保留，另查原始事实和画面。
+
+完整统计可用 `node scripts/run-battle-tests.cjs --full --stage measure --replays exports --out results/measure`，也可按局保存中间结果。前 133 局沿用 `--full`，后两组沿用 `REPLAY_BOUNDARY_VISION=1`。下面按奇偶分两份，归并时恢复原文件名顺序并执行全部跨局条件。
+
+```bash
+for group in samples units extra; do
+  args=(--replays exports --parts results/parts --group "$group")
+  for shard in 1/2 2/2; do
+    node --expose-gc scripts/measure-battle-parts.cjs "${args[@]}" --shard "$shard"
+  done
+  node --expose-gc scripts/measure-battle-parts.cjs "${args[@]}" \
+    --merge "results/tables/$group"
+done
+```
+
+旧版在各次命令同时传入 `--root ../baseline --legacy-suite`，用 `before` 作输入并指定另一套结果目录。旧程序按固定摘要校验，保留其逐局断言和输出函数。分片按局写入 `.v8.gz`、同名元数据和追加式运行日志。`sources.lock` 记录脚本、数据文件、注册信息、播放器及 Node.js 版本。用 `--list --sources` 可预查。恢复时重跑同一分片，会验证中间文件、原导出摘要和代码。遇到缺局、重复局、输入变化或文件损坏时停止归并。测试程序或输入调整后用独立目录保存新证据。
+
+## 修改一项测试
+
+1. 在对应来源的 `test.cjs` 或 `*Test.java` 中加入单独构造和故意错误的反例。已有脚本可保留命令行，在同一目录的 `checks*.cjs` 中修改断言。
+2. 在 `replays.cjs`、`trace.cjs` 或独立真实测试中记录比赛、原始字段和时刻。以预期行为已确认的旧版本或原始证据为依据。地图断言旁边保留三视角、边界、回拖和错误输入。图层较多时可按职责分到同目录的 `trace-*.cjs`。
+3. 页面条件在 `page*.cjs` 中定义，导入校验放入 `android/*Test.java`。原始取证采用来源自己的 `audit/observer.json` 和必要的观察类。新增独立脚本在本目录 `cases.json` 声明参数与样本。确有交互时列出参与来源，见 [Largo 与撼地者](../../../battle/heroes/largo/cases.json)。
+4. 用 `--list --owner ID` 确认发现结果，先检查 `--plan`，再运行独立入口和必要的端到端回归。变更事件注册或样本后从固定基线重建依赖表，并核对差异。
