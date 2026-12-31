@@ -65,6 +65,7 @@ flowchart LR
 ### 公共部分与历史约定
 
 - 可见性底线只依据原始掩码、阵营、轨迹连续性与匿名实体约束。何时隐藏施法者、禁止显示某个状态、控制是否受免疫区间影响等条件放在所属来源的 `policy` 和展示函数中。
+- 撼地者的沟壑、余震与拉尔戈的蛙力千钧沿用同一旧样式名 `shaker-stun`。来源可见时由真实技能选定绘图专项。来源隐藏时两个专项各自提供图标和避让选项，保留匿名「眩晕」与倒计时。两种登记顺序、地图左右避让、三视角与回拖合计 420 个场景通过检查。隐藏来源时误加非枚举来源名的反例会被拒绝。
 - `BattleIndex.create` 的第五个参数可以是按来源查询附加观测的函数。祈求者通过 `supplement('invoker')` 读取既有祈唤结果，同时接受旧页面传入的 `Map`。`model.capabilities` 是由各来源从本局原始表声明的只读能力表，原先可直接读取的字段仍保留。
 - 区间、存储、筛选控件和合成器保留旧格式。图层中同一施法实体与同一能力句柄的开关标记按原顺序解决重复，已显示的物品与同槽同技能状态按原界面约定去重。各来源决定写入哪些标记。空数组、空映射、可空字段及顺序属于旧场景的数据合同，例如熊灵字段的缺省值由来源声明提供。
 - `battle/events/events_attack` 接收无技能键的普通攻击。`events_replicas` 处理缺少专属来源的复制体，保留旧版缺键时的筛选兼容。`events_world` 处理死亡、塔、兵营、肉山和买活。不朽盾的拾取、掉落和破盾判定归 `item_aegis`。
@@ -82,6 +83,7 @@ node scripts/test-battle-routing.cjs
 node scripts/test-battle.cjs
 node scripts/test-battle-fixtures.cjs
 node battle/heroes/enigma/areas-test.cjs
+node battle/heroes/largo/hidden-stuns.cjs
 node scripts/test-battle.cjs --owner faceless_void --owner enigma
 node scripts/test-battle-faceless-void.cjs "$EXPORTS"
 ```

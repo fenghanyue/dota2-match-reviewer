@@ -424,6 +424,9 @@ register(
           if (!allowedKey(r.skill) || (!reveal && !timed.stun)) return;
           mark.label = !reveal ? '眩晕' : timed.label;
           mark.detail = timed.detail;
+          // The anonymous stun has no source key. Supply only the visible
+          // styling so the renderer never infers a caster from a CSS class.
+          if (!reveal) Object.defineProperty(mark, 'presentation', {value: Object.freeze({avoid: true, icon: '✦'})});
           if (finite(r.expectedEnd) && millis(r.expectedEnd) > t)
             mark.remaining = Math.max(0.1, (millis(r.expectedEnd) - t) / 1000).toFixed(1);
           const old = holder.findIndex(m => m.detail === mark.detail);
