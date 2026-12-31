@@ -40,21 +40,28 @@ def write(out, tests=False):
     out.mkdir(parents=True, exist_ok=True)
     files = sorted((APP / 'library').glob('*.java'))
     readers, features, objectives, upgrades, choices, checks = {}, {}, {}, {}, {}, {}
-    for file in sorted(BATTLE.glob('*/*/android/encoding.json')):
-        folder = file.parent
+    if tests:
+        files.extend(sorted((HERE / 'test/library').glob('*.java')))
+    for folder in sorted(BATTLE.glob('*/*/android')):
+        file = folder / 'encoding.json'
         key = name(folder.parent.name)
         if not (folder.parent / 'manifest.json').exists():
             raise ValueError(f'Unregistered owner {key}')
+        if tests:
+            for path in sorted(folder.glob('*Test.java')):
+                checks.setdefault(key, []).append(name(path.stem))
+                files.append(path)
+        if not file.exists():
+            if any(not path.stem.endswith('Test') for path in folder.glob('*.java')):
+                raise ValueError(f'Missing Android reader declaration in {folder}')
+            continue
         data = json.loads(file.read_text(encoding='utf8'))
         reader = name(data['class'])
         if not (folder / (reader + '.java')).exists():
             raise ValueError(f'Missing reader {reader} in {folder}')
         for path in sorted(folder.glob('*.java')):
-            if path.stem.endswith('Test'):
-                if not tests:
-                    continue
-                checks.setdefault(key, []).append(name(path.stem))
-            files.append(path)
+            if not path.stem.endswith('Test'):
+                files.append(path)
         for field, capability in data.get('fields', {}).items():
             register(readers, field, f'{reader}.{name(field)}(json, limits); return;', file)
             if capability is not None:
