@@ -1,0 +1,6 @@
+{"build": "baseline", "round": 1, "bytes": 38892314}
+{"build": "baseline", "round": 2, "bytes": 38892314}
+{"build": "baseline", "round": 3, "bytes": 38892314, "sha256": "3ddba030e5f00735724add378a26459a1379f65aa39d3df52869d1a2e8da3e6c", "entries": 1854, "resources": 18529, "page": 348404, "data": 16461431, "dex": 19216720, "native": 2499796, "zip": 347434}
+{"build": "new", "round": 1, "bytes": 49852991, "sha256": "ef0585d4442f1e179ecfaaee7e22c5813539f56fe761cae2bf5942732be03bfd", "entries": 1851, "resources": 18529, "page": 649212, "data": 16461431, "dex": 29878608, "native": 2499796, "zip": 345415}
+{"build": "new", "round": 2, "bytes": 49852991, "sha256": "f8b73746a3cf9f9ed8f9d8c63df4c48a3ad194bb4da272c0f3b6b9a594043a3e", "entries": 1851, "resources": 18529, "page": 649212, "data": 16461431, "dex": 29878608, "native": 2499796, "zip": 345415}
+{"build": "new", "round": 3, "bytes": 49852991, "sha256": "e1886191fee186069ea9469865a2725b05d2e0d6db8207aa2d152fa413f43f93", "entries": 1851, "resources": 18529, "page": 649212, "data": 16461431, "dex": 29878608, "native": 2499796, "zip": 345415}
