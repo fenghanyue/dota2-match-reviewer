@@ -441,3 +441,46 @@ node battle/heroes/phoenix/sun-ray-replay.cjs "$CURRENT_EXPORTS/9165190982.json"
 ## 并行开发
 
 新增英雄可从 `battle/heroes/sniper/` 查看一次完整的职责拆分，新增物品可参考 `battle/items/item_rod_of_atos/`。在自己的目录声明技能键和原始扩展字段，编写本来源所需的 `open`、`on`、`paint` 和查询接口。需要新场景字段时在自己的 `outputs` 声明顺序、字段名和容器类型。物品须覆盖只持有、转移、消耗和实际使用的差别。涉及跨来源交互时记录可供验证的原始引用，并补对应双方、隐藏视角、反向跳转和异常数据测试。重建离线脚本后运行所属来源与交互样本。改动共享底层或无法明确影响范围时执行完整回归。
+
+### 接入一个场景索引
+
+按[新增专项的流程](architecture.md#新增专项与多人并行)确定原始证据和预期画面后，只在对应目录手写 `index.js`。以[火枪](../../../battle/heroes/sniper/index.js)和[阿托斯之棍](../../../battle/items/item_rod_of_atos/index.js)为例。
+
+| 时机 | 接口 | 写在这里的内容 |
+| --- | --- | --- |
+| 构建注册 | `register(id, metadata, make)` | 单个文件登记一次，`id` 等于目录名。用 `fields` 订阅原始扩展表，`aliases` 补充已有的历史键。需要新字段时在 `outputs` 写出顺序、名称和容器类型。例如火枪以 `[49, 'crosshairs', 'list']` 声明准星列表 |
+| 第一次使用定义 | `make` | 仅留本来源的静态定义。火枪用 `defaultSkill` 决定技能初始勾选，阿托斯之棍用 `defaultItem` 决定物品初始勾选 |
+| 打开录像 | `open` | 每局重新创建缓存，读取本来源的 `rows` 与原始记录。额外的视野限制在这里用 `policy` 登记。火枪为暗杀锁定目标登记状态显示条件 |
+| 接收原始行 | `on` | 表名指向本来源的处理函数。使用 `index.add(kind, row, from, end, extra)` 登记整数毫秒区间。用原始行号关联施放与命中，保留施法者、所有者和目标的区别 |
+| 播放和跳转 | `paint`、`missed` | `paint[kind]` 读取本帧的时刻与视角，按本来源的显示条件写入场景。需要跨过短区间时补帧的记录还要提供 `missed[kind]`。写入的字段由本来源的绘图模块消费 |
+
+### 独立检查筛选键
+
+构建时会把各英雄的面板顺序、推荐项和大招键合入旧格式目录。以下命令逐个检查三组键都属于本人的 `skills` 且组内无重复，再在内存里分别写入另一个英雄的键，要求三组反例均被拒绝。本次核对 128 位英雄、743 个面板键、241 个推荐项和 131 个大招键，全部通过。
+
+```sh
+node - <<'JS'
+const fs = require('node:fs')
+const assert = require('node:assert/strict')
+const root = 'battle/heroes'
+const lists = ['panel', 'recommended', 'ultimates']
+const heroes = fs.readdirSync(root).sort().map(id => {
+  const hero = JSON.parse(fs.readFileSync(root + '/' + id + '/manifest.json'))
+  assert.equal(hero.id, id)
+  return hero
+})
+function check(hero) {
+  const skills = new Set(hero.skills)
+  for (const name of lists) {
+    assert.equal(new Set(hero[name]).size, hero[name].length, hero.id + '.' + name)
+    for (const key of hero[name]) assert(skills.has(key), hero.id + '.' + name + ' outside owner ' + key)
+  }
+}
+for (const hero of heroes) check(hero)
+for (const name of lists) {
+  const key = heroes[1].skills[0]
+  assert.throws(() => check({...heroes[0], [name]: [key]}), /outside owner/)
+}
+console.log(heroes.length, ...lists.map(k => heroes.reduce((n, h) => n + h[k].length, 0)))
+JS
+```
