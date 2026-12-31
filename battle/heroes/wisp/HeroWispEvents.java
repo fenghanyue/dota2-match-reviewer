@@ -12,6 +12,10 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
 
 /** Match-local evidence and event handlers for wisp. */
 final class HeroWispEvents {
+  private final BattleCycle cycle;
+  private final BattleObjectEvents objects;
+  private boolean selected;
+  private BattleSignal.Subscription links;
   private final BattleInput input;
   private final BattleJournal journal;
   private final BattlePositions actors;
@@ -43,12 +47,32 @@ final class HeroWispEvents {
     registry.require(BattleEntityEvents.class).created.on("wisp", this::created);
     registry.require(BattleEntityEvents.class).deleted.on("wisp", this::deleted);
     registry.require(BattleEntityEvents.class).updated.on("wisp", this::ioSpiritMoved);
-    registry.require(BattleCycle.class).reset.on("wisp", 0, this::reset);
-    registry.require(BattleCycle.class).beforePositions.on("wisp", 30, this::beforePositions);
-    registry.require(BattleObjectEvents.class).afterLinks.on("wisp", 10, this::afterLinks);
+    cycle = registry.require(BattleCycle.class);
+    objects = registry.require(BattleObjectEvents.class);
+    cycle.reset.on("wisp", 0, this::reset);
+    cycle.selected.on("wisp", this::select);
+    registry.require(BattleReleases.class).accepted.on("wisp", this::cast);
     registry.require(BattleCompletion.class).unitRows.on("wisp", 50, this::unitRows);
     registry.require(BattleCompletion.class).targetRows.on("wisp", 20, this::targetRows);
     registry.require(BattleLinkEvents.class).observed.on("wisp", this::observed);
+  }
+
+  // The engine also emits spirit entities without an Io player. Keep their raw
+  // handles, but the orbit and overcharge recordings explicitly require native Io.
+  private void select() {
+    if (selected) return;
+    selected = true;
+    cycle.beforePositions.on("wisp", 30, this::beforePositions);
+    watchLinks();
+  }
+
+  private void watchLinks() {
+    if (links == null) links = objects.afterLinks.subscribe("wisp", 10, this::afterLinks);
+  }
+
+  private void cast(Cast c, Log log, Entity unit, int target, Point at) {
+    // A copied Relocate needs its independent lifetime even without a native Io.
+    if (RELOCATE.equals(c.key())) watchLinks();
   }
 
   private static final String IO_SPIRITS = "wisp_spirits", IO_SPIRIT_UNIT = "CDOTA_Wisp_Spirit";
@@ -507,8 +531,12 @@ final class HeroWispEvents {
   }
 
   private void afterLinks(int tick) throws IOException {
-    updateIoTethers();
+    if (selected) updateIoTethers();
     updateRelocates(tick);
+    if (!selected && relocating.isEmpty()) {
+      links.cancel();
+      links = null;
+    }
   }
 
   private void unitRows(Map<String, Object> out) throws IOException {

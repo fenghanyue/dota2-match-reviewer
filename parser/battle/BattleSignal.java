@@ -38,6 +38,26 @@ final class BattleSignal<T> {
   }
 
   void on(String owner, int ordinal, T handle) {
+    add(owner, ordinal, handle);
+  }
+
+  interface Subscription {
+    void cancel();
+  }
+
+  // The token can remove only the listener that received it. An ongoing packet
+  // keeps its ordered snapshot. The next dispatch sees any changes.
+  Subscription subscribe(String owner, int ordinal, T handle) {
+    var listener = add(owner, ordinal, handle);
+    return () -> {
+      if (!snapshot.contains(listener)) return;
+      var remaining = new ArrayList<>(snapshot);
+      remaining.remove(listener);
+      snapshot = Collections.unmodifiableList(remaining);
+    };
+  }
+
+  private Listener<T> add(String owner, int ordinal, T handle) {
     List<Listener<T>> next = new ArrayList<>(snapshot);
     int i = 0;
     for (; i < next.size(); i++) {
@@ -51,8 +71,10 @@ final class BattleSignal<T> {
         if (result > 0) break;
       }
     }
-    next.add(i, new Listener<>(owner, ordinal, handle, profile, event));
+    var listener = new Listener<>(owner, ordinal, handle, profile, event);
+    next.add(i, listener);
     snapshot = Collections.unmodifiableList(next);
+    return listener;
   }
 
   List<Listener<T>> listeners() {

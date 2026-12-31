@@ -24,6 +24,7 @@ final class HeroWispRelease {
         : type == 6 && good(confirmed) && target == confirmed;
   }
 
+  private final BattleReleases releases;
   private final BattleInput input;
   private final BattleJournal journal;
   private final BattleCommands commands;
@@ -48,7 +49,8 @@ final class HeroWispRelease {
     rules = registry.require(BattleRules.class);
     identity = registry.require(BattleActors.class);
     traits = registry.require(BattleAttributes.class);
-    registry.require(BattleReleases.class).register("wisp", this::cast, HeroWispRelease::pending);
+    releases = registry.require(BattleReleases.class);
+    releases.register("wisp", this::cast, HeroWispRelease::pending);
     registry.require(BattleAttributes.class).measure.on("wisp", this::radius);
   }
 
@@ -224,6 +226,7 @@ final class HeroWispRelease {
         x(at),
         y(at),
         time);
+    releases.accepted(c.key(), c, l, unit, target, at);
     if (actor < 0) {
       Object[] row = Arrays.copyOf(journal.casts.get(c.id()), 25);
       row[20] = -1;

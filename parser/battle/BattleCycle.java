@@ -9,6 +9,7 @@ import java.io.IOException;
  * relevant.
  */
 final class BattleCycle {
+  final BattleRoute<Runnable> selected;
   final BattleSignal<ResetHandler> reset;
   final BattleSignal<OpeningHandler> opening;
   final BattleSignal<BeforeLogsHandler> beforeLogs;
@@ -24,6 +25,7 @@ final class BattleCycle {
 
   BattleCycle(BattleRegistry registry) {
     var profile = registry.require(ReplayProfile.class);
+    selected = new BattleRoute<>(registry, "selected");
     reset = new BattleSignal<>(profile, "reset");
     opening = new BattleSignal<>(profile, "opening");
     beforeLogs = new BattleSignal<>(profile, "beforeLogs");
@@ -36,6 +38,14 @@ final class BattleCycle {
     beforeCopies = new BattleSignal<>(profile, "beforeCopies");
     afterChannels = new BattleSignal<>(profile, "afterChannels");
     beforePositions = new BattleSignal<>(profile, "beforePositions");
+  }
+
+  void selected(String hero) {
+    var listener = selected.owner(hero);
+    if (listener != null)
+      try (var timing = listener.enter()) {
+        listener.handle.run();
+      }
   }
 
   interface ResetHandler {

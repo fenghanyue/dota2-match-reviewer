@@ -67,6 +67,15 @@ final class BattleRegistryTest {
     } catch (IllegalStateException expected) {
     }
     assert profile.snapshot(BattleCatalog.owners()).get("active").equals(new TreeSet<>(installed));
+    var copy = events.listeners();
+    var temporary = events.subscribe("rubick", 4, () -> sequence.add("copy"));
+    assert copy.size() == 3;
+    var inFlight = events.listeners();
+    temporary.cancel();
+    assert inFlight.size() == 4 && events.listeners().size() == 3;
+    events.on("rubick", 4, () -> sequence.add("again"));
+    temporary.cancel();
+    assert events.listeners().size() == 4;
     var nextMatch = new BattleRegistry(ReplayProfile.OFF);
     assert !nextMatch.active("sniper");
     System.out.println(

@@ -137,6 +137,10 @@ public final class BattleExport {
     registry.enable(id);
   }
 
+  void selected(String id) {
+    cycle.selected(id);
+  }
+
   void talent(int slot, String skill) {
     castIndex.talent(slot, skill);
   }

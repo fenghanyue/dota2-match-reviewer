@@ -359,6 +359,7 @@ public class ReplayExport {
             for (var player : info.getPlayerInfoList())
               parser.battle.enable(keyCombat(player.getHeroName()));
             // Observe existing reads. No extra entity lookups or additional slot scans.
+            parser.roster.onSelected(parser.battle::selected);
             parser.items.onFirstSource(parser.battle::enable);
             parser.abilities.onFirstSource(parser.battle::enable);
             parser.report.onPurchase(parser.battle::enable);

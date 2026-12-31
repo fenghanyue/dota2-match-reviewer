@@ -18,6 +18,11 @@ final class ReplayRoster {
           "[\\p{Cc}\\p{Zl}\\p{Zp}\\u061c\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u206f\\ufeff]");
 
   private final HeroPanel[] panels = new HeroPanel[10];
+  private java.util.function.Consumer<String> onSelected;
+
+  void onSelected(java.util.function.Consumer<String> observer) {
+    onSelected = Objects.requireNonNull(observer);
+  }
 
   HeroPanel panel(int slot) {
     return panels[slot];
@@ -33,6 +38,7 @@ final class ReplayRoster {
         heroNames[slot] = name;
         panels[slot] = BattleProviders.panel(name);
         profile.activate(name);
+        if (onSelected != null) onSelected.accept(name);
       }
     }
     return hero;
