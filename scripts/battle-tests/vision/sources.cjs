@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const {schedule}=require('./timeline.cjs');
 function observe({d,b},rules,all,t,stats){
  for(const item of [...all.casts,...all.toggles,...all.channels,...all.areas,...all.moves,...all.connections]){
   if(item.cast===null&&all.toggles.includes(item)){
@@ -11,7 +12,7 @@ function observe({d,b},rules,all,t,stats){
   assert.ok(c&&(c[0]<=t||rules.forKey(item.key)?.beforeCast?.(item,c,t)),d.id+' early observer cue at '+t);
   if(item.aim)assert.ok((c[19]??c[0])<=t,d.id+' early observer target');
  }
- for(const a of all.actions)assert.ok(a.at<=t&&t<a.at+760,d.id+' action time');
+ for(const a of all.actions)assert.ok(schedule(a.key).acceptsAction(a,t),d.id+' action time');
  rules.observer(all,t);
  const expected=JSON.stringify(all.globals);
  for(const e of all.globals){

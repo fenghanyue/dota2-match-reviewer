@@ -24,3 +24,9 @@ function begin({d,b,known,moments}){
 module.exports={begin,
  fields:["splitEarth","leshAuras","stormBolts"]
 };
+module.exports.boundaries={
+ cast:start=>start+760,
+ hit:start=>start+360,
+ action:start=>start+760,
+ acceptsAction:(a,t)=>a.at<=t&&t<a.at+760
+};

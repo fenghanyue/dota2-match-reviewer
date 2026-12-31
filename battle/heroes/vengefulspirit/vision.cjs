@@ -35,7 +35,7 @@ function begin({d,b,frameIndex,visible,known,boundary}){
   assert.ok(options.some(r=>{
    if(r.from>t||t>=r.end||!(d.teams[target]===team||visible(r.mask,team)&&known(target,r.from,team)))return false;
    if(d.teams[r.actor]===team)return true;
-   const shade=shadeAt(r.source,r.from);
+   const shade=shadeAt(r.raw.vengeSource,r.from);
    return visible(r.mask,team)&&(shade?visibleShade(shade,r.from,team)&&visibleShade(shade,t,team):
     known(r.actor,r.from,team)&&known(r.actor,t,team));
   }),d.id+' hidden Venge stun source at '+t);
@@ -68,4 +68,10 @@ function begin({d,b,frameIndex,visible,known,boundary}){
 }
 module.exports={begin,
  details:["venge-stun"]
+};
+module.exports.boundaries={
+ cast:start=>start+760,
+ hit:start=>start+360,
+ action:start=>start+760,
+ acceptsAction:(a,t)=>a.at<=t&&t<a.at+760
 };

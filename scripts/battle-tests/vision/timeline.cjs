@@ -1,6 +1,13 @@
 'use strict';
 // Check both sides of every raw transition. Preserve the original sampling
 // stride for short checks, including the original ordered pooled samples.
+const registry=require('../specialists.cjs').specialists('vision');
+function schedule(key){
+ const owner=registry.byKey.get(key)??'events_legacy';
+ const test=registry.byId.get(owner);
+ if(!test?.boundaries)throw Error('Missing vision boundaries for '+key);
+ return test.boundaries;
+}
 function timeline({d,b,run,atMs,log,boundaries}){
  const times=new Set([0,atMs(d.duration)]);
  const moments=(list,n)=>{
@@ -22,7 +29,7 @@ function timeline({d,b,run,atMs,log,boundaries}){
   const rows=new Map();
   for(const x of xs){
    if(!rows.has(x.kind))rows.set(x.kind,[]);
-   rows.get(x.kind).push({from:atMs(x.from),end:atMs(x.end),mask:x.mask,actor:d.heroNames.indexOf(x.actor),source:x.vengeSource});
+   rows.get(x.kind).push({from:atMs(x.from),end:atMs(x.end),mask:x.mask,actor:d.heroNames.indexOf(x.actor),raw:x});
   }
   return rows;
  });
@@ -34,15 +41,18 @@ function timeline({d,b,run,atMs,log,boundaries}){
   }
   for(const rows of records)for(const xs of rows.values())for(const s of xs){boundary(s.from);boundary(s.end)}
   for(const list of b.life)for(let j=0;j<list.length;j+=2)boundary(list[j]);
-  for(const a of b.actions||[]){boundary(a[0]);boundary(a[0]+760)}
-  for(const c of b.casts){boundary(c[0]);boundary(c[19]);boundary(c[0]+(b.names[c[1]].startsWith('item_')?1450:760))}
+  for(const a of b.actions||[]){boundary(a[0]);boundary(schedule(b.names[a[1]]).action(a[0]))}
+  for(const c of b.casts){
+   const key=b.names[c[1]];
+   boundary(c[0]);boundary(c[19]);boundary(schedule(key).cast(c[0],key));
+  }
   for(const z of b.regions){
    for(const col of [0,1,10,14,18])boundary(z[col]);
    for(const col of [11,12])for(let j=0;j<z[col].length;j+=4)boundary(z[col][j]);
   }
   for(const list of [b.channels,b.flights,b.moves,b.connections||[]])for(const r of list){boundary(r[0]);boundary(r[1])}
   for(const h of b.hits){
-   boundary(h[0]);boundary(h[0]+360);
+   boundary(h[0]);boundary(schedule(b.names[h[1]]).hit(h[0]));
   }
   for(const row of b.globals)boundary(row[0]);
   for(const row of b.shields)boundary(row[0]);
@@ -65,4 +75,4 @@ function pooled(registry,forOwner,{d,b,moments}){
   }
  }
 }
-module.exports={timeline,pooled};
+module.exports={timeline,pooled,schedule};

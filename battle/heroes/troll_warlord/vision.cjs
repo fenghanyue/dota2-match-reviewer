@@ -24,3 +24,9 @@ function begin({d,b,index,known,boundary,boundaries}){
 module.exports={begin,
  fields:["trollStates"]
 };
+module.exports.boundaries={
+ cast:start=>start+760,
+ hit:start=>start+360,
+ action:start=>start+760,
+ acceptsAction:(a,t)=>a.at<=t&&t<a.at+760
+};

@@ -51,3 +51,9 @@ module.exports={begin,
  sampling:{"pool":"channel-boundaries","rows":["links","moves"]},
  fields:["magnus"]
 };
+module.exports.boundaries={
+ cast:start=>start+760,
+ hit:start=>start+360,
+ action:start=>start+760,
+ acceptsAction:(a,t)=>a.at<=t&&t<a.at+760
+};
