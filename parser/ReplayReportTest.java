@@ -9,10 +9,10 @@ import skadistats.clarity.wire.shared.demo.proto.Demo.CGameInfo.CDotaGameInfo;
 /** Cases not covered by the ten heroes in the public test match. */
 public final class ReplayReportTest {
   public static void main(String[] args) throws Exception {
-    assert ReplayExport.shareWeaverLapseCooldown(0f,30f).floatValue()==30f; // first ally packet
-    assert ReplayExport.shareWeaverLapseCooldown(30f,0f).floatValue()==30f; // first self packet
-    assert ReplayExport.shareWeaverLapseCooldown(null,0f).floatValue()==0f;
-    assert ReplayExport.shareWeaverLapseCooldown(null,null)==null;
+    assert HeroWeaverPanel.shareWeaverLapseCooldown(0f,30f).floatValue()==30f; // first ally packet
+    assert HeroWeaverPanel.shareWeaverLapseCooldown(30f,0f).floatValue()==30f; // first self packet
+    assert HeroWeaverPanel.shareWeaverLapseCooldown(null,0f).floatValue()==0f;
+    assert HeroWeaverPanel.shareWeaverLapseCooldown(null,null)==null;
     // The two Plasma Field thinkers can be born together. Preserve the
     // observed launch offset (including packet quantisation) exactly once.
     assert BattleExport.plasmaStart(1033,1000,1000,false)==1033;
@@ -55,7 +55,7 @@ public final class ReplayReportTest {
     assert BattleCatalog.radius("lina_light_strike_array",1)==250;
     assert linaRules.size("lina_light_strike_array","lina_spell_light_strike_array",250,250,250,250)==250;
     assert linaRules.size("lina_light_strike_array","lina_spell_light_strike_array",250,0,0,0)==0;
-    var clock = new ReplayExport("1", 2, 0, null, null, 0);
+    var clock = new ReplayClock();
     clock.startTick=clock.previousTick=100;
     clock.updateClock(100,false,20);
     clock.updateClock(130,false,20);
@@ -258,58 +258,58 @@ public final class ReplayReportTest {
         "modifier_item_aghanims_shard_wait_for_upgrade_selected",
         "modifier_pudge_flesh_heap_block", "modifier_silencer_glaives_of_wisdom_buff",
         "modifier_silencer_brain_drain_permanent_debuff", "modifier_legion_commander_duel"
-    }) ReplayExport.recordPermanent(active, name, 17);
-    ReplayExport.recordPermanent(active, "modifier_pudge_innate_graft_flesh", 0);
+    }) BattleProviders.permanent(active, name, 17);
+    BattleProviders.permanent(active, "modifier_pudge_innate_graft_flesh", 0);
     assert active.isEmpty();
-    ReplayExport.recordPermanent(active, "modifier_item_ultimate_scepter_consumed", 0);
+    BattleProviders.permanent(active, "modifier_item_ultimate_scepter_consumed", 0);
     assert active.remove("ultimate_scepter_2") == 1;
-    ReplayExport.recordPermanent(active, "modifier_item_ultimate_scepter_consumed_alchemist", 0);
-    ReplayExport.recordPermanent(active, "modifier_item_moon_shard_consumed", 0);
-    ReplayExport.recordPermanent(active, "modifier_item_aghanims_shard", 0);
-    ReplayExport.recordPermanent(active, "modifier_pudge_innate_graft_flesh", 7);
-    ReplayExport.recordPermanent(active, "modifier_silencer_brain_drain", 19);
-    ReplayExport.recordPermanent(active, "modifier_legion_commander_duel_damage_boost", 48);
+    BattleProviders.permanent(active, "modifier_item_ultimate_scepter_consumed_alchemist", 0);
+    BattleProviders.permanent(active, "modifier_item_moon_shard_consumed", 0);
+    BattleProviders.permanent(active, "modifier_item_aghanims_shard", 0);
+    BattleProviders.permanent(active, "modifier_pudge_innate_graft_flesh", 7);
+    BattleProviders.permanent(active, "modifier_silencer_brain_drain", 19);
+    BattleProviders.permanent(active, "modifier_legion_commander_duel_damage_boost", 48);
     assert active.equals(Map.of("ultimate_scepter_2",1, "moon_shard",1, "aghanims_shard",1,
         "flesh_heap",7, "int_stolen",19, "duel_damage",48));
 
     // Ordinary heroes have ID 0 even with active upgrades. An Alchemist
     // gift/consumed Scepter can be active with no item in the main slots.
-    assert Arrays.equals(ReplayExport.upgrades("axe",active,false,0,0), new String[]{"active","active"});
-    assert Arrays.equals(ReplayExport.upgrades("axe",Map.of(),true,0,0), new String[]{"active","none"});
-    assert Arrays.equals(ReplayExport.upgrades("axe",Map.of(),false,1,2), new String[]{"none","none"});
+    assert Arrays.equals(ReplayUpgrades.upgrades("axe",active,false,0,0), new String[]{"active","active"});
+    assert Arrays.equals(ReplayUpgrades.upgrades("axe",Map.of(),true,0,0), new String[]{"active","none"});
+    assert Arrays.equals(ReplayUpgrades.upgrades("axe",Map.of(),false,1,2), new String[]{"none","none"});
     // Invoker's two independent choices, pending activation and sold Scepter.
     String[] orbs={"none","quas","wex","exort"};
     for(int s=0;s<orbs.length;s++)for(int m=0;m<orbs.length;m++)
-      assert Arrays.equals(ReplayExport.upgrades("invoker",active,false,s,m), new String[]{orbs[s],orbs[m]});
-    assert Arrays.equals(ReplayExport.upgrades("invoker",Map.of("aghanims_shard",1),false,3,2),
+      assert Arrays.equals(ReplayUpgrades.upgrades("invoker",active,false,s,m), new String[]{orbs[s],orbs[m]});
+    assert Arrays.equals(ReplayUpgrades.upgrades("invoker",Map.of("aghanims_shard",1),false,3,2),
         new String[]{"none","wex"});
-    assert Arrays.equals(ReplayExport.upgrades("invoker",Map.of(),true,1,0), new String[]{"quas","none"});
-    assert Arrays.equals(ReplayExport.upgrades("invoker",active,false,null,77), new String[]{"active","active"});
+    assert Arrays.equals(ReplayUpgrades.upgrades("invoker",Map.of(),true,1,0), new String[]{"quas","none"});
+    assert Arrays.equals(ReplayUpgrades.upgrades("invoker",active,false,null,77), new String[]{"active","active"});
     System.out.println("OK equipped and consumed Scepters, independent Invoker elements and inactive upgrades");
 
-    for (String passive : ReplayExport.PASSIVE_ULTIMATES) {
-      assert "unlearned".equals(ReplayExport.ultimateState(passive,0,0,false,0,0,0,0));
-      assert "ready".equals(ReplayExport.ultimateState(passive,1,8,true,0,10,0,100));
+    for (String passive : BattleCatalog.passiveUltimates()) {
+      assert "unlearned".equals(ReplayAbilities.ultimateState(passive,0,0,false,0,0,0,0));
+      assert "ready".equals(ReplayAbilities.ultimateState(passive,1,8,true,0,10,0,100));
     }
-    assert ReplayExport.PASSIVE_ULTIMATES.contains("phantom_assassin_coup_de_grace");
+    assert BattleCatalog.passiveUltimates().contains("phantom_assassin_coup_de_grace");
     String ultimate = "axe_culling_blade";
-    assert "unlearned".equals(ReplayExport.ultimateState(ultimate,0,0,false,null,null,100,75));
-    assert "cooldown".equals(ReplayExport.ultimateState(ultimate,1,0.1,false,null,null,74,75));
-    assert "cooldown".equals(ReplayExport.ultimateState(ultimate,1,0,true,null,null,75,75));
-    assert "mana".equals(ReplayExport.ultimateState(ultimate,1,0,false,null,null,74.9,75));
-    assert "ready".equals(ReplayExport.ultimateState(ultimate,1,0,false,null,null,75,75));
-    assert "ready".equals(ReplayExport.ultimateState("invoker_invoke",1,0,false,null,null,null,0));
-    assert "cooldown".equals(ReplayExport.ultimateState("techies_land_mines",1,0,false,0,7,200,100));
-    assert "ready".equals(ReplayExport.ultimateState("techies_land_mines",1,0,false,1,7,200,100));
-    assert ReplayExport.ultimateState(ultimate,1,null,false,null,null,100,75)==null;
-    assert ReplayExport.ultimateState(ultimate,1,0,false,null,null,null,75)==null;
-    assert ReplayExport.ultimateState(ultimate,1,0,false,null,null,100,null)==null;
-    assert ReplayExport.ultimateState("axe_battle_hunger",1,0,false,null,null,100,50)==null;
+    assert "unlearned".equals(ReplayAbilities.ultimateState(ultimate,0,0,false,null,null,100,75));
+    assert "cooldown".equals(ReplayAbilities.ultimateState(ultimate,1,0.1,false,null,null,74,75));
+    assert "cooldown".equals(ReplayAbilities.ultimateState(ultimate,1,0,true,null,null,75,75));
+    assert "mana".equals(ReplayAbilities.ultimateState(ultimate,1,0,false,null,null,74.9,75));
+    assert "ready".equals(ReplayAbilities.ultimateState(ultimate,1,0,false,null,null,75,75));
+    assert "ready".equals(ReplayAbilities.ultimateState("invoker_invoke",1,0,false,null,null,null,0));
+    assert "cooldown".equals(ReplayAbilities.ultimateState("techies_land_mines",1,0,false,0,7,200,100));
+    assert "ready".equals(ReplayAbilities.ultimateState("techies_land_mines",1,0,false,1,7,200,100));
+    assert ReplayAbilities.ultimateState(ultimate,1,null,false,null,null,100,75)==null;
+    assert ReplayAbilities.ultimateState(ultimate,1,0,false,null,null,null,75)==null;
+    assert ReplayAbilities.ultimateState(ultimate,1,0,false,null,null,100,null)==null;
+    assert ReplayAbilities.ultimateState("axe_battle_hunger",1,0,false,null,null,100,50)==null;
     System.out.println("OK ultimate ranks, passives, mana, charge restoration and missing data");
 
-    assert ReplayExport.playerName("\u2067\u202e\n ") == null;
-    assert "a".repeat(127).equals(ReplayExport.playerName("a".repeat(127) + "🙂"));
-    var parser = new ReplayExport("1", 2, 0, null, null, 0);
+    assert ReplayRoster.playerName("\u2067\u202e\n ") == null;
+    assert "a".repeat(127).equals(ReplayRoster.playerName("a".repeat(127) + "🙂"));
+    var parser = new ReplayRoster();
     parser.teams[0] = 2; parser.heroNames[0] = "axe";
     parser.teams[1] = 3; parser.heroNames[1] = "axe";
     var game = CDotaGameInfo.newBuilder();
@@ -324,8 +324,8 @@ public final class ReplayReportTest {
     for (String side : new String[]{"goodguys","badguys"})
       for (String type : new String[]{"melee","range"})
         for (String lane : new String[]{"top","mid","bot"})
-          assert ReplayExport.BARRACKS.matcher("npc_dota_"+side+"_"+type+"_rax_"+lane).matches();
-    assert !ReplayExport.BARRACKS.matcher("npc_dota_badguys_tower3_top").matches();
+          assert ReplayFields.BARRACKS.matcher("npc_dota_"+side+"_"+type+"_rax_"+lane).matches();
+    assert !ReplayFields.BARRACKS.matcher("npc_dota_badguys_tower3_top").matches();
     assert "modifier_pudge_dismember".equals(BattleRules.channelModifier(BattleRules.DISMEMBER));
     assert BattleRules.channelModifier("unknown_channel") == null;
     assert BattleRules.pullMotion(BattleRules.DISMEMBER, "modifier_pudge_dismember_pull");

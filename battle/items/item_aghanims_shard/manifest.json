@@ -1,4 +1,8 @@
 {
   "id": "item_aghanims_shard",
-  "skills": ["item_aghanims_shard"]
+  "skills": ["item_aghanims_shard"],
+  "upgrades": ["modifier_item_aghanims_shard"],
+  "permanent": ["modifier_item_aghanims_shard"],
+  "benefit": "aghanims_shard",
+  "upgradeChannel": "SHARD"
 }

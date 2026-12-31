@@ -1,4 +1,5 @@
 {
   "id": "item_black_king_bar",
-  "skills": ["item_black_king_bar"]
+  "skills": ["item_black_king_bar"],
+  "feed": {"modifier_item_black_king_bar_immune":[true,"black_king_bar"]}
 }

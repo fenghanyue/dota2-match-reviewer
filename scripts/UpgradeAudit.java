@@ -1,6 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 import java.io.*;
 import java.util.*;
 import skadistats.clarity.Clarity;
@@ -24,12 +24,12 @@ public final class UpgradeAudit {
     @Order(2) @OnTickEnd public void tick(Context ctx, boolean synthetic) {
         int t = ctx.getTick();
         if (synthetic || !ticks.remove(t)) return;
-        for (int i = 0; i < game.heroes.length; i++) {
-            var hero = game.heroes[i];
-            if (hero == null || !"invoker".equals(game.heroNames[i])) continue;
+        for (int i = 0; i < game.roster.heroes.length; i++) {
+            var hero = game.roster.heroes[i];
+            if (hero == null || !"invoker".equals(game.roster.heroNames[i])) continue;
             int handle = hero.getHandle();
             System.out.println(String.join("\t", game.id, "" + t, "" + i, "" + handle,
-                "" + game.hasUpgrade(handle, true), "" + n(hero, "m_nScepterUpgradeID")));
+                "" + game.upgrades.hasUpgrade(handle, true), "" + n(hero, "m_nScepterUpgradeID")));
         }
     }
 
@@ -45,6 +45,6 @@ public final class UpgradeAudit {
         try (var src = new MappedFileSource(args[0])) {
             new SimpleRunner(src).runWith(game, new UpgradeAudit(game, ticks));
         }
-        if (game.endTick < 0 || !ticks.isEmpty()) throw new IOException("Incomplete replay or missing ticks " + ticks);
+        if (game.clock.endTick < 0 || !ticks.isEmpty()) throw new IOException("Incomplete replay or missing ticks " + ticks);
     }
 }

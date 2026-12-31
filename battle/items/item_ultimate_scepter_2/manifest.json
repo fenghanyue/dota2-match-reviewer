@@ -1,4 +1,5 @@
 {
   "id": "item_ultimate_scepter_2",
-  "skills": ["item_ultimate_scepter_2"]
+  "skills": ["item_ultimate_scepter_2"],
+  "permanent": ["modifier_item_ultimate_scepter_consumed","modifier_item_ultimate_scepter_consumed_alchemist"]
 }

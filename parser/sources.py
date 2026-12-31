@@ -78,10 +78,97 @@ def sections(name, signature, arguments, statements):
     return [f'    static void {name}({signature}) {{', *calls, '    }', *parts]
 
 
+def lookup(rows, declaration, selector, cases, fallback='return null;', nullable=True):
+    lines = [f'    static {declaration} {{']
+    if nullable:
+        lines.append(f'        if ({selector} == null) {{ {fallback} }}')
+    lines.append(f'        switch ({selector}) {{')
+    for key, (kind, folder, data) in rows.items():
+        for label, body in cases(key, folder, data):
+            lines.append(f'            case {label}: {body}')
+    return lines + [f'            default: {fallback}', '        }', '    }']
+
+
+def provider(folder, suffix):
+    found = [p.stem for p in folder.glob('*' + suffix + '.java')]
+    if len(found) != 1:
+        raise ValueError(f'Expected one {suffix} provider in {folder}, found {found}')
+    return found[0]
+
+
+def enum_constant(label):
+    if not re.fullmatch('[A-Z][A-Z0-9_]*', label):
+        raise ValueError(f'Invalid enum label {label!r}')
+    return label
+
+
+def replay(rows):
+    def panel(key, folder, data):
+        if 'panel' in data:
+            yield identifier(key), f'return {provider(folder, "Panel")}.INSTANCE;'
+
+    def alias(key, folder, data):
+        if 'entityAlias' in data:
+            yield identifier(data['entityAlias']), f'return {identifier(key)};'
+
+    def feed(key, folder, data):
+        for effect, (positive, icon) in data.get('feed', {}).items():
+            icon = 'null' if icon is None else identifier(icon)
+            yield identifier(effect), f'return new ReplayStatus.Annotation({identifier(key)}, {json.dumps(positive)}, {icon});'
+
+    def permanent(key, folder, data):
+        for modifier in data.get('permanent', []):
+            yield identifier(modifier), f'{provider(folder, "Permanent")}.record(effects, stacks); return;'
+
+    def upgrade(key, folder, data):
+        for modifier in data.get('upgrades', []):
+            yield identifier(modifier), f'return UpgradeSource.Channel.{enum_constant(data["upgradeChannel"])};'
+
+    def new_source(key, folder, data):
+        if 'upgradeChannel' in data:
+            yield enum_constant(data['upgradeChannel']), f'return new {provider(folder, "Upgrades")}();'
+
+    def equipped(key, folder, data):
+        if 'equipped' in data:
+            yield identifier(data['equipped']), 'return true;'
+
+    def benefit(key, folder, data):
+        if 'benefit' in data:
+            yield enum_constant(data['upgradeChannel']), f'return effects.containsKey({identifier(data["benefit"])});'
+
+    def announcement(key, folder, data):
+        if 'announcement' in data:
+            yield enum_constant(data['announcement']), f'return {provider(folder, "Announcement")}.read(message, profile);'
+
+    def function(signature, selector, entries, fallback='return null;', nullable=True):
+        return lookup(rows, signature, selector, entries, fallback, nullable)
+
+    yield from function('HeroPanel panel(String key)', 'key', panel)
+    yield from function('String entityName(String key)', 'key', alias, 'return key;')
+    yield from function('ReplayStatus.Annotation feed(String key)', 'key', feed)
+    mapping = 'java.util.Map<String,Integer> effects'
+    yield from function(f'void permanent({mapping},String key,int stacks)', 'key', permanent, 'return;')
+    yield from function('UpgradeSource.Channel upgrade(String key)', 'key', upgrade)
+    yield from function('UpgradeSource newSource(UpgradeSource.Channel channel)', 'channel', new_source)
+    yield from function('boolean equipped(String key)', 'key', equipped, 'return false;')
+    yield from function(f'boolean benefit(UpgradeSource.Channel channel,{mapping})', 'channel', benefit, 'return false;')
+    message = 'skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.CDOTAUserMsg_ChatEvent'
+    yield from function(f'ReplayAnnouncement announcement({message} message,ReplayProfile profile)',
+                        'message.getType()', announcement, nullable=False)
+    yield '    static Object[] dedicatedSlot(ReplayEntities raw,skadistats.clarity.model.Entity hero,'
+    yield '                                java.util.Set<String> items, ReplayProfile profile){'
+    slots = [p.stem for _, folder, _ in rows.values() for p in folder.glob('*Slot.java')]
+    if len(slots) > 1:
+        raise ValueError(f'Two owners for the dedicated slot {slots}')
+    yield ('        return ' + slots[0] + '.read(raw,hero,items,profile);') if slots else '        return null;'
+    yield '    }'
+
+
 def providers(directory, rows):
     target = directory / 'BattleProviders.java'
     source = ['package io.github.fenghanyue.dotareplay;', '', 'final class BattleProviders {']
     source.extend(sections('load', 'BattleCatalog catalog', 'catalog', catalog(rows)))
+    source.extend(replay(rows))
     target.write_text('\n'.join(source + ['}', '']), encoding='utf8')
     return target
 

@@ -1,6 +1,7 @@
 package io.github.fenghanyue.dotareplay;
 
 import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 import java.util.*;
 import skadistats.clarity.model.Entity;
 import skadistats.clarity.processor.entities.Entities;
@@ -34,13 +35,13 @@ final class BattleInnates {
 
     // Membership in the hero's ability array is checked independently of
     // the modifier. The same hero name on an illusion is insufficient.
-    private static String identify(ReplayExport game,Entities entities,int slot,int handle) {
-        Entity hero=game.heroes[slot],button=entities.getByHandle(handle);
+    private static String identify(BattleFeed game,Entities entities,int slot,int handle) {
+        Entity hero=game.hero(slot),button=entities.getByHandle(handle);
         if (button==null || !button.isExistent() || !Boolean.TRUE.equals(p(button,"m_bHidden"))
                 || integer(n(button,"m_iLevel"),0)<=0) return null;
         String key=game.entityKey(button,"ability");
         String nativeHero=BattleCatalog.innateOwner(key);
-        if (nativeHero==null || !nativeHero.equals(game.heroNames[slot])) return null;
+        if (nativeHero==null || !nativeHero.equals(game.heroName(slot))) return null;
         for (int j=0;j<32;j++)
             if (integer(n(hero,"m_vecAbilities."+SHORT[j]),-1)==handle) return key;
         return null;
@@ -53,7 +54,7 @@ final class BattleInnates {
         spans.add(new Span(a.start,now,a.slot,s.hero,s.handle,a.key,s.name,s.serial,s.count));
     }
 
-    void tick(ReplayExport game,Entities entities,Map<Integer,Integer> slots,Set<Integer> deleted,int now) throws SizeLimit {
+    void tick(BattleFeed game,Entities entities,Map<Integer,Integer> slots,Set<Integer> deleted,int now) throws SizeLimit {
         if (!deleted.isEmpty()) {
             for (var row:active.entrySet()) {
                 Signal s=row.getValue().signal;

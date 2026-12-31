@@ -1,0 +1,35 @@
+package io.github.fenghanyue.dotareplay;
+
+
+
+
+
+import static io.github.fenghanyue.dotareplay.ReplayFields.*;
+
+final class HeroRubickPanel implements HeroPanel {
+
+  static final HeroRubickPanel INSTANCE = new HeroRubickPanel();
+
+  @Override
+  public String readiness(
+      String key,
+      Number level,
+      Number cd,
+      boolean indefinite,
+      Number charges,
+      Number restore,
+      Number mana,
+      Number cost) {
+    if (!("rubick_spell_steal".equals(key))) return null;
+    if (level == null || level.intValue() < 0) return null;
+    if (level.intValue() == 0) return "unlearned";
+    // A charge-based ability can have zero normal cooldown while recharging.
+    if (indefinite || (integer(charges, -1) == 0 && real(restore, 0) > 0)) return "cooldown";
+    if (cd == null || !Float.isFinite(cd.floatValue())) return null;
+    if (cd.floatValue() > 0) return "cooldown";
+    if (cost == null || cost.intValue() < 0) return null;
+    if (cost.intValue() == 0) return "ready";
+    if (mana == null || !Float.isFinite(mana.floatValue())) return null;
+    return mana.floatValue() < cost.intValue() ? "mana" : "ready";
+  }
+}

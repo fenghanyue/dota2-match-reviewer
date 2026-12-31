@@ -1,6 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayExport.coord;
+import static io.github.fenghanyue.dotareplay.ReplayFields.coord;
 import java.util.*;
 import skadistats.clarity.event.Insert;
 import skadistats.clarity.model.Entity;

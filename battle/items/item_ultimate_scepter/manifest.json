@@ -1,4 +1,8 @@
 {
   "id": "item_ultimate_scepter",
-  "skills": ["item_ultimate_scepter"]
+  "skills": ["item_ultimate_scepter"],
+  "upgrades": ["modifier_item_ultimate_scepter","modifier_item_ultimate_scepter_consumed","modifier_item_ultimate_scepter_consumed_alchemist"],
+  "equipped": "modifier_item_ultimate_scepter",
+  "benefit": "ultimate_scepter_2",
+  "upgradeChannel": "SCEPTER"
 }

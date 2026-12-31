@@ -5,5 +5,8 @@
   "ultimates": ["legion_commander_duel"],
   "recommended": ["legion_commander_duel"],
   "talents": ["special_bonus_unique_legion_commander_3","special_bonus_unique_legion_commander_4","special_bonus_unique_legion_commander_6","special_bonus_unique_legion_commander_duel_duration","special_bonus_unique_legion_commander_duel_refresh_on_victory","special_bonus_unique_legion_commander_moment_of_courage_crit","special_bonus_unique_legion_commander_outfight_them_armor","special_bonus_unique_legion_commander_overwhelming_odds_attack_speed"],
-  "parameters": {"legion_commander_overwhelming_odds":{"radius":600},"legion_commander_outfight_them":{"innate":true},"legion_commander_duel":{"activeUltimate":true}}
+  "parameters": {"legion_commander_overwhelming_odds":{"radius":600},"legion_commander_outfight_them":{"innate":true},"legion_commander_duel":{"activeUltimate":true}},
+  "entityAlias": "legioncommander",
+  "feed": {"modifier_legion_commander_intimidate_slow":[false,"legion_commander_overwhelming_odds"]},
+  "permanent": ["modifier_legion_commander_duel_damage_boost"]
 }

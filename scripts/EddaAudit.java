@@ -1,6 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 import java.io.*;
 import java.util.*;
 import skadistats.clarity.Clarity;
@@ -23,15 +23,15 @@ public final class EddaAudit {
     EddaAudit(ReplayExport game) { this.game = game; }
 
     @Order(2) @OnTickEnd public void tick(Context ctx, boolean synthetic) {
-        if (synthetic || !game.active) return;
-        if (slot < 0) slot = Arrays.asList(game.heroNames).indexOf(HERO);
+        if (synthetic || !game.clock.active) return;
+        if (slot < 0) slot = Arrays.asList(game.roster.heroNames).indexOf(HERO);
         if (slot < 0) return;
-        var hero = game.heroes[slot];
+        var hero = game.roster.heroes[slot];
         if (hero == null) return;
         int pos = -1, book = -1, innate = -1;
         for (int i = 0; i < 18; i++) {
-            var item = game.reference(hero, "m_hItems." + SHORT[i]);
-            if (BOOK.equals(game.entityKey(item, "item"))) {
+            var item = game.raw.reference(hero, "m_hItems." + SHORT[i]);
+            if (BOOK.equals(game.raw.entityKey(item, "item"))) {
                 pos = i;
                 book = item.getHandle();
                 break;
@@ -39,8 +39,8 @@ public final class EddaAudit {
         }
         int[] levels = {-1, -1, -1, -1};
         for (int i = 0; i < 32; i++) {
-            var ability = game.reference(hero, "m_vecAbilities." + SHORT[i]);
-            String key = game.entityKey(ability, "ability");
+            var ability = game.raw.reference(hero, "m_vecAbilities." + SHORT[i]);
+            String key = game.raw.entityKey(ability, "ability");
             int j = key == null ? -1 : SKILLS.indexOf(key);
             if (j < 0) continue;
             if (j == 0) innate = ability.getHandle();
@@ -52,11 +52,11 @@ public final class EddaAudit {
             "" + n(hero, "m_flIntellect"), "" + n(hero, "m_flIntellectTotal"));
         if (values.equals(previous)) return;
         previous = values;
-        output.println(game.id + "\t" + ctx.getTick() + "\t" + Math.round(1000 * game.estimatedClock) + "\t" + values);
+        output.println(game.id + "\t" + ctx.getTick() + "\t" + Math.round(1000 * game.clock.estimatedClock) + "\t" + values);
     }
 
     void verifyComplete() throws IOException {
-        if (game.endTick < 0 || previous.isEmpty()) throw new IOException("Incomplete replay or missing hero");
+        if (game.clock.endTick < 0 || previous.isEmpty()) throw new IOException("Incomplete replay or missing hero");
     }
 
     public static void main(String[] args) throws Exception {

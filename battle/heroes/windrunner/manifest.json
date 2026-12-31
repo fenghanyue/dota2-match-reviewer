@@ -6,5 +6,6 @@
   "recommended": ["windrunner_shackleshot","windrunner_focusfire"],
   "talents": ["special_bonus_unique_windranger_2","special_bonus_unique_windranger_3","special_bonus_unique_windranger_4","special_bonus_unique_windranger_5","special_bonus_unique_windranger_6","special_bonus_unique_windranger_7","special_bonus_unique_windranger_8","special_bonus_unique_windranger_powershot_slow"],
   "parameters": {"windrunner_powershot":{"channel":1000},"windrunner_gale_force":{"radius":900},"windrunner_focusfire":{"activeUltimate":true},"windrunner_tailwind":{"innate":true}},
-  "reference": {"windrunner_gale_force":{"radiusField":"radius"}}
+  "reference": {"windrunner_gale_force":{"radiusField":"radius"}},
+  "feed": {"modifier_windrunner_windrun":[true,"windrunner_windrun"],"modifier_windrunner_tailwind_counter":[true,null],"modifier_windrunner_shackle_shot":[false,"windrunner_shackleshot"]}
 }

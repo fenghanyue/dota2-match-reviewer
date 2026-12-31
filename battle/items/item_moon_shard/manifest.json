@@ -1,4 +1,5 @@
 {
   "id": "item_moon_shard",
-  "skills": ["item_moon_shard"]
+  "skills": ["item_moon_shard"],
+  "permanent": ["modifier_item_moon_shard_consumed"]
 }

@@ -1,0 +1,17 @@
+{
+  "paths": [
+    "parser/replay/ReplayVision.java",
+    "parser/replay/ReplayEntities.java",
+    "parser/replay/ReplayFields.java",
+    "parser/tests/ReplayVisionTest.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": [
+        "ReplayVisionTest"
+      ]
+    }
+  ]
+}

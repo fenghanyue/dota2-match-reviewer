@@ -1,6 +1,6 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayExport.*;
+import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 import java.io.*;
 import java.util.*;
 import skadistats.clarity.Clarity;
@@ -51,19 +51,19 @@ public final class InnateAudit {
             pending.put(slot,e);
     }
     @Order(2) @OnTickEnd public void tick(Context ctx,boolean synthetic) {
-        if(!game.active||synthetic)return;
-        int t=ctx.getTick(),ms=(int)Math.round(1000*game.estimatedClock);
+        if(!game.clock.active||synthetic)return;
+        int t=ctx.getTick(),ms=(int)Math.round(1000*game.clock.estimatedClock);
         if(last==-1||t-last>=30){
             last=t;
             equipped.clear();
             for(int i=0;i<10;i++){
-                Entity hero=game.heroes[i];
-                if(hero==null||game.heroNames[i]==null)continue;
+                Entity hero=game.roster.heroes[i];
+                if(hero==null||game.roster.heroNames[i]==null)continue;
                 for(int j=0;j<32;j++){
-                    Entity a=game.reference(hero,"m_vecAbilities."+SHORT[j]);
+                    Entity a=game.raw.reference(hero,"m_vecAbilities."+SHORT[j]);
                     if(a==null)continue;
-                    String key=game.entityKey(a,"ability");
-                    if(key==null||!game.heroNames[i].equals(wanted.get(key)))continue;
+                    String key=game.raw.entityKey(a,"ability");
+                    if(key==null||!game.roster.heroNames[i].equals(wanted.get(key)))continue;
                     var r=rows.computeIfAbsent(key,x->new Row());
                     if(r.first<0)r.first=ms;
                     r.level=Math.max(r.level,integer(n(a,"m_iLevel"),-1));
@@ -81,7 +81,7 @@ public final class InnateAudit {
         for(var e:pending.values()){
             Row r=equipped.get(e.getAbility());
             if(r==null||e.getCaster()!=r.unit||e.getParent()!=r.unit||!e.hasSerialNum())continue;
-            Entity hero=game.heroes[r.slot];
+            Entity hero=game.roster.heroes[r.slot];
             if(hero==null||hero.getHandle()!=r.unit||
                     integer(n(hero,"m_vecAbilities."+SHORT[r.index]),-1)!=e.getAbility())continue;
             int ix=e.getModifierClass();
@@ -107,7 +107,7 @@ public final class InnateAudit {
     }
     private void report(){
         // Record even absent definitions in every match with the owner.
-        var roster=Arrays.asList(game.heroNames);
+        var roster=Arrays.asList(game.roster.heroNames);
         for(var k:wanted.keySet())if(roster.contains(wanted.get(k)))rows.putIfAbsent(k,new Row());
         for(var entry:rows.entrySet()){
             var r=entry.getValue();
@@ -130,7 +130,7 @@ public final class InnateAudit {
         }
         var audit=new InnateAudit(game,wanted);
         try(var s=new MappedFileSource(args[0])){new SimpleRunner(s).runWith(game,audit);}
-        if(game.endTick<0)throw new IOException("Incomplete replay");
+        if(game.clock.endTick<0)throw new IOException("Incomplete replay");
         audit.report();
     }
 }
