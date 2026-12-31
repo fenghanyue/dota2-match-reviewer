@@ -1,0 +1,13 @@
+{
+  "paths": [
+    "scripts/battle-tests/check-parser-routes.sh",
+    "scripts/battle-tests/ParserRouteAudit.java",
+    "docs/battle/issue-78/sources.tsv",
+    "parser/sources.py",
+    "parser/source_routes.py",
+    "parser/battle/BattleRoute.java"
+  ],
+  "tests": [
+    {"command": "bash", "script": "scripts/battle-tests/check-parser-routes.sh", "args": []}
+  ]
+}

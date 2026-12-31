@@ -1,0 +1,16 @@
+route	registered	missing
+BattleChannelEvents.channelStart	380	0
+BattleChannelEvents.close	380	0
+BattleChannelEvents.mode	380	0
+BattleHitEvents.observed	380	0
+BattleLaunchEvents.launch	380	0
+BattleLinearEvents.clip	380	0
+BattleLinearEvents.open	380	0
+BattleLinearEvents.stop	380	0
+BattleModifierEvents.carrier	380	0
+BattleModifierEvents.unit	380	0
+BattleParticleEvents.advance	380	0
+BattleParticleEvents.control	380	0
+BattleRegions.sources	380	0
+BattleReleases.casts	380	0
+BattleReleases.hints	380	0

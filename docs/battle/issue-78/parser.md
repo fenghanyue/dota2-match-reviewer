@@ -141,6 +141,18 @@ python3 scripts/battle-tests/check_parser_isolation.py \
   --id 9165249190 --reference "$BEFORE" --dems "$DEMS"
 ```
 
+### 旧事件路由的反例
+
+[单独核验程序](../../../scripts/battle-tests/ParserRouteAudit.java)按本次[来源清单](sources.tsv)取出 380 个已迁移的战斗来源。在全新会话加载这些来源并检查每个具有历史兼容入口的路由。测试侧读取订阅表，生产代码继续使用普通的按键查询。这个范围固定于本次迁移快照，新增来源可以按自身需要订阅消息。
+
+- 15 条入口合计 5,700 个直接登记，缺失 0。覆盖施法与订单、区域、引导开始与结束及模式、状态、伤害或治疗、粒子控制点和更新、直线发射与终止及截断、追踪发射。详见[逐路计数](results/parser-routes.tsv)。
+- 分别保留英雄、物品、其他单位的目录键，再单独去掉该来源的安装动作。三次均检出对应来源的所有缺失绑定，其他来源保持完整。用这组反例防止误把历史兼容入口当成正常的来源实现。
+- 这是订阅是否完整的检查。每个技能如何响应事件、哪些时刻该出现图标或隐藏位置，仍由来源测试及实录核对。
+
+```sh
+node scripts/run-battle-tests.cjs --module parser-routes --stage offline --out results/parser-routes
+```
+
 ## 独立测试入口
 
 在仓库根目录执行单个 Java 类或指定多个类。测试会启用 Java 断言。设置 `REPLAY_TEST_CACHE` 后会按编译器、全部源代码和依赖的内容复用编译结果。校验代码每次都会执行。用 `node scripts/run-battle-tests.cjs --list --module parser-abilities` 查看对应的脚本、依赖文件和实录范围。
