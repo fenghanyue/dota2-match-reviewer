@@ -3,49 +3,14 @@
 // remaining field must still match in both value and order.
 'use strict';
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
-const vm = require('node:vm');
 const { catalog } = require('./catalog.cjs');
 const { dependencies, resolver } = require('./dependencies.cjs');
 const { same, schedule, requireProfile } = require('../compare-battle-index.cjs');
 const root = path.resolve(__dirname, '../..');
-const digest = (text) => createHash('sha256').update(text).digest('hex');
-
-function load(folder, raw) {
-  const player = require(path.join(folder, 'scripts/player-source.cjs'));
-  const storage = new Map();
-  const localStorage = { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v) };
-  const context = vm.createContext({
-    console,
-    performance,
-    URLSearchParams,
-    location: { search: '' },
-    localStorage,
-    fetch: () => new Promise(() => {})
-  });
-  const hashes = {};
-  for (const file of player.files('battle')) {
-    const text = player.source(file);
-    hashes[file] = digest(text);
-    vm.runInContext(text, context, { filename: file });
-  }
-  context.fixture = JSON.parse(raw);
-  const result = vm.runInContext(
-    `
-    ReplayProfile.start();
-    view='all';seekTime=0;idx=0;who=0;data=Replay.expandFrames(fixture);
-    frames=data.frames;events=data.events;packState();highlights=Review.events(data);
-    battle=BattleIndex.create(data,statuses,highlights,towers,battleSupplement);
-    ({api:BattleIndex,data,index:battle,statuses,profile:ReplayProfile,
-      registrations:[...BattleSources.descriptors()]})
-  `,
-    context
-  );
-  return { ...result, hashes };
-}
+const { load, digest } = require('./index-audit.cjs');
 
 // Read expected deletions from the input directories and their registrations,
 // never by taking the differences that happened to appear at runtime.
