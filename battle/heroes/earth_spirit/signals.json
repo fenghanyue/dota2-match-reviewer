@@ -5,5 +5,8 @@
   "radiusPoint": {
     "espirit_stone_explosion": 2,
     "earthspirit_petrify_shockwave": 3
+  },
+  "modifierSource": {
+    "modifier_earth_spirit_magnetize": "earth_spirit"
   }
 }

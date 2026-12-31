@@ -1,5 +1,8 @@
 {
   "ward": {
     "npc_dota_observer_wards": true
+  },
+  "distinctUnit": {
+    "npc_dota_observer_wards": "item_ward_observer"
   }
 }

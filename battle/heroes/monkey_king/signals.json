@@ -1,5 +1,10 @@
 {
   "resourceOwner": {
     "monkey_king_strike": "monkey_king"
+  },
+  "particleSource": {
+    "monkey_king_strike": "monkey_king",
+    "monkey_king_spring": "monkey_king",
+    "monkey_king_furarmy_ring": "monkey_king"
   }
 }

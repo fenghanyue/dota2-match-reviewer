@@ -1,5 +1,8 @@
 {
   "ward": {
     "npc_dota_sentry_wards": true
+  },
+  "distinctUnit": {
+    "npc_dota_sentry_wards": "item_ward_sentry"
   }
 }

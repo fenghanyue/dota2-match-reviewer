@@ -1,5 +1,17 @@
 {
   "summon": {
     "npc_dota_venomancer_plague_ward": "venomancer_plague_ward"
+  },
+  "modifierSource": {
+    "modifier_venomancer_noxious_plague_primary": "venomancer",
+    "modifier_venomancer_noxious_plague_contagious": "venomancer",
+    "modifier_venomancer_noxious_plague_secondary": "venomancer",
+    "modifier_venomancer_venomous_gale": "venomancer"
+  },
+  "distinctUnit": {
+    "npc_dota_venomancer_plague_ward": "venomancer"
+  },
+  "entitySource": {
+    "CDOTA_BaseNPC_Venomancer_PlagueWard": "venomancer"
   }
 }

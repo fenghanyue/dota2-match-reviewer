@@ -1,5 +1,15 @@
 {
   "resourceOwner": {
     "kez_sai_afterimage_tracking": "kez"
+  },
+  "particleSource": {
+    "kez_katana_echo_strike": "kez",
+    "kez_hungering_blades": "kez",
+    "kez_kunai": "kez",
+    "kez_parry": "kez",
+    "kez_sai_ultimate_wave": "kez"
+  },
+  "particleSourcePrefix": {
+    "kez_": "kez"
   }
 }

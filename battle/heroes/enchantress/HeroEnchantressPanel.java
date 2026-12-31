@@ -1,10 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
-
-
 final class HeroEnchantressPanel implements HeroPanel {
 
   static final HeroEnchantressPanel INSTANCE = new HeroEnchantressPanel();

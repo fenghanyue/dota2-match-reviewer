@@ -1,5 +1,8 @@
 {
   "connection": {
     "modifier_wisp_tether": "wisp_tether"
+  },
+  "entitySource": {
+    "CDOTA_Wisp_Spirit": "wisp"
   }
 }

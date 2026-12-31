@@ -18,5 +18,14 @@
   },
   "talent": {
     "witchdoctor_maledict_projectile": "witch_doctor"
+  },
+  "soundSource": {
+    "322147376": "witch_doctor"
+  },
+  "distinctUnit": {
+    "npc_dota_witch_doctor_death_ward": "witch_doctor"
+  },
+  "launchSource": {
+    "witchdoctor_ward_attack": "witch_doctor"
   }
 }

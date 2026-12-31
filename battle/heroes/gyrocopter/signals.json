@@ -1,5 +1,14 @@
 {
   "summon": {
     "npc_dota_gyrocopter_homing_missile": "gyrocopter_homing_missile"
+  },
+  "soundSource": {
+    "4144497953": "gyrocopter"
+  },
+  "modifierSource": {
+    "modifier_gyrocopter_call_down_thinker": "gyrocopter"
+  },
+  "particleSource": {
+    "gyro_calldown_marker": "gyrocopter"
   }
 }

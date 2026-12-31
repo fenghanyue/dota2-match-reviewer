@@ -2,5 +2,9 @@
   "line": {
     "lion_spell_impale": "lion_impale",
     "lion_spell_impale_shard": "lion_impale"
+  },
+  "modifierSource": {
+    "modifier_lion_mana_drain": "lion",
+    "modifier_lion_mana_drain_immunity": "lion"
   }
 }

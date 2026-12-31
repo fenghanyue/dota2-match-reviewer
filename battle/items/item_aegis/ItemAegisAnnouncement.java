@@ -1,8 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
 import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.CDOTAUserMsg_ChatEvent;

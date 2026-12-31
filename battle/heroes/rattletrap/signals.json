@@ -2,5 +2,10 @@
   "summon": {
     "npc_dota_rattletrap_cog": "rattletrap_power_cogs",
     "npc_dota_rattletrap_rocket": "rattletrap_rocket_flare"
+  },
+  "particleSource": {
+    "rattletrap_hookshot": "rattletrap",
+    "rattletrap_rocket_flare": "rattletrap",
+    "rattletrap_rocket_flare_illumination": "rattletrap"
   }
 }

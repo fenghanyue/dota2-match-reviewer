@@ -1,0 +1,9 @@
+{
+  "modifierSource": {
+    "modifier_terrorblade_metamorphosis_transform_aura": "terrorblade"
+  },
+  "particleSource": {
+    "terrorblade_scepter": "terrorblade",
+    "terrorblade_reflection_cast": "terrorblade"
+  }
+}

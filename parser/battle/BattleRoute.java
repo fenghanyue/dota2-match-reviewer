@@ -20,6 +20,10 @@ final class BattleRoute<T> {
         != null) throw new IllegalStateException("Duplicate handler " + owner + " " + event);
   }
 
+  boolean installed(String owner) {
+    return byOwner.containsKey(owner);
+  }
+
   BattleSignal.Listener<T> key(String skill) {
     return owner(BattleCatalog.owner(skill));
   }

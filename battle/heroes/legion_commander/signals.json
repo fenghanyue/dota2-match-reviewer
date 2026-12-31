@@ -1,0 +1,8 @@
+{
+  "modifierSource": {
+    "modifier_legion_commander_press_the_attack": "legion_commander"
+  },
+  "particleSource": {
+    "legion_commander_odds": "legion_commander"
+  }
+}

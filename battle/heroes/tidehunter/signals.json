@@ -8,5 +8,8 @@
   },
   "radiusPoint": {
     "tidehunter_anchor_hero": 2
+  },
+  "particleSource": {
+    "tidehunter_spell_ravage": "tidehunter"
   }
 }

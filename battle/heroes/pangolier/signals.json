@@ -1,5 +1,8 @@
 {
   "motion": {
     "modifier_pangolier_swashbuckle_stunned": true
+  },
+  "particleSource": {
+    "pangolier_swashbuckler": "pangolier"
   }
 }

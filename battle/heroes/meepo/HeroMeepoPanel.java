@@ -1,10 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
-
-
 final class HeroMeepoPanel implements HeroPanel {
 
   static final HeroMeepoPanel INSTANCE = new HeroMeepoPanel();

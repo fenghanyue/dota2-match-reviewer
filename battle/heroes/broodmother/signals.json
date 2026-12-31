@@ -2,5 +2,12 @@
   "summon": {
     "npc_dota_broodmother_web": "broodmother_spin_web",
     "npc_dota_broodmother_sticky_web": "broodmother_sticky_snare"
+  },
+  "modifierSource": {
+    "modifier_broodmother_sticky_snare": "broodmother"
+  },
+  "particleSource": {
+    "broodmother_scepter_sticky_snare": "broodmother",
+    "broodmother_scepter_sticky_snare_telegraph": "broodmother"
   }
 }

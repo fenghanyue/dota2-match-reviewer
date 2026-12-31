@@ -1,0 +1,8 @@
+{
+  "modifierSource": {
+    "modifier_leshrac_diabolic_edict": "leshrac"
+  },
+  "particleSource": {
+    "leshrac_lightning_bolt": "leshrac"
+  }
+}

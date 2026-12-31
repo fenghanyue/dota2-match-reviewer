@@ -34,6 +34,15 @@ def values(raw):
     return 'new int[]{' + ','.join(map(str, entries)) + '}'
 
 
+def source_keys(data):
+    # Shared numerical talent names have no unique source. Source-specific
+    # ones can appear directly on modifier rows, independently of the cast log.
+    yield from data['skills']
+    for talent in data.get('talents', []):
+        if talent.startswith('special_bonus_unique_'):
+            yield talent
+
+
 def manifests():
     owners, rows = {}, {}
     for folder, kind in GROUPS.items():
@@ -42,7 +51,7 @@ def manifests():
             key = data['id']
             if key != file.parent.name or key in rows:
                 raise ValueError(f'Duplicate/misplaced provider {file}')
-            for skill in data['skills']:
+            for skill in source_keys(data):
                 if skill in owners:
                     raise ValueError(f'{skill} listed under both {owners[skill]} and {key}')
                 owners[skill] = key
@@ -56,7 +65,7 @@ def manifests():
 def catalog(rows):
     for key, (kind, folder, data) in rows.items():
         owner = identifier(key)
-        yield f'catalog.register({owner}, "{kind}", {strings(data["skills"])});'
+        yield f'catalog.register({owner}, "{kind}", {strings(source_keys(data))});'
         for name, meta in data.get('parameters', {}).items():
             parameters = (identifier(name), owner if meta.get('innate') else 'null',
                           values(meta.get('radius')), values(meta.get('channel')),
@@ -104,8 +113,12 @@ def enum_constant(label):
 def installations(rows):
     """A factory is referenced only by a matching source. Never construct the entire catalog."""
     def install(key, folder, data):
-        if any(folder.glob('*Events.java')):
-            yield identifier(key), f'{provider(folder, "Events")}.install(registry); return;'
+        calls = []
+        for component in ('Events', 'Release', 'Region', 'Observed', 'Channel', 'Contact', 'Tracker', 'LinearTrace', 'ControlPoints', 'Effect'):
+            if any(folder.glob('*' + component + '.java')):
+                calls.append(provider(folder, component) + '.install(registry);')
+        if calls:
+            yield identifier(key), ' '.join(calls) + ' return;'
 
     yield from lookup(rows, 'void install(String id,BattleRegistry registry)', 'id', install, 'return;')
 
@@ -203,6 +216,7 @@ def sources(directory, tests=False):
         files.extend(sorted((HERE / part).rglob('*.java')))
     for _, folder, _ in rows.values():
         files.extend(p for p in sorted(folder.glob('*.java')) if tests or not p.name.endswith('Test.java'))
+    files.extend(sorted((BATTLE / 'events' / 'events_legacy').glob('Unknown*.java')))
     if tests:
         files.append(owner_tests(directory, [p for p in files if p.name.endswith('Test.java')]))
         files += [HERE / 'ReplayReportTest.java', *sorted((HERE / 'tests').rglob('*.java'))]

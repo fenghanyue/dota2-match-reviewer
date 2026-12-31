@@ -5,5 +5,11 @@
   "line": {
     "silencer_glaives_of_wisdom": "silencer_glaives_of_wisdom",
     "silencer_ti8_glaive": "silencer_glaives_of_wisdom"
+  },
+  "modifierSource": {
+    "modifier_silencer_last_word": "silencer",
+    "modifier_silencer_last_word_disarm": "silencer",
+    "modifier_silencer_global_silence": "silencer",
+    "modifier_silencer_curse_of_the_silent": "silencer"
   }
 }

@@ -4,5 +4,8 @@
     "necrolyte_pulse_friend": "necrolyte_death_pulse",
     "necrolyte_pulse_ka_enemy": "necrolyte_death_pulse",
     "necrolyte_pulse_ka_friend": "necrolyte_death_pulse"
+  },
+  "launchSourcePrefix": {
+    "necrolyte_pulse_": "necrolyte"
   }
 }

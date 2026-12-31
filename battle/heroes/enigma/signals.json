@@ -8,5 +8,11 @@
   },
   "control": {
     "modifier_enigma_black_hole_pull": true
+  },
+  "modifierSource": {
+    "modifier_enigma_malefice": "enigma"
+  },
+  "particleSource": {
+    "enigma_blackhole_target": "enigma"
   }
 }

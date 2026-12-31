@@ -8,5 +8,8 @@
   "measurement": {
     "underlord_pitofmalice_pre": "abyssal_underlord",
     "underlord_pitofmalice": "abyssal_underlord"
+  },
+  "particleSource": {
+    "abyssal_underlord_firestorm_wave": "abyssal_underlord"
   }
 }

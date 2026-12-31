@@ -1,5 +1,9 @@
 {
   "toggle": {
     "modifier_medusa_split_shot": "medusa_split_shot"
+  },
+  "particleSource": {
+    "medusa_gorgon_grasp_tell": "medusa",
+    "medusa_gorgon_grasp": "medusa"
   }
 }

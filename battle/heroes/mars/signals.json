@@ -1,5 +1,13 @@
 {
   "measurement": {
     "mars_arena_of_blood": "mars"
+  },
+  "modifierSource": {
+    "modifier_special_mars_spear_burning_trail_burn": "mars",
+    "modifier_mars_arena_of_blood": "mars"
+  },
+  "particleSource": {
+    "mars_shield_bash": "mars",
+    "mars_spear_impact": "mars"
   }
 }

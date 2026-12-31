@@ -8,5 +8,14 @@
   "summon": {
     "npc_dota_ringmaster_wheel": "ringmaster_wheel",
     "npc_dota_ringmaster_unicycle": "ringmaster_summon_unicycle"
+  },
+  "linearSource": {
+    "ringmaster_wheel_dagger": "ringmaster"
+  },
+  "particleSource": {
+    "ringmaster_ult_trap": "ringmaster",
+    "ringmaster_ult_mesmerize": "ringmaster",
+    "ringmaster_wheel_aoe": "ringmaster",
+    "ringmaster_spotlight_lightshaft": "ringmaster"
   }
 }

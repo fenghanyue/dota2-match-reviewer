@@ -1,0 +1,12 @@
+{
+  "soundSource": {
+    "1913843527": "largo"
+  },
+  "particleSource": {
+    "largo_amphibian_rhapsody_aoe": "largo",
+    "largo_frogstomp_projectile": "largo",
+    "largo_catchy_lick": "largo",
+    "largo_catchy_lick_self": "largo",
+    "largo_catchy_lick_rubick": "largo"
+  }
+}

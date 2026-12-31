@@ -1,5 +1,8 @@
 {
   "line": {
     "vengeful_wave_of_terror": "vengefulspirit_wave_of_terror"
+  },
+  "modifierSource": {
+    "modifier_vengefulspirit_hybrid_special": "vengefulspirit"
   }
 }

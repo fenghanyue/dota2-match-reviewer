@@ -2,5 +2,13 @@
   "line": {
     "windrunner_spell_powershot": "windrunner_powershot",
     "windrunner_spell_powershot_channel": "windrunner_powershot"
+  },
+  "modifierSource": {
+    "modifier_windrunner_shackle_shot": "windrunner",
+    "modifier_windrunner_windrun": "windrunner",
+    "modifier_windrunner_focusfire": "windrunner"
+  },
+  "particleSource": {
+    "windrunner_gale_force_owner": "windrunner"
   }
 }

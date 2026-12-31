@@ -1,5 +1,9 @@
 {
   "summon": {
     "npc_dota_phoenix_sun": "phoenix_supernova"
+  },
+  "particleSource": {
+    "phoenix_sunray": "phoenix",
+    "phoenix_fire_spirit_launch": "phoenix"
   }
 }

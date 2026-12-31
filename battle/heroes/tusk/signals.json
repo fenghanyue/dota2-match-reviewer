@@ -1,5 +1,8 @@
 {
   "line": {
     "tusk_frostmage_snowball_tracking": "tusk_snowball"
+  },
+  "particleSource": {
+    "tusk_ice_shards": "tusk"
   }
 }

@@ -1,9 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
-
 import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 
 final class HeroArcWardenPanel implements HeroPanel {

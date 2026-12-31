@@ -1,10 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
-
-
 final class HeroBristlebackPanel implements HeroPanel {
 
   static final HeroBristlebackPanel INSTANCE = new HeroBristlebackPanel();

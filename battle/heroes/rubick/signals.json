@@ -1,0 +1,11 @@
+{
+  "modifierSource": {
+    "modifier_rubick_curiosity": "rubick",
+    "modifier_rubick_curiosity_from_heroes_tracker": "rubick"
+  },
+  "particleSource": {
+    "rubick_fade_bolt": "rubick",
+    "rubick_telekinesis_marker": "rubick",
+    "rubick_fade_bolt_head": "rubick"
+  }
+}

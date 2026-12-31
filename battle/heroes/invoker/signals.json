@@ -8,5 +8,12 @@
   "displacement": {
     "modifier_invoker_deafening_blast_knockback": true,
     "modifier_invoker_deafening_blast_disarm": true
+  },
+  "particleSourcePrefix": {
+    "invoker_glacierwall": "invoker"
+  },
+  "particleSource": {
+    "invoker_chaos_meteor_fly": "invoker",
+    "invoker_ice_wall": "invoker"
   }
 }

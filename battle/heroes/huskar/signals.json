@@ -1,5 +1,8 @@
 {
   "connection": {
     "modifier_huskar_life_break_charge": "huskar_life_break"
+  },
+  "particleSource": {
+    "huskar_inner_fire": "huskar"
   }
 }

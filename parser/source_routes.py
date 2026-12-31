@@ -3,11 +3,11 @@ import json
 import re
 
 TYPES = {
-    'measurement': 'String', 'bonusSource': 'String',
+    'particleSource': 'String', 'linearSource': 'String', 'launchSource': 'String', 'measurement': 'String', 'bonusSource': 'String',
     'connection': 'String', 'pulse': 'String', 'line': 'String', 'summon': 'String',
     'toggle': 'String', 'radiusPoint': 'int', 'attached': 'boolean', 'motion': 'boolean',
     'control': 'boolean', 'ward': 'boolean', 'displacement': 'boolean',
-    'observedResource': 'String', 'entitySource': 'String', 'modifierSource': 'String',
+    'soundSource': 'String', 'distinctUnit':'String', 'observedResource': 'String', 'entitySource': 'String', 'modifierSource': 'String',
     'talent': 'String', 'equivalent': 'String', 'resourceOwner': 'String'
 }
 
@@ -58,10 +58,22 @@ def routes(rows):
     for owner, provider in definitions.items():
         yield f'            case {literal(owner, "String")}: return {provider}.INSTANCE;'
     yield '        }'
-    yield '        return UncataloguedDefinition.INSTANCE;'
+    yield '        return UnknownDefinition.INSTANCE;'
     yield '    }'
     for event, result in TYPES.items():
         missing = {'String': 'null', 'int': '1', 'boolean': 'false'}[result]
+        if event == 'soundSource':
+            yield '    static String soundSource(int hash){'
+            yield '        switch(hash){'
+            for key, value in named[event].items():
+                code = int(key)
+                if not 0 <= code < (1 << 32):
+                    raise ValueError(f'Invalid sound code {key!r}')
+                yield f'            case (int){code}L: return {literal(value, "String")};'
+            yield '            default: return null;'
+            yield '        }'
+            yield '    }'
+            continue
         yield f'    static {result} {event}(String name) {{'
         yield f'        if (name == null) return {missing};'
         for keyword, value in sorted(prefixes[event].items(), key=lambda item: -len(item[0])):

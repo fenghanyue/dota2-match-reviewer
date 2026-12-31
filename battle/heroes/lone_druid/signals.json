@@ -7,5 +7,14 @@
   },
   "equivalent": {
     "npc_dota_lone_druid_bear": "lone_druid"
+  },
+  "entitySource": {
+    "CDOTA_Unit_SpiritBear": "lone_druid"
+  },
+  "distinctUnit": {
+    "npc_dota_lone_druid_bear": "lone_druid"
+  },
+  "particleSource": {
+    "lone_druid_savage_roar": "lone_druid"
   }
 }

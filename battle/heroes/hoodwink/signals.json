@@ -7,5 +7,8 @@
     "hoodwink_acorn_shot_tracking": "hoodwink_acorn_shot",
     "rbck_arcana_acorn_shot_tracking": "hoodwink_acorn_shot",
     "hoodwink_sharpshooter_projectile": "hoodwink_sharpshooter"
+  },
+  "particleSource": {
+    "hoodwink_bushwhack_projectile": "hoodwink"
   }
 }

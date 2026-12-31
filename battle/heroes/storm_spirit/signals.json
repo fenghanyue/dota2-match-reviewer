@@ -4,5 +4,9 @@
   },
   "talent": {
     "stormspirit_base_attack": "storm_spirit"
+  },
+  "soundSource": {
+    "1514823966": "storm_spirit",
+    "2069496485": "storm_spirit"
   }
 }

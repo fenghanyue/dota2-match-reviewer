@@ -2,5 +2,12 @@
   "line": {
     "kunkka_cannonball": "kunkka_ghostship",
     "kunkka_shard_tidal_wave": "kunkka_tidal_wave"
+  },
+  "linearSource": {
+    "kunkka_ghost_ship": "kunkka",
+    "kunkka_ghost_ship_cannons": "kunkka"
+  },
+  "particleSource": {
+    "kunkka_spell_torrent_splash": "kunkka"
   }
 }

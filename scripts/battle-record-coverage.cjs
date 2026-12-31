@@ -17,7 +17,8 @@ function declared(root) {
       const file = path.join(directory, owner, 'manifest.json');
       if (!fs.existsSync(file)) continue;
       const data = JSON.parse(fs.readFileSync(file));
-      for (const key of data.skills) {
+      const talents = (data.talents || []).filter(key => key.startsWith('special_bonus_unique_'));
+      for (const key of [...data.skills, ...talents]) {
         assert(!ids.has(key), 'duplicate source key ' + key);
         ids.set(key, owner);
       }

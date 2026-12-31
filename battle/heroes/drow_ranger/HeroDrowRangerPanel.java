@@ -1,10 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
-
-
 final class HeroDrowRangerPanel implements HeroPanel {
 
   static final HeroDrowRangerPanel INSTANCE = new HeroDrowRangerPanel();

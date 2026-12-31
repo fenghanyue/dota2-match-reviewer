@@ -5,5 +5,6 @@
   "ultimates": ["wisp_relocate"],
   "recommended": ["wisp_relocate"],
   "talents": ["special_bonus_strength_8","special_bonus_unique_wisp","special_bonus_unique_wisp_10","special_bonus_unique_wisp_3","special_bonus_unique_wisp_4","special_bonus_unique_wisp_6","special_bonus_unique_wisp_overcharge_duration","special_bonus_unique_wisp_relocate_delay"],
-  "parameters": {"wisp_relocate":{"activeUltimate":true},"wisp_equilibrium":{"innate":true}}
+  "parameters": {"wisp_relocate":{"activeUltimate":true},"wisp_equilibrium":{"innate":true}},
+  "observeUpdates": true
 }

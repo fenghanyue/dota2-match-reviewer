@@ -13,5 +13,12 @@
     "npc_dota_brewmaster_fire": "brewmaster",
     "npc_dota_brewmaster_storm": "brewmaster",
     "npc_dota_brewmaster_void": "brewmaster"
+  },
+  "modifierSource": {
+    "modifier_brewmaster_cinder_brew": "brewmaster"
+  },
+  "particleSource": {
+    "brewmaster_thunder_clap": "brewmaster",
+    "brewmaster_barrel_of_ale": "brewmaster"
   }
 }

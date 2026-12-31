@@ -1,5 +1,11 @@
 {
   "line": {
     "clinkz_searing_arrow_linear_proj": "clinkz_burning_barrage"
+  },
+  "modifierSource": {
+    "modifier_clinkz_infernal_shred_armor_piercing": "clinkz"
+  },
+  "distinctUnit": {
+    "npc_dota_clinkz_skeleton_archer": "clinkz"
   }
 }

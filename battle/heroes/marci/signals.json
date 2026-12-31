@@ -1,0 +1,16 @@
+{
+  "modifierSource": {
+    "modifier_marci_unleash_pulse_silence": "marci",
+    "modifier_marci_grapple_victim_motion": "marci",
+    "modifier_marci_lunge_tracking_motion": "marci",
+    "modifier_marci_lunge_arc": "marci"
+  },
+  "particleSource": {
+    "marci_dispose_land_aoe": "marci",
+    "marci_unleash_pulse": "marci",
+    "marci_rebound_bounce_impact": "marci"
+  },
+  "particleSourcePrefix": {
+    "marci_": "marci"
+  }
+}

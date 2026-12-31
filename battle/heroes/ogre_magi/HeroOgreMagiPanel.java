@@ -1,10 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-
-
-
-
-
 final class HeroOgreMagiPanel implements HeroPanel {
 
   static final HeroOgreMagiPanel INSTANCE = new HeroOgreMagiPanel();

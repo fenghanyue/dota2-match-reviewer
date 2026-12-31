@@ -1,5 +1,9 @@
 {
   "pulse": {
     "dark_seer_vacuum": "dark_seer_vacuum"
+  },
+  "particleSource": {
+    "dark_seer_surge_trail": "dark_seer",
+    "dark_seer_wall_of_replica": "dark_seer"
   }
 }

@@ -1,0 +1,17 @@
+{
+  "paths": [
+    "parser/ReplayReportTest.java",
+    "parser/ReplayExport.java",
+    "parser/BattleExport.java",
+    "parser/BattleCreeps.java",
+    "parser/tests/UnknownReleaseTest.java",
+    "battle/events/events_legacy/UnknownRelease.java"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/test-parser.sh",
+      "args": ["ReplayReportTest", "UnknownReleaseTest"]
+    }
+  ]
+}

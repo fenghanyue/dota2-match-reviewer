@@ -8,5 +8,9 @@
     "npc_dota_unit_tombstone3": "undying_tombstone",
     "npc_dota_unit_tombstone4": "undying_tombstone",
     "npc_dota_unit_tombstone5": "undying_tombstone"
+  },
+  "modifierSource": {
+    "modifier_undying_tombstone_bunker": "undying",
+    "modifier_undying_tombstone_bunker_friendly": "undying"
   }
 }

@@ -1,5 +1,8 @@
 {
   "pulse": {
     "puck_waning_rift": "puck_waning_rift"
+  },
+  "particleSource": {
+    "puck_illusory_orb_tracking_projectile": "puck"
   }
 }

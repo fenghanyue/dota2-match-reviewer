@@ -1,5 +1,13 @@
 {
   "line": {
     "hero_snapfire_shotgun": "snapfire_scatterblast"
+  },
+  "launchSource": {
+    "hero_snapfire_shells_projectile": "snapfire"
+  },
+  "particleSource": {
+    "snapfire_lizard_blobs_arced": "snapfire",
+    "hero_snapfire_ultimate_linger": "snapfire",
+    "hero_snapfire_cookie_landing": "snapfire"
   }
 }

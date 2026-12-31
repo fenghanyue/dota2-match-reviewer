@@ -1,5 +1,9 @@
 {
   "line": {
     "earthshaker_slugger": "earthshaker_slugger"
+  },
+  "particleSource": {
+    "earthshaker_fissure": "earthshaker",
+    "earthshaker_aftershock": "earthshaker"
   }
 }
