@@ -261,6 +261,7 @@ function compare(id,options,legacy,current,archive){
   }else{
    verify(a.model,b.model,result,archive);
    result.status='MATCH';
+   result.detail='exact';
   }
  }catch(e){result.detail=e.message}
  return result;

@@ -1,0 +1,2 @@
+match	beforeSha256	afterSha256	status	scenes	playbackQueries	heroQueries	choices	activeModules	activeHeroes	activeItems	activeUnits	activeEvents	outsideRosterHeroes	inactiveHeroCalls	detail
+9165190982	23fb33ffc2328ff73d6ca55a56a53e32bc3f14f6f96151d7b2626418e7a0f06a	23fb33ffc2328ff73d6ca55a56a53e32bc3f14f6f96151d7b2626418e7a0f06a	MATCH	2994	2994	74850	9	113	10	61	37	5		0	exact

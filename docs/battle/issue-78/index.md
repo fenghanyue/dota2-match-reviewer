@@ -60,7 +60,7 @@ flowchart LR
 4. `open()` 每局只为相关来源调用一次。每个来源拿到独立的只读记录列表，`rows.castEntries` 保留原始施法行号。原始记录作为公共事实读取。需要关联其他技能时使用 `queries` 发布读取函数。调度器拒绝重名，并在分发前冻结 `facts`。状态修正入口 `refine` 和菜单注册限制在所属来源。显示旧图标与真实来源不一致时保留状态的 `sourceKey` 路由。筛选面板逐条调用本局对应实例的 `hideButton(key, cast)`，例如海民滚雪球的二次按钮配对集合只留在海民实例里。
 5. 分发顺序沿用旧版的准备阶段、状态、公告、施放、动作、连接、区域、引导、飞行、位移和命中。`index.before()` 指定原生扩展表与这些记录的先后关系。`index.add()` 只登记区间、原始行和所属来源的回调。区间左闭右开，查询依据目标时刻，倒放和重复跳转保持同一结果。
 6. 帧循环调用时间命中的回调和本局激活的附加轨迹。专项用 `index.request(frame, phase)` 请求本帧的 `after`、`summary` 或 `finish`。同一请求重复出现只登记一次。谜团与虚空假面分别使用私有区域计数，祸乱之源与寒冬飞龙也只在自己的帧内保存待处理数据。原有专用绘图按 `model.heroRules` 顺序交给显示层，以 `drawWhen` 标明所需非空字段。
-7. 换局时建立新模型。旧模型不持有新局的偏好、状态、索引或观测缓存。开启 `?profile=1` 或 `ReplayProfile.start()` 后，`index.*` 记录各职责，`hero.<id>.index`、`item.<id>.scene` 等记录来源的调用次数、事件数、自身与总耗时。关闭时直接走处理函数。
+7. 换局时建立新模型。旧模型不持有新局的偏好、状态、索引或观测缓存。开启 `?profile=1` 或 `ReplayProfile.start()` 后，`index.*` 记录各职责，`hero.<id>.index`、`item.<id>.scene` 等记录来源的调用次数、事件数、自身与总耗时。跨来源查询记在提供者的 `query`，专项视野限制记在 `visibility`，扩展字段和行级专项校验记在 `validate`。关闭时直接走处理函数。
 
 ### 公共部分与历史约定
 
@@ -129,10 +129,30 @@ mv "$sample/battle/heroes/magnataur" "$sample/removed-magnataur"
 
 基线紧凑 JSON 的 SHA-256 为 `26b1d87786d77dfbf3d773bebb169eab99502dfeb9256688d683f677cdab8feb`，原始 `9165190982_442603706.dem.bz2` 为 `d904b1e36546904312cc6f795cb34c51079d2c26a6e55644fee43b0cbe13494f`。两版都报告「战斗数据 phoenixCues 第 86 条 损坏，请重新解析」。
 
-`phoenixCues[85]` 的烈日炙烤从 1,077,867 毫秒开始，引用 `casts[999]` 的 1,077,900 毫秒。施法记录晚了 33 毫秒。原版 `parser/BattleExport.java` 第 5742–5747 行用当前时间写入提示，第 5604 行经第 624–633 行按邻近施法查找，原有上限判断允许负时间差。原版 `web/battle-phoenix.js` 第 28–31 行与专项 `battle/heroes/phoenix/index.js` 的 `validate` 都要求施法时间至多为提示开始时间。本次保留严格检查。后续宜按原始数据包单独核对两种时钟及候选关联。
+`phoenixCues[85]` 的烈日炙烤从 1,077,867 毫秒开始，引用 `casts[999]` 的 1,077,900 毫秒。施法记录晚了 33 毫秒。原版 `parser/BattleExport.java` 第 5742–5747 行用当前时间写入提示，第 5604 行经第 624–633 行按邻近施法查找，原有上限判断允许负时间差。原版 `web/battle-phoenix.js` 第 28–31 行与专项 `battle/heroes/phoenix/index.js` 的 `validate` 都要求施法时间至多为提示开始时间。以下命令可在原版复现。
 
 ```sh
 (cd "$BASELINE" && node -e "require('./scripts/test-battle.cjs').load(require(process.argv[1]))" "$EXPORTS/9165190982.json")
+```
+
+整局共有七条光束在对应施法日志前 33 毫秒开始，来源槽位和句柄均相同。原版已允许烈日炙烤以 `-1` 表示无有效引用。提交 `708a7c06` 的凤凰解析专项使用这一表示。校验规则保持原样。
+
+| 提示序号（从 1 起） | 原施法索引 | 光束首帧（毫秒） | 日志时间（毫秒） | 轨迹采样 |
+| ---: | ---: | ---: | ---: | ---: |
+| 86 | 999 | 1077867 | 1077900 | 40 |
+| 110 | 1318 | 1335467 | 1335500 | 78 |
+| 118 | 1375 | 1389000 | 1389033 | 76 |
+| 163 | 2113 | 2010067 | 2010100 | 4 |
+| 201 | 2375 | 2243934 | 2243967 | 61 |
+| 210 | 2413 | 2285400 | 2285433 | 42 |
+| 239 | 2883 | 2717700 | 2717733 | 7 |
+
+独立将基线文本中上述七个引用替换成 `-1`，结果与新解析器导出逐字节一致。文件从 23,033,056 变为 23,033,043 字节，308 个轨迹采样完整保留。修正后 SHA-256 为 `23fb33ffc2328ff73d6ca55a56a53e32bc3f14f6f96151d7b2626418e7a0f06a`。两版播放器读取这一份修正后的文件，2,994 个场景、2,994 次补帧、74,850 次人物查询与 9 次筛选完全一致。[单局修正对照](index-corrected.tsv)与原版拒绝记录分开保存。
+
+```sh
+node scripts/compare-battle-index.cjs --baseline "$BASELINE" --input "$CURRENT_EXPORTS" \
+  --profile --count 1 --out docs/battle/issue-78/index-corrected.tsv 9165190982
+node battle/heroes/phoenix/sun-ray-replay.cjs "$CURRENT_EXPORTS/9165190982.json"
 ```
 
 ## 并行开发
