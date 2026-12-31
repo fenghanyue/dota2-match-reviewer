@@ -177,7 +177,7 @@ register('silencer',{
    const pin=m.copy?(()=>{const [u,v]=px(m.point);return {u,v,anchorColor:tint+'a8'}})():points.find(p=>p.i===m.target);
    if(!pin||!inView([pin.u,pin.v],19))continue;
    const clock=m.remaining>0?(Math.max(100,m.remaining)/1000).toFixed(1):'';
-   
+
    const desc=m.label+(m.copy?m.target<0?' · 单位':' · 米波分身':'')+(clock?' '+clock+'秒':'');
    const glyph=m.mode===0?'◷':m.mode===1?'×':'';
    const markup=show=>'<span aria-label="'+esc(desc)+'">'+art(m.key)+(glyph?'<em aria-hidden="true">'+glyph+'</em>':'')+
