@@ -1,5 +1,5 @@
 register('earthshaker',{
- details:['shaker-stun']
+ boundDetails:['shaker-stun']
 },({color,clamp,art,title,switchText,switchName,tau})=>{
  const fissure='earthshaker_fissure';
  const shock='earthshaker_aftershock';

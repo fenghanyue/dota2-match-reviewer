@@ -1,5 +1,5 @@
 register('largo',{
- details:['shaker-stun']
+ boundDetails:['shaker-stun']
 },({color,art,title,switchText,switchName,tau,esc,Replay})=>{
  const frog='largo_frogstomp';
  const rhapsody='largo_amphibian_rhapsody';

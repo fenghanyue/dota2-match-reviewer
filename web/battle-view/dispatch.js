@@ -55,8 +55,12 @@ function viewDispatch(registrations,active,catalog){
   try{return rule[kind](frame,record)}finally{ReplayProfile.leave(token)}
  }
  function detail(frame,mark){
+  // Some hidden icons deliberately share their public style. The emitter
+  // supplies the anonymous glyph so no skill ID is needed to render it.
+  if(mark.presentation)return mark.presentation;
   const rule=source(mark.skill);
-  const target=registrations.get(rule?.id)?.metadata.details?.includes(mark.detail)?rule:details.get(mark.detail);
+  const bound=registrations.get(rule?.id)?.metadata.boundDetails;
+  const target=bound?.includes(mark.detail)?rule:details.get(mark.detail);
   if(!target)return;
   if(!ReplayProfile.enabled)return target.badge(frame,mark);
   const token=ReplayProfile.owner(target.id,'view');
