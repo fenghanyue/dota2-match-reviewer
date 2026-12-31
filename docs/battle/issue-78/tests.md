@@ -60,6 +60,7 @@ flowchart LR
 | `coverage/` 与来源下的 `coverage.cjs` | 7.42 版本表、字段、跨表关联与私有条件 | `node scripts/test-battle-coverage.cjs --owner sniper` |
 | `player.cjs`、`trace.cjs` 和 `vision/` | 正式页面脚本、导出及 `trace*.cjs`、`replays.cjs`、`vision.cjs` | 以比赛编号索引断言。按原始边界与前 1 毫秒核对三视角。回放断言再按倒序重复，并拒绝刻意改坏的字段 |
 | 来源下的 `rule-audit.cjs`、`native-audit.cjs` | 功能开关前后两组导出及原 26 局本体施法证据 | `--module source-audits` 运行反例。`--stage real --only audit-battle-ga-sb-dk.cjs` 保留炼金术士 5 局、裂魂人 19 局与龙骑士 2 局的联合计数 |
+| 来源下的 `stolen-audit.cjs` 和[技能窃取报告](../../../battle/heroes/rubick/audit/steals.cjs) | 42 局实录、施法者、原技能事件与实际画面 | `node scripts/audit-stolen-casts.cjs --self-test --owner undying` 验证墓碑实体关联。整组用 `--stage real --only audit-stolen-casts.cjs` 重建三张表 |
 | 来源下的 `audit/`、`orders.cjs`、`auras.cjs` 等 | 独立 Clarity 观察流、同一局导出和固定表格 | `--module audit-observers` 检查构建和登记，`--stage raw` 做逐项对账 |
 | `measure/` 与来源下的 `measure.cjs`、`evidence.cjs`、`mechanics.cjs` | 原始记录、实际画面、时间及视野检查 | `--stage measure` 输出覆盖、归属、形态、误差和三视角等 22 张表。`parts/` 提供按局恢复 |
 | `page/` 与来源下的 `page*.cjs`、`player.cjs` | 正式页面、浏览器、已登记比赛和交互脚本 | `--stage page` 保留截图、检查点和原有顺序。控件、回放、数据及战报可由 `--module player-controls` 等分别验证 |
