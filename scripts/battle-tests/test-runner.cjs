@@ -36,6 +36,13 @@ function registration() {
   }
   assert.throws(() => offline('--owner', 'unknown-owner'));
   assert.throws(() => offline('--owner', owner, '--full'));
+  const second = [...registry.owners.keys()].find(id => id !== owner);
+  registry.java = new Map([['AlphaTest', owner], ['BetaTest', second], ['AlphaAdditionalTest', owner]]);
+  const java = jobs => jobs.filter(job => job.variant === 'owners');
+  assert.deepEqual(java(offline('--full').jobs).map(job => job.args), [['AlphaTest', 'BetaTest', 'AlphaAdditionalTest']]);
+  assert.deepEqual(java(offline('--owner', owner).jobs).map(job => job.args), [['AlphaTest', 'AlphaAdditionalTest']]);
+  const current = plan(catalog(), parse(['--stage', 'offline', '--full', '--plan']));
+  assert.equal(new Set(current.jobs.map(job => job.key)).size, current.jobs.length);
   const options = parse(['--stage', 'real', '--stage', 'measure', '--replays', '.', '--plan']);
   const all = plan(registry, options);
   assert.equal(all.jobs.filter(test => test.stage === 'measure' && test.args.includes('--full')).length, 1);

@@ -40,7 +40,7 @@ function samples() {
 }
 
 function catalog({legacySuite = false} = {}) {
-  const owners = new Map(), keys = new Map(), suites = [];
+  const owners = new Map(), keys = new Map(), suites = [], java = new Map();
   for (const kind of ['heroes', 'items', 'units']) {
     const dir = path.join(root, 'battle', kind);
     for (const id of fs.readdirSync(dir).sort()) {
@@ -58,6 +58,13 @@ function catalog({legacySuite = false} = {}) {
       if (fs.existsSync(cases)) {
         for (const descriptor of json(cases)) suites.push({owners: [id], ...descriptor});
       }
+      if (!legacySuite) for (const file of fs.readdirSync(owner).sort()) {
+        if (!file.endsWith('Test.java')) continue;
+        const name = path.basename(file, '.java');
+        assert.match(name, /^[A-Za-z][A-Za-z0-9]*Test$/);
+        assert(!java.has(name), 'duplicate parser test ' + name);
+        java.set(name, id);
+      }
       if (!legacySuite && fs.existsSync(path.join(owner, 'test.cjs'))) {
         suites.push({stage: 'offline', script: 'battle/' + kind + '/' + id + '/test.cjs', owners: [id], variant: id});
       }
@@ -73,6 +80,6 @@ function catalog({legacySuite = false} = {}) {
       for (const test of descriptor.tests) suites.push({stage: 'offline', ...test, module: name});
     }
   }
-  return {owners, keys, suites, modules, ...samples()};
+  return {owners, keys, suites, java, modules, ...samples()};
 }
 module.exports = {catalog, fixture, root, json};

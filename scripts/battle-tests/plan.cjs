@@ -19,6 +19,11 @@ function plan(catalog, options) {
   const {suites, byId, history, groups} = catalog;
   const impact = scope(catalog, options);
   const tests = [...suites, ...measures(impact.full && !options.ids.length)];
+  const classes = [...catalog.java].filter(([, id]) => impact.full || impact.owners.includes(id));
+  if (classes.length) tests.push({
+    stage: 'offline', variant: 'owners', command: 'bash', script: 'scripts/test-parser.sh',
+    args: classes.map(([name]) => name), owners: [...new Set(classes.map(([, id]) => id))]
+  });
   tests.push({stage: 'bytes', script: 'byte-comparison', samples: 'all', each: true});
   const jobs = [], names = new Set(), active = new Set(impact.ids);
   const predicates = [...new Set(tests.flatMap(test => test.when?.keys || []))];
@@ -37,7 +42,7 @@ function plan(catalog, options) {
   };
   const register = (test, ids) => {
     const basename = path.basename(test.script, path.extname(test.script));
-    const key = [test.stage, basename, test.variant, test.each ? ids[0] : null].filter(Boolean).join('-');
+    const key = [test.stage, basename, test.module, test.variant, test.each ? ids[0] : null].filter(Boolean).join('-');
     assert.match(key, /^[\w.-]+$/);
     assert(!names.has(key), 'duplicate test ' + key);
     names.add(key);
