@@ -1,0 +1,16 @@
+{
+  "owner": "kez",
+  "readers": [
+    {
+      "order": 80,
+      "name": "falcon",
+      "java": "FalconAudit"
+    }
+  ],
+  "columns": [
+    {
+      "order": 20,
+      "java": "KezLogAudit"
+    }
+  ]
+}

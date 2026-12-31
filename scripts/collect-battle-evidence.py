@@ -1,7 +1,7 @@
 """Read independent audit streams in one Clarity pass per fixed sample.
 
-Compile scripts/BattleAuditRun.java and the audit readers alongside the
-parser. Point --classpath at those classes and the pinned Clarity jars.
+Build scripts/build-battle-audits.py DIR, then javac @DIR/audits.args.
+Point --classpath at those classes and the pinned Clarity jars.
 """
 import argparse
 import csv
@@ -9,6 +9,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
+import runpy
 import tempfile
 import time
 
@@ -76,11 +77,8 @@ def main():
         if set(args.ids) - {r['id'] for r in groups}:
             p.error('Unknown match ID')
         groups = [r for r in groups if r['id'] in args.ids]
-    # These four independent ledgers declare which observers must be attached.
-    ledgers = {}
-    for name in ('lion', 'pudge', 'invoker', '7.42/edda'):
-        with (ROOT / f'docs/battle/{name}.tsv').open() as source:
-            ledgers[Path(name).name] = {r[0] for r in csv.reader(source, delimiter='\t') if r}
+    audits = runpy.run_path(str(ROOT / 'scripts/battle-tests/audits.py'))
+    ledgers = audits['ledgers']()
     args.out.mkdir(parents=True, exist_ok=True)
     failures = []
     for row in groups:

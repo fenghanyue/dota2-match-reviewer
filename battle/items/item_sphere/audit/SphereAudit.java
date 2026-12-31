@@ -22,6 +22,12 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * In particular Roshan uses the same particle. Never read the exported battle records here. */
 @UsesResources @UsesEntities @UsesStringTable("ModifierNames")
 public final class SphereAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new SphereAudit();
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     private static final Pattern EFFECT=Pattern.compile("(.*/)?immunity_sphere(\\..*)?");
     @Insert private StringTables tables;

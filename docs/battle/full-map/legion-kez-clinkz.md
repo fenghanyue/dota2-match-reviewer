@@ -93,7 +93,8 @@
 
 ```bash
 mkdir -p data/trio-audit
-javac -proc:none -cp "$DEPS/*" -d data/trio-audit scripts/BattleTrioAudit.java
+python3 scripts/build-battle-audits.py data/trio-audit
+javac -proc:none --release 17 -encoding UTF-8 -cp "$DEPS/*" -d data/trio-audit @data/trio-audit/audits.args
 java -cp "data/trio-audit:$DEPS/*" io.github.fenghanyue.dotareplay.BattleTrioAudit "$RAW"/*.dem > data/trio.tsv
 diff -u docs/battle/full-map/legion-kez-clinkz.tsv data/trio.tsv
 node scripts/test-battle-fixtures.cjs

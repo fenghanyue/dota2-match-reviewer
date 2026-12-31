@@ -1,0 +1,10 @@
+{
+  "owner": "events_map",
+  "readers": [
+    {
+      "order": 30,
+      "name": "units",
+      "java": "CreepAudit"
+    }
+  ]
+}

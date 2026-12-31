@@ -21,6 +21,12 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * directly from raw DEM messages without using BattleExport associations. */
 @UsesResources @UsesEntities @UsesStringTable("ModifierNames")
 public final class PudgeAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new PudgeAudit();
+        audit.output = session.open(key);
+        session.add(audit);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;

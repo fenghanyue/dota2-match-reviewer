@@ -20,6 +20,12 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * caster modifier and damage evidence separate until the replay is checked. */
 @UsesEntities @UsesResources @UsesStringTable("ModifierNames")
 public final class FalconAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new FalconAudit();
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private Resources resources;
     @Insert private StringTables tables;

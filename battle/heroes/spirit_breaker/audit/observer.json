@@ -1,0 +1,7 @@
+{
+  "owner": "spirit_breaker",
+  "connections": [
+    "modifier_spirit_breaker_charge_of_darkness",
+    "modifier_spirit_breaker_charge_of_darkness_vision"
+  ]
+}

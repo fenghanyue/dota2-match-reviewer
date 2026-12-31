@@ -42,7 +42,7 @@
 
 ## 6 局实录逐项核对
 
-从 [133 局固定样本](../../scripts/fixtures/battle/samples.csv) 选取 6 局覆盖 7.42 全部构建（`dota_v7053`、`dota_v7055`、`dota_v7056`、`dota_v7057`）的真实莱恩对局，使用独立原始录像审计器 [LionAudit.java](../../scripts/LionAudit.java) 与 [test-battle-lion.cjs](../../scripts/test-battle-lion.cjs) 逐条比对导出数据与原始 DEM 实体、弹道、粒子与状态记录，完整逐局数据见 [lion.tsv](lion.tsv)：
+从 [133 局固定样本](../../scripts/fixtures/battle/samples.csv) 选取 6 局覆盖 7.42 全部构建（`dota_v7053`、`dota_v7055`、`dota_v7056`、`dota_v7057`）的真实莱恩对局，使用独立原始录像审计器 [LionAudit.java](../../battle/heroes/lion/audit/LionAudit.java) 与 [test-battle-lion.cjs](../../scripts/test-battle-lion.cjs) 逐条比对导出数据与原始 DEM 实体、弹道、粒子与状态记录，完整逐局数据见 [lion.tsv](lion.tsv)：
 
 | 技能 | 6 局合计核对结果 |
 | --- | --- |

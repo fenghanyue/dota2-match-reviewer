@@ -1,0 +1,11 @@
+{
+  "owner": "invoker",
+  "readers": [
+    {
+      "order": 130,
+      "name": "invoker",
+      "java": "InvokerAudit",
+      "ledger": "docs/battle/invoker.tsv"
+    }
+  ]
+}

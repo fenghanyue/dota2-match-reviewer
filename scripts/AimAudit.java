@@ -17,6 +17,12 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
  * a tick to emit every selected unit's inputs, including moves and stops. */
 @UsesEntities
 public final class AimAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new AimAudit(-1,0,0,0);
+        audit.output = session.open(key);
+        session.add(audit);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private Entities entities;
     private final int tick,source,ability,target;

@@ -1,0 +1,7 @@
+{
+  "owner": "huskar",
+  "connections": [
+    "modifier_huskar_life_break_charge",
+    "modifier_huskar_life_break_slow"
+  ]
+}

@@ -44,7 +44,7 @@
 
 ## 7 局实录逐项核对
 
-从 7.42 真实对局中选取 7 局覆盖 4 个构建（`dota_v7053`、`dota_v7054`、`dota_v7055`、`dota_v7056`）的帕吉比赛，使用独立原始录像审计器 [PudgeAudit.java](../../scripts/PudgeAudit.java) 与 [test-battle-pudge.cjs](../../scripts/test-battle-pudge.cjs) 逐条比对导出数据与原始 DEM 粒子控制点及状态记录，完整逐局数据见 [pudge.tsv](pudge.tsv)：
+从 7.42 真实对局中选取 7 局覆盖 4 个构建（`dota_v7053`、`dota_v7054`、`dota_v7055`、`dota_v7056`）的帕吉比赛，使用独立原始录像审计器 [PudgeAudit.java](../../battle/heroes/pudge/audit/PudgeAudit.java) 与 [test-battle-pudge.cjs](../../scripts/test-battle-pudge.cjs) 逐条比对导出数据与原始 DEM 粒子控制点及状态记录，完整逐局数据见 [pudge.tsv](pudge.tsv)：
 
 | 技能 | 7 局合计核对结果 |
 | --- | --- |

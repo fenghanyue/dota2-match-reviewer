@@ -1,0 +1,9 @@
+{
+  "owner": "clinkz",
+  "columns": [
+    {
+      "order": 30,
+      "java": "ClinkzLogAudit"
+    }
+  ]
+}

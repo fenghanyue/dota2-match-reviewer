@@ -17,6 +17,13 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * Neither the combat log nor the player's pairing decisions are inputs. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class AuraAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new AuraAudit();
+        audit.output = session.open(key);
+        audit.includeControls(session.open("item-controls"));
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     private Entity rules,resource;
@@ -31,8 +38,7 @@ public final class AuraAudit {
         controls.itemControls = true;
         controls.output = stream;
     }
-    private static final Set<String> CONTROLS=Set.of("modifier_sheepstick_debuff",
-        "modifier_eul_cyclone","modifier_wind_waker");
+    private static final Set<String> CONTROLS=BattleAuditRegistry.CONTROLS;
     private record Status(String name,int serial,int parent,int caster,int ability,int aura) {}
     private record Change(Status state,boolean added) {}
     private final Map<Integer,Status> live=new HashMap<>();

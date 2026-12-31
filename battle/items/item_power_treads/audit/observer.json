@@ -1,0 +1,11 @@
+{
+  "owner": "item_power_treads",
+  "readers": [
+    {
+      "order": 40,
+      "name": "treads",
+      "java": "TreadsAudit",
+      "companionFor": "units"
+    }
+  ]
+}

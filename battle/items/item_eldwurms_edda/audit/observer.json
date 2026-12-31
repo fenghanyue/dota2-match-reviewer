@@ -1,0 +1,11 @@
+{
+  "owner": "item_eldwurms_edda",
+  "readers": [
+    {
+      "order": 140,
+      "name": "edda",
+      "java": "EddaAudit",
+      "ledger": "docs/battle/7.42/edda.tsv"
+    }
+  ]
+}

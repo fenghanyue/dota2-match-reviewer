@@ -1,0 +1,11 @@
+{
+  "owner": "lion",
+  "readers": [
+    {
+      "order": 110,
+      "name": "lion",
+      "java": "LionAudit",
+      "ledger": "docs/battle/lion.tsv"
+    }
+  ]
+}

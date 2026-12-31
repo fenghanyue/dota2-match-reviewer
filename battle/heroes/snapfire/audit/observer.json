@@ -1,0 +1,7 @@
+{
+  "owner": "snapfire",
+  "modifiers": {
+    "modifier_snapfire_firesnap_cookie_short_hop": "hop",
+    "modifier_snapfire_firesnap_cookie_landing_gesture": "land"
+  }
+}

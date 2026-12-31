@@ -1,0 +1,9 @@
+{
+  "owner": "legion_commander",
+  "columns": [
+    {
+      "order": 10,
+      "java": "LegionLogAudit"
+    }
+  ]
+}

@@ -17,6 +17,12 @@ import skadistats.clarity.source.MappedFileSource;
  */
 @UsesEntities @UsesStringTable("UnitNames")
 public final class CreepAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new CreepAudit();
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     private final Set<Entity> population = new LinkedHashSet<>();
@@ -89,8 +95,8 @@ public final class CreepAudit {
         try(var source=new MappedFileSource(args[0])) {
             if (args.length>1) {
                 try (PrintWriter out=new PrintWriter(args[1],java.nio.charset.StandardCharsets.UTF_8)) {
-                    new SimpleRunner(source).runWith(audit,new TreadsAudit(out));
-                    if (out.checkError()) throw new IOException("Writing treads observations failed");
+                    new SimpleRunner(source).runWith(audit,BattleAuditRegistry.companion("units",out));
+                    if (out.checkError()) throw new IOException("Writing paired observations failed");
                 }
             } else new SimpleRunner(source).runWith(audit);
         }

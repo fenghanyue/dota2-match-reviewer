@@ -1,0 +1,10 @@
+{
+  "owner": "events_status",
+  "readers": [
+    {
+      "order": 20,
+      "name": "auras",
+      "java": "AuraAudit"
+    }
+  ]
+}

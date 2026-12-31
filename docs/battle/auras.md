@@ -66,8 +66,8 @@
 ```bash
 set -euo pipefail
 mkdir -p "$WORK"/{classes,auras}
-javac -proc:none --release 17 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" \
-  parser/{ReplayExport,FrameDelta,Battle*}.java scripts/AuraAudit.java
+python3 scripts/build-battle-audits.py "$WORK"
+javac -proc:none --release 17 -encoding UTF-8 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" @"$WORK/audits.args"
 for replay in "$WORK"/{current,extra}/*.json
 do
   id=$(basename "$replay" .json)

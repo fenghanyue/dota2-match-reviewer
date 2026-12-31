@@ -1,0 +1,23 @@
+{
+  "paths": [
+    "scripts/BattleAuditRun.java",
+    "scripts/BattleTrioAudit.java",
+    "scripts/AimAudit.java",
+    "scripts/ConnectionAudit.java",
+    "scripts/BattleObjectAudit.java",
+    "scripts/build-battle-audits.py",
+    "scripts/collect-battle-evidence.py",
+    "scripts/battle-tests/audits.json",
+    "scripts/battle-tests/audits.py",
+    "scripts/battle-tests/test-audits.py",
+    "scripts/battle-tests/test-audits.sh"
+  ],
+  "tests": [
+    {
+      "command": "bash",
+      "script": "scripts/battle-tests/test-audits.sh",
+      "args": [],
+      "ownerFile": "audit/observer.json"
+    }
+  ]
+}

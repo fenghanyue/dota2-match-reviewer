@@ -18,6 +18,12 @@ import skadistats.clarity.wire.shared.demo.proto.DemoUserMessages.CUserMsg_Parti
  * from the click, read an exported radius or look at the damage recipients. */
 @UsesEntities @UsesResources
 public final class StrikeAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new StrikeAudit();
+        audit.output = session.open(key);
+        session.add(audit);
+    }
+
     java.io.PrintStream output = System.out;
     private static final Pattern STRIKE=Pattern.compile("(.*/)?monkey_king_strike(_slow_impact)?(\\..*)?");
     @Insert private Entities entities;

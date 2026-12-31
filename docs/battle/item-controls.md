@@ -33,7 +33,7 @@
 
 1,097 次使用及触发中，扣除 61、10 和 2 次，再加上反弹产生的 6 段额外控制，得到 1,030 段。两种吹风共 363 段自吹，风之杖另有 2 段吹起队友。14 段生效后提前驱散，计入实际受控时段。
 
-播放器按同一录像帧、时间、物品、施放者、目标和状态记录配对。另用 [AuraAudit](../../scripts/AuraAudit.java) 从原始录像独立读取状态序号和单位编号。多重施法和反弹可能使用临时物品编号，单独按实际施放者、目标和状态核对。1,030 段起点均有对应序号，最大偏差 34 毫秒。1,025 段查到移除，最大偏差 67 毫秒。其余 5 段持续至录像结束。
+播放器按同一录像帧、时间、物品、施放者、目标和状态记录配对。另用 [AuraAudit](../../battle/events/events_status/audit/AuraAudit.java) 从原始录像独立读取状态序号和单位编号。多重施法和反弹可能使用临时物品编号，单独按实际施放者、目标和状态核对。1,030 段起点均有对应序号，最大偏差 34 毫秒。1,025 段查到移除，最大偏差 67 毫秒。其余 5 段持续至录像结束。
 
 每段取开始、中点和结束前，共 3,090 个时刻逐个查询全图、天辉和夜魇。另查生效前、结束边界、倒退重播、隐藏来源和切换图层。
 
@@ -44,8 +44,8 @@
 ```bash
 set -euo pipefail
 mkdir -p "$WORK"/{classes,item-controls}
-javac -proc:none --release 17 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" \
-  parser/{ReplayExport,FrameDelta,Battle*}.java scripts/AuraAudit.java
+python3 scripts/build-battle-audits.py "$WORK"
+javac -proc:none --release 17 -encoding UTF-8 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" @"$WORK/audits.args"
 for replay in "$WORK"/{current,extra}/*.json
 do
   id=$(basename "$replay" .json)

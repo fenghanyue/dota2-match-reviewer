@@ -129,7 +129,7 @@
 
 ### 棍子落在哪儿
 
-[逐次落棍记录](strikes.tsv)覆盖 18 局的 949 次擎天一击，齐天大圣施放 916 次、拉比克 24 次、变体精灵 9 次，其中 81 次施法时带魔晶。每次施放都能在同一录像帧找到同一施法者的一对特效端点。把导出的坐标与[独立读取器](../../../scripts/StrikeAudit.java)读出的两端逐一比较，偏差都小于 0.01 个游戏单位。
+[逐次落棍记录](strikes.tsv)覆盖 18 局的 949 次擎天一击，齐天大圣施放 916 次、拉比克 24 次、变体精灵 9 次，其中 81 次施法时带魔晶。每次施放都能在同一录像帧找到同一施法者的一对特效端点。把导出的坐标与[独立读取器](../../../battle/heroes/monkey_king/audit/StrikeAudit.java)读出的两端逐一比较，偏差都小于 0.01 个游戏单位。
 
 - 有 **132 次**最后一个候选点击方向与实际落棍方向相差超过 1°。其中 131 次在施放前 90 帧内还能找到更早的同技能指令，方向偏差小于 0.01°。例如 `9169239061` 的 **79:45.900**，第 149,228 帧点的方向只差 0.00010°，第 149,234 帧又点了另一个方向，差 126.30°。看第 149,242 帧的实际落棍，地图按特效两端画。
 - 925 次棍影从中线到两侧各宽 150，拉比克的 24 次为 164–333。回放显示 275 毫秒方便看清，伤害、眩晕各自按日志定时。
@@ -368,20 +368,20 @@
 
 | 复查内容 | 数据来源和算法 |
 | --- | --- |
-| [兵线与野怪](units.tsv) | [独立读取器](../../../scripts/CreepAudit.java)在每个比赛秒取第一个有效的非暂停录像包，遍历当时在场的单位。[播放器检查](../../../scripts/test-battle-units.cjs)用完整实体编号逐个匹配名称、类型、阵营和四舍五入后的血量百分比。位置误差是两个坐标之间的直线距离，单位为游戏单位。取样包恰好更新坐标的记录另列，允许的误差上限是 8。 |
+| [兵线与野怪](units.tsv) | [独立读取器](../../../battle/events/events_map/audit/CreepAudit.java)在每个比赛秒取第一个有效的非暂停录像包，遍历当时在场的单位。[播放器检查](../../../scripts/test-battle-units.cjs)用完整实体编号逐个匹配名称、类型、阵营和四舍五入后的血量百分比。位置误差是两个坐标之间的直线距离，单位为游戏单位。取样包恰好更新坐标的记录另列，允许的误差上限是 8。 |
 | [文件、时钟与视野](matches.tsv) | [升级对照](../../../scripts/test-map-upgrade.cjs)用同一局的 v0.7.0 和当前紧凑文件逐帧比较。校时事件包括比分、复活、加点与建筑等记录。检查保留原录像帧号与其余基础内容。另按[阵营视野](../../../scripts/check-battle-vision.cjs)和[回城](../../../scripts/test-battle-teleports.cjs)复查时间边界。 |
 | [点地与点单位](aim.tsv) | 按技能定义和已记录的施放统计。用指令类型 5、6 区分点地和点单位，另按日志目标与实体身份是否相符拆分。三道尖刺按发射时刻、起点、速度、射程与角度交叉核对，角度跨过 180° 时取较小的夹角。 |
 | [实际出现过两种指令的条目](mixed.tsv) | 遍历全部施放行，按内部名汇总，各有至少 1 次点地和点单位的条目入表，再按施放当时的神杖、魔晶标记分行。定义列来自 7.42 技能表，举例列写作 `比赛号@施放到达帧`。用[独立读取器](../../../scripts/AimAudit.java)回查原始指令，要求指令帧、施法者编号、技能或物品编号、指令类型全相同。「单位指令与日志同名」另要求原始目标编号与导出的相同，单位名称与日志相符。「其中自己」再要求施法者和目标编号相同。 |
-| [擎天一击](strikes.tsv) | [独立读取特效](../../../scripts/StrikeAudit.java)后，按录像帧和施法者逐一配对。[回放测试](../../../scripts/test-battle-strikes.cjs)按两端坐标独立计算长度、方向和坐标误差。角度取棍影与候选点击方向的最小夹角，均从棍影起点算起。起点朝向来自特效。另算每个接触特效中心到有限线段的最短距离，超过半宽的部分单列。逐次检查出现前 1 毫秒、出现、274 毫秒和 275 毫秒时各方看到的内容。 |
+| [擎天一击](strikes.tsv) | [独立读取特效](../../../battle/heroes/monkey_king/audit/StrikeAudit.java)后，按录像帧和施法者逐一配对。[回放测试](../../../scripts/test-battle-strikes.cjs)按两端坐标独立计算长度、方向和坐标误差。角度取棍影与候选点击方向的最小夹角，均从棍影起点算起。起点朝向来自特效。另算每个接触特效中心到有限线段的最短距离，超过半宽的部分单列。逐次检查出现前 1 毫秒、出现、274 毫秒和 275 毫秒时各方看到的内容。 |
 | [奇心天赋](curiosity.tsv) | [独立重算](../../../scripts/test-battle-curiosity.cjs)采用加点记录、施放前最后一次等级取样、奇心的永久层和临时层、当时装备。列出原倍率、天赋倍率、特效参数和显示尺寸，另列范围出现时的临时层数。 |
 | [较早下达的指令](delayed.tsv) | [逐次核对](../../../scripts/test-battle-aim.cjs)取该施法者截至施放帧的最后一条指令，要求相距 91–120 帧、选中 1 人、直接下令。点地要求有坐标，点单位另核对完整目标编号。 |
-| [飞向兵线和野怪的弹道](projectiles.tsv) | [独立发射记录](../../../scripts/ProjectileAudit.java)取十名主英雄的普攻和有目标的技能。目标在发射时须有在场记录。[逐段配对](../../../scripts/test-battle-projectiles.cjs)要求弹道、来源、目标、技能编号、速度及类型相同，起始时间差在 70 毫秒以内且唯一。一条原始记录只用一次。追踪移动的发射单列，合计为普攻、技能弹道、已连线的移动、原地结束的冲刺和待查发射之和。另列粒子曲线。 |
+| [飞向兵线和野怪的弹道](projectiles.tsv) | [独立发射记录](../../../battle/events/events_attack/audit/ProjectileAudit.java)取十名主英雄的普攻和有目标的技能。目标在发射时须有在场记录。[逐段配对](../../../scripts/test-battle-projectiles.cjs)要求弹道、来源、目标、技能编号、速度及类型相同，起始时间差在 70 毫秒以内且唯一。一条原始记录只用一次。追踪移动的发射单列，合计为普攻、技能弹道、已连线的移动、原地结束的冲刺和待查发射之和。另列粒子曲线。 |
 | [作祟精灵](wisps.tsv) | 独立扫描两种特效的全部发射，按弹道、精灵、目标、技能编号和速度配对。核对起点、发射和结束时刻。精灵在发射的同一帧消失时，另列精灵删除时的坐标、目标和弹道结束类型。 |
 | [闪光幽魂和天赋弹射](bounces.tsv) | 覆盖所有目标，单列其中飞向小兵和野怪的次数。天赋学习帧来自比赛加点记录。绑定幽魂要求原位置、消失时刻及来源和技能编号均吻合。起点同帧伤害指弹射发出这一帧，同名技能在起点 2 个单位内有伤害记录。 |
-| [天隼冲击](echoes.tsv) | [残影读取器](../../../scripts/FalconAudit.java)另读同一帧的发射、残影控制点、状态和伤害。[复核脚本](../../../scripts/test-battle-falcon.cjs)检查起点、施放者和目标。同源状态要求技能、主人一致，状态与施放相差至多两个录像帧。目标距离比较控制点 1 与发射包末目标实体坐标，地图追踪以发射记录中的目标编号为准。 |
+| [天隼冲击](echoes.tsv) | [残影读取器](../../../battle/heroes/kez/audit/FalconAudit.java)另读同一帧的发射、残影控制点、状态和伤害。[复核脚本](../../../scripts/test-battle-falcon.cjs)检查起点、施放者和目标。同源状态要求技能、主人一致，状态与施放相差至多两个录像帧。目标距离比较控制点 1 与发射包末目标实体坐标，地图追踪以发射记录中的目标编号为准。 |
 | [追踪和羁绊](connections.tsv) | [另读原始状态](../../../scripts/ConnectionAudit.java)，按施放者、技能、完整目标编号和录像帧核对。[播放器测试](../../../scripts/test-battle-connections.cjs)在每段起点、中点、结束前一毫秒检查全图和对方显示，对兵野目标连线再核对己方显示，另查起点前一毫秒与结束时的撤下。至少一次看见两端才记为画出。目标改换按编号变化计，提前接替按旧状态仍在时新段开始计。减速另取牺牲目标在结束前后 100 毫秒内获得的同源状态。 |
-| [林肯法球](blocks.tsv) | [独立读取器](../../../scripts/SphereAudit.java)分开记录抵挡特效和每件林肯的冷却变化，出现时已在冷却的复制品单独排除。[播放器测试](../../../scripts/test-battle-blocks.cjs)要求主英雄、主栏物品、本人状态相符，物品同帧从就绪进入冷却，并排除主动使用。另列同帧点向持有者且缺少持续连线的冲刺和牺牲。 |
-| [物品](items.tsv) | 相位鞋按使用者和自身状态核对。[动力鞋检查](../../../scripts/TreadsAudit.java)按同一录像包、同一施法单位和同一物品分组，取组内最终属性。按力量加 200 生命、智力加 120 魔法计算上限变化。变体精灵同期转属性的分组另列。 |
+| [林肯法球](blocks.tsv) | [独立读取器](../../../battle/items/item_sphere/audit/SphereAudit.java)分开记录抵挡特效和每件林肯的冷却变化，出现时已在冷却的复制品单独排除。[播放器测试](../../../scripts/test-battle-blocks.cjs)要求主英雄、主栏物品、本人状态相符，物品同帧从就绪进入冷却，并排除主动使用。另列同帧点向持有者且缺少持续连线的冲刺和牺牲。 |
+| [物品](items.tsv) | 相位鞋按使用者和自身状态核对。[动力鞋检查](../../../battle/items/item_power_treads/audit/TreadsAudit.java)按同一录像包、同一施法单位和同一物品分组，取组内最终属性。按力量加 200 生命、智力加 120 魔法计算上限变化。变体精灵同期转属性的分组另列。 |
 | [实体和位移](objects.tsv) | [原始实体与状态](../../../scripts/BattleObjectAudit.java)对照[回放记录](../../../scripts/test-battle-objects.cjs)。同一实体反复出现时，每次单独计数。给小兵的饼干计入阵容外目标，英雄的起跳与落地分开核查。 |
 | [待查记录](gaps.tsv) | 列出动力鞋使用、熊灵加速、技能实体、林肯法球、落棍方向、追踪连线与发射的具体疑点。可按比赛号、录像帧号或游戏毫秒定位。未配对的兵野发射逐条列出来源、目标、速度和粒子名，技能名缺失时用「—」标出。弹道表另按类型汇总次数和首次出现的毫秒数。相位鞋的汇总差异保留在物品表。 |
 
@@ -475,8 +475,8 @@ REPLAY_BOUNDARY_VISION=1 node --expose-gc scripts/measure-battle.cjs "$WORK/unit
 node --expose-gc scripts/test-battle-teleports.cjs "$WORK/main/teleports.tsv" "$WORK/current"
 node --expose-gc scripts/test-battle-teleports.cjs "$WORK/units/teleports.tsv" "$WORK/extra"
 
-javac -proc:none --release 17 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" \
-  parser/{ReplayExport,FrameDelta,Battle*}.java scripts/{CreepAudit,TreadsAudit,BattleObjectAudit,ProjectileAudit,FalconAudit,ConnectionAudit,SphereAudit,AimAudit,StrikeAudit}.java
+python3 scripts/build-battle-audits.py "$WORK"
+javac -proc:none --release 17 -encoding UTF-8 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" @"$WORK/audits.args"
 reader=(java -Xmx1g -cp "$WORK/classes:$CLARITY_DEPS_DIR/*")
 package=io.github.fenghanyue.dotareplay
 for replay in "$WORK"/{current,extra}/*.json

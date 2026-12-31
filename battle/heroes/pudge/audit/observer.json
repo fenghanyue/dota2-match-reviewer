@@ -1,0 +1,11 @@
+{
+  "owner": "pudge",
+  "readers": [
+    {
+      "order": 120,
+      "name": "pudge",
+      "java": "PudgeAudit",
+      "ledger": "docs/battle/pudge.tsv"
+    }
+  ]
+}

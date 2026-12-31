@@ -1,0 +1,19 @@
+{
+  "readers": [
+    {
+      "order": 10,
+      "name": "orders",
+      "java": "AimAudit"
+    },
+    {
+      "order": 90,
+      "name": "connections",
+      "java": "ConnectionAudit"
+    },
+    {
+      "order": 100,
+      "name": "objects",
+      "java": "BattleObjectAudit"
+    }
+  ]
+}

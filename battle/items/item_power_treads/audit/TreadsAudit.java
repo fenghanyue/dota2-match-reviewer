@@ -18,6 +18,13 @@ import skadistats.clarity.source.MappedFileSource;
  */
 @UsesEntities
 public final class TreadsAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var writer = new PrintWriter(session.open(key));
+        session.add(new TreadsAudit(writer), () -> {
+            if (writer.checkError()) throw new IOException("Writing " + key + " observations failed");
+        });
+    }
+
     private static final String HERO="CDOTA_Unit_Hero_.*|CDOTA_Unit_SpiritBear",ITEM="CDOTA_Item_PowerTreads";
     private final PrintWriter out;
     TreadsAudit(PrintWriter out) {this.out=out;}

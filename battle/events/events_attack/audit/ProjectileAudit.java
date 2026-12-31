@@ -20,6 +20,12 @@ import skadistats.clarity.wire.dota.common.proto.DOTAUserMessages.*;
  * can come from other units, including the previous target of a ricochet. */
 @UsesEntities @UsesResources
 public final class ProjectileAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new ProjectileAudit();
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private Entities entities;
     @Insert private Resources resources;
@@ -34,7 +40,7 @@ public final class ProjectileAudit {
         if(name(e).endsWith("GamerulesProxy"))rules=e;
         if(name(e).equals("CDOTA_PlayerResource"))players=e;
     }
-    // A stationary Spark Wraith is deleted in the same packet that
+    // An entity can be deleted in the same packet that
     // creates its projectile. Read its last coordinates before deletion.
     @OnEntityDeleted public void deleted(Entity e) {
         if(finished||start<0)return;
@@ -57,9 +63,7 @@ public final class ProjectileAudit {
         if(finished||start<0||!e.hasType()||!e.getType().name().equals("DOTA_COMBATLOG_DAMAGE")||
                 !e.hasValue()||e.getValue()<=0||!e.hasInflictorName())return;
         String effect=e.getInflictorName();
-        if(!"luna_moon_glaive".equals(effect)&&!"hoodwink_acorn_shot".equals(effect)&&
-            !"arc_warden_spark_wraith".equals(effect)&&!"storm_spirit_overload".equals(effect)&&
-            !"witch_doctor_maledict".equals(effect))return;
+        if(effect==null||!BattleAuditRegistry.DAMAGE.contains(effect))return;
         String target=e.hasTargetName()?e.getTargetName():null;
         // Damage logs name a unit type. Never infer a particular recipient
         // from two identically named creeps, or count launches as hits.

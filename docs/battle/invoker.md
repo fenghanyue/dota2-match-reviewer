@@ -25,7 +25,7 @@
 从[固定的 133 局](../../scripts/fixtures/battle/samples.csv)和[追加的 14 局](../../scripts/fixtures/battle/units.csv)中取出有卡尔的全部 17 局，分别占 14 局和 3 局。按战斗日志统计，冰 12,331 次、雷 12,083 次、火 18,947 次，共 **43,361 次切球**。另有 **5,920 次元素祈唤**，其中 5,558 次改变首格，362 次重复祈唤首格技能。覆盖全部十种法术。
 
 - [播放器](../../web/replay.js)按战斗日志顺序处理开局前的球，开局后逐次配对主英雄的施放、移除与添加。表中 Q、W、E 依次表示冰、雷、火。16 局开局已有三个球，另 1 局从空手开始。
-- [独立读取器](../../scripts/InvokerAudit.java)直接从原始录像找出玩家选定的主英雄，读取前六个技能槽及每个球的状态序号、所属英雄和技能编号。[测试](../../scripts/test-battle-invoker.cjs)逐帧核对球的次序、两个法术槽，逐次检查祈唤前 1 毫秒、祈唤时刻和阵营视角。
+- [独立读取器](../../battle/heroes/invoker/audit/InvokerAudit.java)直接从原始录像找出玩家选定的主英雄，读取前六个技能槽及每个球的状态序号、所属英雄和技能编号。[测试](../../scripts/test-battle-invoker.cjs)逐帧核对球的次序、两个法术槽，逐次检查祈唤前 1 毫秒、祈唤时刻和阵营视角。
 - 865 帧同时发生了祈唤和切球，按帧末三个球计算会错 52 次。对照原有技能栏采样，4,799 次在祈唤时仍保留旧首格，另有 274 次在祈唤前 1 毫秒已显示新首格。现在按祈唤时刻更新法术槽，等级与冷却沿用同一法术当时已有的读数。
 - 有 2 帧的原始状态表暂时保留了第四个球，核对了下一次更新中移除的旧序号。另有 1 次切球在同一时刻即被替换。录像 `9166828402` 第 74464 帧连续切冰火火火，战斗日志保留了四次操作，帧末三个球都是火。
 
@@ -38,8 +38,8 @@
 ```bash
 set -euo pipefail
 mkdir -p "$WORK"/{classes,invoker}
-javac -proc:none --release 17 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" \
-  parser/{ReplayExport,FrameDelta,Battle*}.java scripts/InvokerAudit.java
+python3 scripts/build-battle-audits.py "$WORK"
+javac -proc:none --release 17 -encoding UTF-8 -cp "$CLARITY_DEPS_DIR/*" -d "$WORK/classes" @"$WORK/audits.args"
 files=()
 for replay in "$WORK"/{current,extra}/*.json
 do

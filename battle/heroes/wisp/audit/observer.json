@@ -1,0 +1,7 @@
+{
+  "owner": "wisp",
+  "connections": [
+    "modifier_wisp_tether",
+    "modifier_wisp_tether_haste"
+  ]
+}

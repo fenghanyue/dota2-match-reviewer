@@ -16,6 +16,12 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * entity lifetimes and landing gestures without pairing any combat logs. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class BattleObjectAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new BattleObjectAudit();
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
@@ -30,10 +36,7 @@ public final class BattleObjectAudit {
 
     @OnEntityCreated public void create(Entity e) {
         if(name(e).endsWith("GamerulesProxy"))rules=e;
-        switch(name(e)) {
-            case "CDOTA_Unit_Undying_Tombstone","CDOTA_Unit_Broodmother_Web","CDOTA_Unit_Elder_Titan_AncestralSpirit"
-                -> bodies.put(e.getHandle(),e);
-        }
+        if(BattleAuditRegistry.ENTITIES.contains(name(e)))bodies.put(e.getHandle(),e);
     }
     @OnStringTableEntry("ActiveModifiers")
     public void modifier(StringTable table,int i,String label,skadistats.clarity.protobuf.ByteString data)throws Exception {
@@ -43,13 +46,7 @@ public final class BattleObjectAudit {
         int code=entry.getModifierClass();
         StringTable names=tables.forName("ModifierNames");
         if(names==null||code<0||!names.hasIndex(code))return;
-        String kind=switch(names.getNameByIndex(code)){
-            case "modifier_elder_titan_ancestral_spirit" -> "active";
-            case "modifier_elder_titan_ancestral_spirit_hidden" -> "hidden";
-            case "modifier_snapfire_firesnap_cookie_short_hop" -> "hop";
-            case "modifier_snapfire_firesnap_cookie_landing_gesture" -> "land";
-            default -> null;
-        };
+        String kind=BattleAuditRegistry.MODIFIERS.get(names.getNameByIndex(code));
         if(kind==null)return;
         Event event=new Event(kind,entry.getParent(),entry.getCaster(),entry.getAbility(),entry.getSerialNum());
         if(seen.add(event))signals.add(event);

@@ -1,0 +1,10 @@
+{
+  "owner": "events_attack",
+  "readers": [
+    {
+      "order": 50,
+      "name": "projectiles",
+      "java": "ProjectileAudit"
+    }
+  ]
+}

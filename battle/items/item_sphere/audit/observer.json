@@ -1,0 +1,10 @@
+{
+  "owner": "item_sphere",
+  "readers": [
+    {
+      "order": 60,
+      "name": "shields",
+      "java": "SphereAudit"
+    }
+  ]
+}

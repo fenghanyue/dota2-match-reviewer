@@ -1,0 +1,6 @@
+{
+  "owner": "item_sheepstick",
+  "controls": [
+    "modifier_sheepstick_debuff"
+  ]
+}

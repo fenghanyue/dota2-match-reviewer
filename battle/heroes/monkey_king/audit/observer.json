@@ -1,0 +1,10 @@
+{
+  "owner": "monkey_king",
+  "readers": [
+    {
+      "order": 70,
+      "name": "strikes",
+      "java": "StrikeAudit"
+    }
+  ]
+}

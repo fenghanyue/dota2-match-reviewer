@@ -17,6 +17,12 @@ import skadistats.clarity.wire.dota.common.proto.DOTAModifiers.DOTA_MODIFIER_ENT
  * Do not consume combat logs, orders, or the exporter's associations. */
 @UsesEntities @UsesStringTable("ModifierNames")
 public final class ConnectionAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new ConnectionAudit();
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     @Insert private StringTables tables;
     @Insert private Entities entities;
@@ -27,10 +33,7 @@ public final class ConnectionAudit {
     private record Change(State state,boolean added) {}
     private final Map<Integer,State> active=new HashMap<>();
     private final List<Change> changes=new ArrayList<>();
-    private static final Set<String> watched=Set.of(
-        "modifier_spirit_breaker_charge_of_darkness","modifier_spirit_breaker_charge_of_darkness_vision",
-        "modifier_huskar_life_break_charge","modifier_huskar_life_break_slow",
-        "modifier_wisp_tether","modifier_wisp_tether_haste");
+    private static final Set<String> watched=BattleAuditRegistry.CONNECTIONS;
 
     @OnEntityCreated public void create(Entity e) {
         if(name(e).endsWith("GamerulesProxy"))rules=e;

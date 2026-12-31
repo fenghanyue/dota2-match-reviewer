@@ -1,0 +1,10 @@
+{
+  "owner": "elder_titan",
+  "entities": [
+    "CDOTA_Unit_Elder_Titan_AncestralSpirit"
+  ],
+  "modifiers": {
+    "modifier_elder_titan_ancestral_spirit": "active",
+    "modifier_elder_titan_ancestral_spirit_hidden": "hidden"
+  }
+}

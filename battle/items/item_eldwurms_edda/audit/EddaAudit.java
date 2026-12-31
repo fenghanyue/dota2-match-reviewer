@@ -12,6 +12,12 @@ import skadistats.clarity.source.MappedFileSource;
 // The book has neither a regular cast log nor a persistent self modifier.
 // Read the selected hero's inventory, skill levels and point budget directly.
 public final class EddaAudit {
+    static void subscribe(BattleAuditRun session, String key) throws Exception {
+        var audit = new EddaAudit(session.state());
+        audit.output = session.open(key);
+        session.add(audit, audit::verifyComplete);
+    }
+
     java.io.PrintStream output = System.out;
     private final ReplayExport game;
     private static final String HERO = "winter_wyvern", BOOK = "eldwurms_edda";
