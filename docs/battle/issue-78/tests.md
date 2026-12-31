@@ -102,6 +102,25 @@ node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
 - 改动公共代码、清单、测试依赖声明、无法归属的路径，或者发现依赖表缺行、注册摘要失效、来源从未观察到等情况，回退到所请求阶段的全量计划。原因见 `impact.reason`。
 - `--module`、`--id` 和 `--only` 用于独立复现。传 `--full` 会拒绝混用这些局部选择。默认阶段为 `offline`、`real`、`raw`、`page` 和 `measure`。有历史数据和 Android 依赖时分别加入 `historical` 与 `library`。传 `--baseline` 会追加逐局字节比对。
 
+## 单个来源的复测耗时
+
+[profile-suite.py](../../../scripts/battle-tests/profile-suite.py) 在同一环境比较现有入口与新入口，默认三轮，逐轮交换先后顺序。旧检出执行旧脚本及其完整断言，新版同时纳入来源自己的新增回归。示例以同一处理器及已构建缓存为前提。主机可按实际可用处理器选择 `taskset` 参数。
+
+```bash
+for owner in sniper ringmaster; do
+  args=(--baseline-root ../baseline --owner "$owner" --rounds 3)
+  taskset -c 4 python3 scripts/battle-tests/profile-suite.py "${args[@]}" \
+    --stage offline --out "results/$owner-offline"
+  taskset -c 4 python3 scripts/battle-tests/profile-suite.py "${args[@]}" \
+    --stage real --before before --replays exports --legacy legacy \
+    --out "results/$owner-real"
+done
+```
+
+将 `--owner ID` 换成 `--full` 可对照全量计划。按来源选择时先核对 `--changed` 与 `--owner` 的任务列表和受影响场次，再检查两版涉及场次相同、新版实际运行的样本包含原样本。每轮从启动 Node.js 运行器到运行器退出，墙钟秒数记录整个等待过程，处理器秒数为运行器与子进程消耗的用户态和内核态时间之和。两项分别取中位数。
+
+`scope.json` 记录版本、命令、处理器及纳入的比赛，`rounds.jsonl` 保存逐轮原始值，各轮目录保留详细计划与执行日志。脚本核对每轮计划的 SHA-256，缺样、失败或轮次不完整都会阻止对应中位数发布。比较时同时查看原始检查项、样本数、处理器和墙钟耗时。
+
 ## 录像与独立取证
 
 复现时用 `before` 和 `exports` 分别存放 13d3fb0 和本分支的紧凑导出，`DEMS` 指向按比赛编号命名的归档目录。[取证脚本](../../../scripts/collect-battle-evidence.py)先核对每个归档的 SHA-256，再按文件头选择解压方式。原始证据针对前两组的 147 局。取证属于单独的测试工作，生产导出和播放各自沿用原入口。

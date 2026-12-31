@@ -29,6 +29,10 @@
     },
     {
       "script": "scripts/battle-tests/test-bytes.cjs"
+    },
+    {
+      "command": "python3",
+      "script": "scripts/battle-tests/test-profile-suite.py"
     }
   ]
 }
