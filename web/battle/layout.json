@@ -1,0 +1,21 @@
+[
+ [0,"badges","map"],
+ [1,"purges","set"],
+ [2,"casts","list"],
+ [3,"toggles","list"],
+ [4,"actions","list"],
+ [5,"areas","list"],
+ [6,"flights","list"],
+ [7,"moves","list"],
+ [8,"connections","list"],
+ [9,"hits","list"],
+ [10,"channels","list"],
+ [11,"globals","list"],
+ [12,"cards","list"],
+ [14,"itemControls","list"],
+ [31,"replicas","list"],
+ [32,"anonymous","set"],
+ [33,"blinks","list"],
+ [34,"trails","list"],
+ [71,"skillTimers","map"]
+]

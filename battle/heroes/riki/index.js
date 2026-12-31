@@ -1,14 +1,642 @@
-register('riki',{"aliases":["modifier_innate_riki_backstab"]},()=>{
-
- const recommended=new Set(["riki_backstab","riki_blink_strike","riki_smoke_screen","riki_tricks_of_the_trade"]);
- function defaultSkill(k,mode,stolen){
-  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
-  if(stolen===true)return true;
-  return recommended.has(k)||BattleCatalog.recommended.has(k);
- }
- function stateCategory(k,flags){
-  if(k==="modifier_riki_backstab")return 'buff';
-  if(k==="modifier_riki_smoke_screen")return 'silence';
- }
- return {defaultSkill, stateCategory};
-});
+register(
+  'riki',
+  {
+    staticEffects: [[5, 'modifier_riki_backstab', ['刀光谍影 · 隐身', 'riki_backstab', true], 'actor']],
+    aliases: ['modifier_innate_riki_backstab']
+  },
+  ({validKey, finite}) => {
+    const smoke = 'riki_smoke_screen';
+    const blinkStrike = 'riki_blink_strike';
+    const tricks = 'riki_tricks_of_the_trade';
+    const cloak = 'riki_backstab';
+    const backstab = 'riki_innate_backstab';
+    const rikiFade = 'modifier_riki_backstab';
+    const recommended = new Set([
+      'riki_backstab',
+      'riki_blink_strike',
+      'riki_smoke_screen',
+      'riki_tricks_of_the_trade'
+    ]);
+    function defaultSkill(k, mode, stolen) {
+      if (mode === 'ultimate') return BattleCatalog.ultimates.has(k);
+      if (stolen === true) return true;
+      return recommended.has(k) || BattleCatalog.recommended.has(k);
+    }
+    function stateCategory(k, flags) {
+      if (k === 'modifier_riki_backstab') return 'buff';
+      if (k === 'modifier_riki_smoke_screen') return 'silence';
+      if (flags & 2) return 'root';
+      if (flags & 4) return 'silence';
+      if (/_counter$|_cast_illusion$|_precastroot$/.test(k)) return 'other';
+      if (
+        /stun|bashed|shackle|freeze|hexed|sheepstick|cyclone|duel$|tornado$|nightmare$|sleep$|taunt|fear$|knockback/.test(
+          k
+        )
+      )
+        return 'stun';
+      if (/_silence($|_)|disarm/.test(k)) return 'silence';
+      if (/root|ensnare|overgrowth|frostbite|entangle/.test(k)) return 'root';
+      return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
+    }
+    function open({
+      Intervals,
+      rows,
+      b,
+      castKey,
+      slot,
+      policy,
+      index,
+      allowedKey,
+      showCast,
+      millis,
+      enhanced,
+      data,
+      worldPoint,
+      last,
+      alive,
+      own,
+      visible,
+      known,
+      hero,
+      p,
+      stateAllowed,
+      allowed,
+      same,
+      sourceKnown,
+      priority,
+      facts,
+      cfg,
+      bearer
+    }) {
+      // A channel hides the body even with its artwork switched off. Track
+      // this separately from player vision, so a visible cast can still show
+      // its ground effect. Ground targeting never identifies a host.
+      const trickLives = new Intervals(),
+        trickChannels = new Map(),
+        trickZones = new Map();
+      const rikiCuts = new Map(),
+        smokeCasts = new Set();
+      const inTricks = (j, t) => trickChannels.size && trickLives.at(t).some(e => e.extra === j);
+      for (const r of rows.channels) {
+        const c = b.casts[r[2]];
+        if (castKey(c) !== tricks || !slot(c[2]) || r[4] !== c[6] || r[1] <= r[0]) continue;
+        const from = Math.max(r[0], c[0]);
+        trickChannels.set(r[2], r);
+        trickLives.add('tricks', r, from, r[1], c[2]);
+        policy.hideMarker(c[2], from, r[1]);
+        index.before('phases', 20, 'tricks', r, from, r[1], c);
+      }
+      // Cap each blink's two flashes at the next jump or disappearance.
+      for (const r of rows.moves)
+        if (castKey(b.casts[r[2]]) === blinkStrike) {
+          if (!rikiCuts.has(r[3])) rikiCuts.set(r[3], []);
+          rikiCuts.get(r[3]).push(r[0]);
+        }
+      for (const [id, r] of trickChannels) rikiCuts.get(b.casts[id][2])?.push(r[0]);
+      for (const cuts of rikiCuts.values()) cuts.sort((a, b) => a - b);
+      const castDuration = () => 760;
+      const switchEnds = new Map();
+      function endedEarly([from, end, id, normal, handle, , , source]) {
+        return source !== -3 && end - from < normal - 80;
+      }
+      function acceptChannel(r, side) {
+        const c = b.casts[r[2]];
+        return allowedKey(castKey(c), c[2], c) && showCast(c, side, r[0]);
+      }
+      function onStatuses(s) {
+        const from = millis(s.from);
+        if (enhanced && validKey(s.kind)) {
+          const end = millis(finite(s.end) ? s.end : data.duration);
+          index.add('state', s, Math.max(0, from), end, 0);
+          if (s.switchCast != null) {
+            switchEnds.set(s.switchCast, end);
+            index.add('toggle', s, from + castDuration(s.skill), end, s.switchCast);
+          } else if (s.openingSwitch) index.add('toggle', s, 0, end, null);
+          if (s.purged && !s.quietPurge && finite(s.removed))
+            index.add('purge', s, millis(s.removed), millis(s.removed) + 450);
+        }
+      }
+      function onCasts(c, i) {
+        if (!Array.isArray(c) || !castKey(c)) return;
+        const at = c[0];
+        index.add('cast', c, at, at + castDuration(castKey(c)), i);
+      }
+      function onRegions(r) {
+        if (!Array.isArray(r[11]) || !Array.isArray(r[12])) return;
+        {
+          const c = b.casts[r[2]],
+            key = castKey(c);
+          if (key === smoke) smokeCasts.add(r[2]);
+          if (key === tricks) {
+            if (r[6] > 0 && r[6] < 4000 && worldPoint(r.slice(4, 6)) && (r[9] & 6) === 6) {
+              trickZones.set(r[2], r);
+              if (!trickChannels.has(r[2])) index.add('trickZone', r, Math.max(c[0], r[0], r[14]), r[1], c);
+            }
+            return;
+          }
+        }
+        index.add('regions', r, r[0], r[1]);
+        // A terminal particle proves an effect at a point; it does not
+        // prolong the warning or identify any particular victim.
+        if (r[9] & 2048) {
+          index.add('impact', r, r[0], r[0] + 275);
+        } else if (r[9] & 1024 && r[6] > 0 && r[18] >= r[0]) index.add('impact', r, r[18], r[18] + 275);
+      }
+      function onHits(r) {
+        index.add('hits', r, r[0], r[0] + 360);
+      }
+      function onMoves(r) {
+        let hold = 1450;
+        const c = b.casts[r[2]],
+          key = castKey(c);
+        if (key === blinkStrike) {
+          if (
+            r[0] !== r[1] ||
+            c[2] !== r[3] ||
+            r[0] < c[0] ||
+            !worldPoint(r.slice(4, 6)) ||
+            !worldPoint(r.slice(6, 8)) ||
+            (r[4] === r[6] && r[5] === r[7])
+          )
+            return;
+          const cuts = rikiCuts.get(r[3]),
+            next = cuts[last(cuts, r[0], 1) + 1];
+          hold = Math.min(420, (next ?? Infinity) - r[0]);
+        }
+        const end = Math.max(r[0], r[1]) + hold;
+        index.add('moves', r, r[0], end);
+      }
+      function onChannels(r) {
+        const end = r[1];
+        index.add('channels', r, r[0], end);
+        if (castKey(b.casts[r[2]]) === tricks) return;
+        if (r[3] > 0 && (end > r[0] || (r[7] === -1 && end === r[0]))) {
+          if (endedEarly(r)) index.add('interrupted', r, end, end + 700);
+        }
+      }
+      function paintTricks(ev, frame) {
+        const {kind, row: r, from, extra} = ev;
+        const {out, t, side} = frame;
+        const c = extra,
+          cast = r[2],
+          actor = c[2],
+          z = trickZones.get(cast);
+        if (!allowedKey(tricks) || !showCast(c, side, t) || !alive(actor, t)) return;
+        const riding = !!(z?.[9] & 32),
+          host = riding && c[7] === z[3] ? c[3] : -1;
+        const i = riding ? last(z[11], t, 4) : -1;
+        if (z && !own(actor, side) && (!visible(z[8], side) || (i >= 0 && !visible(z[11][i + 3], side)))) return;
+        if (riding && slot(host) && (!known(host, from, side) || !hero(host, t, side))) return;
+        // A legacy channel can lack a zone. Its own point is useful for
+        // placing the bar only, never for manufacturing an attack radius.
+        const point =
+          riding && slot(host)
+            ? hero(host, t, side)
+            : i >= 0
+              ? z[11].slice(i + 1, i + 3)
+              : z
+                ? z.slice(4, 6)
+                : own(actor, side)
+                  ? c.slice(13, 15)
+                  : null;
+        if (!point || !worldPoint(point)) return;
+        if (z && p.layers.areas && t >= z[0] && t < z[1])
+          out.areas.push({
+            key: tricks,
+            actor,
+            cast,
+            owner: z[3],
+            point,
+            radius: z[6],
+            from
+          });
+        if (kind === 'tricks' && p.layers.states)
+          out.channels.push({
+            key: tricks,
+            actor,
+            cast,
+            point,
+            host,
+            elapsed: t - from,
+            normal: r[3],
+            remaining: Math.max(0, r[3] - (t - from))
+          });
+      }
+      function paintToggle(ev, frame) {
+        const {row: r, extra} = ev;
+        const {out, t, side, items} = frame;
+        const key = r.skill,
+          actor = r.target,
+          item = key.startsWith('item_');
+        if (!allowedKey(key) || !stateAllowed(r, side, t) || (!r.openingSwitch && !showCast(b.casts[extra], side, t)))
+          return;
+        const point = hero(actor, t, side);
+        if (!point) return;
+        if (item) items.add(actor + ':' + key);
+        out.toggles.push({
+          key,
+          actor,
+          point,
+          item,
+          cast: extra
+        });
+      }
+      function paintState(ev, frame) {
+        const {kind, row: r} = ev;
+        const {out, t, side} = frame;
+        if (
+          kind === 'state' &&
+          r.kind === 'modifier_invisible' &&
+          r.skill === cloak &&
+          Replay.key(r.actor) === 'riki' &&
+          data.heroNames[r.target] === 'riki'
+        ) {
+          // A sentry may grant sight long after fade. Test the present
+          // perspective, not the visibility mask at modifier creation.
+          if (p.layers.states && allowedKey(cloak) && allowed(p, 'state', rikiFade) && hero(r.target, t, side)) {
+            const list = out.badges.get(r.target) || [];
+            if (!list.some(b => b.key === rikiFade))
+              list.push({
+                key: rikiFade,
+                skill: cloak,
+                detail: 'riki-fade',
+                rank: 4,
+                label: '刀光谍影 · 隐身'
+              });
+            out.badges.set(r.target, list);
+          }
+          return;
+        }
+        if (
+          (r.skill === smoke && (r.kind !== 'modifier_' + smoke || !allowedKey(smoke))) ||
+          r.skill === blinkStrike ||
+          r.skill === tricks ||
+          r.skill === cloak
+        )
+          return;
+        if (!p.layers.states || !stateAllowed(r, side, t) || !allowed(p, 'state', r.kind, r.flags)) return;
+        if (kind === 'purge') {
+          if (side === 'all' || same(r.target, side)) out.purges.add(r.target);
+          return;
+        }
+        const reveal = sourceKnown(r, side, t);
+        const pr = priority(r.kind, r.flags);
+        let holder = out.badges.get(r.target);
+        if (!holder) {
+          holder = [];
+          out.badges.set(r.target, holder);
+        }
+        const mark = {
+          key: reveal ? r.kind : null,
+          skill: reveal ? r.skill : null,
+          rank: pr,
+          benefit: r.benefit
+        };
+        holder.push(mark);
+      }
+      function paintCast(ev, frame) {
+        const {row: r, from, extra} = ev;
+        const {out, t, side} = frame;
+        const c = r,
+          k = castKey(c);
+        if (k === tricks && (trickChannels.has(extra) || trickZones.has(extra))) return;
+        if (k === blinkStrike || (k === smoke && smokeCasts.has(extra))) return;
+        const spiritCast = facts.projectedCast?.(c, from, t, side);
+        if (spiritCast === false) return;
+        if (!spiritCast && !showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2],
+          target = c[3];
+        const carrier = facts.isCompanionCast?.(c) ? facts.observedCompanion(c, t, side) : null;
+        {
+          const projectionPoint = spiritCast && worldPoint(c.slice(13, 15)) ? c.slice(13, 15) : null;
+          const inFlight = facts.castsInFlight?.(c, actor, from, side, t);
+          const duringFist = facts.duringDash?.(actor, from);
+          const point =
+            carrier?.point ??
+            projectionPoint ??
+            (duringFist && own(actor, side) && worldPoint(c.slice(13, 15)) ? c.slice(13, 15) : null) ??
+            (inFlight ? c.slice(13, 15) : hero(actor, t, side)) ??
+            (side === 'all' && c[13] > 0 ? c.slice(13, 15) : null);
+          if (!point) return;
+          const aimAt = c[19] ?? from;
+          let aim = null;
+          if (t >= aimAt && actor !== target) {
+            if (slot(target) && known(target, aimAt, side) && known(target, t, side))
+              aim = c[17] > 0 && c[18] > 0 ? c.slice(17, 19) : hero(target, aimAt, side);
+            else if (side === 'all' && c[16] > 0 && c[17] > 0 && c[18] > 0) {
+              aim = c.slice(17, 19);
+            }
+          }
+          const stat = c[20];
+          out.casts.push({
+            key: k,
+            item: false,
+            actor,
+            point,
+            aim,
+            origin: c.slice(13, 15),
+            at: from,
+            cast: extra,
+            ...(inFlight
+              ? {
+                  inFlight: true
+                }
+              : {}),
+            ...(projectionPoint
+              ? {
+                  spirit: true
+                }
+              : {}),
+            bearer: '',
+            toggle: c[10] & 24,
+            stat,
+            charges: c[21],
+            trigger: !!(c[10] & 256),
+            switchWard: false
+          });
+          if (t >= switchEnds.get(extra)) out.casts.at(-1).superseded = true;
+          if (c[10] & 24 && c[5] > 0 && c[6] > 0) {
+            if (!frame.shownSwitches) frame.shownSwitches = new Map();
+            const id = c[5] + ':' + c[6],
+              current = out.casts.at(-1),
+              prev = frame.shownSwitches.get(id);
+            if (prev && (prev.at > from || (prev.at === from && prev.cast > extra))) current.superseded = true;
+            else {
+              if (prev) prev.superseded = true;
+              frame.shownSwitches.set(id, current);
+            }
+          }
+        }
+      }
+      function paintChannels(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (k === tricks) return;
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          const place = (side === 'all' || same(actor, side)) && r[5] > 0 ? r.slice(5, 7) : null;
+          const dest = r[7] > 0 ? null : place;
+          if (r[7] > 0 && place && p.layers.areas && t >= r[8])
+            out.areas.push({
+              key: k,
+              actor,
+              cast: r[2],
+              point: place,
+              radius: r[7],
+              warning: true,
+              phase: (t - from) / 1000
+            });
+          const cue = {
+            key: k,
+            actor,
+            cast: r[2],
+            dest,
+            elapsed: t - from,
+            normal: r[3]
+          };
+          if (r[7] === -3 && t === end - 1) cue.truncated = true;
+          out.channels.push(cue);
+        }
+      }
+      function paintInterrupted(ev, frame) {
+        const {row: r} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (k === tricks) return;
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          const cue = {
+            key: k,
+            actor,
+            cast: r[2],
+            interrupted: true
+          };
+          out.channels.push(cue);
+        }
+      }
+      function paintHits(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const named = cfg(r[1]),
+          k = named;
+        if (k === blinkStrike || k === cloak || (k === backstab && inTricks(r[2], from))) return;
+        if (
+          k === tricks &&
+          (!p.layers.areas ||
+            !slot(r[2]) ||
+            !slot(r[3]) ||
+            !(r[9] > 0) ||
+            r[12] & (32 | 128) ||
+            out.hits.some(h => h.key === k && h.at === from && h.actor === r[2] && h.target === r[3]))
+        )
+          return;
+        const reflected = facts.reflectedHit?.(r, k, side, t, from, end, out.hits);
+        if (reflected !== undefined) {
+          if (reflected) out.hits.push(reflected);
+          return;
+        }
+        if (!allowedKey(k) || !visible(r[4], side) || !known(r[3], from, side) || !known(r[3], t, side)) return;
+        if (side !== 'all' && (!known(r[2], from, side) || !known(r[2], t, side))) return;
+        out.hits.push({
+          key: k,
+          actor: r[2],
+          at: from,
+          target: r[3],
+          point: r.slice(5, 7),
+          phase: (t - from) / (end - from)
+        });
+      }
+      function paintMoves(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (k === tricks) return;
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        if (k === blinkStrike) {
+          if (
+            p.layers.flights &&
+            hero(actor, t, side) &&
+            (own(actor, side) || (visible(r[8], side) && known(actor, from, side)))
+          )
+            out.moves.push({
+              key: k,
+              actor,
+              cast: r[2],
+              origin: r.slice(4, 6),
+              dest: r.slice(6, 8),
+              ended: true,
+              phase: (t - from) / 420
+            });
+          return;
+        }
+        {
+          if (!known(r[3], from, side) || !known(r[3], t, side)) return;
+          if (side !== 'all') {
+            if (!same(r[3], side) || !same(actor, side)) return;
+          }
+          const dest = t < r[1] ? hero(r[3], t, side) : r.slice(6, 8);
+          if (dest)
+            out.moves.push({
+              key: k,
+              cast: r[2],
+              origin: r.slice(4, 6),
+              dest,
+              actor: r[3],
+              ended: t >= r[1],
+              ally: slot(actor) && slot(r[3]) && data.teams?.[actor] === data.teams?.[r[3]]
+            });
+        }
+      }
+      function paintRegions(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (k === tricks) return;
+        const replica = r[9] & 32768 ? cfg(r[25]) : null;
+        if (!showCast(c, side, t)) return;
+        if (replica) {
+          if (!p.layers.states || side !== 'all' || !allowed(p, 'state', replica)) return;
+        } else if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2],
+          target = c[3];
+        {
+          if ((!replica && !p.layers.areas) || t < r[14]) return;
+          const unitKey = r[9] & 16 ? cfg(r[25]) : null;
+          const change = last(r[11], t, 4);
+          const mask = change < 0 ? r[8] : r[11][change + 3];
+          if (side !== 'all' && !same(actor, side) && (!visible(mask, side) || !visible(r[8], side))) return;
+          if (k === smoke) {
+            if (r[6] > 0 && r[6] < 4000 && worldPoint(r.slice(4, 6)))
+              out.areas.push({
+                key: k,
+                actor,
+                cast: r[2],
+                owner: r[3],
+                point: r.slice(4, 6),
+                from,
+                radius: r[6],
+                remaining: Math.max(0, r[7] - (t - from))
+              });
+            return;
+          }
+          if (side !== 'all' && r[9] & 32 && (!known(target, from, side) || !known(target, t, side))) return;
+          const wave = last(r[12], t, 4);
+          const freshWave = wave >= 0 && (change < 0 || r[12][wave] >= r[11][change]);
+          const point = freshWave
+            ? r[12].slice(wave + 1, wave + 3)
+            : change >= 0
+              ? r[11].slice(change + 1, change + 3)
+              : r.slice(4, 6);
+          if (r[9] & 1024 && t >= r[18]) return;
+          const radius = wave >= 0 ? r[12][wave + 3] : t < (r[18] ?? from) ? 0 : r[6];
+          if (!point?.every(finite) || !finite(radius) || radius < 0 || radius > 4000) return;
+          out.areas.push({
+            key: k,
+            actor,
+            cast: r[2],
+            owner: r[3],
+            point,
+            radius: radius,
+            replica,
+            bearer: replica ? bearer(c) : null,
+            warning: t < r[10],
+            shape: r[13],
+            unit: !!(r[9] & 16),
+            unitKey,
+            axis: r[16] > 0 && r[17] > 0 ? r.slice(16, 18) : null,
+            secondary: !!(r[9] & 256),
+            thread: !!(r[9] & 131072),
+            reflected: false,
+            formation: r[9] & 8192 ? Math.max(0, t - r[10]) * 0.6 : null,
+            phase: wave >= 0 ? (t - r[12][wave]) / 1000 : (t - from) / 1000,
+            normal: r[7],
+            from
+          });
+        }
+      }
+      function paintImpact(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (k === tricks) return;
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          if (!p.layers.areas) return;
+          if (side !== 'all' && !same(actor, side)) {
+            return;
+          }
+          const mark = {
+            key: k,
+            actor,
+            cast: r[2],
+            owner: r[3],
+            point: r.slice(4, 6),
+            radius: r[6],
+            impact: true,
+            phase: (t - from) / (end - from)
+          };
+          if (r[9] & 512 && r[9] & 2048) {
+            if (
+              r[13] !== 3 ||
+              ![r[4], r[5], r[16], r[17]].every(x => finite(x) && x > 0 && x < 32768) ||
+              !finite(r[6]) ||
+              r[6] < 0 ||
+              r[6] > 4000
+            )
+              return;
+            mark.axis = r.slice(16, 18);
+            mark.shape = r[13];
+          }
+          out.areas.push(mark);
+        }
+      }
+      return {
+        on: {
+          statuses: onStatuses,
+          casts: onCasts,
+          regions: onRegions,
+          hits: onHits,
+          moves: onMoves,
+          channels: onChannels
+        },
+        paint: {
+          tricks: paintTricks,
+          trickZone: paintTricks,
+          toggle: paintToggle,
+          state: paintState,
+          purge: paintState,
+          cast: paintCast,
+          channels: paintChannels,
+          interrupted: paintInterrupted,
+          hits: paintHits,
+          moves: paintMoves,
+          regions: paintRegions,
+          impact: paintImpact
+        },
+        missed: {
+          channels: acceptChannel
+        }
+      };
+    }
+    return {
+      defaultSkill,
+      stateCategory,
+      open
+    };
+  }
+);

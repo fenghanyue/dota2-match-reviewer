@@ -15,12 +15,12 @@ const BattleSettings=(()=>{
   return timer?timer(skill,kind):kind===undefined?undefined:null;
  }
  const targetedChannels=Object.create(null),groupControl=Object.create(null);
- const omitItems=new Set(),omitEffects=new Set(),initial=new Map(),extras=new Map();
+ const omitItems=new Set(),omitEffects=new Set(),catalog=[];
  for(const module of descriptors()){
   if(module.omitItem)omitItems.add(module.id);
   for(const key of module.omitEffects||[])omitEffects.add(key);
-  if(module.initialEffects)initial.set(module.id,module.initialEffects);
-  if(module.extraEffects)extras.set(module.id,module.extraEffects);
+  for(const [order,key,value,condition] of module.staticEffects||[])
+   catalog.push({order,key,value,condition,id:module.id});
   Object.assign(targetedChannels,module.targetedChannels);
   Object.assign(groupControl,module.groupControl);
  }
@@ -73,20 +73,16 @@ const BattleSettings=(()=>{
   return (module?.defaultSkill??definition('events_legacy').defaultSkill)(k,mode,flags);
  }
  function allowed(p,g,k,flags){return p[g]&&chosen(p,g,k,flags)}
- function menu(data,b,effects){
+ function menu(data,b,effects,contributions){
   const skills=new Map();
-  function add(table){
-   for(const [id,entries] of table)if(data.heroNames.includes(id))
-    for(const [key,value] of Object.entries(entries))effects.set(key,value);
-  }
-  add(initial);
+  for(const row of catalog)if(row.condition!=='actor'||data.heroNames.includes(row.id))contributions.push(row);
+  for(const [key,value] of Object.entries(Replay.effect))if(!omitEffects.has(key))contributions.push({order:10,key,value});
+  for(const {key,value} of contributions.sort((a,b)=>a.order-b.order))effects.set(key,value);
   for(const [slot,name] of data.heroNames.entries()){
    const id=Replay.key(name),keys=new Set(BattleCatalog.heroes[id]||[]);
    definition(id)?.panel?.(keys,b);
    skills.set(slot,keys);
   }
-  for(const [kind,value] of Object.entries(Replay.effect))if(!omitEffects.has(kind))effects.set(kind,value);
-  add(extras);
   return skills;
  }
  function permits({data,p,stolen}){

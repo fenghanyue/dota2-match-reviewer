@@ -8,6 +8,7 @@ function buildBattleSources(registrations,ownership){
  // create() makes an isolated instance for each replay. The original
  // source key always wins over the roster slot of the actual caster.
  const owners=new Map(Object.entries(ownership)),streamOwners=new Map(),definitions=new Map();
+ const presence=[],objectiveFlags=[],replicaKeys=new Map();
  const regionOwners=new Map(),globalOwners=new Map(),objectiveOwners=new Map();
  function route(map,key,id){
   if(map.has(key)&&map.get(key)!==id)throw Error('战斗模块重复注册 '+key);
@@ -15,6 +16,9 @@ function buildBattleSources(registrations,ownership){
  }
  for(const [id,spec] of registrations){
   route(owners,id,id);
+  for(const [feature,field] of Object.entries(spec.capabilities||{}))presence.push([feature,field]);
+  if(spec.replicaKey)replicaKeys.set(id,spec.replicaKey);
+  if(spec.objectiveFlag)objectiveFlags.push([spec.objectiveFlag,id]);
   for(const key of spec.aliases||[])route(owners,key,id);
   for(const field of spec.fields||[])route(streamOwners,field,id);
   for(const n of spec.regionWidths||[])route(regionOwners,n,id);
@@ -41,8 +45,17 @@ function buildBattleSources(registrations,ownership){
   const spec=registrations.get(id);
   if(!spec)return null;
   if(!definitions.has(id))
-   definitions.set(id,Object.freeze({id,...spec.make({finite:Number.isFinite})}));
+   definitions.set(id,Object.freeze({id,...spec.make({finite:Number.isFinite,validKey})}));
   return definitions.get(id);
+ }
+ function objective(row){
+  for(const [flag,id] of objectiveFlags)if(row[flag])return id;
+  return objectiveOwners.get(row[2]);
+ }
+ function capabilities(raw){
+  const values={};
+  for(const [feature,field] of presence)values[feature]=Array.isArray(raw?.[field]);
+  return values;
  }
  function participants(data,publicEvents){
   const result=new Set(),raw=data.battle;
@@ -69,7 +82,7 @@ function buildBattleSources(registrations,ownership){
    if(id)result.add(id);
   }
   for(const rows of [data.objectives||[],publicEvents])for(const e of rows){
-   const id=objectiveOwners.get(e[2]);
+   const id=objective(e);
    if(id)result.add(id);
   }
   for(const e of data.events||[]){use(e[5]);use(e[9]);use(e[13])}
@@ -94,7 +107,8 @@ function buildBattleSources(registrations,ownership){
   finally{profile.leave(token)}
  }
  return Object.freeze({
-  profile,owner,validKey,definition,involved,
+  profile,owner,validKey,definition,involved,capabilities,objective,
+  replicaKey:id=>replicaKeys.get(id),
   registered:id=>registrations.has(id),
   overlayOrder:id=>registrations.get(id)?.drawOrder,
   namedStream:field=>streamOwners.get(field),

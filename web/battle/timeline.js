@@ -37,23 +37,22 @@ const BattleTimeline=(()=>{
  // Cap fan-out for long-lived wards and reject invalid interval endpoints.
  class Intervals{
   constructor(){this.bySecond=new Map();this.long=[]}
-  add(kind,row,from,end,extra){
+  add(kind,row,from,end,extra,paint,source,accept){
    if(!Number.isSafeInteger(from)||!Number.isSafeInteger(end)||end<=from||from<0||end>86500000)return;
-   const event={kind,row,from,end,extra};
+   const event={kind,row,from,end,extra,paint,source,accept};
    if(end-from>16000){this.long.push(event);return}
    for(let i=Math.floor(from/1000);i<=Math.floor((end-1)/1000);i++){
     if(!this.bySecond.has(i))this.bySecond.set(i,[]);
     this.bySecond.get(i).push(event);
    }
   }
-  // A low-frequency device may skip an entire short channel. Present the
-  // original start frame once. Never shift the interval's actual end.
-  missed(from,to,permitted){
+  // A source may request one original frame for a completely missed span.
+  missed(from,to,side){
    if(to<=from||to-from>1000)return null;
    let selected=null;
    for(let i=Math.floor(from/1000);i<=Math.floor(to/1000);i++){
-    for(const e of this.bySecond.get(i)||[])if(e.kind==='channels'&&e.from>from&&e.end<=to&&
-        (selected===null||e.from<selected)&&permitted(e.row))selected=e.from;
+    for(const e of this.bySecond.get(i)||[])if(e.accept&&e.from>from&&e.end<=to&&
+        (selected===null||e.from<selected)&&e.accept(e.row,side))selected=e.from;
    }
    return selected;
   }

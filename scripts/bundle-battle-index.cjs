@@ -11,6 +11,18 @@ const lines=[
  ' const modules=new Map();',
  ' function register(id,metadata,make){modules.set(id,Object.freeze({id,...metadata,make}))}'
 ];
+// Generate the compatibility shape once, with no registration lookups in
+// the frame loop. Field order follows the previous public scene object.
+const columns=new Map();
+const values={map:'new Map()',set:'new Set()',list:'[]',null:'null'};
+function declare(id,fields){
+ for(const [order,key,type] of fields){
+  if(!Number.isSafeInteger(order)||order<0||typeof key!=='string'||!/^[a-z][A-Za-z0-9]*$/.test(key)||
+   !Object.hasOwn(values,type)||columns.has(key))throw Error('Invalid or duplicate scene field '+id+'.'+key);
+  columns.set(key,{order,code:key+':'+values[type]});
+ }
+}
+declare('base',JSON.parse(fs.readFileSync(path.join(root,'web/battle/layout.json'),'utf8')));
 const seen=new Set(),keys=Object.create(null);
 for(const family of ['heroes','items','units','events']){
  const base=path.join(root,'battle',family);
@@ -32,6 +44,7 @@ for(const family of ['heroes','items','units','events']){
   let calls=0;
   vm.runInNewContext(source,{register(key,metadata,make){
    if(key!==id||!metadata||typeof make!=='function')throw Error('Invalid registration in '+name);
+   declare(id,metadata.outputs||[]);
    calls++;
   }},{filename:name});
   if(calls!==1)throw Error('Expected one registration in '+name);
@@ -41,10 +54,12 @@ for(const family of ['heroes','items','units','events']){
 }
 if(!seen.size)throw Error('No battle modules found');
 lines.push(' return buildBattleSources(modules,BattleOwnership);', '})();', '');
-for(const role of ['registry','timeline','settings','visibility','units','validation']){
+for(const role of ['registry','timeline','settings','visibility','units','validation','input','dispatch','scene']){
  const name='web/battle/'+role+'.js';
  lines.push('// '+name,fs.readFileSync(path.join(root,name),'utf8').trimEnd(),'');
 }
+const layout=[...columns.values()].sort((a,b)=>a.order-b.order).map(c=>c.code).join(',');
+lines.push('function emptyBattleScene(){return {'+layout+'}}','');
 lines.splice(1,0,'const BattleOwnership=Object.freeze('+JSON.stringify(keys)+');');
 const output=lines.join('\n');
 new vm.Script(output,{filename:target});

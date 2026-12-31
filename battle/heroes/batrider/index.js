@@ -1,29 +1,654 @@
-register('batrider',{"aliases":["modifier_flamebreak_knockback"]},()=>{
- const napalm='batrider_sticky_napalm';
- const lasso='batrider_flaming_lasso';
- const oilState='modifier_'+napalm;
- const lassoState='modifier_'+lasso;
- const resin='batrider_smoldering_resin';
- const batHidden=s=>s.kind!==oilState&&s.kind!==lassoState&&
-  (s.kind.startsWith('modifier_batrider_')||s.kind.startsWith('modifier_flamebreak_')||s.skill?.startsWith('batrider_'));
- const recommended=new Set(["batrider_firefly","batrider_flamebreak","batrider_flaming_lasso","batrider_sticky_napalm"]);
- function defaultSkill(k,mode,stolen){
-  if(mode==='ultimate')return BattleCatalog.ultimates.has(k);
-  if(stolen===true)return true;
-  return recommended.has(k)||BattleCatalog.recommended.has(k);
- }
- function stateCategory(k,flags){
-  if(k==="modifier_batrider_flaming_lasso")return 'stun';
-  if(flags&2)return 'root';
-  if(flags&4)return 'silence';
-  if(k==="modifier_flamebreak_knockback")return 'stun';
- }
- const defaultState=k=>k==="modifier_batrider_sticky_napalm";
- const permit=k=>!(k===resin);
- function panel(keys){
-  for(const k of keys)if(k===resin)keys.delete(k);
- }
- const hideButton=k=>k===resin;
- const hideOption=s=>batHidden(s);
- return {defaultSkill, stateCategory, defaultState, permit, panel, hideButton, hideOption};
-});
+register(
+  'batrider',
+  {
+    aliases: ['modifier_flamebreak_knockback']
+  },
+  ({validKey, finite}) => {
+    const napalm = 'batrider_sticky_napalm';
+    const flame = 'batrider_flamebreak';
+    const firefly = 'batrider_firefly';
+    const lasso = 'batrider_flaming_lasso';
+    const oilState = 'modifier_' + napalm;
+    const lassoState = 'modifier_' + lasso;
+    const resin = 'batrider_smoldering_resin';
+    const batHidden = s =>
+      s.kind !== oilState &&
+      s.kind !== lassoState &&
+      (s.kind.startsWith('modifier_batrider_') ||
+        s.kind.startsWith('modifier_flamebreak_') ||
+        s.skill?.startsWith('batrider_'));
+    const recommended = new Set([
+      'batrider_firefly',
+      'batrider_flamebreak',
+      'batrider_flaming_lasso',
+      'batrider_sticky_napalm'
+    ]);
+    function defaultSkill(k, mode, stolen) {
+      if (mode === 'ultimate') return BattleCatalog.ultimates.has(k);
+      if (stolen === true) return true;
+      return recommended.has(k) || BattleCatalog.recommended.has(k);
+    }
+    function stateCategory(k, flags) {
+      if (k === 'modifier_batrider_flaming_lasso') return 'stun';
+      if (flags & 2) return 'root';
+      if (flags & 4) return 'silence';
+      if (k === 'modifier_flamebreak_knockback') return 'stun';
+      if (/_counter$|_cast_illusion$|_precastroot$/.test(k)) return 'other';
+      if (
+        /stun|bashed|shackle|freeze|hexed|sheepstick|cyclone|duel$|tornado$|nightmare$|sleep$|taunt|fear$|knockback/.test(
+          k
+        )
+      )
+        return 'stun';
+      if (/_silence($|_)|disarm/.test(k)) return 'silence';
+      if (/root|ensnare|overgrowth|frostbite|entangle/.test(k)) return 'root';
+      return /enrage$|_rage$/.test(k) ? 'buff' : 'other';
+    }
+    const defaultState = k => k === 'modifier_batrider_sticky_napalm';
+    const permit = k => !(k === resin);
+    function panel(keys) {
+      for (const k of keys) if (k === resin) keys.delete(k);
+    }
+    const hideButton = k => k === resin;
+    const hideOption = s => batHidden(s);
+    function open({
+      paths,
+      same,
+      sample,
+      last,
+      slot,
+      visible,
+      known,
+      frames,
+      millis,
+      enhanced,
+      data,
+      b,
+      index,
+      castKey,
+      correspondence,
+      p,
+      allowedKey,
+      own,
+      stateAllowed,
+      showCast,
+      hero,
+      allowed,
+      sourceKnown,
+      priority,
+      alive,
+      facts,
+      worldPoint,
+      cfg,
+      decode,
+      bearer
+    }) {
+      const lassoTargets = new Map();
+      const castDuration = () => 760;
+      const switchEnds = new Map();
+      const firstLaunch = new Map();
+      function windTrails(j, start, now, side) {
+        const path = paths?.[j];
+        if (!path?.length || (side !== 'all' && !same(j, side))) return [];
+        const at = sample(path, start),
+          trails = at ? [[at]] : [];
+        for (let i = last(path, start, 4) + 4; i < path.length && path[i] <= now; i += 4) {
+          if (path[i + 3] || !trails.length) trails.push([]);
+          trails.at(-1).push([path[i + 1], path[i + 2]]);
+        }
+        if (trails.length && path[last(path, now, 4)] < now) trails.at(-1).push(sample(path, now));
+        return trails;
+      }
+      const targetVisibleUntil = new WeakMap();
+      function seenTrackingFlight(row, side, t) {
+        const target = row[4],
+          from = row[0];
+        if (!slot(target) || !visible(row[14], side) || !known(target, from, side) || !known(target, t, side))
+          return false;
+        if (!targetVisibleUntil.has(row)) {
+          let limit = row[1];
+          for (
+            let i = Replay.frameIndex(frames, from / 1000) + 1;
+            i < frames.length && frames[i][1] * 1000 <= limit;
+            i++
+          )
+            if (
+              !same(target, side) &&
+              (Replay.visible(frames[i][2]?.[target], side) !== true || !known(target, millis(frames[i][1]), side))
+            ) {
+              limit = millis(frames[i][1]);
+              break;
+            }
+          targetVisibleUntil.set(row, limit); // only ever queried by the caster's team
+        }
+        return t < targetVisibleUntil.get(row);
+      }
+      const trackCache = new WeakMap();
+      function onStatuses(s) {
+        const from = millis(s.from);
+        if (enhanced && validKey(s.kind)) {
+          const end = millis(finite(s.end) ? s.end : data.duration);
+          if (s.lassoCast != null) {
+            const c = b.casts[s.lassoCast];
+            if (c[3] === s.target && c[7] === s.handle) lassoTargets.set(s.lassoCast, s);
+          }
+          index.add('state', s, Math.max(0, from), end, 0);
+          if (s.switchCast != null) {
+            switchEnds.set(s.switchCast, end);
+            index.add('toggle', s, from + castDuration(s.skill), end, s.switchCast);
+          } else if (s.openingSwitch) index.add('toggle', s, 0, end, null);
+          if (s.purged && !s.quietPurge && finite(s.removed))
+            index.add('purge', s, millis(s.removed), millis(s.removed) + 450);
+        }
+      }
+      function onCasts(c, i) {
+        if (!Array.isArray(c) || !castKey(c)) return;
+        const at = c[0];
+        if (castKey(c) === firefly && slot(c[2])) {
+          const trail = correspondence
+            .get(c[2] + ':modifier_' + firefly)
+            ?.find(
+              r =>
+                r[3] === c[2] &&
+                r[6] === c[5] &&
+                r[7] === c[5] &&
+                r[11] === c[6] &&
+                r[8] === c[1] &&
+                r[0] >= at &&
+                r[0] - at <= 100 &&
+                r[10] > 0 &&
+                r[10] <= 60000 &&
+                r[13] >= 100 &&
+                r[13] <= 1500
+            );
+          if (trail) index.add('firefly', trail, trail[0], trail[0] + trail[10], i);
+        }
+        index.add('cast', c, at, at + castDuration(castKey(c)), i);
+      }
+      function onRegions(r) {
+        if (!Array.isArray(r[11]) || !Array.isArray(r[12])) return;
+        index.add('regions', r, r[0], r[1]);
+        // A terminal particle proves an effect at a point; it does not
+        // prolong the warning or identify any particular victim.
+        if (r[9] & 2048) {
+          index.add('impact', r, r[0], r[0] + 275);
+        } else if (r[9] & 1024 && r[6] > 0 && r[18] >= r[0]) index.add('impact', r, r[18], r[18] + 275);
+      }
+      function onFlights(r) {
+        index.add('flights', r, r[0], r[1]);
+        if (r[5] === 1 && r[6] >= 0) {
+          const c = b.casts[r[6]];
+          if (
+            c[3] < 0 &&
+            c[16] === 3 &&
+            c[6] > 0 &&
+            c[6] < 16777215 &&
+            r[7] === c[5] &&
+            r[16] === c[6] &&
+            r[2] === c[1] &&
+            Math.abs(r[0] - c[0]) <= 70
+          ) {
+            const first = firstLaunch.get(c);
+            if (!first || r[0] < first.time)
+              firstLaunch.set(c, {
+                time: r[0],
+                matches: r[8] === c[7]
+              });
+            else if (r[0] === first.time && r[8] === c[7]) first.matches = true;
+          }
+        }
+      }
+      function onHits(r) {
+        index.add('hits', r, r[0], r[0] + 360);
+      }
+      function onMoves(r) {
+        const hold = 1450;
+        const end = Math.max(r[0], r[1]) + hold;
+        index.add('moves', r, r[0], end);
+      }
+      function paintFirefly(ev, frame) {
+        const {row: r, from, extra} = ev;
+        const {out, t, side} = frame;
+        const actor = r[3];
+        if (!p.layers.areas || !allowedKey(firefly) || !own(actor, side)) return;
+        // Fire remains on the ground through the original expiry. Stop
+        // extending it on death, even when buyback happens within the spell.
+        const life = b.life[actor],
+          next = last(life, from) + 2;
+        const death = life[next + 1] === 0 ? life[next] : Infinity;
+        const until = Math.min(t, death - 1, r[9] >= 0 ? r[9] - 1 : Infinity);
+        if (until < from) return;
+        const trails = windTrails(actor, from, until, side);
+        if (trails[0]?.length)
+          out.areas.push({
+            key: firefly,
+            cast: extra,
+            actor,
+            point: trails[0][0],
+            trails,
+            radius: r[13],
+            from
+          });
+      }
+      function paintToggle(ev, frame) {
+        const {row: r, extra} = ev;
+        const {out, t, side, items} = frame;
+        const key = r.skill,
+          actor = r.target,
+          item = key.startsWith('item_');
+        if (!allowedKey(key) || !stateAllowed(r, side, t) || (!r.openingSwitch && !showCast(b.casts[extra], side, t)))
+          return;
+        const point = hero(actor, t, side);
+        if (!point) return;
+        if (item) items.add(actor + ':' + key);
+        out.toggles.push({
+          key,
+          actor,
+          point,
+          item,
+          cast: extra
+        });
+      }
+      function paintState(ev, frame) {
+        const {kind, row: r, from} = ev;
+        const {out, t, side} = frame;
+        if (batHidden(r)) return;
+        if (!p.layers.states || !stateAllowed(r, side, t) || !allowed(p, 'state', r.kind, r.flags)) return;
+        if (kind === 'purge') {
+          if (side === 'all' || same(r.target, side)) out.purges.add(r.target);
+          return;
+        }
+        const batStatus = (r.kind === oilState && r.skill === napalm) || (r.kind === lassoState && r.skill === lasso);
+        const reveal = (batStatus && own(r.target, side)) || sourceKnown(r, side, t);
+        if (batStatus && (!reveal || !allowedKey(r.skill))) return;
+        const pr = priority(r.kind, r.flags);
+        let holder = out.badges.get(r.target);
+        if (!holder) {
+          holder = [];
+          out.badges.set(r.target, holder);
+        }
+        const mark = {
+          key: reveal ? r.kind : null,
+          skill: reveal ? r.skill : null,
+          rank: pr,
+          benefit: r.benefit
+        };
+        if (batStatus) {
+          if (r.kind === oilState) {
+            const stack = [...r.stacks].reverse().find(([when]) => millis(when) <= t);
+            if (!stack || stack[1] <= 0 || (!own(r.target, side) && !visible(stack[2], side))) return;
+            mark.detail = 'bat-oil';
+            mark.count = stack[1];
+          } else {
+            mark.detail = 'bat-lasso';
+            if (finite(r.expectedEnd) && millis(r.expectedEnd) > t)
+              mark.remaining = Math.max(0.1, (millis(r.expectedEnd) - t) / 1000).toFixed(1);
+            const cast = r.lassoCast,
+              c = b.casts[cast],
+              main = lassoTargets.get(cast);
+            // A second leash starts at the primary victim. It requires a
+            // simultaneous native mark from this same Scepter cast.
+            if (
+              main &&
+              own(c[2], side) &&
+              alive(c[2], t) &&
+              showCast(c, side, t) &&
+              stateAllowed(main, side, t) &&
+              known(main.target, from, side) &&
+              millis(main.from) <= t &&
+              t < millis(main.end) &&
+              (main === r || (c[10] & 2 && r.handle !== main.handle))
+            ) {
+              const source = main === r ? c[2] : main.target,
+                origin = hero(source, t, side),
+                dest = hero(r.target, t, side);
+              if (origin && dest)
+                out.connections.push({
+                  key: lasso,
+                  cast,
+                  actor: c[2],
+                  target: r.target,
+                  handle: r.handle,
+                  origin,
+                  dest,
+                  from,
+                  source
+                });
+            }
+          }
+          const previous = holder.findIndex(m => m.detail === mark.detail);
+          if (previous < 0) holder.push(mark);
+          else holder[previous] = mark;
+        } else holder.push(mark);
+      }
+      function paintCast(ev, frame) {
+        const {row: r, from, extra} = ev;
+        const {out, t, side} = frame;
+        const c = r,
+          k = castKey(c);
+        const spiritCast = facts.projectedCast?.(c, from, t, side);
+        if (spiritCast === false) return;
+        if (!spiritCast && !showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2],
+          target = c[3];
+        const carrier = facts.isCompanionCast?.(c) ? facts.observedCompanion(c, t, side) : null;
+        {
+          const projectionPoint = spiritCast && worldPoint(c.slice(13, 15)) ? c.slice(13, 15) : null;
+          const inFlight = facts.castsInFlight?.(c, actor, from, side, t);
+          const duringFist = facts.duringDash?.(actor, from);
+          const point =
+            carrier?.point ??
+            projectionPoint ??
+            (duringFist && own(actor, side) && worldPoint(c.slice(13, 15)) ? c.slice(13, 15) : null) ??
+            (inFlight ? c.slice(13, 15) : hero(actor, t, side)) ??
+            (side === 'all' && c[13] > 0 ? c.slice(13, 15) : null);
+          if (!point) return;
+          const aimAt = c[19] ?? from;
+          let aim = null;
+          if (k !== lasso && t >= aimAt && actor !== target) {
+            if (slot(target) && known(target, aimAt, side) && known(target, t, side))
+              aim = c[17] > 0 && c[18] > 0 ? c.slice(17, 19) : hero(target, aimAt, side);
+            else if (side === 'all' && c[16] > 0 && c[17] > 0 && c[18] > 0) {
+              const first = firstLaunch.get(c);
+              if (!first || (first.matches && first.time <= t)) aim = c.slice(17, 19);
+            }
+          }
+          const stat = c[20];
+          out.casts.push({
+            key: k,
+            item: false,
+            actor,
+            point,
+            aim,
+            origin: c.slice(13, 15),
+            at: from,
+            cast: extra,
+            ...(inFlight
+              ? {
+                  inFlight: true
+                }
+              : {}),
+            ...(projectionPoint
+              ? {
+                  spirit: true
+                }
+              : {}),
+            bearer: '',
+            toggle: c[10] & 24,
+            stat,
+            charges: c[21],
+            trigger: !!(c[10] & 256),
+            switchWard: false
+          });
+          if (t >= switchEnds.get(extra)) out.casts.at(-1).superseded = true;
+          if (c[10] & 24 && c[5] > 0 && c[6] > 0) {
+            if (!frame.shownSwitches) frame.shownSwitches = new Map();
+            const id = c[5] + ':' + c[6],
+              current = out.casts.at(-1),
+              prev = frame.shownSwitches.get(id);
+            if (prev && (prev.at > from || (prev.at === from && prev.cast > extra))) current.superseded = true;
+            else {
+              if (prev) prev.superseded = true;
+              frame.shownSwitches.set(id, current);
+            }
+          }
+        }
+      }
+      function paintFlights(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const k = cfg(r[2]),
+          attack = r[5] === 0;
+        const reflected = facts.reflectedFlight?.(r);
+        if (
+          !p.layers.flights ||
+          !(attack ? p.layers.attacks : allowedKey(reflected || k, r[3], reflected ? null : b.casts[r[6]]))
+        )
+          return;
+        const shot = k === flame && r[5] === 2 && r[4] === -1 ? b.casts[r[6]] : null;
+        const ownThrown =
+          shot &&
+          castKey(shot) === k &&
+          r[3] === shot[2] &&
+          r[7] === shot[5] &&
+          same(r[3], side) &&
+          showCast(shot, side, t);
+        const ownTracked =
+          side !== 'all' && r[5] === 1 && reflected && same(r[3], side) && seenTrackingFlight(r, side, t);
+        if (side !== 'all' && !ownTracked && !ownThrown) return;
+        const elapsed = (t - from) / 1000;
+        let head, tail, cone;
+        if (r[5] === 2) {
+          const line = s => {
+            const v = Math.hypot(r[12], r[13]),
+              acc = Math.hypot(r[14], r[15]);
+            let dt = s;
+            if (acc > 0 && r[17] > 0) dt = Math.min(s, Math.max(0, (r[17] - v) / acc));
+            const x = r[12] * s + r[14] * dt * (s - dt / 2),
+              y = r[13] * s + r[15] * dt * (s - dt / 2);
+            const f = r[16] > 0 ? Math.min(1, r[16] / (Math.hypot(x, y) || 1)) : 1;
+            return [r[10] + x * f, r[11] + y * f];
+          };
+          head = line(elapsed);
+          tail = line(Math.max(0, elapsed - 0.24));
+          if (p.layers.areas && r[18] > 0 && r[19] > 0 && r[16] > 0) {
+            const fraction = Math.min(1, Math.hypot(head[0] - r[10], head[1] - r[11]) / r[16]);
+            cone = [r[10], r[11], r[18], r[18] + (r[19] - r[18]) * fraction];
+          }
+        } else {
+          if (!trackCache.has(r)) trackCache.set(r, decode(r[13]));
+          const path = trackCache.get(r);
+          const follow = at => {
+            const i = ownTracked && path ? last(path, at, 4) : -1;
+            if (i >= 0 && i + 4 < path.length && !known(r[4], path[i + 4], side)) return [path[i + 1], path[i + 2]];
+            return sample(path, at);
+          };
+          head = follow(t);
+          tail = follow(Math.max(from, t - (attack ? 95 : 180)));
+        }
+        if (head && tail && head.every(finite) && tail.every(finite)) {
+          const entry = {
+            key: k,
+            actor: r[3],
+            target: r[4],
+            attack,
+            head,
+            tail,
+            cone,
+            cast: r[6],
+            handle: r[9],
+            from,
+            targetHandle: r[5] !== 2 && r[4] < 0 ? r[8] : 0,
+            ...(reflected
+              ? {
+                  reflected: true
+                }
+              : {})
+          };
+          out.flights.push(entry);
+        }
+      }
+      function paintHits(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const named = cfg(r[1]),
+          k = named;
+        const reflected = facts.reflectedHit?.(r, k, side, t, from, end, out.hits);
+        if (reflected !== undefined) {
+          if (reflected) out.hits.push(reflected);
+          return;
+        }
+        if (k.startsWith('batrider_')) return;
+        if (!allowedKey(k) || !visible(r[4], side) || !known(r[3], from, side) || !known(r[3], t, side)) return;
+        if (side !== 'all' && (!known(r[2], from, side) || !known(r[2], t, side))) return;
+        out.hits.push({
+          key: k,
+          actor: r[2],
+          at: from,
+          target: r[3],
+          point: r.slice(5, 7),
+          phase: (t - from) / (end - from)
+        });
+      }
+      function paintMoves(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          if (!known(r[3], from, side) || !known(r[3], t, side)) return;
+          if (k === flame && !p.layers.flights) return;
+          if (side !== 'all') {
+            if (k === flame) {
+              if (
+                !visible(r[8], side) ||
+                !showCast(c, side, from) ||
+                !showCast(c, side, t) ||
+                (t >= r[1] && !known(r[3], r[1], side))
+              )
+                return;
+            } else if (!same(r[3], side) || !same(actor, side)) return;
+          }
+          const dest = t < r[1] ? hero(r[3], t, side) : r.slice(6, 8);
+          if (dest)
+            out.moves.push({
+              key: k,
+              cast: r[2],
+              origin: r.slice(4, 6),
+              dest,
+              actor: r[3],
+              ended: t >= r[1],
+              ally: slot(actor) && slot(r[3]) && data.teams?.[actor] === data.teams?.[r[3]]
+            });
+        }
+      }
+      function paintRegions(ev, frame) {
+        const {row: r, from} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        const replica = r[9] & 32768 ? cfg(r[25]) : null;
+        if (!showCast(c, side, t)) return;
+        if (replica) {
+          if (!p.layers.states || side !== 'all' || !allowed(p, 'state', replica)) return;
+        } else if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2],
+          target = c[3];
+        {
+          if ((!replica && !p.layers.areas) || t < r[14]) return;
+          const unitKey = r[9] & 16 ? cfg(r[25]) : null;
+          const change = last(r[11], t, 4);
+          const mask = change < 0 ? r[8] : r[11][change + 3];
+          if (side !== 'all' && !same(actor, side) && (!visible(mask, side) || !visible(r[8], side))) return;
+          if (side !== 'all' && r[9] & 32 && (!known(target, from, side) || !known(target, t, side))) return;
+          const wave = last(r[12], t, 4);
+          const freshWave = wave >= 0 && (change < 0 || r[12][wave] >= r[11][change]);
+          const point = freshWave
+            ? r[12].slice(wave + 1, wave + 3)
+            : change >= 0
+              ? r[11].slice(change + 1, change + 3)
+              : r.slice(4, 6);
+          if (r[9] & 1024 && t >= r[18]) return;
+          const radius = wave >= 0 ? r[12][wave + 3] : t < (r[18] ?? from) ? 0 : r[6];
+          if (!point?.every(finite) || !finite(radius) || radius < 0 || radius > 4000) return;
+          out.areas.push({
+            key: k,
+            actor,
+            cast: r[2],
+            owner: r[3],
+            point,
+            radius: radius,
+            replica,
+            bearer: replica ? bearer(c) : null,
+            warning: t < r[10],
+            shape: r[13],
+            unit: !!(r[9] & 16),
+            unitKey,
+            axis: r[16] > 0 && r[17] > 0 ? r.slice(16, 18) : null,
+            secondary: !!(r[9] & 256),
+            thread: !!(r[9] & 131072),
+            reflected: false,
+            formation: r[9] & 8192 ? Math.max(0, t - r[10]) * 0.6 : null,
+            phase: wave >= 0 ? (t - r[12][wave]) / 1000 : (t - from) / 1000,
+            normal: r[7],
+            from
+          });
+        }
+      }
+      function paintImpact(ev, frame) {
+        const {row: r, from, end} = ev;
+        const {out, t, side} = frame;
+        const c = b.casts[r[2]],
+          k = castKey(c);
+        if (!showCast(c, side, t)) return;
+        if (!allowedKey(k, c[2], c)) return;
+        const actor = c[2];
+        {
+          if (!p.layers.areas) return;
+          if (side !== 'all' && !same(actor, side)) {
+            return;
+          }
+          const mark = {
+            key: k,
+            actor,
+            cast: r[2],
+            owner: r[3],
+            point: r.slice(4, 6),
+            radius: r[6],
+            impact: true,
+            phase: (t - from) / (end - from)
+          };
+          if (r[9] & 512 && r[9] & 2048) {
+            if (
+              r[13] !== 3 ||
+              ![r[4], r[5], r[16], r[17]].every(x => finite(x) && x > 0 && x < 32768) ||
+              !finite(r[6]) ||
+              r[6] < 0 ||
+              r[6] > 4000
+            )
+              return;
+            mark.axis = r.slice(16, 18);
+            mark.shape = r[13];
+          }
+          out.areas.push(mark);
+        }
+      }
+      return {
+        on: {
+          statuses: onStatuses,
+          casts: onCasts,
+          regions: onRegions,
+          flights: onFlights,
+          hits: onHits,
+          moves: onMoves
+        },
+        paint: {
+          firefly: paintFirefly,
+          toggle: paintToggle,
+          state: paintState,
+          purge: paintState,
+          cast: paintCast,
+          flights: paintFlights,
+          hits: paintHits,
+          moves: paintMoves,
+          regions: paintRegions,
+          impact: paintImpact
+        }
+      };
+    }
+    return {
+      defaultSkill,
+      stateCategory,
+      defaultState,
+      permit,
+      panel,
+      hideButton,
+      hideOption,
+      open
+    };
+  }
+);
