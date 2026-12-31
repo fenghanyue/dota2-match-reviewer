@@ -1,3 +1,4 @@
 [
+  {"stage": "real","script": "battle/heroes/phoenix/sun-ray-replay.cjs","samples": ["9165190982"],"args": ["{file}"],"currentOnly": true},
   {"stage": "real","script": "scripts/test-battle-phoenix.cjs","samples": ["9165190982","9167099869","9167699873","9168299983"],"args": ["{files}"]}
 ]
