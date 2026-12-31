@@ -1,0 +1,247 @@
+{
+  "snapshot": "14623e1226008d94eeefbc2fe263eac271c3dc969b46e84312bf3a4c37abe7f5",
+  "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d",
+  "checks": [
+    {
+      "key": "real-test-battle-batrider",
+      "status": "passed",
+      "seconds": 40.758698732999996,
+      "cpu": 8.110297,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "6da20470811b037c1219c269ab4df7d5c223ed599e411bebf94fdb5a117cc4b1"
+      }
+    },
+    {
+      "key": "real-cleave-hits-9166599963",
+      "status": "passed",
+      "seconds": 44.312532882,
+      "cpu": 6.955926999999999,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "27f6cfedf1de6e87950c20f4a0f1a9f2d57205114f40dc74f9d92da86ca8cd06"
+      }
+    },
+    {
+      "key": "real-test-battle-invoker-states",
+      "status": "passed",
+      "seconds": 20.766990610000008,
+      "cpu": 3.773504,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "54475cc676762c5cd360f70b219105b9ffb1b4de0064a7a82e99b799ccb3bfbf"
+      }
+    },
+    {
+      "key": "real-sun-ray-replay",
+      "status": "passed",
+      "seconds": 29.751205849999998,
+      "cpu": 4.903162,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "fcdb7f8af4f9fc0edfcb214f2d775150340b47dec8e1fd18f3a573838e2771d8"
+      }
+    },
+    {
+      "key": "real-test-battle-clockwerk",
+      "status": "passed",
+      "seconds": 36.34106580000001,
+      "cpu": 6.984577999999999,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "9f2b51d6ae6f9931c7c5eb60697359492d682e0f195baace9e1f3f01752ca7f9"
+      }
+    },
+    {
+      "key": "real-evidence-replay-sniper-9165034472",
+      "status": "passed",
+      "seconds": 17.51360416399999,
+      "cpu": 3.5045949999999997,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "548ec7fb11bb179cf8ccb69a3fec7718d2368ffbe7429230bebf496d602a17b3"
+      }
+    },
+    {
+      "key": "real-verify-sample-9165034472",
+      "status": "passed",
+      "seconds": 36.274889647999984,
+      "cpu": 5.794689,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "a2ad68f6996d2921277972b6ff3889fa7310ab738f81114589a26e5bb2532d8a"
+      }
+    },
+    {
+      "key": "real-test-battle-9165034472",
+      "status": "passed",
+      "seconds": 60.62807297600003,
+      "cpu": 10.714737,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "432baf678d16462452cb994529527160b26afafbe22d9eeac366094a58e49607"
+      }
+    },
+    {
+      "key": "real-test-battle-9165149911",
+      "status": "passed",
+      "seconds": 49.22131396600005,
+      "cpu": 7.995024000000001,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "0f83b55ed41a5ae29cb1598b10955151c6a2c631827e418b8c38160aef5b00b3"
+      }
+    },
+    {
+      "key": "real-test-battle-9165199984",
+      "status": "passed",
+      "seconds": 42.10084406699997,
+      "cpu": 6.674095,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "46723edaec6e61c0d9cce496fafec98d4df17c7641eee8777954de4242cd98e1"
+      }
+    },
+    {
+      "key": "real-test-battle-9165249190",
+      "status": "passed",
+      "seconds": 32.42822746099997,
+      "cpu": 6.333281,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "f2d87c0d8095927776db9bff6b2bbd4f5b837c3628f5b282af89d4c652d0b1ba"
+      }
+    },
+    {
+      "key": "real-test-battle-9165539324",
+      "status": "failed",
+      "seconds": 50.92377968400001,
+      "cpu": 10.223364,
+      "output": {
+        "stderr.log": "211e5bb268c072e688f3aa437f36126e5b225a4f4611320f455e4eb2d2a58ecd",
+        "stdout.log": "f40771c5c3b738c43a2dfca799fb8f07f585f494844974d4522805754aad3f23"
+      }
+    },
+    {
+      "key": "real-test-battle-9165559999",
+      "status": "passed",
+      "seconds": 47.224706554000036,
+      "cpu": 8.462872,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "c536a4112a856f7abd100360cd1ce3bacaa0ca78aa4703e2a392860c695cf943"
+      }
+    },
+    {
+      "key": "real-test-battle-9165658871",
+      "status": "passed",
+      "seconds": 38.54621502599999,
+      "cpu": 6.7233719999999995,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "634ac3e9a1aa803d432c635a171ac2497eae182cf0ba25063e97680b78e71ebc"
+      }
+    },
+    {
+      "key": "real-test-battle-9165679289",
+      "status": "passed",
+      "seconds": 40.83160747799999,
+      "cpu": 6.893094,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "a409afcba61b01c395ad37a2adc311d7a54c0e86e6ef4fb6537e2c53c1b0a180"
+      }
+    },
+    {
+      "key": "real-test-battle-9165679734",
+      "status": "passed",
+      "seconds": 33.995215281000014,
+      "cpu": 6.222964,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "5149481f6bf78f3aef322d8e340cec004065ac20bd7652808e618b63c8864f67"
+      }
+    },
+    {
+      "key": "real-test-battle-9165679765",
+      "status": "passed",
+      "seconds": 33.37989337599999,
+      "cpu": 6.443218,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "a008e34df613a5cf8a697d20a02d52d292d5e4a967472694c68547b53fb0ad9c"
+      }
+    },
+    {
+      "key": "real-test-battle-9165769863",
+      "status": "passed",
+      "seconds": 38.86605442099995,
+      "cpu": 6.553428,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "2c1569f1ce2d7fc8299d1ae90aede67a3da0308d9a60e5def728eeb0384c6645"
+      }
+    },
+    {
+      "key": "real-test-battle-9165841397",
+      "status": "passed",
+      "seconds": 28.54221534799994,
+      "cpu": 4.882894,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "614524afb92d4756e986148f3c8781b380d0c9420dd57bce40caf1a9b4aaa04f"
+      }
+    },
+    {
+      "key": "real-test-battle-9166399881",
+      "status": "passed",
+      "seconds": 25.457446366999996,
+      "cpu": 4.95351,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "babe6b3b154dd346246bcbcdc02e39af905a95b53254d280e4c687c7eefeacbb"
+      }
+    },
+    {
+      "key": "real-test-battle-9166429977",
+      "status": "passed",
+      "seconds": 25.172579683999995,
+      "cpu": 4.742897,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "cca5a63aa2eaf5331d983518a6dc144cfb28ff3fd954bd9b9d9ffa8d1227824a"
+      }
+    },
+    {
+      "key": "real-test-battle-9166599963",
+      "status": "passed",
+      "seconds": 37.756020396000004,
+      "cpu": 6.7028430000000006,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "8f117119eb8da8081556288aacd37cca66442b101562e45a590255dc78f5435b"
+      }
+    },
+    {
+      "key": "real-test-battle-9169499873",
+      "status": "passed",
+      "seconds": 56.91234202999994,
+      "cpu": 9.733269,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "d431a185f4d06b8e4cb43c5c2cefae0a27954cd1dff9b1e3b07fe5dfec6e57bb"
+      }
+    },
+    {
+      "key": "real-test-battle-9169723650",
+      "status": "passed",
+      "seconds": 38.688177098000075,
+      "cpu": 6.543346,
+      "output": {
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "e1d8daa1abb5a27869a02e3c1f461e29335957c842a6edd47e1ac8a64d002f25"
+      }
+    }
+  ],
+  "failure": "Error: 9165539324 item_red_ledger item_red_ledger badges missing removed"
+}
