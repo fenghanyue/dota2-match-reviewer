@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-function begin({d,cells,scene,fail,point,add}){
+function begin({d,b,cells,scene,fail,point,add}){
  function area(k,z,r,cell){
   const [a,end,i]=z;
   if(z[9]&(1024|2048)){
@@ -33,6 +33,15 @@ function begin({d,cells,scene,fail,point,add}){
   assert.ok(point(leg.cone,f[10],f[11])&&leg.cone[2]===f[18]&&
    Math.abs(leg.cone[3]-((1-progress)*f[18]+progress*f[19]))<.01,k+' projected half-width');
  }
+ function move(k,m,r){
+  const i=m[2];
+  // The first visible result must have both the log and packet.
+  const arrival=Math.max(m[0],m[1],b.casts[i][0]);
+  const actor=m[3];
+  const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===actor&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
+  if(x)r.counts[8]++;
+  else{fail(r,arrival,'位移终点');cells[i].errors.push('位移终点')}
+ }
  function target(i,c,k,r,add){
   const direct=cells[i].flights.filter(f=>f[5]===1&&f[2]===c[1]&&f[7]===c[5]&&f[16]===c[6]&&Math.abs(c[0]-f[0])<=70);
   if(!direct.length)return;
@@ -54,6 +63,6 @@ function begin({d,cells,scene,fail,point,add}){
    add('已隐去存疑指向');
   }
  }
- return {area,flight,target};
+ return {area,flight,move,target};
 }
 module.exports={begin};

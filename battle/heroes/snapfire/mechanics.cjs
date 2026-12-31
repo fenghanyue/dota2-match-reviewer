@@ -5,6 +5,26 @@ const signatures={
  snapfire_scatterblast:'弹道来源、速度与行程'
 };
 function begin({d,b,cells,scene,fail,point,add}){
+ function area(k,z,r,cell){
+  const [a,end,i]=z;
+  if(z[9]&(1024|2048)){
+   const ms=z[9]&2048?a:z[18];
+   r.counts[11]++;
+   const shown=x=>x.cast===i&&x.key===k&&point(x.point,z[4],z[5]);
+   if(scene(ms).areas.some(x=>x.impact&&shown(x)))r.counts[12]++;
+   else fail(r,ms,'瞬发落点');
+  }
+  if(z[9]&2048)return;
+  const t=Math.max(a,z[14]);
+  r.counts[2]++;
+  const same=v=>v.cast===i&&v.owner===z[3]&&!v.impact&&v.from===a&&
+   (!(z[9]&512)||point(v.axis,z[16],z[17])&&point(v.point,z[4],z[5]));
+  const x=scene(t).areas.find(same);
+  if(x&&t<end&&x.shape===z[13])r.counts[3]++;
+  else{fail(r,t,'区域起点');cell.errors.push('区域起点')}
+  if(scene(end).areas.some(same))
+   throw Error(d.id+' '+k+' region survives its end '+end);
+ }
  function flight(k,f,leg){
   if(!(f[18]>0&&f[19]>0))return;
   const progress=Math.min(1,Math.hypot(leg.head[0]-f[10],leg.head[1]-f[11])/f[16]);
@@ -19,6 +39,13 @@ function begin({d,b,cells,scene,fail,point,add}){
   const x=scene(arrival).moves.find(v=>v.cast===i&&v.actor===actor&&point(v.origin,m[4],m[5])&&point(v.dest,m[6],m[7]));
   if(x)r.counts[8]++;
   else{fail(r,arrival,'位移终点');cells[i].errors.push('位移终点')}
+ }
+ function channel(h,r){
+  const i=h[2];
+  const instant=h[0]===h[1]&&h[7]===-1;
+  if(scene(h[0]).channels.some(x=>x.cast===i&&!!x.interrupted===instant)&&
+     !scene(h[1]).channels.some(x=>x.cast===i&&!x.interrupted))r.counts[10]++;
+  else{fail(r,h[0],'引导边界');cells[i].errors.push('引导边界')}
  }
  function target(i,c,k,r,add){
   const direct=cells[i].flights.filter(f=>f[5]===1&&f[2]===c[1]&&f[7]===c[5]&&f[16]===c[6]&&Math.abs(c[0]-f[0])<=70);
@@ -91,6 +118,6 @@ function begin({d,b,cells,scene,fail,point,add}){
    return;
   }
  }
- return {flight,move,target,check};
+ return {area,flight,move,channel,target,check};
 }
 module.exports={signatures,begin};
