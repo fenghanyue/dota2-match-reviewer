@@ -24,6 +24,22 @@ def digest(path):
     return h.hexdigest()
 
 
+def unpack(archive, stage):
+    """Use the archive's magic bytes even if the mirror renamed the file."""
+    with archive.open('rb') as stream:
+        magic = stream.read(8)
+    dem = stage / 'input.dem'
+    if magic.startswith(b'PBDEMS2\0'):
+        dem = archive
+    elif magic.startswith((b'\x28\xb5\x2f\xfd', b'BZh')):
+        decoder = 'bzip2' if magic.startswith(b'BZh') else 'zstd'
+        with dem.open('wb') as output:
+            subprocess.run([decoder, '-dc', '--', archive], stdout=output, check=True)
+    else:
+        raise ValueError(f'Bad DEM header in {archive}')
+    return dem
+
+
 def collect(args, row, extras):
     match = row['id']
     sources = sorted(p for p in args.demos.glob(match + '*')
@@ -38,17 +54,7 @@ def collect(args, row, extras):
     before = time.monotonic()
     with tempfile.TemporaryDirectory(dir=args.out) as path:
         stage = Path(path)
-        with archive.open('rb') as stream:
-            magic = stream.read(8)
-        dem = stage / 'input.dem'
-        if magic.startswith(b'PBDEMS2\0'):
-            dem = archive
-        elif magic.startswith((b'\x28\xb5\x2f\xfd', b'BZh')):
-            decoder = 'bzip2' if magic.startswith(b'BZh') else 'zstd'
-            with dem.open('wb') as output:
-                subprocess.run([decoder, '-dc', '--', archive], stdout=output, check=True)
-        else:
-            raise ValueError(f'Bad DEM header in {archive}')
+        dem = unpack(archive, stage)
         work = stage / 'raw'
         subprocess.run(['java', '-XX:ActiveProcessorCount=1', '-Xmx1300m',
                         f'-Djava.io.tmpdir={stage}', '-cp', args.classpath,

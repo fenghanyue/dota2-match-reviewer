@@ -1,6 +1,5 @@
 package io.github.fenghanyue.dotareplay;
 
-import static io.github.fenghanyue.dotareplay.ReplayFields.*;
 import java.io.*;
 import java.util.*;
 import skadistats.clarity.Clarity;
@@ -10,9 +9,12 @@ import skadistats.clarity.processor.runner.*;
 import skadistats.clarity.source.MappedFileSource;
 
 // Use the selected unit at the exact packet of an upgrade discrepancy.
-// This runner does not instantiate the battle exporter. In particular,
-// owning the modifier and selecting an Invoker orb are separate facts.
+// Route every requested slot through its own diagnostic on the same packet pass.
 public final class UpgradeAudit {
+    interface Probe {
+        List<String> fields(ReplayExport game, int slot, int handle);
+    }
+
     private final ReplayExport game;
     private final Set<Integer> ticks;
 
@@ -26,10 +28,14 @@ public final class UpgradeAudit {
         if (synthetic || !ticks.remove(t)) return;
         for (int i = 0; i < game.roster.heroes.length; i++) {
             var hero = game.roster.heroes[i];
-            if (hero == null || !"invoker".equals(game.roster.heroNames[i])) continue;
+            String id = game.roster.heroNames[i];
+            if (hero == null || id == null) continue;
+            Probe probe = BattleAuditRegistry.UPGRADES.get(id);
+            if (probe == null) continue;
             int handle = hero.getHandle();
-            System.out.println(String.join("\t", game.id, "" + t, "" + i, "" + handle,
-                "" + game.upgrades.hasUpgrade(handle, true), "" + n(hero, "m_nScepterUpgradeID")));
+            var fields = new ArrayList<>(List.of(game.id, "" + t, "" + i, "" + handle));
+            fields.addAll(probe.fields(game, i, handle));
+            System.out.println(String.join("\t", fields));
         }
     }
 

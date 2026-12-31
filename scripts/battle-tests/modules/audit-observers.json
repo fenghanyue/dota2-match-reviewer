@@ -1,6 +1,8 @@
 {
   "paths": [
     "scripts/BattleAuditRun.java",
+    "scripts/UpgradeAudit.java",
+    "scripts/audit-battle-upgrades.py",
     "scripts/BattleTrioAudit.java",
     "scripts/AimAudit.java",
     "scripts/ConnectionAudit.java",

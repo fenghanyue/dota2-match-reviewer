@@ -1,7 +1,7 @@
 """Compare cast upgrade flags with the roster's upgrade track at the packet tick.
 
 Run with the original DEM directory, output TSV path and one or more directories
-of compact exports. Only an Invoker discrepancy requires re-reading a DEM.
+of compact exports. Read the DEM only when a registered diagnostic requests packet evidence.
 """
 import argparse
 from bisect import bisect_right
@@ -15,30 +15,49 @@ import subprocess
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-PARSER = HERE.parent / 'parser'
-FIELDS = '主英雄施放 其他主体 神杖标记 魔晶标记 双标记 与当时相符 祈求者待选 其他差异 当时未知 与终场不同'.split()
+AUDITS = runpy.run_path(str(HERE / 'battle-tests/audits.py'))
+RULES = {owner: runpy.run_path(str(folder / 'upgrade.py'))
+         for owner, folder, _ in AUDITS['upgrades']()}
+FIELDS = ['主英雄施放', '其他主体', '神杖标记', '魔晶标记', '双标记', '与当时相符',
+          *(rule['COLUMN'] for rule in RULES.values()), '其他差异', '当时未知', '与终场不同']
+if len(set(FIELDS)) != len(FIELDS):
+    raise ValueError('Duplicate upgrade report column')
 
 
-def raw_choices(folder, sample, ticks, tmp):
-    """Return the selected Invoker's Scepter status and orb ID at each requested tick."""
-    deps = Path(os.environ['CLARITY_DEPS_DIR']).resolve() / '*'
-    if not (tmp / 'io/github/fenghanyue/dotareplay/UpgradeAudit.class').exists():
-        sources = [runpy.run_path(str(PARSER / 'sources.py'))['write_args'](tmp), HERE / 'UpgradeAudit.java']
-        subprocess.run(['javac', '-proc:none', '-cp', deps, '-d', tmp, *sources], check=True)
-    locate = runpy.run_path(str(HERE / 'export-battle-samples.py'))['locate']
-    src = locate(folder, sample)
-    demo = tmp / 'upgrade.dem'
-    with demo.open('wb') as f:
-        subprocess.run(['zstd', '-qdc', src], stdout=f, check=True)
-    result = subprocess.run(['java', '-Xmx1g', '-cp', str(tmp) + os.pathsep + str(deps),
-                             'io.github.fenghanyue.dotareplay.UpgradeAudit', demo,
-                             *map(str, sorted(ticks))], stdout=subprocess.PIPE, text=True, check=True)
+def parse_records(lines, match, ticks):
     records = {}
-    for line in result.stdout.splitlines():
-        match, tick, slot, unit, scepter, choice = line.split('\t')
-        if match != sample['id'] or int(tick) not in ticks:
+    for line in lines:
+        sample, tick, slot, unit, *fields = line.split('\t')
+        if sample != match or int(tick) not in ticks or not fields:
             raise ValueError(line)
-        records[int(tick), int(slot), int(unit)] = (scepter, choice)
+        key = (int(tick), int(slot), int(unit))
+        if key in records and records[key] != tuple(fields):
+            raise ValueError(f'Conflicting observations for {key}')
+        records[key] = tuple(fields)
+    return records
+
+
+def raw_choices(folder, sample, ticks, tmp, classpath=None, proof=None):
+    """Collect all requested slots and ticks with one packet pass."""
+    if classpath is None:
+        deps = Path(os.environ['CLARITY_DEPS_DIR']).resolve() / '*'
+        if not (tmp / 'io/github/fenghanyue/dotareplay/UpgradeAudit.class').exists():
+            build = runpy.run_path(str(HERE / 'build-battle-audits.py'))['write']
+            subprocess.run(['javac', '-proc:none', '--release', '17', '-encoding', 'UTF-8',
+                            '-cp', deps, '-d', tmp, '@' + str(build(tmp))], check=True)
+        classpath = str(tmp) + os.pathsep + str(deps)
+    locate = runpy.run_path(str(HERE / 'export-battle-samples.py'))['locate']
+    unpack = runpy.run_path(str(HERE / 'collect-battle-evidence.py'))['unpack']
+    with tempfile.TemporaryDirectory(dir=tmp) as stage:
+        demo = unpack(locate(folder, sample), Path(stage))
+        result = subprocess.run(['java', '-Xmx1g', '-cp', classpath,
+                                 'io.github.fenghanyue.dotareplay.UpgradeAudit', demo,
+                                 *map(str, sorted(ticks))], stdout=subprocess.PIPE, text=True, check=True)
+    records = parse_records(result.stdout.splitlines(), sample['id'], ticks)
+    if proof:
+        proof.mkdir(parents=True, exist_ok=True)
+        with (proof / (sample['id'] + '.tsv')).open('x', encoding='utf8', newline='') as output:
+            output.write(result.stdout)
     return records
 
 
@@ -76,19 +95,22 @@ def measure(d, probe):
             counts['与终场不同'] += 1
         if now == flags:
             counts['与当时相符'] += 1
-        elif d['heroNames'][slot] == 'invoker' and (flags & 2) and (flags ^ now) == 2:
-            pending.append(c)
         else:
-            counts['其他差异'] += 1
-    if pending:
-        raw = probe({c[8] for c in pending})
-        for c in pending:
-            result = raw.get((c[8], c[2], c[5]))
-            if result == ('true', '0'):
-                counts['祈求者待选'] += 1
-                details.append(f"{d['battle']['names'][c[1]]}@{c[0]}#{c[8]}")
+            rule = RULES.get(d['heroNames'][slot])
+            if rule and rule['needs_probe'](flags, now):
+                pending.append((rule, c))
             else:
                 counts['其他差异'] += 1
+    if pending:
+        raw = probe({c[8] for _, c in pending})
+        for rule, c in pending:
+            result = raw.get((c[8], c[2], c[5]))
+            detail = rule['explain'](d, c, result)
+            if detail is None:
+                counts['其他差异'] += 1
+            else:
+                counts[rule['COLUMN']] += 1
+                details.append(detail)
     return [d['id'], *[counts[k] for k in FIELDS], '|'.join(details) or '—']
 
 
@@ -97,6 +119,8 @@ def main():
     p.add_argument('dems', type=Path)
     p.add_argument('output', type=Path)
     p.add_argument('exports', type=Path, nargs='+')
+    p.add_argument('--classpath', help='precompiled test observers, parser classes and Clarity dependencies')
+    p.add_argument('--proof', type=Path, help='save the exact per-tick diagnostic rows used in this run')
     args = p.parse_args()
     with (HERE / 'fixtures/battle/samples.csv').open() as f:
         samples = {r['id']: r for r in csv.DictReader(f)}
@@ -110,7 +134,8 @@ def main():
                 d = json.load(source)
             if d['id'] != f.stem or f.stem not in samples:
                 raise ValueError(f'Unexpected match {f}')
-            out.append(measure(d, lambda ticks: raw_choices(args.dems, samples[f.stem], ticks, Path(stage))))
+            out.append(measure(d, lambda ticks: raw_choices(
+                args.dems, samples[f.stem], ticks, Path(stage), args.classpath, args.proof)))
             del d
             print(f.stem, *out[-1][1:-1], flush=True)
     with args.output.open('w', encoding='utf-8', newline='') as f:

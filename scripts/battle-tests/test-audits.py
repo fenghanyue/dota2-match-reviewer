@@ -1,7 +1,9 @@
 """Validate raw observers against the fixed corpus without parsing a DEM."""
+import bz2
 import csv
 from pathlib import Path
 import runpy
+import tempfile
 
 root = Path(__file__).resolve().parents[2]
 registry = runpy.run_path(str(root / 'scripts/battle-tests/audits.py'))
@@ -22,4 +24,31 @@ for owner, spec in registry['registrations']():
         source = directory / (reader['java'] + '.java')
         if not source.is_file():
             raise ValueError(f'Unowned audit source {source}')
+# Exercise the same archive reader used by the extra tick diagnostics.
+unpack = runpy.run_path(str(root / 'scripts/collect-battle-evidence.py'))['unpack']
+with tempfile.TemporaryDirectory() as stage:
+    directory = Path(stage)
+    archive = directory / 'sample.dem'
+    raw = b'PBDEMS2\0payload'
+    for payload in (raw, bz2.compress(raw)):
+        archive.write_bytes(payload)
+        if unpack(archive, directory).read_bytes() != raw:
+            raise ValueError('Altered decompressed observations')
+    archive.write_bytes(b'bad header')
+    try:
+        unpack(archive, directory)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Unrecognized archive accepted')
+read = runpy.run_path(str(root / 'scripts/audit-battle-upgrades.py'))['parse_records']
+line = 'id\t19\t1\t42\traw'
+if read([line], 'id', {19}) != {(19, 1, 42): ('raw',)}:
+    raise AssertionError('Unexpected tick identity')
+for invalid in ([line.replace('id', 'other')], [line.replace('19', '20')], [line, line + '2']):
+    try:
+        read(invalid, 'id', {19})
+    except ValueError:
+        continue
+    raise AssertionError('Conflicting or unrelated tick observation accepted')
 print(f'PASS {len(observers)} observers, {len(samples)} replays, {sum(map(len, optional.values()))} ledger observations')

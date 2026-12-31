@@ -7,5 +7,6 @@
       "java": "InvokerAudit",
       "ledger": "docs/battle/invoker.tsv"
     }
-  ]
+  ],
+  "upgrade": "InvokerUpgradeAudit"
 }

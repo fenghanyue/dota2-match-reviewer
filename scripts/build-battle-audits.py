@@ -35,6 +35,7 @@ def registry(directory):
                 raise ValueError(f'Invalid companion stream {key}')
             companions[key] = f'if (name.equals({json.dumps(key)})) return new {item["java"]}(out);'
     reports = [f'new {part["java"]}()' for part in AUDITS['ordered']('columns')]
+    probes = [f'Map.entry({json.dumps(id)},new {name}())' for id, _, name in AUDITS['upgrades']()]
     generated = directory / 'BattleAuditRegistry.java'
     generated.write_text(f"""package io.github.fenghanyue.dotareplay;
 
@@ -45,6 +46,7 @@ final class BattleAuditRegistry {{
     static final Set<String> ENTITIES = {entries('entities')};
     static final Map<String,String> MODIFIERS = {entries('modifiers', True)};
     static final Set<String> DAMAGE = {entries('damage')};
+    static final Map<String,UpgradeAudit.Probe> UPGRADES = Map.ofEntries({','.join(probes)});
     static List<BattleAuditRun.Source> sources() {{
         return List.of({','.join(rows)});
     }}

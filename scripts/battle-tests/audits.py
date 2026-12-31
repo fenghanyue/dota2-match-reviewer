@@ -55,3 +55,17 @@ def ledgers():
             next(rows)  # first row is the published column header
             result[item['name']] = {row[0] for row in rows if row}
     return result
+
+
+def upgrades():
+    for owner, declaration in registrations():
+        if 'upgrade' not in declaration:
+            continue
+        name = declaration['upgrade']
+        if not re.fullmatch('[A-Z][A-Za-z0-9]+', name):
+            raise ValueError(f'Invalid upgrade reader for {owner}')
+        directory, = (ROOT / 'battle').glob(f'*/{owner}/audit')
+        for file in (directory / (name + '.java'), directory / 'upgrade.py'):
+            if not file.is_file():
+                raise ValueError(f'Missing {file}')
+        yield owner, directory, name
