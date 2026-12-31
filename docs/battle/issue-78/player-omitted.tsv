@@ -1,2 +1,2 @@
 match	beforeSha256	afterSha256	status	positions	frames	menus	statusPanels	canvasOps	canvasLabels	mapPins	viewOwners	activeHeroes	inactiveHeroCalls	detail
-9165249190	24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8	24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8	MATCH	331	4008	24	40080	2471744	12639	18065	81	axe,bex,crystal_maiden,furion,invoker,riki,shadow_shaman,spirit_breaker,tiny,windrunner	0	exact
+9165249190	24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8	24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8	MATCH	331	4008	24	40080	2473526	12639	18065	81	axe,bex,crystal_maiden,furion,invoker,riki,shadow_shaman,spirit_breaker,tiny,windrunner	0	exact

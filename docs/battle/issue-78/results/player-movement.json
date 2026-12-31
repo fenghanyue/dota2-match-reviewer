@@ -1,0 +1,60 @@
+{
+  "baseline": "13d3fb0411a32e19add21643a75953ef4d528b49",
+  "regressionCheckout": "f3e086688510a6ae9be2ca825e4dab764685c0cf",
+  "regressionDrawSha256": "182e7dca90088d583210256aa9ca91b48b96e5b4198667168d5cf033758a70c8",
+  "repair": "d2d589a8fa7ce164d46d417e38513d039d4f3495",
+  "restoredCheckout": "0fbaf13648aa4a0593b5b9d8904a3587b36d7a76",
+  "restoredDrawSha256": "4e0de40411f3b4552eeb51d283557aa82c30fe36ea61fd9f7dc2719575e91ae7",
+  "scales": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "matches": [
+    {
+      "match": "9165249190",
+      "inputSha256": "24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8",
+      "matchedFramesBeforeDifference": 1095,
+      "firstDifference": "Error: all/293.868/1/all/2.ops.length old=672 new=639",
+      "commandsBefore": [
+        1605,
+        672,
+        556,
+        324
+      ],
+      "commandsDuringRegression": [
+        1605,
+        639,
+        523,
+        291
+      ],
+      "arrowsDuringRegression": 1,
+      "requiredArrows": 2,
+      "restoredFrames": 4008,
+      "restoredOps": 2473526
+    },
+    {
+      "match": "9165424925",
+      "inputSha256": "de163c83f67d5cf879b6629d236ee6421b3f8f68255c25ff24d7cf47e2f19b42",
+      "matchedFramesBeforeDifference": 558,
+      "firstDifference": "Error: all/156.715/3/all/4.ops.length old=241 new=208",
+      "commandsBefore": [
+        1569,
+        493,
+        241,
+        125
+      ],
+      "commandsDuringRegression": [
+        1569,
+        493,
+        208,
+        92
+      ],
+      "arrowsDuringRegression": 0,
+      "requiredArrows": 1,
+      "restoredFrames": 4152,
+      "restoredOps": 2439463
+    }
+  ]
+}
