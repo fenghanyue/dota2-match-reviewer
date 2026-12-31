@@ -53,6 +53,7 @@ class Job:
     variant: str
     ids: tuple
     status: str
+    supplement: str = None
 
     def data(self):
         if self.status != 'passed':
@@ -71,6 +72,7 @@ def jobs(run, registry, inputs):
         raise ValueError(f'Unfinished or unplanned tests in {run}')
     options = definitions['options']
     inputs.append({'run': str(run), 'legacy': options['legacySuite'], 'checkout': options['root'],
+                   'supplement': options.get('supplement'),
                    'plan': sha256(plan.read_bytes()).hexdigest(), 'results': sha256(rows.read_bytes()).hexdigest()})
     routed = 0
     for key, test in tests.items():
@@ -93,9 +95,24 @@ def jobs(run, registry, inputs):
         elif row['status'] not in ('failed', 'missing'):
             raise ValueError(f'Unknown test status for {key}')
         routed += 1
-        yield Job(run, key, row['stage'], output, variant, ids, row['status'])
+        yield Job(run, key, row['stage'], output, variant, ids, row['status'], options.get('supplement'))
     if not routed:
         raise ValueError(f'No map outputs in {run}')
+
+
+def verify_supplement(old, job):
+    log = (job.run / job.key / 'stdout.log').read_bytes().splitlines()
+    observations = [json.loads(line[9:]) for line in log if line.startswith(b'OBSERVED ')]
+    if len(observations) != 1:
+        raise ValueError(f'Incomplete supplemental observation for {job.key}')
+    proof, = observations
+    error = (old.run / old.key / 'stderr.log').read_bytes()
+    if proof.get('errorHash') != sha256(error).hexdigest():
+        raise ValueError(f'Changed original error for {job.key}')
+    target = proof['failed']
+    if job.ids != (target['id'],) or not any(
+            row['handle'] == target['handle'] and row['ms'] == target['ms'] for row in proof['observed']):
+        raise ValueError(f'Original failure missing from supplemental evidence for {job.key}')
 
 
 def load(runs, retries, registry, audit):
@@ -105,6 +122,8 @@ def load(runs, retries, registry, audit):
             for job in jobs(folder.resolve(), registry, audit['inputs']):
                 old = selected.get(job.key)
                 if not retry:
+                    if job.supplement:
+                        raise ValueError(f'Supplement needs an original test result for {job.key}')
                     if old:
                         raise ValueError(f'Duplicate test run {job.key}')
                     selected[job.key] = job
@@ -112,6 +131,10 @@ def load(runs, retries, registry, audit):
                 if not old or job.key in replaced or job.ids != old.ids or job.output != old.output or job.variant != old.variant:
                     raise ValueError(f'Retry must keep the original group for {job.key}')
                 replaced.add(job.key)
+                if job.supplement:
+                    if old.status != 'failed' or Path(job.supplement).resolve() != old.run:
+                        raise ValueError(f'Wrong original result for {job.key}')
+                    verify_supplement(old, job)
                 if old.status == 'passed' and old.data() != job.data():
                     raise ValueError(f'Changed successful result for {job.key}')
                 audit['retries'].append({'key': job.key, 'original': str(old.run), 'status': old.status,

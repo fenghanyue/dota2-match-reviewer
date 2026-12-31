@@ -1,5 +1,6 @@
 """Offline contracts for complete runner provenance, group sizes and private callbacks."""
 import json
+from hashlib import sha256
 from pathlib import Path
 import sys
 import tempfile
@@ -71,6 +72,30 @@ class Reports(unittest.TestCase):
         self.assertEqual(self.audit['counts'], {'rows': 3, 'teleports/units': 2})
         self.assertEqual((work / 'rows/2.pass').read_bytes(), b'PASS 2 {"n":42}\n')
         self.assertEqual(self.audit['files']['rows/2.pass']['source'], str(self.root / 'fixed'))
+
+    def test_supplement_keeps_the_failed_source(self):
+        run = self.fixture('failed', failure='row-2')
+        supplement = self.fixture('supplement', ('2',), False)
+        plan = supplement / 'plan.json'
+        content = json.loads(plan.read_bytes())
+        content['options']['supplement'] = str(run)
+        plan.write_text(json.dumps(content), encoding='utf8')
+        error = run / 'row-2/stderr.log'
+        error.write_bytes(b'failure at 5')
+        info = {'failed': {'id': '2', 'ms': 5, 'handle': 7}, 'observed': [{'ms': 5, 'handle': 7}],
+                'errorHash': sha256(error.read_bytes()).hexdigest()}
+        log = supplement / 'row-2/stdout.log'
+        log.write_text('OBSERVED ' + json.dumps(info) + '\nPASS 2 {}\n', encoding='utf8')
+        self.collect([run], [supplement])
+        with self.assertRaisesRegex(ValueError, 'needs an original'):
+            load([supplement], [], self.registry, self.audit)
+        info['observed'][0]['ms'] += 1
+        log.write_text('OBSERVED ' + json.dumps(info) + '\nPASS 2 {}\n', encoding='utf8')
+        with self.assertRaisesRegex(ValueError, 'missing from supplemental'):
+            load([run], [supplement], self.registry, self.audit)
+        error.write_bytes(b'changed failure')
+        with self.assertRaisesRegex(ValueError, 'Changed original'):
+            load([run], [supplement], self.registry, self.audit)
 
     def test_output_and_invocation_must_be_exact(self):
         run = self.fixture('archive')

@@ -223,6 +223,27 @@ python3 scripts/measure-map-units.py results/map-work results/map
 
 迁移时另用构造数据复现完整 147 局结构，逐字节对比 `13d3fb0` 和新脚本输出的 18 张表，并对错误的数量、时间边界、位置、重叠判定和错误来源等 33 组改动确认两版均拒绝。真实对局的运行记录单列。
 
+### 旧版兵野飞行核对中的替代图层
+
+`13d3fb0` 的 `scripts/test-battle-units.cjs` 第 108 行会检查每条追踪兵野的飞行，要求中点时在最终的 `flights` 数组中恰有一条。两种已确认的表现会把这条记录换到其他图层。
+
+- [凯的爪钩](../full-map/legion-kez-clinkz.md#凯)有有效的粒子锚点时以钩爪连线替代普通飞行。其[专项验收](../../../battle/heroes/kez/tracks.cjs)根据粒子坐标、速度、视野、挂住状态和实际移动时间检查钩尖、拖尾及消失时刻。缺少锚点时继续核对普通飞行。
+- [玛西的回身踢](../full-map/marci-enchantress-enigma.md#玛西)在取得位移证据后以接近和弹跳的分段箭头替代。其[专项验收](../../../battle/heroes/marci/tracks.cjs)按各段的主体、句柄、起止位置、可见性和落地时间核对，同行单位另验轨迹。缺少位移证据时继续核对普通飞行。
+
+两项都先在原始中点查找真实的入画飞行，再核对最终场景。前者完整保留原有的句柄、生命周期、高亮和计数断言。后者按来源检查最终图层、时间边界上下 1 毫秒、三视角、回拖、错位置、重复绘制和信息隐藏。每次有观察器的查询与没有观察器的最终场景全字段对比。同一飞行只能计一次。
+
+9166522960 是两种表现同场的例子。32,783 毫秒，飞行 1073741879 的目标句柄为 12436080，实际画面是凯的钩爪。930,366 毫秒的另一条中点及 9166399977 的 1,658,166 毫秒回身踢中点均比本体的首帧早 1 毫秒，必须在首帧才出现对应表现。单独核对用以下命令。
+
+```bash
+node scripts/run-battle-tests.cjs --module unit-observers --out results/unit-observers
+node battle/heroes/kez/test.cjs
+node battle/heroes/marci/test.cjs
+node battle/units/mud_golem_rock_destroy/test.cjs
+node scripts/recheck-unit-projections.cjs --results results/previous --out results/projection-checks
+```
+
+最后一条命令只读取旧版已经失败的记录，校验 `13d3fb0` 的测试与播放代码摘要，先复现完全相同的原断言错误，再在旧模型观察替换前后的两层。确认替代关系成立后，对原始中点查询使用已核对的入画记录，再次调用原版完整的 `checkTargets` 并与独立结果核对。输出含原错误文件摘要、每项观察、原始计数以及独立的状态。收集旧版表格时把 `--retry results/projection-checks` 与原 `--results` 一起传入。单独输入补充报告、篡改错误日志或对应关系不匹配都会失败。
+
 ## 修改一项测试
 
 1. 在对应来源的 `test.cjs` 或 `*Test.java` 中加入单独构造和故意错误的反例。已有脚本可保留命令行，在同一目录的 `checks*.cjs` 中修改断言。

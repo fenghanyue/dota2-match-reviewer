@@ -4,6 +4,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),readline=require('node:readline');
 const {load}=require('./battle-tests/player.cjs');
 const {specialists}=require('./battle-tests/specialists.cjs');
+const {beforeProjection}=require('./battle-tests/flight-layer.cjs');
 const registry=specialists('tracks'),checks={},sources=new Map(),checksByMatch=new Map();
 for(const [id,rule] of registry.byId){
  if(rule.key){
@@ -20,6 +21,12 @@ for(const [id,rule] of registry.byId){
  }
 }
 const reports=[...registry.byId.values()].filter(rule=>rule.report);
+const counted=[...sources.values()].filter(rule=>rule.counters).sort((a,b)=>a.rank-b.rank);
+for(const rule of counted){
+ assert.ok(Number.isInteger(rule.rank));
+ assert.equal(typeof rule.sent,'function');
+ assert.equal(typeof rule.selected,'function');
+}
 function checkTracks(d,model){
  const {index}=model,{tracks,names}=d.creeps;
  assert.ok(index.hasCreeps&&tracks.length>0&&names.length>0);
@@ -56,7 +63,8 @@ function checkTracks(d,model){
  for(const verify of checksByMatch.get(d.id)||[])verify({d,lookup,index,model});
  return {counts,samples,jumps,bytes:Buffer.byteLength(JSON.stringify(d.creeps))};
 }
-function checkTargets(d,{index,run,at}){
+function checkTargets(d,model,onReplacement){
+ const {index,run,at}=model;
  const api=run('BattleIndex'),saved=JSON.stringify(index.p);
  for(const g of ['item','skill'])api.select(index.p,g,'all');
  index.p.layers.attacks=true;
@@ -67,23 +75,29 @@ function checkTargets(d,{index,run,at}){
  }
  let spells=0,attacks=0,ended=0,other=0;
  const counters={};
- for(const rule of [...sources.values()].sort((a,b)=>a.rank-b.rank))Object.assign(counters,rule.counters);
+ for(const rule of counted)Object.assign(counters,rule.counters);
  const b=d.battle;
  for(const f of b.flights){
   if(f[5]===2||f[0]>=f[1])continue;
   const t=Math.floor((f[0]+f[1])/2),handle=f[8];
   const rule=sources.get(b.names[f[2]]);
-  rule?.sent(f,counters);
+  if(rule?.counters)rule.sent(f,counters);
   const r=life.get(handle)?.find(x=>x[5]<=f[0]&&f[0]<x[4]);
   if(!r){other++;continue}
-  const visible=at(t/1000).flights.filter(q=>q.handle===f[9]&&q.from===f[0]&&q.cast===f[6]);
+  const scene=at(t/1000);
+  // A source can prove a deliberate replacement on the final map. Retain
+  // the original, independent checks on its incoming flight and unit ring.
+  const replaced=rule?.project?.(d,model,f,t,scene);
+  const flights=replaced?beforeProjection(model,t,'all',scene):scene.flights;
+  const visible=flights.filter(q=>q.handle===f[9]&&q.from===f[0]&&q.cast===f[6]);
   assert.equal(visible.length,1,d.id+' flight '+f[9]+' at '+t);
   assert.equal(visible[0].targetHandle,handle);
+  if(replaced)onReplacement?.(t,visible[0]);
   const selected=index.unitsAt(t,visible).filter(u=>u.targeted);
   if(r[4]<=t){assert.equal(selected.length,0);ended++;continue}
   assert.equal(selected.length,1);
   assert.equal(selected[0].handle,handle);
-  rule?.selected(f,counters);
+  if(rule?.counters)rule.selected(f,counters);
   if(f[5]===1)spells++;else attacks++;
  }
  Object.assign(index.p,JSON.parse(saved));
@@ -127,6 +141,9 @@ async function compare(d,index,file){
  return result;
 }
 async function main(){
+ if(process.argv[2]==='--observe-original'){
+  return require('./battle-tests/original-units.cjs').recheck(process.argv.slice(3),checkTargets);
+ }
  const [file,snapshots,boots]=process.argv.slice(2);
  const input=fs.readFileSync(file),d=JSON.parse(input),model=load(d);
  const proof=checkTracks(d,model);

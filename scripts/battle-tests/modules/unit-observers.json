@@ -1,0 +1,12 @@
+{
+  "paths": [
+    "scripts/test-battle-units.cjs",
+    "scripts/recheck-unit-projections.cjs",
+    "scripts/battle-tests/flight-layer.cjs",
+    "scripts/battle-tests/original-units.cjs",
+    "scripts/battle-tests/test-flight-layer.cjs"
+  ],
+  "tests": [
+    {"script": "scripts/battle-tests/test-flight-layer.cjs"}
+  ]
+}
