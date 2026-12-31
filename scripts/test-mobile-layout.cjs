@@ -76,15 +76,7 @@ async function checkLayout(runCases) {
     stack('.viewer .top', '.viewer .score', '.map', '#roster', '.ctrl');
     const board = find('#roster');
     check(find('#card').hidden && board.querySelectorAll('.unit').length === 10, 'Missing global hero rows');
-    check(board.querySelectorAll('.piece').length === 60, 'Expected six inventory slots per hero');
-    for (const unit of board.querySelectorAll('.unit')) {
-      check(
-        unit.querySelectorAll('.piece').length === 6 &&
-          unit.querySelector('.lamp') &&
-          (unit.querySelectorAll('.aghLight').length === 2 || unit.querySelector('.agh-pair.missing')),
-        'Incomplete hero row ' + unit.dataset.pick
-      );
-    }
+    runCases('rosterSlots', {board, check});
     fits('.viewer,#roster,.camp,.unit,.heroBrief,.kit,.ctrl,.toolbar');
   }
 
@@ -488,8 +480,7 @@ async function checkLayout(runCases) {
   controls('[data-a^="board:"]');
   find('[data-a="board:0"]').click();
   const gear = find('.gear');
-  check(gear.querySelectorAll('.gearBag .replay-art').length === 3, 'missing backpack slots');
-  check(gear.querySelectorAll('.aghLight').length === 2 && !gear.textContent.includes('正反补'), 'missing upgrades');
+  runCases('gearSlots', {gear, check});
   check(gear.scrollWidth <= gear.clientWidth + 1, 'inventory overflow');
   find('[data-a="board:4"]').click();
   visible('.routePoint');
@@ -504,11 +495,7 @@ async function checkLayout(runCases) {
   find('[data-a="board:5"]').click();
   visible('.talentTree');
   check(frame.contentDocument.querySelectorAll('.talentTree').length === 10, 'missing talent trees');
-  find('[data-a="tree:5"]').click();
-  visible('#talents-5 .treeHead');
-  find('#talents-5 .talentPick.later').click();
-  check(find('#sheet .learnDetail').textContent.includes('后补'), 'later talent details missing');
-  find('[data-a="close"]').click();
+  runCases('laterTalent', {find, visible, check});
   check(find('.reportBody').scrollWidth <= find('.reportBody').clientWidth + 1, 'board overflow');
   for (const id of [1, 2, 3]) {
     find('[data-a="board:' + id + '"]').click();

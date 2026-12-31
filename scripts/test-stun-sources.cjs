@@ -4,28 +4,6 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict'),
   path = require('node:path');
 const src = require('./player-source.cjs').replay();
-const replay = process.argv[2]
-  ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
-  : {
-      heroNames: ['beastmaster', 'doom_bringer', 'ogre_magi'],
-      teams: [2, 2, 3],
-      events: [
-        [100, 1, 'modifier_add', 'beastmaster', 'ogre_magi', 'modifier_stunned', 1, 3, false, null, 5],
-        [
-          120,
-          2,
-          'modifier_add',
-          'npc_dota_beastmaster_hawk',
-          'ogre_magi',
-          'modifier_rooted',
-          1,
-          0.4,
-          false,
-          'beastmaster_hawk_dive',
-          5
-        ]
-      ]
-    };
 const cases = require('./player-cases.cjs').open('status', __filename);
 const names = cases.labels('spells');
 const effect = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../web/data.js'), 'utf8') + '\nReplay.effect', {
@@ -43,14 +21,18 @@ const mock = {
   esc: s => s,
   visible: () => false
 };
-const c = vm.createContext({Replay: mock, fixture: replay});
-vm.runInContext(src + '\ndata=fixture;frames=[];events=fixture.events;packState();', c);
-function inspect(hero, time, side = 'all') {
-  Object.assign(c, {hero, time, side});
-  return vm.runInContext('seekTime=time;view=side;statusIcons(data.heroNames.indexOf(hero))', c);
+function open(replay) {
+  const c = vm.createContext({Replay: mock, fixture: replay});
+  vm.runInContext(src + '\ndata=fixture;frames=[];events=fixture.events;packState();', c);
+  return function inspect(hero, time, side = 'all') {
+    Object.assign(c, {hero, time, side});
+    return vm.runInContext('seekTime=time;view=side;statusIcons(data.heroNames.indexOf(hero))', c);
+  };
 }
 if (process.argv[2]) {
+  const replay = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  const inspect = open(replay);
   assert.equal(String(replay.id), '9165234123');
   cases.run('replay', {replay, inspect, names});
   console.log('PASS imported stun and root attribution');
-} else cases.run('synthetic', {inspect});
+} else cases.run('synthetic', {open});

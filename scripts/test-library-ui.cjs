@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 const catalog = JSON.parse(read('scripts/catalog-7.42.json'));
 const html = read('web/library.html');
+const cases = require('./player-cases.cjs').open('review', __filename);
 
 function storage() {
   const values = new Map();
@@ -173,11 +174,9 @@ async function test() {
   click('save');
   assert.equal(el('mask').hidden,true);
   assert.equal(review.me(mine),0);
-  assert.match(content('banner'),/我的比赛[\s\S]*主宰[\s\S]*胜利[\s\S]*9 \/ 1 \/ 5/);
-  for (const term of ['主宰','剑圣','Jugg','Juggernaut','#'+mine.id]) {
-    search(term);
-    assert.deepEqual(ids(),[mine.id],term);
-  }
+  cases.run('aliases', {content, search, ids, mine});
+  search('#'+mine.id);
+  assert.deepEqual(ids(),[mine.id],'#'+mine.id);
   search('team.b');
   assert.equal(el('banner').hidden,true);
   assert.deepEqual(ids(),[pro.id]);

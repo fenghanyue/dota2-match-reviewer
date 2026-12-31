@@ -225,7 +225,7 @@ async function load(data, search, android) {
   gear.read("setView('dire')");
   cases.run('cooldown', {gear});
   gear.click('jump');
-  assert.equal(gear.read('seekTime'), 10, 'gear jump uses the observed main-slot time');
+  cases.run('gearJump', {gear});
   assert.match(gear.read('reportLink(true)'), /filter=gear/);
 
   const buy = await load(replay, '?t=23.7&v=rad&filter=buyback&focus=1&tick=711');
@@ -303,7 +303,7 @@ async function load(data, search, android) {
   const fog = await load(sample, '?t=0&v=rad');
   const unit = () => fog.read('rosterUnit(1,frames[idx][2][1])');
   assert.match(unit(), /尚无可见记录/);
-  assert.doesNotMatch(unit(), /item-boots|已生效|<b>2<\/b>/);
+  cases.run('noObservation', {unit});
   fog.read("setView('dire')");
   assert.match(unit(), /lamp off.*未学习大招/);
   fog.read("seek(10);setView('rad')");
@@ -313,7 +313,7 @@ async function load(data, search, android) {
   fog.read("setView('all')");
   assert.match(unit(), /lamp blue/);
   cases.run('observer', {unit});
-  assert.match(unit(), /<em>57<\/em>/);
+  cases.run('timing', {unit});
   fog.click('prev');
   assert.match(unit(), /lamp green/);
   cases.run('rewind', {unit});
@@ -337,7 +337,7 @@ async function load(data, search, android) {
     );
     cases.run('opened', {real});
     real.click('jump');
-    assert.equal(real.read('seekTime'), 1839.167);
+    cases.run('replayDeath', {real});
     cases.run('deaths', {real});
     assert.equal(real.read('reportLink(false)'), 'index.html?source=import&matchId=9165034472');
     real.click('back');

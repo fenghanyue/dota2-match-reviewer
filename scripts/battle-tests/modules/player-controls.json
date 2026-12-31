@@ -100,10 +100,16 @@
         "item_blink",
         "item_black_king_bar",
         "item_pogo_stick",
-        "item_tpscroll"
+        "item_tpscroll",
+        "item_blood_grenade",
+        "item_quelling_blade",
+        "item_smoke_of_deceit"
       ],
       "select": "player",
-      "args": []
+      "args": [],
+      "events": [
+        "events_inventory"
+      ]
     },
     {
       "script": "scripts/test-replay-cooldown.cjs",
@@ -111,7 +117,10 @@
         "item_blink",
         "item_black_king_bar",
         "item_pogo_stick",
-        "item_tpscroll"
+        "item_tpscroll",
+        "item_blood_grenade",
+        "item_quelling_blade",
+        "item_smoke_of_deceit"
       ],
       "select": "player",
       "stage": "real",
@@ -121,7 +130,10 @@
       "args": [
         "{file}"
       ],
-      "each": true
+      "each": true,
+      "events": [
+        "events_inventory"
+      ]
     },
     {
       "script": "scripts/test-replay-tp.cjs",
@@ -182,7 +194,8 @@
       ],
       "events": [
         "events_world",
-        "events_structures"
+        "events_structures",
+        "events_inventory"
       ],
       "select": "player",
       "stage": "page",

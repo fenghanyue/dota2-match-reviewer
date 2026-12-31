@@ -58,7 +58,7 @@ cases.run('pair', {Replay, lamp});
 const old = render(sample());
 assert.doesNotMatch(old.gear, /正反补|class="permanent"/);
 assert.match(old.economy, /正反补/);
-assert.match(old.info(0), /背包.*item:0:6.*item:0:7/);
+cases.run('backpack', {old});
 cases.run('badges', {old, lamp, render, sample, Replay});
 const consumed = render(
   sample({

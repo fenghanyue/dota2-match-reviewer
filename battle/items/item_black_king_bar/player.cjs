@@ -2,6 +2,12 @@
 const assert = require('node:assert/strict');
 module.exports = {
   'test-replay-controls': {
+    timing({unit}) {
+      assert.match(unit(), /<em>57<\/em>/);
+    },
+    gearJump({gear}) {
+      assert.equal(gear.read('seekTime'), 10, 'gear jump uses the observed main-slot time');
+    },
     lastSeen({node}) {
       assert.doesNotMatch(node('#roster').innerHTML, /black_king_bar/);
     },

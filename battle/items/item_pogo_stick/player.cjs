@@ -18,6 +18,17 @@ module.exports = {
     }
   },
   'test-replay-cooldown': {
+    recording({recording, select, has, render}) {
+      if (String(recording.id) !== '9165034472') return;
+      select(0);
+      assert(!has(render('all', 619.667), 'pogo_stick', '14.8'));
+      assert(has(render('all', 620.167), 'pogo_stick', '14.8'));
+      assert(has(render('all', 620.667), 'pogo_stick', '14.3'));
+      assert.doesNotMatch(render(recording.teams[0] === 2 ? 'dire' : 'rad', 620.667), /<em>/);
+      assert(has(render('all', 634.8), 'pogo_stick', '0.2'));
+      assert(!has(render('all', 635.167), 'pogo_stick', '0.2'));
+      assert(has(render('all', 620.167), 'pogo_stick', '14.8'));
+    },
     synthetic({html, has}) {
       assert(has(html, 'pogo_stick', '34.1'), 'pogo_stick');
     }

@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict');
 module.exports = {
   'test-replay-backpack': {
-    replay({backpack, render, inGearRow, element}) {
+    replay({backpack, render, inGearRow, element, select}) {
+      select('sniper');
       let html;
       html = render('all', 132.667);
       assert.match(backpack(html), /item-wraith_band\.png/);

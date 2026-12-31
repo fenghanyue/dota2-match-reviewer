@@ -7,6 +7,15 @@ module.exports = {
     }
   },
   'test-breakdown': {
+    credited({death, data}) {
+      const part = '1,375';
+      assert.ok(death.includes(part), part + ' not in death sheet');
+      if (Array.isArray(data.extraDamage)) {
+        const row = /class="bdName">宙斯<\/span>(?:(?!class="bdName")[\s\S])*?<b class="num">1,375<\/b>/;
+        assert.match(death, row);
+        assert.doesNotMatch(death.replaceAll(part, '0'), row);
+      }
+    },
     recap({recap}) {
       assert.match(recap, /眩晕 · 雷击/);
     },

@@ -108,7 +108,8 @@ app.click('time');
 app.click('period:0');
 const received = app.click('mode:1');
 assert.match(received, /来自敌方英雄<\/span><b class="num">220</);
-for (const source of ['普通攻击', '幻象', '未标明技能']) assert.ok(received.includes(source));
+cases.run('source', {received});
+assert.ok(received.includes('未标明技能'));
 assert.match(app.click('mode:2'), /阵亡 2 次/);
 const recap = app.click('death:1');
 cases.run('recap', {recap, received});
@@ -129,8 +130,7 @@ assert.match(missing.render(), /没有可归属/);
 const repeated = mount({...fixture, heroNames: ['axe', 'axe', 'zuus', 'invoker'], extraDamage: undefined});
 assert.match(repeated.render(), /没有可归属/);
 const pregame = mount({...fixture, events: [], extraDamage: [[1, -98, 0, 2, null, 10, 'axe', false, 1]]});
-assert.match(pregame.render(), /普通攻击/);
-assert.doesNotMatch(pregame.render(), /召唤单位/);
+cases.run('pregame', {pregame});
 console.log('PASS damage attribution, opponent selection, time boundaries, death windows and replay links');
 
 if (process.argv[2]) {
@@ -139,18 +139,14 @@ if (process.argv[2]) {
   Replay.expandFrames(data);
   const sample = mount(data, 2);
   sample.render();
-  assert.match(sample.click('mode:2'), /阵亡 9 次/);
+  const deaths = sample.click('mode:2');
+  cases.run('deathCount', {deaths});
   const death = sample.click('death:5');
   cases.run('replay', {death, data});
-  for (const part of ['1,375', '913', '104']) {
-    assert.ok(death.includes(part), part + ' not in death sheet');
-  }
-  if (Array.isArray(data.extraDamage)) {
-    assert.match(death, /承受伤害 · 2,625/);
-  }
+  cases.run('credited', {death, data});
+  cases.run('damageTotal', {death, data});
   sample.click('replay');
-  assert.equal(sample.links[0].tick, 62416);
-  assert.equal(sample.links[0].t, 1839.167);
+  cases.run('deathJump', {sample});
   let matches = 0;
   for (const [i, summary] of data.summary.entries()) {
     sample.panel.select(i);

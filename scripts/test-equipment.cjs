@@ -60,7 +60,7 @@ function groups(row) {
   }
 }
 groups(test);
-assert.equal(E.arrange(test, 1, false).flatMap(g => g.items).length, 5);
+cases.run('filters', {E, test});
 const file = process.argv[2] || path.join(__dirname, '../data/replay.json');
 if (fs.existsSync(file)) {
   const data = JSON.parse(fs.readFileSync(file));
@@ -69,7 +69,7 @@ if (fs.existsSync(file)) {
   for (const row of roster) groups(row);
   if (String(data.id) === '9165034472' && data.purchases?.length) {
     assert.equal(roster.length, 10);
-    assert.equal(roster.flat().filter(e => e.kind === '购买 / 合成').length, 495);
+    cases.run('records', {roster});
     cases.run('replay', {roster});
     console.log('PASS 10 heroes, 495 shop entries, Blink delivery and both Battle Fury timings');
   }

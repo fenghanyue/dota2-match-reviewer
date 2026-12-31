@@ -39,6 +39,15 @@ module.exports = {
     }
   },
   'test-breakdown': {
+    credited({death, data}) {
+      const part = '913';
+      assert.ok(death.includes(part), part + ' not in death sheet');
+      if (Array.isArray(data.extraDamage)) {
+        const row = /class="bdName">虚空假面<\/span>(?:(?!class="bdName")[\s\S])*?<b class="num">913<\/b>/;
+        assert.match(death, row);
+        assert.doesNotMatch(death.replaceAll(part, '0'), row);
+      }
+    },
     replay({death, data}) {
       assert.ok(death.includes('虚空假面 击杀'));
       if (Array.isArray(data.extraDamage)) {
@@ -47,6 +56,13 @@ module.exports = {
     }
   },
   'test-mobile-layout': {
+    laterTalent({find, visible, check}) {
+      find('[data-a="tree:5"]').click();
+      visible('#talents-5 .treeHead');
+      find('#talents-5 .talentPick.later').click();
+      check(find('#sheet .learnDetail').textContent.includes('后补'), 'later talent details missing');
+      find('[data-a="close"]').click();
+    },
     stream({find, check}) {
       check(
         find('#battleCanvas')?.width > 0 && find('.battleCard')?.textContent.includes('5 人受控'),

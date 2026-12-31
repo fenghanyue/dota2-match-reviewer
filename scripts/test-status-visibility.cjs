@@ -27,12 +27,12 @@ function check(replay) {
     return vm.runInContext('seekTime=time;view=selectedView;statusIcons(data.heroNames.indexOf(hero))', c);
   };
 }
-const ev = (t, type, source, mod, n, dur, mask) => [
+const ev = (target, t, type, source, mod, n, dur, mask) => [
   t,
   t,
   `modifier_${type}`,
   source,
-  'dragon_knight',
+  target,
   mod,
   n,
   dur,

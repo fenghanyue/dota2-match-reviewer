@@ -64,7 +64,7 @@ const cases = require('./player-cases.cjs').open('controls', __filename);
   if (process.argv[2]) {
     context.recording = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     vm.runInContext(
-      "data=Replay.expandFrames(recording);frames=data.frames;events=[];who=data.heroNames.indexOf('sniper');packState();",
+      "data=Replay.expandFrames(recording);frames=data.frames;events=[];packState();",
       context
     );
     const select = name => vm.runInContext('who=data.heroNames.indexOf(' + JSON.stringify(name) + ')', context);

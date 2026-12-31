@@ -14,6 +14,9 @@ module.exports = {
     }
   },
   'test-replay-controls': {
+    noObservation({unit}) {
+      assert.doesNotMatch(unit(), /item-boots|已生效|<b>2<\/b>/);
+    },
     lastSeen({node}) {
       assert.match(node('#roster').innerHTML, /item-boots/);
     },

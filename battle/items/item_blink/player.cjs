@@ -37,6 +37,9 @@ module.exports = {
     }
   },
   'test-report': {
+    equipmentName({r}) {
+      assert.match(r.html(), /闪烁匕首/);
+    },
     history({s, sheet}) {
       s.click('profile:4:1');
       assert.match(sheet(), /at:4:860.133/);

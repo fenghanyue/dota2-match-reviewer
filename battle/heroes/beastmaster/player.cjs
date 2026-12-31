@@ -14,7 +14,27 @@ module.exports = {
         assert.match(inspect(events[0][4], events[0][1] + 0.05), new RegExp(names[skill]));
       }
     },
-    synthetic({inspect}) {
+    synthetic({open}) {
+      const inspect = open({
+        heroNames: ['beastmaster', 'doom_bringer', 'ogre_magi'],
+        teams: [2, 2, 3],
+        events: [
+          [100, 1, 'modifier_add', 'beastmaster', 'ogre_magi', 'modifier_stunned', 1, 3, false, null, 5],
+          [
+            120,
+            2,
+            'modifier_add',
+            'npc_dota_beastmaster_hawk',
+            'ogre_magi',
+            'modifier_rooted',
+            1,
+            0.4,
+            false,
+            'beastmaster_hawk_dive',
+            5
+          ]
+        ]
+      });
       assert.match(inspect('ogre_magi', 1.1), /眩晕 · 技能来源未记录/);
       assert.doesNotMatch(inspect('ogre_magi', 1.1), /原始咆哮/);
       assert.match(inspect('ogre_magi', 2.1), /兽王的猛禽 · 俯冲炸弹 · 定身/);

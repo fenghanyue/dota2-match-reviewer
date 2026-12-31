@@ -1,6 +1,15 @@
 'use strict';
 const assert = require('node:assert/strict');
 module.exports = {
+  'test-library-ui': {
+    aliases({content, search, ids, mine}) {
+      assert.match(content('banner'), /我的比赛[\s\S]*主宰[\s\S]*胜利[\s\S]*9 \/ 1 \/ 5/);
+      for (const term of ['主宰', '剑圣', 'Jugg', 'Juggernaut']) {
+        search(term);
+        assert.deepEqual(ids(), [mine.id], term);
+      }
+    }
+  },
   'test-status-stacks': {
     spells: {juggernaut_bladeform: '剑心犹在'},
     synthetic({load, e}) {
@@ -156,6 +165,18 @@ module.exports = {
     }
   },
   'test-breakdown': {
+    deathJump({sample}) {
+      assert.equal(sample.links[0].tick, 62416);
+      assert.equal(sample.links[0].t, 1839.167);
+    },
+    damageTotal({death, data}) {
+      if (Array.isArray(data.extraDamage)) {
+        assert.match(death, /承受伤害 · 2,625/);
+      }
+    },
+    deathCount({deaths}) {
+      assert.match(deaths, /阵亡 9 次/);
+    },
     replay({death}) {
       assert.ok(death.includes('剑圣 · 30:49 阵亡'));
     }
@@ -184,6 +205,9 @@ module.exports = {
     }
   },
   'test-replay-controls': {
+    replayDeath({real}) {
+      assert.equal(real.read('seekTime'), 1839.167);
+    },
     opened({real}) {
       assert.match(real.node('#skip').innerHTML, /6\/9/);
       assert.match(real.node('#jump').innerHTML, /重看阵亡.*30:49/);

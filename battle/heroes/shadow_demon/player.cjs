@@ -8,10 +8,10 @@ module.exports = {
         heroNames: ['dragon_knight'],
         teams: [2],
         events: [
-          ev(1, 'add', 'rubick', m, 1, 10, 15),
-          ev(1, 'stack_event', 'rubick', m, 1, 10, 15),
-          ev(7, 'stack_event', 'rubick', m, 2, 10, 5),
-          ev(12, 'remove', null, m, 0, 10, 5)
+          ev('dragon_knight', 1, 'add', 'rubick', m, 1, 10, 15),
+          ev('dragon_knight', 1, 'stack_event', 'rubick', m, 1, 10, 15),
+          ev('dragon_knight', 7, 'stack_event', 'rubick', m, 2, 10, 5),
+          ev('dragon_knight', 12, 'remove', null, m, 0, 10, 5)
         ]
       });
       assert.match(f('dragon_knight', 8), /rubick.*暗影剧毒.*<em>2<\/em>/);

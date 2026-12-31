@@ -7,8 +7,8 @@ module.exports = {
         heroNames: ['dragon_knight'],
         teams: [2],
         events: [
-          ev(1, 'add', 'npc_dota_goodguys_tower1_mid', 'modifier_tower_aura_bonus', 0, 0.5, 15),
-          ev(4, 'remove', 'npc_dota_goodguys_tower1_mid', 'modifier_tower_aura_bonus', 0, 0.5, 15)
+          ev('dragon_knight', 1, 'add', 'npc_dota_goodguys_tower1_mid', 'modifier_tower_aura_bonus', 0, 0.5, 15),
+          ev('dragon_knight', 4, 'remove', 'npc_dota_goodguys_tower1_mid', 'modifier_tower_aura_bonus', 0, 0.5, 15)
         ]
       });
       assert.match(tower('dragon_knight', 2), /天辉防御塔 · 防御塔光环.*tower-aura-glyph/);
@@ -21,13 +21,13 @@ module.exports = {
         t4 = 'npc_dota_goodguys_tower4';
       const wrong = 'npc_dota_badguys_tower4';
       const flow = events => check({heroNames: ['dragon_knight'], teams: [2], events});
-      const begin = ev(2, 'add', t3, aura, 0, 0.5, 15),
-        end = ev(5, 'remove', t4, aura, 0, 0.5, 15);
-      const wrongEnd = ev(5, 'remove', wrong, aura, 0, 0.5, 15);
+      const begin = ev('dragon_knight', 2, 'add', t3, aura, 0, 0.5, 15),
+        end = ev('dragon_knight', 5, 'remove', t4, aura, 0, 0.5, 15);
+      const wrongEnd = ev('dragon_knight', 5, 'remove', wrong, aura, 0, 0.5, 15);
       assert.match(flow([begin, end])('dragon_knight', 4), /tower-aura-glyph/);
       assert.equal(flow([begin, end])('dragon_knight', 5), '');
       assert.equal(flow([begin, wrongEnd])('dragon_knight', 4), ''); // nominal .5s only
-      assert.equal(flow([begin, ev(3, 'add', t1, aura, 0, 0.5, 15), end])('dragon_knight', 4), ''); // ambiguous
+      assert.equal(flow([begin, ev('dragon_knight', 3, 'add', t1, aura, 0, 0.5, 15), end])('dragon_knight', 4), ''); // ambiguous
     },
     imported({d}) {
       const draw = d,
@@ -70,6 +70,9 @@ module.exports = {
     }
   },
   'test-report': {
+    lane({back}) {
+      assert.match(back.html(), /夜魇下路一塔/);
+    },
     objective({s}) {
       const filter = 'barracks',
         h = 7,
@@ -99,13 +102,16 @@ module.exports = {
       const event = [12, 0.4, 'tower', 'windrunner', 'npc_dota_badguys_tower2_mid'];
       const packed = evalWith('packTowers(input,fixture,logs)', {input: sites, fixture: frames, logs: [event]});
       const render = (at, side, f) =>
-        evalWith('seekTime=t;view=s;constMap=new Map(f[3].map(r=>[r[0],r]));obj.map(site=>tower(site,constMap)).join("")', {
-          t: at,
-          s: side,
-          f,
-          obj: packed,
-          constMap: null
-        });
+        evalWith(
+          'seekTime=t;view=s;constMap=new Map(f[3].map(r=>[r[0],r]));obj.map(site=>tower(site,constMap)).join("")',
+          {
+            t: at,
+            s: side,
+            f,
+            obj: packed,
+            constMap: null
+          }
+        );
       for (const side of ['rad', 'dire', 'all']) {
         assert.match(render(0.39, side, frames[0]), /data-tower="7"/);
         assert.doesNotMatch(render(0.4, side, frames[0]), /data-tower="7"/);

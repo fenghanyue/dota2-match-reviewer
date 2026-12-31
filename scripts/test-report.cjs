@@ -169,7 +169,7 @@ async function setup(data, search, {sessionStorage = storage(), extra, resume, c
   assert.doesNotMatch(decorated.html(), /<img src=x>|unexpected/);
   cases.run('badges', {decorated});
   decorated.click('player:0');
-  assert.match(decorated.node('#sheet').innerHTML, /永久增益/);
+  cases.run('permanentSection', {decorated});
   await cases.runAsync('strength', {setup, roster, query});
   const tagged = await setup({...d, teamTags: ['Alpha', 'Beta & co.']}, query);
   assert.match(tagged.html(), /Beta &amp; co[.]/);
@@ -196,7 +196,7 @@ async function setup(data, search, {sessionStorage = storage(), extra, resume, c
   assert.equal(r.query().get('t'), '41');
   r.click('tab:1');
   assert.match(r.html(), /scoreBanner between compact/);
-  assert.match(r.html(), /闪烁匕首/);
+  cases.run('equipmentName', {r});
   r.click('board:1');
   assert.match(r.html(), /GPM <strong class="num">—/);
   r.click('player:8');
@@ -222,7 +222,7 @@ async function setup(data, search, {sessionStorage = storage(), extra, resume, c
   back.click('event:1');
   assert.equal(back.query().get('h'), '8', 'unfiltered kill follows the credited killer');
   back.click('filter:tower');
-  assert.match(back.html(), /夜魇下路一塔/);
+  cases.run('lane', {back});
   back.click('event:0');
   assert.equal(back.query().get('t'), '241');
   back.click('tab:2');
@@ -286,14 +286,14 @@ async function setup(data, search, {sessionStorage = storage(), extra, resume, c
   ranks.click('personal:0');
   checkRankTeams();
   const color = html => html.match(/id="rank3" style="--line:([^"]+)"/)[1];
-  const tiny = color(ranks.html());
+  const slotColor = color(ranks.html());
   scrub(ranks, 180);
   assert.equal(ranks.node('#rank3 .place').textContent, 1);
   assert.equal(ranks.node('#rank0 b').textContent, '—', 'missing hero never inherits an earlier value');
   assert.equal(ranks.node('#rank0 .place').textContent, 10);
   ranks.click('mode:3');
   checkRankTeams();
-  assert.equal(color(ranks.html()), tiny);
+  assert.equal(color(ranks.html()), slotColor);
   assert.deepEqual(
     Array.from(ranks.html().matchAll(/id="rank(\d)"/g), m => +m[1]),
     [4, 2, 9, 7, 6, 5, 3, 1, 0, 8]
@@ -302,7 +302,7 @@ async function setup(data, search, {sessionStorage = storage(), extra, resume, c
   assert.equal(ranks.node('#rank9 .place').textContent, 1, 'same level sorted by XP');
   assert.equal(ranks.node('#rank4 .place').textContent, 6);
   ranks.click('mode:2');
-  assert.equal(color(ranks.html()), tiny);
+  assert.equal(color(ranks.html()), slotColor);
   assert.ok(ranks.html().indexOf('id="rank9"') < ranks.html().indexOf('id="rank3"'));
   const extra = {
     matchId: d.id,
@@ -367,7 +367,7 @@ async function setup(data, search, {sessionStorage = storage(), extra, resume, c
       s.click('sortStats');
       assert.ok(s.html().indexOf('player:3') < s.html().indexOf('player:1'));
       s.click('player:9');
-      assert.match(sheet(), /背包/);
+      cases.run('playerBag', {sheet});
       cases.run('history', {s, sheet});
       cases.run('skills', {s, sheet, data});
       cases.run('matchups', {s, sheet});

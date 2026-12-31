@@ -165,10 +165,13 @@
         "invoker",
         "zuus",
         "juggernaut",
-        "faceless_void"
+        "faceless_void",
+        "sniper"
       ],
       "events": [
-        "events_world"
+        "events_world",
+        "events_attack",
+        "events_replicas"
       ],
       "select": "player",
       "args": []
@@ -180,10 +183,13 @@
         "invoker",
         "zuus",
         "juggernaut",
-        "faceless_void"
+        "faceless_void",
+        "sniper"
       ],
       "events": [
-        "events_world"
+        "events_world",
+        "events_attack",
+        "events_replicas"
       ],
       "select": "player",
       "stage": "real",
@@ -250,7 +256,11 @@
     },
     {
       "script": "scripts/test-library-ui.cjs",
-      "args": []
+      "args": [],
+      "owners": [
+        "juggernaut"
+      ],
+      "select": "player"
     },
     {
       "script": "scripts/test-replay-library-route.cjs",
