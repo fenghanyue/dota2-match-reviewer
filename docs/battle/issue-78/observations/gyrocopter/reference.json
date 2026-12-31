@@ -1,0 +1,231 @@
+{
+  "9166249995": {
+    "e56506a6": "d1cc7db96350944354e06c8c7fb6da49661af09cfeb70ee5deac6d89671bf132",
+    "13d3fb0": "aa7eb082e2fdd71f4c8ea53fc0b41de9f27158157d2a654e859a56382850ef7e",
+    "casts": {
+      "e56506a6": 3008,
+      "13d3fb0": 3008,
+      "gyrocopter": 88,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "dazzle_nothl_projection_end": 11,
+        "dazzle_poison_touch": 11,
+        "dazzle_shadow_wave": 11,
+        "dazzle_shallow_grave": 7,
+        "item_arcane_boots": 5,
+        "item_glimmer_cape": 1,
+        "item_holy_locket": 6,
+        "item_jidi_pollen_bag": 2,
+        "item_polliwog_charm": 1
+      },
+      "only13d3fb0": {
+        "dazzle_nothl_projection_end": 11,
+        "dazzle_poison_touch": 11,
+        "dazzle_shadow_wave": 11,
+        "dazzle_shallow_grave": 7,
+        "item_arcane_boots": 5,
+        "item_glimmer_cape": 1,
+        "item_holy_locket": 6,
+        "item_jidi_pollen_bag": 2,
+        "item_polliwog_charm": 1
+      }
+    },
+    "hits": {
+      "e56506a6": 4614,
+      "13d3fb0": 4732,
+      "gyrocopter": 734,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "rattletrap_hookshot": 9
+      },
+      "only13d3fb0": {
+        "dazzle_poison_touch": 26,
+        "dazzle_shadow_wave": 82,
+        "dazzle_shallow_grave": 8,
+        "rattletrap_hookshot": 11
+      }
+    }
+  },
+  "9168899965": {
+    "e56506a6": "a843895bd850d54ceced09a92f119107aa2b5bf794feec1650fd5db227b43b62",
+    "13d3fb0": "bc4d5a88a09cbdec2f7c4dc2f4d0ca6a23c9947d1fa4ff4738f3729b51e3df6b",
+    "casts": {
+      "e56506a6": 3418,
+      "13d3fb0": 3418,
+      "gyrocopter": 166,
+      "originalComparison": false,
+      "actorNamesResolved": true,
+      "onlyHistorical": {},
+      "only13d3fb0": {}
+    },
+    "hits": {
+      "e56506a6": 7180,
+      "13d3fb0": 7180,
+      "gyrocopter": 1066,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "shadow_shaman_shackles": 7
+      },
+      "only13d3fb0": {
+        "shadow_shaman_shackles": 7
+      }
+    }
+  },
+  "9168934050": {
+    "e56506a6": "a29be99f61fad97c252777746e709998ca92196ab211181a1639f37707c87779",
+    "13d3fb0": "1ea03b48468057718d86df669fb85f96566bd987599399269da38c16315cdb37",
+    "casts": {
+      "e56506a6": 3458,
+      "13d3fb0": 3458,
+      "gyrocopter": 160,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "legion_commander_overwhelming_odds": 10
+      },
+      "only13d3fb0": {
+        "legion_commander_overwhelming_odds": 10
+      }
+    },
+    "hits": {
+      "e56506a6": 10479,
+      "13d3fb0": 10608,
+      "gyrocopter": 900,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {},
+      "only13d3fb0": {
+        "clinkz_burning_barrage": 129
+      }
+    }
+  },
+  "9168999782": {
+    "e56506a6": "9912b86b5821461813d4d9de92ead02f2c0d2a2beacb6c22c9fe9f10ba1f79bd",
+    "13d3fb0": "4d28b6e2455391415704d96811fcb760b464f3cd06565e2e35b88a94c58ad944",
+    "casts": {
+      "e56506a6": 3825,
+      "13d3fb0": 3825,
+      "gyrocopter": 133,
+      "originalComparison": true,
+      "actorNamesResolved": true,
+      "onlyHistorical": {},
+      "only13d3fb0": {}
+    },
+    "hits": {
+      "e56506a6": 4889,
+      "13d3fb0": 4889,
+      "gyrocopter": 1167,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "ringmaster_impalement": 46,
+        "ringmaster_wheel": 12
+      },
+      "only13d3fb0": {
+        "ringmaster_impalement": 46,
+        "ringmaster_wheel": 12
+      }
+    }
+  },
+  "9169499971": {
+    "e56506a6": "c22fd2487fc61ae5376af9d1d9dedd4fd11602cb102b0dc0916db8969375dfea",
+    "13d3fb0": "a52b51c46bb2a25881d081dffea8bef1d33434d11741bf5103cc03c1323199ed",
+    "casts": {
+      "e56506a6": 2496,
+      "13d3fb0": 2496,
+      "gyrocopter": 84,
+      "originalComparison": false,
+      "actorNamesResolved": true,
+      "onlyHistorical": {},
+      "only13d3fb0": {}
+    },
+    "hits": {
+      "e56506a6": 5569,
+      "13d3fb0": 5643,
+      "gyrocopter": 325,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "axe_culling_blade": 5
+      },
+      "only13d3fb0": {
+        "axe_culling_blade": 5,
+        "clinkz_burning_barrage": 74
+      }
+    }
+  },
+  "9170099896": {
+    "e56506a6": "91dc7c9450bd2a72a479f4f6b8a008bff5bf6abce0adbd954ee96552807b8704",
+    "13d3fb0": "7520a4f655010a2bfe130a045c54d94415d8c2ced9a629eb45552f08d35234c8",
+    "casts": {
+      "e56506a6": 2796,
+      "13d3fb0": 2796,
+      "gyrocopter": 183,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "dazzle_nothl_projection_end": 5,
+        "dazzle_poison_touch": 3,
+        "dazzle_shadow_wave": 6,
+        "dazzle_shallow_grave": 2,
+        "item_arcane_boots": 1,
+        "item_guardian_greaves": 1,
+        "item_magic_wand": 1,
+        "item_mekansm": 1
+      },
+      "only13d3fb0": {
+        "dazzle_nothl_projection_end": 5,
+        "dazzle_poison_touch": 3,
+        "dazzle_shadow_wave": 6,
+        "dazzle_shallow_grave": 2,
+        "item_arcane_boots": 1,
+        "item_guardian_greaves": 1,
+        "item_magic_wand": 1,
+        "item_mekansm": 1
+      }
+    },
+    "hits": {
+      "e56506a6": 3454,
+      "13d3fb0": 3530,
+      "gyrocopter": 351,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {
+        "tidehunter_gush": 11
+      },
+      "only13d3fb0": {
+        "dazzle_poison_touch": 26,
+        "dazzle_shadow_wave": 47,
+        "dazzle_shallow_grave": 3,
+        "tidehunter_gush": 11
+      }
+    }
+  },
+  "9170099920": {
+    "e56506a6": "0bd5aff8333d80b39b2a84faea331c871484d11fdb9f2bc55b882332a20fc07c",
+    "13d3fb0": "46703b5a3730ef0a6c4bfe111dab5a6416df44ac4b2f36e0dfa4a8e87526313d",
+    "casts": {
+      "e56506a6": 3183,
+      "13d3fb0": 3183,
+      "gyrocopter": 134,
+      "originalComparison": false,
+      "actorNamesResolved": true,
+      "onlyHistorical": {},
+      "only13d3fb0": {}
+    },
+    "hits": {
+      "e56506a6": 6835,
+      "13d3fb0": 7047,
+      "gyrocopter": 1145,
+      "originalComparison": false,
+      "actorNamesResolved": false,
+      "onlyHistorical": {},
+      "only13d3fb0": {
+        "clinkz_burning_barrage": 212
+      }
+    }
+  }
+}

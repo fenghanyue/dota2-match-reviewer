@@ -133,6 +133,10 @@ node docs/battle/issue-78/observations/constructed.cjs
 node docs/battle/issue-78/observations/constructed.cjs --owner item_force_boots --mode player
 ```
 
+## 直升机的七份老录像
+
+[独立复核](observations/gyrocopter/README.md)保留原双参数命令、两列字典、历史差异、直升机自身精确行序、旧导弹和七局完整地图视野入口。
+
 ## 选局与失效
 
 固定样本由 [133 局](../../../scripts/fixtures/battle/samples.csv)、[14 局](../../../scripts/fixtures/battle/units.csv)和[18 局补充样本](../../../scripts/fixtures/battle/extra.csv)组成。目录 `exports` 中每局为 `比赛编号.json`。用已验证的原样本构造依赖表。
