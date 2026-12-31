@@ -37,3 +37,16 @@ try {
   fs.rmSync(folder, {recursive:true, force:true});
 }
 console.log('PASS per-game evidence, balanced changes, dropped category and duplicate input');
+
+const {compare} = require('./compare-example.cjs');
+const input = Buffer.from('{"id":"123","n":2}');
+const verify = (record, read) => ({id:record.id, n:read(record)});
+const a = record => ++record.n;
+const b = record => record.n + 1;
+const proof = compare('fixture', input, input, verify, a, b);
+assert.equal(proof.baselineHash, proof.exportedHash);
+assert.equal(proof.observations.n, 3);
+assert.throws(() => compare('fixture', input, Buffer.from('other'), verify, a, b), /inputs differ/);
+assert.throws(() => compare('fixture', input, input, verify, a, () => 4), /discrepancy/);
+assert.throws(() => compare('fixture', input, input, () => ({id:'321'}), a, b), /incorrect match/);
+console.log('PASS independent player inputs and source-only evidence comparison');
