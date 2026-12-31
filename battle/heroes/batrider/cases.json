@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-batrider.cjs"},
+  {"stage": "real","script": "scripts/test-battle-batrider.cjs","samples": ["9165679734","9166599963"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-batrider.cjs","samples": ["9165679734"],"args": ["{dir}","{out}"]}
+]

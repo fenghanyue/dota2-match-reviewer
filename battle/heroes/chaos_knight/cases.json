@@ -1,0 +1,3 @@
+[
+  {"stage": "page","script": "scripts/capture-battle-chaos.cjs","samples": ["9166565166","9167659908","9168599952","9170969872"],"args": ["{dir}","{out}"]}
+]

@@ -1,0 +1,67 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const {scope} = require('./scope.cjs');
+
+function measures(full) {
+  return ['samples', 'units', 'extra'].map(group => {
+    const regular = group === 'samples' && full;
+    return {
+      stage: 'measure', script: 'scripts/measure-battle.cjs', samples: group, variant: group,
+      args: [...(regular ? ['--full'] : []), '{out}', '{dir}'],
+      select: 'involved', env: {REPLAY_BOUNDARY_VISION: regular ? '0' : '1'}
+    };
+  });
+}
+
+function plan(catalog, options) {
+  const {suites, byId, history, groups} = catalog;
+  const impact = scope(catalog, options);
+  const tests = [...suites, ...measures(impact.full && !options.ids.length)];
+  tests.push({stage: 'bytes', script: 'byte-comparison', samples: 'all', each: true});
+  const jobs = [], names = new Set(), active = new Set(impact.ids);
+  const matches = (test, id) => {
+    if (test.when?.groups?.includes(byId.get(id).group)) return true;
+    if (!test.when?.keys) return true;
+    const file = path.join(options.replays, id + '.json');
+    // Missing inputs must surface as missing, never as an empty selection.
+    if (!fs.existsSync(file)) return true;
+    const text = fs.readFileSync(file, 'utf8');
+    return test.when.keys.some(key => text.includes(JSON.stringify(key)));
+  };
+  const register = (test, ids) => {
+    const basename = path.basename(test.script, path.extname(test.script));
+    const key = [test.stage, basename, test.variant, test.each ? ids[0] : null].filter(Boolean).join('-');
+    assert.match(key, /^[\w.-]+$/);
+    assert(!names.has(key), 'duplicate test ' + key);
+    names.add(key);
+    const old = test.legacy === 'map-upgrade' ? ids : (history.get(test.legacy) || []).map(r => r.id);
+    assert(!test.legacy || old.length, 'unregistered legacy data ' + key);
+    jobs.push({...test, key, ids, old});
+  };
+  for (const stage of options.stages) for (const test of tests) {
+    if (stage !== test.stage || (impact.module && test.module !== impact.module)) continue;
+    if (options.only.length && !options.only.includes(path.basename(test.script))) continue;
+    const direct = test.owners?.some(owner => impact.owners.includes(owner));
+    if (!test.samples) {
+      if (impact.full || impact.module || direct || (!test.owners && !test.module)) register(test, []);
+      continue;
+    }
+    let ids = Array.isArray(test.samples) ? test.samples : groups[test.samples];
+    assert(ids?.length && ids.every(id => byId.has(id)), 'unknown samples for ' + test.script);
+    assert.equal(new Set(ids).size, ids.length, 'duplicate samples for ' + test.script);
+    if (options.ids.length && !ids.some(id => options.ids.includes(id))) continue;
+    if (!impact.full && !direct && !ids.some(id => active.has(id))) continue;
+    if (test.each || test.select === 'involved') {
+      ids = ids.filter(id => (impact.full || active.has(id)) && (!options.ids.length || options.ids.includes(id)));
+    }
+    if (test.each) {
+      for (const id of ids) if (matches(test, id)) register(test, [id]);
+    } else if (ids.length) register(test, ids);
+  }
+  if (!jobs.length) throw Error('No applicable tests. Check the selected stage, scripts and samples.');
+  return {impact, jobs};
+}
+
+module.exports = {plan};

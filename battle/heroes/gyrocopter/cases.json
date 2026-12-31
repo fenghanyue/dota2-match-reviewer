@@ -1,0 +1,6 @@
+[
+  {"stage": "real","script": "scripts/test-battle-gyro-calldown.cjs","samples": ["9166249995","9168899965","9168934050","9168999782","9169499971","9170099896","9170099920"],"args": ["{dir}"]},
+  {"stage": "real","script": "scripts/test-battle-gyrocopter.cjs","samples": ["9166249995","9168899965","9168934050","9168999782","9169499971","9170099896","9170099920"],"args": ["{dir}","{old}"],"env": {"REPLAY_BOUNDARY_VISION": "1"},"legacy": "gyrocopter"},
+  {"stage": "real","script": "scripts/test-battle-homing-missile.cjs","samples": ["9166249995","9168899965","9168934050","9168999782","9169499971","9170099896","9170099920"],"args": ["{files}"]},
+  {"stage": "page","script": "scripts/capture-gyrocopter.cjs","samples": ["9166249995","9168999782"],"args": ["{dir}","{out}"]}
+]

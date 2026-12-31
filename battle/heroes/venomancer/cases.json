@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-venomancer.cjs"},
+  {"stage": "real","script": "scripts/test-battle-venomancer.cjs","samples": ["9165559999","9169499895","9169591966"],"args": ["{dir}","{old}"],"legacy": "venomancer"},
+  {"stage": "page","script": "scripts/capture-battle-venomancer.cjs","samples": ["9165559999","9169499895","9169591966"],"args": ["{dir}","{out}"]}
+]

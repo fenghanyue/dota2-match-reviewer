@@ -1,0 +1,6 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-mars.cjs"},
+  {"stage": "real","script": "scripts/test-battle-mars.cjs","samples": ["9165559999","9165777206","9166189874","9166189909","9166799960","9168079887","9168349947"],"args": ["{dir}","{old}","{dir}"],"legacy": "mars"},
+  {"stage": "page","script": "scripts/capture-battle-mars.cjs","samples": ["9165777206"],"args": ["{dir}","{out}","--extra"],"variant": "extra"},
+  {"stage": "page","script": "scripts/capture-battle-mars.cjs","samples": ["9165559999","9166189874","9166799960","9168079887","9168349947"],"args": ["{dir}","{out}"]}
+]

@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-centaur.cjs"},
+  {"stage": "real","script": "scripts/test-battle-centaur.cjs","samples": ["9164874958","9166399965","9166966955","9167530986","9167659908","9168162408","9168709901","9169199959","9169299987"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-centaur.cjs","samples": ["9166399965","9166966955","9167530986","9167659908","9168162408","9168709901"],"args": ["{dir}","{out}"],"env": {"CENTAUR_RIDE_ID": "9166966955","CENTAUR_RIDE_TIME": "2302.3"}}
+]

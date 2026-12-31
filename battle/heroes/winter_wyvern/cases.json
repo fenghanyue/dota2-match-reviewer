@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-wyvern.cjs"},
+  {"stage": "real","script": "scripts/test-battle-wyvern.cjs","samples": ["9166189909","9166249957"],"args": ["{dir}","{old}"],"legacy": "wyvern"},
+  {"stage": "page","script": "scripts/capture-battle-wyvern.cjs","samples": ["9166189909","9166249957"],"args": ["{dir}","{out}"]}
+]

@@ -1,0 +1,4 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-dragon-knight.cjs"},
+  {"stage": "real","script": "scripts/test-battle-dragon-knight.cjs","samples": ["9165034472","9168599941"],"args": ["{dir}"]}
+]

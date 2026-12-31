@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-terrorblade.cjs"},
+  {"stage": "real","script": "scripts/test-battle-terrorblade.cjs","samples": ["9166599965","9167119976","9169469888","9170099979"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-terrorblade.cjs","samples": ["9166599965","9167119976","9169469888"],"args": ["{dir}","{out}"]}
+]

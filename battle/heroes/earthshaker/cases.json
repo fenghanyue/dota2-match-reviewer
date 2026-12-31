@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-earthshaker.cjs"},
+  {"stage": "real","script": "scripts/test-battle-earthshaker.cjs","samples": ["9165149911","9165769863","9166522960"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9165149911","9165769863","9166522960"],"args": ["{dir}","{out}","earthshaker"],"variant": "earthshaker"}
+]

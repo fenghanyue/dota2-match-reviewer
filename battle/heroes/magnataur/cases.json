@@ -1,0 +1,6 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-magnus.cjs"},
+  {"stage": "real","script": "scripts/test-battle-magnus.cjs","samples": ["9165893347","9166522960","9166828402","9167119976","9167179997","9167599923","9167618065","9168509880","9169282064","9169723650","9169799833","9169799958","9169949906"],"args": ["{dir}","{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-magnus.cjs","samples": ["9165893347","9169282064"],"args": ["{dir}","{out}","--extra"],"variant": "extra"},
+  {"stage": "page","script": "scripts/capture-battle-magnus.cjs","samples": ["9166522960","9166828402","9167119976","9167618065"],"args": ["{dir}","{out}"]}
+]

@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-dazzle.cjs"},
+  {"stage": "real","script": "scripts/test-battle-dazzle.cjs","samples": ["9165559999","9167749591","9168899930"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-dazzle.cjs","samples": ["9165559999","9167749591","9168899930"],"args": ["{dir}","{out}"]}
+]

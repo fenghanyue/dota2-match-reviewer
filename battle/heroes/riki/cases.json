@@ -1,0 +1,6 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-riki.cjs"},
+  {"stage": "real","script": "scripts/test-battle-riki.cjs","samples": ["9165249190","9165424925","9165841397","9166019027","9166522945","9166599927","9166799984","9166909968","9167099869","9167530986","9167699894","9168466880","9169097400","9169799833","9169999913"],"args": ["{dir}","{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-riki.cjs","samples": ["9169097400"],"args": ["{dir}","{out}","--host"],"variant": "host"},
+  {"stage": "page","script": "scripts/capture-battle-riki.cjs","samples": ["9165249190","9165841397","9167099869"],"args": ["{dir}","{out}"]}
+]

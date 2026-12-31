@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-clinkz.cjs"},
+  {"stage": "real","script": "scripts/test-battle-clinkz.cjs","samples": ["9165769863","9166249886","9167449899","9168599952"],"args": ["{dir}","9165769863","9166249886","9167449899","9168599952"]},
+  {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9165769863","9166249886","9167449899"],"args": ["{dir}","{out}","clinkz"],"variant": "clinkz"}
+]

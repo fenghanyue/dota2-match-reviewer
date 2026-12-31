@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-antimage.cjs"},
+  {"stage": "real","script": "scripts/test-battle-antimage.cjs","samples": ["9165658871","9166399965","9166522899"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-antimage.cjs","samples": ["9165658871","9166399965","9166522899"],"args": ["{dir}","{out}"]}
+]

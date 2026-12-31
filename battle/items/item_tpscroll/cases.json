@@ -1,0 +1,4 @@
+[
+  {"stage": "real","script": "scripts/test-battle-teleports.cjs","samples": "samples","args": ["{out}/teleports.tsv","{dir}"],"variant": "samples","select": "involved"},
+  {"stage": "real","script": "scripts/test-battle-teleports.cjs","samples": "units","args": ["{out}/teleports.tsv","{dir}"],"variant": "units","select": "involved"}
+]

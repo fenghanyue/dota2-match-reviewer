@@ -1,0 +1,4 @@
+[
+  {"stage": "real","script": "scripts/test-battle-monkey-king.cjs","samples": ["9165199984","9165679765","9166999913","9168341861"],"args": ["{dir}"]},
+  {"stage": "raw","script": "scripts/test-battle-strikes.cjs","samples": "reference","args": ["{file}","{strikes}"],"each": true,"streams": ["strikes"],"when": {"keys": ["monkey_king_boundless_strike"]}}
+]

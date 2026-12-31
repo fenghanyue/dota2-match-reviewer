@@ -1,0 +1,7 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-razor.cjs"},
+  {"stage": "real","script": "scripts/test-battle-razor.cjs","samples": ["9168772455"],"args": ["{dir}","--refresher"],"variant": "refresher"},
+  {"stage": "real","script": "scripts/test-battle-razor.cjs","samples": ["9166249949","9166639742","9168115922","9168899930","9169339972"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-razor.cjs","samples": ["9168772455"],"args": ["{dir}","{out}","--refresher"],"variant": "refresher"},
+  {"stage": "page","script": "scripts/capture-battle-razor.cjs","samples": ["9166249949","9169339972"],"args": ["{dir}","{out}"]}
+]

@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-largo.cjs"},
+  {"stage": "real","script": "scripts/test-battle-largo.cjs","samples": ["9165935939","9168999782","9169723650","9169799958"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-largo.cjs","samples": ["9165935939","9168999782","9169723650"],"args": ["{dir}","{out}"]}
+]

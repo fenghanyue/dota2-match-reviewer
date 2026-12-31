@@ -1,0 +1,8 @@
+[
+  {"stage": "real","script": "scripts/test-battle-invoker-blast.cjs","samples": ["9165034472","9166828402"],"args": ["{dir}"]},
+  {"stage": "real","script": "scripts/test-battle-invoker-meteor.cjs","samples": ["9165034472","9165149911","9165249190","9166599963","9166828402","9167099957","9167618065","9168079887","9168079939","9168299909","9168509880","9168539206","9168599973","9169129975","9169499873","9169499955","9169789860"],"args": ["{dir}"]},
+  {"stage": "offline","script": "scripts/test-battle-invoker-states.cjs"},
+  {"stage": "real","script": "scripts/test-battle-invoker-states.cjs","samples": ["9165034472"],"args": ["{file}"]},
+  {"stage": "offline","script": "scripts/test-battle-invoker.cjs"},
+  {"stage": "raw","script": "scripts/test-battle-invoker.cjs","samples": ["9165034472","9165149911","9165249190","9166599963","9166828402","9167099957","9167618065","9168079887","9168079939","9168299909","9168509880","9168539206","9168599973","9169129975","9169499873","9169499955","9169789860"],"args": ["--table","{raw}","{files}"],"stream": "invoker","extension": "out"}
+]

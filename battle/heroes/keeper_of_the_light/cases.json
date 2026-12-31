@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-keeper.cjs"},
+  {"stage": "real","script": "scripts/test-battle-keeper.cjs","samples": ["9166399965","9168899965"],"args": ["{dir}","{old}"],"legacy": "keeper"},
+  {"stage": "page","script": "scripts/capture-battle-keeper.cjs","samples": ["9166399965","9168899965"],"args": ["{dir}","{out}"]}
+]

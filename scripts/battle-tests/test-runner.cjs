@@ -1,0 +1,82 @@
+// Small deterministic tests for impact selection, legacy inputs and exit codes.
+// The checkouts, streams and replay ids are independent of Dota mechanics.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const {gzipSync} = require('node:zlib');
+const {catalog, root} = require('./catalog.cjs');
+const {parse} = require('../run-battle-tests.cjs');
+const {plan} = require('./plan.cjs');
+const {stageInputs, digest} = require('./inputs.cjs');
+
+function registration() {
+  const registry = catalog({legacySuite: true});
+  assert.deepEqual(['samples', 'units', 'extra'].map(k => registry.groups[k].length), [133, 14, 18]);
+  const scripts = fs.readdirSync(path.join(root, 'scripts'))
+    .filter(name => /^(test-battle(-.+)?|capture-.+)\.cjs$/.test(name) && name !== 'capture-battle-scenes.cjs');
+  const included = new Set(registry.suites.map(test => path.basename(test.script)));
+  for (const script of scripts) assert(included.has(script), 'unregistered script ' + script);
+  for (const suite of registry.suites) {
+    for (const id of suite.owners || []) assert(registry.owners.has(id), 'unknown owner ' + id);
+    assert(fs.existsSync(path.join(root, suite.script)), 'missing script ' + suite.script);
+  }
+  const offline = (...args) => plan(registry, parse(['--stage', 'offline', '--plan', ...args]));
+  const owner = [...registry.owners.keys()].find(id =>
+    registry.suites.some(test => test.stage === 'offline' && test.owners?.includes(id)));
+  const isolated = offline('--owner', owner);
+  assert(!isolated.impact.full);
+  assert(isolated.jobs.some(job => job.owners?.includes(owner)));
+  const kind = registry.owners.get(owner).kind;
+  const changed = '--changed', dir = 'battle/' + kind + '/' + owner + '/';
+  assert.deepEqual(offline(changed, dir + 'view.js').jobs, isolated.jobs);
+  for (const file of ['parser/BattleExport.java', 'unknown.file', dir + 'manifest.json', dir + 'cases.json']) {
+    assert(offline(changed, file).impact.full, file);
+  }
+  assert.throws(() => offline('--owner', 'unknown-owner'));
+  assert.throws(() => offline('--owner', owner, '--full'));
+  const options = parse(['--stage', 'real', '--stage', 'measure', '--replays', '.', '--plan']);
+  const all = plan(registry, options);
+  assert.equal(all.jobs.filter(test => test.stage === 'measure' && test.args.includes('--full')).length, 1);
+  const history = all.jobs.flatMap(test => test.old);
+  assert.equal(history.length, [...registry.history.values()].flat().length);
+  const group = all.jobs.find(test => test.stage === 'real' && test.ids.length > 2 && !test.select);
+  const subset = plan(registry, {...options, ids: [group.ids[0]]});
+  assert.deepEqual(subset.jobs.find(test => test.key === group.key).ids, group.ids);
+  assert(!subset.jobs.some(test => test.args?.includes('--full')));
+}
+
+function evidence() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'battle-input-'));
+  try {
+    const id = '1234567890';
+    const catalog = {byId: new Map([[id, {sha256: 'sha'}]])};
+    const dir = path.join(tmp, id), data = path.join(tmp, id + '.json');
+    const test = {stage: 'raw', ids: [id], old: [], streams: ['row'], args: ['{file}', '{row}']};
+    const options = {replays: tmp, raw: tmp};
+    const stage = () => stageInputs(test, options, catalog, fs.mkdtempSync(path.join(tmp, 'step-')), tmp);
+    assert.equal(stage().missing.length, 2);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(data, '{"id":"9876543210"}');
+    assert.throws(stage, /wrong replay/);
+    fs.writeFileSync(data, JSON.stringify({id}));
+    const stream = path.join(dir, 'row.gz');
+    fs.writeFileSync(stream, gzipSync('proof'));
+    const save = dem => fs.writeFileSync(path.join(dir, 'evidence.json'),
+      JSON.stringify({id, dem, sha256: {'row.gz': digest(stream)}}));
+    save('other');
+    assert.throws(stage, /different DEM/);
+    save('sha');
+    const {args} = stage();
+    assert.equal(args[0], data);
+    assert.equal(fs.readFileSync(args[1], 'utf8'), 'proof');
+    fs.writeFileSync(stream, gzipSync('shortened'));
+    assert.throws(stage, /invalid audit stream/);
+  } finally {
+    fs.rmSync(tmp, {recursive: true, force: true});
+  }
+}
+registration();
+evidence();
+console.log('PASS test inventory, impact selection, group sizes, altered and missing evidence');

@@ -1,0 +1,4 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-alchemist.cjs"},
+  {"stage": "real","script": "scripts/test-battle-alchemist.cjs","samples": ["9166189874"],"args": ["{file}"]}
+]

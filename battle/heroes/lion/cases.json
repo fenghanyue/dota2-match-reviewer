@@ -1,0 +1,4 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-lion.cjs"},
+  {"stage": "raw","script": "scripts/test-battle-lion.cjs","samples": ["9166249949","9166599927","9166609865","9167599923","9168899966","9169499989"],"args": ["--table","{raw}","{files}"],"stream": "lion","extension": "out"}
+]

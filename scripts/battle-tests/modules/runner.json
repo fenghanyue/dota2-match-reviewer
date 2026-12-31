@@ -1,0 +1,4 @@
+{
+  "paths": ["scripts/battle-tests/", "scripts/run-battle-tests.cjs", "scripts/fixtures/battle/"],
+  "tests": [{"script": "scripts/battle-tests/test-runner.cjs", "args": []}]
+}

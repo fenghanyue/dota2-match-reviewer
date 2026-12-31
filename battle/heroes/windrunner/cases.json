@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-windrunner.cjs"},
+  {"stage": "real","script": "scripts/test-battle-windrunner.cjs","samples": ["9165034472","9166189874","9167099957","9168899966"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9165034472","9166189874","9168899966"],"args": ["{dir}","{out}","windrunner"],"variant": "windrunner"}
+]

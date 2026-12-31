@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-clockwerk.cjs"},
+  {"stage": "real","script": "scripts/test-battle-clockwerk.cjs","samples": ["9165149911"],"args": ["{dir}","{old}"],"legacy": "clockwerk"},
+  {"stage": "page","script": "scripts/capture-battle-clockwerk.cjs","samples": ["9165149911"],"args": ["{dir}","{out}"]}
+]

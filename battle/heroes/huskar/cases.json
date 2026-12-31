@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-huskar.cjs"},
+  {"stage": "real","script": "scripts/test-battle-huskar.cjs","samples": ["9166249949","9167119976","9168299909","9169051896"],"args": ["{dir}","{old}"],"legacy": "huskar"},
+  {"stage": "page","script": "scripts/capture-battle-huskar.cjs","samples": ["9166249949","9168299909","9169051896"],"args": ["{dir}","{out}"]}
+]

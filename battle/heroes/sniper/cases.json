@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-sniper.cjs"},
+  {"stage": "real","script": "scripts/test-battle-sniper.cjs","samples": ["9165034472","9166522850","9169499895","9169499976"],"args": ["{dir}","{old}"],"legacy": "sniper"},
+  {"stage": "page","script": "scripts/capture-battle-sniper.cjs","samples": ["9165034472","9166522850","9169499895","9169499976"],"args": ["{dir}","{out}"]}
+]

@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-legion.cjs"},
+  {"stage": "real","script": "scripts/test-battle-legion.cjs","samples": ["9165034472","9166522899","9167091610","9168299959"],"args": ["{dir}","{old}"],"legacy": "legion"},
+  {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9165034472","9166522899","9167091610","9168299959"],"args": ["{dir}","{out}","legion_commander"],"variant": "legion_commander"}
+]

@@ -1,0 +1,6 @@
+[
+  {"stage": "real","script": "scripts/test-battle-medusa-gaze.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]},
+  {"stage": "real","script": "scripts/test-battle-medusa-grasp.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]},
+  {"stage": "real","script": "scripts/test-battle-medusa-snake.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]},
+  {"stage": "real","script": "scripts/test-battle-medusa-split.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]}
+]

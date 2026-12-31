@@ -1,0 +1,3 @@
+[
+  {"stage": "page","script": "scripts/capture-battle-ember.cjs","samples": ["9165559999","9166249886","9168899849"],"args": ["{dir}","{out}"]}
+]

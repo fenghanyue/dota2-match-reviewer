@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-snapfire.cjs"},
+  {"stage": "real","script": "scripts/test-battle-snapfire.cjs","samples": ["9166522899","9167449899"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-snapfire.cjs","samples": ["9166522899","9167449899"],"args": ["{dir}","{out}"]}
+]

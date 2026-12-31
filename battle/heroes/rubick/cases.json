@@ -1,0 +1,9 @@
+[
+  {"stage": "real","script": "scripts/test-battle-curiosity.cjs","samples": "reference","args": ["{dir}"],"select": "involved"},
+  {"stage": "page","script": "scripts/test-battle-rubick-page.cjs","samples": ["9166599927","9169499989"],"args": ["{dir}","{out}"]},
+  {"stage": "offline","script": "scripts/test-battle-rubick.cjs"},
+  {"stage": "real","script": "scripts/test-battle-rubick.cjs","samples": ["9165199984","9165658871","9166249957","9166599927"],"args": ["{dir}","{old}"],"legacy": "rubick"},
+  {"stage": "offline","script": "scripts/test-battle-stolen-casts.cjs"},
+  {"stage": "real","script": "scripts/test-battle-stolen-casts.cjs","samples": ["9166249957","9166599927","9167699957"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-rubick.cjs","samples": ["9165199984","9165658871","9166249957","9166599927","9167699957","9169499989"],"args": ["{dir}","{out}"]}
+]

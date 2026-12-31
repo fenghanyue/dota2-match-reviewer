@@ -1,0 +1,5 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-storm-spirit.cjs"},
+  {"stage": "real","script": "scripts/test-battle-storm-spirit.cjs","samples": ["9166522313","9166909862","9167099957"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-31.cjs","samples": ["9166522313","9166909862","9167099957"],"args": ["{dir}","{out}","storm_spirit"],"variant": "storm_spirit"}
+]

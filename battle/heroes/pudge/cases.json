@@ -1,0 +1,4 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-pudge.cjs"},
+  {"stage": "raw","script": "scripts/test-battle-pudge.cjs","samples": ["9166249995","9166522882","9166599927","9166799954","9167699957","9168899965","9169199959"],"args": ["--table","{raw}","{dir}"],"stream": "pudge","extension": "txt"}
+]

@@ -1,0 +1,4 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-spirit-breaker.cjs"},
+  {"stage": "real","script": "scripts/test-battle-spirit-breaker.cjs","samples": ["9165249190","9165539324","9166599844"],"args": ["{dir}"]}
+]

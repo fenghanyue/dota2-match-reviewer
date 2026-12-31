@@ -1,0 +1,6 @@
+[
+  {"stage": "offline","script": "scripts/test-battle-luna.cjs"},
+  {"stage": "real","script": "scripts/test-battle-luna.cjs","samples": ["9165559999","9165893347","9166639742","9166799984","9166999993","9167179997","9167618065","9167749591","9167910844","9168402863","9168509880","9168539206","9168562300","9168988955","9169282064","9169723650","9169799833","9169987940"],"args": ["{dir}","{dir}"]},
+  {"stage": "page","script": "scripts/capture-battle-luna.cjs","samples": ["9165893347","9167910844","9168402863","9168562300","9168988955","9169282064"],"args": ["{dir}","{out}","--extra"],"variant": "extra"},
+  {"stage": "page","script": "scripts/capture-battle-luna.cjs","samples": ["9165559999","9166639742","9166799984"],"args": ["{dir}","{out}"]}
+]

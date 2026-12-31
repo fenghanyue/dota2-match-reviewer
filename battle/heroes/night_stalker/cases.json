@@ -1,0 +1,6 @@
+[
+  {"stage": "real","script": "scripts/test-battle-night-stalker-export.cjs","samples": ["9165679734","9166399977","9169591966"],"args": ["{dir}"]},
+  {"stage": "offline","script": "scripts/test-battle-night-stalker.cjs"},
+  {"stage": "real","script": "scripts/test-battle-night-stalker.cjs","samples": ["9165679734","9166399977","9169591966"],"args": ["{dir}"]},
+  {"stage": "page","script": "scripts/capture-night-stalker.cjs","samples": ["9165679734","9166399977"],"args": ["{dir}","{out}"]}
+]
