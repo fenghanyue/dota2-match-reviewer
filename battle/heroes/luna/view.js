@@ -136,8 +136,7 @@ register('luna',{
  }
  function hit({scene,viewport:{px,inView,size,zoom},paint:{ctx,circle},overlay:{label}},hit){
   if (hit.luna) return;
-  const pin = null;
-  const [x, y] = pin ? [pin.u, pin.v] : px(hit.point),
+  const [x, y] = px(hit.point),
     tint = color(hit.key);
   if (!inView([x, y], 20)) return;
   ctx.save();

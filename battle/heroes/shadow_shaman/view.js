@@ -75,7 +75,6 @@ register('shadow_shaman',{
   if(m.purged)claimed.add(m.target);
   if (scene.itemControls.some(n => n.target === m.target && n.key === m.key && !n.ended && (m.ended || n.remaining > m.remaining))) return;
   const pin = points.find(p => p.i === m.target);
-  const hex = false;
   const a = pin && !m.ended ? [pin.u, pin.v] : px(m.point);
   const tint = m.purged ? '#b3ffe3' : targetedChannels[m.key].color;
   for (const leg of m.trails) if (leg.length > 1) {
@@ -105,7 +104,7 @@ register('shadow_shaman',{
   }
   const tight = w < 260 && scene.itemControls.length > 1;
   const timer = m.remaining > 0 ? (tight ? '' : ' ') + Math.max(.1, m.remaining / 1000).toFixed(1) + '秒' : '';
-  label(m.key, a, 2, 1.15, tight && hex ? '' : art(m.key), (m.role === 'reverse' ? '反弹' : '') + effect + timer, tint);
+  label(m.key, a, 2, 1.15, art(m.key), (m.role === 'reverse' ? '反弹' : '') + effect + timer, tint);
  }
  function cast({points,scene,time,viewport:{px,zoom},paint:{arrow},overlay:{label}},c){
   if (c.superseded) return;

@@ -66,9 +66,8 @@ register('item_wind_waker',{
   if(m.purged)claimed.add(m.target);
   if (scene.itemControls.some(n => n.target === m.target && n.key === m.key && !n.ended && (m.ended || n.remaining > m.remaining))) return;
   const pin = points.find(p => p.i === m.target);
-  const hex = false;
   const a = pin && !m.ended ? [pin.u, pin.v] : px(m.point);
-  const tint = m.purged ? '#b3ffe3' : hex ? '#f3c1ff' : '#90e6ff';
+  const tint = m.purged ? '#b3ffe3' : '#90e6ff';
   for (const leg of m.trails) if (leg.length > 1) {
     const trail = leg.map(px);
     path(trail, '#113546cf', 4);
@@ -76,10 +75,10 @@ register('item_wind_waker',{
     if (leg === m.trails[0]) circle(...trail[0], 3, '#113546', tint);
   }
   if (!inView(a, 24)) return;
-  const effect = hex ? '变羊' : m.role === 'self' ? '自吹' : m.role === 'ally' ? '队友吹起' : '吹起';
+  const effect = m.role === 'self' ? '自吹' : m.role === 'ally' ? '队友吹起' : '吹起';
   if (m.ended) {
     circle(...a, 7, null, tint, 1.5);
-    label(m.key, a, 2, -1.4, art(m.key), m.purged ? '已驱散' : hex ? effect + '结束' : '落地', tint);
+    label(m.key, a, 2, -1.4, art(m.key), m.purged ? '已驱散' : '落地', tint);
     return;
   }
   const r = size / 2 + 4;
@@ -93,7 +92,7 @@ register('item_wind_waker',{
   }
   const tight = w < 260 && scene.itemControls.length > 1;
   const timer = m.remaining > 0 ? (tight ? '' : ' ') + Math.max(.1, m.remaining / 1000).toFixed(1) + '秒' : '';
-  label(m.key, a, 2, -1.4, tight && hex ? '' : art(m.key), (m.role === 'reverse' ? '反弹' : '') + effect + timer, tint);
+  label(m.key, a, 2, -1.4, art(m.key), (m.role === 'reverse' ? '反弹' : '') + effect + timer, tint);
  }
  function cast({points,scene,time,viewport:{px,size,zoom},paint:{arrow,circle},overlay:{label}},c){
   if (c.superseded) return;
