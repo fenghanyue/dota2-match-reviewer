@@ -23,6 +23,9 @@
     },
     {
       "script": "scripts/battle-tests/test-traces.cjs"
+    },
+    {
+      "script": "scripts/battle-tests/test-selectors.cjs"
     }
   ]
 }

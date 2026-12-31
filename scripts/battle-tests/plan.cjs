@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const {belongsTo, findKeys} = require('./selectors.cjs');
 const {scope} = require('./scope.cjs');
 const {root} = require('./catalog.cjs');
 
@@ -53,8 +54,7 @@ function plan(catalog, options) {
     // Missing inputs must surface as missing, never as an empty selection.
     if (!fs.existsSync(file)) return true;
     if (!observed.has(id)) {
-      const text = fs.readFileSync(file, 'utf8');
-      observed.set(id, new Set(predicates.filter(key => text.includes(JSON.stringify(key)))));
+      observed.set(id, findKeys(file, predicates));
     }
     return test.when.keys.some(key => observed.get(id).has(key));
   };
@@ -80,7 +80,7 @@ function plan(catalog, options) {
   for (const stage of options.stages) for (const test of tests) {
     if (stage !== test.stage || (impact.module && test.module !== impact.module)) continue;
     if (options.only.length && !options.only.includes(path.basename(test.script))) continue;
-    const direct = test.owners?.some(owner => impact.owners.includes(owner));
+    const direct = impact.owners.some(owner => belongsTo(test, catalog, owner));
     if (test.offlineSlices && !options.legacySuite && impact.owners.length) {
       const needed = impact.owners.some(id => fs.existsSync(path.join(catalog.owners.get(id).owner, 'slices.cjs')) ||
         suites.some(t => t.fixtureRank && t.owners?.includes(id)));

@@ -3,9 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const assert = require('node:assert/strict');
+const {withCache} = require('./build-cache.cjs');
 const {stageInputs, digest} = require('./inputs.cjs');
 
-function execute(test, options, catalog) {
+function execute(test, options, catalog, cache) {
   const out = path.join(options.out, test.key);
   fs.mkdirSync(out);
   const tmp = fs.mkdtempSync(path.join(out, 'work-'));
@@ -22,7 +23,7 @@ function execute(test, options, catalog) {
     const command = test.command || 'node';
     const invocation = command === 'node' ? [process.execPath, '--expose-gc', script] : [command, script];
     const args = invocation.slice(1).concat(task.args);
-    const env = {...process.env};
+    const env = {...process.env, ...(command === 'bash' ? cache : {})};
     // An outer player smoke run must never narrow the recorded suite.
     delete env.PLAYER_TEST_OWNERS;
     if (test.stage === 'page') {
@@ -51,6 +52,11 @@ function execute(test, options, catalog) {
 }
 
 function run(plan, options, catalog) {
+  const start = cache => runJobs(plan, options, catalog, cache);
+  return plan.jobs.some(test => test.command === 'bash') ? withCache(options.out, start) : start({});
+}
+
+function runJobs(plan, options, catalog, cache) {
   const results = path.join(options.out, 'results.ndjson');
   const summary = {jobs: plan.jobs.length, passed: 0, failed: 0, missing: 0, stages: {}, issues: []};
   const started = performance.now();
@@ -58,7 +64,7 @@ function run(plan, options, catalog) {
     const start = performance.now();
     let outcome;
     try {
-      outcome = execute(test, options, catalog);
+      outcome = execute(test, options, catalog, cache);
     } catch (error) {
       outcome = {status: 'failed', error: error.stack};
     }

@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {root} = require('./catalog.cjs');
+const {belongsTo} = require('./selectors.cjs');
 const {scope} = require('./scope.cjs');
 
 function example(selector, stages, output) {
@@ -37,7 +38,11 @@ function describe(registry, options) {
     const files = fs.readdirSync(owner).filter(file => /(?:\.cjs|Test\.java|^cases\.json)$/.test(file)).sort();
     const library = registry.android.get(id);
     if (library) files.push(...library);
-    const tests = suites.filter(t => t.owners?.includes(id));
+    const audit = path.join(owner, 'audit');
+    if (!options.legacySuite && fs.existsSync(audit)) {
+      files.push(...fs.readdirSync(audit).sort().map(name => 'audit/' + name));
+    }
+    const tests = suites.filter(t => belongsTo(t, registry, id));
     if (!details && !files.length && !tests.length) continue;
     const name = '--owner ' + id;
     const entry = {

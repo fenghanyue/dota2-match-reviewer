@@ -8,7 +8,7 @@ node scripts/run-battle-tests.cjs --owner sniper --stage offline --out results/s
 node scripts/test-battle.cjs --owner sniper exports/9165034472.json
 ```
 
-物品使用完整键，例如 `--owner item_blink`。每个 `--out` 目录保存一轮原始结果，须用空目录。Java 构造用例需要 Java 17 或以上及 Python 3。可以把 `CLARITY_DEPS_DIR` 指向已校验的依赖目录，并设置 `REPLAY_TEST_CACHE` 保存编译结果。每次都会重新执行断言。
+物品使用完整键，例如 `--owner item_blink`。每个 `--out` 目录保存一轮原始结果，须用空目录。Java 构造用例需要 Java 17 或以上及 Python 3。可以把 `CLARITY_DEPS_DIR` 指向已校验的依赖目录，并设置 `REPLAY_TEST_CACHE` 保存编译结果。这些路径省略时，同一轮命令共享临时目录，结束后清理。每次都会重新执行断言。
 
 ## 看懂清单
 
