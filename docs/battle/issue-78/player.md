@@ -300,6 +300,43 @@ node "$sample/scripts/compare-player.cjs" --baseline "$complete" --input "$EXPOR
 
 另用 `9165034472` 专门核对火枪榴霰弹。每种视角和缩放都按 514.8、516、519.5、519.5、520.067、525.533、519.5、514.8、516 秒顺序定位。全图与夜魇视角第 516 秒同时出现两层，第 519.5 秒三层。天辉视角的对应数据与标签均为空。两版逐次对照共 108 帧、112,244 条画笔指令，全选时带“预警”或“弹雨”字样的 144 项包括 120 个放大后的榴霰弹时钟和 24 个阳炎冲击预警。另用[火枪专属实录断言](../../../battle/heroes/sniper/paint-replay.cjs)单独开启榴霰弹，逐一核对 1 倍的 40 个紧凑时钟和 2、4、8 倍的 120 个展开时钟，以及每次的施放编号、剩余毫秒、预警与位置。连续重画与反向定位的弹雨、标注完全对应。头像按钮跨可见性变化按旧逻辑保留原有节点，重新出现的节点会追加到末尾。两版每次的页面节点顺序一致，倒退后的按钮内容和坐标也与先前相同时刻相同。
 
+### 同时移出五位英雄和两件物品
+
+另按[解析器的七来源演练](parser.md)重建一次页面。使用 `1bf4bf50` 的隔离目录，同步到 `0fbaf136` 的绘图实现。七份源码和清单整体移出，剩余 831 份机制清单、9 个事件来源，计时目录为 840 项。`battle.css` 只减少沉默术士自己的一段样式（491 字节）。10 个共用或生成的样式表中，其余 9 个摘要都与完整版相同。
+
+这时应看到玩家能选择的项目变少。原始的整页比较在默认设置、全地图、物品菜单的第一个差异位（下标 141,462）停下。完整版在此处显示深渊之刃，移出后已经排到下一件物品。[七来源对照](check-player-omission.cjs)先从被移出的清单和元数据独立列出预期变化，再打开两份本地播放页，每次保留原始页面、去除指定选项后的参考页面和实际页面三者的摘要。只有下列静态选项从参考页的预期内容中移除。
+
+| 页签 | 每份菜单减少的项目 | 核对次数 |
+| --- | --- | ---: |
+| 全局、技能 | 0 | 各 6 |
+| 物品 | 深渊之刃、血精石，共 2 个 | 6 |
+| 状态 | 军团指挥官 6 个、帕吉 6 个、沉默术士 4 个，共 16 个 | 6 |
+
+[结果明细](results/player-seven.json)中的完整来源与移除名单按[同一实录](results/removed-with-invoker.json)核对。另与[独立的索引演练](results/index-omitted-seven.json)交叉核对菜单和加载脚本。删掉的条目在每份参考菜单中都必须恰好出现一次。其余按钮、文本、顺序、推荐开关、快捷栏和 4,008 帧的全部输出都逐项一致。对照脚本构造了误删其它选项、忽略重复、保留应删项、改变开关、改变快捷栏五个反例，均可识别。
+
+```sh
+sample=$(mktemp -d)
+cp -R web battle scripts "$sample/"
+for hero in pudge silencer legion_commander magnataur queenofpain
+do
+  mv "$sample/battle/heroes/$hero" "$sample/$hero"
+done
+for item in item_abyssal_blade item_bloodstone
+do
+  mv "$sample/battle/items/$item" "$sample/$item"
+done
+(cd "$sample" && node scripts/build-player.cjs && node scripts/build-player.cjs --check)
+# 先复现完整菜单差异，命令预期退出码为 1
+code=0
+node "$sample/scripts/compare-player.cjs" --baseline "$PWD" --input "$REPLAYS" \
+  --count 1 --profile --out player-menu.tsv 9165249190 || code=$?
+test "$code" -eq 1
+grep -F 'default/all/item/menu.0 offset 141462' player-menu.tsv
+
+# 再核对准确移除的选项和所有保留内容
+node docs/battle/issue-78/check-player-omission.cjs "$sample" "$REPLAYS" > player-seven.json
+```
+
 ### Android 离线资源
 
 对本地签名的安卓安装包（Android Package，APK），逐一读取 `assets/` 下的文件，并与同版本构建产物逐字节比较。这里对照基线第三轮和专项版第一轮的完整安装包。各页面共用资源，表格按文件路径去重。`python3 scripts/verify-assets.py --apk "$APK"` 另行核对离线素材、清单和允许的包内容。
