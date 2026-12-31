@@ -1,0 +1,4 @@
+{
+  "paths": ["battle/events/events_attack/"],
+  "tests": [{"script": "battle/events/events_attack/test.cjs"}]
+}

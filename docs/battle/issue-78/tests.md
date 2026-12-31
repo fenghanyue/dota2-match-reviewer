@@ -55,6 +55,7 @@ flowchart LR
 | `dependencies.cjs`、`scope.cjs`、`plan.cjs` | 固定样本、原导出依赖、变更路径和现有导出 | 生成 `--plan`。运行 `node scripts/battle-tests/test-dependencies.cjs` 验证阵容外技能、替换、消费及陈旧依赖 |
 | `inputs.cjs`、`execute.cjs` | 已选命令、文件身份、原始证据及历史版本 | 隔离输入，保留标准输出、错误和退出码。用 `--module runner` 检查调度、输入变造和恢复 |
 | 来源下的 `*Test.java`、`test.cjs`、`construct.cjs`、`checks*.cjs`、`slices.cjs` | 独立构造、故意错误记录和保留的实录片段 | `--stage offline --owner ID`。也可用 `bash scripts/test-parser.sh HeroSniperReleaseTest` 单独验证解析规则 |
+| [普通攻击](../../../battle/events/events_attack/test.cjs)、[早期复制体](../../../battle/events/events_replicas/test.cjs) | 旧版无机制键记录、与内部模块重名的技能键 | `--module events-attack` 检查短尾、分型与筛选，`--module events-replicas` 验证句柄复用、匿名视野和保存的选项 |
 | `coverage/` 与来源下的 `coverage.cjs` | 7.42 版本表、字段、跨表关联与私有条件 | `node scripts/test-battle-coverage.cjs --owner sniper` |
 | `player.cjs`、`trace.cjs` 和 `vision/` | 正式页面脚本、导出及 `trace*.cjs`、`replays.cjs`、`vision.cjs` | 以比赛编号索引断言。按原始边界与前 1 毫秒核对三视角。回放断言再按倒序重复，并拒绝刻意改坏的字段 |
 | 来源下的 `rule-audit.cjs`、`native-audit.cjs` | 功能开关前后两组导出及原 26 局本体施法证据 | `--module source-audits` 运行反例。`--stage real --only audit-battle-ga-sb-dk.cjs` 保留炼金术士 5 局、裂魂人 19 局与龙骑士 2 局的联合计数 |
