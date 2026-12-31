@@ -82,6 +82,26 @@ node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --r
 
 旧版精简片段、原有页面截图和逐时刻视野回归继续各自运行。`test-page-traces.cjs` 构造错误返回值验证读取过程。`test-traces.cjs` 复核单一归属、比赛编号和回放边界。
 
+### 同一毫秒内的多次刷新
+
+[首次 24 个实录任务](results/trace-first.json)在 9165539324 报出红账本缺少 `removed`。这局 569.033 秒连续写入三条赏金状态，前两条当场被覆盖，第三条在 678.667 秒移除。两版播放器的区间、三视角图标和移除时间都相同。原测试按技能、状态和开始时间取第一条，再用第三条的移除字段核对，因而报错。
+
+[红账本](../../../battle/items/item_red_ledger/trace.cjs)现在逐条核对两段零时长记录和最后一段有效记录。[亚巴顿](../../../battle/heroes/abaddon/trace.cjs)的 9169499873 也在 487.933 秒刷新两次，保留第一条零时长断言，另核对第二条持续至 492.933 秒。两处都检查起止前后 1 毫秒、顺序、字段及错误输入。
+
+为排查相同问题，独立预检脚本只调用正式播放器的 `checkTrace`。它读取 13d3fb0 导出的 39 局，覆盖 339 个来源、769 个事件键。每组以比赛、来源、键和图层定位，组内包含多条字段和时刻检查。共 1,648 组，其中施法 447、命中 287、区域 150、动作 9、状态 528、飞行 123、天生技能 29、引导 33、位移 42。
+
+- [预检原始日志](results/trace-preflight-first.txt)显示 38 局通过 1,564 组，另 1 局是上述红账本。每个 `PASS` 后依次是比赛编号、组数、导出文件 SHA-256 和进程峰值内存（MiB）。
+- [721eec59 修复后两局重测](results/trace-preflight-recheck.txt)通过 84 组与 57 组。扣除前次已计入的亚巴顿 57 组，合计 1,564 − 57 + 84 + 57 = 1,648 组。
+- 正式回归按 08f2738b 的计划独立重跑。277 个 `real` 任务还包括其他样本、跨局统计及各专项脚本。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
+
+下列命令先核对两份原始日志与注册表，再用相同输入重放。省略最后两个 `--id` 可运行全部 39 局。
+
+```bash
+node docs/battle/issue-78/trace-preflight.cjs
+node --expose-gc docs/battle/issue-78/trace-preflight.cjs --replays before \
+  --id 9165539324 --id 9169499873
+```
+
 ## 选局与失效
 
 固定样本由 [133 局](../../../scripts/fixtures/battle/samples.csv)、[14 局](../../../scripts/fixtures/battle/units.csv)和[18 局补充样本](../../../scripts/fixtures/battle/extra.csv)组成。目录 `exports` 中每局为 `比赛编号.json`。用已验证的原样本构造依赖表。
