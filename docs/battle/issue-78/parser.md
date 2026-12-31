@@ -213,3 +213,17 @@ bash android/test/run-library.sh "$AFTER/9165034472.json" "$AFTER/9165559999.jso
 | `--owner invoker` | 祈求者最终选择和过程记录，包括先读到升级后读到英雄名的情况 |
 
 `ReplayUpgradeDetail` 仅声明验证方法与索引标识的返回值。可选升级状态由相应的 `android/encoding.json` 登记。遇到祈求者的特殊状态时，`HeroInvokerEncoding` 验证英雄名并返回原有精度标识。通用读入器按槽位暂存验证器引用，等到英雄表、升级表都到齐后再做交叉校验。
+
+### 原始样本的专项验收
+
+`parser/verify-sample.py` 验证 9165034472 的文件大小、时间顺序、身份、单位生命周期与整局统计，按专项加载同名的 `verify_9165034472.py`。每个专项自备 `verify(replay)` 和 `invalid(replay)`。完整检查对照 [原验收清单](../../../samples/9165034472-owners.txt)，遗漏任意既有检查会失败。可按内部名独立执行或组合执行。
+
+```bash
+python3 parser/verify-sample.py "$AFTER/9165034472.json"
+python3 parser/verify-sample.py "$AFTER/9165034472.json" --owner sniper --owner item_blink
+node scripts/test-battle-inventory.cjs --owner item_blink --owner item_ward_dispenser
+```
+
+[旧版和新版反例对照](results/fixture-contrasts.tsv) 使用同一份 8,903 帧、24,909 条事件的实录。先在内存展开差量帧，逐项替换一个专项的观测值，分别交给 13d3fb0 和当前完整校验器。两者都接受原样本，均拒绝 10 位英雄和 16 件物品各自构造的损坏数据。每次构造均保留原样本，整轮检查前后再次比对摘要。
+
+每件物品另有 `inventory.cjs`，按旧版实际输出分别记录排序、筛选、购买说明、目录在线与离线的名称和图标。省略 `--owner` 逐项跑完 566 件物品的正例与反例。物品在战斗地图上的既有表现由同目录的战斗测试单独验证。
