@@ -183,7 +183,7 @@ flowchart LR
 | android/test/ReplayLibraryTest.java | 722 | 44 | test/library/ 及各来源 android/ 下的测试 |
 | android/test/BattleDevice.java | 711 | 251 | 设备侧导入、播放与断言分别执行 |
 | scripts/check-battle-vision.cjs | 1,274 | 55 | 视野安全与各来源 vision.cjs |
-| scripts/battle-mechanics.cjs | 735 | 126 | 发现与调用各来源的 mechanics.cjs |
+| scripts/battle-mechanics.cjs | 735 | 130 | 发现与调用各来源的 mechanics.cjs |
 | scripts/battle-evidence.cjs | 377 | 38 | 按来源读取 evidence.cjs |
 | scripts/measure-battle.cjs | 760 | 38 | 逐局检查、表格、合并与来源断言 |
 | scripts/test-battle-coverage.cjs | 849 | 24 | 来源覆盖与历史证据清单 |
@@ -195,26 +195,23 @@ flowchart LR
 | scripts/capture-battle.cjs | 550 | 119 | 画面捕获与专项断言分开 |
 | scripts/test-mobile-layout.cjs | 516 | 690 | 同一 360×800 正式页面的跨页面操作，单项验收在相应来源 |
 
-按 Git 中的 Java、JavaScript、CSS、Python 和 Shell 文件统计，计入测试、注释和空白行。构建缓存、临时登记表与打包后的副本按原规则忽略。下表以 `d388f323` 为测量点。后续验收工具可以用下方命令重新计数。
+按 Git 里的 .java、.js、.cjs、.css、.py 与 .sh 文件统计，计入测试、注释和空白行。`docs` 只计入复核脚本，表格和截图另存。构建缓存、临时登记表与打包后的副本按原规则忽略。下表以 `d5c233f4e7ce` 为测量点。下方命令从两个提交直接复查入口和分目录的物理行数。
 
 | 范围 | 原文件数 | 原行数 | 新文件数 | 新行数 |
 | --- | ---: | ---: | ---: | ---: |
-| android | 19 | 4,752 | 46 | 4,901 |
-| battle/events | 0 | 0 | 54 | 4,531 |
-| battle/heroes | 0 | 0 | 3,111 | 391,095 |
-| battle/items | 0 | 0 | 3,500 | 377,387 |
-| battle/units | 0 | 0 | 1,328 | 169,453 |
-| parser | 16 | 14,721 | 148 | 12,934 |
-| scripts | 219 | 32,993 | 337 | 19,441 |
-| web | 31 | 17,371 | 168 | 10,986 |
-| 合计 | 285 | 69,837 | 8,692 | 990,728 |
+| android | 19 | 4,752 | 51 | 5,437 |
+| battle/events | 0 | 0 | 54 | 4,530 |
+| battle/heroes | 0 | 0 | 3,136 | 393,047 |
+| battle/items | 0 | 0 | 3,500 | 377,402 |
+| battle/units | 0 | 0 | 1,329 | 169,491 |
+| docs | 0 | 0 | 82 | 6,647 |
+| parser | 16 | 14,721 | 148 | 12,961 |
+| scripts | 219 | 32,993 | 381 | 23,658 |
+| web | 31 | 17,371 | 168 | 10,999 |
+| 合计 | 285 | 69,837 | 8,849 | 1,004,172 |
 
 ```sh
-for ref in 13d3fb0 d388f323 HEAD
-do
-  git grep -I -c '^' "$ref" -- '*.java' '*.js' '*.css' '*.cjs' '*.py' '*.sh' |
-    awk -F: -v ref="$ref" '{lines += $NF} END {print ref, NR, lines}'
-done
+python3 docs/battle/issue-78/check-lines.py
 ```
 
 总量上升的主要原因是保留独立实现。已有战斗来源需要各自处理同一版本可能产生的多种原始记录，即使有些记录在当期样本里出现很少。不同目录内的相同逻辑均可单独演进。代价包括编译输入、安装包体积、离线资源读入、构建缓存以及日后统一修复底层协议错误的审计成本。部分单英雄的逻辑仍集中在本目录，例有玛尔斯的 `index.js` 1,392 行、马格纳斯的 `index.js` 1,319 行和巫医的 `HeroWitchDoctorEvents.java` 1,064 行。它们分别维护本英雄的时序与相互约束。若同一英雄要由多人同时扩展，可再按该英雄的技能拆分私有文件。
