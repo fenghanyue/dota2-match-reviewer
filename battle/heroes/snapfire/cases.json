@@ -1,4 +1,6 @@
 [
+  {"stage":"offline","script":"battle/heroes/snapfire/shot-test.cjs","currentOnly":true},
+  {"stage":"real","script":"battle/heroes/snapfire/shot-test.cjs","samples":["9167995867"],"args":["{files}"],"currentOnly":true},
   {"stage": "real","script": "battle/heroes/snapfire/kisses-overlap.cjs","samples": ["9167995867"],"args": ["{files}"],"currentOnly": true},
   {"stage": "offline","script": "scripts/test-battle-snapfire.cjs","fixtureRank": 17},
   {"stage": "real","script": "scripts/test-battle-snapfire.cjs","samples": ["9166522899","9167449899"],"args": ["{dir}"]},

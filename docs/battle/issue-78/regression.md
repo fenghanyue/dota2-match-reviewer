@@ -195,3 +195,21 @@ for id in 9168899845 9169499955 9165893347 9170969872; do
   node --expose-gc "$source_dir/gaze-test.cjs" "$WORK/exported/$id.json"
 done
 ```
+
+## 电炎绝手的霹雳铁手
+
+[已确认的画法](../full-map/snapfire.md)只显示一次开启提示。原通用单位检查却要求每发攻击都出现在最终的弹道图层。对照 16 局，找到 323 次开启对应的 1,789 发小兵目标记录，其中 15 局 1,673 发来自原始单位验收组，额外一局 9167995867 有 116 发。
+
+[逐局清单](../../../battle/heroes/snapfire/shots.json)每行保留发射数量、关联的不同开启行数，以及原始弹道整行、开启行号与时间差按顺序组成的摘要。两版逐条一致。每条记录[校验实际施法槽、实体柄、目标生命周期、提示内容及 759/760 毫秒分界](../../../battle/heroes/snapfire/tracks.cjs)，按全图、天辉、夜魇检查发射和结束前后、中点及回拖。保留原始小兵命中目标核对，要求独立弹道、命中标记和额外攻击提示都为零。
+
+[构造入口](../../../battle/heroes/snapfire/shot-test.cjs)另验拉比克作为实际施法者和 19 组反例。每局再故意删去首发攻击，检验整组摘要能抓住缺失记录。旧版加载器可由命令行显式传入。
+
+```sh
+node battle/heroes/snapfire/shot-test.cjs
+for id in $(node -p "Object.keys(require('./battle/heroes/snapfire/shots.json')).join(' ')"); do
+  node -e 'const {real} = require("./battle/heroes/snapfire/shot-test.cjs")
+    real(require(process.argv[1]), require(process.argv[2]).load)' \
+    "$WORK/before/$id.json" "$OLD/scripts/test-battle.cjs"
+  node battle/heroes/snapfire/shot-test.cjs "$WORK/exported/$id.json"
+done
+```
