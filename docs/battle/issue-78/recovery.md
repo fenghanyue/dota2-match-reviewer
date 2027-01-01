@@ -117,3 +117,22 @@ done
 ```
 
 运行[汇总命令](#全量验收和续跑)时，用 `--old-parts "$WORK/measure-before-control-parts"` 指向复核凭据。新版分片使用独立目录，可通过 `--new-parts` 指定。`--control units` 只标记导出内容确有变化的组。每侧三组的脚本摘要必须相同。
+
+### 核对旧版两次验收的差异
+
+第一次先用未改动的旧检出与原始导出执行三组分片。保留 `$WORK/measure-before-parts` 下的成功检查点和逐次失败日志。`samples` 组正常汇总到 `measure-before-samples-13d3fb0`。`units` 组另用未改动的旧检出与修正 7 处引用的输入做对照。下面复用另外 13 局旧检查点，读取时会校验脚本摘要、录像摘要、边界开关与检查点摘要。
+
+```bash
+original="$WORK/measure-before-parts/units"
+fixed="$WORK/measure-before-repaired-original-parts"
+mkdir -p "$fixed/units"
+cp "$original"/{sources.lock,*.json,*.v8.gz} "$fixed/units/"
+units=(node --expose-gc scripts/measure-battle-parts.cjs --legacy-suite --root "$OLD"
+  --group units --replays "$WORK/before-control" --parts "$fixed")
+"${units[@]}"
+"${units[@]}" --merge "$WORK/measure-before-control-units-13d3fb0"
+python3 -B docs/battle/issue-78/provenance/test-reference.py
+python3 -B docs/battle/issue-78/provenance/reference.py "$WORK" --check
+```
+
+[对照程序](provenance/reference.py)只接受 `scripts/battle-mechanics.cjs` 的指定变更。它核实原先失败的比赛号和具体报错，逐字节比较前两组 44 张汇总表，逐局检查两次都有结果的 20 类中间数据。第三组原先中止的三局只能单独列出复核凭据及[独立观测](regression.md#三类遗漏的原始证据)。省略 `--check` 可在独立检出生成本次对照的存档。
