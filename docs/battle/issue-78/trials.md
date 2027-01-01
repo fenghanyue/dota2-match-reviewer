@@ -114,3 +114,24 @@ args=(--jobs results/jobs.jsonl.gz --archive results/early.json.gz --report resu
 taskset -c 2 node "$audit/report.cjs" "${args[@]}" --runs results/runs
 node "$audit/report.cjs" "${args[@]}"
 ```
+
+## 单来源离线计时
+
+离线组单独启动进程，包含 Node 测试加载、原项目 Java 环境检查和作业调度。下例假定项目运行环境、浏览器、依赖库与 Java 编译缓存已就绪，`baseline` 指向原始版本 `13d3fb0`。两位英雄分别跑三轮，轮内顺序依次是原版先、新版先、原版先。每次都使用同一颗逻辑核。原版按原测试脚本的完整粒度执行，保留覆盖项较多的公共检查。
+
+```bash
+for owner in sniper ringmaster; do
+  taskset -c 4 python3 scripts/battle-tests/profile-suite.py \
+    --baseline-root baseline --stage offline --owner "$owner" --rounds 3 \
+    --out "results/offline-$owner"
+done
+audit=docs/battle/issue-78/provenance
+files=(--archive results/offline.json.gz --report results/offline.json)
+python3 -B "$audit/offline.py" "${files[@]}" --capture results/offline-sniper results/offline-ringmaster
+python3 -B "$audit/offline.py" "${files[@]}"
+python3 -B "$audit/test-offline.py" results/offline.json.gz
+```
+
+压缩文件保留原有作业定义、每个命令的参数、进程计数器、两份来源各自六次执行的逐轮原始记录与中位数。路径中的检出目录分别写为 `$BASELINE` 和 `$REPO`。每份计划的 SHA-256 取自原始作业列表。复核会逐项检查执行顺序、所选英雄、参数、通过数、子进程及运行器 CPU 时间和作业耗时之和，再从原始记录重新计算中位数。附加反例涵盖 20 项篡改。
+
+外层 `cpuSeconds` 来自计时器两次读取 `RUSAGE_CHILDREN` 的差，`wallSeconds` 来自单调时钟。它们包含启动、计划加载和写报告的时间。作业内部将运行器微秒与已回收子进程的时钟滴答分别换算为秒，再按用户态和系统态相加。离线整次时间与真实录像分批作业之和分别报告。
