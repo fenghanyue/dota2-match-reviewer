@@ -115,6 +115,21 @@ taskset -c 2 node "$audit/report.cjs" "${args[@]}" --runs results/runs
 node "$audit/report.cjs" "${args[@]}"
 ```
 
+### 从逐项原始时间重算中位数
+
+[中位数核验器](provenance/medians.cjs)把上一步的执行分摊记录、逐作业压缩数据和 `summary.json` 绑定到同一批输入。它检查两版各自的源码摘要、共同的运行环境、命令与输入、退出状态、用户态与系统态 CPU 时间，再将 3 个轮次分别按来源、版本、阶段汇总。每个来源包括 `real`、`raw`、`page` 和三类合计 `all`，总计 16 行。先算每轮所有作业用时之和，再将三轮的和由小到大排序取中间值。
+
+`failed1…3` 记录每轮原始失败数。`wall1…3` 记录逐项墙钟秒数之和，`cpu1…3` 列出 CPU 秒数之和。表格保留六位小数，完整计算使用压缩记录中的原始精度。失败导致提前退出时，按实际花费计入原轮次，补验时间另列。去掉 `--write` 即可逐字节核对已有表格。自测中有失败集中在单轮、CPU 中位数与墙钟中位数来自不同轮次的场景，另有 18 项格式、计算或凭据错误。
+
+```bash
+audit=docs/battle/issue-78/provenance
+node "$audit/test-medians.cjs"
+args=(--jobs results/jobs.jsonl.gz --report results/execution-cost.json
+      --summary results/summary.json --table results/medians.tsv)
+node "$audit/medians.cjs" "${args[@]}" --write
+node "$audit/medians.cjs" "${args[@]}"
+```
+
 ## 单来源离线计时
 
 [原始作业及计数器](results/offline.json.gz)、[逐轮时间与中位数](results/offline.json)和[运行前后相同的源码与环境摘要](results/offline-subject.json)来自同一台机器的逻辑核 2。两版各 6 次离线测试全部通过，共 75 项实际作业。该组包括构造测试和已有切片，完整导出的实录、原始取证及正式页面另行计时。
