@@ -129,9 +129,9 @@ python3 scripts/battle-tests/check_parser_isolation.py \
   --dems "$DEMS" --reference "$BEFORE" --id 9165249190
 ```
 
-在 9165249190 上执行上面的命令时，去掉两个未参与该局的英雄后剩余 836 项。桌面导出与 13d3fb0 的 16,009,242 字节完全相同，[原始结果](results/removed-owners.json)中含比较摘要。
+在 9165249190 上执行上面的命令时，去掉两个未参与该局的英雄后剩余 837 项。桌面导出与 13d3fb0 的 16,009,242 字节完全相同，[原始结果](results/removed-owners.json)中含比较摘要。
 
-对保留祈求者的同一局，进一步移除帕吉、沉默术士、军团指挥官、深渊之刃和血精石。838 个可登记来源中仅保留 831 个，重新编译后的剩余单来源测试、启动与订阅测试、计时测试通过。该局导出仍为 16,009,242 字节，[摘要和移除名单](results/removed-with-invoker.json)与基线逐字节比较结果一并保留。需要同时存在多个参与方的交互测试在完整安装上另跑。
+对保留祈求者的同一局，进一步移除帕吉、沉默术士、军团指挥官、深渊之刃和血精石。839 个可登记来源中保留 832 个，重新编译后的剩余单来源测试、启动与订阅测试、计时测试通过。该局导出仍为 16,009,242 字节，[摘要和移除名单](results/removed-with-invoker.json)与基线逐字节比较结果一并保留。需要同时存在多个参与方的交互测试在完整安装上另跑。
 
 ```sh
 python3 scripts/battle-tests/check_parser_isolation.py \
@@ -140,6 +140,8 @@ python3 scripts/battle-tests/check_parser_isolation.py \
   --without item_abyssal_blade --without item_bloodstone \
   --id 9165249190 --reference "$BEFORE" --dems "$DEMS"
 ```
+
+完成信使交接登记后，两组均重新构建解析器并从同一份原始录像导出。相对于[此前移除两个来源](results/removed-owners-838.json)和[移除七个来源](results/removed-with-invoker-838.json)的两次运行，注册数各增加 1，四次输出的大小和 SHA-256 均相同。
 
 ### 旧事件路由的反例
 

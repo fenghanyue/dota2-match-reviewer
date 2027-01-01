@@ -1,1 +1,16 @@
-{"bytes": 16009242, "excluded": ["item_abyssal_blade", "item_bloodstone", "legion_commander", "magnataur", "pudge", "queenofpain", "silencer"], "id": "9165249190", "identical": true, "registered": 831, "sha256": "24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8"}
+{
+    "bytes": 16009242,
+    "excluded": [
+        "item_abyssal_blade",
+        "item_bloodstone",
+        "legion_commander",
+        "magnataur",
+        "pudge",
+        "queenofpain",
+        "silencer"
+    ],
+    "id": "9165249190",
+    "identical": true,
+    "registered": 832,
+    "sha256": "24eb02ccb47fb3376bd5fcedd76822c30669a9dbc7a93bea7d192eadaeb041c8"
+}
