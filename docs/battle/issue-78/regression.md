@@ -251,3 +251,25 @@ node --expose-gc "$script" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/
 node --expose-gc "$script" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/miners-new.tsv"
 cmp "$WORK/miners-old.tsv" "$WORK/miners-new.tsv"
 ```
+
+## 臂章图标和混沌骑士本体
+
+9167659908 中第 2,914 条施放（从零计数）是混沌骑士开启臂章。原验收把「英雄存活」当作持续图标显示的充分条件。旧版 `web/battle.js` 第 1,029、1,126 和 4,014 行还会检查本体是否暂时消失。实录中的顺序如下。
+
+| 比赛毫秒 | 一手信号 | 页面检查 |
+| ---: | --- | --- |
+| 2,384,734 | 按钮 7341962 开启，状态序号 102086 | 战斗日志在 2,384,767 毫秒开始显示施放 |
+| 2,385,734 | 混沌骑士幻象，状态序号 102176，阶段表记录同一英雄柄 7078233 | 本体消失，全知视角仍有施放标记 |
+| 2,386,217 | 臂章施放开始后 1,450 毫秒 | 施放标记结束，本体仍在消失中 |
+| 2,386,267 | 幻象状态移除，阶段结束 | 全知、夜魇在 (22746, 22463) 显示持续图标，天辉隐藏 |
+| 2,448,067 | 臂章状态移除 | 三视角都清除，前一毫秒仍核对位置 |
+
+[臂章专项](../../../battle/items/item_armlet/body.cjs)要求服务器状态、对应施放和阶段区间逐项吻合，在原 1,450 毫秒检查点、回返前一毫秒以及回返时分别断言。其余常规开启仍在原检查点显示。两版的 139 个状态序号均配对，起止差最大 34 毫秒。此交互额外查 13 个时刻各 3 个视角，含回拖。独立构造交换阵营再核对 39 次和 16 个反例。
+
+```sh
+node battle/items/item_armlet/test.cjs
+script=docs/battle/issue-78/observations/item_armlet/armlet.cjs
+node --expose-gc "$script" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/raw" > "$WORK/armlet-old.tsv"
+node --expose-gc "$script" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/armlet-new.tsv"
+cmp "$WORK/armlet-old.tsv" "$WORK/armlet-new.tsv"
+```

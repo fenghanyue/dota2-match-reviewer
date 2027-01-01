@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const body=require('./body.cjs');
 const switches={"item_armlet":"item_armlet_unholy_strength"};
 const kind=k=>'modifier_'+(switches[k]||k);
 const {load}=require('../../../scripts/battle-tests/player.cjs');
@@ -42,7 +43,8 @@ const examples=[
   assert.equal(a.at(4).toggles.length,0);assert.equal(a.at(4).badges.size,1);
  }]
 ];
-function begin({d,b,starts,changes,transitions,seen,paired,ms,record,model}){
+function begin({d,b,starts,changes,transitions,seen,paired,ms,record,model,bySerial}){
+ const visibility=body.checks(d,b,model,bySerial,changes);
  function remove(e){
   if(e[2]!=='modifier_remove'||e[3]!==e[4]||!Object.hasOwn(switches,e[9])||e[5]!==kind(e[9]))return;
   const id=[e[0],d.heroNames.indexOf(e[4]),e[9]].join('/');
@@ -71,7 +73,7 @@ function begin({d,b,starts,changes,transitions,seen,paired,ms,record,model}){
   const start=from+1450;
   const shown=t=>model.at(t/1000).toggles.some(x=>x.cast===s.switchCast&&x.key===k&&x.actor===j);
   assert.ok(!shown(start-1)&&!shown(end),tag);
-  if(start<end&&model.index.alive(j,start))assert.ok(shown(start),tag);
+  if(start<end&&model.index.alive(j,start))visibility.start(s,raw,start,end,shown);
   assert.ok(!seen.has(raw.serial),tag);seen.add(raw.serial);r[2]++;
   assert.equal(raw.slot,s.target,tag);assert.equal(raw.kind,s.kind,tag);
   r[9]=Math.max(r[9],Math.abs(from-raw.from));
@@ -94,6 +96,6 @@ function begin({d,b,starts,changes,transitions,seen,paired,ms,record,model}){
   assert.ok(row.casts.some(v=>v.cast===i&&v.toggle===16),d.id+' switch off '+i);
   assert.ok(!row.toggles.some(v=>b.casts[v.cast]?.[6]===c[6]),d.id+' stale '+i);
  }
- return {remove,toggle,cast};
+ return {remove,toggle,cast,finish:visibility.finish};
 }
-module.exports={begin,switches,kind,examples};
+module.exports={finalize:true,begin,switches,kind,examples};
