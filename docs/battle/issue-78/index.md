@@ -57,7 +57,7 @@ flowchart LR
 1. 构建时收集每个目录的 `manifest.json` 和手写 `index.js`。清单提供技能键和专属天赋键。普通数值天赋只有在该英雄 `eventTalents` 显式登记时才接收战斗事件。构建时检查它在英雄的 `talents` 中，且事件键无重复。注册声明可补充 `aliases`、`fields`、`globals`、`objectives`、`outputs` 等。构建脚本实际运行注册表，逐个核对完整键、来源及字段冲突，再原子替换离线脚本。播放器加载脚本时只登记元数据与工厂。构建产物由开发、测试和打包入口生成，分支提交包含源码。
 2. `BattleIndex.owner(key)` 优先使用完整键。导入的旧修饰器名可按别名和已有前缀回溯。`BattleIndex.involved(data, publicEvents)` 纳入阵容、技能与物品字典、购买、技能学习、伤害、原始表和状态事件。缺字典的旧数据还读取开局及后续帧装备、最后所见、两格中立装备和传送卷轴槽位。`model.active` 记录相关来源，`model.modules` 只列出实际开启的索引实例。两帧之间合成或消耗的物品也能参与索引，单凭购买记录不会产生施法或显示效果。`diagnostics.unassigned` 中未归属的记录保留作测试线索。
 3. 同一条施法记录 `c` 用 `names[c[1]]` 决定机制来源。施法者与目标槽位分别是 `c[2]`、`c[3]`。施法实体、能力、目标的完整句柄保留在 `c[5..7]`，控制玩家在 `c[12]`。非选中单位还可有日志对应槽位 `c[22]`、单位名引用 `c[23]` 和所有者槽位 `c[24]`。这些字段保持独立。拉比克偷取、变体精灵复制、反弹、幻象和召唤物都可能使机制来源与实际单位不同。
-4. `open()` 每局只为相关来源调用一次。每个来源拿到独立的只读记录列表，`rows.castEntries` 保留原始施法行号。原始记录作为公共事实读取。需要关联其他技能时使用 `queries` 发布读取函数。调度器拒绝重名，并在分发前冻结 `facts`。状态修正入口 `refine` 和菜单注册限制在所属来源。显示旧图标与真实来源不一致时保留状态的 `sourceKey` 路由。筛选面板逐条调用本局对应实例的 `hideButton(key, cast)`，例如海民滚雪球的二次按钮配对集合只留在海民实例里。
+4. `open()` 每局只为相关来源调用一次。每个来源拿到独立的只读记录列表，`rows.castEntries` 和 `rows.linkEntries` 分别保留施法、关联行在原表中的下标。原始记录作为公共事实读取。需要关联其他技能时使用 `queries` 发布读取函数。调度器拒绝重名，并在分发前冻结 `facts`。状态修正入口 `refine` 和菜单注册限制在所属来源。显示旧图标与真实来源不一致时保留状态的 `sourceKey` 路由。筛选面板逐条调用本局对应实例的 `hideButton(key, cast)`，例如海民滚雪球的二次按钮配对集合只留在海民实例里。
 5. 分发顺序沿用旧版的准备阶段、状态、公告、施放、动作、连接、区域、引导、飞行、位移和命中。`index.before()` 指定原生扩展表与这些记录的先后关系。`index.add()` 只登记区间、原始行和所属来源的回调。区间左闭右开，查询依据目标时刻，倒放和重复跳转保持同一结果。
 6. 帧循环调用时间命中的回调和本局激活的附加轨迹。专项用 `index.request(frame, phase)` 请求本帧的 `after`、`summary` 或 `finish`。同一请求重复出现只登记一次。谜团与虚空假面分别使用私有区域计数，祸乱之源与寒冬飞龙也只在自己的帧内保存待处理数据。原有专用绘图按 `model.heroRules` 顺序交给显示层，以 `drawWhen` 标明所需非空字段。
 7. 换局时建立新模型。旧模型不持有新局的偏好、状态、索引或观测缓存。开启 `?profile=1` 或 `ReplayProfile.start()` 后，`index.*` 记录各职责，`hero.<id>.index`、`item.<id>.scene` 等记录来源的调用次数、事件数、自身与总耗时。跨来源查询记在提供者的 `query`，专项视野限制记在 `visibility`，短区间补帧候选判定记在 `playback`，扩展字段和行级专项校验记在 `validate`。关闭时直接走处理函数。分析目录包括 838 个清单来源和 9 个独立事件。路由测试从磁盘独立列出这 847 项，与装载时、触发 386 个索引来源采样之后及重新启动分析后的已启用和未启用列表逐项比对。
@@ -175,6 +175,7 @@ PY
 node scripts/build-player.cjs --check
 node scripts/bundle-battle-index.cjs --check
 node scripts/test-battle-routing.cjs
+node scripts/battle-tests/regression/test-link-order.cjs
 node scripts/audit-battle-fallback.cjs --self-test
 node scripts/test-battle.cjs
 node scripts/test-battle-fixtures.cjs
@@ -224,7 +225,7 @@ node --max-old-space-size=2304 scripts/compare-battle-index.cjs \
 
 [独立结构检查](../../../scripts/audit-battle-paint.cjs)从源码读取场景写入点、图层和输出声明，用实际注册器和绘图分发器把每个来源的输出送到观察函数。直接事件须恰好进入本来源的对应绘制方法。无来源攻击、全局事件、头像、复制体、驱散和未知旧键按各自的入口核对。切换类记录还要有状态来源实际写出 `switchCast` 或 `openingSwitch`。另外核对每个图层的订阅阶段和私有画笔的 `drawWhen` 条件。此处只检查送达，图形内容由[页面复核](player.md)验证。
 
-[结构检查结果](results/index-paint.json)覆盖 386 份索引、382 份绘图和 383 份状态源码。按现有点号写法共找到 4,425 处直接数组追加、24 处别名追加、436 处映射写入、384 处集合写入和 55 处赋值，与本轮单独的 JavaScript 语法树清点一致。按来源、字段和接收方法合并后直接检查 2,785 条路由，其中 49 个来源写入移动，10 个来源写入连接。移动包括原始位移表的 47 个专项订阅、裂魂人依据阶段和击退轨迹生成的移动，以及旧格式入口。连接除了原始连接表的 7 个订阅，还包括蝙蝠骑士、剃刀和风行者利用各自的状态、阶段或附加表生成的连线。再对这些来源的登记键核对 17,376 个键与方法组合，并检查 464 个图层入口和 8 个私有字段。这些数字表示接口连接，真实使用次数以录像测量为准。若引入新的字段写法，需同步更新写入点识别和自检。
+[结构检查结果](results/index-paint.json)覆盖 386 份索引、382 份绘图和 383 份状态源码。按现有点号写法共找到 4,425 处直接数组追加、24 处别名追加、436 处映射写入、384 处集合写入和 55 处赋值，与本轮单独的 JavaScript 语法树清点一致。按来源、字段和接收方法合并后直接检查 2,785 条路由，其中 49 个来源写入移动，10 个来源写入连接。移动包括原始位移表的 47 个专项订阅、裂魂人依据阶段和击退轨迹生成的移动，以及旧格式入口。连接除了原始连接表的 7 个订阅，还包括蝙蝠骑士、雷泽和风行者利用各自的状态、阶段或附加表生成的连线。再对这些来源的登记键核对 17,376 个键与方法组合，并检查 464 个图层入口和 8 个私有字段。这些数字表示接口连接，真实使用次数以录像测量为准。若引入新的字段写法，需同步更新写入点识别和自检。
 
 ```sh
 node scripts/audit-battle-paint.cjs
@@ -241,6 +242,37 @@ result=0
 node scripts/audit-battle-paint.cjs --root "$prior" >"$prior/check.log" 2>&1 || result=$?
 test "$result" -eq 1 &&
   grep -F 'spirit_breaker.moves missing spirit_breaker.move' "$prior/check.log"
+```
+
+### 关联行原序与计时器
+
+第一轮核对的 [139 局原记录](observations/razor/initial.tsv)中，137 局完全相同。凤凰一局两版均拒绝。另有 9168772455 在默认筛选、全图、1,101.387 秒的风暴之眼与化学狂暴计时器顺序颠倒。原始 `links` 表中，雷泽记录的下标为 645，炼金术士记录的下标为 662。当两个来源按各自的注册顺序加入同一批次时，先进入模型的炼金术士被排到了雷泽前面。原始行和所有下标从零算起。
+
+[分发器](../../../web/battle/dispatch.js)现为该表保留 `rows.linkEntries` 中的 `[offset, row]`。两个及以上来源共用同一表和优先级时，使用 `index.before(table, priority, kind, row, from, end, extra, 'links', offset)` 声明原始表和行号。建模时核对原始对象并按行号稳定排序。同刻记录、同一对象多次出现、同一行产生多个事件全部保留。各来源独立判断哪些记录会出现，并决定绘制内容。
+
+[传输与排序验证](../../../scripts/battle-tests/regression/test-link-order.cjs)检查两种来源顺序、两档优先级、重复行、正反回拖和六个错误输入。[四个原生计时来源](observations/razor/README.md)的 9 组人工输入共比较 4,131 个场景。逐局筛查全部 165 份 `links` 后，另复核 16 对真实重合记录的 4,176 个场景。[狼人和电炎绝手](observations/lycan/README.md)另有 306 个人工场景和一次候选重合的 270 个实录场景。两组修复后均逐字段一致。
+
+清点 386 份索引源码，其中 38 个来源共有 72 处 `index.before()` 调用。按目标表和优先级合并为 39 组，跨来源的只有上述两组。优先级 60 的三处和优先级 110 的四处均声明了关联表下标。另有两对同阶段的帧回调。其中德鲁伊、恐怖利刃分别写入熊灵与魔化徽记，风暴之灵、寒冬飞龙分别核对拉扯移动与诅咒连线，写入的字段各自独立。以下命令按当前调用语法复核延迟登记的分组，电炎绝手有两处调用。
+
+```sh
+python3 - <<'PY'
+from collections import defaultdict
+from pathlib import Path
+import re
+
+groups = defaultdict(list)
+for path in Path('battle').glob('*/*/index.js'):
+    text = path.read_text(encoding='utf-8')
+    calls = re.findall(r"\bindex\.before\(\s*'([a-zA-Z]+)',\s*(\d+),", text)
+    assert len(calls) == text.count('index.before('), path
+    for table, priority in calls:
+        groups[table, int(priority)].append(path.parent.name)
+shared = {key: names for key, names in groups.items() if len(set(names)) > 1}
+print('Sites', sum(map(len, groups.values())), 'batches', len(groups))
+print('Owners', len({name for names in groups.values() for name in names}))
+for key, names in sorted(shared.items()):
+    print(*key, sorted(names))
+PY
 ```
 
 ### 阵容外来源与实际调用
@@ -421,6 +453,8 @@ JS
 node scripts/audit-battle-models.cjs --out docs/battle/issue-78/index-models.tsv
 node scripts/run-battle-tests.cjs --module battle-models --out "$(mktemp -d)"
 ```
+
+[双输入隔离实录](observations/weaver/README.md)复查了 `9166249995` 在 72.100 秒的缩地。当前记录显示天辉编织者的原生状态在 72.133 秒结束，历史导出的日志在 72.100 秒已结束。两个独立的加载器保留各自的证据。重构前后比较 84 个场景，己方在 72.100 秒仍可看到该状态，夜魇看不到目标和徽记。故意给夜魇注入徽记时，原有视野断言拒绝了该帧。若先加载当前录像、再用同一加载器打开历史输入，当前模型的地图场景仍属当前录像，但通过页面全局变量读取的状态证据已切到历史输入，从而复现测试中的己方状态误报。
 
 ### 独立移除演练
 
