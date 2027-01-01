@@ -275,3 +275,11 @@ node --expose-gc "$script" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/
 node --expose-gc "$script" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/armlet-new.tsv"
 cmp "$WORK/armlet-old.tsv" "$WORK/armlet-new.tsv"
 ```
+
+## 完整重解码和播放器输入
+
+保存[传送落点修复后的逐局读数](results/matrix-stage9h.jsonl)。五个基准样本和其余录像均从原始压缩文件校验、解压，再用独立 Java 进程导出紧凑 JSON。每轮 165 局，合计 4,176,191,824 字节。这里的运行时间受多组并发回归影响，[正式性能对照](performance.md)另行采集。
+
+初轮的 9169591961 在对应原版文件就绪前约三分钟完成导出，所以原始 `equal` 字段保留为空。随后完整比对两份 18,393,116 字节的文件及其播放器输入，SHA-256 都为 `a0aefd7667cc0df7933f012b9b8b975ed8443dd4088eb2cf9b3c19e273d0eea4`。仅 9165190982 使用[凤凰的独立对照输入](phoenix.md)。其余 164 局逐字节和原版一致。
+
+[读数校验](provenance/reparse.py)逐个检查原始文件摘要、比赛号、输出大小与摘要、比较标志、内存和计时字段。运行 `python3 -B docs/battle/issue-78/provenance/test-reparse.py` 可独立复核初轮原始记录及 15 组错误数据。
