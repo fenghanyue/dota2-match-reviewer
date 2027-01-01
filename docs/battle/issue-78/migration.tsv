@@ -3190,3 +3190,4 @@
 技能	zuus_thundergods_wrath	迁入所属技能来源	battle/heroes/zuus	zuus	是	activeUltimate	部分还原
 技能	ability_lotus_pool	迁入所属技能来源	battle/units/ability_lotus_pool	ability_lotus_pool	—	—	补录
 技能	ability_xp_fountain	迁入所属技能来源	battle/units/ability_xp_fountain	ability_xp_fountain	—	—	补录
+技能	courier_transfer_items_to_other_player	迁入所属技能来源	battle/units/courier_transfer_items_to_other_player	courier_transfer_items_to_other_player	—	—	补录

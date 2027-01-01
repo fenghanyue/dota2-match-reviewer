@@ -52,7 +52,7 @@ final class ParserRouteAudit {
         if (!expected.add(row[1])) throw new AssertionError("Duplicate owner " + row[1]);
       }
     }
-    assert expected.size() == 380 : "Changed #78 reference " + expected.size();
+    assert expected.size() == 381 : "Changed #78 reference " + expected.size();
     var complete = inspect(expected, null);
     assert complete.size() == 15 : complete.keySet();
     for (var route : complete.entrySet()) {
