@@ -390,9 +390,16 @@ nice -n 3 node --max-old-space-size=1450 --expose-gc scripts/audit-battle-idle.c
 对 395 个物品和 63 个其他技能来源，逐项区分静态筛选、物品字典、购买、原始战斗记录、发布的状态和实际进入旧显示路径的区间。物品字典用于索引曾出现的装备，购买行记录真实购买次数。这两类数据本身都不会触发战斗提示。对只有目录记录的键，旧格式兼容入口仍接受用户导入的历史战斗行。若某来源后续录得真实战斗行，核对命令会列出它并返回失败，开发者需将对应表现接入该来源。
 
 ```sh
-node scripts/audit-battle-fallback.cjs --input "$INDEX_EXPORTS" --count 165 \
-  --out docs/battle/issue-78/index-fallback.tsv
+python3 -B docs/battle/issue-78/check-index-fallback.py
+out=$(mktemp -d)
+node --max-old-space-size=1160 scripts/audit-battle-fallback.cjs \
+  --input "$INDEX_EXPORTS" --count 165 --cache "$out/cache" --out "$out/records.tsv"
+cmp "$out/records.tsv" docs/battle/issue-78/index-fallback.tsv
+python3 -B docs/battle/issue-78/check-index-fallback.py \
+  --cache "$out/cache" --sources --inputs "$INDEX_EXPORTS"
 ```
+
+[逐局原始记录](results/index-fallback-rows.jsonl.gz)按局号排列，每行包含本局是否需要建模、各来源分项计数和无法识别的键。[运行记录](results/index-fallback-run.json)保留输入、两个核对脚本、九个播放器文件的摘要，以及本次运行的时长和进程峰值内存。[第一条命令](check-index-fallback.py)只用归档数据即可按来源重建整表，逐字节核对表格中的计数和逐局名单。后续命令还会重读 165 局实录，对照本地脚本、输入摘要及每份原始缓存。核对脚本使用 Python 3.11 或更高版本。
 
 脚本复用一个隔离的播放器环境。先检查所有原始行，只对包含相关战斗信号的录像运行状态配对与场景建模。同一个事件的修饰器和技能键指向同一来源时只计一次。若有旧路由区间，分别在起点、起点后 1 毫秒、中点和结束前 1 毫秒取样，去重后对三视角、默认与全选两种设置逐一检查。每次只暂停一个候选回调，再比较同一时刻的完整场景，记录该回调实际改变的场景数。自检会故意向一个仅有目录记录的来源插入施法行，捕获 1 条旧路由、24 次绘制回调和 12 个发生变化的场景。
 
