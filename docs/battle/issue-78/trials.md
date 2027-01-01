@@ -117,11 +117,20 @@ node "$audit/report.cjs" "${args[@]}"
 
 ## 单来源离线计时
 
+[原始作业及计数器](results/offline.json.gz)、[逐轮时间与中位数](results/offline.json)和[运行前后相同的源码与环境摘要](results/offline-subject.json)来自同一台机器的逻辑核 2。两版各 6 次离线测试全部通过，共 75 项实际作业。该组包括构造测试和已有切片，完整导出的实录、原始取证及正式页面另行计时。
+
+| 来源 | 每轮作业，旧 → 新 | CPU 秒中位数，旧 → 新 | 墙钟秒中位数，旧 → 新 |
+| --- | ---: | ---: | ---: |
+| 火枪 | 4 → 10 | 4.928 → 6.924 | 6.430 → 9.206 |
+| 百戏大王 | 4 → 7 | 3.726 → 4.053 | 4.755 → 5.206 |
+
+两组新版耗时均有上升。新版计划增加了独立脚本和对解析器、天赋等来源的专项核对，且一次执行计入了进程加载时间。每次测试的验收范围在原始记录的 `jobs` 字段中逐项列出。
+
 离线组单独启动进程，包含 Node 测试加载、原项目 Java 环境检查和作业调度。下例假定项目运行环境、浏览器、依赖库与 Java 编译缓存已就绪，`baseline` 指向原始版本 `13d3fb0`。两位英雄分别跑三轮，轮内顺序依次是原版先、新版先、原版先。每次都使用同一颗逻辑核。原版按原测试脚本的完整粒度执行，保留覆盖项较多的公共检查。
 
 ```bash
 for owner in sniper ringmaster; do
-  taskset -c 4 python3 scripts/battle-tests/profile-suite.py \
+  taskset -c 2 python3 scripts/battle-tests/profile-suite.py \
     --baseline-root baseline --stage offline --owner "$owner" --rounds 3 \
     --out "results/offline-$owner"
 done
