@@ -329,3 +329,15 @@ node scripts/run-battle-tests.cjs --legacy-suite --root . --only test-battle-aur
   --replays "$WORK/before-control" --raw "$WORK/raw" --legacy "$WORK/legacy" --out "$WORK/check-auras"
 cmp "$WORK/old-auras.tsv" "$WORK/check-auras/raw-test-battle-auras/stdout.log"
 ```
+
+## 实时录屏的首尾检查
+
+正式页面计划的第 59、65、69 项依赖真实时钟。首批和重跑都在同一台机器上固定到一个处理器。首批给其他录像任务留下另外四个处理器，全部任务共用四核配额。第 65 项的 20 秒录屏通过了帧数检查，在首尾时刻检查失败。原日志把两个端点写在同一条断言里，只能定位到这条断言。复测把其他批处理集中在另外三个处理器上，完整重跑这三项。两个批次的输入内容、命令、代码和环境签名逐项相同。[两次完整记录](results/page-realtime.json)与[核验程序](provenance/realtime.cjs)保留首批失败和复测结果，汇总采用重跑的完整批次。
+
+| 序号 | 检查 | 首批 | 重跑 |
+| ---: | --- | --- | --- |
+| 59 | 艾欧降临的播放、暂停和回拖 | 通过 | 通过 |
+| 65 | 30 分 38 秒起的团战 | 端点失败 | 通过，293 帧 |
+| 69 | 7 分 12 秒起的地图单位 | 通过，240 帧 | 通过，326 帧 |
+
+帧数为浏览器合成器的原始采样数。两段[录屏检查](../../../scripts/battle-tests/page/video.cjs)仍要求超过 100 帧，首帧严格早于起播后 250 毫秒，末帧严格晚于 19.75 秒。旧版增量测试的同一项也出现过端点失败，[旧版单独复录](results/incremental-realtime.json)通过并捕获 302 帧。比较更新频率和慢帧时使用[专门的三轮测试](performance.md)，与这里的录屏检查分开。
