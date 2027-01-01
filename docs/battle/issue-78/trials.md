@@ -90,3 +90,27 @@ node scripts/battle-tests/trials/compare.cjs --input paired.json --out results/p
 工具要求输入仍可逐文件核验。版本间检查相同环境、实际涉及场次和对应的输入字节。先前覆盖的每场录像都要保留。跨轮检查来源文件、命令、分组及输入的一致性。每次直接执行只有一个凭据编号，多个来源引用同一凭据时，在共同消耗中只计一次。
 
 `jobs.jsonl.gz` 保留逐作业原始时间和证据摘要。`summary.json` 的 `views` 列出各轮实际及补充场次，`medians` 给出中位数和原始验收状态，`savings` 分列共同成本与追加成本。缺样、执行中断或计时缺失会阻止产出。原始断言有失败时，脚本仍会写出已花费的时间，标注失败并以非零退出。评估通过相同验收所需的时间时，应单独列出这些尝试。
+
+## 核对实际执行与分摊
+
+火枪与百戏大王的比较还单列两类已经执行的作业。第一轮可以引用同一轮全量回归中的成功凭据。第二、第三轮的百戏大王 15 局组可以在本轮其他作业之前先跑一遍，随后按相同条件核对并计入本轮。每轮都重新执行，两个版本分别保存。[核对器](provenance/reconcile.cjs)要求每份提前执行的凭据能追溯到具体命令、输入、版本、环境、输出与实测时间。两个来源引用同一份执行时，各自计入完整耗时，合并成本时只算一次。
+
+| 字段 | 计算方式 |
+| --- | --- |
+| `ownerJobs` | 两个单来源计划的作业数之和 |
+| `ownerUnique` | 按实际执行凭据去重后的作业数与耗时 |
+| `sharedOwners` | 两个来源共用的实际执行数 |
+| `fullRoundImported` | 第一轮来自全量回归的唯一执行 |
+| `earlyPaid`、`earlyUnused` | 本轮提前执行及其中最终未计入任何专项的作业 |
+| `newInOwnerPlans` | 在两个专项计划中直接另跑的全部作业 |
+| `paidOutsideFullRun` | `earlyPaid` 与 `newInOwnerPlans` 的和，包含尝试失败的成本 |
+
+以下命令从上述比较结果和四份 15 局组的原始目录生成报告。原始目录采用 `round-{2,3}/{before,exported}/early-ringmaster-real`。去掉 `--runs` 可在已有摘要上独立核算。自测覆盖 20 个拒绝条件，包含混用不同轮次、改动输入、重复凭据和遗漏整组。
+
+```bash
+audit=docs/battle/issue-78/provenance
+node "$audit/test.cjs"
+args=(--jobs results/jobs.jsonl.gz --archive results/early.json.gz --report results/execution-cost.json)
+taskset -c 2 node "$audit/report.cjs" "${args[@]}" --runs results/runs
+node "$audit/report.cjs" "${args[@]}"
+```
