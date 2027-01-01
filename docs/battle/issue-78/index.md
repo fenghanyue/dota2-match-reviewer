@@ -97,6 +97,64 @@ flowchart LR
 | 露娜 | 獸的捶对露娜的携带状态、旧录像中的先知灵摆延迟伤害计数 | 携带时按可见位置校正露娜的区域和对应抓取线的终点。旧格式按同一时刻与受击者排除延迟伤害造成的重复闪光 |
 | 齐天大圣 | 变体精灵施放的乾坤之跃和被窃取技能的记录 | 仍按乾坤之跃的机制接收移动证据，保留原施法者 |
 
+### 跨来源调用的影响范围
+
+修改一个技能的自有参数，通常只改这一份实现。修改其对外发布的结果，可能改变有实际交互的其他技能。下表按当前代码中**写有调用的来源目录**计数。实际调用次数随每局原始记录和当前时刻变化。
+
+| 入口 | 何时可能跨来源 | 影响和复核方法 |
+| --- | --- | --- |
+| [可选查询](../../../web/battle/dispatch.js) | 380 个已实现场景的来源及 `events_legacy` 各自在自己的施法处理中查询灵体、熊灵、球状闪电与无影拳，在飞行和命中处理中查询反弹。提供者参与本局时才绑定 | 既要复测提供者，也要复测同一单位携带的其他技能或物品。例如[拉比克施放的球状闪电](examples.md#拉比克偷来的球状闪电)需要按实际阵营判定。只有斧王直接调用 `bearAt`，14 个复制体来源可调用 `replicaTag` |
+| [身份与显示权限](../../../web/battle/visibility.js) | 两个来源可按所有者声明施法检查，七个来源可声明状态来源检查，19 个来源可声明状态显示限制。规则分别遇到受托施法、被隐去的施加者和特定状态时生效 | 另由 [input.js](../../../web/battle/input.js) 查询实际施法者的 `isStolen` 与单位键所属来源的 `companion`。拉比克负责是否窃取，德鲁伊负责熊灵身份。改动这两项时要复测同一主体的其他按钮和装备 |
+| [状态配对](../../../web/replay/status-track.js) | 相同目标、施加者和状态名再次出现时，调度器通知先前来源关闭自己的记录。移除或层数行可由八个来源按原始证据声明优先接收 | 383 份状态模块均可按实际驱散键查询 `quietPurge`，仅朗戈、暗影恶魔与潮汐猎人提供该判定。莱恩、帕吉、Eul 的神圣法杖、风之杖与邪恶镰刀还会在反弹证据不足时查询原有清莲宝珠状态 |
+| [公开状态区间](../../../web/replay/status-index.js) | 主宰、噬魂鬼、莱恩和黑皇杖可以发布 `debuffProtection`。13 份状态模块和 6 份场景模块读取，露娜两处均用，合计 18 个不同来源 | 改动发布端后重新核对同时命中、解除时间与三视角。状态发布顺序、首帧和同刻事件也会影响读到的结果 |
+
+[注册器](../../../web/battle/registry.js)给查询与可见性回调记录提供者的计时。调度器冻结查询表，状态模块冻结已投影的观察区间。原始行和当前帧的图层仍保留对象引用，开发者必须把输入视为只读。例如敌法师的 `reflectedHit` 可用已显示的命中列表排重，返回结果由调用者决定是否写入。这类边界用[冻结输入、多个模型并存](#多局模型同时保留)、[移出完整目录](#独立移除演练)与实际交互录像一起验证。
+
+公共层还有以下与旧格式相关的处理，修改时应运行完整回归。
+
+- [场景合成](../../../web/battle/scene.js)按已显示物品的槽位和技能键去掉重复徽标，维持优先级与图标顺序。空场景保留旧字段。每帧还会读取德鲁伊声明的唯一一项 `nullable` 配置，用保存的图层与筛选开关决定是否省略空 `spiritBear`。这项固定读取在德鲁伊缺席时也执行，计入合成开销。
+- [可见性](../../../web/battle/visibility.js)将敌方无法区分的本体和复制体统一匿名排序。复制体轨迹的可见掩码一致、间隔至多 100 毫秒且相邻点距离小于 90 时才允许插值。[地图单位索引](../../../web/battle/units.js)只将已显示弹道的目标句柄与同一次生存期匹配，标记 `targeted`，避免单位复用句柄后继承旧提示。
+- [建筑记录](../../../web/replay/player/buildings.js)按塔名与阵营匹配公开倒塔事件。遇到同名塔或旧文件缺名时，要求 15 个 tick 内有唯一一次从存活到零血的变化。[伤害汇总](../../../web/replay/breakdown/events.js)读取原始伤害与额外伤害行的归属槽位、幻象和攻击标志。缺少具体技能时，[战报标题](../../../web/replay/breakdown/format.js)保留幻象、召唤单位、普通攻击等原有分组。
+
+下面的独立核对只统计当前约定写法的调用点。改写调用语法时应同步核对这里的匹配式。
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+def sources(filename):
+    return {p.parent.name: p.read_text() for p in Path('battle').glob('*/*/' + filename)}
+
+def callers(files, pattern):
+    check = re.compile(pattern)
+    return {name for name, text in files.items() if check.search(text)}
+
+index = sources('index.js')
+status = sources('status.js')
+receivers = {k for k in index if not k.startswith('events_')} | {'events_legacy'}
+assert len(index) == 386 and len(receivers) == 381 and len(status) == 383
+for field in ('projectedCast', 'isCompanionCast', 'observedCompanion', 'castsInFlight',
+              'duringDash', 'reflectedFlight', 'reflectedHit'):
+    assert callers(index, r'\bfacts\.' + field + r'(?:\?\.)?\(') == receivers, field
+assert callers(index, r'\bfacts\.bearAt\b') == {'axe'}
+assert len(callers(index, r'\bfacts\.replicaTag\b')) == 14
+assert len(callers(index, r'\bpolicy\.status\(')) == 19
+assert len(callers(index, r'\bpolicy\.source\(')) == 7
+assert callers(index, r'\bpolicy\.caster\(') == {'lone_druid', 'vengefulspirit'}
+assert callers(index, r'\bnullable:') == {'lone_druid'}
+assert callers(status, r'\bquietPurge\(') == set(status)
+assert callers(status, r'\bfunction quietPurgeSource\(') == {'largo', 'shadow_demon', 'tidehunter'}
+assert len(callers(status, r'\bhasStatus\(')) == 5
+assert len(callers(status, r'\breserves\(')) == 8
+assert len(callers(status, r'\bfunction debuffProtection\(')) == 4
+panels = callers(status, r"\bfacts\('debuffProtection'\)")
+scenes = callers(index, r"\bprojectFacts\('debuffProtection'\)")
+assert len(panels) == 13 and len(scenes) == 6 and panels & scenes == {'luna'}
+print(len(index), len(status), len(receivers), len(panels | scenes))
+PY
+```
+
 ### 公共部分与历史约定
 
 - 可见性底线只依据原始掩码、阵营、轨迹连续性与匿名实体约束。何时隐藏施法者、禁止显示某个状态、控制是否受免疫区间影响等条件放在所属来源的 `policy` 和展示函数中。
