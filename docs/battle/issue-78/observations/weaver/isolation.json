@@ -1,0 +1,147 @@
+{
+  "id": "9166249995",
+  "currentSha": "aa7eb082e2fdd71f4c8ea53fc0b41de9f27158157d2a654e859a56382850ef7e",
+  "historySha": "d1cc7db96350944354e06c8c7fb6da49661af09cfeb70ee5deac6d89671bf132",
+  "slot": 4,
+  "team": 2,
+  "logRows": [
+    [
+      8052,
+      68.1,
+      "modifier_add",
+      "weaver",
+      "weaver",
+      "modifier_weaver_shukuchi",
+      0,
+      4,
+      null,
+      "weaver_shukuchi",
+      15,
+      null
+    ],
+    [
+      8172,
+      72.1,
+      "modifier_remove",
+      "weaver",
+      "weaver",
+      "modifier_weaver_shukuchi",
+      0,
+      4,
+      null,
+      "weaver_shukuchi",
+      5,
+      null
+    ]
+  ],
+  "native": [
+    68400,
+    4,
+    5,
+    4,
+    16777215,
+    2075,
+    10962363,
+    10962363,
+    4,
+    72133,
+    3733,
+    13043133,
+    13
+  ],
+  "historical": [
+    68.1,
+    72.1,
+    15
+  ],
+  "accepted": [
+    [
+      68400,
+      72133,
+      13,
+      4
+    ]
+  ],
+  "times": [
+    72100,
+    68399,
+    68400,
+    68401,
+    72098,
+    72099,
+    72101,
+    72132,
+    72133,
+    72134,
+    72100,
+    68400,
+    72133,
+    72100
+  ],
+  "modes": [
+    "default",
+    "all"
+  ],
+  "sides": [
+    "all",
+    "rad",
+    "dire"
+  ],
+  "compared": 84,
+  "focus": [
+    {
+      "side": "all",
+      "known": true,
+      "pos": [
+        21875,
+        10647
+      ],
+      "state": true,
+      "source": true,
+      "marks": [
+        {
+          "key": "modifier_weaver_shukuchi",
+          "skill": "weaver_shukuchi",
+          "rank": 4,
+          "benefit": true,
+          "detail": "weaver-shukuchi",
+          "label": "缩地",
+          "remaining": "0.1"
+        }
+      ]
+    },
+    {
+      "side": "rad",
+      "known": true,
+      "pos": [
+        21875,
+        10647
+      ],
+      "state": true,
+      "source": true,
+      "marks": [
+        {
+          "key": "modifier_weaver_shukuchi",
+          "skill": "weaver_shukuchi",
+          "rank": 4,
+          "benefit": true,
+          "detail": "weaver-shukuchi",
+          "label": "缩地",
+          "remaining": "0.1"
+        }
+      ]
+    },
+    {
+      "side": "dire",
+      "known": false,
+      "pos": null,
+      "state": false,
+      "source": false,
+      "marks": []
+    }
+  ],
+  "rejected": {
+    "injectedBadge": "9166249995 hidden/dead badge 4 at 72100",
+    "mixedInputs": "9166249995 hidden status source at 72100 modifier_weaver_shukuchi"
+  }
+}
