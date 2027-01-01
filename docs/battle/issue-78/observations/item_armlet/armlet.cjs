@@ -12,7 +12,7 @@ const {samples} = require('../../../../../scripts/battle-tests/catalog.cjs');
 async function compare(dir, raw) {
   const data = samples();
   const result = report();
-  for (const id of ['9167659908']) {
+  for (const id of ['9167659908', '9169499895']) {
     const d = JSON.parse(fs.readFileSync(path.join(dir, id + '.json')));
     const summary = JSON.parse(fs.readFileSync(path.join(raw, id, 'evidence.json')));
     assert.equal(summary.dem, data.byId.get(id).sha256);
