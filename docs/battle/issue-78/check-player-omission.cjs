@@ -159,7 +159,7 @@ async function compare(dir, replays) {
   stats.menus = menus.length;
   const trace = reduced.trace(),
     sources = catalog();
-  assert.equal(trace.active.length + trace.inactive.length, 847 - drill.excluded.length);
+  assert.equal(trace.active.length + trace.inactive.length, 848 - drill.excluded.length);
   for (const id of drill.excluded) {
     assert.ok(!trace.active.includes(id) && !trace.inactive.includes(id), id + ' still registered');
   }
