@@ -67,7 +67,7 @@ function verify({d, index, f, start, stop, roll, release}, scene, time, side) {
 
 function project(d, model, f, mid, scene) {
   const b = d.battle, order = b.casts[f[6]], actor = f[3];
-  if (f[5] !== 1 || !order || f[4] !== -1 || d.heroNames[actor] !== 'tusk') return false;
+  if (f[5] !== 1 || !order || f[4] !== -1 || !Number.isInteger(actor) || actor < 0 || actor >= d.heroNames.length) return false;
   const serials = b.links.filter(r => r.length === 14 && r[3] === actor && r[8] === order[1] &&
     r[7] === order[5] && r[11] === order[6] && [r[5], r[6], r[7], r[11]].every(handle) &&
     r[10] > 0 && r[10] <= 10000);
@@ -96,7 +96,7 @@ function project(d, model, f, mid, scene) {
   } else assert.equal(order[7], f[8]);
   assert.ok(!attached.some(r => b.names[r[2]] === movement + '_friendly'), 'unit probe expects a solo roll');
   const states = model.run('statuses')[actor].filter(s => s.kind === movement && s.skill === key &&
-    s.actor === 'tusk' && Math.abs(ms(s.from) - roll[0]) <= 70);
+    s.actor === d.heroNames[actor] && Math.abs(ms(s.from) - roll[0]) <= 70);
   assert.ok(states.length <= 1);
   const [state] = states;
   const start = Math.max(order[0], state ? ms(state.from) : roll[0]);

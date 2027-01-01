@@ -8,7 +8,53 @@ const snow='tusk_snowball',roll='modifier_'+snow+'_movement',rider=roll+'_friend
 const by=(s,k)=>s.filter(x=>x.key===k);
 const timer=(s,k,j)=>Array.from(s.skillTimers.values()).find(x=>x.key===k&&x.target===j);
 const seats=s=>Array.from(s.snowballs[0]?.passengers||[],m=>m.handle);
+function copiedUnitTarget() {
+  const {fixture} = require('../../../scripts/battle-tests/records.cjs');
+  const {project} = require('./tracks.cjs');
+  // Rubick is the only caster. The Snowball owner is absent from the roster.
+  const data = fixture(['rubick', 'axe'], [snow, 'tusk_launch_snowball', roll, target]);
+  const b = data.battle;
+  b.paths[0] = [-1, 12000, 13000, 1200, 0, 0, 500, 100, 50];
+  b.casts.push(
+    [1000, 0, 0, -1, 15, 101, 200, 333, 30, 2, 0, 6, 14, 12000, 13000, 30, 3, 12100, 13050, 1000],
+    [1200, 1, 0, -1, 15, 101, 201, 0, 36, 2, 0, 8, 14, 12000, 13000, 36, 0, 0, 0, 1200]
+  );
+  b.links.push(
+    [1000, 0, 2, 0, 16777215, 1100, 101, 101, 0, 1720, 6000, 200, 5, 1200],
+    [1000, -1, 3, 0, 16777215, 1101, 333, 101, 0, 1720, 6000, 200, 5, 0]
+  );
+  const packet = [1200, 1800, 0, 0, -1, 1, 0, 101, 333, 500, 12000, 13000, 600,
+    [-1201, 12000, 13000, 500, 100, 50], 5, 1, 200];
+  b.flights.push(packet);
+  data.creeps = {version: 1, names: ['npc_dota_creep_badguys_melee'],
+    tracks: [[333, 0, 0, 3, 1700, 0, 12100, 13050, 100]]};
+  data.events.push(
+    [31, 1.033, 'modifier_add', 'rubick', 'rubick', roll, 1, 6, true, snow, 5, true],
+    [51, 1.687, 'modifier_remove', 'rubick', 'rubick', roll, 1, 6, true, snow, 5, true]
+  );
+  const model = load(data), api = model.run('BattleIndex');
+  for (const group of ['skill', 'item']) api.select(model.index.p, group, 'all');
+  model.index.p.layers.attacks = true;
+  const scene = model.at(1.5);
+  const found = project(data, model, packet, 1500, scene);
+  assert.deepEqual(found, {incoming: {key: snow, from: 1200, handle: 500, cast: 0, targetHandle: 333}});
+  assert.equal(scene.snowballs[0].actor, 0);
+  assert.deepEqual(seats(scene), [101]);
+  assert.equal(scene.snowballs[0].remaining, 2700);
+  assert.equal(model.at(1.032).snowballs.length, 0);
+  assert.equal(model.at(1.033).snowballs.length, 1);
+  assert.equal(model.at(1.686, 'rad').snowballs.length, 1);
+  assert.equal(model.at(1.687, 'rad').snowballs.length, 0);
+  assert.equal(model.at(1.5, 'dire').snowballs.length, 0);
+  assert.deepEqual(seats(model.at(1.5)), [101]);
+  assert.throws(() => project(data, model, packet, 1499, scene), assert.AssertionError);
+  const wrong = packet.slice();
+  wrong[8] = 334;
+  assert.throws(() => project(data, model, wrong, 1500, scene), /unit target and pursuit must agree/);
+}
+
 function synthetic(){
+ copiedUnitTarget();
  const names=[snow,roll,rider,target,ice,kick,punch,buddies,pull,air(kick),air(punch),stun],id=k=>names.indexOf(k);
  const cast=(t,k,j,h)=>[t,id(k),0,j,15,101,id(k)+200,h,t,1,0,6,0,12500,15000,t,3,13000,15000,t];
  const link=(t,end,k,mod,j,h,i,mask=15,duration=end-t)=>[t,j,id(mod),0,0,h+1000+t,h,101,id(k),end,duration,id(k)+200,mask,i];
