@@ -105,7 +105,7 @@ node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --r
 
 - [预检原始日志](results/trace-preflight-first.txt)显示 38 局通过 1,564 组，另 1 局是上述红账本。每个 `PASS` 后依次是比赛编号、组数、导出文件 SHA-256 和进程峰值内存（MiB）。
 - [721eec59 修复后两局重测](results/trace-preflight-recheck.txt)通过 84 组与 57 组。扣除前次已计入的亚巴顿 57 组，合计 1,564 − 57 + 84 + 57 = 1,648 组。
-- 正式回归按 08f2738b 的计划独立重跑。277 个 `real` 任务还包括其他样本、跨局统计及各专项脚本。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
+- 08f2738b 的整体验收计划有 277 个 `real` 任务，其中还包括其他样本、跨局统计及各专项脚本。后续新增项目和最后一批完整回归单独统计。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
 
 下列命令先核对两份原始日志与注册表，再用相同输入重放。省略最后两个 `--id` 可运行全部 39 局。
 
@@ -113,6 +113,35 @@ node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --r
 node docs/battle/issue-78/trace-preflight.cjs
 node --expose-gc docs/battle/issue-78/trace-preflight.cjs --replays before \
   --id 9165539324 --id 9169499873
+```
+
+### 逐来源查找播放器和正式页面断言
+
+[来源索引](results/player-observations.tsv)按 `index.js` 逐个定位英雄、物品和独立单位的画面检查。每个来源在下表只计一次。一个断言组由比赛编号、来源、事件键和图层共同识别。输入时刻由来源自行指定，绘制次数是该版页面检查计划中需要读取的帧数。
+
+| 入口 | 英雄 | 物品 | 其他来源 | 断言组 | 计划绘制次数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 主回归的 39 局 | 115 | 159 | 65 | 1,648 | 42,058 |
+| [补充实录](observations/run.cjs)的 21 局 | 13 | 8 | 16 | 184 | 7,057 |
+| [独立构造](observations/constructed.cjs) | 0 | 4 | 0 | 8 | 672 |
+| 合计 | 128 | 171 | 81 | 1,840 | 49,787 |
+
+补充实录只使用同一套[按比赛登记的导出文件](observations/inputs.json)。两个版本都对文件算 SHA-256，独立启动播放器和正式页面。对照目录 `before-control` 采用原版 165 局导出，其中 9165190982 用[严格核对过七处前向引用](../../../battle/heroes/phoenix/verify_sun_ray.py)的等价输入。这样两版播放器收到相同的字节。主回归保留原始输入的结果。
+
+- [米波](observations/meepo/trace.cjs)检查 1,578.533 秒起的四条连续状态。首条时间长度为零，第二条在同一毫秒开始并在 1,578.600 秒结束，最后一条在 1,579.200 秒解除。检查原顺序、有效期、可见图标和反向跳转。
+- [潮汐猎人的鱼](observations/item_tidehunter_fish/trace.cjs)核对实录使用记录，再验证地图按原设定隐藏对应标记。[德尊血式](observations/item_dezun_bloodrite/trace.cjs)检查持有槽、附魔和伪造施放与状态。
+- [莲花池](observations/ability_lotus_pool/trace.cjs)和[经验神龛](observations/ability_xp_fountain/trace.cjs)分别核实原始关联行，确认这些来源不会产生额外状态图标。
+
+以下命令先生成索引、验证 14 组错误输入，再运行两版播放器及正式页面。对单个来源可在 `run.cjs` 后追加 `--owner meepo`，并用 `--mode player` 或 `--mode page` 选择一条路径。`check.cjs` 验收完整两组结果。
+
+```bash
+obs=docs/battle/issue-78/observations
+node "$obs/index.cjs" --owner sniper --owner meepo
+node "$obs/test.cjs"
+node "$obs/run.cjs" --list --owner meepo
+node "$obs/run.cjs" --replays before-control --baseline baseline > extra-before.jsonl
+node "$obs/run.cjs" --replays exported > extra-current.jsonl
+node "$obs/check.cjs" --before extra-before.jsonl --current extra-current.jsonl
 ```
 
 ### 四件缺少实录施放证据的物品
@@ -179,6 +208,17 @@ node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
 第八列 `diagnostic_only` 为空时一行以制表符结束。仓库只为这一张表保留行尾的空单元格和 LF 换行。[依赖表核验](check-dependencies.cjs)逐行验证列数、空白、场次顺序、录像和导出摘要、来源以及阵容外证据。加 `--self-test` 可以单独验证 13 组损坏数据，包含行尾空格、多余制表符、缺少末列和错误摘要。
 
 依赖表与同名的 `.meta.json` 一起提交。元数据固定整张表和提取代码的 SHA-256。若有行被改写、提取器发生变化或元数据缺失，运行器会选回完整样本。
+
+[本次 165 局登记](../../../scripts/fixtures/battle/dependencies.tsv)由 `13d3fb0` 的原始导出逐局生成。[摘要](../../../scripts/fixtures/battle/dependencies.tsv.meta.json)对应的表格含 572 个不同来源，其中 128 位英雄、360 件物品和 84 个其他来源。79 局有阵容外英雄线索，按每局每英雄最多一条计共 96 条。其中 25 条只有 `ringmaster_pie_consumable_projectile` 的未归属诊断，表格第八列单独标记。其余 71 条保留在直接依赖中。
+
+[逐场核对脚本](check-incremental-scope.cjs)同时按 `--owner` 和 `--changed` 生成计划，逐项检查作业和场次一致性。每个来源列出全部 165 局，区分直接相关、专项声明、完整组追加和未选。表中三个任务数分别统计本局参与的实录、原始证据和页面作业。多局作业会在每个输入行各记一次。作业总数应按计划中的唯一键统计。省略 `--replays` 可提前查看范围，缺输入时会保留依赖实际录像内容的候选作业。
+
+```bash
+scope=docs/battle/issue-78/check-incremental-scope.cjs
+node "$scope" --self-test
+node "$scope" --owner sniper --owner ringmaster --baseline-root baseline --replays before-control
+node "$scope" --owner sniper --owner ringmaster --replays exported
+```
 
 每局记录录像摘要、导出摘要、阵容、命中来源、阵容外线索和订阅规则摘要。技能字典、状态别名、复制、阵容外来源、特殊附表、原始事件、购买、持有、转移和最后可见装备都会参与选局。当前导出变化时取旧、新依赖并集。这样即使改动使某项输出消失，原来的样本也会继续运行。
 
