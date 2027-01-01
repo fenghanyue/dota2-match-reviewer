@@ -120,7 +120,7 @@ def verify(revision, deps, cache, observer, fresh, folder):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--revision', default='d5c233f4')
+    p.add_argument('--revision', default='c545a083')
     p.add_argument('--deps', required=True, type=Path)
     p.add_argument('--cache', type=Path)
     p.add_argument('--observer', type=Path)

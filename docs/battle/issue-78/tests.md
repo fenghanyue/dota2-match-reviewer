@@ -305,7 +305,7 @@ python3 scripts/audit-battle-innates.py --edda --raw raw "$DEMS" results/edda-pa
 
 ### 暂停前后的天生技能时钟
 
-[编译输入与 class 核验方法](clock/README.md)列明 `9a60cfa8` 缓存键的计算方式和逐类重编步骤，用于确定 27 局的实际解析器和观察器版本。
+[编译输入与 class 核验方法](clock/README.md)列明信使补录前 `9a60cfa8` 和最终 `b1cb2ecf` 两个编译输入缓存键的计算方式。两份收据单独保留，27 局最终使用后者。
 
 [历史归档](../7.42/innates.tsv)与两套运行时输出有一个已定位的时刻差异。9167599923 的风行者在服务器帧 23,254 首次从 1 层变为 2 层。用 [ClockProbe](clock/ClockProbe.java) 重新读取两次提交中的原始 Java 类，逐项对照[暂停、恢复和层数变化](results/clock-transitions.tsv)。原观察器代码摘要相同，录像开局帧都是 7,290，每帧都是 33.333335876465 毫秒。
 

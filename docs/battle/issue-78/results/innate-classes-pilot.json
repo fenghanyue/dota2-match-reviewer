@@ -1,0 +1,27 @@
+{
+  "cacheKey": "9a60cfa815bc5a4f6215625a4d3363868404e0b643e020b4891f759ad0e5cbdf",
+  "jars": {
+    "clarity-5.1.0.jar": "afcc882236e7b7edb0311c1ce7cf30b522f464aed37399b3905fbf93ca427b81",
+    "clarity-protobuf-7.2.jar": "1ca2191a9df2e4dc68135eb01e6fd915de770b110479d8e015b6a808a9d42c1a",
+    "commons-compress-1.28.0.jar": "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca",
+    "commons-io-2.20.0.jar": "df90bba0fe3cb586b7f164e78fe8f8f4da3f2dd5c27fa645f888100ccc25dd72",
+    "fastutil-core-8.5.12.jar": "f31c20f5b06312f3d5e06e6160a32e274d819aa6cebf27528b26b6b5c0c1df19",
+    "r8-9.6.3.jar": "1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac",
+    "slf4j-api-2.0.17.jar": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832",
+    "snappy-java-1.1.10.7.jar": "4c766cb3f855415ee734b2392949a0b6f12a60879334a74518deaf6270d32e36"
+  },
+  "javaCount": 4616,
+  "javac": "javac 21.0.13",
+  "observerClasses": {
+    "files": 2,
+    "sha256": "169d48b418143d85a11434c1c29113e08f31a8c3339428fec6563625016b1c0b"
+  },
+  "observerSourceSha256": "71ee981a9fc7d66f541d4b3f1b44c5301f28eaed3d0571d0c8d92b1eeedb3d66",
+  "orderedInputsSha256": "7fb9df80b7872e0504abc22e488f327d976c9b9f6e3536970925267554f0f6ae",
+  "parserClasses": {
+    "files": 5695,
+    "sha256": "0480b208b1e54cfe01fe49d6501726ffe5395df5adf3405d2ed1f8383721bec6"
+  },
+  "revision": "d5c233f4e7ce88039c31ea33c9b358ebb4ae1195",
+  "versionOutputSha256": "ced369ffe2e761108a9d19e0010b1fe4415583ba6cb09ce864efe2601f41ca78"
+}
