@@ -406,6 +406,37 @@ node scripts/audit-battle-fallback.cjs --input "$INDEX_EXPORTS" --count 165 \
 
 驱邪护符（`item_grisgris`，编号 1441）的信号需要建模复查。在 29 局中有 20,964 条层数更新和 25 条移除记录，增加记录为 0。逐局执行原有状态配对、菜单和索引构建，结果为 0 条可发布状态、0 条地图提示。因此这些目录保留查表与静态选项，若以后有确切的战斗记录再接入自己的专项。
 
+#### 没有技能键的击退
+
+[原始行按局统计](results/index-world-status.tsv)单列以参赛英雄为目标、技能键为空的 `modifier_knockback` 增加记录。165 局中有 163 局出现，共 836 条。记录中的施加单位分别为天辉基地 390 条、夜魇基地 381 条、肉山 65 条。这里按原始行计数，与画面中标记出现的次数分开。
+
+无对应技能键的基础击退沿用[独立状态事件的击退图标](../../../battle/events/events_status/metadata.json)。同名修饰器带有来源技能时，状态发布和场景索引优先交给该来源处理。例如[火枪](../../../battle/heroes/sniper/index.js)结合自己的技能键检查击退轨迹。
+
+```sh
+out=$(mktemp -d)
+python3 - "$INDEX_EXPORTS" > "$out/status.tsv" <<'PY'
+from collections import Counter
+from pathlib import Path
+import json, re, sys
+
+paths = sorted(Path(sys.argv[1]).glob('[0-9]*.json'))
+assert len(paths) == 165
+actors = ['npc_dota_goodguys_fort', 'npc_dota_badguys_fort', 'npc_dota_roshan']
+print('match', *actors, sep='\t')
+for path in paths:
+    # Compact files place events last. Load only that list and the roster.
+    raw = path.read_bytes()
+    heroes = json.loads(re.search(rb'"heroNames":(\[[^]]*\])', raw)[1])
+    events = json.loads(raw.rsplit(b'"events":', 1)[1][:-1])
+    counts = Counter(e[3] for e in events
+                     if e[2] == 'modifier_add' and e[4] in heroes
+                     and e[5] == 'modifier_knockback' and not e[9])
+    assert set(counts).issubset(actors), path.stem
+    print(path.stem, *(counts[a] for a in actors), sep='\t')
+PY
+cmp "$out/status.tsv" docs/battle/issue-78/results/index-world-status.tsv
+```
+
 ### 只移出一个专项实现的反例
 
 在 `042ee57d` 的独立副本中，保留全部清单、状态和绘图代码，每次只移出一个 `index.js`。两个输入均取自已有实录切片。下标 4 是 `9167599923` 的斯温风暴之拳，包含 1 次施放、1 条弹道、2 条状态关联和 2 条命中。下标 8 是 `9167099869` 的闪烁匕首，包含 1 次施放和 1 次位移。
