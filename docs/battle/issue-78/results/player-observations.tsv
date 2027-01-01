@@ -33,6 +33,7 @@ chaos_knight	主回归	battle/heroes/chaos_knight/trace.cjs	9166565166	9	231
 chen	补充实录	docs/battle/issue-78/observations/chen/trace.cjs	9167179997	16	412
 clinkz	主回归	battle/heroes/clinkz/trace.cjs	9165769863,9166249886,9169499873	4	112
 courier_take_stash_and_transfer_items	主回归	battle/units/courier_take_stash_and_transfer_items/trace.cjs	9165034472	1	25
+courier_transfer_items_to_other_player	主回归	battle/units/courier_transfer_items_to_other_player/trace.cjs	9168562300	1	55
 crystal_maiden	主回归	battle/heroes/crystal_maiden/trace.cjs	9165249190	12	306
 dark_seer	主回归	battle/heroes/dark_seer/trace.cjs	9166522313	12	300
 dark_troll_warlord_ensnare	主回归	battle/units/dark_troll_warlord_ensnare/trace.cjs	9167618065	2	56

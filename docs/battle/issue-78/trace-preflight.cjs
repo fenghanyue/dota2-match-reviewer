@@ -37,7 +37,7 @@ function parse(output) {
   return {passed, failed};
 }
 
-function reconcile(first, second, registry) {
+function reconcile(first, second, registry, supplement) {
   assert.equal(second.failed.size, 0);
   for (const id of first.failed) assert(second.passed.has(id), 'missing recheck ' + id);
   for (const [id, row] of second.passed) {
@@ -45,6 +45,13 @@ function reconcile(first, second, registry) {
     else assert(first.failed.has(id), 'unexpected recheck ' + id);
   }
   const rows = new Map([...first.passed, ...second.passed]);
+  if (supplement) {
+    assert.equal(supplement.failed.size, 0);
+    for (const [id, row] of supplement.passed) {
+      assert(!rows.has(id), 'supplement replacing an earlier check ' + id);
+      rows.set(id, row);
+    }
+  }
   assert.deepEqual(new Set(rows.keys()), new Set(registry.keys()));
   for (const [id, tests] of registry) assert.equal(tests.length, rows.get(id).count, id);
   return rows;
@@ -57,7 +64,9 @@ async function run(args) {
   const registry = byReplay([]);
   const read = name => fs.readFileSync(path.join(__dirname, 'results/trace-preflight-' + name + '.txt'), 'utf8');
   const first = parse(read('first')), second = parse(read('recheck'));
-  const rows = reconcile(first, second, registry);
+  const supplement = parse(read('courier'));
+  assert.deepEqual([...supplement.passed.keys()], ['9168562300']);
+  const rows = reconcile(first, second, registry, supplement);
   const ids = values.id || [...registry.keys()].sort();
   assert.equal(new Set(ids).size, ids.length);
   assert(ids.length && ids.every(id => rows.has(id)), 'unknown recording');

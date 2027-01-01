@@ -12,11 +12,11 @@ node scripts/test-battle.cjs --owner sniper exports/9165034472.json
 
 ## 看懂清单
 
-[测试覆盖表](test-coverage.tsv)由 [source-report.cjs](../../../scripts/battle-tests/source-report.cjs) 生成。基线包含 3,189 行，另列实录补充的莲花池和经验神龛。各列独立计数。
+[测试覆盖表](test-coverage.tsv)由 [source-report.cjs](../../../scripts/battle-tests/source-report.cjs) 生成。基线包含 3,189 行，另列实录补充的莲花池、经验神龛和信使向其他玩家转交物品，合计 3,192 行。各列独立计数。
 
 - **13d3fb0 完整字面量** 依据旧 `BattleRules.java` 和 `BattleExport.java` 中的完整字符串逐个登记，共 415 个。旧统计表沿用[这份登记](../../../scripts/fixtures/battle/coverage-13d3fb0.json)，使两版导出的覆盖列可以直接比较。
 - **现行归属或天赋树** 来自各目录的 `manifest.json`。普通天赋可以出现在多棵树中。历史条目在当前版本缺少对应树时记作“—”。
-- **事件键归属** 按 `skills` 和 `eventTalents` 绑定单一来源。**原始记录键归属** 还收录原有专属天赋。当前登记 1,685 个技能和物品键，以及 1 个有命中记录的普通天赋。加上 919 个专属天赋，原始记录键共 2,605 个。`node scripts/battle-tests/test-source-report.cjs` 逐个对照 Java 构建登记，检查专属天赋名、状态名和阵容外选择。原始记录数可用 `node scripts/battle-record-coverage.cjs exports > records.tsv` 重建。
+- **事件键归属** 按 `skills` 和 `eventTalents` 绑定单一来源。**原始记录键归属** 还收录原有专属天赋。当前登记 1,686 个技能和物品键，以及 1 个有命中记录的普通天赋。加上 919 个专属天赋，原始记录键共 2,606 个。`node scripts/battle-tests/test-source-report.cjs` 逐个对照 Java 构建登记，检查专属天赋名、状态名和阵容外选择。原始记录数可用 `node scripts/battle-record-coverage.cjs exports > records.tsv` 重建。
 - **逐图层实录断言** 列出 `比赛编号/图层`。每条来自旧版实际可见的字段和时间点。“—”表示该键缺少这类专门的逐图层记录。构造测试、解析器、原始包、手工专项、页面和通用信息安全测试另由 `--list` 查询。
 
 ```bash
@@ -26,9 +26,9 @@ diff -u docs/battle/issue-78/test-coverage.tsv test-coverage.new.tsv
 
 ## 按来源逐份核对计划
 
-[选择器核验](check-test-owners.cjs)先查目录里的文件，再调用命令行使用的参数解析器和计划器。针对 128 位英雄、566 个物品、144 个其他来源，逐一比较 `--stage offline --owner` 与相应 `--changed` 的全部参数、环境变量、受影响来源及任务顺序。两组计划在 838 个来源上全部相同。[逐来源结果](results/owner-selection.tsv)中 776 条用现有文件，另 62 条以将来添加私有 `test.cjs` 的路径检查选择规则，用第 4 列的 0 标出。
+[选择器核验](check-test-owners.cjs)先查目录里的文件，再调用命令行使用的参数解析器和计划器。针对 128 位英雄、566 个物品、145 个其他来源，逐一比较 `--stage offline --owner` 与相应 `--changed` 的全部参数、环境变量、受影响来源及任务顺序。两组计划在 839 个来源上全部相同。[逐来源结果](results/owner-selection.tsv)中 777 条用现有文件，另 62 条以将来添加私有 `test.cjs` 的路径检查选择规则，用第 4 列的 0 标出。
 
-核验还对照了 583 个解析器测试类、27 个来源的 28 个 Android 录像库测试类和 566 个独立物品栏文件。Android 以 `--stage library --owner` 单独列计划。改变公共文件、未知路径和来源清单都会恢复完整测试计划。故意漏掉解析器类、错报物品栏测试和重复派发同一任务均会被拒绝。此表只统计选中的任务，实际执行结果见各阶段的运行记录。另有 4 个跨来源测试类在 `battle/events`。世界状态、地图建筑和神符由 [parser-world-events](../../../scripts/battle-tests/modules/parser-world-events.json) 登记，物品永久加成交互由 [parser-permanent-interactions](../../../scripts/battle-tests/modules/parser-permanent-interactions.json) 登记。
+核验还对照了 584 个解析器测试类、27 个来源的 28 个 Android 录像库测试类和 566 个独立物品栏文件。Android 以 `--stage library --owner` 单独列计划。改变公共文件、未知路径和来源清单都会恢复完整测试计划。故意漏掉解析器类、错报物品栏测试和重复派发同一任务均会被拒绝。此表只统计选中的任务，实际执行结果见各阶段的运行记录。另有 4 个跨来源测试类在 `battle/events`。世界状态、地图建筑和神符由 [parser-world-events](../../../scripts/battle-tests/modules/parser-world-events.json) 登记，物品永久加成交互由 [parser-permanent-interactions](../../../scripts/battle-tests/modules/parser-permanent-interactions.json) 登记。
 
 ```bash
 node docs/battle/issue-78/check-test-owners.cjs > owner-selection.new.tsv
@@ -95,6 +95,29 @@ node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --r
 
 旧版精简片段、原有页面截图和逐时刻视野回归继续各自运行。`test-page-traces.cjs` 构造错误返回值验证读取过程。`test-traces.cjs` 复核单一归属、比赛编号和回放边界。
 
+### 在 13d3fb0 的正式页面复查新版实录断言
+
+原版主回归保留 71 项页面任务。另取新版主回归中 40 局的逐来源断言，在旧版页面独立执行。每局启动独立浏览器，使用同一份导出、视角、时刻和逆序查询。补验耗时单独统计。每局记录命令墙钟纳秒、用户态秒、系统态秒、接管的后代进程数、原始输出和错误。Linux 的 Chromium 有些进程会比自己的父进程晚退出。额外计时脚本以子进程收割器身份接管它们，逐局等待并回收全部后代进程，再读系统累计 CPU 用量。重启后保留失败尝试并逐份检查已通过的输出摘要。两版完成正式页面的完整回归后，还可对已归并的结果目录逐组比对输出。
+
+```bash
+audit=docs/battle/issue-78/observations/original-pages
+node "$audit/test.cjs"
+python3 -B "$audit/test-reaping.py"
+node "$audit/run.cjs" --baseline baseline --file before/9165034472.json --owner sniper
+taskset -c 4 python3 "$audit/batch.py" --baseline baseline --replays before --out results/old-live
+files=(--archive results/old-live.json.gz --table results/old-live.tsv)
+node "$audit/verify.cjs" "${files[@]}" --input results/old-live
+node "$audit/verify.cjs" "${files[@]}" --before results/before-page --current results/exported-page
+```
+
+最后一条命令核对原版页面与新版断言的来源摘要和运行环境，并对新版 40 局的实际输出逐行逐字节比较。已保留归档时，单独传入 `--archive` 和 `--table` 可离线核对全部断言组、每组绘制次数、逐局时长和失败尝试。自测包括重复任务、顺序变化、被改动的视图记录、错误数据摘要、漏计接管的子进程等 14 个反例。
+
+[首次试跑](results/old-live-pilot.json)单独保留了信使补录前的 `d5c233f4` 测试，在原版页面复查 9165034472 的 256 组、6,472 次绘制。试跑墙钟 1,474.183 秒。启动后另行采集的 864 次进程树读数中，常驻内存总和最高 1,664,472 KiB，共享页按占比分摊后最高 1,260,080 KiB。试跑用普通子进程等待，只计入已被父进程回收的部分 CPU。上面的正式补验独立重跑本场，额外用 Linux 的 `PR_SET_CHILD_SUBREAPER` 接管进程，并用两个孙进程先后超过父进程寿命的自测核对。
+
+### 双档加载与证据隔离
+
+[编织者的独立复核](observations/weaver/README.md)保留同一场 9166249995 两个历史版本。72.100 秒时，旧档的缩地已结束，当前实录的状态到 72.133 秒才结束。直升机验收同时加载两份资料时，分别使用自己的播放器上下文。两份记录的三视角共 84 组场景逐项核对，并验证误用同一上下文及强制向夜魇泄露状态时被拒绝。
+
 ### 同一毫秒内的多次刷新
 
 [首次 24 个实录任务](results/trace-first.json)在 9165539324 报出红账本缺少 `removed`。这局 569.033 秒连续写入三条赏金状态，前两条当场被覆盖，第三条在 678.667 秒移除。两版播放器的区间、三视角图标和移除时间都相同。原测试按技能、状态和开始时间取第一条，再用第三条的移除字段核对，因而报错。
@@ -105,9 +128,11 @@ node scripts/run-battle-tests.cjs --plan --stage page --module player-traces --r
 
 - [预检原始日志](results/trace-preflight-first.txt)显示 38 局通过 1,564 组，另 1 局是上述红账本。每个 `PASS` 后依次是比赛编号、组数、导出文件 SHA-256 和进程峰值内存（MiB）。
 - [721eec59 修复后两局重测](results/trace-preflight-recheck.txt)通过 84 组与 57 组。扣除前次已计入的亚巴顿 57 组，合计 1,564 − 57 + 84 + 57 = 1,648 组。
-- 08f2738b 的整体验收计划有 277 个 `real` 任务，其中还包括其他样本、跨局统计及各专项脚本。后续新增项目和最后一批完整回归单独统计。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
+- 08f2738b 的整体验收计划有 277 个 `real` 任务，其中还包括其他样本、跨局统计及各专项脚本。d5c233f4 新增[凯的飞行](../../../battle/heroes/kez/claw-launch.cjs)和[电炎绝手的重叠火池](../../../battle/heroes/snapfire/kisses-overlap.cjs)两项实录，正式计划为 279 个 `real` 任务。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
 
-下列命令先核对两份原始日志与注册表，再用相同输入重放。省略最后两个 `--id` 可运行全部 39 局。
+信使转交物品的完整事件键出现在 9168562300 的 2,749.400 秒。旧版展示有[独立核对记录](results/trace-preflight-courier.txt)。该局[专项](../../../battle/units/courier_transfer_items_to_other_player/trace.cjs)检查全图施法者、物品接收点、双方视角隐藏及起止前后的逐毫秒回拖。它额外贡献 1 个来源、1 个事件键、1 组施法断言和 55 次页面绘制。现行清单汇总 40 局、340 个来源、770 个事件键、1,649 组和 42,113 次页面绘制。
+
+下列命令先核对原始、复核和信使补充三份日志与当前注册表，再用相同输入重放。省略最后两个 `--id` 可运行全部 40 局。
 
 ```bash
 node docs/battle/issue-78/trace-preflight.cjs
@@ -121,10 +146,10 @@ node --expose-gc docs/battle/issue-78/trace-preflight.cjs --replays before \
 
 | 入口 | 英雄 | 物品 | 其他来源 | 断言组 | 计划绘制次数 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 主回归的 39 局 | 115 | 159 | 65 | 1,648 | 42,058 |
+| 主回归的 40 局 | 115 | 159 | 66 | 1,649 | 42,113 |
 | [补充实录](observations/run.cjs)的 21 局 | 13 | 8 | 16 | 184 | 7,057 |
 | [独立构造](observations/constructed.cjs) | 0 | 4 | 0 | 8 | 672 |
-| 合计 | 128 | 171 | 81 | 1,840 | 49,787 |
+| 合计 | 128 | 171 | 82 | 1,841 | 49,842 |
 
 补充实录只使用同一套[按比赛登记的导出文件](observations/inputs.json)。两个版本都对文件算 SHA-256，独立启动播放器和正式页面。对照目录 `before-control` 采用原版 165 局导出，其中 9165190982 用[严格核对过七处前向引用](../../../battle/heroes/phoenix/verify_sun_ray.py)的等价输入。这样两版播放器收到相同的字节。主回归保留原始输入的结果。
 
@@ -188,7 +213,7 @@ node battle/heroes/mars/legacy-spears.cjs exported/9165559999.json legacy/mars/9
 
 ## 直升机的七份老录像
 
-[独立复核](observations/gyrocopter/README.md)保留原双参数命令、两列字典、历史差异、直升机自身精确行序、旧导弹和七局完整地图视野入口。
+[独立复核](observations/gyrocopter/README.md)保留原双参数命令、两列字典、历史差异、直升机自身精确行序、旧导弹和七局完整地图视野入口。另见[编织者在 72.100 秒的缩地状态](observations/weaver/README.md)。新版和历史档各有自己的运行环境，检查覆盖 84 个视角与边界组合。反例先重现双档共用一个加载器造成的错位，再验证强制造成的夜魇信息泄露会被识别。
 
 ## 选局与失效
 
@@ -211,6 +236,8 @@ node scripts/run-battle-tests.cjs --owner sniper --stage real --stage raw \
 
 [本次 165 局登记](../../../scripts/fixtures/battle/dependencies.tsv)由 `13d3fb0` 的原始导出逐局生成。[摘要](../../../scripts/fixtures/battle/dependencies.tsv.meta.json)对应的表格含 572 个不同来源，其中 128 位英雄、360 件物品和 84 个其他来源。79 局有阵容外英雄线索，按每局每英雄最多一条计共 96 条。其中 25 条只有 `ringmaster_pie_consumable_projectile` 的未归属诊断，表格第八列单独标记。其余 71 条保留在直接依赖中。
 
+与 `d5c233f4` 的登记逐行核对。165 局都更新了注册表摘要，只有 9168562300 的来源列变化。原先按前缀命中的 `courier_transfer_items` 改为导出中实际存在的 `courier_transfer_items_to_other_player`。两侧的录像摘要、导出摘要、阵容、阵容外依据和纯诊断列完全相同。
+
 [逐场核对脚本](check-incremental-scope.cjs)同时按 `--owner` 和 `--changed` 生成计划，逐项检查作业和场次一致性。每个来源列出全部 165 局，区分直接相关、专项声明、完整组追加和未选。表中三个任务数分别统计本局参与的实录、原始证据和页面作业。多局作业会在每个输入行各记一次。作业总数应按计划中的唯一键统计。省略 `--replays` 可提前查看范围，缺输入时会保留依赖实际录像内容的候选作业。
 
 ```bash
@@ -229,14 +256,16 @@ node "$scope" --owner sniper --owner ringmaster --replays exported
 
 ## 单个来源的复测耗时
 
+[三轮离线复测](trials.md#单来源离线计时)已逐项核对 75 个作业，附带逐轮耗时、两版本的范围和原始计数器。完整实录、原始取证和正式页面使用[按实际执行核对的命令](trials.md)，单独保留旧脚本中止位置和原始失败记录。
+
 [profile-suite.py](../../../scripts/battle-tests/profile-suite.py) 在同一环境比较现有入口与新入口，默认三轮，逐轮交换先后顺序。旧检出执行旧脚本及其完整断言，新版同时纳入来源自己的新增回归。示例以同一处理器及已构建缓存为前提。主机可按实际可用处理器选择 `taskset` 参数。
 
 ```bash
 for owner in sniper ringmaster; do
   args=(--baseline-root ../baseline --owner "$owner" --rounds 3)
-  taskset -c 4 python3 scripts/battle-tests/profile-suite.py "${args[@]}" \
+  taskset -c 2 python3 scripts/battle-tests/profile-suite.py "${args[@]}" \
     --stage offline --out "results/$owner-offline"
-  taskset -c 4 python3 scripts/battle-tests/profile-suite.py "${args[@]}" \
+  taskset -c 2 python3 scripts/battle-tests/profile-suite.py "${args[@]}" \
     --stage real --before before --replays exports --legacy legacy \
     --out "results/$owner-real"
 done
@@ -274,6 +303,8 @@ python3 scripts/audit-battle-innates.py --edda --raw raw "$DEMS" results/edda-pa
 真实回放的旧版对照按 [legacy.csv](../../../scripts/fixtures/battle/legacy.csv) 列出的提交生成，放到 `legacy/脚本名/比赛编号.json`。35 个脚本与比赛的配对保留各自的原始输入。地图升级另用 v0.7.0 对前 133 局生成 `legacy/map-upgrade/比赛编号.json`。
 
 ### 暂停前后的天生技能时钟
+
+[编译输入与 class 核验方法](clock/README.md)列明 `9a60cfa8` 缓存键的计算方式和逐类重编步骤，用于确定 27 局的实际解析器和观察器版本。
 
 [历史归档](../7.42/innates.tsv)与两套运行时输出有一个已定位的时刻差异。9167599923 的风行者在服务器帧 23,254 首次从 1 层变为 2 层。用 [ClockProbe](clock/ClockProbe.java) 重新读取两次提交中的原始 Java 类，逐项对照[暂停、恢复和层数变化](results/clock-transitions.tsv)。原观察器代码摘要相同，录像开局帧都是 7,290，每帧都是 33.333335876465 毫秒。
 
@@ -386,12 +417,18 @@ python3 docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
 
 ### 旧版兵野飞行核对中的替代图层
 
-`13d3fb0` 的 `scripts/test-battle-units.cjs` 第 108 行会检查每条追踪兵野的飞行，要求中点时在最终的 `flights` 数组中恰有一条。两种已确认的表现会把这条记录换到其他图层。
+`13d3fb0` 的 `scripts/test-battle-units.cjs` 第 108 行会检查每条追踪兵野的飞行，要求中点时在最终的 `flights` 数组中恰有一条。以下来源有专门的图层或显示限制。
 
 - [凯的爪钩](../full-map/legion-kez-clinkz.md#凯)有有效的粒子锚点时以钩爪连线替代普通飞行。其[专项验收](../../../battle/heroes/kez/tracks.cjs)根据粒子坐标、速度、视野、挂住状态和实际移动时间检查钩尖、拖尾及消失时刻。缺少锚点时继续核对普通飞行。
 - [玛西的回身踢](../full-map/marci-enchantress-enigma.md#玛西)在取得位移证据后以接近和弹跳的分段箭头替代。其[专项验收](../../../battle/heroes/marci/tracks.cjs)按各段的主体、句柄、起止位置、可见性和落地时间核对，同行单位另验轨迹。缺少位移证据时继续核对普通飞行。
 
-两项都先在原始中点查找真实的入画飞行，再核对最终场景。前者完整保留原有的句柄、生命周期、高亮和计数断言。后者按来源检查最终图层、时间边界上下 1 毫秒、三视角、回拖、错位置、重复绘制和信息隐藏。每次有观察器的查询与没有观察器的最终场景全字段对比。同一飞行只能计一次。
+凯和玛西都先在原始中点查找真实的入画飞行，再核对最终场景。前者完整保留原有的句柄、生命周期、高亮和计数断言。后者按来源检查最终图层、时间边界上下 1 毫秒、三视角、回拖、错位置、重复绘制和信息隐藏。每次有观察器的查询与没有观察器的最终场景全字段对比。同一飞行只能计一次。
+
+其余几种表现会在建立播放索引时直接消费原始记录。先按专项核对最终可见的画面，随后独立从当前播放器实际导入的 `data.battle.flights` 找到唯一原始行。核对全部字段、技能、目标、句柄、施法序号、起点和中点，并要求最终画面中该飞行的普通记录为零。只有这条实证记录的键、起点、句柄、施法序号和目标会交还原版的单位高亮、寿命和计数核验。中点已过期的画面还需按专项查回此前有效时刻。
+
+- [剧毒术士](../../../battle/heroes/venomancer/tracks.cjs)按[已确认的恶性瘟疫传播](../full-map/venomancer.md#恶性瘟疫)检查非英雄受体。8 局共有 426 个有效单位目标。151 条能确定唯一传播者和感染时刻，按真实飞行轨迹验虚线箭头，在感染时改用接收者坐标，最多停留 240 毫秒。225 条缺少唯一有效感染时刻，44 条有多个可能来源，另 6 条缺少传播者的感染记录。按此顺序互斥计数，后面三种严格验无连线。每局[验收表](../../../battle/heroes/venomancer/transmissions.cjs)固定所有 426 条原始数据摘要和四类数量，另在三视角核对开始前、开始、抵达、消失前后 1 毫秒和逆序查询。
+- [巨牙海民](../../../battle/heroes/tusk/tracks.cjs)检查雪球发射、实际受击目标和破碎时间。按钮点选和真正的落点目标按各自序号核对。
+- [寒冬飞龙](../../../battle/heroes/winter_wyvern/tracks.cjs)在碎裂点查 300 毫秒冰环、指向英雄的碎片以及其他单位信息的隐藏。保留匿名碎片缺少来源时的检查。
 
 9166522960 是两种表现同场的例子。32,783 毫秒，飞行 1073741879 的目标句柄为 12436080，实际画面是凯的钩爪。930,366 毫秒的另一条中点及 9166399977 的 1,658,166 毫秒回身踢中点均比本体的首帧早 1 毫秒，必须在首帧才出现对应表现。
 
