@@ -33,6 +33,7 @@ function synthetic(){
     state(9550,9700,2,-1,17,[9550,14100,13000,15])]
   }};
  const {at,index,run}=load(d),switchSkill=(k,on)=>index.p.overrides['skill:'+k]=on;
+ require('./tracks.cjs').fixture(d,{at,index,run});
  assert.equal(of(at(.4,'rad').flights,gale)[0].width,125);
  assert.equal(of(at(.4,'dire').flights,gale).length,0);
  assert.equal(of(at(.5).hits,gale).length,1);

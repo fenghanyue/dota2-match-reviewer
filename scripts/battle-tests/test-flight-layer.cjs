@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const {beforeProjection} = require('./flight-layer.cjs');
+const {beforeProjection, importedPackets, importedTarget} = require('./flight-layer.cjs');
 const {failure, verifyTargets, script} = require('./original-units.cjs');
 const {supplement} = require('../recheck-unit-projections.cjs');
 
@@ -82,7 +82,29 @@ function unchangedChecks() {
   assert.throws(() => verifyTargets({}, model, {checkTargets:() => ({})}, check, failed), /archived error/);
 }
 
+function inputEvidence() {
+  const packet = [100, 109, 0, 3, -1, 1, 7, 11, 15, 34];
+  const proof = {incoming:{key:'source', from:100, handle:34, cast:7, targetHandle:15}};
+  const select = (rows = [packet], ms = 104, flights = [], key = 'source', tag = proof) => {
+    const data = {battle:{names:['source'], flights:rows}};
+    const input = importedPackets({run(name) { assert.equal(name, 'data'); return data; }});
+    return importedTarget(input, packet, ms, {flights}, key, tag);
+  };
+  assert.deepEqual(select(), [proof.incoming]);
+  assert.throws(() => select([]), /missing or ambiguous/);
+  assert.throws(() => select([packet, packet]), /missing or ambiguous/);
+  const stale = packet.slice(); stale[3] = 4;
+  assert.throws(() => select([stale]), /wrong incoming packet/);
+  assert.throws(() => select([packet], 103), assert.AssertionError);
+  assert.throws(() => select([packet], 104, [proof.incoming]), /unexpected ordinary flight/);
+  assert.throws(() => select([packet], 104, [], 'different'), /wrong packet owner/);
+  for (const k of Object.keys(proof.incoming)) {
+    const changed = {incoming:{...proof.incoming, [k]:99}};
+    assert.throws(() => select([packet], 104, [], 'source', changed), assert.AssertionError);
+  }
+}
 layers();
+inputEvidence();
 archive();
 unchangedChecks();
 console.log('PASS immutable scene observer, archived failure, exact incoming row and unchanged comparisons');

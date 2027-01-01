@@ -4,7 +4,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),readline=require('node:readline');
 const {load}=require('./battle-tests/player.cjs');
 const {specialists}=require('./battle-tests/specialists.cjs');
-const {beforeProjection}=require('./battle-tests/flight-layer.cjs');
+const {beforeProjection,importedPackets,importedTarget}=require('./battle-tests/flight-layer.cjs');
 const registry=specialists('tracks'),checks={},sources=new Map(),checksByMatch=new Map();
 for(const [id,rule] of registry.byId){
  if(rule.key){
@@ -73,6 +73,7 @@ function checkTargets(d,model,onReplacement){
   if(!life.has(r[0]))life.set(r[0],[]);
   life.get(r[0]).push(r);
  }
+ let packets;
  let spells=0,attacks=0,ended=0,other=0;
  const counters={};
  for(const rule of counted)Object.assign(counters,rule.counters);
@@ -88,7 +89,13 @@ function checkTargets(d,model,onReplacement){
   // A source can prove a deliberate replacement on the final map. Retain
   // the original, independent checks on its incoming flight and unit ring.
   const replaced=rule?.project?.(d,model,f,t,scene);
-  const flights=replaced?beforeProjection(model,t,'all',scene):scene.flights;
+  let flights=scene.flights;
+  if(replaced===true)flights=beforeProjection(model,t,'all',scene);
+  else if(replaced){
+   packets??=importedPackets(model);
+   assert.equal(packets.data.id,d.id,'player loaded a different replay');
+   flights=importedTarget(packets,f,t,scene,rule.key,replaced);
+  }
   const visible=flights.filter(q=>q.handle===f[9]&&q.from===f[0]&&q.cast===f[6]);
   assert.equal(visible.length,1,d.id+' flight '+f[9]+' at '+t);
   assert.equal(visible[0].targetHandle,handle);
