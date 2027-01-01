@@ -33,6 +33,7 @@ function synthetic(){
   assert.equal(at(1.4).curseLines.length+at(1.4).iceRings.length+marks(at(1.4),curse).length,0);
   assert.equal(flights(at(4.15)).length,0);
  }
+ require('./tracks.cjs').fixture(load);
 }
 function real(dir,old){
  const open=(id,folder=dir)=>load(JSON.parse(fs.readFileSync(path.join(folder,id+'.json'))));
