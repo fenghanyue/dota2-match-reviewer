@@ -60,7 +60,7 @@ heroes	lycan	battle/heroes/lycan/index.js	1	6	3	0	0
 heroes	magnataur	battle/heroes/magnataur/index.js	1	6	2	0	0
 heroes	marci	battle/heroes/marci/index.js	1	7	2	0	0
 heroes	mars	battle/heroes/mars/index.js	1	6	3	0	0
-heroes	medusa	battle/heroes/medusa/index.js	1	6	2	1	0
+heroes	medusa	battle/heroes/medusa/index.js	1	7	2	1	0
 heroes	meepo	battle/heroes/meepo/index.js	1	4	4	0	0
 heroes	mirana	battle/heroes/mirana/index.js	1	5	2	0	0
 heroes	monkey_king	battle/heroes/monkey_king/index.js	1	8	3	1	0
@@ -98,7 +98,7 @@ heroes	skeleton_king	battle/heroes/skeleton_king/index.js	1	4	2	0	0
 heroes	skywrath_mage	battle/heroes/skywrath_mage/index.js	1	4	2	0	0
 heroes	slardar	battle/heroes/slardar/index.js	1	4	2	0	0
 heroes	slark	battle/heroes/slark/index.js	1	4	2	0	0
-heroes	snapfire	battle/heroes/snapfire/index.js	1	8	2	0	0
+heroes	snapfire	battle/heroes/snapfire/index.js	1	9	2	0	0
 heroes	sniper	battle/heroes/sniper/index.js	1	10	3	1	0
 heroes	spectre	battle/heroes/spectre/index.js	1	4	2	0	0
 heroes	spirit_breaker	battle/heroes/spirit_breaker/index.js	1	10	2	0	0
@@ -736,7 +736,7 @@ units	creep_piercing	battle/units/creep_piercing/test.cjs	0	2	0	0	0
 units	creep_siege	battle/units/creep_siege/test.cjs	0	2	0	0	0
 units	dark_troll_warlord_ensnare	battle/units/dark_troll_warlord_ensnare/index.js	1	3	1	0	0
 units	dark_troll_warlord_raise_dead	battle/units/dark_troll_warlord_raise_dead/test.cjs	0	2	0	0	0
-units	eimermole_miners_aura	battle/units/eimermole_miners_aura/index.js	1	4	1	0	0
+units	eimermole_miners_aura	battle/units/eimermole_miners_aura/index.js	1	5	1	0	0
 units	eimermole_miners_slam	battle/units/eimermole_miners_slam/index.js	1	5	1	0	0
 units	enraged_wildkin_hurricane	battle/units/enraged_wildkin_hurricane/index.js	1	3	1	0	0
 units	enraged_wildkin_tornado	battle/units/enraged_wildkin_tornado/index.js	1	3	1	0	0
