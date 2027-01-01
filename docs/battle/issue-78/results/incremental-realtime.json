@@ -1,0 +1,457 @@
+[
+  [
+    {
+      "number": 27,
+      "job": {
+        "stage": "page",
+        "script": "scripts/capture-battle.cjs",
+        "samples": [
+          "9165034472"
+        ],
+        "args": [
+          "{file}",
+          "{out}"
+        ],
+        "variant": "prototype",
+        "realtime": {
+          "kind": "screencast",
+          "seconds": 20,
+          "estimatedWallSeconds": [
+            60,
+            120
+          ]
+        },
+        "owners": [
+          "faceless_void"
+        ],
+        "key": "page-capture-battle-prototype",
+        "ids": [
+          "9165034472"
+        ],
+        "old": []
+      },
+      "identity": {
+        "root": "/workspace/issue78/baseline",
+        "legacySuite": true,
+        "sources": "5b6573510831c658916bf2cc19a69809bab979a06e2144e4f1d912e5188f3d17",
+        "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+      },
+      "round": 2,
+      "files": {
+        "replays/9165034472.json": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9"
+      },
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+        "/workspace/issue78/before/9165034472.json",
+        "{out}"
+      ],
+      "receipt": {
+        "number": 27,
+        "key": "page-capture-battle-prototype",
+        "fingerprint": "6497e9cc14aed538275ee5e00921a58f78674a07cccd100103cf69983a6e54f0",
+        "command": null,
+        "result": "8f71d560a93b743a2f97101e0baa9d3130d9e0c1878c0e2d4ccced93adda4142",
+        "output": {
+          "battle-30m48-map.png": "b14a46c7ccd20a3911e2219b2cd36aca6ee47925e46dad636de137865eb0d714",
+          "battle-30m48.png": "99c56a6dbca83fdd2d7f1cc6b9896218ed336b593004405885a627ef35c8f6d2",
+          "stderr.log": "530a254fbb1cb5b49d9931d8b13c6ddab9a9b9dccf4de9fbdc1416edf8cf5963",
+          "stdout.log": "08d895c2b3d16b0a5b42ef2c420fbe70a75ecfdb6e371ba0255798215eada02f"
+        }
+      },
+      "result": {
+        "key": "page-capture-battle-prototype",
+        "stage": "page",
+        "ids": [
+          "9165034472"
+        ],
+        "seconds": 44.28190373,
+        "cpu": {
+          "complete": true,
+          "ticksPerSecond": 100,
+          "runnerUserUs": 7155,
+          "runnerSystemUs": 555,
+          "childUserTicks": 703,
+          "childSystemTicks": 237,
+          "userSeconds": 7.037155,
+          "systemSeconds": 2.370555,
+          "seconds": 9.40771
+        },
+        "status": "failed",
+        "missing": [],
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "/workspace/issue78/before/9165034472.json",
+          "/workspace/issue78/tests-work/timed-runs/round-2/before/sniper-page/trial/parts/27-29-6e086e9467eb/page-capture-battle-prototype"
+        ],
+        "code": 1,
+        "signal": null
+      },
+      "recorded": "2027-01-01T04:43:33.964Z",
+      "seal": "4123587a21de720503c66721293e7d886d3c446afb276cdf1b2a2e23f9deba0e",
+      "stdout": "PASS direct seek, pause, resume and reverse at 0.25×, 1×, 2× plus exact tick step\n",
+      "stderr": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(live[0].t<start+.25&&live.at(-1).t>start+19.75)\n\n    at record (/workspace/issue78/baseline/scripts/capture-battle.cjs:121:2)\n    at async main (/workspace/issue78/baseline/scripts/capture-battle.cjs:542:30) {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: '==',\n  diff: 'simple'\n}\n"
+    },
+    {
+      "number": 29,
+      "job": {
+        "stage": "page",
+        "script": "scripts/capture-battle.cjs",
+        "samples": [
+          "9165559999",
+          "9166599963",
+          "9167449899"
+        ],
+        "args": [
+          "--units",
+          "{out}",
+          "{dir}"
+        ],
+        "variant": "units",
+        "realtime": {
+          "kind": "screencast",
+          "seconds": 20,
+          "estimatedWallSeconds": [
+            120,
+            240
+          ]
+        },
+        "env": {
+          "UNIT_VIDEO": "1"
+        },
+        "owners": [
+          "luna",
+          "lone_druid",
+          "item_phase_boots",
+          "elder_titan",
+          "snapfire"
+        ],
+        "key": "page-capture-battle-units",
+        "ids": [
+          "9165559999",
+          "9166599963",
+          "9167449899"
+        ],
+        "old": []
+      },
+      "identity": {
+        "root": "/workspace/issue78/baseline",
+        "legacySuite": true,
+        "sources": "5b6573510831c658916bf2cc19a69809bab979a06e2144e4f1d912e5188f3d17",
+        "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+      },
+      "round": 2,
+      "files": {
+        "replays/9165559999.json": "81b6b22201f181f747083c077d0d7fe443e29ae61cc58ddf9256fcef69129885",
+        "replays/9166599963.json": "5fc04f82a0ee13641efa4e7a9f84d0c434bb42f7ff74c9f610b321f499e7bcec",
+        "replays/9167449899.json": "66d48aafdd1e8e809290ea1762f56885281450f8d1652bbcf20eead29da5595f"
+      },
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+        "--units",
+        "{out}",
+        "{work}/replays"
+      ],
+      "receipt": {
+        "number": 29,
+        "key": "page-capture-battle-units",
+        "fingerprint": "4d723cacbcce12036aa5c922f56406dbff92c8218b7b7683bd47cfcfc3e37c55",
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "--units",
+          "{out}",
+          "{work}/replays"
+        ],
+        "result": "8573409ec5c5897319e1deabaa1c3b156a958a7cbec7b519be20cae21cad80dd",
+        "output": {
+          "elder_titan_ancestral_spirit.png": "025ea9f5ab33d48e2ce471365c7ead4786d094eeab120fbb9cdcc27c00efa447",
+          "snapfire_firesnap_cookie.png": "6778e115c8d4c2d69751bc499b0fc48a52f201c470f27055cdea0c8bc520525a",
+          "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout.log": "efa88fa0ee31fe7e62c4327d3f473df81a737cefca1968cdb8aee33c8c99a353",
+          "units-07m12.mp4": "bcec5d1bea3beafa72d41f4b894e985ff9d767298721f6d3165142e9146e087a",
+          "units-bear.png": "9a9e111c72af69cc318d9a542ec3e38d95c3b58bef888b340921c05956328bcb",
+          "units-camp.png": "c0f0fc0b1e7d48b23bd6311410f2978ccabadcded0b61e3ce81bdbfb815bca50",
+          "units-glaives.png": "64e30e19caa8251523d8451caa95e419a34726f8048e871c72a92caba90321ba",
+          "units-lane.png": "4af9eb2821f4991102e4cf8f1cf0ae06fdcba84a48095694e667218989eca205",
+          "units-pull.png": "e81cad945048f3a198965010bec6d75952eceaa3800406efaf7259a70a12d602",
+          "units-world.png": "ddc85f8478762e5acb6f3bbfa6e98cde39c5f24c1c7ca42bec772e2ddd0deb36"
+        }
+      },
+      "result": {
+        "key": "page-capture-battle-units",
+        "stage": "page",
+        "ids": [
+          "9165559999",
+          "9166599963",
+          "9167449899"
+        ],
+        "seconds": 83.72426125099999,
+        "cpu": {
+          "complete": true,
+          "ticksPerSecond": 100,
+          "runnerUserUs": 2262,
+          "runnerSystemUs": 6350,
+          "childUserTicks": 2210,
+          "childSystemTicks": 495,
+          "userSeconds": 22.102262000000003,
+          "systemSeconds": 4.9563500000000005,
+          "seconds": 27.058612000000004
+        },
+        "status": "passed",
+        "missing": [],
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "--units",
+          "/workspace/issue78/tests-work/timed-runs/round-2/before/sniper-page/trial/parts/27-29-6e086e9467eb/page-capture-battle-units",
+          "/workspace/issue78/tests-work/timed-runs/round-2/before/sniper-page/trial/parts/27-29-6e086e9467eb/page-capture-battle-units/work-EpNOqU/replays"
+        ],
+        "code": 0,
+        "signal": null
+      },
+      "recorded": "2027-01-01T04:43:33.964Z",
+      "seal": "4123587a21de720503c66721293e7d886d3c446afb276cdf1b2a2e23f9deba0e",
+      "stdout": "Recorded units-07m12.mp4 at 1× from 198 compositor frames\nPASS waves, pull, bounce targets, Spirit Bear, Ancestral Spirit and Firesnap Cookie\n",
+      "stderr": ""
+    }
+  ],
+  [
+    {
+      "number": 27,
+      "job": {
+        "stage": "page",
+        "script": "scripts/capture-battle.cjs",
+        "samples": [
+          "9165034472"
+        ],
+        "args": [
+          "{file}",
+          "{out}"
+        ],
+        "variant": "prototype",
+        "realtime": {
+          "kind": "screencast",
+          "seconds": 20,
+          "estimatedWallSeconds": [
+            60,
+            120
+          ]
+        },
+        "owners": [
+          "faceless_void"
+        ],
+        "key": "page-capture-battle-prototype",
+        "ids": [
+          "9165034472"
+        ],
+        "old": []
+      },
+      "identity": {
+        "root": "/workspace/issue78/baseline",
+        "legacySuite": true,
+        "sources": "5b6573510831c658916bf2cc19a69809bab979a06e2144e4f1d912e5188f3d17",
+        "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+      },
+      "round": 2,
+      "files": {
+        "replays/9165034472.json": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9"
+      },
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+        "/workspace/issue78/before/9165034472.json",
+        "{out}"
+      ],
+      "receipt": {
+        "number": 27,
+        "key": "page-capture-battle-prototype",
+        "fingerprint": "6497e9cc14aed538275ee5e00921a58f78674a07cccd100103cf69983a6e54f0",
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "/workspace/issue78/before/9165034472.json",
+          "{out}"
+        ],
+        "result": "5237b19a9ee3510fd9708147564df451889c24cf9e814d3118cb9bf50f65affe",
+        "output": {
+          "battle-30m38.mp4": "ce0353530fad23f7f1126383d786cb5c286cc6bb11cdcac9467765e11e37ad8b",
+          "battle-30m48-map.png": "b14a46c7ccd20a3911e2219b2cd36aca6ee47925e46dad636de137865eb0d714",
+          "battle-30m48.png": "99c56a6dbca83fdd2d7f1cc6b9896218ed336b593004405885a627ef35c8f6d2",
+          "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout.log": "d61b9ea83e573eb304974447d6eeb60cc261b613c465600b743f74c7f29cf2a5"
+        }
+      },
+      "result": {
+        "key": "page-capture-battle-prototype",
+        "stage": "page",
+        "ids": [
+          "9165034472"
+        ],
+        "seconds": 44.595329381000006,
+        "cpu": {
+          "complete": true,
+          "ticksPerSecond": 100,
+          "runnerUserUs": 1937,
+          "runnerSystemUs": 2801,
+          "childUserTicks": 1181,
+          "childSystemTicks": 196,
+          "userSeconds": 11.811937,
+          "systemSeconds": 1.962801,
+          "seconds": 13.774738000000001
+        },
+        "status": "passed",
+        "missing": [],
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "/workspace/issue78/before/9165034472.json",
+          "/workspace/issue78/tests-work/timed-runs/round-2/before/repeat-sniper-page/trial/parts/27-29-6e086e9467eb/page-capture-battle-prototype"
+        ],
+        "code": 0,
+        "signal": null
+      },
+      "recorded": "2027-01-01T04:56:31.045Z",
+      "seal": "2ac03fb9306e88cde6fc9b8c0b07724e0830b16afcc244ed8d53dbc8b55cff22",
+      "stdout": "PASS direct seek, pause, resume and reverse at 0.25×, 1×, 2× plus exact tick step\nRecorded battle-30m38.mp4 at 1× from 302 compositor frames\nPASS native pinch, pan, camera retention, reset and five badges\n",
+      "stderr": ""
+    },
+    {
+      "number": 29,
+      "job": {
+        "stage": "page",
+        "script": "scripts/capture-battle.cjs",
+        "samples": [
+          "9165559999",
+          "9166599963",
+          "9167449899"
+        ],
+        "args": [
+          "--units",
+          "{out}",
+          "{dir}"
+        ],
+        "variant": "units",
+        "realtime": {
+          "kind": "screencast",
+          "seconds": 20,
+          "estimatedWallSeconds": [
+            120,
+            240
+          ]
+        },
+        "env": {
+          "UNIT_VIDEO": "1"
+        },
+        "owners": [
+          "luna",
+          "lone_druid",
+          "item_phase_boots",
+          "elder_titan",
+          "snapfire"
+        ],
+        "key": "page-capture-battle-units",
+        "ids": [
+          "9165559999",
+          "9166599963",
+          "9167449899"
+        ],
+        "old": []
+      },
+      "identity": {
+        "root": "/workspace/issue78/baseline",
+        "legacySuite": true,
+        "sources": "5b6573510831c658916bf2cc19a69809bab979a06e2144e4f1d912e5188f3d17",
+        "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+      },
+      "round": 2,
+      "files": {
+        "replays/9165559999.json": "81b6b22201f181f747083c077d0d7fe443e29ae61cc58ddf9256fcef69129885",
+        "replays/9166599963.json": "5fc04f82a0ee13641efa4e7a9f84d0c434bb42f7ff74c9f610b321f499e7bcec",
+        "replays/9167449899.json": "66d48aafdd1e8e809290ea1762f56885281450f8d1652bbcf20eead29da5595f"
+      },
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+        "--units",
+        "{out}",
+        "{work}/replays"
+      ],
+      "receipt": {
+        "number": 29,
+        "key": "page-capture-battle-units",
+        "fingerprint": "4d723cacbcce12036aa5c922f56406dbff92c8218b7b7683bd47cfcfc3e37c55",
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "--units",
+          "{out}",
+          "{work}/replays"
+        ],
+        "result": "322a61b2f27e9a71d29049cf4fcfe8ddd252fe8cd2e5ec0bf537d55d01f8bbd6",
+        "output": {
+          "elder_titan_ancestral_spirit.png": "025ea9f5ab33d48e2ce471365c7ead4786d094eeab120fbb9cdcc27c00efa447",
+          "snapfire_firesnap_cookie.png": "6778e115c8d4c2d69751bc499b0fc48a52f201c470f27055cdea0c8bc520525a",
+          "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout.log": "606c2049a4115f8a7cd018e50fc0ad4c94c2ee839b4c1307f3dffab2f0ed3178",
+          "units-07m12.mp4": "72884c2fbcfb5f06beba71fad6c1a77c8c52c8e9a3cfbd8571a5a0971f2e6996",
+          "units-bear.png": "9a9e111c72af69cc318d9a542ec3e38d95c3b58bef888b340921c05956328bcb",
+          "units-camp.png": "c0f0fc0b1e7d48b23bd6311410f2978ccabadcded0b61e3ce81bdbfb815bca50",
+          "units-glaives.png": "64e30e19caa8251523d8451caa95e419a34726f8048e871c72a92caba90321ba",
+          "units-lane.png": "4af9eb2821f4991102e4cf8f1cf0ae06fdcba84a48095694e667218989eca205",
+          "units-pull.png": "e81cad945048f3a198965010bec6d75952eceaa3800406efaf7259a70a12d602",
+          "units-world.png": "ddc85f8478762e5acb6f3bbfa6e98cde39c5f24c1c7ca42bec772e2ddd0deb36"
+        }
+      },
+      "result": {
+        "key": "page-capture-battle-units",
+        "stage": "page",
+        "ids": [
+          "9165559999",
+          "9166599963",
+          "9167449899"
+        ],
+        "seconds": 54.55474376499999,
+        "cpu": {
+          "complete": true,
+          "ticksPerSecond": 100,
+          "runnerUserUs": 0,
+          "runnerSystemUs": 3375,
+          "childUserTicks": 1690,
+          "childSystemTicks": 375,
+          "userSeconds": 16.9,
+          "systemSeconds": 3.753375,
+          "seconds": 20.653374999999997
+        },
+        "status": "passed",
+        "missing": [],
+        "command": [
+          "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+          "--expose-gc",
+          "/workspace/issue78/baseline/scripts/capture-battle.cjs",
+          "--units",
+          "/workspace/issue78/tests-work/timed-runs/round-2/before/repeat-sniper-page/trial/parts/27-29-6e086e9467eb/page-capture-battle-units",
+          "/workspace/issue78/tests-work/timed-runs/round-2/before/repeat-sniper-page/trial/parts/27-29-6e086e9467eb/page-capture-battle-units/work-rI1XkL/replays"
+        ],
+        "code": 0,
+        "signal": null
+      },
+      "recorded": "2027-01-01T04:56:31.045Z",
+      "seal": "2ac03fb9306e88cde6fc9b8c0b07724e0830b16afcc244ed8d53dbc8b55cff22",
+      "stdout": "Recorded units-07m12.mp4 at 1× from 351 compositor frames\nPASS waves, pull, bounce targets, Spirit Bear, Ancestral Spirit and Firesnap Cookie\n",
+      "stderr": ""
+    }
+  ]
+]
