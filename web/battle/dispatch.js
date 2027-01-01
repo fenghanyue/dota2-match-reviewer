@@ -32,7 +32,7 @@ const BattleDispatch = (() => {
       let entry = instances.get(id);
       if (!entry) {
         if (!registered(id)) throw Error('未找到战斗模块 ' + id);
-        const rows = {castEntries: [], links: [], replicas: []};
+        const rows = {castEntries: [], links: [], linkEntries: [], replicas: []};
         for (const key of order) rows[key] = [];
         entry = {id, rows, api: null};
         instances.set(id, entry);
@@ -83,6 +83,7 @@ const BattleDispatch = (() => {
         if (bindings) bindings[i] = entry;
         entry.rows[name].push(row);
         if (name === 'casts') entry.rows.castEntries.push([i, row]);
+        if (name === 'links') entry.rows.linkEntries.push([i, row]);
         if (name === 'replicas') replicaSources.set(row, entry);
       }
     }
@@ -107,13 +108,20 @@ const BattleDispatch = (() => {
         if (!cue) throw Error(id + ' 缺少场景处理 ' + kind);
         timeline.add(kind, row, from, end, extra, cue, id, entry.api.missed?.[kind]);
       }
-      // Native field evidence has a defined order relative to the main tables.
-      // Defer insertion, never resort the input rows or collapse equal clocks.
-      function before(table, priority, kind, row, from, end, extra) {
+      // Independent owners may publish into one ordered batch. They must
+      // agree on its input stream and identify the original row, even when
+      // several rows share a timestamp or more than one cue uses a row.
+      function before(table, priority, kind, row, from, end, extra, stream, offset) {
+        if (stream !== undefined &&
+            (!Number.isSafeInteger(offset) || offset < 0 || inputs[stream]?.[offset] !== row))
+          throw Error(id + ' 数据来源或行号不一致 ' + stream);
         if (!later.has(table)) later.set(table, new Map());
         const layers = later.get(table);
-        if (!layers.has(priority)) layers.set(priority, []);
-        layers.get(priority).push({add, kind, row, from, end, extra});
+        if (!layers.has(priority)) layers.set(priority, {stream, events: []});
+        const layer = layers.get(priority);
+        if (stream !== layer.stream || (stream === undefined && layer.events.length && layer.events[0].add !== add))
+          throw Error('跨来源事件缺少统一的原始顺序 ' + table + '.' + priority);
+        layer.events.push({add, kind, row, from, end, extra, offset});
       }
       const token = profile?.enabled ? profile.owner(id, 'index', 0) : null;
       try {
@@ -186,8 +194,13 @@ const BattleDispatch = (() => {
       for (const name of order) {
         const layers = later.get(name);
         if (layers)
-          for (const priority of [...layers.keys()].sort((a, b) => a - b))
-            for (const e of layers.get(priority)) e.add(e.kind, e.row, e.from, e.end, e.extra);
+          for (const priority of [...layers.keys()].sort((a, b) => a - b)) {
+            const {stream, events} = layers.get(priority);
+            // Stable sort preserves each row's own cue order. Leave the raw
+            // tables untouched and do no sorting in the frame loop.
+            if (stream !== undefined) events.sort((a, b) => a.offset - b.offset);
+            for (const e of events) e.add(e.kind, e.row, e.from, e.end, e.extra);
+          }
         if (name === 'statuses') {
           // A more precise native packet can refine a log's duration and serial
           // before the final status list is dispatched to its own source.

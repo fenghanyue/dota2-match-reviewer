@@ -77,7 +77,7 @@ register(
       bearer
     }) {
       const exactTimers = new Set();
-      for (const r of rows.links) {
+      for (const [offset, r] of rows.linkEntries) {
         const kind = cfg(r[2]),
           key = cfg(r[8]),
           target = r[1],
@@ -94,7 +94,7 @@ register(
         const end = r[9] === -1 ? millis(data.duration) + 1 : r[9];
         if (!Number.isInteger(end) || end <= r[0]) continue;
         exactTimers.add(target + ':' + kind);
-        index.before('statuses', 110, 'timer', r, r[0], end, kind);
+        index.before('statuses', 110, 'timer', r, r[0], end, kind, 'links', offset);
       }
       const castDuration = () => 760;
       const switchEnds = new Map();

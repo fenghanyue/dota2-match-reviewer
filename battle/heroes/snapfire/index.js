@@ -85,7 +85,7 @@ register(
       bearer
     }) {
       // A passenger occupies just one place even with the spell layer off.
-      for (const r of rows.links) {
+      for (const [offset, r] of rows.linkEntries) {
         const k = cfg(r[8]),
           c = b.casts[r[13]];
         if (!c || c[1] !== r[8] || c[2] !== r[3] || c[5] !== r[7] || c[6] !== r[11] || !slot(r[3]) || !(r[10] > 0))
@@ -102,12 +102,12 @@ register(
           c[3] !== c[2] &&
           (c[3] === -1 || (slot(c[3]) && data.teams[c[3]] === data.teams[c[2]]))
         ) {
-          index.before('statuses', 60, 'gobble', r, r[0], end, c);
+          index.before('statuses', 60, 'gobble', r, r[0], end, c, 'links', offset);
           if (slot(c[3])) {
             policy.exclude(c[3], r[0], end);
           }
         } else if ((k === cookie || k === spit) && r[1] === -1 && cfg(r[2]) === 'modifier_stunned' && r[6] > 0)
-          index.before('statuses', 60, 'snapStun', r, r[0], end, c);
+          index.before('statuses', 60, 'snapStun', r, r[0], end, c, 'links', offset);
       }
       const castDuration = () => 760;
       const switchEnds = new Map();

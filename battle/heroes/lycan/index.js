@@ -70,7 +70,7 @@ register(
       sample,
       bearer
     }) {
-      for (const r of rows.links) {
+      for (const [offset, r] of rows.linkEntries) {
         const k = cfg(r[8]),
           c = b.casts[r[13]];
         if (!c || c[1] !== r[8] || c[2] !== r[3] || c[5] !== r[7] || c[6] !== r[11] || !slot(r[3]) || !(r[10] > 0))
@@ -85,7 +85,7 @@ register(
           ((k === wolfShift && r[6] === c[5] && r[1] === c[2]) ||
             (k === wolfBite && r[6] === c[7] && r[1] === c[3] && slot(r[1]) && data.teams[r[1]] === data.teams[c[2]]))
         ) {
-          index.before('statuses', 60, 'wolfPrep', r, r[0], end, c);
+          index.before('statuses', 60, 'wolfPrep', r, r[0], end, c, 'links', offset);
           continue;
         }
       }
