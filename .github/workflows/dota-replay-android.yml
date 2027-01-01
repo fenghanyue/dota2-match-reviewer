@@ -82,6 +82,9 @@ jobs:
           JAVA_HOME="$JAVA_HOME_21_X64" bash android/test/run.sh
           node scripts/build-player.cjs --check
           node scripts/test-replay-profile.cjs
+          node scripts/battle-tests/regression/test-link-order.cjs
+          python3 scripts/battle-tests/check_parser_isolation.py
+          python3 scripts/battle-tests/check_runtime_boundaries.py
           node --check web/data.js
           node --check web/report.js
           node --check web/report-player.js
