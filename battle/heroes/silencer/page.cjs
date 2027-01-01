@@ -90,19 +90,91 @@ async function observe(page,time,side,z,focus){
    text:e.getAttribute('aria-label'),digit:e.querySelector('b')?.textContent||null,
    image:e.querySelector('img')?.getAttribute('src')||null
   }));
-  return {z:zoom,width:innerWidth,spans,alerts:s.spellAlerts,
+  let overlap;
+  if(t===1865790&&focus==='rattletrap'){
+   const map=document.querySelector('.map').getBoundingClientRect();
+   const boxes=selector=>Array.from(document.querySelectorAll(selector),e=>{
+    const r=e.getBoundingClientRect(),css=getComputedStyle(e);
+    return [r.left-map.left,r.top-map.top,r.width,r.height,css.visibility,css.opacity];
+   });
+   overlap={
+    banner:boxes('.battleSpellAlert'),timers:boxes('.silencerTimer'),
+    sources:data.battle.silencerStates.filter(r=>r[0]<=t&&t<r[1]&&r[3]===7&&(r[2]===1||r[2]===2))
+     .map(r=>[r[0],r[1],r[2],r[3],r[4],r[7],r[8],r[9]])
+   };
+  }
+  return {z:zoom,width:innerWidth,spans,alerts:s.spellAlerts,overlap,
    banner:document.querySelector('.battleSpellAlert')?.getBoundingClientRect().top??null,
    map:document.querySelector('.map').getBoundingClientRect().top,
    area:s.areas.filter(a=>a.key.startsWith('silencer_')), hits:s.hits.filter(a=>a.key.startsWith('silencer_')),
    marks:[...s.silencerStates.values()]};
  },{time,side,z,focus});
 }
+// At 1865.790 both effects are on slot 7. In the original crowded 4x
+// view no candidate rectangle fits Last Word. At 8x both timers fit.
+// Keep the original scene and verify the rendered labels in each view.
+function checkOverlap(v,side,z){
+ assert.equal(v.width,393);
+ assert.equal(v.z,z);
+ assert.ok(v.banner!=null&&v.banner-v.map<24);
+ assert.equal(v.banner-v.map,8);
+ assert.deepEqual(v.alerts,[{key:ult,at:1865633}]);
+ assert.deepEqual(v.overlap.banner,[[114,8,130,29,'visible','1']]);
+ assert.deepEqual(v.overlap.sources,[
+  [1863367,1869367,1,7,0,6000,15,15],
+  [1865633,1870900,2,7,0,5250,15,15]
+ ]);
+ const targets=side==='rad'?[5,8,6,7]:[5,8,6,9,7];
+ assert.deepEqual(v.marks.filter(m=>m.mode===2).map(m=>[m.target,m.key,m.from,m.remaining]),
+  targets.map(j=>[j,ult,1865633,5093]));
+ const pair=v.marks.filter(m=>m.target===7);
+ assert.deepEqual(pair.map(m=>[m.mode,m.key,m.from,m.remaining,m.label]),[
+  [1,last,1863367,3577,'遗言沉默'],[2,ult,1865633,5093,'全领域静默']
+ ]);
+ assert.deepEqual(pair[0].point,[18160,10083]);
+ assert.deepEqual(pair[1].point,pair[0].point);
+ assert.equal(v.marks.length,targets.length+1);
+
+ const coords=z===2?[[178,161],[237,234],[90,177],...(side==='rad'?[]:[[232,56]])]:
+  z===4?[[178,77],[236,114],[127,97]]:
+  [[206,75],[272,107],[158,120],[103,79],[158,194]];
+ assert.deepEqual(v.overlap.timers,coords.map(([x,y])=>[x,y,42,18,'visible','1']));
+ assert.deepEqual(v.spans,coords.flatMap((_,i)=>{
+  const word=z===8&&i===2,digit=word?'3.6':'5.1',image='assets/catalog/spell-'+(word?last:ult)+'.webp';
+  return [{text:(word?'遗言沉默 ':'全领域静默 ')+digit+'秒',digit,image},
+   {text:word?'遗言':'全领域静默',digit:null,image}];
+ }));
+ if(z===8)assert.ok(v.banner-v.map<24&&v.spans.some(s=>s.text.startsWith('遗言沉默'))&&v.spans.some(s=>s.text.startsWith('全领域静默')));
+}
+function rejectBadOverlap(v,side,z){
+ const mutations=[
+  s=>s.banner=null,
+  s=>s.banner=s.map+24,
+  s=>s.overlap.banner[0][1]++,
+  s=>s.overlap.sources[0][6]^=1,
+  s=>s.overlap.timers[0][0]++,
+  s=>s.marks.find(m=>m.mode===1).remaining--,
+  s=>s.marks.splice(s.marks.findIndex(m=>m.mode===1),1),
+  s=>s.marks.find(m=>m.mode===2&&m.target===7).target=9,
+  s=>s.spans[0].image=null,
+  s=>s.spans[0].digit='5.0',
+  s=>s.spans.push(s.spans[0])
+ ];
+ if(z===8)mutations.push(s=>s.spans.splice(4,2),s=>s.spans[4].text='遗言沉默 3.5秒');
+ if(side==='rad')mutations.push(s=>s.marks.push({...s.marks[0],target:9}));
+ for(const mutate of mutations){
+  const broken=structuredClone(v);
+  mutate(broken);
+  assert.throws(()=>checkOverlap(broken,side,z),assert.AssertionError);
+ }
+ return mutations.length;
+}
 function check(i,v){
  assert.equal(v.width,393);
  if(i===0)assert.ok(v.area.some(r=>r.key===curse&&r.radius===350)&&v.hits.some(r=>r.key===curse)&&v.spans.length===0);
  if(i===1)assert.ok(v.spans.some(s=>s.text.startsWith('遗言 · 等待触发')&&s.digit&&s.image));
  if(i===2)assert.ok(v.hits.some(r=>r.key===last)&&v.spans.some(s=>s.text.startsWith('遗言沉默')&&s.digit&&s.image));
- if(i===3)assert.ok(v.banner-v.map<24&&v.spans.some(s=>s.text.startsWith('遗言沉默'))&&v.spans.some(s=>s.text.startsWith('全领域静默')));
+ if(i===3)checkOverlap(v,'all',4);
  if(i===4)assert.equal(v.marks.filter(m=>m.mode===2).length,4);
  if(i===5)assert.ok(v.area.some(r=>r.key===last&&r.radius===250)&&v.marks.filter(m=>m.mode===0).length===5&&v.spans.filter(s=>s.text.includes('米波分身')).length>=2);
  if(i===6)assert.ok(v.marks.some(m=>m.copy&&m.mode===1)&&v.marks.some(m=>m.mode===0)&&v.hits.some(h=>h.key===last&&h.target===-1));
@@ -119,11 +191,21 @@ function check(i,v){
    results.push({id,t,stem,v});console.log(stem,'ok',v.spans.map(s=>s.text));
   }
   await page.close();page=await pageFor(browser,'9165149911');
-  let matrix=0;
+  const overlapChecks=[];
+  let matrix=0,rejected=0;
   for(const z of [2,4,8])for(const side of ['all','rad','dire']){
    const v=await observe(page,1865.79,side,z,'rattletrap');assert.equal(v.z,z);
-   assert.ok(v.banner!=null&&v.banner-v.map<24);await artReady(page);matrix++;
+   assert.ok(v.banner!=null&&v.banner-v.map<24);
+   checkOverlap(v,side,z);
+   const mutations=rejectBadOverlap(v,side,z);
+   overlapChecks.push({side,z,mutations,v});rejected+=mutations;
+   await artReady(page);matrix++;
+   if(z===8&&side==='all'){
+    await page.screenshot({path:path.join(out,'04b-global-overlap-8x.png'),animations:'disabled'});
+   }
   }
+  assert.equal(rejected,108);
+  console.log('Rejected overlap counterexamples:',rejected);
   await page.locator('#mapLayers').tap();
   const flag=page.locator('#quickLayers [data-layer="states"]');assert.equal(await flag.getAttribute('aria-pressed'),'true');
   await flag.tap();assert.equal(await page.locator('.silencerTimer').count(),0);
@@ -131,7 +213,7 @@ function check(i,v){
   await page.locator('#mapLayers').tap();
   const clocks=await clock(page,[427.08,430.84,1865.79,1959.3]);
   assert.deepEqual(errors,[]);
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({matrix,clocks,results},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({matrix,clocks,results,overlapChecks,rejected},null,2));
   console.log('Zoom/views:',matrix,'pause/rates/reverse:',clocks);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
