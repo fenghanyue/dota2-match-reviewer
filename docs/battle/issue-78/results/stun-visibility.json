@@ -1,0 +1,117 @@
+{
+  "previous": "9f2d9ee350cd5418f7ae79a0096f6b861d3610bd",
+  "current": "c545a083f95eb37d2c8f6e489f4c22f60e89c1c5",
+  "playerInputs": 3161,
+  "beforeSource": "b52d242c0e3ab68ab5b3de920ab5f703ea400d4f6eb57cc53d1c1aa227e69d84",
+  "afterSource": "d48efd8868a2b02d80609c5f992ccf2851cb340ee7608283c7ff2f32083c505d",
+  "changedPlayerInputs": {
+    "battle/heroes/alchemist/view.js": {
+      "before": "7ccba45b8c6bd7abc4055b67c6ada0a192698911ef3a0ef9233c18ba3681056d",
+      "after": "2e75eb90e0080af7204ca4649c003d4fbff261f3b31f5f3cb7de4657dfb39335"
+    },
+    "battle/heroes/dragon_knight/view.js": {
+      "before": "eb74b15764245fcab8b93220628eb2cd21b435d705d45f4b249193a197b1c845",
+      "after": "74b116f07737efba6cfeac3c9da8b94f88d2fee86d25a903dfadede9d683c067"
+    },
+    "battle/heroes/terrorblade/view.js": {
+      "before": "82aa908c45e61ce3d864344894990a3d832ba2e9c220d12fcabd29f509a246d4",
+      "after": "dac8a6cdf2c2aca4948ec0eac959b9f612fb4428617d365cf7558b582289b147"
+    },
+    "web/battle-draw.js": {
+      "before": "2f8820f1b3880d41a13d316c1bf87df287371c08a5f8d50f0892852eb23669cd",
+      "after": "9c2f9a48b0cdff3a83fa1904636a1d68e9e9b42106650d677f623b1f67613dcd"
+    }
+  },
+  "plans": {
+    "real": {
+      "previous": 284,
+      "current": 285,
+      "added": [
+        "real-stun-visibility"
+      ]
+    },
+    "page": {
+      "previous": 113,
+      "current": 113,
+      "added": []
+    },
+    "raw": {
+      "previous": 721,
+      "current": 721,
+      "added": []
+    },
+    "offline": {
+      "previous": 199,
+      "current": 202,
+      "added": [
+        "offline-stun-visibility",
+        "offline-tail-visibility",
+        "offline-fear-visibility"
+      ]
+    }
+  },
+  "tests": [
+    {
+      "test": "battle/heroes/alchemist/stun-visibility.cjs",
+      "scriptSha256": "049bf239dd921abb1c73a6d93e74d15dd389c48bb9723973ad5169bff4a15355",
+      "sample": null,
+      "error": "TypeError: Cannot read properties of null (reading 'startsWith')",
+      "stack": [
+        "at art (evalmachine.<anonymous>:70789:24)",
+        "at evalmachine.<anonymous>:70719:27",
+        "at badge (evalmachine.<anonymous>:70713:2)",
+        "at verify (battle/heroes/alchemist/stun-visibility.cjs:23:17)",
+        "at Object.<anonymous> (battle/heroes/alchemist/stun-visibility.cjs:67:3)"
+      ],
+      "beforeLogSha256": "daf20078440d6e4150b791f18b51524db7d5ef1d7693253dc21a99e92e71533c",
+      "result": "PASS Alchemist stun visibility, source art, boundaries and repeated seeks 9533333333",
+      "afterLogSha256": "68d5588ea956055b238b66fbc706780972cc7ead9612922533f8f28e71914e03"
+    },
+    {
+      "test": "battle/heroes/dragon_knight/tail-visibility.cjs",
+      "scriptSha256": "4012105a91b103bf1be6a49e45b0fa1097f45417d5727e49c9dcad9166906925",
+      "sample": null,
+      "error": "TypeError: Cannot read properties of null (reading 'startsWith')",
+      "stack": [
+        "at art (evalmachine.<anonymous>:70789:24)",
+        "at evalmachine.<anonymous>:70719:27",
+        "at badge (evalmachine.<anonymous>:70713:2)",
+        "at Object.<anonymous> (battle/heroes/dragon_knight/tail-visibility.cjs:20:16)"
+      ],
+      "beforeLogSha256": "a0429c6ba6572543b042cfe0bb3f8089f3dfb98bd3879c8421785166061ce0db",
+      "result": "PASS Dragon Tail visibility on both sides of the caster fog boundary",
+      "afterLogSha256": "0116a1318b095fff86b59cfc0861813cc76c49e60f6cb5fbe14c5c4d6570d642"
+    },
+    {
+      "test": "battle/heroes/terrorblade/fear-visibility.cjs",
+      "scriptSha256": "dab0fac42c9657e557b78039fa1c02f4e923f447c618c66936f5d23db7696010",
+      "sample": null,
+      "error": "TypeError: Cannot read properties of null (reading 'startsWith')",
+      "stack": [
+        "at art (evalmachine.<anonymous>:70789:24)",
+        "at evalmachine.<anonymous>:70719:27",
+        "at badge (evalmachine.<anonymous>:70713:2)",
+        "at Object.<anonymous> (battle/heroes/terrorblade/fear-visibility.cjs:20:17)"
+      ],
+      "beforeLogSha256": "204391e790299cac0fc6a3609c5a2494842a56a0c02eadfb032cee76902d166f",
+      "result": "PASS Terror Wave fear, missing actor, team disclosure and repeated seeks",
+      "afterLogSha256": "ac97ccca64b6343a911dd7ef526339e44a5ff72b1f11758516e786d20d549bb5"
+    },
+    {
+      "test": "battle/heroes/alchemist/stun-visibility.cjs",
+      "scriptSha256": "049bf239dd921abb1c73a6d93e74d15dd389c48bb9723973ad5169bff4a15355",
+      "sample": "9168709901",
+      "error": "TypeError: Cannot read properties of null (reading 'startsWith')",
+      "stack": [
+        "at art (evalmachine.<anonymous>:70789:24)",
+        "at evalmachine.<anonymous>:70719:27",
+        "at badge (evalmachine.<anonymous>:70713:2)",
+        "at verify (battle/heroes/alchemist/stun-visibility.cjs:23:17)",
+        "at Object.<anonymous> (battle/heroes/alchemist/stun-visibility.cjs:59:2)"
+      ],
+      "beforeLogSha256": "4133bb52f64075d96c928bf07ae8683bf28fcf1fe08c3da7be96b8986b261aad",
+      "result": "PASS Alchemist stun visibility, source art, boundaries and repeated seeks 9168709901",
+      "afterLogSha256": "36aa7da1fb1425e9da5d836b37141e797f37cad7e3b424b8ceed033667319afd"
+    }
+  ]
+}
