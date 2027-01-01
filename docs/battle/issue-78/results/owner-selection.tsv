@@ -1,7 +1,7 @@
 类型	来源	对照路径	已有文件	离线任务	解析器类	Android 类	物品栏
 heroes	abaddon	battle/heroes/abaddon/index.js	1	4	2	0	0
 heroes	abyssal_underlord	battle/heroes/abyssal_underlord/index.js	1	5	3	0	0
-heroes	alchemist	battle/heroes/alchemist/index.js	1	7	2	0	0
+heroes	alchemist	battle/heroes/alchemist/index.js	1	8	2	0	0
 heroes	ancient_apparition	battle/heroes/ancient_apparition/index.js	1	4	3	0	0
 heroes	antimage	battle/heroes/antimage/index.js	1	7	2	0	0
 heroes	arc_warden	battle/heroes/arc_warden/index.js	1	7	2	0	0
@@ -27,7 +27,7 @@ heroes	dazzle	battle/heroes/dazzle/index.js	1	5	2	1	0
 heroes	death_prophet	battle/heroes/death_prophet/index.js	1	4	2	0	0
 heroes	disruptor	battle/heroes/disruptor/index.js	1	4	2	0	0
 heroes	doom_bringer	battle/heroes/doom_bringer/index.js	1	8	2	0	0
-heroes	dragon_knight	battle/heroes/dragon_knight/index.js	1	6	2	0	0
+heroes	dragon_knight	battle/heroes/dragon_knight/index.js	1	7	2	0	0
 heroes	drow_ranger	battle/heroes/drow_ranger/index.js	1	5	3	0	0
 heroes	earth_spirit	battle/heroes/earth_spirit/index.js	1	6	2	1	0
 heroes	earthshaker	battle/heroes/earthshaker/index.js	1	8	2	0	0
@@ -106,7 +106,7 @@ heroes	storm_spirit	battle/heroes/storm_spirit/index.js	1	9	3	0	0
 heroes	sven	battle/heroes/sven/index.js	1	5	2	0	0
 heroes	techies	battle/heroes/techies/index.js	1	6	3	0	0
 heroes	templar_assassin	battle/heroes/templar_assassin/index.js	1	4	2	0	0
-heroes	terrorblade	battle/heroes/terrorblade/index.js	1	7	2	1	0
+heroes	terrorblade	battle/heroes/terrorblade/index.js	1	8	2	1	0
 heroes	tidehunter	battle/heroes/tidehunter/index.js	1	7	2	1	0
 heroes	tinker	battle/heroes/tinker/index.js	1	5	4	0	0
 heroes	tiny	battle/heroes/tiny/index.js	1	5	3	0	0
