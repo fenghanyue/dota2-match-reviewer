@@ -36,6 +36,8 @@
 
 [运行 53069519229](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/53069519229) 使用 [b9c665d3](https://github.com/fenghanyue/dota2-match-reviewer/commit/b9c665d33f5dd3deabbbad587c585a6d95b8e337)。[5 局各 3 轮的 30 条记录](results/android-paired-b9c665d3.jsonl)逐条与同局桌面文件核对，字节数和 SHA-256 全部相同。之后 [7c4ed423](https://github.com/fenghanyue/dota2-match-reviewer/commit/7c4ed423fd227da6b5b343f5319324f240f1d2e4) 修正多个来源在同一时刻出现时的标签顺序。故这组测量单独存档，每次配对只比较同一运行内的新旧读数。
 
+[标签顺序修正后的运行 53072691059](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/53072691059)保存了[单独的三轮读数](results/android-paired-7c4ed423.jsonl)。5 局 30 次导出与同局桌面文件的字节数和 SHA-256 相同。五局导入中位数增加 1.2% 至 4.1%。9169499873 的两版中位数分别为 419.047 秒和 430.194 秒。各次运行使用不同的临时宿主，绝对耗时会随设备负载波动。
+
 ## Android 镜头的第一次完整测量
 
 [工作流 52958865910](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/52958865910)使用 08f2738b。保留[逐轮原始记录](results/android-camera-08f2738b.jsonl.gz)。第一批 4 局完成，9169723650 在构建前下载依赖时返回 HTTP 429，单独重试这局成功。每局分别在两版 APK 中轮换 2、4、8 倍镜头，先默认再全选，三轮共 180 段、13,956 次播放更新。全选时还记录 9,000 次拖动和 9,000 次跳转。
