@@ -4,6 +4,7 @@ const {load}=require('../../../scripts/battle-tests/player.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {cutPath}=require('../../../scripts/battle-tests/records.cjs');
 const key='huskar_life_break',source='modifier_huskar_life_break_charge';
+const {chargeClocks,testChargeClocks}=require('./charge-clock.cjs');
 const rank=1,sample=['9166249949',key,1297800,6914843,'牺牲'];
 function extract(folder,[id,key,t,handle]){
  const file=ext=>fs.readFileSync(path.join(folder,id+'.'+ext),'utf8');
@@ -54,11 +55,13 @@ function test(d,states,shots,check){
   broken.battle.connections[0][column]=value;
   assert.throws(()=>load(broken),/connections/);
  }
+ testChargeClocks(d,check,states,shots);
  const old=structuredClone(d);
  delete old.battle.connections;
  assert.equal(load(old).at(at/1000).connections.length,0);
 }
 function begin({d,b,states,stats,tracked,tracks,markers,used,last,index,current}){
+ const clocks=chargeClocks(d);
  function cast(i,c){
   const k=key;
   const row=stats[k]??={casts:0,stolen:0,bound:0,segments:0,heroes:0,units:0,others:0,retargets:0,
@@ -118,16 +121,23 @@ function begin({d,b,states,stats,tracked,tracks,markers,used,last,index,current}
     assert.ok(!b.flights.some(f=>f[9]===marker&&f[5]===1&&Math.abs(f[0]-from)<=70),label+' duplicate flight');
    }
    let seen=false;
-   for(const t of new Set([from,Math.floor((from+end-1)/2),end-1])){
+   // Keep the original entity probes and counters. The log can close
+   // the visible connection one or two ticks before that entity expires.
+   const removed=clocks.get(r);
+   assert.ok(Number.isInteger(removed),label+' clock');
+   const original=[...new Set([from,Math.floor((from+end-1)/2),end-1])];
+   const edges=[from+1,removed-1,removed,removed+1];
+   const times=[...original,...edges,...edges.slice().reverse(),from];
+   for(const [n,t] of times.entries()){
     const player=index.hero(c[2],t,'all');
     const creep=unit&&unit===occupant(t)&&index.unitsAt(t).find(u=>u.handle===handle);
     const to=slot>=0?index.hero(slot,t,'all'):creep?[creep.x,creep.y]:null;
     const rows=current(t,i);
-    assert.equal(rows.length,player&&to?1:0,label+' shown '+t);
+    assert.equal(rows.length,from<=t&&t<removed&&player&&to?1:0,label+' shown '+t);
     assert.equal(current(t,i,enemy).length,0,label+' other team');
-    row.checks++;
+    if(n<original.length)row.checks++;
     if(!rows.length)continue;
-    seen=true;
+    if(n<original.length)seen=true;
     const [link]=rows;
     assert.equal(link.handle,handle,label);
     assert.deepEqual([...link.origin],[...player]);

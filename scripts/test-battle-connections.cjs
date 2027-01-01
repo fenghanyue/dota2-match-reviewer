@@ -12,7 +12,7 @@ for(const [id,rule] of registry.byId){
  sources.set(rule.key,rule);
  scenes[rule.rank]=rule.sample;
 }
-function check(d,log,packets){
+function check(d,log,packets,open=load){
  const b=d.battle,tracked=b.connections||[],states=[],began=new Map(),markers=new Map();
  for(const line of log.split('\n')){
   if(!line)continue;
@@ -25,7 +25,7 @@ function check(d,log,packets){
    assert.ok(!began.has(key),key);
    states.push(s);began.set(key,s);
   }else if(began.has(key)){
-   Object.assign(began.get(key),{end:ms,endX:x,endY:y});began.delete(key);
+   Object.assign(began.get(key),{end:ms,endX:x,endY:y,endHealth:+f[11]});began.delete(key);
   }
  }
  for(const line of packets.split('\n')){
@@ -36,7 +36,7 @@ function check(d,log,packets){
   assert.ok(!markers.has(key));
   markers.set(key,{tick,ms,id,to,speed,x,y});
  }
- const {index,at,run}=load(d);
+ const {index,at,run}=open(d);
  run('BattleIndex').select(index.p,'skill','all');
  const stats={},used=new Set(),last=Math.round(d.duration*1000)+1;
  const key=c=>b.names[c[1]],current=(t,i,side)=>at(t/1000,side).connections.filter(q=>q.cast===i);

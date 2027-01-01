@@ -5,6 +5,8 @@ const fs=require('node:fs'),path=require('node:path');
 const {cutPath}=require('../../../scripts/battle-tests/records.cjs');
 const key='wisp_tether',source='modifier_wisp_tether';
 const targetKind=source+'_haste';
+const {tetherTargets,checkTetherTarget,testTetherTarget}=require('./tether-target.cjs');
+const {tetherEnd,testTetherHealth}=require('./tether-health.cjs');
 const rank=2,sample=['9167749591',key,1312720,6261393,'羁绊'];
 function extract(folder,[id,key,t,handle]){
  const file=ext=>fs.readFileSync(path.join(folder,id+'.'+ext),'utf8');
@@ -58,11 +60,14 @@ function test(d,states,shots,check){
   broken.battle.connections[0][column]=value;
   assert.throws(()=>load(broken),/connections/);
  }
+ testTetherTarget();
+ testTetherHealth();
  const old=structuredClone(d);
  delete old.battle.connections;
  assert.equal(load(old).at(at/1000).connections.length,0);
 }
 function begin({d,b,states,stats,tracked,tracks,markers,used,last,index,current}){
+ const targets=tetherTargets(d);
  function cast(i,c){
   const k=key;
   const row=stats[k]??={casts:0,stolen:0,bound:0,segments:0,heroes:0,units:0,others:0,retargets:0,
@@ -99,12 +104,13 @@ function begin({d,b,states,stats,tracked,tracks,markers,used,last,index,current}
    assert.equal(from,Math.max(c[0],target.ms),label);
    const next=segments[j+1]?.[0]??Infinity;
    if(next<target.end&&next<owner.end)row.overlap++;
-   const until=Math.min(owner.end,target.end,next);
+   const occupant=t=>tracks.get(handle)?.find(u=>u[5]<=t&&t<u[4]);
+   const unit=occupant(from);
+   const originalEnd=Math.min(owner.end,target.end,next);
+   const until=tetherEnd(d,c,r,owner,target,originalEnd,unit);
    assert.equal(end,Math.min(last,until),label+' endpoint');
    assert.equal(clipped,+(until>last-1),label+' clip');
    if(clipped)row.clipped++;
-   const occupant=t=>tracks.get(handle)?.find(u=>u[5]<=t&&t<u[4]);
-   const unit=occupant(from);
    if(slot>=0)row.heroes++;else if(unit)row.units++;else row.others++;
    if(marker){
     const id=tick+'/'+marker,p=markers.get(id);
@@ -116,27 +122,24 @@ function begin({d,b,states,stats,tracked,tracks,markers,used,last,index,current}
     assert.ok(!b.flights.some(f=>f[9]===marker&&f[5]===1&&Math.abs(f[0]-from)<=70),label+' duplicate flight');
    }
    let seen=false;
-   for(const t of new Set([from,Math.floor((from+end-1)/2),end-1])){
-    const player=index.hero(c[2],t,'all');
-    const creep=unit&&unit===occupant(t)&&index.unitsAt(t).find(u=>u.handle===handle);
-    const to=slot>=0?index.hero(slot,t,'all'):creep?[creep.x,creep.y]:null;
+   const original=[...new Set([from,Math.floor((from+end-1)/2),end-1])];
+   for(const t of original){
+    row.checks++;
+    if(slot<0){
+     const creep=unit&&unit===occupant(t)&&index.unitsAt(t).find(u=>u.handle===handle);
+     if(checkTetherTarget({t,team,actor:c[2],link:r,creep,track:targets.get(r),index,current,label}))seen=true;
+     continue;
+    }
+    const player=index.hero(c[2],t,'all'),to=index.hero(slot,t,'all');
     const rows=current(t,i);
     assert.equal(rows.length,player&&to?1:0,label+' shown '+t);
     assert.equal(current(t,i,enemy).length,0,label+' other team');
-    row.checks++;
     if(!rows.length)continue;
     seen=true;
     const [link]=rows;
     assert.equal(link.handle,handle,label);
     assert.deepEqual([...link.origin],[...player]);
     assert.deepEqual([...link.dest],[...to]);
-    if(creep){
-     assert.equal(current(t,i,team).length,1,label+' own team');
-     const layer=creep.kind<4?'lanes':'neutrals';
-     index.p.layers[layer]=false;
-     assert.equal(current(t,i).length,0,label+' hidden creep');
-     index.p.layers[layer]=true;
-    }
    }
    if(seen)row.shown++;else row.unseen.push([tick,from,handle,targetUnit]);
    for(const t of [end,from-1])if(t>=0)
