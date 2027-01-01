@@ -1,0 +1,11 @@
+{
+  "sha256": "f9a85b558ad599b83df0e4b861ae895be06fd38144af9deb53462cbf9fbfd738",
+  "extractor": {
+    "catalog.cjs": "d2f7705f3282f2598f56af6462844c616caa25701ea1d6fa7deb68fab8d00e09",
+    "dependencies.cjs": "e79815ef501bf6a700d2a74ea6a3b45c31a252a206bea3249ed2a185067625d7",
+    "participation.cjs": "86899a0de73b1df5e61330620baa100e18e08ba49ea6a6ba905152bd2402183a",
+    "event-keys.cjs": "6278f587685639845b9b7d1ee40492e76271203be44277e7ee567c00802345f7",
+    "inputs.cjs": "ecbbeb44c99474452bfcd105bab1acaeb858e6beed1db92e852b1c1f317d008e",
+    "../index-battle-samples.cjs": "584123d3390a1a7cf92d8bfc91bc95c589a72da7c981b889df858f32a29c138a"
+  }
+}
