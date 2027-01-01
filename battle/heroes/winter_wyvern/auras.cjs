@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const flight=require('./flight-switch.cjs');
 const switches={"winter_wyvern_arctic_burn":"winter_wyvern_arctic_burn_flight"};
 const kind=k=>'modifier_'+(switches[k]||k);
 const {load}=require('../../../scripts/battle-tests/player.cjs');
@@ -28,6 +29,7 @@ function cast(d,t,on,mask=15){
 }
 const examples=[
  [5,()=>{
+  flight.mutations();
   const ice=fixture('winter_wyvern_arctic_burn','winter_wyvern');
   cast(ice,1,true)[10]=0;log(ice,1,'add')[7]=6;
   assert.equal(setup(ice).at(3).toggles.length,0);
@@ -35,6 +37,7 @@ const examples=[
  }]
 ];
 function begin({d,b,bySerial,starts,changes,transitions,links,seen,paired,ms,record,model}){
+ const activated=new Set(),stopped=[];
  function aura(s){
   const from=ms(s.from),end=ms(s.end),k=s.skill,tag=d.id+' '+s.kind+'@'+from;
   const r=record('光环',d,k,s.kind,from);
@@ -82,10 +85,8 @@ function begin({d,b,bySerial,starts,changes,transitions,links,seen,paired,ms,rec
    r[5]++;return;
   }
   assert.equal(raw.parent,c[5],tag);assert.equal(raw.caster,c[5],tag);
-  const start=from+760;
-  const shown=t=>model.at(t/1000).toggles.some(x=>x.cast===s.switchCast&&x.key===k&&x.actor===j);
-  assert.ok(!shown(start-1)&&!shown(end),tag);
-  if(start<end&&model.index.alive(j,start))assert.ok(shown(start),tag);
+  flight.verifyStart(d,model,s,raw,from,end);
+  activated.add(s.switchCast);
   assert.ok(!seen.has(raw.serial),tag);seen.add(raw.serial);r[2]++;
   assert.equal(raw.slot,s.target,tag);assert.equal(raw.kind,s.kind,tag);
   r[9]=Math.max(r[9],Math.abs(from-raw.from));
@@ -104,11 +105,10 @@ function begin({d,b,bySerial,starts,changes,transitions,links,seen,paired,ms,rec
   if((c[10]&24)===8)assert.ok(paired.has(i),d.id+' missing '+k+' '+i);
   if((c[10]&24)!==16)return;
   record('开关',d,k,kind(k),c[0])[7]++;
-  const row=model.at(c[0]/1000);
-  assert.ok(row.casts.some(v=>v.cast===i&&v.toggle===16),d.id+' switch off '+i);
-  assert.ok(!row.toggles.some(v=>b.casts[v.cast]?.[6]===c[6]),d.id+' stale '+i);
+  flight.verifyStop(d,model,i,c);
+  stopped.push(i);
  }
- return {aura,remove,toggle,cast};
+ return {aura,remove,toggle,cast,finish:()=>flight.finish(d,activated,stopped,changes)};
 }
 const auras=["winter_wyvern_winters_curse"];
-module.exports={begin,switches,kind,examples,auras};
+module.exports={finalize:true,begin,switches,kind,examples,auras};

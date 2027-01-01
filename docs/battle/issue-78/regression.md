@@ -215,3 +215,23 @@ for id in $(node -p "Object.keys(require('./battle/heroes/snapfire/shots.json'))
   node battle/heroes/snapfire/shot-test.cjs "$WORK/exported/$id.json"
 done
 ```
+
+## 严寒烧灼的开关与飞行
+
+旧版 `web/battle.js` 第 4,013 行跳过严寒烧灼的开关图标。开关形态从起点显示「飞行」状态，结束时清除。原开关验收按普通技能的开关图标检查，要求在开始后 760 毫秒看到「开」，关闭时看到独立关图标，与[原寒冬飞龙专项](../../../battle/heroes/winter_wyvern/checks.cjs)的既定显示冲突。
+
+[专项检查](../../../battle/heroes/winter_wyvern/flight-switch.cjs)保留原始按钮开关、技能、目标、独立序号、开始与移除时刻、终场及 759/760 毫秒的检查。每次开启核对起点前一毫秒、起点、两个原边界、结束前一毫秒、结束、中点及回拖至起点。每次主动关闭还要核对对应按钮的原始关闭记录。每个时刻按三个视角核对状态、倒计时、目标、视野、缺失或重复图标，另拒绝 12 组错误数据。
+
+| 比赛 | 按钮开启 | 主动关闭 | 实体移除 | 到终场 | 开始与移除最大差 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 9166189909 | 42 | 38 | 41 | 1 | 34 毫秒 |
+| 9166249957 | 16 | 15 | 15 | 1 | 34 毫秒 |
+
+[逐次原始预期](../../../battle/heroes/winter_wyvern/flight-switches.json)依次是开启行、关闭行、英雄槽、英雄柄、按钮柄、原始 tick、状态序号、服务器起止毫秒、播放器起止毫秒、掩码和三视角的八个可见位。第一局还有三次按钮关闭属性变动，原记录没有相应的主动施法，单列核对。两版共用相同输入时，各自的 1,392 次飞行时段查询和 159 次主动关闭查询均符合原有显示，完整表格逐字节相同。
+
+```sh
+script=docs/battle/issue-78/observations/winter_wyvern/burn.cjs
+node --expose-gc "$script" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/raw" > "$WORK/burn-old.tsv"
+node --expose-gc "$script" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/burn-new.tsv"
+cmp "$WORK/burn-old.tsv" "$WORK/burn-new.tsv"
+```
