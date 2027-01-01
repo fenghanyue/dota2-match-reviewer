@@ -1,4 +1,6 @@
-register('dragon_knight',{},({color,clamp,art,title,switchText,switchName,tau,esc})=>{
+register('dragon_knight',{
+ details:['dragon-tail']
+},({color,clamp,art,title,switchText,switchName,tau,esc})=>{
  const dkGround='dragon_knight_fireball';
  const dkTail='dragon_knight_dragon_tail';
  const dkBreath='dragon_knight_breathe_fire';
@@ -231,5 +233,9 @@ register('dragon_knight',{},({color,clamp,art,title,switchText,switchName,tau,es
     ink = '--mark-color:' + tint + ';';
   if (!pinAnnotation(pin, m.caption ? clock ? 66 : 43 : clock ? 42 : 18, 18, cls, markup(true), ink, false, true)) pinAnnotation(pin, 18, 18, cls, markup(false), ink, false, true);
  }
- return {area,cast,action,flight,flightLabel,hit,channel,timer};
+ function badge({},mark){
+  // A hidden Dragon Tail has no public spell icon or spell-specific class.
+  if (!mark.skill) return {icon:'✦',extra:' mapStateIcon mapStateDetail'};
+ }
+ return {area,cast,action,flight,flightLabel,hit,channel,timer,badge};
 });

@@ -1,5 +1,5 @@
 register('terrorblade',{
- details:['tb-slow']
+ details:['tb-slow','tb-fear']
 },({color,art,title,switchText,switchName,tau,img})=>{
  function area({viewport:{px,unit,zoom,inView},paint:{circle,band,hatch,path,ctx},overlay:{label,unitGroups}},z){
   const k = z.key,
@@ -210,6 +210,12 @@ register('terrorblade',{
   }
  }
  function badge({},r){
+  if (r.detail === 'tb-fear') {
+   // The target's team retains its fear icon. A missing actor can leave
+   // just a public control on the other side.
+   if (!r.skill) return {icon:'✦',extra:' mapStateIcon mapStateDetail'};
+   return;
+  }
   return {avoid:true};
  }
  return {area,cast,action,flight,flightLabel,hit,channel,badge,layers:[

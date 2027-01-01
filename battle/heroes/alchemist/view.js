@@ -1,4 +1,6 @@
-register('alchemist',{},({color,clamp,art,title,switchText,switchName,esc,tau})=>{
+register('alchemist',{
+ details:['alchemist-stun']
+},({color,clamp,art,title,switchText,switchName,esc,tau})=>{
  const alchAcid='alchemist_acid_spray';
  const alchMix='alchemist_unstable_concoction';
  const alchThrow='alchemist_unstable_concoction_throw';
@@ -191,5 +193,9 @@ register('alchemist',{},({color,clamp,art,title,switchText,switchName,esc,tau})=
     ink = '--mark-color:' + tint + ';';
   if (!pinAnnotation(pin, m.caption ? clock ? 66 : 43 : clock ? 42 : 18, 18, cls, markup(true), ink, false, true)) pinAnnotation(pin, 18, 18, cls, markup(false), ink, false, true);
  }
- return {area,cast,action,flight,flightLabel,hit,channel,timer};
+ function badge({},mark){
+  // When the thrower disappears, keep only the target's stun and timer.
+  if (!mark.skill) return {icon:'✦',extra:' mapStateIcon mapStateDetail'};
+ }
+ return {area,cast,action,flight,flightLabel,hit,channel,timer,badge};
 });

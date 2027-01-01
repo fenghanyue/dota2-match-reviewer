@@ -1,4 +1,6 @@
 [
+  {"stage": "offline","script": "battle/heroes/alchemist/stun-visibility.cjs","currentOnly": true},
+  {"stage": "real","script": "battle/heroes/alchemist/stun-visibility.cjs","samples": ["9168709901"],"args": ["{file}"],"currentOnly": true},
   {"stage": "offline","script": "scripts/test-battle-alchemist.cjs"},
   {"stage": "real","script": "scripts/test-battle-alchemist.cjs","samples": ["9166189874"],"args": ["{file}"]}
 ]
