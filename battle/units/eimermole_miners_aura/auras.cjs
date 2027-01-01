@@ -1,15 +1,16 @@
 'use strict';
 const assert=require('node:assert/strict');
-function begin({d,b,bySerial,links,seen,ms,record}){
+const miners=require('./miner-serial.cjs');
+function begin({d,b,bySerial,seen,ms,record}){
+ const find=miners.index(b);
  function aura(s){
   const from=ms(s.from),end=ms(s.end),k=s.skill,tag=d.id+' '+s.kind+'@'+from;
   const r=record('光环',d,k,s.kind,from);
   r[1]++;
   assert.ok(from<=end,tag);
-  let raw;
-  const l=links.get(s.auraSerial);raw=bySerial.get(s.auraSerial);
-  assert.ok(l&&raw,tag);
-  assert.deepEqual([b.names[l[8]],l[6],l[7],l[11],l[4]],[k,raw.parent,raw.caster,raw.button,raw.aura],tag);
+  const raw=bySerial.get(s.auraSerial);
+  assert.ok(raw,tag);
+  const l=find(s,raw);
   assert.equal(l[3],d.heroNames.indexOf(s.actor),tag);
   if(Number.isFinite(s.expectedEnd)&&end>ms(s.expectedEnd)+70)r[6]++;
   assert.ok(!seen.has(raw.serial),tag);seen.add(raw.serial);r[2]++;

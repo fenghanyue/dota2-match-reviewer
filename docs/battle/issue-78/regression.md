@@ -235,3 +235,19 @@ node --expose-gc "$script" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/
 node --expose-gc "$script" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/burn-new.tsv"
 cmp "$WORK/burn-old.tsv" "$WORK/burn-new.tsv"
 ```
+
+## 同号的矿工光环和锚击粒子
+
+在 147 局独立采集的光环记录中，24 局有 72 个状态序号在同局的 `battle.links` 中对应多行。63 组属于同一技能的不同阶段，另有 9 组能找到不同的来源。仅以数值建表、后行覆盖前行，会将不同命名空间的序号混淆。
+
+9166639742 的第 806 行（从零计数）是 `modifier_eimermole_miners`，状态序号 42840。它从 1,164,933 毫秒持续到 1,168,733 毫秒，战斗日志在 1,168,767 毫秒记录移除。第 1,899 行是 2,172,567 毫秒才创建的锚击粒子，粒子编号同样是 42840。旧断言把它当成第一行的技能来源。
+
+[矿工专项](../../../battle/units/eimermole_miners_aura/miner-serial.cjs)按状态名索引，要求序号对应唯一一行，再逐项比对技能、目标、父实体、施法者、按钮和光环来源。两种行序和 12 个反例见[独立构造](../../../battle/units/eimermole_miners_aura/test.cjs)。原版和本分支各自配对全部 40 个状态和移除，起止最大差均为 34 毫秒，保留原有 70 毫秒上限。
+
+```sh
+node battle/units/eimermole_miners_aura/test.cjs
+script=docs/battle/issue-78/observations/eimermole_miners_aura/miners.cjs
+node --expose-gc "$script" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/raw" > "$WORK/miners-old.tsv"
+node --expose-gc "$script" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/miners-new.tsv"
+cmp "$WORK/miners-old.tsv" "$WORK/miners-new.tsv"
+```
