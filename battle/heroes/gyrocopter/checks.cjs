@@ -1,8 +1,9 @@
 // Seven pinned real DEM exports and an optional directory of same-DEM older exports.
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
-const {load}=require('../../../scripts/battle-tests/player.cjs'),{checkVision}=require('../../../scripts/check-battle-vision.cjs');
+const {load,createLoader}=require('../../../scripts/battle-tests/player.cjs'),{checkVision}=require('../../../scripts/check-battle-vision.cjs');
 const [dir,baseline]=process.argv.slice(2);
+const loadHistory=baseline&&createLoader();
 assert.ok(dir,'pass the directory of fresh Gyrocopter replay exports');
 const ids=['9166249995','9168899965','9168934050','9168999782','9169499971','9170099896','9170099920'];
 const call='gyrocopter_call_down',flak='gyrocopter_flak_cannon',rocket='gyrocopter_rocket_barrage';
@@ -14,7 +15,7 @@ for(const id of ids){
  if(baseline){
   const old=JSON.parse(fs.readFileSync(path.join(baseline,id+'.json')));
   require('./history.cjs').checkHistory(id,b,old.battle);
-  const scene=load(old).at(221.25);
+  const scene=require('./history-model.cjs').historicalScene(d,model,old,loadHistory);
   if(id===ids[0])assert.ok(scene.missiles.length,'existing tracked missile supports legacy export');
  }
  const rows=b.regions.filter(r=>key(c(r))===call),flaks=b.casts.filter(r=>key(r)===flak);

@@ -33,6 +33,16 @@
 
 只有七个编号中老导出的 `[names, casts, hits]` 三张表按原顺序完全匹配 `e56506a6` 摘要时，才使用本次标定的历史结果。原比较可以相等的表仍逐项判等。其余各表须同时满足原比较结论、解析实体名后的比较结论、逐键差异计数、直升机自身的行序与全部字段以及 `13d3fb0` 三张表的顺序敏感 SHA-256。其他旧目录走原始逐项判等，还会核对施法实体归属。独立 Python 核验再检查整份 JSON 文件摘要和完整事件表。改变施法者、目标、视野、实体名、时间、位置、伤害、其他来源或顺序等 31 组反例覆盖两种比较路径。
 
+## 当前模型和历史模型
+
+修正整表比较后，首次双参数运行到 9166249995 的 72.100 秒，报错为 `hidden status source at 72100 modifier_weaver_shukuchi`。这一次在 `99d36286` 的测试源码上复现。主线原脚本在更早的施法表比较处停止。
+
+这一局槽位 4 的编织者在 68.400 至 72.133 秒有缩地状态，来自自身，视野掩码为 13。旧档只有 68.100 秒添加、72.100 秒移除的战斗日志。新档另有实体 2,075 的原生记录，区间包含 68,400 毫秒，到 72,133 毫秒结束。因此在 72,100 毫秒，当前全图和天辉应显示这个状态，夜魇看不到。以旧档日志校验，正好到了移除时刻。测试驱动的 `load()` 会替换当前播放器里的数据。原双参数脚本先加载新档，再用同一播放器打开旧档读取 221.25 秒的导弹。后续新档画面使用保留的索引，视野校验读取的全局状态却指向了旧档。独立运行新档时，原有三视角检查通过。
+
+直升机专项的[双档检查](../../../../../battle/heroes/gyrocopter/history-model.cjs)为历史档单独创建播放器。检查完 221.25 秒后，正式断言要求当前原始输入、战斗索引、状态和重要事件四个对象都仍是原对象。单独执行[反例](../../../../../battle/heroes/gyrocopter/history-model-test.cjs)，会依次替换这四个对象，最后故意让两个档案使用同一个播放器。五种错误均必须触发拒绝。地图检查、三视角、时刻和老档导弹条件沿用原规则。
+
+[编织者独立取证](../weaver/README.md)另行核对原始记录、三个视角和同一播放器串档的反例。[这次双参数实测](../../results/gyrocopter-isolation.json)记录了第一次报错、修正后的脚本摘要、历史档导弹数和逐局视野统计。用同一批输入和环境运行隔离后的双参数脚本，七局的 471,874 个三视角检查时刻全部通过。逐字节比较七行标准输出，与 `13d3fb0` 的单参数版本相同。双参数试跑额外核对七份历史档，耗时与单参数计时分别记录。
+
 ## 独立运行
 
 在项目根目录运行。用 `baseline` 指向 `13d3fb0` 检出，`before`、`exported` 和 `legacy/gyrocopter` 分别为原版、本次及 `e56506a6` 导出目录。
@@ -42,11 +52,14 @@ g=docs/battle/issue-78/observations/gyrocopter
 python3 -B "$g/test_history.py"
 node "$g/test-report.cjs"
 node battle/heroes/gyrocopter/history-test.cjs exported legacy/gyrocopter
+node battle/heroes/gyrocopter/history-model-test.cjs exported legacy/gyrocopter
 python3 "$g/history.py" --legacy legacy/gyrocopter --before before --current exported
 
 mkdir -p results/gyro-before results/gyro-current
 REPLAY_BOUNDARY_VISION=1 node baseline/scripts/test-battle-gyrocopter.cjs before > results/gyro-before/real.log
 REPLAY_BOUNDARY_VISION=1 node scripts/test-battle-gyrocopter.cjs exported > results/gyro-current/real.log
+REPLAY_BOUNDARY_VISION=1 node scripts/test-battle-gyrocopter.cjs exported legacy/gyrocopter > results/gyro-current/dual.log
+cmp results/gyro-before/real.log results/gyro-current/dual.log
 node "$g/legacy.cjs" --root baseline --legacy legacy/gyrocopter > results/gyro-before/legacy.jsonl
 node "$g/legacy.cjs" --root . --legacy legacy/gyrocopter > results/gyro-current/legacy.jsonl
 node "$g/report.cjs" --before results/gyro-before --current results/gyro-current

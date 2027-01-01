@@ -1,0 +1,157 @@
+{
+  "fault": {
+    "revision": "99d36286",
+    "trial": "AssertionError [ERR_ASSERTION]: 9166249995 hidden status source at 72100 modifier_weaver_shukuchi",
+    "stderrSha256": "e0a75553f9b75fcd82c9728c80076778d2c0322fc654985f8992c4df4587181f"
+  },
+  "tests": {
+    "checks.cjs": "b9bb533cf3303724cc5dbeff0b01491f65651ba7301f4619b7fd275b25e43d59",
+    "history-model.cjs": "3da3ec02fa39e50a04d3485eed866febd9eeb2783fc0b1528842398bc863e4bb",
+    "history-model-test.cjs": "410df400f2ca0d68d897a9eafd976e007f5bb107f6697a67c18e4db0b4863c73",
+    "history.cjs": "b23ef22e9f2c0ba53edb628656be211a63d266f552c721ab647c8ae8bbb85e7d",
+    "history.json": "1612b68e953fffb641157e876f5ab072d5f6b91e87375349c1e9b3671f0ecfd8",
+    "manifest.json": "8e5024a076548c46aacb8f4c48ba3e50d6c4418ef725ee131ebd7fd60ebb8ebf"
+  },
+  "preRefactor": "13d3fb0",
+  "historical": "e56506a6",
+  "preRefactorSingleSha256": "d1b688da0e692071d507e4268e6a3ffc1f16159fcea0ca8949ab999416b63605",
+  "historicalAt221250Sha256": "ec4b9dc5658e4ff36cf4da72946e87eb66b17bd59d7cfec5deead50b29b0dc7a",
+  "isolatedPairSha256": "d1b688da0e692071d507e4268e6a3ffc1f16159fcea0ca8949ab999416b63605",
+  "negative": "9166249995 isolated historical playback and five independent replacements verified",
+  "ticks": 471874,
+  "rows": [
+    {
+      "id": "9166249995",
+      "legacy": 1,
+      "waves": 39,
+      "hits": 29,
+      "flak": 5,
+      "vision": [
+        "9166249995",
+        "dota_v7053",
+        56834,
+        107,
+        6844,
+        286391,
+        672762,
+        166370,
+        1029599,
+        44564
+      ]
+    },
+    {
+      "id": "9168899965",
+      "legacy": 0,
+      "waves": 27,
+      "hits": 25,
+      "flak": 54,
+      "vision": [
+        "9168899965",
+        "dota_v7056",
+        76400,
+        121,
+        8917,
+        385746,
+        994829,
+        233662,
+        1429190,
+        47575
+      ]
+    },
+    {
+      "id": "9168934050",
+      "legacy": 0,
+      "waves": 54,
+      "hits": 41,
+      "flak": 18,
+      "vision": [
+        "9168934050",
+        "dota_v7056",
+        99243,
+        105,
+        10141,
+        555460,
+        1403502,
+        333588,
+        1776970,
+        70083
+      ]
+    },
+    {
+      "id": "9168999782",
+      "legacy": 0,
+      "waves": 39,
+      "hits": 16,
+      "flak": 15,
+      "vision": [
+        "9168999782",
+        "dota_v7056",
+        63667,
+        112,
+        7792,
+        280333,
+        1256208,
+        216708,
+        836142,
+        53112
+      ]
+    },
+    {
+      "id": "9169499971",
+      "legacy": 0,
+      "waves": 27,
+      "hits": 25,
+      "flak": 11,
+      "vision": [
+        "9169499971",
+        "dota_v7057",
+        52831,
+        105,
+        7076,
+        217638,
+        886132,
+        166013,
+        1146130,
+        23826
+      ]
+    },
+    {
+      "id": "9170099896",
+      "legacy": 0,
+      "waves": 24,
+      "hits": 20,
+      "flak": 60,
+      "vision": [
+        "9170099896",
+        "dota_v7057",
+        47077,
+        92,
+        5130,
+        233307,
+        706159,
+        155453,
+        587179,
+        31467
+      ]
+    },
+    {
+      "id": "9170099920",
+      "legacy": 0,
+      "waves": 60,
+      "hits": 42,
+      "flak": 10,
+      "vision": [
+        "9170099920",
+        "dota_v7057",
+        75822,
+        193,
+        13392,
+        354983,
+        1201511,
+        222830,
+        1411516,
+        44016
+      ]
+    }
+  ]
+}
