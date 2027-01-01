@@ -135,3 +135,20 @@ python3 -B "$audit/test-offline.py" results/offline.json.gz
 压缩文件保留原有作业定义、每个命令的参数、进程计数器、两份来源各自六次执行的逐轮原始记录与中位数。路径中的检出目录分别写为 `$BASELINE` 和 `$REPO`。每份计划的 SHA-256 取自原始作业列表。复核会逐项检查执行顺序、所选英雄、参数、通过数、子进程及运行器 CPU 时间和作业耗时之和，再从原始记录重新计算中位数。附加反例涵盖 20 项篡改。
 
 外层 `cpuSeconds` 来自计时器两次读取 `RUSAGE_CHILDREN` 的差，`wallSeconds` 来自单调时钟。它们包含启动、计划加载和写报告的时间。作业内部将运行器微秒与已回收子进程的时钟滴答分别换算为秒，再按用户态和系统态相加。离线整次时间与真实录像分批作业之和分别报告。
+
+## 将计划与每一轮实际执行逐项对应
+
+用 [check-incremental-scope.cjs](check-incremental-scope.cjs) 分别导出旧版和新版的比赛范围后，再将完整的实测作业记录交给 [scope.cjs](provenance/scope.cjs)。旧版在正式报告中保留原始失败，计时使用修正七处前向引用后的同一份输入。分局、整组合计和缺少任一必要输入的检查逐项保留。
+
+```bash
+dir=docs/battle/issue-78
+owners=(--owner sniper --owner ringmaster)
+node "$dir/check-incremental-scope.cjs" "${owners[@]}" --baseline-root baseline \
+  --replays before-control > results/before-scope.tsv
+node "$dir/check-incremental-scope.cjs" "${owners[@]}" --replays exported > results/current-scope.tsv
+node "$dir/provenance/scope-test.cjs"
+node "$dir/provenance/scope.cjs" --before results/before-scope.tsv \
+  --current results/current-scope.tsv --jobs results/jobs.jsonl.gz > results/scope-counts.tsv
+```
+
+核对器逐轮读取实际作业。每个比赛编号在实录、原始取证和正式页面三个阶段的引用次数，都要与范围表中的数字相同。直接参与的比赛按实际引用顺序核对，整组追加的比赛要能逐一指回引入该比赛的具体验收作业。旧版失败作业按实计入。测试中的 18 个反例包括遗漏整组中一局、重复输入、将纯诊断事件计入直接归属、删除阶段、交换来源和缺少轮次。
