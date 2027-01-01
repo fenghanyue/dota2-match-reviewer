@@ -348,6 +348,34 @@ node battle/heroes/spirit_breaker/paint-replay.cjs "$REPLAYS/9165424925.json"
 node scripts/audit-battle-paint.cjs
 ```
 
+### 同时出现的计时标签
+
+录像 `9168772455` 在 1,101.387 秒同时有两条计时。按原始连接行从 0 开始的下标，9 号位风暴之眼（`links[645]`）先于 1 号位化学狂暴（`links[662]`）。两个事件的处理优先级相同。第一次迁移把它们改成按英雄注册先后插入 `skillTimers`，地图按插入顺序绘制。默认筛选、全图、1 倍时，两个标签的文字与坐标分别保持为“风暴之眼 1.4秒”在 (169, 315)、“化学狂暴 10.8秒”在 (246, 405)，但页面节点顺序对调。标注还会预留布局空间，按旧数据顺序处理可以延续原有的碰撞避让结果。
+
+[索引复核](observations/razor/README.md)说明如何保留相同优先级内的行序。复核时用[原始链接行](observations/razor/windows.jsonl)和[独立查询结果](observations/razor/replay.json)校对技能键、记录顺序、标签与剩余毫秒。[页面复核](observations/razor/page.cjs)把镜头对准 1 号位，依次跳到第 1,101,387、1,101,386、1,101,388、1,101,420、1,101,354、1,101,387 毫秒。默认和全选两种筛选各做三视角及四档缩放。每帧先逐字段查画笔及页面输出，再核对整个画面的摘要。[原始记录](observations/razor/labels.json.gz)保留修复前后各 144 帧的摘要、标签文字与坐标、36 组计时顺序和首个不一致字段。
+
+| 对照 | 全图 1 倍 | 天辉 1 倍 | 夜魇 1 倍 | 其他倍率 | 合计 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 首次迁移版差异帧 | 12 | 12 | 0 | 0 | 24 / 144 |
+| 恢复行序后差异帧 | 0 | 0 | 0 | 0 | 0 / 144 |
+
+夜魇只能读取风暴之眼的计时。其余两种视角同时收到两条计时。修复后 36 组计时的键、顺序与剩余毫秒均等于基线，两次基线取样的整帧摘要也逐帧相同。
+
+```sh
+probe=docs/battle/issue-78/observations/razor/page.cjs
+node "$probe"
+node "$probe" --baseline "$BASELINE" --input "$REPLAYS" --after "$CURRENT_EXPORTS"
+```
+
+如需重现历史差异，可另建临时目录，使用当时的生成物。最后一条命令核对历史差异仍严格发生在相同字段、相同帧。
+
+```sh
+old_order=$(mktemp -d)
+git archive 5c169c82 -- web battle scripts .gitignore | tar -xf - -C "$old_order"
+node "$old_order/scripts/build-player.cjs"
+node "$probe" --baseline "$BASELINE" --input "$REPLAYS" --historical "$old_order"
+```
+
 ### 独立删除与实录回拖
 
 按[索引删除演练](index.md)建立隔离副本，移出马格纳斯和痛苦女王两个目录后构建。这次绘图复核使用 `042ee57d` 的隔离副本，同步至 `0fbaf136` 的绘图实现，依次验证索引、状态、画布与菜单。完整版本和移除后的版本都加载 `9165249190`。[页面结果](player-omitted.tsv)中的 4,008 帧、24 次菜单、40,080 个状态栏、2,473,526 条画笔命令、12,639 个标签和 18,065 枚头像按原顺序精确匹配。按同一演练建立 `sample` 后，可以继续执行下列命令。
