@@ -229,7 +229,7 @@ items	item_duelist_gloves	battle/items/item_duelist_gloves/inventory.cjs	1	3	0	0
 items	item_dust	battle/items/item_dust/index.js	1	4	2	0	1
 items	item_eagle	battle/items/item_eagle/inventory.cjs	1	3	0	0	1
 items	item_echo_sabre	battle/items/item_echo_sabre/index.js	1	4	1	0	1
-items	item_eldwurms_edda	battle/items/item_eldwurms_edda/inventory.cjs	1	4	0	0	1
+items	item_eldwurms_edda	battle/items/item_eldwurms_edda/inventory.cjs	1	5	0	0	1
 items	item_elixer	battle/items/item_elixer/inventory.cjs	1	3	0	0	1
 items	item_elven_tunic	battle/items/item_elven_tunic/inventory.cjs	1	3	0	0	1
 items	item_enchanted_mango	battle/items/item_enchanted_mango/index.js	1	4	1	0	1
