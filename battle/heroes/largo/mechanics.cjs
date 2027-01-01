@@ -45,6 +45,22 @@ function begin({d,b,index,run,cells,scene,fail,point}){
   if(end>a&&index.alive(c[2],a)&&!shown(a))return '缺少持续图标';
   return;
  }
- return {area,check};
+ // A rune order has no named log target. Require the particle for this
+ // exact cast and full entity handle before accepting order-only evidence.
+ function targetEvidence(i,c){
+  const handle=x=>Number.isSafeInteger(x)&&x>0&&x<16777215;
+  if(c[16]!==2||b.names[c[1]]!=='largo_catchy_lick'||c[11]!==26||c[3]!==-1||
+     !handle(c[5])||!handle(c[6])||!handle(c[7])||
+     !Number.isSafeInteger(c[15])||!Number.isSafeInteger(c[8])||
+     c[15]<0||c[15]>c[8]||c[8]-c[15]>90)return false;
+  const areas=cells[i].areas;
+  if(areas.length!==1)return false;
+  const [z]=areas;
+  return z[2]===i&&z[3]===c[7]&&z[0]===c[0]&&z[1]>z[0]&&z[9]===11&&
+   b.names[z[25]]==='dota_item_rune'&&Number.isSafeInteger(z[26])&&z[26]>=0&&
+   z[11].length>=4&&z[11].length%4===0&&z[11][0]===c[0]&&
+   z[11][1]===c[17]&&z[11][2]===c[18];
+ }
+ return {area,check,targetEvidence};
 }
 module.exports={signatures,begin};

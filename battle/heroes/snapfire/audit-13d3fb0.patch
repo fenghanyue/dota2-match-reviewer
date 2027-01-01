@@ -1,0 +1,24 @@
+--- a/scripts/battle-mechanics.cjs
++++ b/scripts/battle-mechanics.cjs
+@@ -254,10 +254,21 @@
+   }
+   // Simultaneous slashes can share their start and cast. Gorgon's three
+   // circles share both too, but have distinct centres and end times.
++  // Two Kisses from one cast can land on the same tick at different centres.
+   const same=v=>v.cast===i&&v.owner===z[3]&&!v.impact&&v.from===a&&
++   (k!=='snapfire_mortimer_kisses'||point(v.point,z[4],z[5]))&&
+    (k!=='medusa_gorgon_grasp'||point(v.point,z[4],z[5]))&&
+    (!(z[9]&512)||point(v.axis,z[16],z[17])&&point(v.point,z[4],z[5]));
+   const x=scene(t).areas.find(same);
++  if(k==='snapfire_mortimer_kisses'){
++   for(const ms of [t,end-1]){
++    const pools=scene(ms).areas.filter(same);
++    assert.equal(pools.length,1,d.id+' pool count '+i+' '+ms);
++    assert.equal(pools[0].key,k);assert.equal(pools[0].shape,z[13]);
++    assert.equal(pools[0].radius,z[6]);assert.equal(pools[0].actor,b.casts[i][2]);
++   }
++   assert.ok(!scene(t-1).areas.some(same),d.id+' premature pool '+i);
++  }
+   if(k==='medusa_gorgon_grasp')assert.equal(x?.radius,z[6],d.id+' Gorgon circle '+i);
+   // An Orbit blade can already have moved on the first visible tick.
+   let radius=z[6];

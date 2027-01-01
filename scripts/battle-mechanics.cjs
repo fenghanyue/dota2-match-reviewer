@@ -93,7 +93,11 @@ function auditMap(d,model,group,out,tested){
    const add=column=>r.targets[column]=(r.targets[column]||0)+1;
    if(c[16]===-1)return add('弹道目标冲突');
    if(!c[16])return;
-   assert.ok(c[7]>0&&[1,3,4].includes(c[16]),d.id+' target provenance '+i);
+   if(![1,3,4].includes(c[16])){
+    assert.ok(c[7]>0&&forKey(name(c))?.targetEvidence?.(i,c)===true,d.id+' target provenance '+i);
+    return;
+   }
+   assert.ok(c[7]>0,d.id+' target provenance '+i);
    if(c[16]===4)return add('仅弹道目标');
    add(c[16]===1?'仅日志目标':'日志与指令同名');
    if(!c[6]||c[6]===16777215)return;

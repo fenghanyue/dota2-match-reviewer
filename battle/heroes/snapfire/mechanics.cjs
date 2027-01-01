@@ -17,9 +17,20 @@ function begin({d,b,cells,scene,fail,point,add}){
   if(z[9]&2048)return;
   const t=Math.max(a,z[14]);
   r.counts[2]++;
+  // Two Kisses from one cast can land on the same tick at different centres.
   const same=v=>v.cast===i&&v.owner===z[3]&&!v.impact&&v.from===a&&
+   (k!=='snapfire_mortimer_kisses'||point(v.point,z[4],z[5]))&&
    (!(z[9]&512)||point(v.axis,z[16],z[17])&&point(v.point,z[4],z[5]));
   const x=scene(t).areas.find(same);
+  if(k==='snapfire_mortimer_kisses'){
+   for(const ms of [t,end-1]){
+    const pools=scene(ms).areas.filter(same);
+    assert.equal(pools.length,1,d.id+' pool count '+i+' '+ms);
+    assert.equal(pools[0].key,k);assert.equal(pools[0].shape,z[13]);
+    assert.equal(pools[0].radius,z[6]);assert.equal(pools[0].actor,b.casts[i][2]);
+   }
+   assert.ok(!scene(t-1).areas.some(same),d.id+' premature pool '+i);
+  }
   if(x&&t<end&&x.shape===z[13])r.counts[3]++;
   else{fail(r,t,'区域起点');cell.errors.push('区域起点')}
   if(scene(end).areas.some(same))

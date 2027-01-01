@@ -146,6 +146,20 @@ function runFromCli(){
   if(id==='9165935939'){
    const r=tongues.find(r=>b.names[r[25]]===rune),c=b.casts[r[2]];
    assert.deepEqual([c[11],c[15],c[8],c[7],r[3],r[26]],[26,53932,53938,9947449,9947449,1]);
+   const i=r[2],test=(cast,areas)=>require('./mechanics.cjs')
+    .begin({b,run:()=>[],cells:{[i]:{areas}}}).targetEvidence(i,cast);
+   assert.deepEqual([i,c[16],c[3],c[17],c[18]],[1943,2,-1,17596,15142]);
+   assert.ok(test(c,[r]));
+   // The same entity index with a different serial is not the same rune.
+   for(const bad of [{1:b.names.indexOf(frog)},{3:j},{5:0},{6:0},{7:c[7]+16384},
+    {11:6},{15:c[8]+1},{15:c[8]-91},{16:3},{17:c[17]+1},{18:c[18]-1}]){
+    assert.equal(test({...c,...bad},[r]),false);
+   }
+   for(const bad of [{0:r[0]+1},{1:r[0]},{2:i+1},{3:r[3]+16384},{9:1},{11:[]},{25:c[1]},{26:-1}]){
+    assert.equal(test(c,[{...r,...bad}]),false);
+   }
+   assert.equal(test(c,[]),false);
+   assert.equal(test(c,[r,r]),false);
    assert.equal(r[0],1082800);
    assert.equal(r[1],1083133);
    const pos=t=>at(t).runes.get(r[3])?.point.join(',');
