@@ -1,0 +1,353 @@
+[
+  {
+    "number": 59,
+    "job": {
+      "owners": [
+        "wisp"
+      ],
+      "stage": "page",
+      "script": "scripts/capture-battle-io-relocate.cjs",
+      "realtime": {
+        "kind": "play-pause",
+        "rate": 0.25,
+        "estimatedWallSeconds": [
+          60,
+          120
+        ]
+      },
+      "samples": [
+        "9168079887",
+        "9168919860"
+      ],
+      "args": [
+        "{root}",
+        "{dir}",
+        "{out}",
+        "verify"
+      ],
+      "key": "page-capture-battle-io-relocate",
+      "ids": [
+        "9168079887",
+        "9168919860"
+      ],
+      "old": []
+    },
+    "identity": {
+      "root": "/workspace/dota2-match-reviewer",
+      "legacySuite": false,
+      "sources": "3ffc38a792befa8ef674cd87746ce10166b5bd09b01cb9d6e6f65c58f0a4716a",
+      "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+    },
+    "round": 1,
+    "files": {
+      "replays/9168079887.json": "b6bf7fc3abf11a47c6cae8aab90f719274353e1b64c5ed9182efacf3f985d206",
+      "replays/9168919860.json": "6f68134acc117c0e2fb7eb136e5a63a4ef970566ac97b78bbcb841d35ac526cb"
+    },
+    "argv": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+      "--expose-gc",
+      "/workspace/dota2-match-reviewer/scripts/capture-battle-io-relocate.cjs",
+      "/workspace/dota2-match-reviewer",
+      "{work}/replays",
+      "{out}",
+      "verify"
+    ],
+    "receipt": {
+      "number": 59,
+      "key": "page-capture-battle-io-relocate",
+      "fingerprint": "24b9e5d450d27d09ceb2a75b4e820cda1933ec5603f004854cbbf55a85e03d97",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/dota2-match-reviewer/scripts/capture-battle-io-relocate.cjs",
+        "/workspace/dota2-match-reviewer",
+        "{work}/replays",
+        "{out}",
+        "verify"
+      ],
+      "result": "2cc0d52d58b023f29ab7e80ff4989c2c5b264062b707203f9ded928d296316f4",
+      "output": {
+        "01-prep.png": "32eefafd59aa4d8b15c67094975d16de1540c2639765674ec44bf5b4a560e232",
+        "02-observed-destination.png": "efd226a1927d3d7c69408d80c8a8d7f9d652fe3abfc49eed15cbe0b50471c9fd",
+        "03-solo-outbound.png": "c66b8b741d23b2ba48e7ff5a98911a23e5f1f56dcdcefb16463f7e46b760af14",
+        "04-fixed-return-countdown.png": "dd190b6078a6c7f0253b0abfdb9a76b41af426accc191fdb7424e28f95c83624",
+        "05-return.png": "bcb2d3476a3632dd5e499e3fd3f18912ab8a319d2d812893043bf24622b083b1",
+        "06-kunkka-on-return.png": "04c71ac487fa6cb6aca308c8431bb8ea55ed0d12eeff281be2c7a1d2122eb14a",
+        "07-before-interruption.png": "6e6dae413bd198ce17bbcdad51edd952004487a47fe582e5bad4347689fd052f",
+        "08-after-interruption.png": "bebeb311132da2dc730d9a58caa30b98dcf098854f37a74babd38efe586427c0",
+        "09-death-clears-return.png": "4fd4c4c8ea013430f34a684b68dd59ec98de38d1c91817674a561b6f4a7c8888",
+        "09a-return-point-before-death.png": "d6a82900f90d0f346bf62d53ba366748178b2f34eb0ba5cd404d55ce9b065885",
+        "10-chen-outbound-8x.png": "7cc8a789139776f8481ce764fa28e6b793fa50d74da67490075fe80c24bde8e1",
+        "evidence.json": "a2c2c87768b8db85561b20bbd408970b9af59cb43e021c7715594ce2a13661a8",
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "f72e4f88ba93e710f27a7d6c05caa3fdd0104acfee11a041f0e58c40cc3f43f5"
+      }
+    },
+    "result": {
+      "key": "page-capture-battle-io-relocate",
+      "stage": "page",
+      "ids": [
+        "9168079887",
+        "9168919860"
+      ],
+      "seconds": 36.594576923,
+      "cpu": {
+        "complete": true,
+        "ticksPerSecond": 100,
+        "runnerUserUs": 24876,
+        "runnerSystemUs": 46180,
+        "childUserTicks": 1054,
+        "childSystemTicks": 248,
+        "userSeconds": 10.564876,
+        "systemSeconds": 2.52618,
+        "seconds": 13.091056
+      },
+      "status": "passed",
+      "missing": [],
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/dota2-match-reviewer/scripts/capture-battle-io-relocate.cjs",
+        "/workspace/dota2-match-reviewer",
+        "/workspace/issue78/exported-page/trial/parts/59-69-3d9035bb9e83/page-capture-battle-io-relocate/work-tVSCcf/replays",
+        "/workspace/issue78/exported-page/trial/parts/59-69-3d9035bb9e83/page-capture-battle-io-relocate",
+        "verify"
+      ],
+      "code": 0,
+      "signal": null
+    },
+    "recorded": "2027-01-01T05:19:42.234Z",
+    "seal": "d0b1c991ffe7c0b5ae87d3f445e727e4a6799ac8f6bcf77338183cbf79ba1f09",
+    "stdout": "01-prep 631082 [ [ '重定位准备 · 1.4秒', '61' ] ] [] [\n  [\n    '目的地',\n    'left: 46px; top: 249px; --accent: #9af5eb; height: 20px; width: 46px;'\n  ]\n]\n02-observed-destination 631082 [] [] [\n  [\n    '目的地',\n    'left: 178px; top: 123px; --accent: #9af5eb; height: 20px; width: 46px;'\n  ]\n]\n03-solo-outbound 632560 [] [ [ 1, null, null ], [ 2, null, 11840 ] ] [\n  [\n    '传送到达',\n    'left: 50px; top: 204px; --accent: #89f9e8; height: 20px; width: 57px;'\n  ]\n]\n04-fixed-return-countdown 636400 [] [ [ 2, null, 8000 ] ] [\n  [\n    '返回 8.0秒',\n    'left: 158px; top: 120px; --accent: #b8dcfb; height: 20px; width: 66px;'\n  ]\n]\n05-return 644580 [] [ [ 3, null, null ] ] [\n  [\n    '返回',\n    'left: 205px; top: 150px; --accent: #b9d9ff; height: 20px; width: 35px;'\n  ]\n]\n07-before-interruption 1540757 [ [ '重定位准备 · 0.1秒', '96' ] ] [] []\n08-after-interruption 1541007 [] [] []\n09a-return-point-before-death 1302180 [] [ [ 2, null, 8687 ] ] [\n  [\n    '返回 8.7秒',\n    'left: 158px; top: 120px; --accent: #b8dcfb; height: 20px; width: 66px;'\n  ]\n]\n09-death-clears-return 1302520 [] [] []\n10-chen-outbound-8x 2081022 [] [ [ 1, 3, null ], [ 2, null, 11845 ] ] [\n  [\n    '陈传送到达 · 陈',\n    'left: 102px; top: 101px; --accent: #89f9e8; height: 23px; width: 105px;'\n  ]\n]\n06-kunkka-on-return 2369799 [] [ [ 3, 6, null ] ] [\n  [\n    '昆卡返回 · 昆卡',\n    'left: 108px; top: 101px; --accent: #b9d9ff; height: 23px; width: 94px;'\n  ]\n]\nPASS real Io Relocate viewport, three views, touches 2/4/8, .25/1/2 and reverse\n",
+    "stderr": ""
+  },
+  {
+    "number": 65,
+    "job": {
+      "stage": "page",
+      "script": "scripts/capture-battle.cjs",
+      "samples": [
+        "9165034472"
+      ],
+      "args": [
+        "{file}",
+        "{out}"
+      ],
+      "variant": "prototype",
+      "realtime": {
+        "kind": "screencast",
+        "seconds": 20,
+        "estimatedWallSeconds": [
+          60,
+          120
+        ]
+      },
+      "owners": [
+        "faceless_void"
+      ],
+      "key": "page-capture-battle-prototype",
+      "ids": [
+        "9165034472"
+      ],
+      "old": []
+    },
+    "identity": {
+      "root": "/workspace/dota2-match-reviewer",
+      "legacySuite": false,
+      "sources": "3ffc38a792befa8ef674cd87746ce10166b5bd09b01cb9d6e6f65c58f0a4716a",
+      "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+    },
+    "round": 1,
+    "files": {
+      "replays/9165034472.json": "774ff3b67333245b1d56b4eee0db0be546b1d0d7c16463bc7b0465a60469d2f9"
+    },
+    "argv": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+      "--expose-gc",
+      "/workspace/dota2-match-reviewer/scripts/capture-battle.cjs",
+      "/workspace/issue78/exported/9165034472.json",
+      "{out}"
+    ],
+    "receipt": {
+      "number": 65,
+      "key": "page-capture-battle-prototype",
+      "fingerprint": "959ab39e0c4039501d7b2870853058bc7e877584ad554f9aeb41e8e9f2c90988",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/dota2-match-reviewer/scripts/capture-battle.cjs",
+        "/workspace/issue78/exported/9165034472.json",
+        "{out}"
+      ],
+      "result": "c044eb53b5c347dd7420ddd44d472cd2a8c2b5d18050993f83633bd6b0dc2a46",
+      "output": {
+        "battle-30m38.mp4": "25439f38762460a56ad798394669a5e8e1ebabfbc08d8e97fb16b953b67fa967",
+        "battle-30m48-map.png": "b14a46c7ccd20a3911e2219b2cd36aca6ee47925e46dad636de137865eb0d714",
+        "battle-30m48.png": "99c56a6dbca83fdd2d7f1cc6b9896218ed336b593004405885a627ef35c8f6d2",
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "e4c384121a86347372817eafceae8aa51d9687441614d5271874528714e76a07"
+      }
+    },
+    "result": {
+      "key": "page-capture-battle-prototype",
+      "stage": "page",
+      "ids": [
+        "9165034472"
+      ],
+      "seconds": 45.628152525,
+      "cpu": {
+        "complete": true,
+        "ticksPerSecond": 100,
+        "runnerUserUs": 5996,
+        "runnerSystemUs": 7325,
+        "childUserTicks": 1238,
+        "childSystemTicks": 306,
+        "userSeconds": 12.385996,
+        "systemSeconds": 3.067325,
+        "seconds": 15.453321
+      },
+      "status": "passed",
+      "missing": [],
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/dota2-match-reviewer/scripts/capture-battle.cjs",
+        "/workspace/issue78/exported/9165034472.json",
+        "/workspace/issue78/exported-page/trial/parts/59-69-3d9035bb9e83/page-capture-battle-prototype"
+      ],
+      "code": 0,
+      "signal": null
+    },
+    "recorded": "2027-01-01T05:19:42.234Z",
+    "seal": "d0b1c991ffe7c0b5ae87d3f445e727e4a6799ac8f6bcf77338183cbf79ba1f09",
+    "stdout": "PASS direct seek, pause, resume and reverse at 0.25×, 1×, 2× plus exact tick step\nRecorded battle-30m38.mp4 at 1× from 387 compositor frames\nPASS native pinch, pan, camera retention, reset and five badges\n",
+    "stderr": ""
+  },
+  {
+    "number": 69,
+    "job": {
+      "stage": "page",
+      "script": "scripts/capture-battle.cjs",
+      "samples": [
+        "9165559999",
+        "9166599963",
+        "9167449899"
+      ],
+      "args": [
+        "--units",
+        "{out}",
+        "{dir}"
+      ],
+      "variant": "units",
+      "realtime": {
+        "kind": "screencast",
+        "seconds": 20,
+        "estimatedWallSeconds": [
+          120,
+          240
+        ]
+      },
+      "env": {
+        "UNIT_VIDEO": "1"
+      },
+      "owners": [
+        "luna",
+        "lone_druid",
+        "item_phase_boots",
+        "elder_titan",
+        "snapfire"
+      ],
+      "key": "page-capture-battle-units",
+      "ids": [
+        "9165559999",
+        "9166599963",
+        "9167449899"
+      ],
+      "old": []
+    },
+    "identity": {
+      "root": "/workspace/dota2-match-reviewer",
+      "legacySuite": false,
+      "sources": "3ffc38a792befa8ef674cd87746ce10166b5bd09b01cb9d6e6f65c58f0a4716a",
+      "environment": "49457567a9b7c6fb3ade8787883dcc1d5fc0a8c79c8435cfb422244d225c7a6d"
+    },
+    "round": 1,
+    "files": {
+      "replays/9165559999.json": "81b6b22201f181f747083c077d0d7fe443e29ae61cc58ddf9256fcef69129885",
+      "replays/9166599963.json": "5fc04f82a0ee13641efa4e7a9f84d0c434bb42f7ff74c9f610b321f499e7bcec",
+      "replays/9167449899.json": "66d48aafdd1e8e809290ea1762f56885281450f8d1652bbcf20eead29da5595f"
+    },
+    "argv": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+      "--expose-gc",
+      "/workspace/dota2-match-reviewer/scripts/capture-battle.cjs",
+      "--units",
+      "{out}",
+      "{work}/replays"
+    ],
+    "receipt": {
+      "number": 69,
+      "key": "page-capture-battle-units",
+      "fingerprint": "0ad41a9c21e95e329126d54820d8dd36cf0da001ecef5d87263e2e9aeb29de16",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/dota2-match-reviewer/scripts/capture-battle.cjs",
+        "--units",
+        "{out}",
+        "{work}/replays"
+      ],
+      "result": "3ee7727b11008803123f409c4842409c7ff9519a4c22b6b59fde99a5111c4f91",
+      "output": {
+        "elder_titan_ancestral_spirit.png": "025ea9f5ab33d48e2ce471365c7ead4786d094eeab120fbb9cdcc27c00efa447",
+        "snapfire_firesnap_cookie.png": "6778e115c8d4c2d69751bc499b0fc48a52f201c470f27055cdea0c8bc520525a",
+        "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout.log": "a245953623bb642743bd4149bc08d753110f02c0c67a5835099c5caced52857b",
+        "units-07m12.mp4": "fea596370b1585a4919fdc4933b13ea6e3b3f541c47f739a5d877cb98c98edaa",
+        "units-bear.png": "9a9e111c72af69cc318d9a542ec3e38d95c3b58bef888b340921c05956328bcb",
+        "units-camp.png": "c0f0fc0b1e7d48b23bd6311410f2978ccabadcded0b61e3ce81bdbfb815bca50",
+        "units-glaives.png": "64e30e19caa8251523d8451caa95e419a34726f8048e871c72a92caba90321ba",
+        "units-lane.png": "4af9eb2821f4991102e4cf8f1cf0ae06fdcba84a48095694e667218989eca205",
+        "units-pull.png": "e81cad945048f3a198965010bec6d75952eceaa3800406efaf7259a70a12d602",
+        "units-world.png": "ddc85f8478762e5acb6f3bbfa6e98cde39c5f24c1c7ca42bec772e2ddd0deb36"
+      }
+    },
+    "result": {
+      "key": "page-capture-battle-units",
+      "stage": "page",
+      "ids": [
+        "9165559999",
+        "9166599963",
+        "9167449899"
+      ],
+      "seconds": 61.19677821599999,
+      "cpu": {
+        "complete": true,
+        "ticksPerSecond": 100,
+        "runnerUserUs": 345,
+        "runnerSystemUs": 4940,
+        "childUserTicks": 1976,
+        "childSystemTicks": 523,
+        "userSeconds": 19.760345,
+        "systemSeconds": 5.234940000000001,
+        "seconds": 24.995285000000003
+      },
+      "status": "passed",
+      "missing": [],
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+        "--expose-gc",
+        "/workspace/dota2-match-reviewer/scripts/capture-battle.cjs",
+        "--units",
+        "/workspace/issue78/exported-page/trial/parts/59-69-3d9035bb9e83/page-capture-battle-units",
+        "/workspace/issue78/exported-page/trial/parts/59-69-3d9035bb9e83/page-capture-battle-units/work-0bZd8P/replays"
+      ],
+      "code": 0,
+      "signal": null
+    },
+    "recorded": "2027-01-01T05:19:42.234Z",
+    "seal": "d0b1c991ffe7c0b5ae87d3f445e727e4a6799ac8f6bcf77338183cbf79ba1f09",
+    "stdout": "Recorded units-07m12.mp4 at 1× from 365 compositor frames\nPASS waves, pull, bounce targets, Spirit Bear, Ancestral Spirit and Firesnap Cookie\n",
+    "stderr": ""
+  }
+]

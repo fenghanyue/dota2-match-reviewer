@@ -344,6 +344,27 @@ cmp "$WORK/old-auras.tsv" "$WORK/check-auras/raw-test-battle-auras/stdout.log"
 
 帧数为浏览器合成器的原始采样数。两段[录屏检查](../../../scripts/battle-tests/page/video.cjs)仍要求超过 100 帧，首帧严格早于起播后 250 毫秒，末帧严格晚于 19.75 秒。旧版增量测试的同一项也出现过端点失败，[旧版单独复录](results/incremental-realtime.json)通过并捕获 302 帧。比较更新频率和慢帧时使用[专门的三轮测试](performance.md)，与这里的录屏检查分开。
 
+角标修正后，[三份完整回执](results/page-c545a083.json)均通过。核对前后两组的序号、任务、命令、输入文件摘要、轮次和环境，只有代码签名更新。第 65 项和第 69 项分别保留 387、365 个合成器帧。可在仓库根目录重新核验日志、原始输出摘要和计时。
+
+```sh
+node - <<'JS'
+const assert = require('node:assert/strict');
+const {check} = require('./docs/battle/issue-78/provenance/realtime-proof.cjs');
+const current = require('./docs/battle/issue-78/results/page-c545a083.json');
+const previous = require('./docs/battle/issue-78/results/page-realtime.json').at(-1);
+assert.deepEqual(current.map(r => r.number), [59, 65, 69]);
+for (const [i, row] of current.entries()) {
+  check(row);
+  assert.equal(row.result.status, 'passed');
+  assert.equal(row.identity.sources, '3ffc38a792befa8ef674cd87746ce10166b5bd09b01cb9d6e6f65c58f0a4716a');
+  assert.equal(row.identity.environment, previous[i].identity.environment);
+  for (const key of ['number', 'job', 'argv', 'files', 'round']) {
+    assert.deepEqual(row[key], previous[i][key]);
+  }
+}
+JS
+```
+
 ## 施法者被遮蔽时的控制角标
 
 [修正记录](results/stun-visibility.json)包含三份构造检查和一份实录检查的代码摘要、修正前的异常位置以及修正后的输出。四个入口在修正前都触发了 `null.startsWith`。原版 `13d3fb0` 的正式页面同样可以复现。复核时沿用原有的无来源眩晕符号，保留视野判定、持续时间、公开时的图标与标签。匿名角标的样式类、图片、文字中都不带英雄或技能名。
