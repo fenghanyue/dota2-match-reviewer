@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
+const {friendlyBadge, checkOverlap}=require('./shackles-overlap.cjs');
 const {load}=require('../../../scripts/battle-tests/player.cjs');
 const shaman='shadow_shaman',E=shaman+'_ether_shock',H=shaman+'_voodoo',S=shaman+'_shackles',W=shaman+'_mass_serpent_ward',
  U=shaman+'_urnaconda',F=shaman+'_fowl_play',friend='modifier_'+S+'_ally',hexBreak='modifier_'+H+'_break';
@@ -15,9 +16,10 @@ for(const path of process.argv.slice(2)){
  const allies=states.filter(s=>s.kind===friend);
  for(const a of allies){
   assert.equal(a.benefit,true);assert.equal(a.flags&7,0);
-  assert.equal(marks(m.at(a.from+.04),a.target,S).length,0);
+  friendlyBadge(d.id,a,marks(m.at(a.from+.04),a.target,S));
   assert.match(m.run('seekTime='+Number(a.from+.04)+';statusIcons('+a.target+')'),/友军连接/);
  }
+ checkOverlap(d,m);
  for(const h of states.filter(s=>s.kind===hexBreak)){
   assert.ok(states.some(s=>s.kind==='modifier_'+H&&s.target===h.target&&s.from===h.from&&s.end===h.end));
  }

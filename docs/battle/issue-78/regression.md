@@ -154,3 +154,16 @@ gzip -dc docs/battle/issue-78/results/area-frames.jsonl.gz | cmp - "$WORK/curren
 node scripts/run-battle-tests.cjs --stage real --only claw-launch.cjs --only kisses-overlap.cjs \
   --only test-battle-largo.cjs --replays "$WORK/exported" --out "$WORK/area-examples"
 ```
+
+## 暗影萨满与拉比克同时连接帕吉
+
+9169199959 的第 2,724 行是拉比克对敌方帕吉使用的枷锁，第 2,728 行是暗影萨满对同队帕吉使用的枷锁。第 2,335,107 毫秒，友军连接在详情里，地图上显示两个引导和一个剩余 1.6 秒的敌方状态。旧断言检查友军连接时把同技能的所有状态都计入，要求数量为零。
+
+[专项断言](../../../battle/heroes/shadow_shaman/shackles-overlap.cjs)独立核对两位施法者各自的柄、施法行、目标、引导先后与状态结束时刻。所有友军连接都要求地图友方图标为零。上述重叠点还要求恰好一个敌方图标，并检查其完整内容。故意丢弃、错配、重复、颠倒顺序和改变倒计时等 10 个反例逐个拒绝。取 15 个时刻和 3 个视角的[原始场景](observations/shadow_shaman/scenes.json)在两版完全相同。以下命令从仓库根目录执行。
+
+```sh
+case_dir=docs/battle/issue-78/observations/shadow_shaman
+node "$case_dir/capture.cjs" "$OLD/scripts/test-battle.cjs" "$WORK/before/9169199959.json" | cmp - "$case_dir/scenes.json"
+node "$case_dir/capture.cjs" scripts/battle-tests/player.cjs "$WORK/exported/9169199959.json" | cmp - "$case_dir/scenes.json"
+node scripts/test-battle-shadow-shaman.cjs "$WORK/exported/9169199959.json"
+```
