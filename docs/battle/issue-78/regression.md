@@ -283,3 +283,30 @@ cmp "$WORK/armlet-old.tsv" "$WORK/armlet-new.tsv"
 初轮的 9169591961 在对应原版文件就绪前约三分钟完成导出，所以原始 `equal` 字段保留为空。随后完整比对两份 18,393,116 字节的文件及其播放器输入，SHA-256 都为 `a0aefd7667cc0df7933f012b9b8b975ed8443dd4088eb2cf9b3c19e273d0eea4`。仅 9165190982 使用[凤凰的独立对照输入](phoenix.md)。其余 164 局逐字节和原版一致。
 
 [读数校验](provenance/reparse.py)逐个检查原始文件摘要、比赛号、输出大小与摘要、比较标志、内存和计时字段。运行 `python3 -B docs/battle/issue-78/provenance/test-reparse.py` 可独立复核初轮原始记录及 15 组错误数据。
+
+## 古龙诗集的五级技能
+
+旧版 `scripts/test-battle-edda.cjs` 第 46 行检查所有五级技能的施法图标。原版播放器的 `web/battle.js` 第 4,960 行对严寒烧灼和已关联冰球的碎裂冲击隐藏这类图标。9166189909 的第一次拒绝在 764,133 毫秒，原始状态序号 24211 对应 10,500 毫秒飞行，页面在这一毫秒显示「飞行」。
+
+[古龙诗集](../../../battle/items/item_eldwurms_edda/wyvern.cjs)继续逐帧核对九场录像的英雄、物品栏、英雄等级、三种基本技能等级、免费点数、首次显示、回拖和原始技能升级序列。[八场使用，一场留在物品栏至终场](observations/item_eldwurms_edda/edda.tsv)。两版的完整表格逐字节一致。共 82,451 帧、339 条五级施放。[独立原始记录](../../../battle/items/item_eldwurms_edda/fifth.tsv)每行给出比赛、施放下标、tick、时间、归属、按钮、开关、命令目标、服务器序号或弹道柄、服务器时钟、实际目标和起点。最后三位记录指定视角在边界前一毫秒、边界、后一毫秒的显示。
+
+| 实录信号 | 条数 | [专项检查](../../../battle/items/item_eldwurms_edda/fifth-level.cjs) |
+| --- | ---: | --- |
+| 定时飞行 | 149 | 核对施放者、技能、原始状态时刻、三视角飞行标记及剩余毫秒 |
+| 开启及关闭 | 58 + 53 | 开启时显示飞行，关闭前仍显示，关闭时清除。通过同一状态序号和按钮找到原开启 |
+| 出现首球 | 77 | 核对服务器发射、弹道柄、原始目标、起点、出现时刻和队伍可见性 |
+| 出现即分裂 | 2 | 核对分裂点、首球柄和冰环半径，禁止额外首球或施法图标 |
+
+飞行行的三位记录对手视角。冰球和冰环行记录己方视角，敌方一律隐藏。79 次发射中，34 次与施法同时发生，7 次晚 1 毫秒，22 次晚 33 毫秒，16 次晚 34 毫秒。施法和实际发射各查一遍，重复时刻只计一次，再回拖到施法前一毫秒并跳转到发射点。每个播放器共 5,448 次三视角查询。另有[独立构造与 30 个反例](../../../battle/items/item_eldwurms_edda/test.cjs)。
+
+9169199981 的第 1,618、3,023 和 3,246 条施放都出现过命令指向与原始发射目标不同。验收分别保留两者，以发射实体核对首球。第 3,534 条施放的弹道 1073766637 指向 10143574。小兵生命表缺少这个实体，在 2,963,134 毫秒只允许全知视角显示。9166249995 的第 2,722 和 2,785 条施放在发射同包分裂。施放下标均从零计数。
+
+```sh
+node battle/items/item_eldwurms_edda/test.cjs
+dir=docs/battle/issue-78/observations/item_eldwurms_edda
+node --expose-gc "$dir/collect.cjs" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/raw" > "$WORK/fifth.tsv"
+cmp "$WORK/fifth.tsv" battle/items/item_eldwurms_edda/fifth.tsv
+node --expose-gc "$dir/verify.cjs" "$OLD/scripts/test-battle.cjs" "$WORK/before" "$WORK/raw" > "$WORK/edda-old.tsv"
+node --expose-gc "$dir/verify.cjs" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/edda-new.tsv"
+cmp "$WORK/edda-old.tsv" "$WORK/edda-new.tsv"
+```

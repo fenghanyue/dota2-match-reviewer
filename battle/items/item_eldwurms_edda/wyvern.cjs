@@ -3,10 +3,11 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {load}=require('../../../scripts/battle-tests/player.cjs');
+const {checks}=require('./fifth-level.cjs');
 const hero='winter_wyvern',book='eldwurms_edda',skills=['arctic_burn','splinter_blast','cold_embrace'].map(k=>hero+'_'+k);
 const header='比赛 英雄槽 英雄句柄 先天句柄 书句柄 开局物品栏 核对帧数 离栏毫秒 总智力变化前 总智力变化后 所选技能 升级毫秒 原等级 新等级 已用点数变化 首次可见等级变化毫秒 五级施放 首次五级施放毫秒'.split(' ');
-function measure(d,source){
- const {at,run,slot}=load(d),j=slot(hero),b=d.battle;
+function measure(d,source,open=load){
+ const {at,run,slot}=open(d),j=slot(hero),b=d.battle;
  assert.ok(j>=0,d.id);
  const rows=source.trim().split('\n').map(line=>{
   const [id,tick,ms,owner,unit,level,total,left,pos,item,innate,rank,a,s,c,base,int]=line.split('\t').map(Number);
@@ -35,17 +36,21 @@ function measure(d,source){
   checked++;
  }
  const prefix=[d.id,j,first.unit,first.innate,first.item,first.pos,checked];
- const fifth=[];
+ const fifth=[],map=checks(d,at);
  run('BattleIndex.select(battle.p,"skill","all")');
  for(const [i,c] of b.casts.entries()){
   const key=b.names[c[1]];
   assert.ok(![hero+'_'+book,'item_'+book].includes(key),d.id+' unexpected cast');
   if(c[2]!==j||!skills.includes(key)||c[9]!==5)continue;
   assert.equal(c[5],first.unit);
-  const visible=ms=>at(ms/1000).casts.some(a=>a.cast===i&&a.actor===j&&a.key===key);
-  assert.ok(!visible(c[0]-1)&&visible(c[0]),d.id+' level five at '+c[0]);
+  if(key===skills[0]||key===skills[1])map.cast(i,c,key);
+  else{
+   const visible=ms=>at(ms/1000).casts.some(a=>a.cast===i&&a.actor===j&&a.key===key);
+   assert.ok(!visible(c[0]-1)&&visible(c[0]),d.id+' level five at '+c[0]);
+  }
   fifth.push([key,c[0]]);
  }
+ map.finish();
  if(loss<0){
   assert.equal(fifth.length,0,d.id);
   return [...prefix,-1,-1,-1,'保留至终场',-1,-1,-1,-1,-1,0,-1];
@@ -84,4 +89,4 @@ function main(raw,out,...dirs){
  fs.writeFileSync(out,output.map(row=>row.join('\t')+'\n').join(''));
 }
 if(require.main===module)main(...process.argv.slice(2));
-module.exports={measure,main};
+module.exports={measure,main,header};
