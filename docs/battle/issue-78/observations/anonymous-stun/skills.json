@@ -1,0 +1,59 @@
+{
+  "dragon_knight_dragon_tail": [
+    "dragon-tail",
+    "modifier_stunned"
+  ],
+  "alchemist_unstable_concoction_throw": [
+    "alchemist-stun",
+    "modifier_stunned"
+  ],
+  "alchemist_unstable_concoction": [
+    "alchemist-stun",
+    "modifier_stunned"
+  ],
+  "terrorblade_terror_wave": [
+    "tb-fear",
+    "modifier_terrorblade_fear"
+  ],
+  "kunkka_torrent": [
+    null,
+    "modifier_kunkka_torrent"
+  ],
+  "kunkka_tidal_wave": [
+    null,
+    "modifier_knockback"
+  ],
+  "luna_lucent_beam": [
+    "luna-stun",
+    "modifier_stunned"
+  ],
+  "lina_light_strike_array": [
+    "lina-stun",
+    "modifier_stunned"
+  ],
+  "leshrac_split_earth": [
+    "earth-stun",
+    "modifier_stunned"
+  ],
+  "largo_frogstomp": [
+    "shaker-stun",
+    "modifier_stunned"
+  ],
+  "dark_seer_normal_punch": [
+    "punch-stun",
+    "modifier_stunned"
+  ],
+  "earthshaker_fissure": [
+    "shaker-stun",
+    "modifier_earthshaker_fissure_stun"
+  ],
+  "earthshaker_aftershock": [
+    "shaker-stun",
+    "modifier_stunned"
+  ],
+  "vengefulspirit_magic_missile": [
+    "venge-stun",
+    "modifier_stunned",
+    "modifier_vengefulspirit_magic_missile"
+  ]
+}

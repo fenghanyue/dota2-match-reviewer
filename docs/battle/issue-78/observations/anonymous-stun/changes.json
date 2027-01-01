@@ -1,0 +1,38 @@
+[
+  {
+    "hero": "alchemist",
+    "offset": 13137,
+    "before": "register('alchemist',{},({color,clamp,art,title,switchText,switchName,esc,tau})=>{\n",
+    "after": "register('alchemist',{\ndetails:['alchemist-stun']\n},({color,clamp,art,title,switchText,switchName,esc,tau})=>{\n"
+  },
+  {
+    "hero": "alchemist",
+    "offset": 21638,
+    "before": "return {area,cast,action,flight,flightLabel,hit,channel,timer};\n",
+    "after": "function badge({},mark){\n// When the thrower disappears, keep only the target's stun and timer.\nif (!mark.skill) return {icon:'\\u2726',extra:' mapStateIcon mapStateDetail'};\n}\nreturn {area,cast,action,flight,flightLabel,hit,channel,timer,badge};\n"
+  },
+  {
+    "hero": "dragon_knight",
+    "offset": 221390,
+    "before": "register('dragon_knight',{},({color,clamp,art,title,switchText,switchName,tau,esc})=>{\n",
+    "after": "register('dragon_knight',{\ndetails:['dragon-tail']\n},({color,clamp,art,title,switchText,switchName,tau,esc})=>{\n"
+  },
+  {
+    "hero": "dragon_knight",
+    "offset": 231199,
+    "before": "return {area,cast,action,flight,flightLabel,hit,channel,timer};\n",
+    "after": "function badge({},mark){\n// A hidden Dragon Tail has no public spell icon or spell-specific class.\nif (!mark.skill) return {icon:'\\u2726',extra:' mapStateIcon mapStateDetail'};\n}\nreturn {area,cast,action,flight,flightLabel,hit,channel,timer,badge};\n"
+  },
+  {
+    "hero": "terrorblade",
+    "offset": 883486,
+    "before": "details:['tb-slow']\n",
+    "after": "details:['tb-slow','tb-fear']\n"
+  },
+  {
+    "hero": "terrorblade",
+    "offset": 891903,
+    "before": "",
+    "after": "if (r.detail === 'tb-fear') {\n// The target's team retains its fear icon. A missing actor can leave\n// just a public control on the other side.\nif (!r.skill) return {icon:'\\u2726',extra:' mapStateIcon mapStateDetail'};\nreturn;\n}\n"
+  }
+]
