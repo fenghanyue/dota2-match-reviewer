@@ -1,0 +1,9 @@
+{
+  "id": "9165190982",
+  "error": "battle.js:539\n  const fail=(field,i)=>{throw Error('战斗数据 '+field+(i==null?'':' 第 '+(i+1)+' 条')+' 损坏，请重新解析')};\n                         ^\n\nError: 战斗数据 phoenixCues 第 86 条 损坏，请重新解析\n    at fail (battle.js:539:32)\n    at Object.validate (battle-phoenix.js:31:42)\n    at validate (battle.js:859:55)\n    at Object.create (battle.js:915:15)\n    at evalmachine.<anonymous>:1:169\n    at Script.runInContext (node:vm:149:12)\n    at Object.runInContext (node:vm:301:6)\n    at run (/workspace/issue78/baseline/scripts/test-battle.cjs:9:21)\n    at /workspace/issue78/baseline/scripts/test-battle.cjs:15:15\n    at main (/workspace/issue78/baseline/scripts/test-battle-units.cjs:251:62)\n",
+  "errorHash": "dcebe6c180ca0b0ad1e950c1d8e6c20d123adf5cfaf3a60175b689b7181d5676",
+  "output": "PASS 9165190982 {\"counts\":[1704,696,366,72,889,90,2,1],\"samples\":175768,\"jumps\":7,\"bytes\":2483341,\"build\":\"dota_v7053\",\"duration\":2768.467,\"size\":23033043,\"digest\":\"23fb33ffc2328ff73d6ca55a56a53e32bc3f14f6f96151d7b2626418e7a0f06a\",\"targets\":{\"spells\":237,\"attacks\":1566,\"ended\":130,\"other\":1008,\"glaives\":0,\"bounces\":0,\"acorns\":0,\"acornTargets\":0},\"bears\":{\"uses\":29,\"attached\":29,\"gaps\":[]},\"raw\":{\"times\":2769,\"units\":317649,\"moving\":86572,\"missing\":0,\"extra\":0,\"identity\":0,\"health\":0,\"max\":7.171,\"maxMoving\":7.171,\"over\":0,\"worst\":[1750000,8653205,\"npc_dota_neutral_satyr_soulstealer\",11257.781,20676.344,11253,20671]},\"boots\":{\"uses\":165,\"events\":165,\"packets\":165,\"multiple\":0,\"rapid\":0,\"observed\":165,\"rotations\":165,\"matched\":165,\"netZero\":0,\"shifted\":0,\"gaps\":[],\"unpaired\":[]}}\n",
+  "outputHash": "e85bbbe3d82881c047032204ccd9f226f700254fc626c7e43fd0de021a25a4c6",
+  "original": "26b1d87786d77dfbf3d773bebb169eab99502dfeb9256688d683f677cdab8feb",
+  "corrected": "23fb33ffc2328ff73d6ca55a56a53e32bc3f14f6f96151d7b2626418e7a0f06a"
+}

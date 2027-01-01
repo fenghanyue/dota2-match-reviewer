@@ -420,6 +420,8 @@ python3 docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
 
 [牺牲与羁绊](observations/connections/README.md)按实际施法者和两端生命状态核对 13 局。哈斯卡包含 216 段冲锋，对照来源日志移除时刻与原实体时刻。艾欧包含 368 段连接，逐项复核单独采集的非英雄端点、图层和 16 处先于状态移除的生命值归零。额外原始实体观察命令和单英雄重放方法见专项说明。
 
+[连接复测的 29 组结果](observations/connections/controls.tsv)中，首测 18 项通过的输出与复验逐字节一致，11 处首错均有上面逐场证据，复验 29 项均通过。
+
 ### 旧版兵野飞行核对中的替代图层
 
 `13d3fb0` 的 `scripts/test-battle-units.cjs` 第 108 行会检查每条追踪兵野的飞行，要求中点时在最终的 `flights` 数组中恰有一条。以下来源有专门的图层或显示限制。
@@ -451,6 +453,8 @@ node scripts/recheck-unit-projections.cjs --results results/previous --out resul
 ```
 
 最后一条命令只读取旧版已经失败的记录，校验 `13d3fb0` 的测试与播放代码摘要，先复现完全相同的原断言错误，再在旧模型观察替换前后的两层。确认替代关系成立后，对原始中点查询使用已核对的入画记录，再次调用原版完整的 `checkTargets` 并与独立结果核对。输出含原错误文件摘要、每项观察、原始计数以及独立的状态。收集旧版表格时把 `--retry results/projection-checks` 与原 `--results` 一起传入。单独输入补充报告、篡改错误日志或对应关系不匹配都会失败。
+
+[147 项的复验记录](observations/unit-targets/README.md)保留原版 93 个通过、53 个飞行中点首错和 1 个凤凰关联错误。前 53 局逐条核对 4,591 份投射与替代画面。第 9165190982 局另保留光束修正前的错误与修正后 175,768 个采样和 7 次跳转。
 
 ## 修改一项测试
 
