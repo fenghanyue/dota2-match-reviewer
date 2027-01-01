@@ -46,6 +46,8 @@ PYTHON
 
 [标签修正后的第 2 次复测](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/53074685044)基于 `d5c233f4`。同一套检查仍有 32 项通过、3 项超出 v0.6.6 的范围，包含 202 条页面检查。新版 5 局各自核实桌面与 Android 的导出大小和 SHA-256。[逐项结果](results/android-integration-d5c233f4.jsonl)和 9 个日志错误反例均已复核。
 
+[第 3 次兼容性验证](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/53086813404)取自 `01f77483`。Android 14 的导入和离线播放任务均成功。两个阶段共 32 项通过，旧版范围外的 3 项逐项列出原因。共 202 条页面检查，9 个日志错误反例均触发拒绝。[35 条逐项记录](results/android-integration-01f77483.jsonl)中的比赛号、顺序、输入大小、摘要、结果和范围外原因与第 2 次一致。
+
 ## 已定位的差异
 
 | 样本与来源 | 原始观测与结论 | 如何复核 |
