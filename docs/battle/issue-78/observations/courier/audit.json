@@ -1,0 +1,68 @@
+{
+  "match": "9168562300",
+  "inputSha256": "28559aad4346b7e252d30154cd8dec3fa64de6b0ef1733a53f505ac9295329d8",
+  "previousCommit": "18b5b157c59199b2bd564c64c7e07fa0ce75a476",
+  "currentIndexSignature": "cc7ad72ad681ec57ed110e1a8f4cbd21661074408eb57e5665a8a525bdbffc96",
+  "audit": {
+    "previous": {
+      "sources": 458,
+      "matches": 1,
+      "modeled": [
+        "9168562300"
+      ],
+      "findings": [
+        "courier_transfer_items"
+      ],
+      "unknown": {},
+      "exit": 1,
+      "indexSha256": "a0a0206bc994dc64a59d0dfd5ae5bf1fe5f2422b671479b8e0759dc086779b2d",
+      "tableSha256": "8ba07ced67556442c2fb5488d3c500379d25bcc306461113b195d0c686a944ad"
+    },
+    "current": {
+      "sources": 458,
+      "matches": 1,
+      "modeled": [],
+      "findings": [],
+      "unknown": {},
+      "exit": 0,
+      "indexSha256": "d22f35c8fa04a7a58b7e787a1cad6084c151fea494f175b71b5fc0fbcaa29f43",
+      "tableSha256": "23f60ecbde732f071c7b325642ff7369fd002bce982b8635667847951332c6c9"
+    }
+  },
+  "changed": {
+    "courier_transfer_items": {
+      "battleNames": [
+        "1",
+        "0"
+      ],
+      "combatRows": [
+        "1",
+        "0"
+      ],
+      "dynamicChoices": [
+        "1",
+        "0"
+      ],
+      "legacyIntervals": [
+        "1",
+        "0"
+      ],
+      "paintCalls": [
+        "24",
+        "0"
+      ],
+      "changedScenes": [
+        "4",
+        "0"
+      ],
+      "matches": [
+        "1",
+        "0"
+      ],
+      "ids": [
+        "9168562300",
+        "-"
+      ]
+    }
+  }
+}
