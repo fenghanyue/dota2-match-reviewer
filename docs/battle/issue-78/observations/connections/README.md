@@ -45,3 +45,19 @@ python3 -B "$dir/../wisp/check-health.py" --observations raw-entity-health
 ```
 
 单独运行某个来源时可在前两条命令附加 `--owner huskar` 或 `--owner wisp`。使用 `--id 9168299964` 会在该局同时调用两个专项。全量对照命令要求全部 13 份输出。Java 观察命令也可以附加 `--id 9168299964`，每次只解析选中的原始录像一次。
+
+## 完整旧版 29 项与独立复验
+
+旧版原始回归包含 29 场羁绊、牺牲和暗影冲刺的检查。[逐局表](controls.tsv)按原有比赛、参数和全部原始输入复测了同样 29 项。原先通过的 18 项在复测后输出逐字节相同。其余 11 项中，6 项首先报牺牲的结束时刻不符，4 项首先报羁绊端点不符，1 项首先报羁绊所连小兵的可见性不符。上面的 13 局专项核验包含这 11 个原始失败。使用逐来源的独立断言，29 项均通过。
+
+表中 `first`、`assertion` 和 `repeat` 保留最初的结果、首次断言和完整复验的结果。两列输出摘要保留原始字节。为了支持不同的检出路径，`initialStackSHA256` 只把原测试脚本的绝对路径还原成仓库中的相对路径。[汇总表的证据核对脚本](../../check-map-tables.py)单独保存未修改堆栈的原始摘要。
+
+```bash
+node scripts/run-battle-tests.cjs --legacy-suite --root . --stage raw \
+  --only test-battle-connections.cjs --replays "$BEFORE_CONTROL" \
+  --raw "$RAW" --legacy "$LEGACY" --out "$CONNECTIONS"
+python3 docs/battle/issue-78/observations/connections/controls.py \
+  --before "$BEFORE_RAW" --control "$CONNECTIONS"
+```
+
+第二条命令可加 `--current "$CURRENT_RAW"`，再逐场核验新版完整回归的参数和输出。这里的 `BEFORE_RAW` 与 `CURRENT_RAW` 是两版各自完整归并的原始证据回归目录。`BEFORE_CONTROL` 采用旧版导出，只修正第 9165190982 局的七个凤凰关联。这场比赛在本组之外。
