@@ -310,3 +310,22 @@ node --expose-gc "$dir/verify.cjs" "$OLD/scripts/test-battle.cjs" "$WORK/before"
 node --expose-gc "$dir/verify.cjs" scripts/battle-tests/player.cjs "$WORK/exported" "$WORK/raw" > "$WORK/edda-new.tsv"
 cmp "$WORK/edda-old.tsv" "$WORK/edda-new.tsv"
 ```
+
+## 光环全组复核
+
+按原来的 147 个比赛号及同一份原始状态记录重新检查，保留 9165190982 原始提示被拒绝的结果，另用[修复过提示引用的对照输入](phoenix.md)完成整组。两个播放器分别加载同一组输入，再执行修正后的专项断言。[完整输出的 124 行](results/auras-control.tsv)逐字节一致。其中开始时刻与服务器记录最大差 34 毫秒，移除时刻最大差 67 毫秒。
+
+| 类别 | 技能或物品与状态组合 | 状态时段 | 独立序号 | 有移除记录 | 到终场 | 同包开关 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 光环 | 114 | 79,664 | 79,664 | 78,904 | 760 | 0 |
+| 开关 | 10 | 6,989 | 6,975 | 6,935 | 40 | 14 |
+
+每类的移除记录数加上保留至终场数等于独立序号数，再加同包短开关数等于状态时段总数。下列命令沿用原光环套件的比赛顺序。新版正式回归的同一项也应与这份记录匹配。
+
+```sh
+node --expose-gc docs/battle/issue-78/observations/medusa/verify.cjs "$OLD" "$WORK/before-control" "$WORK/raw" > "$WORK/old-auras.tsv"
+cmp "$WORK/old-auras.tsv" docs/battle/issue-78/results/auras-control.tsv
+node scripts/run-battle-tests.cjs --legacy-suite --root . --only test-battle-auras.cjs --stage raw \
+  --replays "$WORK/before-control" --raw "$WORK/raw" --legacy "$WORK/legacy" --out "$WORK/check-auras"
+cmp "$WORK/old-auras.tsv" "$WORK/check-auras/raw-test-battle-auras/stdout.log"
+```
