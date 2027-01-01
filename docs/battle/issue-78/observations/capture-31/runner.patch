@@ -1,0 +1,12 @@
+--- a/scripts/capture-battle-31.cjs
++++ b/scripts/capture-battle-31.cjs
+@@ -18,3 +18,3 @@
+ const matches=groups.flatMap(g=>g.matches);
+-const checks=[...groups].sort((a,b)=>a.checkOrder-b.checkOrder);
++const verificationOrder=[...groups].sort((a,b)=>a.checkOrder-b.checkOrder);
+ const readers=groups.flatMap(g=>g.readers).sort(([a],[b])=>a-b).map(([,read])=>read);
+@@ -86,3 +86,3 @@
+     // Keep cross-match checks on every frame (including repeated entities).
+-    for(const rule of checks)rule.verify(stem,observed);
++    for(const rule of verificationOrder)rule.verify(stem,observed);
+     const checks=skill?await controls(page,t,hero+'_'+skill):null;

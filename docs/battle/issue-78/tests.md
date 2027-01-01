@@ -395,12 +395,17 @@ done
 
 [地图验收](../full-map/README.md#复测方法)使用首批 133 局及追加 14 局。先按前面的命令采集原始证据、执行 `raw`、`historical`、`real` 和汇总统计，再从各自的日志取回单局结果。19 个来源的业务断言和自测放在各自的 `audit/map_units.py`。每个来源收到独立的证据副本，返回要追加的行或自己负责的列。表格层检查重复列、缺列、命中数、输入身份和两组样本完整性。
 
+这批固定输入还需要[巫医的守卫补证](observations/witch_doctor/README.md)。原始普攻取证只收十名英雄本人的攻击，地图把守卫的攻击记作技能弹道。147 份单局结果中有 24 份在 `PASS` 行内保留了共 513 条未配对记录。原始汇总在 9166249993 报出第一处错误。补证先复现两个写入器的原始错误，再用已核对的 DEM 发射包在新目录复验。采用 13d3fb0 的独立检出作为 `../baseline`。
+
 ```bash
 node scripts/run-battle-tests.cjs --module map-reports --out results/map-self-test
 python3 scripts/measure-map-units.py --self-test --owner item_phase_boots
 python3 scripts/collect-map-unit-results.py --samples results/tables/samples \
   --units results/tables/units --results results/current --out results/map-work
-python3 scripts/measure-map-units.py results/map-work results/map
+audit=docs/battle/issue-78/observations/witch_doctor
+python3 -B "$audit/prepare.py" --baseline ../baseline --side current \
+  --input results/map-work --out results/ward-current
+python3 scripts/measure-map-units.py results/ward-current/verified results/map
 ```
 
 分开运行各阶段时，分别传 `--results results/raw --results results/historical --results results/real`。收集器根据 `cases.json` 与 `integration.json` 的 `mapOutput` 核对计划、实际比赛、脚本路径、退出码和原始输出，再生成每局的 `.pass` 文件及两组表格。`sources.json` 保留命令清单、结果日志和各文件的 SHA-256。旧版与本版采用独立目录。脚本拒绝混用版本、遗漏登记的比赛、截断日志、重复结果或用成功标记覆盖错误退出码。
@@ -412,8 +417,11 @@ python3 scripts/measure-map-units.py results/map-work results/map
 [两版汇总器对照](check-map-tables.py)从 `sources.json` 找回每份执行计划、原始结果和工作目录文件，并复核其摘要。对同一批输入分别调用 13d3fb0 和本分支的汇总脚本，检查 18 张表的完整文件名、每行列数和逐字节内容。提供第二批输入后，再对比两批表。运行后可在 `tables.tsv` 中查看行数、列数、字节及两侧 SHA-256。每批的 `proof.json` 单列来源、比赛数和补测状态。
 
 ```bash
-python3 docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
-  --before results/map-work-before --current results/map-work --out results/map-pair
+python3 -B "$audit/prepare.py" --baseline ../baseline --side before \
+  --input results/map-work-before --out results/ward-before
+python3 -B docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
+  --before results/ward-before/verified --current results/ward-current/verified \
+  --out results/map-pair
 ```
 
 ### 旧版连接的独立时钟与目标证据

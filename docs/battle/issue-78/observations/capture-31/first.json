@@ -1,0 +1,50 @@
+{
+  "sources": "3ffc38a792befa8ef674cd87746ce10166b5bd09b01cb9d6e6f65c58f0a4716a",
+  "original": "85fb84b069a9d372116c398b4922db9a7deae72d5b82508c73fc53fee9675c2e",
+  "candidate": "e7671c8697309f5e34be001c050f7e2b8dc822faff3d546caa95e66f18346f54",
+  "map": "e1dc7c3ba927051503f2439c175fe9d02d131999da9b4de2e123dd275e242344",
+  "alternativeMap": "cbc9590038d44ccb024f20dae10be198750e12b4fd8264aa208835947273d698",
+  "failures": [
+    {
+      "owner": "clinkz",
+      "ids": [
+        "9165769863",
+        "9166249886",
+        "9167449899"
+      ],
+      "status": "failed",
+      "code": 1,
+      "error": "ReferenceError: Cannot access 'checks' before initialization",
+      "location": "scripts/capture-battle-31.cjs:87:23",
+      "seconds": 36.44466574799991,
+      "cpuSeconds": 5.908388,
+      "name": "barrage-aim.jpg",
+      "originalAndFailed": "d1fe5bc97c1a3920ea785508cc73bc8c03a55807dc399b24a545bdd002f77641",
+      "alternativeMap": "bee23321cf041e5fe95e1cc8653037e04bbc1aeac9f7ea95dfed5f5eeab9c726",
+      "pilotRows": 29,
+      "pilotControls": 4,
+      "pilotAndOriginalObservations": "4f8afc7703f9ee162865bc767a871c4aadc6544af2cbf5f2e84bb9e26cc4fa94"
+    },
+    {
+      "owner": "dark_seer",
+      "ids": [
+        "9166522313",
+        "9166909862",
+        "9167699873",
+        "9169999913"
+      ],
+      "status": "failed",
+      "code": 1,
+      "error": "ReferenceError: Cannot access 'checks' before initialization",
+      "location": "scripts/capture-battle-31.cjs:87:23",
+      "seconds": 36.770842293999856,
+      "cpuSeconds": 5.915694,
+      "name": "shell-before.jpg",
+      "originalAndFailed": "4f0760db23a45e2fe9a81f031a78d96a93c3e37ee6b44a0e6d318bd8b8b7967c",
+      "alternativeMap": "e28fbecfc5a1537d1225d1f7455733755696a84cfe92614978871f7a1127543d",
+      "pilotRows": 24,
+      "pilotControls": 5,
+      "pilotAndOriginalObservations": "84bb4c6f7743f08c3b8c5622bca5c4482112b6fe508ddedbdd5e9df258a6968e"
+    }
+  ]
+}
