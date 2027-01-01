@@ -1,0 +1,72 @@
+{
+  "startNs": 1798784557240194545,
+  "endNs": 1798785751684232433,
+  "exit": 0,
+  "peakKiB": 950616,
+  "userSeconds": 217.396032,
+  "systemSeconds": 23.152047,
+  "heapMiB": 700,
+  "tableSha256": "42571c3d99f04b4d1f4e5f0f5afbc47c39f96114aa82b32aa6cfbc425bd519ac",
+  "checks": {
+    "scripts/battle-record-coverage.cjs": "321923b6820c90fd47cf0e2a63e73120b48a9df336ab3d76cd4ddca4f22b6b4f",
+    "scripts/battle-tests/event-keys.cjs": "6278f587685639845b9b7d1ee40492e76271203be44277e7ee567c00802345f7",
+    "scripts/player-source.cjs": "c0669bdc221385ce63c59c89292d2fd3506cdbae64969790f04c85a3eadcfd5d",
+    "docs/battle/issue-78/check-index-keys.cjs": "ab163dd11857557beb540cfeeb235dfba1b068c6dfacfe530ed0ef9c30be656f",
+    "web/replay-profile.js": "67ae0177f3a0082e326e1aaf8f3cf45e3b6033b059617a8f706eb269f779651c",
+    "web/data.js": "e73ac110f6cfb816962c72dc0b653084c34a878f45927e840c1c7476b8d5ad7f",
+    "web/common.js": "d0aecabaca935aad9a121a06a2ca2624fd5ec49d6d8f61b7c4da06933d641610",
+    "web/battle-catalog.js": "bfdd96e3ada7a429c7f210519c728a19dcd84f387dff7d01a1ee557327d71e82",
+    "web/battle-index.js": "d22f35c8fa04a7a58b7e787a1cad6084c151fea494f175b71b5fc0fbcaa29f43",
+    "web/battle.js": "e3fc6d8b13054a35d3b2564a2d4f21b28ece0bc06ec4e054a1e05cccb513d48b",
+    "web/battle-status.js": "45fd3668d740c4bd2b45056e465cc175a541ff736e2db182ee492c3ce1ad3271",
+    "web/player-controls.js": "6093a9482d49f475a62ae380cb8212a80fb3c3f9e6a0f75d74d841451512bf97",
+    "web/replay.js": "caa7b3fc00ae9da77166a1b9908f0340c387b6300a99acbdaffc263d6164e614"
+  },
+  "summary": {
+    "matches": 165,
+    "keys": 2606,
+    "active": 370,
+    "statusFallback": [
+      "modifier_knockback/-"
+    ],
+    "statusConflicts": [],
+    "metadata": [
+      "item_grisgris"
+    ],
+    "aliases": [],
+    "unknown": [],
+    "totals": {
+      "battle.rows": 3575077,
+      "battle.keyed": 3086487,
+      "battle.keys": 3086487,
+      "battle.twoOwners": 0,
+      "battle.aliasRows": 0,
+      "battle.metadataRows": 0,
+      "battle.unknownRows": 0,
+      "events.rows": 5190428,
+      "events.keyed": 4691656,
+      "events.keys": 4706060,
+      "events.twoOwners": 14223,
+      "events.aliasRows": 0,
+      "events.metadataRows": 20989,
+      "events.unknownRows": 0,
+      "states.rows": 896306,
+      "states.keyed": 778391,
+      "states.hiddenSource": 48466,
+      "states.redirected": 48466,
+      "states.anonymousFallback": 836,
+      "states.namedFallback": 0,
+      "states.misrouted": 0,
+      "unnamed.attack": 486301,
+      "unnamed.historicalFlight": 0,
+      "unnamed.attackWithCast": 0,
+      "unnamed.flightWithCast": 0,
+      "unnamed.modifier": 751,
+      "unnamed.correspondence": 1133,
+      "unnamed.replicaByHero": 405,
+      "unnamed.historicalReplica": 0,
+      "unnamed.stateByKind": 117079,
+      "unnamed.historicalState": 836
+    }
+  }
+}

@@ -413,6 +413,41 @@ python3 -B docs/battle/issue-78/check-index-fallback.py \
 
 驱邪护符（`item_grisgris`，编号 1441）的信号需要建模复查。在 29 局中有 20,964 条层数更新和 25 条移除记录，增加记录为 0。逐局执行原有状态配对、菜单和索引构建，结果为 0 条可发布状态、0 条地图提示。因此这些目录保留查表与静态选项，若以后有确切的战斗记录再接入自己的专项。
 
+#### 键归属与实际状态
+
+[逐局结果](results/index-keys.tsv)把表字段、事件和状态分开计数。每局只读一份输入。先核对 2,606 个登记键与前端归属表，再用[原始记录读取器](../../../scripts/battle-record-coverage.cjs)沿实际键或施法索引找到技能。最后经正式页面的 `Replay.expandFrames`、`ReplayPanels.compileStatuses` 和 `panel.source(state)` 核对每条已发布状态的处理者。[运行与汇总](results/index-keys-run.json)保留脚本与结果表的摘要、各列合计及进程数据。
+
+| 范围 | 行数 | 带键行 | 核对项 |
+|---|---:|---:|---|
+| 战斗数据 12 张表 | 3,575,077 | 3,086,487 | 978 个不同键全部有归属和对应索引 |
+| 原始事件 | 5,190,428 | 4,691,656 | 4,706,060 个键位置，按事件去重后含两种机制来源的有 14,223 行 |
+| 已发布状态 | 896,306 | 778,391 | 48,466 条状态的实际来源和显示图标键不同，已按实际来源检查 |
+
+战斗表和原始事件中的技能键共指向 370 个已实现来源，以及上文仅登记目录的驱邪护符。所有键均能按清单精确匹配。`9168562300` 是唯一带有信使交接完整键的录像。表中 `owners` 列记录 `courier_transfer_items_to_other_player`，短键 `courier_transfer_items` 属于另一条指令。
+
+其余 11 个来源为 `item_chasm_stone`、`item_dezun_bloodrite`、`item_force_boots`、`item_ofrenda_shovel`、`item_seer_stone`、`item_trusty_shovel`、`rune_arcane`、`rune_doubledamage`、`rune_haste`、`rune_invis`、`rune_regen`。这项计数只看上述两类记录里的技能键。每局实际启用清单还涉及阵容、道具、修饰器名等输入，见[阵容外来源核对](#阵容外来源与实际调用)。
+
+战斗表中的空键分布在 486,301 条飞行、1,884 条原始关联和 405 条衍生单位记录。原始事件采用从 0 起算的下标。施法、伤害、物品行读取 `e[5]`，状态行读取施加技能 `e[9]` 和驱散技能 `e[13]`。两个键相同只计一次。两个键不同时分别核对归属，每条原始事件仍只占一行。
+
+逐条查看缺键的原始行，并将统计写入 `unnamed.*` 列。这里按行和目录能力统计归属，画面上实际出现的次数另受时间和视野限制。
+
+| 原始行 | 归属与数量 |
+|---|---|
+| 飞行 | 486,301 条均为普通攻击型。仅靠施法引用补出技能键的行数为 0 |
+| 状态关联 | 751 条可按修饰器定位，1,133 条只保留原始序号供查询 |
+| 衍生单位 | 405 条可按所属英雄登记的旧字段规则定位，0 条沿用无键兼容路径 |
+| 已发布状态 | 117,079 条可按状态类型定位索引，836 条交由历史记录入口 |
+
+带键的状态全部由对应机制来源处理。836 条经匿名兼容入口的状态都是缺少技能键的击退，逐局行数与下一节的独立统计一致。`skillSlots` 列另列仅有目录登记的技能槽，按玩家、槽位和原值划分连续帧，保留起止帧与秒数。
+
+```sh
+checker=docs/battle/issue-78/check-index-keys.cjs
+node "$checker" --self-test
+out=$(mktemp -d)
+node --max-old-space-size=700 "$checker" --input "$INDEX_EXPORTS" --out "$out/index-keys.tsv"
+cmp "$out/index-keys.tsv" docs/battle/issue-78/results/index-keys.tsv
+```
+
 #### 没有技能键的击退
 
 [原始行按局统计](results/index-world-status.tsv)单列以参赛英雄为目标、技能键为空的 `modifier_knockback` 增加记录。165 局中有 163 局出现，共 836 条。记录中的施加单位分别为天辉基地 390 条、夜魇基地 381 条、肉山 65 条。这里按原始行计数，与画面中标记出现的次数分开。
