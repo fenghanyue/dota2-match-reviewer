@@ -6,6 +6,30 @@
 
 在 [02925f63](https://github.com/fenghanyue/dota2-match-reviewer/commit/02925f633abd4b60274167a992cdb2a279835259) 的独立工作树运行[52 条命令](results/integration.json)，退出成功，检出目录仍然干净。运行包含 7.42 构建资源、原型录像解析、战报核验、旧库、状态可见性与叠加、播放控制和移动端正式页面。9165034472 的普通格式复盘为 60,822,002 字节，与主线逐字节相同。这里保存的是普通格式，其余批量导出使用紧凑格式。
 
+## 旧录像升级和安卓录像库
+
+133 局旧录像逐局升级，初始对照 129 局通过，4 局触发[编织者旧冷却记录差异](#编织者的历史共享冷却)。核实原始帧后，新版 133 局全部通过。
+
+在桌面 Java 环境下使用 Android 14 类库，两版分别完成 165 局[实际文件导入](../../../android/test/library/ReplayImportedFilesTest.java)。[逐局导入顺序和比分](results/library.tsv)完全相同。逐份检查文件大小和玩家槽位，重新打开库后检查列表和第一局的 64.5 秒播放进度，再删除这一局，核对其他记录。另有旧库迁移、格式升级、重复导入、失败恢复和索引重建检查。Android 模拟器上的应用流程另列在下一节。
+
+执行完整 `library` 组后，在仓库根目录核对两侧的原始输出。每侧必须有相同顺序的 165 个不同比赛号，且两队比分均与存档一致。
+
+```bash
+python3 - "$WORK" <<'PYTHON'
+import csv, re, sys
+from pathlib import Path
+with open('docs/battle/issue-78/results/library.tsv') as f:
+    pairs = list(csv.reader(f, delimiter='\t'))[1:]
+assert len(pairs) == len(set(r[0] for r in pairs)) == 165
+assert all(r[1:3] == r[3:5] for r in pairs)
+for side in ('before', 'exported'):
+    path = Path(sys.argv[1]) / (side + '-library/library-run-library/stdout.log')
+    rows = [re.fullmatch(r'imported actual (\d+) \[(\d+),(\d+)\]', s).groups()
+            for s in path.read_text().splitlines() if s.startswith('imported')]
+    assert rows == [tuple(r[:3]) for r in pairs]
+PYTHON
+```
+
 ## Android 14 普通兼容性工作流
 
 [运行 52953592334](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/52953592334) · [逐项结果、已发布文件大小、摘要与页面检查](results/android-integration.jsonl) · [复核和反例](recovery.md#android-旧库兼容与当前版本)
