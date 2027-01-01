@@ -1,0 +1,115 @@
+{
+  "from": "64d085b204770151779756d2d08436c765ec082c",
+  "to": "13d3fb0411a32e19add21643a75953ef4d528b49",
+  "criterion": "ff633bba",
+  "compareBody": "bedfd103a5dfcde4bd2112349e9128999795deb9ab8d30561ae68c1f29de9108",
+  "sources": {
+    "scripts/test-map-upgrade.cjs": "389b49d4051b80a1d2cddd16960b5fe3430ee55204b93b8e5defd1b82e5c6324",
+    "battle/heroes/weaver/historical.cjs": "1b321aeda189a25f81c0b38134c561096a0ef75ad8cdc45d9196293c84c41a22",
+    "battle/heroes/weaver/history-checks.cjs": "32197b8f535db597012cc6582bf078fb583a3de4aa35ec5471bf39511ea655da"
+  },
+  "rawHistorical": {
+    "jobs": 133,
+    "passed": 129,
+    "failed": 4
+  },
+  "historicalControl": [
+    {
+      "id": "9166909862",
+      "frames": 11028,
+      "changes": 308,
+      "negatives": 9,
+      "first": [
+        8853,
+        82094
+      ],
+      "last": [
+        10460,
+        97395
+      ],
+      "digest": "5eaa880d4e3523604d4c38f93a03d6e52fa3c5c2667726fe3b021afc15f42475",
+      "times": {
+        "frames": 0,
+        "events": 0,
+        "max": 0
+      },
+      "v070": "ffe223bd1e18ac16b5d44f7f80a3455947ba7bd09ced62de6b7cb647f22c6e1a",
+      "mainAndBranch": "f477f05a2e44372c065f03e2ec7237cf0f4ce2def13c7cd5f2e21e167420dd1e",
+      "rawError": "AssertionError [ERR_ASSERTION]: 9166909862 frames content 8853",
+      "recheck": "PASS 9166909862 {\"frames\":0,\"events\":0,\"max\":0}"
+    },
+    {
+      "id": "9167069905",
+      "frames": 12446,
+      "changes": 796,
+      "negatives": 9,
+      "first": [
+        7413,
+        67590
+      ],
+      "last": [
+        12392,
+        114600
+      ],
+      "digest": "323d47174fa4a2c24f67958407db4a1ea17a10d5f567a0cee1ab0695580bb2e7",
+      "times": {
+        "frames": 0,
+        "events": 0,
+        "max": 0
+      },
+      "v070": "b23d6db049008e74b3841dad229902a9f970f69dcf5e1428517d4ffb45956e5c",
+      "mainAndBranch": "328fd0b14bf41d5cdcafb8c2b88380eab9043c902419bbbb3adb03ab4ca07a3a",
+      "rawError": "AssertionError [ERR_ASSERTION]: 9167069905 frames content 7413",
+      "recheck": "PASS 9167069905 {\"frames\":0,\"events\":0,\"max\":0}"
+    },
+    {
+      "id": "9169339888",
+      "frames": 8410,
+      "changes": 581,
+      "negatives": 11,
+      "first": [
+        6872,
+        66600
+      ],
+      "last": [
+        8409,
+        81808
+      ],
+      "digest": "b3404abf2c829d7c3fa3bfa533a8d7fe2b0ae42a14f4ec042cd16e80fe55afa0",
+      "times": {
+        "frames": 0,
+        "events": 0,
+        "max": 0
+      },
+      "v070": "62ada7a3b52af8643caa57856ddf33593ae905592bc90671c36d2421ef332f3f",
+      "mainAndBranch": "16981234c56cb3efc2a6fe79f316f4b38692d0fafe80d623ed191e26714c8828",
+      "rawError": "AssertionError [ERR_ASSERTION]: 9169339888 ultChanges",
+      "recheck": "PASS 9169339888 {\"frames\":0,\"events\":0,\"max\":0}"
+    },
+    {
+      "id": "9169799865",
+      "frames": 7963,
+      "changes": 56,
+      "negatives": 9,
+      "first": [
+        7907,
+        76990
+      ],
+      "last": [
+        7962,
+        77670
+      ],
+      "digest": "8924e0b5e5c4b74a8d927dfe87c70756a380d9cc1fcc565c9d5222ca68ff3dbf",
+      "times": {
+        "frames": 0,
+        "events": 0,
+        "max": 0
+      },
+      "v070": "e6b5ccf1d53bc8a79ace4fd9e3cb0e60005ab9bba0e813f640385c82223bbf96",
+      "mainAndBranch": "611061f49ab557abaddece1ca110972b2f077827ad19b6350c23f05fd344147e",
+      "rawError": "AssertionError [ERR_ASSERTION]: 9169799865 frames content 7907",
+      "recheck": "PASS 9169799865 {\"frames\":0,\"events\":0,\"max\":0}"
+    }
+  ],
+  "edits": "Each digest covers the JSON array of [frameIndex,tick,deltaField,allyOrSelfIndex,secondButtonIndex] in ascending frame order."
+}

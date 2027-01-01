@@ -79,3 +79,29 @@ node -e 'require("./battle/heroes/morphling/checks.cjs").audit(process.argv[1])'
   "$WORK/wave" > "$WORK/wave-after.log"
 cmp "$WORK/wave-before.log" "$WORK/wave-after.log"
 ```
+
+## 编织者的历史共享冷却
+
+在 [v0.7.0](https://github.com/fenghanyue/dota2-match-reviewer/commit/64d085b204770151779756d2d08436c765ec082c) 和主线基线之间，原来的 133 局逐字段测试有 129 局通过，4 局失败。四份主线导出与本分支分别逐字节一致。差异对应 [v0.7.12 的时光倒流](https://github.com/fenghanyue/dota2-match-reviewer/commit/ff633bba) 与[原专项说明](../full-map/weaver.md)。按钮会在不同采样时刻更新。两个按钮学会后，技能栏按两者当帧实际读数中较大的冷却值显示。
+
+| 比赛 | 英雄槽位 | 总帧数 | 按钮内容变化的帧 | 首个变化的 tick |
+| --- | ---: | ---: | ---: | ---: |
+| 9166909862 | 6 | 11,028 | 308 | 82,094 |
+| 9167069905 | 7 | 12,446 | 796 | 67,590 |
+| 9169339888 | 9 | 8,410 | 581 | 66,600 |
+| 9169799865 | 9 | 7,963 | 56 | 76,990 |
+
+[编织者的历史预期](../../../battle/heroes/weaver/historical.cjs)只接收旧文件，从压缩帧的位掩码定位两个按钮。逐局断言首帧、首个 tick 与变化数。在 9169339888 的第 71,486 tick，旧文件中自身按钮为 0 秒、友方按钮为 30 秒，状态灯的切换从 71,490 提前到 71,486。该局额外核验这一条状态记录的旧值和新值。
+
+[原有比较函数](../../../scripts/test-map-upgrade.cjs)的函数体保持一致，核对所有原检查字段、行序、压缩形式及 tick。四局合计 39,847 帧的 1,741 帧按钮变化以及一次状态灯变化均与预期一致，帧与事件的暂停时钟差异均为 0。[38 个反例](../../../battle/heroes/weaver/history-checks.cjs)在每侧都被拒绝，含 0.00001 秒误差、错位的按钮、其他英雄数据变化和状态灯偏移 1 tick。每次运行也确认旧文件内存中的原始帧和状态记录完整。[首轮断言错误、输入摘要及复核记录](results/weaver-upgrade.json)保留在回归报告旁。
+
+```bash
+for side in before exported; do
+  node --expose-gc battle/heroes/weaver/history-checks.cjs \
+    "$WORK/legacy/map-upgrade" "$WORK/$side" > "$WORK/weaver-$side.jsonl"
+done
+cmp "$WORK/weaver-before.jsonl" "$WORK/weaver-exported.jsonl"
+node scripts/run-battle-tests.cjs --legacy-suite --root . --stage historical \
+  --id 9166909862 --id 9167069905 --id 9169339888 --id 9169799865 \
+  --replays "$WORK/before" --legacy "$WORK/legacy" --out "$WORK/before-control-historical"
+```

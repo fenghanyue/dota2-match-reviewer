@@ -34,9 +34,21 @@ function compare(before,after){
  }
  return {frames,events,max};
 }
+// Starting from the older export alone, apply only documented transitions
+// registered by owners in this match. compare() still verifies every field.
+function expected(old){
+ const {specialists}=require('./battle-tests/specialists.cjs');
+ const registry=specialists('historical',old.heroNames);
+ let data=old;
+ for(const [slot,key] of old.heroNames.entries()){
+  const owner=registry.byId.get(key);
+  if(owner)data=owner.project(data,slot);
+ }
+ return data;
+}
 if(require.main===module){
  const [oldFile,newFile]=process.argv.slice(2);
  const old=JSON.parse(fs.readFileSync(oldFile)),current=JSON.parse(fs.readFileSync(newFile));
- console.log('PASS',current.id,JSON.stringify(compare(old,current)));
+ console.log('PASS',current.id,JSON.stringify(compare(expected(old),current)));
 }
-module.exports={compare};
+module.exports={compare,expected};
