@@ -42,7 +42,7 @@
       "cpuAffinity": [
         2
       ],
-      "current": "1028555e399a9c6b417fce8a21a92cb5c4274faa",
+      "current": "c545a083f95eb37d2c8f6e489f4c22f60e89c1c5",
       "node": "v24.19.0",
       "nodeOptions": "--max-old-space-size=1900 --max-semi-space-size=24",
       "stage": [
@@ -52,15 +52,15 @@
     "medians": {
       "before": {
         "jobs": 4,
-        "medianCpuSeconds": 3.726336,
-        "medianWallSeconds": 4.755396116001066,
+        "medianCpuSeconds": 4.20881,
+        "medianWallSeconds": 5.4682078510086285,
         "samples": 0,
         "status": "passed"
       },
       "current": {
         "jobs": 7,
-        "medianCpuSeconds": 4.052575999999998,
-        "medianWallSeconds": 5.205584491995978,
+        "medianCpuSeconds": 5.108594999999999,
+        "medianWallSeconds": 7.015215064995573,
         "samples": 0,
         "status": "passed"
       }
@@ -68,7 +68,7 @@
     "rounds": [
       {
         "code": 0,
-        "cpuSeconds": 3.726336,
+        "cpuSeconds": 3.52478,
         "failed": 0,
         "involved": [],
         "jobs": 4,
@@ -79,11 +79,11 @@
         "samples": [],
         "trial": 1,
         "variant": "before",
-        "wallSeconds": 4.755396116001066
+        "wallSeconds": 4.74480219099496
       },
       {
         "code": 0,
-        "cpuSeconds": 3.7954930000000004,
+        "cpuSeconds": 5.108594999999999,
         "failed": 0,
         "involved": [],
         "jobs": 7,
@@ -94,11 +94,11 @@
         "samples": [],
         "trial": 1,
         "variant": "current",
-        "wallSeconds": 5.015666527993744
+        "wallSeconds": 7.015215064995573
       },
       {
         "code": 0,
-        "cpuSeconds": 4.0909379999999995,
+        "cpuSeconds": 5.353601000000001,
         "failed": 0,
         "involved": [],
         "jobs": 7,
@@ -109,11 +109,11 @@
         "samples": [],
         "trial": 2,
         "variant": "current",
-        "wallSeconds": 5.265245182992658
+        "wallSeconds": 7.48227721900912
       },
       {
         "code": 0,
-        "cpuSeconds": 3.705795,
+        "cpuSeconds": 4.20881,
         "failed": 0,
         "involved": [],
         "jobs": 4,
@@ -124,11 +124,11 @@
         "samples": [],
         "trial": 2,
         "variant": "before",
-        "wallSeconds": 4.660852079003234
+        "wallSeconds": 5.4682078510086285
       },
       {
         "code": 0,
-        "cpuSeconds": 4.016451000000002,
+        "cpuSeconds": 4.282518,
         "failed": 0,
         "involved": [],
         "jobs": 4,
@@ -139,11 +139,11 @@
         "samples": [],
         "trial": 3,
         "variant": "before",
-        "wallSeconds": 5.324726844002726
+        "wallSeconds": 6.086378908003098
       },
       {
         "code": 0,
-        "cpuSeconds": 4.052575999999998,
+        "cpuSeconds": 3.851278999999998,
         "failed": 0,
         "involved": [],
         "jobs": 7,
@@ -154,7 +154,7 @@
         "samples": [],
         "trial": 3,
         "variant": "current",
-        "wallSeconds": 5.205584491995978
+        "wallSeconds": 5.107961351997801
       }
     ]
   },
@@ -201,7 +201,7 @@
       "cpuAffinity": [
         2
       ],
-      "current": "1028555e399a9c6b417fce8a21a92cb5c4274faa",
+      "current": "c545a083f95eb37d2c8f6e489f4c22f60e89c1c5",
       "node": "v24.19.0",
       "nodeOptions": "--max-old-space-size=1900 --max-semi-space-size=24",
       "stage": [
@@ -211,15 +211,15 @@
     "medians": {
       "before": {
         "jobs": 4,
-        "medianCpuSeconds": 4.928466,
-        "medianWallSeconds": 6.429577284987317,
+        "medianCpuSeconds": 3.9733460000000003,
+        "medianWallSeconds": 5.643607089004945,
         "samples": 0,
         "status": "passed"
       },
       "current": {
         "jobs": 10,
-        "medianCpuSeconds": 6.924369000000006,
-        "medianWallSeconds": 9.206338453004719,
+        "medianCpuSeconds": 7.504814999999999,
+        "medianWallSeconds": 10.642595761004486,
         "samples": 0,
         "status": "passed"
       }
@@ -227,7 +227,7 @@
     "rounds": [
       {
         "code": 0,
-        "cpuSeconds": 4.928466,
+        "cpuSeconds": 3.9733460000000003,
         "failed": 0,
         "involved": [],
         "jobs": 4,
@@ -238,11 +238,11 @@
         "samples": [],
         "trial": 1,
         "variant": "before",
-        "wallSeconds": 7.605056077009067
+        "wallSeconds": 5.643607089004945
       },
       {
         "code": 0,
-        "cpuSeconds": 7.031145,
+        "cpuSeconds": 7.504814999999999,
         "failed": 0,
         "involved": [],
         "jobs": 10,
@@ -253,11 +253,11 @@
         "samples": [],
         "trial": 1,
         "variant": "current",
-        "wallSeconds": 9.206338453004719
+        "wallSeconds": 10.642595761004486
       },
       {
         "code": 0,
-        "cpuSeconds": 5.511738000000001,
+        "cpuSeconds": 6.440091000000001,
         "failed": 0,
         "involved": [],
         "jobs": 10,
@@ -268,11 +268,11 @@
         "samples": [],
         "trial": 2,
         "variant": "current",
-        "wallSeconds": 7.123905297994497
+        "wallSeconds": 8.464421110998956
       },
       {
         "code": 0,
-        "cpuSeconds": 4.040022999999998,
+        "cpuSeconds": 5.447600999999999,
         "failed": 0,
         "involved": [],
         "jobs": 4,
@@ -283,11 +283,11 @@
         "samples": [],
         "trial": 2,
         "variant": "before",
-        "wallSeconds": 5.326830816004076
+        "wallSeconds": 7.237431733010453
       },
       {
         "code": 0,
-        "cpuSeconds": 5.068327,
+        "cpuSeconds": 3.8807620000000007,
         "failed": 0,
         "involved": [],
         "jobs": 4,
@@ -298,11 +298,11 @@
         "samples": [],
         "trial": 3,
         "variant": "before",
-        "wallSeconds": 6.429577284987317
+        "wallSeconds": 5.1691229739954
       },
       {
         "code": 0,
-        "cpuSeconds": 6.924369000000006,
+        "cpuSeconds": 9.177436999999998,
         "failed": 0,
         "involved": [],
         "jobs": 10,
@@ -313,7 +313,7 @@
         "samples": [],
         "trial": 3,
         "variant": "current",
-        "wallSeconds": 9.430127939995145
+        "wallSeconds": 12.035084187009488
       }
     ]
   }

@@ -1,0 +1,320 @@
+{
+  "ringmaster": {
+    "config": {
+      "before": "13d3fb0411a32e19add21643a75953ef4d528b49",
+      "commands": {
+        "before": [
+          [
+            "node",
+            "scripts/run-battle-tests.cjs",
+            "--root",
+            "$BASELINE",
+            "--legacy-suite",
+            "--stage",
+            "offline",
+            "--owner",
+            "ringmaster"
+          ],
+          {
+            "involved": [],
+            "jobs": 4,
+            "planSha256": "6c21d0f3912f5ed945aadcd09b5d2809fcf023ebe3627589bdc8cf30bb0c12a2",
+            "samples": []
+          }
+        ],
+        "current": [
+          [
+            "node",
+            "scripts/run-battle-tests.cjs",
+            "--stage",
+            "offline",
+            "--owner",
+            "ringmaster"
+          ],
+          {
+            "involved": [],
+            "jobs": 7,
+            "planSha256": "f617c03ead3d3c0009f46687e6911d6cd1e764f7392c3c43f24193ee2bc25c38",
+            "samples": []
+          }
+        ]
+      },
+      "cpuAffinity": [
+        2
+      ],
+      "current": "1028555e399a9c6b417fce8a21a92cb5c4274faa",
+      "node": "v24.19.0",
+      "nodeOptions": "--max-old-space-size=1900 --max-semi-space-size=24",
+      "stage": [
+        "offline"
+      ]
+    },
+    "medians": {
+      "before": {
+        "jobs": 4,
+        "medianCpuSeconds": 3.726336,
+        "medianWallSeconds": 4.755396116001066,
+        "samples": 0,
+        "status": "passed"
+      },
+      "current": {
+        "jobs": 7,
+        "medianCpuSeconds": 4.052575999999998,
+        "medianWallSeconds": 5.205584491995978,
+        "samples": 0,
+        "status": "passed"
+      }
+    },
+    "rounds": [
+      {
+        "code": 0,
+        "cpuSeconds": 3.726336,
+        "failed": 0,
+        "involved": [],
+        "jobs": 4,
+        "missing": 0,
+        "owner": "ringmaster",
+        "passed": 4,
+        "planSha256": "6c21d0f3912f5ed945aadcd09b5d2809fcf023ebe3627589bdc8cf30bb0c12a2",
+        "samples": [],
+        "trial": 1,
+        "variant": "before",
+        "wallSeconds": 4.755396116001066
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 3.7954930000000004,
+        "failed": 0,
+        "involved": [],
+        "jobs": 7,
+        "missing": 0,
+        "owner": "ringmaster",
+        "passed": 7,
+        "planSha256": "f617c03ead3d3c0009f46687e6911d6cd1e764f7392c3c43f24193ee2bc25c38",
+        "samples": [],
+        "trial": 1,
+        "variant": "current",
+        "wallSeconds": 5.015666527993744
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 4.0909379999999995,
+        "failed": 0,
+        "involved": [],
+        "jobs": 7,
+        "missing": 0,
+        "owner": "ringmaster",
+        "passed": 7,
+        "planSha256": "f617c03ead3d3c0009f46687e6911d6cd1e764f7392c3c43f24193ee2bc25c38",
+        "samples": [],
+        "trial": 2,
+        "variant": "current",
+        "wallSeconds": 5.265245182992658
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 3.705795,
+        "failed": 0,
+        "involved": [],
+        "jobs": 4,
+        "missing": 0,
+        "owner": "ringmaster",
+        "passed": 4,
+        "planSha256": "6c21d0f3912f5ed945aadcd09b5d2809fcf023ebe3627589bdc8cf30bb0c12a2",
+        "samples": [],
+        "trial": 2,
+        "variant": "before",
+        "wallSeconds": 4.660852079003234
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 4.016451000000002,
+        "failed": 0,
+        "involved": [],
+        "jobs": 4,
+        "missing": 0,
+        "owner": "ringmaster",
+        "passed": 4,
+        "planSha256": "6c21d0f3912f5ed945aadcd09b5d2809fcf023ebe3627589bdc8cf30bb0c12a2",
+        "samples": [],
+        "trial": 3,
+        "variant": "before",
+        "wallSeconds": 5.324726844002726
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 4.052575999999998,
+        "failed": 0,
+        "involved": [],
+        "jobs": 7,
+        "missing": 0,
+        "owner": "ringmaster",
+        "passed": 7,
+        "planSha256": "f617c03ead3d3c0009f46687e6911d6cd1e764f7392c3c43f24193ee2bc25c38",
+        "samples": [],
+        "trial": 3,
+        "variant": "current",
+        "wallSeconds": 5.205584491995978
+      }
+    ]
+  },
+  "sniper": {
+    "config": {
+      "before": "13d3fb0411a32e19add21643a75953ef4d528b49",
+      "commands": {
+        "before": [
+          [
+            "node",
+            "scripts/run-battle-tests.cjs",
+            "--root",
+            "$BASELINE",
+            "--legacy-suite",
+            "--stage",
+            "offline",
+            "--owner",
+            "sniper"
+          ],
+          {
+            "involved": [],
+            "jobs": 4,
+            "planSha256": "09b9a99977b504c2f86ac4cd335dce57fbc27beddb88ab27f3af0476fc9c6dec",
+            "samples": []
+          }
+        ],
+        "current": [
+          [
+            "node",
+            "scripts/run-battle-tests.cjs",
+            "--stage",
+            "offline",
+            "--owner",
+            "sniper"
+          ],
+          {
+            "involved": [],
+            "jobs": 10,
+            "planSha256": "7d3efed92a6577f5a982b1d97b1187707e90be5ce15257bbfecabd7fc1c68c8b",
+            "samples": []
+          }
+        ]
+      },
+      "cpuAffinity": [
+        2
+      ],
+      "current": "1028555e399a9c6b417fce8a21a92cb5c4274faa",
+      "node": "v24.19.0",
+      "nodeOptions": "--max-old-space-size=1900 --max-semi-space-size=24",
+      "stage": [
+        "offline"
+      ]
+    },
+    "medians": {
+      "before": {
+        "jobs": 4,
+        "medianCpuSeconds": 4.928466,
+        "medianWallSeconds": 6.429577284987317,
+        "samples": 0,
+        "status": "passed"
+      },
+      "current": {
+        "jobs": 10,
+        "medianCpuSeconds": 6.924369000000006,
+        "medianWallSeconds": 9.206338453004719,
+        "samples": 0,
+        "status": "passed"
+      }
+    },
+    "rounds": [
+      {
+        "code": 0,
+        "cpuSeconds": 4.928466,
+        "failed": 0,
+        "involved": [],
+        "jobs": 4,
+        "missing": 0,
+        "owner": "sniper",
+        "passed": 4,
+        "planSha256": "09b9a99977b504c2f86ac4cd335dce57fbc27beddb88ab27f3af0476fc9c6dec",
+        "samples": [],
+        "trial": 1,
+        "variant": "before",
+        "wallSeconds": 7.605056077009067
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 7.031145,
+        "failed": 0,
+        "involved": [],
+        "jobs": 10,
+        "missing": 0,
+        "owner": "sniper",
+        "passed": 10,
+        "planSha256": "7d3efed92a6577f5a982b1d97b1187707e90be5ce15257bbfecabd7fc1c68c8b",
+        "samples": [],
+        "trial": 1,
+        "variant": "current",
+        "wallSeconds": 9.206338453004719
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 5.511738000000001,
+        "failed": 0,
+        "involved": [],
+        "jobs": 10,
+        "missing": 0,
+        "owner": "sniper",
+        "passed": 10,
+        "planSha256": "7d3efed92a6577f5a982b1d97b1187707e90be5ce15257bbfecabd7fc1c68c8b",
+        "samples": [],
+        "trial": 2,
+        "variant": "current",
+        "wallSeconds": 7.123905297994497
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 4.040022999999998,
+        "failed": 0,
+        "involved": [],
+        "jobs": 4,
+        "missing": 0,
+        "owner": "sniper",
+        "passed": 4,
+        "planSha256": "09b9a99977b504c2f86ac4cd335dce57fbc27beddb88ab27f3af0476fc9c6dec",
+        "samples": [],
+        "trial": 2,
+        "variant": "before",
+        "wallSeconds": 5.326830816004076
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 5.068327,
+        "failed": 0,
+        "involved": [],
+        "jobs": 4,
+        "missing": 0,
+        "owner": "sniper",
+        "passed": 4,
+        "planSha256": "09b9a99977b504c2f86ac4cd335dce57fbc27beddb88ab27f3af0476fc9c6dec",
+        "samples": [],
+        "trial": 3,
+        "variant": "before",
+        "wallSeconds": 6.429577284987317
+      },
+      {
+        "code": 0,
+        "cpuSeconds": 6.924369000000006,
+        "failed": 0,
+        "involved": [],
+        "jobs": 10,
+        "missing": 0,
+        "owner": "sniper",
+        "passed": 10,
+        "planSha256": "7d3efed92a6577f5a982b1d97b1187707e90be5ce15257bbfecabd7fc1c68c8b",
+        "samples": [],
+        "trial": 3,
+        "variant": "current",
+        "wallSeconds": 9.430127939995145
+      }
+    ]
+  }
+}
