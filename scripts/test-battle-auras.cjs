@@ -15,8 +15,8 @@ for(const [id,rule] of registry.byId){
  for(const key of rule.auras||[])assert.equal(registry.byKey.get(key),id,key);
  if(rule.finalize)finish.push(id);
 }
-function setup(d){
- const m=load(d);
+function setup(d,open){
+ const m=open(d);
  for(const g of ['skill','item','state'])m.run('BattleIndex').select(m.index.p,g,'all');
  return m;
 }
@@ -45,11 +45,11 @@ function report(){
  }
  return {record,table};
 }
-function verify(d,text,record){
+function verify(d,text,record,open=load){
  const {bySerial,starts,changes}=readRaw(text),b=d.battle;
  const transitions=new Map(),paired=new Set(),links=new Map(),seen=new Set();
  const ms=t=>Math.round(t*1000);
- const model=setup(d);
+ const model=setup(d,open);
  for(const l of b.links)if(l[5]>0)links.set(l[5],l);
  const {forOwner,forKey,requireStep}=registry.bind({
   d,b,bySerial,starts,changes,transitions,links,seen,paired,ms,record,model

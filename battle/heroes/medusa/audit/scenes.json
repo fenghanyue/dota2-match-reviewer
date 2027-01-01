@@ -1,0 +1,38 @@
+{
+  "9168899845": {
+    "id": "9168899845",
+    "serials": 11,
+    "copies": 0,
+    "counters": 0,
+    "shortened": 0,
+    "probes": 264,
+    "sha256": "77ee43f5306d80af3cab9a26b327979494a5f6c68efc996d61f6e6f0a9c39492"
+  },
+  "9169499955": {
+    "id": "9169499955",
+    "serials": 22,
+    "copies": 6,
+    "counters": 6,
+    "shortened": 1,
+    "probes": 528,
+    "sha256": "fb1ce94bff8f54b9aba824cd0c07f699cdf93e7c8ec6321a9811da60d87b938b"
+  },
+  "9165893347": {
+    "id": "9165893347",
+    "serials": 61,
+    "copies": 0,
+    "counters": 0,
+    "shortened": 4,
+    "probes": 1464,
+    "sha256": "69a98aa7df7110f102e7cec83e5517eebc3f9e3a4557839d6e6aeaa8424016e4"
+  },
+  "9170969872": {
+    "id": "9170969872",
+    "serials": 37,
+    "copies": 0,
+    "counters": 7,
+    "shortened": 0,
+    "probes": 888,
+    "sha256": "899c5dde842cc38e4a9f262d672052c0979ced36a3443dbc5492caf626e4a3ac"
+  }
+}

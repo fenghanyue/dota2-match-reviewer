@@ -1,4 +1,6 @@
 [
+  {"stage":"offline","script":"battle/heroes/medusa/gaze-test.cjs","currentOnly":true},
+  {"stage":"real","script":"battle/heroes/medusa/gaze-test.cjs","samples":["9168899845","9169499955","9165893347","9170969872"],"args":["{file}"],"each":true,"currentOnly":true},
   {"stage": "real","script": "scripts/test-battle-medusa-gaze.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]},
   {"stage": "real","script": "scripts/test-battle-medusa-grasp.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]},
   {"stage": "real","script": "scripts/test-battle-medusa-snake.cjs","samples": ["9168899845","9169499955"],"args": ["{dir}"]},

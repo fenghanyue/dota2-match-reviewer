@@ -167,3 +167,31 @@ node "$case_dir/capture.cjs" "$OLD/scripts/test-battle.cjs" "$WORK/before/916919
 node "$case_dir/capture.cjs" scripts/battle-tests/player.cjs "$WORK/exported/9169199959.json" | cmp - "$case_dir/scenes.json"
 node scripts/test-battle-shadow-shaman.cjs "$WORK/exported/9169199959.json"
 ```
+
+## 美杜莎的石化记录与原始光环
+
+旧光环检查把所有带序号的英雄状态都对应到 `battle.links`。在 9168899845 的 1,564,067 毫秒，原始序号 50178 对应美杜莎自身的石化凝视，播放器从 `battle.medusaGaze` 恢复这条状态。旧断言查错了表。独立的[石化检查](../../../battle/heroes/medusa/auras.cjs)使用这张专用表和[额外观测](../../../battle/heroes/medusa/audit/stone-gaze.txt)，也逐字段复核原光环观察器包含的自身状态。
+
+[取证程序](../../../battle/heroes/medusa/audit/StoneGazeAudit.java)只为测试读取原始的 ActiveModifiers、所选英雄、技能实体、生命值与比赛时钟。先按原始录像摘要验证输入，跟踪状态序号和实体柄，独立观测到 131 次添加、131 次移除和 5 次提前归零。普通大招和魔晶效果使用同一个石化状态名与按钮。专项另外核对反击秘术异蛇的去程、同一毫秒的返程及真实目标，核对分身时保留各自的柄与移动轨迹。
+
+| 比赛 | 状态序号 | 其中米波分身 | 其中反击石化 | 先阵亡 | 三视角查询 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 9168899845 | 11 | 0 | 0 | 0 | 264 |
+| 9169499955 | 22 | 6 | 6 | 1 | 528 |
+| 9165893347 | 61 | 0 | 0 | 4 | 1,464 |
+| 9170969872 | 37 | 0 | 7 | 0 | 888 |
+
+例如 9169499955 的序号 107654，英雄生命值在 2,792,800 毫秒归零，状态表在 2,792,867 毫秒移除。五次提前结束均按阵亡时刻精确比对，保留原移除记录和最多 70 毫秒的独立核查。原有两个样本的光环验收另核对 10 个自身状态和 17 个敌方英雄状态，6 个分身只在自己的地图记录出现。
+
+[旧版场景摘要](../../../battle/heroes/medusa/audit/scenes.json)覆盖每条状态的开始前 1 毫秒、开始、中间、结束前 1 毫秒、结束、结束后 1 毫秒及两次倒拖。两版 3,144 次查询的石化标记、坐标和范围完全相同。[构造测试](../../../battle/heroes/medusa/gaze-test.cjs)逐个拒绝 19 组错误，包括把阵亡后的移除时刻当作结束时刻、混淆分身与本体、替换技能源和漏记。
+
+```sh
+case_dir=docs/battle/issue-78/observations/medusa
+source_dir=battle/heroes/medusa
+python3 -B "$source_dir/audit/observe.py" "$DEMS"
+node "$source_dir/gaze-test.cjs"
+node --expose-gc "$case_dir/verify.cjs" "$OLD" "$WORK/before"
+for id in 9168899845 9169499955 9165893347 9170969872; do
+  node --expose-gc "$source_dir/gaze-test.cjs" "$WORK/exported/$id.json"
+done
+```
