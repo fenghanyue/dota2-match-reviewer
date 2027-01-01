@@ -140,7 +140,7 @@ items	item_apex	battle/items/item_apex/inventory.cjs	1	3	0	0	1
 items	item_arcane_blink	battle/items/item_arcane_blink/index.js	1	4	1	0	1
 items	item_arcane_boots	battle/items/item_arcane_boots/index.js	1	5	1	0	1
 items	item_arcane_ring	battle/items/item_arcane_ring/inventory.cjs	1	3	0	0	1
-items	item_armlet	battle/items/item_armlet/index.js	1	5	1	0	1
+items	item_armlet	battle/items/item_armlet/index.js	1	6	1	0	1
 items	item_ascetic_cap	battle/items/item_ascetic_cap/inventory.cjs	1	3	0	0	1
 items	item_ash_legion_shield	battle/items/item_ash_legion_shield/index.js	1	4	1	0	1
 items	item_assault	battle/items/item_assault/index.js	1	4	1	0	1

@@ -128,9 +128,10 @@ node "$audit/verify.cjs" "${files[@]}" --before results/before-page --current re
 
 - [预检原始日志](results/trace-preflight-first.txt)显示 38 局通过 1,564 组，另 1 局是上述红账本。每个 `PASS` 后依次是比赛编号、组数、导出文件 SHA-256 和进程峰值内存（MiB）。
 - [721eec59 修复后两局重测](results/trace-preflight-recheck.txt)通过 84 组与 57 组。扣除前次已计入的亚巴顿 57 组，合计 1,564 − 57 + 84 + 57 = 1,648 组。
-- 08f2738b 的整体验收计划有 277 个 `real` 任务，其中还包括其他样本、跨局统计及各专项脚本。d5c233f4 新增[凯的飞行](../../../battle/heroes/kez/claw-launch.cjs)和[电炎绝手的重叠火池](../../../battle/heroes/snapfire/kisses-overlap.cjs)两项实录，正式计划为 279 个 `real` 任务。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
+- 08f2738b 的整体验收计划有 277 个 `real` 任务，其中还包括其他样本、跨局统计及各专项脚本。d5c233f4 新增[凯的飞行](../../../battle/heroes/kez/claw-launch.cjs)和[电炎绝手的重叠火池](../../../battle/heroes/snapfire/kisses-overlap.cjs)两项实录，当时计划为 279 个 `real` 任务。`page` 另经浏览器验证，以上 39 局的图层断言计划读取 42,058 次页面绘制。实际执行结果见[回归报告](regression.md)。
+- 当前版本又为美杜莎的[石化观察](../../../battle/heroes/medusa/cases.json)登记 4 局，为电炎绝手的[霹雳铁手](../../../battle/heroes/snapfire/cases.json)登记 1 局。完整计划含 284 个 `real` 任务。下列 40 局属于图层证据预检。
 
-信使转交物品的完整事件键出现在 9168562300 的 2,749.400 秒。旧版展示有[独立核对记录](results/trace-preflight-courier.txt)。该局[专项](../../../battle/units/courier_transfer_items_to_other_player/trace.cjs)检查全图施法者、物品接收点、双方视角隐藏及起止前后的逐毫秒回拖。它额外贡献 1 个来源、1 个事件键、1 组施法断言和 55 次页面绘制。现行清单汇总 40 局、340 个来源、770 个事件键、1,649 组和 42,113 次页面绘制。
+信使转交物品的完整事件键出现在 9168562300 的 2,749.400 秒。旧版展示有[独立核对记录](results/trace-preflight-courier.txt)。该局[专项](../../../battle/units/courier_transfer_items_to_other_player/trace.cjs)检查全图施法者、物品接收点、双方视角隐藏及起止前后的逐毫秒回拖。它额外贡献 1 个来源、1 个事件键、1 组施法断言和 55 次页面绘制。现行清单汇总 40 局、340 个来源、770 个事件键、1,649 组和 42,113 次页面绘制。[旧版和新版页面的逐项观察](observations/courier/README.md)另外保留该秒的镜头、选项与排序。
 
 下列命令先核对原始、复核和信使补充三份日志与当前注册表，再用相同输入重放。省略最后两个 `--id` 可运行全部 40 局。
 
@@ -415,6 +416,10 @@ python3 docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
   --before results/map-work-before --current results/map-work --out results/map-pair
 ```
 
+### 旧版连接的独立时钟与目标证据
+
+[牺牲与羁绊](observations/connections/README.md)按实际施法者和两端生命状态核对 13 局。哈斯卡包含 216 段冲锋，对照来源日志移除时刻与原实体时刻。艾欧包含 368 段连接，逐项复核单独采集的非英雄端点、图层和 16 处先于状态移除的生命值归零。额外原始实体观察命令和单英雄重放方法见专项说明。
+
 ### 旧版兵野飞行核对中的替代图层
 
 `13d3fb0` 的 `scripts/test-battle-units.cjs` 第 108 行会检查每条追踪兵野的飞行，要求中点时在最终的 `flights` 数组中恰有一条。以下来源有专门的图层或显示限制。
@@ -427,8 +432,9 @@ python3 docs/battle/issue-78/check-map-tables.py --baseline ../baseline \
 其余几种表现会在建立播放索引时直接消费原始记录。先按专项核对最终可见的画面，随后独立从当前播放器实际导入的 `data.battle.flights` 找到唯一原始行。核对全部字段、技能、目标、句柄、施法序号、起点和中点，并要求最终画面中该飞行的普通记录为零。只有这条实证记录的键、起点、句柄、施法序号和目标会交还原版的单位高亮、寿命和计数核验。中点已过期的画面还需按专项查回此前有效时刻。
 
 - [剧毒术士](../../../battle/heroes/venomancer/tracks.cjs)按[已确认的恶性瘟疫传播](../full-map/venomancer.md#恶性瘟疫)检查非英雄受体。8 局共有 426 个有效单位目标。151 条能确定唯一传播者和感染时刻，按真实飞行轨迹验虚线箭头，在感染时改用接收者坐标，最多停留 240 毫秒。225 条缺少唯一有效感染时刻，44 条有多个可能来源，另 6 条缺少传播者的感染记录。按此顺序互斥计数，后面三种严格验无连线。每局[验收表](../../../battle/heroes/venomancer/transmissions.cjs)固定所有 426 条原始数据摘要和四类数量，另在三视角核对开始前、开始、抵达、消失前后 1 毫秒和逆序查询。
-- [巨牙海民](../../../battle/heroes/tusk/tracks.cjs)检查雪球发射、实际受击目标和破碎时间。按钮点选和真正的落点目标按各自序号核对。
+- [巨牙海民](../../../battle/heroes/tusk/tracks.cjs)检查雪球发射、实际受击目标和破碎时间。按钮点选和真正的落点目标按各自序号核对。[双版 7 局记录](observations/tusk/README.md)区分 62 次雪球替代和 13 次普通目标，其中 12 个中点已过破碎时间。
 - [寒冬飞龙](../../../battle/heroes/winter_wyvern/tracks.cjs)在碎裂点查 300 毫秒冰环、指向英雄的碎片以及其他单位信息的隐藏。保留匿名碎片缺少来源时的检查。
+- [电炎绝手](../../../battle/heroes/snapfire/tracks.cjs)逐发确认小兵目标，并回查 760 毫秒的原始开启提示。16 局中 1,789 条投射分别绑定到 323 次开启。额外绘制单发飞行、命中、攻击提示或重复施法都必须失败。
 
 9166522960 是两种表现同场的例子。32,783 毫秒，飞行 1073741879 的目标句柄为 12436080，实际画面是凯的钩爪。930,366 毫秒的另一条中点及 9166399977 的 1,658,166 毫秒回身踢中点均比本体的首帧早 1 毫秒，必须在首帧才出现对应表现。
 
