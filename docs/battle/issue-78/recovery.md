@@ -90,3 +90,30 @@ python3 -B scripts/battle-tests/regression/android.py "$IMPORT_LOG" "$PAGE_LOG" 
 ```
 
 检查清单从工作流取样。当前版本的 5 次原始导入、23 次 WebView 回放和导入后再打开第一局均要通过。逐局复核实际发布的比赛号、Android 读到的字节数和摘要、桌面本地文件及播放结果。旧版因早期构建范围或文件大小限制而跳过的记录独立列为 `unsupported`。测试流程将重复日志与下一次实际导入分开，验证 9 种改错情况，包括缺局、重复、摘要错误、错误退出和回放没有更新。
+
+## 老播放器的独立断言复核
+
+先用原始的 `$OLD` 执行完整回归，保留原始退出码和逐局日志。三份补丁用于另一个检出目录，只给旧版测试加入[凯的两次普通发射、电炎绝手同刻火池和朗戈神符的原始证据](regression.md#三类遗漏的原始证据)。补丁以外的目录、旧播放器和录像输入都由原始摘要单独校验。下面的 `$CHECK` 与 `$OLD` 分开使用。
+
+```bash
+CHECK="$WORK/reviewed-baseline"
+git worktree add --detach "$CHECK" 13d3fb0411a32e19add21643a75953ef4d528b49
+git -C "$CHECK" apply "$PWD"/battle/heroes/{kez,snapfire,largo}/audit-13d3fb0.patch
+test "$(git -C "$CHECK" diff --name-only)" = scripts/battle-mechanics.cjs
+echo "00a2fb44a174e06713c4e41f27f1e81f4189ea49f97469bb84dca21aa58f663b  $CHECK/scripts/battle-mechanics.cjs" | sha256sum -c -
+```
+
+复核使用上面按凤凰原始观测单独构造的 `before-control`。165 局中 164 个输入文件和主线相同。按组使用同一份脚本，运行中的检查点由 `sources.lock` 区分。第一次的检查点和表格保存在其他目录，汇总目录需为空。
+
+```bash
+for group in samples units extra; do
+  label="before-$group"
+  if [[ "$group" == units ]]; then label=before-control-units; fi
+  check=(node --expose-gc scripts/measure-battle-parts.cjs --legacy-suite --root "$CHECK"
+    --group "$group" --replays "$WORK/before-control" --parts "$WORK/measure-before-control-parts")
+  "${check[@]}"
+  "${check[@]}" --merge "$WORK/measure-$label"
+done
+```
+
+运行[汇总命令](#全量验收和续跑)时，用 `--old-parts "$WORK/measure-before-control-parts"` 指向复核凭据。新版分片使用独立目录，可通过 `--new-parts` 指定。`--control units` 只标记导出内容确有变化的组。每侧三组的脚本摘要必须相同。

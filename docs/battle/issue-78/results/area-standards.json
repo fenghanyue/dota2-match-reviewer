@@ -1,0 +1,240 @@
+{
+  "reference": "13d3fb0411a32e19add21643a75953ef4d528b49",
+  "rawSource": "77cc1187bfa98e8181d4c6ac3d235cf80b8f9313a6b0236b58c6198beaee0114",
+  "reviewedSource": "79f56fa971a8dd6af1938f9a8c67d74cdd5a7dcaf6e0138d11c4b00d56929857",
+  "oldAudit": "84dd016a850423bdda01cd961f422899f6cd6b22c14e1f3c05525d65b293237d",
+  "reviewedAudit": "00a2fb44a174e06713c4e41f27f1e81f4189ea49f97469bb84dca21aa58f663b",
+  "onlyChangedLegacyPath": "scripts/battle-mechanics.cjs",
+  "rawBranchSource": "ad21247d1471abc038c63e24ab7961ca2476fc542bfd8062a13f9f7ceacf8b32",
+  "patches": {
+    "largo": "f32e50ba05a133afb3e8c5af5ebb49b9ff9a56327bbb1734d8d57cf389e72f81",
+    "kez": "810063b5ccf616fefcd0455f099b713ae3af944372a5d506e80982737b12b330",
+    "snapfire": "2cd8909554a1b342bab2e63ef4735a9c93dd897dfd041fec825e723292de81d4"
+  },
+  "exactScenes": {
+    "file": "area-frames.jsonl.gz",
+    "bytes": 138991,
+    "sha256": "b5baef2bdf45b6ce79f08baa01747277722b3fc9c0acea11d70f8c1f20ebc77c",
+    "perMatch": [
+      12,
+      24,
+      138
+    ]
+  },
+  "cases": [
+    {
+      "id": "9165935939",
+      "rawFailure": "AssertionError [ERR_ASSERTION]: 9165935939 duplicate aim 356\n+ actual - expected\n\n+ [\n+   20877,\n+   10146\n+ ]\n- null",
+      "sha256": "a8c8e117bd345f7e9e7097359bf395c5dff01567693c5a725cc7fb024b22e0e0",
+      "real": {
+        "match": "9165935939",
+        "cast": 356,
+        "times": [
+          321732,
+          321733,
+          321799,
+          321800
+        ],
+        "frames": 36,
+        "negatives": 13
+      },
+      "reviewedPilot": {
+        "id": "9165935939",
+        "status": "pass",
+        "n": 4799,
+        "rows": 107,
+        "sha": "e80e3aaecc43324e2d613d679d8a063730189c2e5a37b2232e01505cc64f2ec0"
+      }
+    },
+    {
+      "id": "9166966955",
+      "rawFailure": "AssertionError [ERR_ASSERTION]: 9166966955 duplicate aim 2761\n+ actual - expected\n\n+ [\n+   13192,\n+   18770\n+ ]\n- null",
+      "sha256": "bcbdca7a82b61e9e9ef9ee3da09444a5f7fa7a7c459a89ec03f6fc84bee95476",
+      "real": {
+        "match": "9166966955",
+        "cast": 2761,
+        "times": [
+          1352699,
+          1352700,
+          1352732,
+          1352733,
+          1352799,
+          1352800
+        ],
+        "frames": 54,
+        "negatives": 13
+      },
+      "reviewedPilot": {
+        "id": "9166966955",
+        "status": "pass",
+        "n": 4932,
+        "rows": 100,
+        "sha": "1f217601fb674c218196673711aedb2840c9907cee557ba747d3c6d479c05f9c"
+      }
+    },
+    {
+      "id": "9167995867",
+      "rawFailure": "Error: 9167995867 snapfire_mortimer_kisses region survives its end 1348600",
+      "sha256": "7303a53875b692295ac36f2ca55034b461156c0f952988a1b8fa7c2ae36a23c4",
+      "real": {
+        "match": "9167995867",
+        "cast": 1427,
+        "times": [
+          1342199,
+          1342200,
+          1342201,
+          1342999,
+          1343000,
+          1343001,
+          1343666,
+          1343667,
+          1343668,
+          1344399,
+          1344400,
+          1344401,
+          1345132,
+          1345133,
+          1345134,
+          1345666,
+          1345667,
+          1345668,
+          1345799,
+          1345800,
+          1345801,
+          1346466,
+          1346467,
+          1346468,
+          1346532,
+          1346533,
+          1346534,
+          1347199,
+          1347200,
+          1347201,
+          1347866,
+          1347867,
+          1347868,
+          1348599,
+          1348600,
+          1348601,
+          1348666,
+          1348667,
+          1348668,
+          1349332,
+          1349333,
+          1349334,
+          1349999,
+          1350000,
+          1350001
+        ],
+        "frames": 405,
+        "negatives": 10
+      },
+      "reviewedPilot": {
+        "id": "9167995867",
+        "status": "pass",
+        "n": 4810,
+        "rows": 104,
+        "sha": "b6482ebeebdbf3d2feccdba34eea0ce623b5362ebccc52d91bb3f7dcd41efa9c"
+      }
+    }
+  ],
+  "largo": {
+    "recordsScanned": 165,
+    "orderOnly": [
+      {
+        "id": "9165935939.json",
+        "others": [
+          {
+            "i": 1943,
+            "c": [
+              1082800,
+              15,
+              4,
+              -1,
+              5,
+              13075930,
+              3474907,
+              9947449,
+              53938,
+              4,
+              0,
+              26,
+              8,
+              17983,
+              14830,
+              53932,
+              2,
+              17596,
+              15142,
+              1082800
+            ],
+            "k": "largo_catchy_lick",
+            "zones": [
+              [
+                1082800,
+                1083133,
+                1943,
+                9947449,
+                17983,
+                14830,
+                0,
+                2000,
+                12,
+                11,
+                1082800,
+                [
+                  1082800,
+                  17596,
+                  15142,
+                  12,
+                  1082867,
+                  17661,
+                  15090,
+                  12,
+                  1082933,
+                  17726,
+                  15037,
+                  12,
+                  1083000,
+                  17791,
+                  14985,
+                  12,
+                  1083067,
+                  17856,
+                  14933,
+                  12
+                ],
+                [],
+                3,
+                1082800,
+                0,
+                17564,
+                15168,
+                1082800,
+                -1,
+                0,
+                0,
+                1082800,
+                0,
+                -1,
+                172,
+                1
+              ]
+            ],
+            "names": [
+              "dota_item_rune"
+            ]
+          }
+        ]
+      }
+    ],
+    "afterLaunchFix": "AssertionError [ERR_ASSERTION]: 9165935939 target provenance 1943",
+    "negatives": 21,
+    "observations": [
+      "PASS 9168999782 70/70/52/18/45/294/129/58/53/171/91/0/261/261/0 rendered beats 261",
+      "PASS 9169723650 53/52/37/11/68/444/79/38/35/152/115/44/309/284/25 rendered beats 284",
+      "PASS 9169799958 59/59/44/20/45/289/100/81/77/134/336/37/495/495/0 rendered beats 495",
+      "PASS 9165935939 rune 9947449 1082800 1083133 5 samples"
+    ]
+  }
+}

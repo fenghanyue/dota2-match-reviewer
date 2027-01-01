@@ -105,3 +105,28 @@ node scripts/run-battle-tests.cjs --legacy-suite --root . --stage historical \
   --id 9166909862 --id 9167069905 --id 9169339888 --id 9169799865 \
   --replays "$WORK/before" --legacy "$WORK/legacy" --out "$WORK/before-control-historical"
 ```
+
+## 三类遗漏的原始证据
+
+旧版和迁移版的首次地图核查在相同位置失败。单独提取三局的 174 个场景，按全图、天辉、夜魇记录施法、飞行、特殊钩爪以及区域。旧版、排序修复前的迁移版与修复后版本输出均为 138,991 字节，逐字节一致。[原始场景压缩包](results/area-frames.jsonl.gz)和[报错、版本摘要及观察点](results/area-standards.json)可复查。
+
+| 比赛、施法行 | 首次失败的原因 | 专项额外验证 |
+| --- | --- | --- |
+| 9165935939，第 356 行 | 凯的锚点在 321,733 毫秒开始并立即结束。旧断言按已经挂上的钩爪检查，拒绝普通弹道的指向。 | [凯](../../../battle/heroes/kez/claw-launch.cjs)在 321,733 至 321,800 毫秒的左闭右开区间只允许一条发射，核对图标、施法者、完整目标句柄、轨迹两端和视角。 |
+| 9166966955，第 2,761 行 | 锚点记录 4,033 毫秒，超过 4,000 毫秒，缺少拉动状态。 | 沿用凯自身的普通发射表现。1,352,700 毫秒出现图标，1,352,733 毫秒确认发射，1,352,800 毫秒弹道消失。可挂接情形继续要求图标隐藏重复指向。 |
+| 9167995867，第 1,427 行 | 电炎绝手两片火池的施法行、来源和起点相同，圆心不同。检查第一片消失时误认了第二片。 | [电炎绝手](../../../battle/heroes/snapfire/kisses-overlap.cjs)同时核对该轮 8 片火池的精确圆心、半径、顺序和可见区间。同在 1,345,133 毫秒开始的两片分别在 1,348,600 与 1,348,667 毫秒结束。 |
+| 9165935939，第 1,943 行 | 处理第 356 行后，两版均遇到原检查未列出的目标证据 2。扫描 165 局，只有这一次指令单独绑定目标。 | [朗戈](../../../battle/heroes/largo/mechanics.cjs)要求 26 号神符指令、正确时序、唯一粒子和完整句柄一致。第 53,932 tick 的指令和第 53,938 tick 的施法对应 9,947,449 号神符。额外保留[神符移动、获得急速和双方视野断言](../../../battle/heroes/largo/checks.cjs)。该证据单独记账，避免混入日志同名目标。 |
+
+凯和电炎绝手的正式播放器专项共 495 次查询，含反向及反复跳转。每侧分别拒绝 26 个钩爪和 10 个火池错误。朗戈增加 21 个错误，包括相同实体索引的另一序号、过期指令、错位的粒子或重复记录。三份[基线补丁和运行步骤](recovery.md#老播放器的独立断言复核)只用于另一个检出目录的测试。保留初次原样结果。用以下命令核对最小复现。
+
+```bash
+cases=(9165935939/356/kez 9166966955/2761/kez 9167995867/1427/kez)
+node --expose-gc docs/battle/issue-78/observe-frames.cjs "$OLD/scripts/test-battle.cjs" \
+  "$WORK/before" "${cases[@]}" > "$WORK/before-areas.jsonl"
+node --expose-gc docs/battle/issue-78/observe-frames.cjs scripts/battle-tests/player.cjs \
+  "$WORK/exported" "${cases[@]}" > "$WORK/current-areas.jsonl"
+cmp "$WORK/before-areas.jsonl" "$WORK/current-areas.jsonl"
+gzip -dc docs/battle/issue-78/results/area-frames.jsonl.gz | cmp - "$WORK/current-areas.jsonl"
+node scripts/run-battle-tests.cjs --stage real --only claw-launch.cjs --only kisses-overlap.cjs \
+  --only test-battle-largo.cjs --replays "$WORK/exported" --out "$WORK/area-examples"
+```
