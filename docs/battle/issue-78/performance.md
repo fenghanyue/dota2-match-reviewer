@@ -32,6 +32,10 @@
 
 本地 APK 中位数从 38,892,314 字节增至 49,852,991 字节，增加 10,960,677 字节（28.18%）。按第三轮压缩后分项，Android 字节码增加 10,661,888 字节，网页脚本、样式与页面增加 300,808 字节，其余结构减少 2,019 字节。1,820 个离线素材文件逐一比较内容一致。每个专项独立保留实现后，包中需要容纳各自代码，即使一场比赛只执行其中一部分。
 
+## Android 标签顺序调整前的复测
+
+[运行 53069519229](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/53069519229) 使用 [b9c665d3](https://github.com/fenghanyue/dota2-match-reviewer/commit/b9c665d33f5dd3deabbbad587c585a6d95b8e337)。[5 局各 3 轮的 30 条记录](results/android-paired-b9c665d3.jsonl)逐条与同局桌面文件核对，字节数和 SHA-256 全部相同。之后 [7c4ed423](https://github.com/fenghanyue/dota2-match-reviewer/commit/7c4ed423fd227da6b5b343f5319324f240f1d2e4) 修正多个来源在同一时刻出现时的标签顺序。故这组测量单独存档，每次配对只比较同一运行内的新旧读数。
+
 ## Android 镜头的第一次完整测量
 
 [工作流 52958865910](https://github.com/fenghanyue/dota2-match-reviewer/actions/runs/52958865910)使用 08f2738b。保留[逐轮原始记录](results/android-camera-08f2738b.jsonl.gz)。第一批 4 局完成，9169723650 在构建前下载依赖时返回 HTTP 429，单独重试这局成功。每局分别在两版 APK 中轮换 2、4、8 倍镜头，先默认再全选，三轮共 180 段、13,956 次播放更新。全选时还记录 9,000 次拖动和 9,000 次跳转。
