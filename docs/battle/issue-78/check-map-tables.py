@@ -18,6 +18,33 @@ def digest(file):
     return sha256(file.read_bytes()).hexdigest()
 
 
+def retry_evidence(metadata, records):
+    """Retain the first result and both sets of logs alongside the accepted output."""
+    key = metadata['key']
+    if not key or Path(key).name != key or key in ('.', '..'):
+        raise ValueError('Invalid retry key')
+    pair = {}
+    ids = None
+    for role, label in [('original', 'status'), ('repeat', 'repeatedStatus')]:
+        folder = Path(metadata[role])
+        lines = records[folder].get(key, [])
+        if len(lines) != 1:
+            raise ValueError('Missing or repeated job ' + key)
+        raw, row = lines[0]
+        if row['status'] != metadata[label] or (role == 'repeat' and row['status'] != 'passed'):
+            raise ValueError('Unexpected result for ' + key)
+        if ids is not None and ids != row['ids']:
+            raise ValueError('Different inputs for ' + key)
+        ids = row['ids']
+        item = {'run': folder.name, 'rowSha256': sha256(raw).hexdigest()}
+        if row['status'] != 'missing':
+            for stream in ('stdout', 'stderr'):
+                item[stream + 'Sha256'] = digest(folder / key / (stream + '.log'))
+        pair[role] = item
+    return {'key': key, 'ids': ids, 'status': metadata['status'],
+            'repeatedStatus': metadata['repeatedStatus'], **pair}
+
+
 def evidence(work, legacy):
     sources = work / 'sources.json'
     audit = json.loads(sources.read_bytes())
@@ -27,20 +54,23 @@ def evidence(work, legacy):
     for name, info in audit['files'].items():
         if digest(work / name) != info['sha256']:
             raise ValueError('Evidence changed: ' + name)
-    origins = []
+    origins, records = [], {}
     for job in audit['inputs']:
         if job['legacy'] is not legacy:
             raise ValueError(f'Unexpected suite for {work}')
         run = Path(job['run'])
         if digest(run / 'plan.json') != job['plan'] or digest(run / 'results.ndjson') != job['results']:
             raise ValueError(f'Source run changed in {run}')
-        origins.append({'plan': job['plan'], 'results': job['results']})
+        records[run] = {}
+        for line in (run / 'results.ndjson').read_bytes().splitlines(keepends=True):
+            row = json.loads(line)
+            records[run].setdefault(row['key'], []).append((line, row))
+        origins.append({'run': run.name, 'plan': job['plan'], 'results': job['results']})
     if not origins:
         raise ValueError(f'No source runs in {work}')
     return {
         'sourcesSha256': digest(sources), 'files': len(present), 'counts': audit['counts'],
-        'runs': origins, 'retries': [{k: row[k] for k in ('key', 'status', 'repeatedStatus')}
-                                    for row in audit['retries']]
+        'runs': origins, 'retries': [retry_evidence(row, records) for row in audit['retries']]
     }
 
 
